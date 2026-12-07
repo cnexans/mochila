@@ -1,0 +1,14 @@
+{
+  "intent": "weekly retro: week 49",
+  "ops": [
+    {"op": "add", "ref": "week", "kind": "column", "title": "Week 49 retro", "color": "blue"},
+    {"op": "add", "in": "$week", "ref": "done1", "text": "Done: onboarding shipped\n3 steps instead of 7", "color": "green"},
+    {"op": "add", "in": "$week", "ref": "dec1", "text": "Decided: free tier with 3 boards", "color": "green"},
+    {"op": "add", "in": "$week", "ref": "block1", "text": "Blocked: payment provider review\nWaiting since Tuesday", "color": "red"},
+    {"op": "add", "in": "$week", "ref": "q1", "text": "Do we need a team plan for launch?", "color": "purple"},
+
+    {"op": "add", "ref": "next", "text": "Next week\n- [ ] Follow up payment review\n- [ ] Draft pricing page\n- [ ] Interview 5 users", "color": "yellow", "near": "$week", "dir": "right"},
+    {"op": "connect", "from": "$block1", "to": "$next", "label": "carry over"},
+    {"op": "connect", "from": "$q1", "to": "$next", "label": "decide"}
+  ]
+}

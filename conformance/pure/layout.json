@@ -1,0 +1,17 @@
+{
+  "description": "Pure layout engine (LayoutEngine.grid/tree/cluster). Output: id -> [x, y] relative to (0, 0).",
+  "cases": [
+    {"fn": "layout.grid", "in": {"nodes": []}},
+    {"fn": "layout.grid", "in": {"nodes": [{"id": "a", "w": 220, "h": 43}, {"id": "b", "w": 220, "h": 100}, {"id": "c", "w": 500, "h": 60}, {"id": "d", "w": 600, "h": 30}, {"id": "e", "w": 220, "h": 43}]}},
+    {"fn": "layout.grid", "in": {"rowWidth": 300, "nodes": [{"id": "a", "w": 220, "h": 43}, {"id": "b", "w": 220, "h": 100}, {"id": "c", "w": 500, "h": 60}]}},
+    {"fn": "layout.tree", "in": {"nodes": [{"id": "r", "w": 220, "h": 43}, {"id": "a", "w": 220, "h": 43}, {"id": "b", "w": 260, "h": 90}, {"id": "a1", "w": 220, "h": 62}, {"id": "a2", "w": 220, "h": 43}],
+      "edges": [["r", "a"], ["r", "b"], ["a", "a1"], ["a", "a2"]]}},
+    {"fn": "layout.tree", "in": {"nodes": [{"id": "x", "w": 100, "h": 40}, {"id": "y", "w": 100, "h": 40}, {"id": "z", "w": 100, "h": 40}],
+      "edges": [["x", "y"], ["y", "z"], ["z", "x"]]}},
+    {"fn": "layout.tree", "in": {"nodes": [{"id": "p", "w": 100, "h": 300}, {"id": "c", "w": 100, "h": 40}, {"id": "s", "w": 120, "h": 50}, {"id": "q", "w": 80, "h": 20}],
+      "edges": [["p", "c"], ["p", "p"], ["c", "missing"], ["s", "c"]]}},
+    {"fn": "layout.cluster", "in": {"nodes": [{"id": "n1", "w": 220, "h": 43}, {"id": "y1", "w": 220, "h": 43, "color": "yellow"}, {"id": "g1", "w": 220, "h": 60, "color": "green"},
+      {"id": "y2", "w": 260, "h": 90, "color": "yellow"}, {"id": "y3", "w": 220, "h": 43, "color": "yellow"}, {"id": "w1", "w": 220, "h": 43, "color": "white"}, {"id": "p1", "w": 220, "h": 43, "color": "purple"},
+      {"id": "y4", "w": 220, "h": 43, "color": "yellow"}, {"id": "y5", "w": 220, "h": 43, "color": "yellow"}]}}
+  ]
+}

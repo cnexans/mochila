@@ -1,0 +1,492 @@
+{
+  "results" : [
+    {
+      "fn" : "markdown.wikiLinks",
+      "out" : [
+        {
+          "alias" : null,
+          "board" : "Roadmap",
+          "card" : null,
+          "range" : [
+            4,
+            15
+          ]
+        },
+        {
+          "alias" : "riesgos",
+          "board" : "Investigación/Q1",
+          "card" : "Riesgos",
+          "range" : [
+            18,
+            54
+          ]
+        }
+      ]
+    },
+    {
+      "fn" : "markdown.wikiLinks",
+      "out" : [
+        {
+          "alias" : null,
+          "board" : "Board",
+          "card" : "Card",
+          "range" : [
+            0,
+            14
+          ]
+        },
+        {
+          "alias" : null,
+          "board" : "Spaced Board",
+          "card" : "Spaced Card",
+          "range" : [
+            15,
+            47
+          ]
+        },
+        {
+          "alias" : null,
+          "board" : "Alias",
+          "card" : null,
+          "range" : [
+            48,
+            60
+          ]
+        }
+      ]
+    },
+    {
+      "fn" : "markdown.wikiLinks",
+      "out" : [
+        {
+          "alias" : null,
+          "board" : "/Investigación/Lanzamiento Q1",
+          "card" : null,
+          "range" : [
+            0,
+            33
+          ]
+        },
+        {
+          "alias" : null,
+          "board" : "abcdefghij",
+          "card" : "bcdefghijk",
+          "range" : [
+            38,
+            63
+          ]
+        }
+      ]
+    },
+    {
+      "fn" : "markdown.wikiLinks",
+      "out" : [
+        {
+          "alias" : null,
+          "board" : "Closed",
+          "card" : null,
+          "range" : [
+            19,
+            29
+          ]
+        }
+      ]
+    },
+    {
+      "fn" : "markdown.wikiLinks",
+      "out" : [
+        {
+          "alias" : null,
+          "board" : "Ok",
+          "card" : null,
+          "range" : [
+            15,
+            21
+          ]
+        }
+      ]
+    },
+    {
+      "fn" : "markdown.wikiLinks",
+      "out" : [
+        {
+          "alias" : "b|c",
+          "board" : "A",
+          "card" : null,
+          "range" : [
+            0,
+            9
+          ]
+        },
+        {
+          "alias" : null,
+          "board" : "X",
+          "card" : "Y#Z",
+          "range" : [
+            10,
+            19
+          ]
+        },
+        {
+          "alias" : null,
+          "board" : "Board",
+          "card" : null,
+          "range" : [
+            20,
+            30
+          ]
+        }
+      ]
+    },
+    {
+      "fn" : "markdown.wikiLinks",
+      "out" : [
+        {
+          "alias" : null,
+          "board" : "Tablero 🎨",
+          "card" : null,
+          "range" : [
+            15,
+            29
+          ]
+        },
+        {
+          "alias" : null,
+          "board" : "Next",
+          "card" : null,
+          "range" : [
+            35,
+            43
+          ]
+        }
+      ]
+    },
+    {
+      "fn" : "markdown.wikiLinks",
+      "out" : [
+
+      ]
+    },
+    {
+      "fn" : "markdown.deepLinks",
+      "out" : [
+        {
+          "boardId" : "abcdefghij",
+          "itemId" : null
+        },
+        {
+          "boardId" : "bcdefghijk",
+          "itemId" : "cdefghijkm"
+        }
+      ]
+    },
+    {
+      "fn" : "markdown.deepLinks",
+      "out" : [
+
+      ]
+    },
+    {
+      "fn" : "markdown.deepLinks",
+      "out" : [
+
+      ]
+    },
+    {
+      "fn" : "markdown.firstLineTitle",
+      "out" : "Título principal"
+    },
+    {
+      "fn" : "markdown.firstLineTitle",
+      "out" : "Comprar pan"
+    },
+    {
+      "fn" : "markdown.firstLineTitle",
+      "out" : "cita con enlace y código"
+    },
+    {
+      "fn" : "markdown.firstLineTitle",
+      "out" : "Ver el roadmap y Otro"
+    },
+    {
+      "fn" : "markdown.firstLineTitle",
+      "out" : "primero"
+    },
+    {
+      "fn" : "markdown.firstLineTitle",
+      "out" : null
+    },
+    {
+      "fn" : "markdown.firstLineTitle",
+      "out" : null
+    },
+    {
+      "fn" : "markdown.firstLineTitle",
+      "out" : "Una línea muy larga que supera claramente el máximo de ochenta caracteres permi…"
+    },
+    {
+      "fn" : "markdown.firstLineTitle",
+      "out" : "abcdefghi…"
+    },
+    {
+      "fn" : "markdown.firstLineTitle",
+      "out" : "🎨🎨🎨🎨…"
+    },
+    {
+      "fn" : "markdown.firstLineTitle",
+      "out" : "Café co…"
+    },
+    {
+      "fn" : "markdown.firstLineTitle",
+      "out" : "line one"
+    },
+    {
+      "fn" : "markdown.firstLineTitle",
+      "out" : "ñ.com#"
+    },
+    {
+      "fn" : "markdown.firstLineTitle",
+      "out" : "Idea"
+    },
+    {
+      "fn" : "markdown.strip",
+      "out" : "Heading ##"
+    },
+    {
+      "fn" : "markdown.strip",
+      "out" : "done task with emphasis and strike"
+    },
+    {
+      "fn" : "markdown.strip",
+      "out" : "bullet bold under"
+    },
+    {
+      "fn" : "markdown.strip",
+      "out" : "alt text after"
+    },
+    {
+      "fn" : "markdown.strip",
+      "out" : "snake_case_word stays"
+    },
+    {
+      "fn" : "markdown.strip",
+      "out" : "nested quote"
+    },
+    {
+      "fn" : "markdown.strip",
+      "out" : "third item"
+    },
+    {
+      "fn" : "markdown.strip",
+      "out" : "bare checkbox"
+    },
+    {
+      "fn" : "markdown.strip",
+      "out" : ""
+    },
+    {
+      "fn" : "markdown.strip",
+      "out" : "a*b*c and ok"
+    },
+    {
+      "fn" : "markdown.strip",
+      "out" : "Título"
+    },
+    {
+      "fn" : "markdown.strip",
+      "out" : "tarea"
+    },
+    {
+      "fn" : "markdown.snippet",
+      "out" : "many spaces and newlines"
+    },
+    {
+      "fn" : "markdown.snippet",
+      "out" : "abcdefghij …"
+    },
+    {
+      "fn" : "markdown.snippet",
+      "out" : "short"
+    },
+    {
+      "fn" : "item.intrinsicTitle",
+      "out" : "Idea clave"
+    },
+    {
+      "fn" : "item.intrinsicTitle",
+      "out" : null
+    },
+    {
+      "fn" : "item.intrinsicTitle",
+      "out" : "https://x.y"
+    },
+    {
+      "fn" : "item.intrinsicTitle",
+      "out" : "X"
+    },
+    {
+      "fn" : "item.intrinsicTitle",
+      "out" : null
+    },
+    {
+      "fn" : "item.intrinsicTitle",
+      "out" : "Backlog"
+    },
+    {
+      "fn" : "item.intrinsicTitle",
+      "out" : "Fuera"
+    },
+    {
+      "fn" : "board.validateTitle",
+      "out" : "Investigación"
+    },
+    {
+      "fn" : "board.validateTitle",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "board title cannot be empty"
+        }
+      }
+    },
+    {
+      "fn" : "board.validateTitle",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "board titles cannot contain '/' (it separates path components)"
+        }
+      }
+    },
+    {
+      "fn" : "board.validateTitle",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "board titles must be a single line"
+        }
+      }
+    },
+    {
+      "fn" : "board.validateTitle",
+      "out" : "1Ç…"
+    },
+    {
+      "fn" : "board.validateTitle",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "board title cannot be empty"
+        }
+      }
+    },
+    {
+      "fn" : "board.sanitizeTitle",
+      "out" : "A-B C"
+    },
+    {
+      "fn" : "board.sanitizeTitle",
+      "out" : "Sin título"
+    },
+    {
+      "fn" : "board.sanitizeTitle",
+      "out" : "Sin título"
+    },
+    {
+      "fn" : "board.sanitizeTitle",
+      "out" : "Plan"
+    },
+    {
+      "fn" : "search.ftsQuery",
+      "out" : "\"investigación\"* \"rápida\"*"
+    },
+    {
+      "fn" : "search.ftsQuery",
+      "out" : "\"C\"* \"quotes\"* \"path\"* \"to\"* \"x\"*"
+    },
+    {
+      "fn" : "search.ftsQuery",
+      "out" : null
+    },
+    {
+      "fn" : "search.ftsQuery",
+      "out" : "\"año2024\"* \"ñandú\"*"
+    },
+    {
+      "fn" : "archive.remapDeepLinks",
+      "out" : "a lienzo://b/nnnnnnnnnn#mmmmmmmmmm b lienzo://b/zzzzzzzzzz c lienzo://b/nnnnnnnnnn# d"
+    },
+    {
+      "fn" : "archive.remapDeepLinks",
+      "out" : "no links"
+    },
+    {
+      "fn" : "markdown.firstLineTitle",
+      "out" : "Lista de compras"
+    },
+    {
+      "fn" : "markdown.firstLineTitle",
+      "out" : "Título"
+    },
+    {
+      "fn" : "markdown.firstLineTitle",
+      "out" : "viejo Mac"
+    },
+    {
+      "fn" : "markdown.firstLineTitle",
+      "out" : "क्षत्रि…"
+    },
+    {
+      "fn" : "markdown.firstLineTitle",
+      "out" : "বাংলা ক্ষমা ગુજરાતી …"
+    },
+    {
+      "fn" : "markdown.firstLineTitle",
+      "out" : "क़्षत्र…"
+    },
+    {
+      "fn" : "markdown.snippet",
+      "out" : "क्षत्रिय क्षमा क्षत्रि…"
+    },
+    {
+      "fn" : "markdown.snippet",
+      "out" : "uno dos tres"
+    },
+    {
+      "fn" : "markdown.wikiLinks",
+      "out" : [
+        {
+          "alias" : null,
+          "board" : "Ok",
+          "card" : null,
+          "range" : [
+            30,
+            36
+          ]
+        }
+      ]
+    },
+    {
+      "fn" : "board.validateTitle",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "board titles must be a single line"
+        }
+      }
+    },
+    {
+      "fn" : "board.validateTitle",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "board titles must be a single line"
+        }
+      }
+    },
+    {
+      "fn" : "board.sanitizeTitle",
+      "out" : "Plan  ## Fase 1 - tarea a"
+    }
+  ]
+}

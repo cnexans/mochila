@@ -1,0 +1,22 @@
+{
+  "intent": "reference sheet for a talk",
+  "ops": [
+    {"op": "board_new", "ref": "sheet", "title": "Talk - Inventing on Principle", "color": "blue"},
+
+    {"op": "add", "board": "$sheet", "ref": "src", "kind": "video", "url": "https://www.youtube.com/watch?v=PUv66718DII",
+     "title": "Bret Victor - Inventing on Principle", "x": 0, "y": 0},
+    {"op": "add", "board": "$sheet", "ref": "thesis", "text": "Thesis\nCreators need an immediate connection to what they create", "color": "green", "near": "$src", "dir": "right"},
+
+    {"op": "add", "board": "$sheet", "ref": "points", "kind": "column", "title": "Key points", "near": "$thesis", "dir": "right"},
+    {"op": "add", "board": "$sheet", "ref": "p1", "in": "$points", "text": "Live coding demo\nChanging code updates the picture instantly"},
+    {"op": "add", "board": "$sheet", "ref": "p2", "in": "$points", "text": "Time-travel debugging\nSee every state of the algorithm at once"},
+    {"op": "add", "board": "$sheet", "ref": "p3", "in": "$points", "text": "A guiding principle\nFind a cause and fight for it"},
+
+    {"op": "add", "board": "$sheet", "ref": "lim", "text": "Limitation\nDemos are hand-built; no general tooling shown", "color": "red", "near": "$src", "dir": "below"},
+    {"op": "add", "board": "$sheet", "ref": "q", "text": "How would this apply to our editor?", "color": "purple", "near": "$lim", "dir": "right"},
+
+    {"op": "connect", "from": "$src", "to": "$thesis", "label": "argues"},
+    {"op": "connect", "from": "$thesis", "to": "$points", "label": "supported by"},
+    {"op": "connect", "from": "$lim", "to": "$thesis", "label": "weakens"}
+  ]
+}

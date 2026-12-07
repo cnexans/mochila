@@ -1,0 +1,468 @@
+{
+ "description": "Link previews (docs/CORE_API.md § Link previews) resolved against the recorded HTTP fixtures of conformance/http/<case>/: YouTube (oEmbed, maxresdefault → hqdefault), GitHub, Wikipedia (og:image with entities; site icon fallback), arXiv abs + pdf (citation metadata, rendered first page), inkandswitch (redirects + meta refresh + relative og:image), an Amazon bot wall (browser retry, derived title, favicon.ico), ISO-8859-15 and Shift_JIS pages, a real PDF, and crafted edge cases (untitled PDF, octet-stream PDF, redirect loop, refresh chain limit, SVG og:image, 403 then browser, <h1> and <main> <img> fallbacks, windows-1252 by <meta>, direct image, other file, unreachable host, image_src). The card is created first and the preview written into the same batch (one undo step); fill vs refresh semantics; skipped fills; link → video conversion; .lienzo export/import carrying preview images and icons. Re-encoded images (downscaled, rendered PDF pages) are named @R1… and pinned by mime + size only.",
+ "steps": [
+  {
+   "do": "createBoard",
+   "title": "Enlaces",
+   "as": "enl"
+  },
+  {
+   "do": "createBoard",
+   "title": "Archivo",
+   "as": "arch"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+   "http": "youtube",
+   "as": "yt_watch",
+   "actor": "agent:test"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://www.youtube.com/shorts/0pBIn6zz394",
+   "http": "youtube",
+   "as": "yt_short",
+   "actor": "agent:test"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://youtu.be/jNQXAC9IVRw",
+   "http": "youtube",
+   "as": "yt_be",
+   "actor": "agent:test"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://github.com/apple/swift-argument-parser",
+   "http": "github",
+   "as": "gh",
+   "actor": "agent:test"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://en.wikipedia.org/wiki/Alan_Turing",
+   "http": "wikipedia",
+   "as": "wiki_turing",
+   "actor": "agent:test"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://en.wikipedia.org/wiki/Local-first_software",
+   "http": "wikipedia",
+   "as": "wiki_lf",
+   "actor": "agent:test"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://arxiv.org/abs/2306.00001",
+   "http": "arxiv",
+   "as": "arxiv_abs",
+   "actor": "agent:test"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://arxiv.org/pdf/2306.00001",
+   "http": "arxiv",
+   "as": "arxiv_pdf",
+   "actor": "agent:test"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://inkandswitch.com/local-first",
+   "http": "inkandswitch",
+   "as": "ink",
+   "actor": "agent:test"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://www.amazon.com/Apple-MacBook-13-inch-256GB-Storage/dp/B08N5WRWNW",
+   "http": "amazon",
+   "as": "amz",
+   "actor": "agent:test"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://www.elmundo.es/",
+   "http": "elmundo",
+   "as": "elmundo",
+   "actor": "agent:test"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://www.itmedia.co.jp/",
+   "http": "itmedia",
+   "as": "itmedia",
+   "actor": "agent:test"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
+   "http": "w3pdf",
+   "as": "w3pdf",
+   "actor": "agent:test"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://crafted.test/untitled.pdf",
+   "http": "crafted",
+   "as": "c_untitled_pdf",
+   "actor": "agent:test"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://crafted.test/descarga?id=7",
+   "http": "crafted",
+   "as": "c_octet_pdf",
+   "actor": "agent:test"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://crafted.test/redirect-loop",
+   "http": "crafted",
+   "as": "c_loop",
+   "actor": "agent:test"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://crafted.test/refresh-chain",
+   "http": "crafted",
+   "as": "c_refresh",
+   "actor": "agent:test"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://crafted.test/svg-image",
+   "http": "crafted",
+   "as": "c_svg",
+   "actor": "agent:test"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://crafted.test/blocked-then-ok",
+   "http": "crafted",
+   "as": "c_403",
+   "actor": "agent:test"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://crafted.test/article",
+   "http": "crafted",
+   "as": "c_article",
+   "actor": "agent:test"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://crafted.test/cp1252",
+   "http": "crafted",
+   "as": "c_cp1252",
+   "actor": "agent:test"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://crafted.test/fotos/playa%20azul.png",
+   "http": "crafted",
+   "as": "c_image",
+   "actor": "agent:test"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://crafted.test/descargas/archivo-final.zip",
+   "http": "crafted",
+   "as": "c_zip",
+   "actor": "agent:test"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://offline.crafted.test/notas/ideas_para-el_lienzo.html",
+   "http": "crafted",
+   "as": "c_offline",
+   "actor": "agent:test"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://crafted.test/image-src",
+   "http": "crafted",
+   "as": "c_imagesrc",
+   "actor": "agent:test"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://github.com/apple/swift-argument-parser",
+   "http": "github",
+   "as": "gh_titled",
+   "actor": "agent:test",
+   "title": "Mi parser favorito",
+   "x": 2000,
+   "y": 0
+  },
+  {
+   "do": "previewLink",
+   "url": "https://youtu.be/jNQXAC9IVRw",
+   "http": "youtube"
+  },
+  {
+   "do": "previewLink",
+   "url": "https://crafted.test/svg-image",
+   "http": "crafted"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://www.elmundo.es",
+   "as": "later",
+   "actor": "user",
+   "x": 2000,
+   "y": 400
+  },
+  {
+   "do": "detail",
+   "item": "@later"
+  },
+  {
+   "do": "refreshLink",
+   "item": "@later",
+   "http": "elmundo",
+   "actor": "user",
+   "intent": "Actualizar vista previa",
+   "nameBatch": "refresh1"
+  },
+  {
+   "do": "refreshLink",
+   "item": "@later",
+   "http": "elmundo",
+   "actor": "user"
+  },
+  {
+   "do": "edit",
+   "item": "@c_403",
+   "patch": {
+    "title": "Editado a mano",
+    "summary": "Resumen a mano"
+   },
+   "actor": "user"
+  },
+  {
+   "do": "refreshLink",
+   "item": "@c_403",
+   "http": "crafted",
+   "actor": "user"
+  },
+  {
+   "do": "refreshLink",
+   "item": "@gh",
+   "http": "crafted",
+   "actor": "user"
+  },
+  {
+   "do": "fillLink",
+   "item": "@gh",
+   "http": "github",
+   "actor": "user"
+  },
+  {
+   "do": "edit",
+   "item": "@c_zip",
+   "patch": {
+    "url": "https://crafted.test/cp1252"
+   },
+   "actor": "user"
+  },
+  {
+   "do": "detail",
+   "item": "@c_zip"
+  },
+  {
+   "do": "refreshLink",
+   "item": "@c_zip",
+   "http": "crafted",
+   "actor": "user"
+  },
+  {
+   "do": "apply",
+   "board": "Enlaces",
+   "actor": "user",
+   "plan": [
+    {
+     "op": "add",
+     "text": "una nota",
+     "ref": "nota",
+     "at": [
+      2000,
+      800
+     ]
+    }
+   ]
+  },
+  {
+   "do": "fillLink",
+   "item": "@nota",
+   "http": "crafted"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://crafted.test/article",
+   "http": "crafted",
+   "as": "toVideo",
+   "actor": "user",
+   "x": 2000,
+   "y": 1000
+  },
+  {
+   "do": "edit",
+   "item": "@toVideo",
+   "patch": {
+    "url": "https://youtu.be/jNQXAC9IVRw"
+   },
+   "actor": "user"
+  },
+  {
+   "do": "fillLink",
+   "item": "@toVideo",
+   "http": "youtube",
+   "actor": "user"
+  },
+  {
+   "do": "addLink",
+   "board": "Enlaces",
+   "url": "https://crafted.test/image-src",
+   "http": "crafted",
+   "as": "undoMe",
+   "actor": "user",
+   "x": 2000,
+   "y": 1400,
+   "nameBatch": "undoMeBatch"
+  },
+  {
+   "do": "activity",
+   "board": "Enlaces",
+   "limit": 1
+  },
+  {
+   "do": "undo",
+   "batch": "@undoMeBatch",
+   "actor": "user"
+  },
+  {
+   "do": "detail",
+   "item": "@undoMe"
+  },
+  {
+   "do": "fillLink",
+   "item": "@gh_titled",
+   "http": "github",
+   "continuing": "@undoMeBatch",
+   "actor": "user"
+  },
+  {
+   "do": "assets"
+  },
+  {
+   "do": "apply",
+   "board": "Archivo",
+   "actor": "user",
+   "plan": [
+    {
+     "op": "add",
+     "kind": "link",
+     "url": "https://crafted.test/svg-image",
+     "ref": "al",
+     "at": [
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "do": "fillLink",
+   "item": "@al",
+   "http": "crafted",
+   "actor": "user"
+  },
+  {
+   "do": "addLink",
+   "board": "Archivo",
+   "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+   "http": "youtube",
+   "as": "av",
+   "actor": "user",
+   "x": 400,
+   "y": 0
+  },
+  {
+   "do": "addLink",
+   "board": "Archivo",
+   "url": "https://crafted.test/article",
+   "http": "crafted",
+   "as": "aa",
+   "actor": "user",
+   "x": 800,
+   "y": 0
+  },
+  {
+   "do": "exportArchive",
+   "board": "Archivo",
+   "as": "withPreviews",
+   "dataSummary": true
+  },
+  {
+   "do": "exportArchive",
+   "board": "Archivo",
+   "as": "noData",
+   "includeAssetData": false,
+   "dataSummary": true
+  },
+  {
+   "do": "importArchive",
+   "archive": "withPreviews",
+   "actor": "user",
+   "as": "reimp"
+  },
+  {
+   "do": "boardSnapshot",
+   "board": "@reimp"
+  },
+  {
+   "do": "importArchive",
+   "file": "archives/previews.lienzo",
+   "actor": "user",
+   "as": "crafted_prev"
+  },
+  {
+   "do": "boardSnapshot",
+   "board": "@crafted_prev"
+  },
+  {
+   "do": "boardSnapshot",
+   "board": "Enlaces"
+  }
+ ]
+}

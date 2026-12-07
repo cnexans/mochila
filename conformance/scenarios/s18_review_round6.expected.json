@@ -1,0 +1,3327 @@
+{
+  "steps" : [
+    {
+      "do" : "createBoard",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@r6",
+          "permission" : "free",
+          "title" : "Ronda 6",
+          "updatedBy" : "user",
+          "version" : 1
+        }
+      },
+      "step" : 0
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "application/pdf",
+          "declaredImageURL" : null,
+          "finalURL" : "https://budget.test/cmap-bomba.pdf",
+          "icon" : null,
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "budget.test",
+          "source" : "pdf",
+          "summary" : null,
+          "title" : "Hola bomba",
+          "url" : "https://budget.test/cmap-bomba.pdf",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://budget.test/cmap-bomba.pdf",
+          "GET https://budget.test/favicon.ico"
+        ]
+      },
+      "step" : 1
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "application/pdf",
+          "declaredImageURL" : null,
+          "finalURL" : "https://budget.test/contenido-doble.pdf",
+          "icon" : null,
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "budget.test",
+          "source" : "pdf",
+          "summary" : null,
+          "title" : "Informe doble",
+          "url" : "https://budget.test/contenido-doble.pdf",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://budget.test/contenido-doble.pdf",
+          "GET https://budget.test/favicon.ico"
+        ]
+      },
+      "step" : 2
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "application/pdf",
+          "declaredImageURL" : null,
+          "finalURL" : "https://budget.test/formulario.pdf",
+          "icon" : null,
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "budget.test",
+          "source" : "pdf",
+          "summary" : null,
+          "title" : "Portada",
+          "url" : "https://budget.test/formulario.pdf",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://budget.test/formulario.pdf",
+          "GET https://budget.test/favicon.ico"
+        ]
+      },
+      "step" : 3
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "application/pdf",
+          "declaredImageURL" : null,
+          "finalURL" : "https://budget.test/imagen-enorme.pdf",
+          "icon" : null,
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "budget.test",
+          "source" : "pdf",
+          "summary" : null,
+          "title" : "Imagen enorme",
+          "url" : "https://budget.test/imagen-enorme.pdf",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://budget.test/imagen-enorme.pdf",
+          "GET https://budget.test/favicon.ico"
+        ]
+      },
+      "step" : 4
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "application/pdf",
+          "declaredImageURL" : null,
+          "finalURL" : "https://budget.test/cmaps.pdf",
+          "icon" : null,
+          "image" : {
+            "height" : 1200,
+            "mime" : "image/jpeg",
+            "originalName" : "cmaps.pdf",
+            "reencoded" : true,
+            "sourceURL" : "https://budget.test/cmaps.pdf",
+            "width" : 927
+          },
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "budget.test",
+          "source" : "pdf",
+          "summary" : null,
+          "title" : "UA",
+          "url" : "https://budget.test/cmaps.pdf",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://budget.test/cmaps.pdf"
+        ]
+      },
+      "step" : 5
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "application/pdf",
+          "declaredImageURL" : null,
+          "finalURL" : "https://budget.test/cmap-indirecta.pdf",
+          "icon" : null,
+          "image" : {
+            "height" : 1200,
+            "mime" : "image/jpeg",
+            "originalName" : "cmap-indirecta.pdf",
+            "reencoded" : true,
+            "sourceURL" : "https://budget.test/cmap-indirecta.pdf",
+            "width" : 927
+          },
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "budget.test",
+          "source" : "pdf",
+          "summary" : null,
+          "title" : "Ñandú",
+          "url" : "https://budget.test/cmap-indirecta.pdf",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://budget.test/cmap-indirecta.pdf"
+        ]
+      },
+      "step" : 6
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "application/pdf",
+          "declaredImageURL" : null,
+          "finalURL" : "https://budget.test/sample.pdf",
+          "icon" : null,
+          "image" : {
+            "height" : 1200,
+            "mime" : "image/jpeg",
+            "originalName" : "sample.pdf",
+            "reencoded" : true,
+            "sourceURL" : "https://budget.test/sample.pdf",
+            "width" : 927
+          },
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "budget.test",
+          "source" : "pdf",
+          "summary" : null,
+          "title" : "Sample PDF",
+          "url" : "https://budget.test/sample.pdf",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://budget.test/sample.pdf"
+        ]
+      },
+      "step" : 7
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "application/pdf",
+          "declaredImageURL" : null,
+          "finalURL" : "https://budget.test/informe-anual.pdf",
+          "icon" : null,
+          "image" : {
+            "height" : 1200,
+            "mime" : "image/jpeg",
+            "originalName" : "informe-anual.pdf",
+            "reencoded" : true,
+            "sourceURL" : "https://budget.test/informe-anual.pdf",
+            "width" : 927
+          },
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "budget.test",
+          "source" : "pdf",
+          "summary" : null,
+          "title" : "Informe anual",
+          "url" : "https://budget.test/informe-anual.pdf",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://budget.test/informe-anual.pdf"
+        ]
+      },
+      "step" : 8
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : null,
+          "declaredImageURL" : null,
+          "finalURL" : null,
+          "icon" : null,
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "www.imdb.test",
+          "source" : "derived",
+          "summary" : null,
+          "title" : "imdb.test",
+          "url" : "https://www.imdb.test/title/tt0111161/",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://www.imdb.test/title/tt0111161/",
+          "GET https://www.imdb.test/title/tt0111161/ (browser)",
+          "GET https://www.imdb.test/favicon.ico (browser)"
+        ]
+      },
+      "step" : 9
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : null,
+          "declaredImageURL" : null,
+          "finalURL" : null,
+          "icon" : null,
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "waf2.test",
+          "source" : "derived",
+          "summary" : null,
+          "title" : "waf2.test",
+          "url" : "https://waf2.test/",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://waf2.test/",
+          "GET https://waf2.test/ (browser)",
+          "GET https://waf2.test/favicon.ico (browser)"
+        ]
+      },
+      "step" : 10
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : null,
+          "declaredImageURL" : null,
+          "finalURL" : null,
+          "icon" : null,
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "waf3.test",
+          "source" : "derived",
+          "summary" : null,
+          "title" : "waf3.test",
+          "url" : "https://waf3.test/",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://waf3.test/",
+          "GET https://waf3.test/ (browser)",
+          "GET https://waf3.test/favicon.ico (browser)"
+        ]
+      },
+      "step" : 11
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "text/html",
+          "declaredImageURL" : null,
+          "finalURL" : "https://noscript.test/articulo",
+          "icon" : null,
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "noscript.test",
+          "source" : "html",
+          "summary" : null,
+          "title" : "Artículo real",
+          "url" : "https://noscript.test/articulo",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://noscript.test/articulo",
+          "GET https://noscript.test/favicon.ico"
+        ]
+      },
+      "step" : 12
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "text/html",
+          "declaredImageURL" : null,
+          "finalURL" : "https://www.reddit.test/r/programming/",
+          "icon" : {
+            "bytes" : 99,
+            "height" : 32,
+            "mime" : "image/png",
+            "originalName" : "favicon-32.png",
+            "reencoded" : false,
+            "sha256" : "8774d01c4ebdcf4ec9823e8a8f63d3e321117a3b85382b14f121fc38d5057215",
+            "sourceURL" : "https://www.reddit.test/favicon-32.png",
+            "width" : 32
+          },
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "www.reddit.test",
+          "source" : "html",
+          "summary" : null,
+          "title" : "Programming · reddit.test",
+          "url" : "https://www.reddit.test/r/programming/",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://www.reddit.test/r/programming/",
+          "GET https://www.reddit.test/favicon-32.png"
+        ]
+      },
+      "step" : 13
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "text/html",
+          "declaredImageURL" : null,
+          "finalURL" : "https://www.reddit.test/",
+          "icon" : {
+            "bytes" : 99,
+            "height" : 32,
+            "mime" : "image/png",
+            "originalName" : "favicon-32.png",
+            "reencoded" : false,
+            "sha256" : "8774d01c4ebdcf4ec9823e8a8f63d3e321117a3b85382b14f121fc38d5057215",
+            "sourceURL" : "https://www.reddit.test/favicon-32.png",
+            "width" : 32
+          },
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "www.reddit.test",
+          "source" : "html",
+          "summary" : null,
+          "title" : "Reddit",
+          "url" : "https://www.reddit.test/",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://www.reddit.test/",
+          "GET https://www.reddit.test/favicon-32.png"
+        ]
+      },
+      "step" : 14
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "text/html",
+          "declaredImageURL" : "https://news.test/logo.png",
+          "finalURL" : "https://news.test/seccion/economia",
+          "icon" : null,
+          "image" : {
+            "bytes" : 390,
+            "height" : 150,
+            "mime" : "image/png",
+            "originalName" : "logo.png",
+            "reencoded" : false,
+            "sha256" : "52b467e755473d1c97416a5b8d9423bbf21b5836097800222b7c9c643a54d147",
+            "sourceURL" : "https://news.test/logo.png",
+            "width" : 300
+          },
+          "imageURL" : "https://news.test/logo.png",
+          "kind" : "link",
+          "siteName" : "Diario Test",
+          "source" : "html",
+          "summary" : null,
+          "title" : "Economia · news.test",
+          "url" : "https://news.test/seccion/economia",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://news.test/seccion/economia",
+          "GET https://news.test/logo.png"
+        ]
+      },
+      "step" : 15
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : null,
+          "declaredImageURL" : null,
+          "finalURL" : null,
+          "icon" : null,
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "stack.test",
+          "source" : "derived",
+          "summary" : null,
+          "title" : "Questions 11227809 · stack.test",
+          "url" : "https://stack.test/questions/11227809",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://stack.test/questions/11227809",
+          "GET https://stack.test/questions/11227809 (browser)",
+          "GET https://stack.test/favicon.ico (browser)"
+        ]
+      },
+      "step" : 16
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "text/html",
+          "declaredImageURL" : "http://192.168.1.10/foto.png",
+          "finalURL" : "http://nas.example.com/",
+          "icon" : null,
+          "image" : {
+            "bytes" : 308,
+            "height" : 120,
+            "mime" : "image/png",
+            "originalName" : "foto.png",
+            "reencoded" : false,
+            "sha256" : "fe59b386c889a0a0cdc79ccd2326c67b2673cbb39a2d015d22d059833e957847",
+            "sourceURL" : "http://192.168.1.10/foto.png",
+            "width" : 240
+          },
+          "imageURL" : "http://192.168.1.10/foto.png",
+          "kind" : "link",
+          "siteName" : "nas.example.com",
+          "source" : "html",
+          "summary" : null,
+          "title" : "NAS de casa",
+          "url" : "http://nas.example.com/",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET http://nas.example.com/",
+          "GET http://192.168.1.10/foto.png"
+        ]
+      },
+      "step" : 17
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "text/html",
+          "declaredImageURL" : "http://myserver.tail1234.ts.net:8080/captura.png",
+          "finalURL" : "http://myserver.tail1234.ts.net:8080/",
+          "icon" : null,
+          "image" : {
+            "bytes" : 390,
+            "height" : 150,
+            "mime" : "image/png",
+            "originalName" : "captura.png",
+            "reencoded" : false,
+            "sha256" : "52b467e755473d1c97416a5b8d9423bbf21b5836097800222b7c9c643a54d147",
+            "sourceURL" : "http://myserver.tail1234.ts.net:8080/captura.png",
+            "width" : 300
+          },
+          "imageURL" : "http://myserver.tail1234.ts.net:8080/captura.png",
+          "kind" : "link",
+          "siteName" : "myserver.tail1234.ts.net",
+          "source" : "html",
+          "summary" : null,
+          "title" : "Panel del homelab",
+          "url" : "http://myserver.tail1234.ts.net:8080/",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET http://myserver.tail1234.ts.net:8080/",
+          "GET http://myserver.tail1234.ts.net:8080/captura.png"
+        ]
+      },
+      "step" : 18
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "text/html",
+          "declaredImageURL" : "http://192.168.1.20/x.png",
+          "finalURL" : "https://publico.test/",
+          "icon" : {
+            "bytes" : 99,
+            "height" : 32,
+            "mime" : "image/png",
+            "originalName" : "favicon.ico",
+            "reencoded" : false,
+            "sha256" : "8774d01c4ebdcf4ec9823e8a8f63d3e321117a3b85382b14f121fc38d5057215",
+            "sourceURL" : "https://publico.test/favicon.ico",
+            "width" : 32
+          },
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "publico.test",
+          "source" : "html",
+          "summary" : null,
+          "title" : "Sitio público",
+          "url" : "https://publico.test/",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://publico.test/",
+          "GET https://publico.test/favicon.ico"
+        ]
+      },
+      "step" : 19
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "text/html",
+          "declaredImageURL" : "http://10.0.0.5/logo.png",
+          "finalURL" : "https://mixto.test/",
+          "icon" : null,
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "mixto.test",
+          "source" : "html",
+          "summary" : null,
+          "title" : "Wiki interna del equipo",
+          "url" : "https://mixto.test/",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://mixto.test/",
+          "GET https://mixto.test/favicon.ico"
+        ]
+      },
+      "step" : 20
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+
+        },
+        "batchId" : "@W2",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://budget.test/cmap-bomba.pdf",
+        "item" : {
+          "boardId" : "@r6",
+          "content" : {
+            "contentType" : "application/pdf",
+            "siteName" : "budget.test",
+            "title" : "Hola bomba",
+            "url" : "https://budget.test/cmap-bomba.pdf"
+          },
+          "deleted" : false,
+          "id" : "@bomba",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 260,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        },
+        "placeholder" : {
+          "boardId" : "@r6",
+          "content" : {
+            "siteName" : "budget.test",
+            "url" : "https://budget.test/cmap-bomba.pdf"
+          },
+          "deleted" : false,
+          "id" : "@bomba",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 260,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        },
+        "requests" : [
+          "GET https://budget.test/cmap-bomba.pdf",
+          "GET https://budget.test/favicon.ico"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "pdf"
+      },
+      "step" : 21
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 120,
+            "id" : "fe59b386c889a0a0cdc79ccd2326c67b2673cbb39a2d015d22d059833e957847",
+            "mime" : "image/png",
+            "originalName" : "foto.png",
+            "size" : 308,
+            "width" : 240
+          }
+        },
+        "batchId" : "@W3",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "http://nas.example.com/",
+        "item" : {
+          "boardId" : "@r6",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "fe59b386c889a0a0cdc79ccd2326c67b2673cbb39a2d015d22d059833e957847",
+            "imageURL" : "http://192.168.1.10/foto.png",
+            "siteName" : "nas.example.com",
+            "title" : "NAS de casa",
+            "url" : "http://nas.example.com/"
+          },
+          "deleted" : false,
+          "id" : "@nas",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 260,
+          "x" : 400,
+          "y" : 0,
+          "z" : 2
+        },
+        "placeholder" : {
+          "boardId" : "@r6",
+          "content" : {
+            "siteName" : "nas.example.com",
+            "url" : "http://nas.example.com/"
+          },
+          "deleted" : false,
+          "id" : "@nas",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 260,
+          "x" : 400,
+          "y" : 0,
+          "z" : 2
+        },
+        "requests" : [
+          "GET http://nas.example.com/",
+          "GET http://192.168.1.10/foto.png"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 22
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "batchId" : "@crear",
+        "placeholder" : {
+          "boardId" : "@r6",
+          "content" : {
+            "siteName" : "github.test",
+            "url" : "https://github.test/apple/swift-argument-parser"
+          },
+          "deleted" : false,
+          "id" : "@borrada",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 260,
+          "x" : 0,
+          "y" : 600,
+          "z" : 3
+        }
+      },
+      "step" : 23
+    },
+    {
+      "do" : "delete",
+      "out" : {
+        "boards" : [
+
+        ],
+        "connections" : [
+
+        ],
+        "items" : [
+          "@borrada"
+        ]
+      },
+      "step" : 24
+    },
+    {
+      "do" : "fillLinks",
+      "out" : {
+        "outcomes" : [
+          {
+            "batchId" : "@crear",
+            "batchStatus" : "applied",
+            "changes" : 1,
+            "item" : null,
+            "skipped" : "deleted",
+            "source" : "html"
+          }
+        ],
+        "requests" : [
+          "GET https://github.test/apple/swift-argument-parser",
+          "GET https://opengraph.github.test/repo.png"
+        ]
+      },
+      "step" : 25
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@borrada"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@deshacerBorrar",
+        "undoneBatchId" : "@borrar"
+      },
+      "step" : 26
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Ronda 6",
+        "boardTitle" : "Ronda 6",
+        "deepLink" : "lienzo://b/@r6#@borrada",
+        "item" : {
+          "boardId" : "@r6",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "52b467e755473d1c97416a5b8d9423bbf21b5836097800222b7c9c643a54d147",
+            "imageURL" : "https://opengraph.github.test/repo.png",
+            "siteName" : "GitHub",
+            "title" : "GitHub - apple/swift-argument-parser: Straightforward, type-safe argument parsing for Swift",
+            "url" : "https://github.test/apple/swift-argument-parser"
+          },
+          "deleted" : false,
+          "id" : "@borrada",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 4,
+          "w" : 260,
+          "x" : 0,
+          "y" : 600,
+          "z" : 3
+        },
+        "neighbors" : [
+
+        ],
+        "title" : "GitHub - apple/swift-argument-parser: Straightforward, type-safe argument parsing for Swift"
+      },
+      "step" : 27
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@borrada"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@rehacerBorrar",
+        "undoneBatchId" : "@deshacerBorrar"
+      },
+      "step" : 28
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@borrada"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@W4",
+        "undoneBatchId" : "@rehacerBorrar"
+      },
+      "step" : 29
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Ronda 6",
+        "boardTitle" : "Ronda 6",
+        "deepLink" : "lienzo://b/@r6#@borrada",
+        "item" : {
+          "boardId" : "@r6",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "52b467e755473d1c97416a5b8d9423bbf21b5836097800222b7c9c643a54d147",
+            "imageURL" : "https://opengraph.github.test/repo.png",
+            "siteName" : "GitHub",
+            "title" : "GitHub - apple/swift-argument-parser: Straightforward, type-safe argument parsing for Swift",
+            "url" : "https://github.test/apple/swift-argument-parser"
+          },
+          "deleted" : false,
+          "id" : "@borrada",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 6,
+          "w" : 260,
+          "x" : 0,
+          "y" : 600,
+          "z" : 3
+        },
+        "neighbors" : [
+
+        ],
+        "title" : "GitHub - apple/swift-argument-parser: Straightforward, type-safe argument parsing for Swift"
+      },
+      "step" : 30
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@borrada"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@W5",
+        "undoneBatchId" : "@crear"
+      },
+      "step" : 31
+    },
+    {
+      "do" : "list",
+      "out" : [
+        {
+          "id" : "@bomba",
+          "inConnections" : 0,
+          "kind" : "link",
+          "outConnections" : 0,
+          "title" : "Hola bomba",
+          "updatedBy" : "user",
+          "url" : "https://budget.test/cmap-bomba.pdf",
+          "w" : 260,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "id" : "@nas",
+          "inConnections" : 0,
+          "kind" : "link",
+          "outConnections" : 0,
+          "title" : "NAS de casa",
+          "updatedBy" : "user",
+          "url" : "http://nas.example.com/",
+          "w" : 260,
+          "x" : 400,
+          "y" : 0
+        }
+      ],
+      "step" : 32
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "batchId" : "@crearSola",
+        "placeholder" : {
+          "boardId" : "@r6",
+          "content" : {
+            "siteName" : "lento.test",
+            "url" : "https://lento.test/"
+          },
+          "deleted" : false,
+          "id" : "@sola",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 260,
+          "x" : 400,
+          "y" : 600,
+          "z" : 3
+        }
+      },
+      "step" : 33
+    },
+    {
+      "do" : "delete",
+      "out" : {
+        "boards" : [
+
+        ],
+        "connections" : [
+
+        ],
+        "items" : [
+          "@sola"
+        ]
+      },
+      "step" : 34
+    },
+    {
+      "do" : "fillLinks",
+      "out" : {
+        "outcomes" : [
+          {
+            "batchId" : null,
+            "batchStatus" : null,
+            "changes" : 0,
+            "item" : null,
+            "skipped" : "deleted",
+            "source" : null
+          }
+        ],
+        "requests" : [
+
+        ]
+      },
+      "step" : 35
+    },
+    {
+      "do" : "refreshLinks",
+      "out" : {
+        "outcomes" : [
+          {
+            "batchId" : null,
+            "batchStatus" : null,
+            "changes" : 0,
+            "item" : null,
+            "skipped" : "deleted",
+            "source" : null
+          }
+        ],
+        "requests" : [
+
+        ]
+      },
+      "step" : 36
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@sola"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@W6",
+        "undoneBatchId" : "@borrarSola"
+      },
+      "step" : 37
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Ronda 6",
+        "boardTitle" : "Ronda 6",
+        "deepLink" : "lienzo://b/@r6#@sola",
+        "item" : {
+          "boardId" : "@r6",
+          "content" : {
+            "siteName" : "lento.test",
+            "url" : "https://lento.test/"
+          },
+          "deleted" : false,
+          "id" : "@sola",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 3,
+          "w" : 260,
+          "x" : 400,
+          "y" : 600,
+          "z" : 3
+        },
+        "neighbors" : [
+
+        ],
+        "title" : "https://lento.test/"
+      },
+      "step" : 38
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@pegar",
+        "changes" : 4,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@p1",
+            "kind" : "link",
+            "op" : 0,
+            "ref" : "p1"
+          },
+          {
+            "entity" : "item",
+            "id" : "@p2",
+            "kind" : "link",
+            "op" : 1,
+            "ref" : "p2"
+          },
+          {
+            "entity" : "item",
+            "id" : "@p3",
+            "kind" : "link",
+            "op" : 2,
+            "ref" : "p3"
+          },
+          {
+            "entity" : "item",
+            "id" : "@p4",
+            "kind" : "note",
+            "op" : 3,
+            "ref" : "p4"
+          }
+        ],
+        "refs" : {
+          "p1" : "@p1",
+          "p2" : "@p2",
+          "p3" : "@p3",
+          "p4" : "@p4"
+        },
+        "status" : "applied"
+      },
+      "step" : 39
+    },
+    {
+      "do" : "delete",
+      "out" : {
+        "boards" : [
+
+        ],
+        "connections" : [
+
+        ],
+        "items" : [
+          "@p2"
+        ]
+      },
+      "step" : 40
+    },
+    {
+      "do" : "fillLinks",
+      "out" : {
+        "outcomes" : [
+          {
+            "batchId" : "@pegar",
+            "batchStatus" : "applied",
+            "changes" : 1,
+            "item" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "siteName" : "noscript.test",
+                "title" : "Artículo real",
+                "url" : "https://noscript.test/articulo"
+              },
+              "deleted" : false,
+              "id" : "@p1",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 0,
+              "y" : 1200,
+              "z" : 4
+            },
+            "skipped" : null,
+            "source" : "html"
+          },
+          {
+            "batchId" : "@pegar",
+            "batchStatus" : "applied",
+            "changes" : 1,
+            "item" : null,
+            "skipped" : "deleted",
+            "source" : "html"
+          },
+          {
+            "batchId" : "@pegar",
+            "batchStatus" : "applied",
+            "changes" : 1,
+            "item" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "iconAssetId" : "8774d01c4ebdcf4ec9823e8a8f63d3e321117a3b85382b14f121fc38d5057215",
+                "siteName" : "lento.test",
+                "title" : "Página lenta",
+                "url" : "https://lento.test/"
+              },
+              "deleted" : false,
+              "id" : "@p3",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 800,
+              "y" : 1200,
+              "z" : 6
+            },
+            "skipped" : null,
+            "source" : "html"
+          },
+          {
+            "batchId" : null,
+            "batchStatus" : null,
+            "changes" : 0,
+            "item" : {
+              "boardId" : "@r6",
+              "content" : {
+                "text" : "No es un enlace"
+              },
+              "deleted" : false,
+              "id" : "@p4",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1200,
+              "y" : 1200,
+              "z" : 7
+            },
+            "skipped" : "not_a_link",
+            "source" : null
+          }
+        ],
+        "requests" : [
+          "GET https://noscript.test/articulo",
+          "GET https://noscript.test/favicon.ico",
+          "GET https://www.reddit.test/r/programming/",
+          "GET https://www.reddit.test/favicon-32.png",
+          "GET https://lento.test/",
+          "GET https://lento.test/favicon.ico"
+        ]
+      },
+      "step" : 41
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@p2"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@W7",
+        "undoneBatchId" : "@borrarP2"
+      },
+      "step" : 42
+    },
+    {
+      "do" : "list",
+      "out" : [
+        {
+          "id" : "@bomba",
+          "inConnections" : 0,
+          "kind" : "link",
+          "outConnections" : 0,
+          "title" : "Hola bomba",
+          "updatedBy" : "user",
+          "url" : "https://budget.test/cmap-bomba.pdf",
+          "w" : 260,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "id" : "@nas",
+          "inConnections" : 0,
+          "kind" : "link",
+          "outConnections" : 0,
+          "title" : "NAS de casa",
+          "updatedBy" : "user",
+          "url" : "http://nas.example.com/",
+          "w" : 260,
+          "x" : 400,
+          "y" : 0
+        },
+        {
+          "id" : "@sola",
+          "inConnections" : 0,
+          "kind" : "link",
+          "outConnections" : 0,
+          "title" : "https://lento.test/",
+          "updatedBy" : "user",
+          "url" : "https://lento.test/",
+          "w" : 260,
+          "x" : 400,
+          "y" : 600
+        },
+        {
+          "id" : "@p1",
+          "inConnections" : 0,
+          "kind" : "link",
+          "outConnections" : 0,
+          "title" : "Artículo real",
+          "updatedBy" : "user",
+          "url" : "https://noscript.test/articulo",
+          "w" : 260,
+          "x" : 0,
+          "y" : 1200
+        },
+        {
+          "id" : "@p2",
+          "inConnections" : 0,
+          "kind" : "link",
+          "outConnections" : 0,
+          "title" : "Programming · reddit.test",
+          "updatedBy" : "user",
+          "url" : "https://www.reddit.test/r/programming/",
+          "w" : 260,
+          "x" : 400,
+          "y" : 1200
+        },
+        {
+          "id" : "@p3",
+          "inConnections" : 0,
+          "kind" : "link",
+          "outConnections" : 0,
+          "title" : "Página lenta",
+          "updatedBy" : "user",
+          "url" : "https://lento.test/",
+          "w" : 260,
+          "x" : 800,
+          "y" : 1200
+        },
+        {
+          "id" : "@p4",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "No es un enlace",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 1200,
+          "y" : 1200
+        }
+      ],
+      "step" : 43
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@p3"
+          },
+          {
+            "entity" : "item",
+            "id" : "@p2"
+          },
+          {
+            "entity" : "item",
+            "id" : "@p1"
+          },
+          {
+            "entity" : "item",
+            "id" : "@p4"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@W8",
+        "undoneBatchId" : "@pegar"
+      },
+      "step" : 44
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "batchId" : "@W9",
+        "placeholder" : {
+          "boardId" : "@r6",
+          "content" : {
+            "siteName" : "publico.test",
+            "url" : "https://publico.test/"
+          },
+          "deleted" : false,
+          "id" : "@n1",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 260,
+          "x" : 0,
+          "y" : 1800,
+          "z" : 4
+        }
+      },
+      "step" : 45
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "batchId" : "@W10",
+        "placeholder" : {
+          "boardId" : "@r6",
+          "content" : {
+            "siteName" : "mixto.test",
+            "url" : "https://mixto.test/"
+          },
+          "deleted" : false,
+          "id" : "@n2",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 260,
+          "x" : 400,
+          "y" : 1800,
+          "z" : 5
+        }
+      },
+      "step" : 46
+    },
+    {
+      "do" : "fillLinks",
+      "out" : {
+        "outcomes" : [
+          {
+            "batchId" : "@W11",
+            "batchStatus" : "applied",
+            "changes" : 1,
+            "item" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "iconAssetId" : "8774d01c4ebdcf4ec9823e8a8f63d3e321117a3b85382b14f121fc38d5057215",
+                "siteName" : "publico.test",
+                "title" : "Sitio público",
+                "url" : "https://publico.test/"
+              },
+              "deleted" : false,
+              "id" : "@n1",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 0,
+              "y" : 1800,
+              "z" : 4
+            },
+            "skipped" : null,
+            "source" : "html"
+          },
+          {
+            "batchId" : "@W11",
+            "batchStatus" : "applied",
+            "changes" : 1,
+            "item" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "siteName" : "mixto.test",
+                "title" : "Wiki interna del equipo",
+                "url" : "https://mixto.test/"
+              },
+              "deleted" : false,
+              "id" : "@n2",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 400,
+              "y" : 1800,
+              "z" : 5
+            },
+            "skipped" : null,
+            "source" : "html"
+          }
+        ],
+        "requests" : [
+          "GET https://publico.test/",
+          "GET https://publico.test/favicon.ico",
+          "GET https://mixto.test/",
+          "GET https://mixto.test/favicon.ico"
+        ]
+      },
+      "step" : 47
+    },
+    {
+      "do" : "batches",
+      "out" : [
+        {
+          "actor" : "user",
+          "id" : "@W11",
+          "intent" : "Vistas previas",
+          "status" : "applied"
+        },
+        {
+          "actor" : "user",
+          "id" : "@W10",
+          "status" : "applied"
+        },
+        {
+          "actor" : "user",
+          "id" : "@W9",
+          "status" : "applied"
+        },
+        {
+          "actor" : "user",
+          "id" : "@W8",
+          "intent" : "undo @pegar",
+          "status" : "applied",
+          "undoOf" : "@pegar"
+        },
+        {
+          "actor" : "user",
+          "id" : "@W7",
+          "intent" : "undo @borrarP2",
+          "status" : "applied",
+          "undoOf" : "@borrarP2"
+        },
+        {
+          "actor" : "user",
+          "id" : "@borrarP2",
+          "status" : "undone"
+        },
+        {
+          "actor" : "user",
+          "id" : "@pegar",
+          "status" : "undone"
+        },
+        {
+          "actor" : "user",
+          "id" : "@W6",
+          "intent" : "undo @borrarSola",
+          "status" : "applied",
+          "undoOf" : "@borrarSola"
+        },
+        {
+          "actor" : "user",
+          "id" : "@borrarSola",
+          "status" : "undone"
+        },
+        {
+          "actor" : "user",
+          "id" : "@crearSola",
+          "status" : "applied"
+        },
+        {
+          "actor" : "user",
+          "id" : "@W5",
+          "intent" : "undo @crear",
+          "status" : "applied",
+          "undoOf" : "@crear"
+        },
+        {
+          "actor" : "user",
+          "id" : "@W4",
+          "intent" : "undo @rehacerBorrar: undo @deshacerBorrar: undo @borrar",
+          "status" : "applied",
+          "undoOf" : "@rehacerBorrar"
+        },
+        {
+          "actor" : "user",
+          "id" : "@rehacerBorrar",
+          "intent" : "undo @deshacerBorrar: undo @borrar",
+          "status" : "undone",
+          "undoOf" : "@deshacerBorrar"
+        },
+        {
+          "actor" : "user",
+          "id" : "@deshacerBorrar",
+          "intent" : "undo @borrar",
+          "status" : "undone",
+          "undoOf" : "@borrar"
+        },
+        {
+          "actor" : "user",
+          "id" : "@borrar",
+          "status" : "undone"
+        },
+        {
+          "actor" : "user",
+          "id" : "@crear",
+          "status" : "undone"
+        },
+        {
+          "actor" : "user",
+          "id" : "@W3",
+          "status" : "applied"
+        },
+        {
+          "actor" : "user",
+          "id" : "@W2",
+          "status" : "applied"
+        },
+        {
+          "actor" : "user",
+          "id" : "@W1",
+          "status" : "applied"
+        }
+      ],
+      "step" : 48
+    },
+    {
+      "do" : "assets",
+      "out" : [
+        {
+          "height" : 32,
+          "id" : "8774d01c4ebdcf4ec9823e8a8f63d3e321117a3b85382b14f121fc38d5057215",
+          "mime" : "image/png",
+          "originalName" : "favicon-32.png",
+          "size" : 99,
+          "width" : 32
+        },
+        {
+          "height" : 120,
+          "id" : "fe59b386c889a0a0cdc79ccd2326c67b2673cbb39a2d015d22d059833e957847",
+          "mime" : "image/png",
+          "originalName" : "foto.png",
+          "size" : 308,
+          "width" : 240
+        },
+        {
+          "height" : 150,
+          "id" : "52b467e755473d1c97416a5b8d9423bbf21b5836097800222b7c9c643a54d147",
+          "mime" : "image/png",
+          "originalName" : "repo.png",
+          "size" : 390,
+          "width" : 300
+        }
+      ],
+      "step" : 49
+    },
+    {
+      "do" : "snapshot",
+      "out" : {
+        "assets" : [
+          {
+            "height" : 150,
+            "id" : "52b467e755473d1c97416a5b8d9423bbf21b5836097800222b7c9c643a54d147",
+            "mime" : "image/png",
+            "originalName" : "repo.png",
+            "size" : 390,
+            "width" : 300
+          },
+          {
+            "height" : 32,
+            "id" : "8774d01c4ebdcf4ec9823e8a8f63d3e321117a3b85382b14f121fc38d5057215",
+            "mime" : "image/png",
+            "originalName" : "favicon-32.png",
+            "size" : 99,
+            "width" : 32
+          },
+          {
+            "height" : 120,
+            "id" : "fe59b386c889a0a0cdc79ccd2326c67b2673cbb39a2d015d22d059833e957847",
+            "mime" : "image/png",
+            "originalName" : "foto.png",
+            "size" : 308,
+            "width" : 240
+          }
+        ],
+        "batches" : [
+          {
+            "actor" : "user",
+            "id" : "@W1",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W2",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W3",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@crear",
+            "status" : "undone"
+          },
+          {
+            "actor" : "user",
+            "id" : "@borrar",
+            "status" : "undone"
+          },
+          {
+            "actor" : "user",
+            "id" : "@deshacerBorrar",
+            "intent" : "undo @borrar",
+            "status" : "undone",
+            "undoOf" : "@borrar"
+          },
+          {
+            "actor" : "user",
+            "id" : "@rehacerBorrar",
+            "intent" : "undo @deshacerBorrar: undo @borrar",
+            "status" : "undone",
+            "undoOf" : "@deshacerBorrar"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W4",
+            "intent" : "undo @rehacerBorrar: undo @deshacerBorrar: undo @borrar",
+            "status" : "applied",
+            "undoOf" : "@rehacerBorrar"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W5",
+            "intent" : "undo @crear",
+            "status" : "applied",
+            "undoOf" : "@crear"
+          },
+          {
+            "actor" : "user",
+            "id" : "@crearSola",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@borrarSola",
+            "status" : "undone"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W6",
+            "intent" : "undo @borrarSola",
+            "status" : "applied",
+            "undoOf" : "@borrarSola"
+          },
+          {
+            "actor" : "user",
+            "id" : "@pegar",
+            "status" : "undone"
+          },
+          {
+            "actor" : "user",
+            "id" : "@borrarP2",
+            "status" : "undone"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W7",
+            "intent" : "undo @borrarP2",
+            "status" : "applied",
+            "undoOf" : "@borrarP2"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W8",
+            "intent" : "undo @pegar",
+            "status" : "applied",
+            "undoOf" : "@pegar"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W9",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W10",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W11",
+            "intent" : "Vistas previas",
+            "status" : "applied"
+          }
+        ],
+        "boards" : [
+          {
+            "deleted" : false,
+            "id" : "@r6",
+            "permission" : "free",
+            "title" : "Ronda 6",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "boardsFts" : [
+          {
+            "boardId" : "@r6",
+            "title" : "Ronda 6"
+          }
+        ],
+        "changes" : [
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@r6",
+              "permission" : "free",
+              "title" : "Ronda 6",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W1",
+            "boardId" : "@r6",
+            "entity" : "board",
+            "entityId" : "@r6",
+            "op" : "create",
+            "seq" : 1
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "siteName" : "budget.test",
+                "url" : "https://budget.test/cmap-bomba.pdf"
+              },
+              "deleted" : false,
+              "id" : "@bomba",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W2",
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@bomba",
+            "op" : "create",
+            "seq" : 2
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "application/pdf",
+                "siteName" : "budget.test",
+                "title" : "Hola bomba",
+                "url" : "https://budget.test/cmap-bomba.pdf"
+              },
+              "deleted" : false,
+              "id" : "@bomba",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W2",
+            "before" : {
+              "boardId" : "@r6",
+              "content" : {
+                "siteName" : "budget.test",
+                "url" : "https://budget.test/cmap-bomba.pdf"
+              },
+              "deleted" : false,
+              "id" : "@bomba",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@bomba",
+            "op" : "update",
+            "seq" : 3
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "siteName" : "nas.example.com",
+                "url" : "http://nas.example.com/"
+              },
+              "deleted" : false,
+              "id" : "@nas",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 400,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W3",
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@nas",
+            "op" : "create",
+            "seq" : 4
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "fe59b386c889a0a0cdc79ccd2326c67b2673cbb39a2d015d22d059833e957847",
+                "imageURL" : "http://192.168.1.10/foto.png",
+                "siteName" : "nas.example.com",
+                "title" : "NAS de casa",
+                "url" : "http://nas.example.com/"
+              },
+              "deleted" : false,
+              "id" : "@nas",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 400,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W3",
+            "before" : {
+              "boardId" : "@r6",
+              "content" : {
+                "siteName" : "nas.example.com",
+                "url" : "http://nas.example.com/"
+              },
+              "deleted" : false,
+              "id" : "@nas",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 400,
+              "y" : 0,
+              "z" : 2
+            },
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@nas",
+            "op" : "update",
+            "seq" : 5
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "siteName" : "github.test",
+                "url" : "https://github.test/apple/swift-argument-parser"
+              },
+              "deleted" : false,
+              "id" : "@borrada",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 3
+            },
+            "batchId" : "@crear",
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@borrada",
+            "op" : "create",
+            "seq" : 6
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "siteName" : "github.test",
+                "url" : "https://github.test/apple/swift-argument-parser"
+              },
+              "deleted" : true,
+              "id" : "@borrada",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 3
+            },
+            "batchId" : "@borrar",
+            "before" : {
+              "boardId" : "@r6",
+              "content" : {
+                "siteName" : "github.test",
+                "url" : "https://github.test/apple/swift-argument-parser"
+              },
+              "deleted" : false,
+              "id" : "@borrada",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 3
+            },
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@borrada",
+            "op" : "delete",
+            "seq" : 7
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "52b467e755473d1c97416a5b8d9423bbf21b5836097800222b7c9c643a54d147",
+                "imageURL" : "https://opengraph.github.test/repo.png",
+                "siteName" : "GitHub",
+                "title" : "GitHub - apple/swift-argument-parser: Straightforward, type-safe argument parsing for Swift",
+                "url" : "https://github.test/apple/swift-argument-parser"
+              },
+              "deleted" : true,
+              "id" : "@borrada",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 3
+            },
+            "batchId" : "@crear",
+            "before" : {
+              "boardId" : "@r6",
+              "content" : {
+                "siteName" : "github.test",
+                "url" : "https://github.test/apple/swift-argument-parser"
+              },
+              "deleted" : true,
+              "id" : "@borrada",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 3
+            },
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@borrada",
+            "op" : "update",
+            "seq" : 8
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "52b467e755473d1c97416a5b8d9423bbf21b5836097800222b7c9c643a54d147",
+                "imageURL" : "https://opengraph.github.test/repo.png",
+                "siteName" : "GitHub",
+                "title" : "GitHub - apple/swift-argument-parser: Straightforward, type-safe argument parsing for Swift",
+                "url" : "https://github.test/apple/swift-argument-parser"
+              },
+              "deleted" : false,
+              "id" : "@borrada",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 4,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 3
+            },
+            "batchId" : "@deshacerBorrar",
+            "before" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "52b467e755473d1c97416a5b8d9423bbf21b5836097800222b7c9c643a54d147",
+                "imageURL" : "https://opengraph.github.test/repo.png",
+                "siteName" : "GitHub",
+                "title" : "GitHub - apple/swift-argument-parser: Straightforward, type-safe argument parsing for Swift",
+                "url" : "https://github.test/apple/swift-argument-parser"
+              },
+              "deleted" : true,
+              "id" : "@borrada",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 3
+            },
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@borrada",
+            "op" : "create",
+            "seq" : 9
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "52b467e755473d1c97416a5b8d9423bbf21b5836097800222b7c9c643a54d147",
+                "imageURL" : "https://opengraph.github.test/repo.png",
+                "siteName" : "GitHub",
+                "title" : "GitHub - apple/swift-argument-parser: Straightforward, type-safe argument parsing for Swift",
+                "url" : "https://github.test/apple/swift-argument-parser"
+              },
+              "deleted" : true,
+              "id" : "@borrada",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 5,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 3
+            },
+            "batchId" : "@rehacerBorrar",
+            "before" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "52b467e755473d1c97416a5b8d9423bbf21b5836097800222b7c9c643a54d147",
+                "imageURL" : "https://opengraph.github.test/repo.png",
+                "siteName" : "GitHub",
+                "title" : "GitHub - apple/swift-argument-parser: Straightforward, type-safe argument parsing for Swift",
+                "url" : "https://github.test/apple/swift-argument-parser"
+              },
+              "deleted" : false,
+              "id" : "@borrada",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 4,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 3
+            },
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@borrada",
+            "op" : "delete",
+            "seq" : 10
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "52b467e755473d1c97416a5b8d9423bbf21b5836097800222b7c9c643a54d147",
+                "imageURL" : "https://opengraph.github.test/repo.png",
+                "siteName" : "GitHub",
+                "title" : "GitHub - apple/swift-argument-parser: Straightforward, type-safe argument parsing for Swift",
+                "url" : "https://github.test/apple/swift-argument-parser"
+              },
+              "deleted" : false,
+              "id" : "@borrada",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 6,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 3
+            },
+            "batchId" : "@W4",
+            "before" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "52b467e755473d1c97416a5b8d9423bbf21b5836097800222b7c9c643a54d147",
+                "imageURL" : "https://opengraph.github.test/repo.png",
+                "siteName" : "GitHub",
+                "title" : "GitHub - apple/swift-argument-parser: Straightforward, type-safe argument parsing for Swift",
+                "url" : "https://github.test/apple/swift-argument-parser"
+              },
+              "deleted" : true,
+              "id" : "@borrada",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 5,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 3
+            },
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@borrada",
+            "op" : "create",
+            "seq" : 11
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "52b467e755473d1c97416a5b8d9423bbf21b5836097800222b7c9c643a54d147",
+                "imageURL" : "https://opengraph.github.test/repo.png",
+                "siteName" : "GitHub",
+                "title" : "GitHub - apple/swift-argument-parser: Straightforward, type-safe argument parsing for Swift",
+                "url" : "https://github.test/apple/swift-argument-parser"
+              },
+              "deleted" : true,
+              "id" : "@borrada",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 7,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 3
+            },
+            "batchId" : "@W5",
+            "before" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "52b467e755473d1c97416a5b8d9423bbf21b5836097800222b7c9c643a54d147",
+                "imageURL" : "https://opengraph.github.test/repo.png",
+                "siteName" : "GitHub",
+                "title" : "GitHub - apple/swift-argument-parser: Straightforward, type-safe argument parsing for Swift",
+                "url" : "https://github.test/apple/swift-argument-parser"
+              },
+              "deleted" : false,
+              "id" : "@borrada",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 6,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 3
+            },
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@borrada",
+            "op" : "delete",
+            "seq" : 12
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "siteName" : "lento.test",
+                "url" : "https://lento.test/"
+              },
+              "deleted" : false,
+              "id" : "@sola",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 400,
+              "y" : 600,
+              "z" : 3
+            },
+            "batchId" : "@crearSola",
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@sola",
+            "op" : "create",
+            "seq" : 13
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "siteName" : "lento.test",
+                "url" : "https://lento.test/"
+              },
+              "deleted" : true,
+              "id" : "@sola",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 400,
+              "y" : 600,
+              "z" : 3
+            },
+            "batchId" : "@borrarSola",
+            "before" : {
+              "boardId" : "@r6",
+              "content" : {
+                "siteName" : "lento.test",
+                "url" : "https://lento.test/"
+              },
+              "deleted" : false,
+              "id" : "@sola",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 400,
+              "y" : 600,
+              "z" : 3
+            },
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@sola",
+            "op" : "delete",
+            "seq" : 14
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "siteName" : "lento.test",
+                "url" : "https://lento.test/"
+              },
+              "deleted" : false,
+              "id" : "@sola",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 260,
+              "x" : 400,
+              "y" : 600,
+              "z" : 3
+            },
+            "batchId" : "@W6",
+            "before" : {
+              "boardId" : "@r6",
+              "content" : {
+                "siteName" : "lento.test",
+                "url" : "https://lento.test/"
+              },
+              "deleted" : true,
+              "id" : "@sola",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 400,
+              "y" : 600,
+              "z" : 3
+            },
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@sola",
+            "op" : "create",
+            "seq" : 15
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "siteName" : "noscript.test",
+                "url" : "https://noscript.test/articulo"
+              },
+              "deleted" : false,
+              "id" : "@p1",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 1200,
+              "z" : 4
+            },
+            "batchId" : "@pegar",
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@p1",
+            "op" : "create",
+            "seq" : 16
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "siteName" : "www.reddit.test",
+                "url" : "https://www.reddit.test/r/programming/"
+              },
+              "deleted" : false,
+              "id" : "@p2",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 400,
+              "y" : 1200,
+              "z" : 5
+            },
+            "batchId" : "@pegar",
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@p2",
+            "op" : "create",
+            "seq" : 17
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "siteName" : "lento.test",
+                "url" : "https://lento.test/"
+              },
+              "deleted" : false,
+              "id" : "@p3",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 800,
+              "y" : 1200,
+              "z" : 6
+            },
+            "batchId" : "@pegar",
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@p3",
+            "op" : "create",
+            "seq" : 18
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "text" : "No es un enlace"
+              },
+              "deleted" : false,
+              "id" : "@p4",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1200,
+              "y" : 1200,
+              "z" : 7
+            },
+            "batchId" : "@pegar",
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@p4",
+            "op" : "create",
+            "seq" : 19
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "siteName" : "www.reddit.test",
+                "url" : "https://www.reddit.test/r/programming/"
+              },
+              "deleted" : true,
+              "id" : "@p2",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 400,
+              "y" : 1200,
+              "z" : 5
+            },
+            "batchId" : "@borrarP2",
+            "before" : {
+              "boardId" : "@r6",
+              "content" : {
+                "siteName" : "www.reddit.test",
+                "url" : "https://www.reddit.test/r/programming/"
+              },
+              "deleted" : false,
+              "id" : "@p2",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 400,
+              "y" : 1200,
+              "z" : 5
+            },
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@p2",
+            "op" : "delete",
+            "seq" : 20
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "siteName" : "noscript.test",
+                "title" : "Artículo real",
+                "url" : "https://noscript.test/articulo"
+              },
+              "deleted" : false,
+              "id" : "@p1",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 0,
+              "y" : 1200,
+              "z" : 4
+            },
+            "batchId" : "@pegar",
+            "before" : {
+              "boardId" : "@r6",
+              "content" : {
+                "siteName" : "noscript.test",
+                "url" : "https://noscript.test/articulo"
+              },
+              "deleted" : false,
+              "id" : "@p1",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 1200,
+              "z" : 4
+            },
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@p1",
+            "op" : "update",
+            "seq" : 21
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "iconAssetId" : "8774d01c4ebdcf4ec9823e8a8f63d3e321117a3b85382b14f121fc38d5057215",
+                "siteName" : "www.reddit.test",
+                "title" : "Programming · reddit.test",
+                "url" : "https://www.reddit.test/r/programming/"
+              },
+              "deleted" : true,
+              "id" : "@p2",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 260,
+              "x" : 400,
+              "y" : 1200,
+              "z" : 5
+            },
+            "batchId" : "@pegar",
+            "before" : {
+              "boardId" : "@r6",
+              "content" : {
+                "siteName" : "www.reddit.test",
+                "url" : "https://www.reddit.test/r/programming/"
+              },
+              "deleted" : true,
+              "id" : "@p2",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 400,
+              "y" : 1200,
+              "z" : 5
+            },
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@p2",
+            "op" : "update",
+            "seq" : 22
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "iconAssetId" : "8774d01c4ebdcf4ec9823e8a8f63d3e321117a3b85382b14f121fc38d5057215",
+                "siteName" : "lento.test",
+                "title" : "Página lenta",
+                "url" : "https://lento.test/"
+              },
+              "deleted" : false,
+              "id" : "@p3",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 800,
+              "y" : 1200,
+              "z" : 6
+            },
+            "batchId" : "@pegar",
+            "before" : {
+              "boardId" : "@r6",
+              "content" : {
+                "siteName" : "lento.test",
+                "url" : "https://lento.test/"
+              },
+              "deleted" : false,
+              "id" : "@p3",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 800,
+              "y" : 1200,
+              "z" : 6
+            },
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@p3",
+            "op" : "update",
+            "seq" : 23
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "iconAssetId" : "8774d01c4ebdcf4ec9823e8a8f63d3e321117a3b85382b14f121fc38d5057215",
+                "siteName" : "www.reddit.test",
+                "title" : "Programming · reddit.test",
+                "url" : "https://www.reddit.test/r/programming/"
+              },
+              "deleted" : false,
+              "id" : "@p2",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 4,
+              "w" : 260,
+              "x" : 400,
+              "y" : 1200,
+              "z" : 5
+            },
+            "batchId" : "@W7",
+            "before" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "iconAssetId" : "8774d01c4ebdcf4ec9823e8a8f63d3e321117a3b85382b14f121fc38d5057215",
+                "siteName" : "www.reddit.test",
+                "title" : "Programming · reddit.test",
+                "url" : "https://www.reddit.test/r/programming/"
+              },
+              "deleted" : true,
+              "id" : "@p2",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 260,
+              "x" : 400,
+              "y" : 1200,
+              "z" : 5
+            },
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@p2",
+            "op" : "create",
+            "seq" : 24
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "iconAssetId" : "8774d01c4ebdcf4ec9823e8a8f63d3e321117a3b85382b14f121fc38d5057215",
+                "siteName" : "lento.test",
+                "title" : "Página lenta",
+                "url" : "https://lento.test/"
+              },
+              "deleted" : true,
+              "id" : "@p3",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 260,
+              "x" : 800,
+              "y" : 1200,
+              "z" : 6
+            },
+            "batchId" : "@W8",
+            "before" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "iconAssetId" : "8774d01c4ebdcf4ec9823e8a8f63d3e321117a3b85382b14f121fc38d5057215",
+                "siteName" : "lento.test",
+                "title" : "Página lenta",
+                "url" : "https://lento.test/"
+              },
+              "deleted" : false,
+              "id" : "@p3",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 800,
+              "y" : 1200,
+              "z" : 6
+            },
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@p3",
+            "op" : "delete",
+            "seq" : 25
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "iconAssetId" : "8774d01c4ebdcf4ec9823e8a8f63d3e321117a3b85382b14f121fc38d5057215",
+                "siteName" : "www.reddit.test",
+                "title" : "Programming · reddit.test",
+                "url" : "https://www.reddit.test/r/programming/"
+              },
+              "deleted" : true,
+              "id" : "@p2",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 5,
+              "w" : 260,
+              "x" : 400,
+              "y" : 1200,
+              "z" : 5
+            },
+            "batchId" : "@W8",
+            "before" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "iconAssetId" : "8774d01c4ebdcf4ec9823e8a8f63d3e321117a3b85382b14f121fc38d5057215",
+                "siteName" : "www.reddit.test",
+                "title" : "Programming · reddit.test",
+                "url" : "https://www.reddit.test/r/programming/"
+              },
+              "deleted" : false,
+              "id" : "@p2",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 4,
+              "w" : 260,
+              "x" : 400,
+              "y" : 1200,
+              "z" : 5
+            },
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@p2",
+            "op" : "delete",
+            "seq" : 26
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "siteName" : "noscript.test",
+                "title" : "Artículo real",
+                "url" : "https://noscript.test/articulo"
+              },
+              "deleted" : true,
+              "id" : "@p1",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 260,
+              "x" : 0,
+              "y" : 1200,
+              "z" : 4
+            },
+            "batchId" : "@W8",
+            "before" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "siteName" : "noscript.test",
+                "title" : "Artículo real",
+                "url" : "https://noscript.test/articulo"
+              },
+              "deleted" : false,
+              "id" : "@p1",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 0,
+              "y" : 1200,
+              "z" : 4
+            },
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@p1",
+            "op" : "delete",
+            "seq" : 27
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "text" : "No es un enlace"
+              },
+              "deleted" : true,
+              "id" : "@p4",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 1200,
+              "y" : 1200,
+              "z" : 7
+            },
+            "batchId" : "@W8",
+            "before" : {
+              "boardId" : "@r6",
+              "content" : {
+                "text" : "No es un enlace"
+              },
+              "deleted" : false,
+              "id" : "@p4",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1200,
+              "y" : 1200,
+              "z" : 7
+            },
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@p4",
+            "op" : "delete",
+            "seq" : 28
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "siteName" : "publico.test",
+                "url" : "https://publico.test/"
+              },
+              "deleted" : false,
+              "id" : "@n1",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 1800,
+              "z" : 4
+            },
+            "batchId" : "@W9",
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@n1",
+            "op" : "create",
+            "seq" : 29
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "siteName" : "mixto.test",
+                "url" : "https://mixto.test/"
+              },
+              "deleted" : false,
+              "id" : "@n2",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 400,
+              "y" : 1800,
+              "z" : 5
+            },
+            "batchId" : "@W10",
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@n2",
+            "op" : "create",
+            "seq" : 30
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "iconAssetId" : "8774d01c4ebdcf4ec9823e8a8f63d3e321117a3b85382b14f121fc38d5057215",
+                "siteName" : "publico.test",
+                "title" : "Sitio público",
+                "url" : "https://publico.test/"
+              },
+              "deleted" : false,
+              "id" : "@n1",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 0,
+              "y" : 1800,
+              "z" : 4
+            },
+            "batchId" : "@W11",
+            "before" : {
+              "boardId" : "@r6",
+              "content" : {
+                "siteName" : "publico.test",
+                "url" : "https://publico.test/"
+              },
+              "deleted" : false,
+              "id" : "@n1",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 1800,
+              "z" : 4
+            },
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@n1",
+            "op" : "update",
+            "seq" : 31
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r6",
+              "content" : {
+                "contentType" : "text/html",
+                "siteName" : "mixto.test",
+                "title" : "Wiki interna del equipo",
+                "url" : "https://mixto.test/"
+              },
+              "deleted" : false,
+              "id" : "@n2",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 400,
+              "y" : 1800,
+              "z" : 5
+            },
+            "batchId" : "@W11",
+            "before" : {
+              "boardId" : "@r6",
+              "content" : {
+                "siteName" : "mixto.test",
+                "url" : "https://mixto.test/"
+              },
+              "deleted" : false,
+              "id" : "@n2",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 400,
+              "y" : 1800,
+              "z" : 5
+            },
+            "boardId" : "@r6",
+            "entity" : "item",
+            "entityId" : "@n2",
+            "op" : "update",
+            "seq" : 32
+          }
+        ],
+        "connections" : [
+
+        ],
+        "items" : [
+          {
+            "boardId" : "@r6",
+            "content" : {
+              "contentType" : "application/pdf",
+              "siteName" : "budget.test",
+              "title" : "Hola bomba",
+              "url" : "https://budget.test/cmap-bomba.pdf"
+            },
+            "deleted" : false,
+            "id" : "@bomba",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 260,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@r6",
+            "content" : {
+              "contentType" : "text/html",
+              "imageAssetId" : "fe59b386c889a0a0cdc79ccd2326c67b2673cbb39a2d015d22d059833e957847",
+              "imageURL" : "http://192.168.1.10/foto.png",
+              "siteName" : "nas.example.com",
+              "title" : "NAS de casa",
+              "url" : "http://nas.example.com/"
+            },
+            "deleted" : false,
+            "id" : "@nas",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 260,
+            "x" : 400,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "@r6",
+            "content" : {
+              "contentType" : "text/html",
+              "imageAssetId" : "52b467e755473d1c97416a5b8d9423bbf21b5836097800222b7c9c643a54d147",
+              "imageURL" : "https://opengraph.github.test/repo.png",
+              "siteName" : "GitHub",
+              "title" : "GitHub - apple/swift-argument-parser: Straightforward, type-safe argument parsing for Swift",
+              "url" : "https://github.test/apple/swift-argument-parser"
+            },
+            "deleted" : true,
+            "id" : "@borrada",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 7,
+            "w" : 260,
+            "x" : 0,
+            "y" : 600,
+            "z" : 3
+          },
+          {
+            "boardId" : "@r6",
+            "content" : {
+              "siteName" : "lento.test",
+              "url" : "https://lento.test/"
+            },
+            "deleted" : false,
+            "id" : "@sola",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 260,
+            "x" : 400,
+            "y" : 600,
+            "z" : 3
+          },
+          {
+            "boardId" : "@r6",
+            "content" : {
+              "contentType" : "text/html",
+              "siteName" : "noscript.test",
+              "title" : "Artículo real",
+              "url" : "https://noscript.test/articulo"
+            },
+            "deleted" : true,
+            "id" : "@p1",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 260,
+            "x" : 0,
+            "y" : 1200,
+            "z" : 4
+          },
+          {
+            "boardId" : "@r6",
+            "content" : {
+              "contentType" : "text/html",
+              "iconAssetId" : "8774d01c4ebdcf4ec9823e8a8f63d3e321117a3b85382b14f121fc38d5057215",
+              "siteName" : "www.reddit.test",
+              "title" : "Programming · reddit.test",
+              "url" : "https://www.reddit.test/r/programming/"
+            },
+            "deleted" : true,
+            "id" : "@p2",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 5,
+            "w" : 260,
+            "x" : 400,
+            "y" : 1200,
+            "z" : 5
+          },
+          {
+            "boardId" : "@r6",
+            "content" : {
+              "contentType" : "text/html",
+              "iconAssetId" : "8774d01c4ebdcf4ec9823e8a8f63d3e321117a3b85382b14f121fc38d5057215",
+              "siteName" : "lento.test",
+              "title" : "Página lenta",
+              "url" : "https://lento.test/"
+            },
+            "deleted" : true,
+            "id" : "@p3",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 260,
+            "x" : 800,
+            "y" : 1200,
+            "z" : 6
+          },
+          {
+            "boardId" : "@r6",
+            "content" : {
+              "text" : "No es un enlace"
+            },
+            "deleted" : true,
+            "id" : "@p4",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : 1200,
+            "y" : 1200,
+            "z" : 7
+          },
+          {
+            "boardId" : "@r6",
+            "content" : {
+              "contentType" : "text/html",
+              "iconAssetId" : "8774d01c4ebdcf4ec9823e8a8f63d3e321117a3b85382b14f121fc38d5057215",
+              "siteName" : "publico.test",
+              "title" : "Sitio público",
+              "url" : "https://publico.test/"
+            },
+            "deleted" : false,
+            "id" : "@n1",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 260,
+            "x" : 0,
+            "y" : 1800,
+            "z" : 4
+          },
+          {
+            "boardId" : "@r6",
+            "content" : {
+              "contentType" : "text/html",
+              "siteName" : "mixto.test",
+              "title" : "Wiki interna del equipo",
+              "url" : "https://mixto.test/"
+            },
+            "deleted" : false,
+            "id" : "@n2",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 260,
+            "x" : 400,
+            "y" : 1800,
+            "z" : 5
+          }
+        ],
+        "itemsFts" : [
+          {
+            "boardId" : "@r6",
+            "body" : "https://budget.test/cmap-bomba.pdf\nbudget.test",
+            "itemId" : "@bomba",
+            "kind" : "link",
+            "title" : "Hola bomba"
+          },
+          {
+            "boardId" : "@r6",
+            "body" : "https://publico.test/\npublico.test",
+            "itemId" : "@n1",
+            "kind" : "link",
+            "title" : "Sitio público"
+          },
+          {
+            "boardId" : "@r6",
+            "body" : "https://mixto.test/\nmixto.test",
+            "itemId" : "@n2",
+            "kind" : "link",
+            "title" : "Wiki interna del equipo"
+          },
+          {
+            "boardId" : "@r6",
+            "body" : "http://nas.example.com/\nnas.example.com",
+            "itemId" : "@nas",
+            "kind" : "link",
+            "title" : "NAS de casa"
+          },
+          {
+            "boardId" : "@r6",
+            "body" : "https://lento.test/\nlento.test",
+            "itemId" : "@sola",
+            "kind" : "link",
+            "title" : "https://lento.test/"
+          }
+        ],
+        "links" : [
+
+        ]
+      },
+      "step" : 50
+    }
+  ]
+}

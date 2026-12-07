@@ -1,0 +1,1098 @@
+{
+  "steps" : [
+    {
+      "do" : "search",
+      "out" : [
+        {
+          "boardId" : "bbsrchb222",
+          "boardPath" : "/Investigación de mercado/Mercados emergentes",
+          "entity" : "board",
+          "id" : "bbsrchb222",
+          "title" : "Mercados emergentes"
+        },
+        {
+          "boardId" : "bbsrch2222",
+          "boardPath" : "/Investigación de mercado",
+          "entity" : "board",
+          "id" : "bbsrch2222",
+          "title" : "Investigación de mercado"
+        },
+        {
+          "boardId" : "bbsrch2222",
+          "boardPath" : "/Investigación de mercado",
+          "entity" : "item",
+          "id" : "iisrche222",
+          "kind" : "board",
+          "title" : "Mercados emergentes"
+        },
+        {
+          "boardId" : "bbsrchb222",
+          "boardPath" : "/Investigación de mercado/Mercados emergentes",
+          "entity" : "item",
+          "id" : "iisrchc222",
+          "kind" : "note",
+          "snippet" : "Brasil y México: ⟦mercados⟧ emergentes",
+          "title" : "Brasil y México: mercados emergentes"
+        },
+        {
+          "boardId" : "bbsrch2222",
+          "boardPath" : "/Investigación de mercado",
+          "entity" : "item",
+          "id" : "iisrcha222",
+          "kind" : "note",
+          "snippet" : "Análisis del ⟦mercado⟧ español\ncon datos de 2024",
+          "title" : "Análisis del mercado español"
+        },
+        {
+          "boardId" : "bbsrch2222",
+          "boardPath" : "/Investigación de mercado",
+          "entity" : "item",
+          "id" : "iisrchb222",
+          "kind" : "link",
+          "snippet" : "https://⟦mercado⟧.example.com/informe\nTendencias del ⟦mercado⟧\n⟦Mercado⟧ Ejemplo",
+          "title" : "Informe anual"
+        }
+      ],
+      "step" : 0
+    },
+    {
+      "do" : "search",
+      "out" : [
+        {
+          "boardId" : "bbsrch2222",
+          "boardPath" : "/Investigación de mercado",
+          "entity" : "item",
+          "id" : "iisrcha222",
+          "kind" : "note",
+          "snippet" : "Análisis del ⟦mercado⟧ ⟦español⟧\ncon datos de 2024",
+          "title" : "Análisis del mercado español"
+        }
+      ],
+      "step" : 1
+    },
+    {
+      "do" : "search",
+      "out" : [
+        {
+          "boardId" : "bbsrchb222",
+          "boardPath" : "/Investigación de mercado/Mercados emergentes",
+          "entity" : "board",
+          "id" : "bbsrchb222",
+          "title" : "Mercados emergentes"
+        },
+        {
+          "boardId" : "bbsrch2222",
+          "boardPath" : "/Investigación de mercado",
+          "entity" : "board",
+          "id" : "bbsrch2222",
+          "title" : "Investigación de mercado"
+        },
+        {
+          "boardId" : "bbsrchc222",
+          "boardPath" : "/Otra cosa",
+          "entity" : "item",
+          "id" : "iisrchf222",
+          "kind" : "column",
+          "title" : "Mercadillo"
+        },
+        {
+          "boardId" : "bbsrch2222",
+          "boardPath" : "/Investigación de mercado",
+          "entity" : "item",
+          "id" : "iisrche222",
+          "kind" : "board",
+          "title" : "Mercados emergentes"
+        },
+        {
+          "boardId" : "bbsrchb222",
+          "boardPath" : "/Investigación de mercado/Mercados emergentes",
+          "entity" : "item",
+          "id" : "iisrchc222",
+          "kind" : "note",
+          "snippet" : "Brasil y México: ⟦mercados⟧ emergentes",
+          "title" : "Brasil y México: mercados emergentes"
+        },
+        {
+          "boardId" : "bbsrch2222",
+          "boardPath" : "/Investigación de mercado",
+          "entity" : "item",
+          "id" : "iisrcha222",
+          "kind" : "note",
+          "snippet" : "Análisis del ⟦mercado⟧ español\ncon datos de 2024",
+          "title" : "Análisis del mercado español"
+        },
+        {
+          "boardId" : "bbsrch2222",
+          "boardPath" : "/Investigación de mercado",
+          "entity" : "item",
+          "id" : "iisrchb222",
+          "kind" : "link",
+          "snippet" : "https://⟦mercado⟧.example.com/informe\nTendencias del ⟦mercado⟧\n⟦Mercado⟧ Ejemplo",
+          "title" : "Informe anual"
+        }
+      ],
+      "step" : 2
+    },
+    {
+      "do" : "search",
+      "out" : [
+        {
+          "boardId" : "bbsrchb222",
+          "boardPath" : "/Investigación de mercado/Mercados emergentes",
+          "entity" : "board",
+          "id" : "bbsrchb222",
+          "title" : "Mercados emergentes"
+        },
+        {
+          "boardId" : "bbsrch2222",
+          "boardPath" : "/Investigación de mercado",
+          "entity" : "item",
+          "id" : "iisrche222",
+          "kind" : "board",
+          "title" : "Mercados emergentes"
+        },
+        {
+          "boardId" : "bbsrch2222",
+          "boardPath" : "/Investigación de mercado",
+          "entity" : "item",
+          "id" : "iisrcha222",
+          "kind" : "note",
+          "snippet" : "Análisis del ⟦mercado⟧ español\ncon datos de 2024",
+          "title" : "Análisis del mercado español"
+        },
+        {
+          "boardId" : "bbsrch2222",
+          "boardPath" : "/Investigación de mercado",
+          "entity" : "item",
+          "id" : "iisrchb222",
+          "kind" : "link",
+          "snippet" : "https://⟦mercado⟧.example.com/informe\nTendencias del ⟦mercado⟧\n⟦Mercado⟧ Ejemplo",
+          "title" : "Informe anual"
+        }
+      ],
+      "step" : 3
+    },
+    {
+      "do" : "search",
+      "out" : [
+        {
+          "boardId" : "bbsrchb222",
+          "boardPath" : "/Investigación de mercado/Mercados emergentes",
+          "entity" : "item",
+          "id" : "iisrchc222",
+          "kind" : "note",
+          "snippet" : "Brasil y México: ⟦mercados⟧ emergentes",
+          "title" : "Brasil y México: mercados emergentes"
+        },
+        {
+          "boardId" : "bbsrch2222",
+          "boardPath" : "/Investigación de mercado",
+          "entity" : "item",
+          "id" : "iisrcha222",
+          "kind" : "note",
+          "snippet" : "Análisis del ⟦mercado⟧ español\ncon datos de 2024",
+          "title" : "Análisis del mercado español"
+        }
+      ],
+      "step" : 4
+    },
+    {
+      "do" : "search",
+      "out" : [
+        {
+          "boardId" : "bbsrch2222",
+          "boardPath" : "/Investigación de mercado",
+          "entity" : "item",
+          "id" : "iisrche222",
+          "kind" : "board",
+          "title" : "Mercados emergentes"
+        },
+        {
+          "boardId" : "bbsrchb222",
+          "boardPath" : "/Investigación de mercado/Mercados emergentes",
+          "entity" : "board",
+          "id" : "bbsrchb222",
+          "title" : "Mercados emergentes"
+        }
+      ],
+      "step" : 5
+    },
+    {
+      "do" : "search",
+      "out" : [
+        {
+          "boardId" : "bbsrch2222",
+          "boardPath" : "/Investigación de mercado",
+          "entity" : "item",
+          "id" : "iisrchb222",
+          "kind" : "link",
+          "snippet" : "https://mercado.example.com/⟦informe⟧\nTendencias del mercado\nMercado Ejemplo",
+          "title" : "Informe anual"
+        }
+      ],
+      "step" : 6
+    },
+    {
+      "do" : "search",
+      "out" : [
+        {
+          "boardId" : "bbsrch2222",
+          "boardPath" : "/Investigación de mercado",
+          "entity" : "item",
+          "id" : "iisrchb222",
+          "kind" : "link",
+          "snippet" : "https://mercado.⟦example⟧.com/informe\nTendencias del mercado\nMercado Ejemplo",
+          "title" : "Informe anual"
+        }
+      ],
+      "step" : 7
+    },
+    {
+      "do" : "search",
+      "out" : [
+        {
+          "boardId" : "bbsrch2222",
+          "boardPath" : "/Investigación de mercado",
+          "entity" : "item",
+          "id" : "iisrcha222",
+          "kind" : "note",
+          "snippet" : "Análisis del mercado español\ncon datos de ⟦2024⟧",
+          "title" : "Análisis del mercado español"
+        }
+      ],
+      "step" : 8
+    },
+    {
+      "do" : "search",
+      "out" : [
+
+      ],
+      "step" : 9
+    },
+    {
+      "do" : "search",
+      "out" : [
+
+      ],
+      "step" : 10
+    },
+    {
+      "do" : "search",
+      "out" : [
+        {
+          "boardId" : "bbsrchb222",
+          "boardPath" : "/Investigación de mercado/Mercados emergentes",
+          "entity" : "board",
+          "id" : "bbsrchb222",
+          "title" : "Mercados emergentes"
+        },
+        {
+          "boardId" : "bbsrch2222",
+          "boardPath" : "/Investigación de mercado",
+          "entity" : "board",
+          "id" : "bbsrch2222",
+          "title" : "Investigación de mercado"
+        }
+      ],
+      "step" : 11
+    },
+    {
+      "do" : "importAsset",
+      "out" : {
+        "height" : 3,
+        "id" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08",
+        "mime" : "image/png",
+        "originalName" : "logo-mercado.png",
+        "size" : 76,
+        "width" : 4
+      },
+      "step" : 12
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@W1",
+        "changes" : 1,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@img",
+            "kind" : "image",
+            "op" : 0,
+            "ref" : "img"
+          }
+        ],
+        "refs" : {
+          "img" : "@img"
+        },
+        "status" : "applied"
+      },
+      "step" : 13
+    },
+    {
+      "do" : "search",
+      "out" : [
+        {
+          "boardId" : "bbsrchc222",
+          "boardPath" : "/Otra cosa",
+          "entity" : "item",
+          "id" : "@img",
+          "kind" : "image",
+          "snippet" : "⟦logo⟧-mercado.png",
+          "title" : "logo-mercado.png"
+        }
+      ],
+      "step" : 14
+    },
+    {
+      "do" : "renameBoard",
+      "out" : {
+        "deleted" : false,
+        "id" : "bbsrchb222",
+        "parentId" : "bbsrch2222",
+        "permission" : "free",
+        "title" : "Emergentes",
+        "updatedBy" : "user",
+        "version" : 2
+      },
+      "step" : 15
+    },
+    {
+      "do" : "search",
+      "out" : [
+        {
+          "boardId" : "bbsrch2222",
+          "boardPath" : "/Investigación de mercado",
+          "entity" : "item",
+          "id" : "iisrche222",
+          "kind" : "board",
+          "title" : "Emergentes"
+        },
+        {
+          "boardId" : "bbsrchb222",
+          "boardPath" : "/Investigación de mercado/Emergentes",
+          "entity" : "item",
+          "id" : "iisrchc222",
+          "kind" : "note",
+          "snippet" : "Brasil y México: mercados ⟦emergentes⟧",
+          "title" : "Brasil y México: mercados emergentes"
+        },
+        {
+          "boardId" : "bbsrchb222",
+          "boardPath" : "/Investigación de mercado/Emergentes",
+          "entity" : "board",
+          "id" : "bbsrchb222",
+          "title" : "Emergentes"
+        }
+      ],
+      "step" : 16
+    },
+    {
+      "do" : "delete",
+      "out" : {
+        "boards" : [
+
+        ],
+        "connections" : [
+
+        ],
+        "items" : [
+          "iisrcha222"
+        ]
+      },
+      "step" : 17
+    },
+    {
+      "do" : "deleteBoard",
+      "out" : {
+        "boards" : [
+          "bbsrchb222"
+        ],
+        "connections" : [
+
+        ],
+        "items" : [
+          "iisrchc222",
+          "iisrche222"
+        ]
+      },
+      "step" : 18
+    },
+    {
+      "do" : "search",
+      "out" : [
+        {
+          "boardId" : "bbsrch2222",
+          "boardPath" : "/Investigación de mercado",
+          "entity" : "board",
+          "id" : "bbsrch2222",
+          "title" : "Investigación de mercado"
+        },
+        {
+          "boardId" : "bbsrchc222",
+          "boardPath" : "/Otra cosa",
+          "entity" : "item",
+          "id" : "@img",
+          "kind" : "image",
+          "snippet" : "logo-⟦mercado⟧.png",
+          "title" : "logo-mercado.png"
+        },
+        {
+          "boardId" : "bbsrch2222",
+          "boardPath" : "/Investigación de mercado",
+          "entity" : "item",
+          "id" : "iisrchb222",
+          "kind" : "link",
+          "snippet" : "https://⟦mercado⟧.example.com/informe\nTendencias del ⟦mercado⟧\n⟦Mercado⟧ Ejemplo",
+          "title" : "Informe anual"
+        }
+      ],
+      "step" : 19
+    },
+    {
+      "do" : "snapshot",
+      "out" : {
+        "assets" : [
+          {
+            "height" : 3,
+            "id" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08",
+            "mime" : "image/png",
+            "originalName" : "logo-mercado.png",
+            "size" : 76,
+            "width" : 4
+          }
+        ],
+        "batches" : [
+          {
+            "actor" : "user",
+            "id" : "@seed",
+            "intent" : "seed",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W1",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W2",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W3",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W4",
+            "status" : "applied"
+          }
+        ],
+        "boards" : [
+          {
+            "deleted" : false,
+            "id" : "bbsrch2222",
+            "permission" : "free",
+            "title" : "Investigación de mercado",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : true,
+            "id" : "bbsrchb222",
+            "parentId" : "bbsrch2222",
+            "permission" : "free",
+            "title" : "Emergentes",
+            "updatedBy" : "user",
+            "version" : 3
+          },
+          {
+            "deleted" : false,
+            "id" : "bbsrchc222",
+            "permission" : "free",
+            "title" : "Otra cosa",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "boardsFts" : [
+          {
+            "boardId" : "bbsrch2222",
+            "title" : "Investigación de mercado"
+          },
+          {
+            "boardId" : "bbsrchc222",
+            "title" : "Otra cosa"
+          }
+        ],
+        "changes" : [
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbsrch2222",
+              "permission" : "free",
+              "title" : "Investigación de mercado",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbsrch2222",
+            "entity" : "board",
+            "entityId" : "bbsrch2222",
+            "op" : "create",
+            "seq" : 1
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbsrchb222",
+              "parentId" : "bbsrch2222",
+              "permission" : "free",
+              "title" : "Mercados emergentes",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbsrchb222",
+            "entity" : "board",
+            "entityId" : "bbsrchb222",
+            "op" : "create",
+            "seq" : 2
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbsrchc222",
+              "permission" : "free",
+              "title" : "Otra cosa",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbsrchc222",
+            "entity" : "board",
+            "entityId" : "bbsrchc222",
+            "op" : "create",
+            "seq" : 3
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsrch2222",
+              "content" : {
+                "text" : "Análisis del mercado español\ncon datos de 2024"
+              },
+              "deleted" : false,
+              "id" : "iisrcha222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbsrch2222",
+            "entity" : "item",
+            "entityId" : "iisrcha222",
+            "op" : "create",
+            "seq" : 4
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsrch2222",
+              "content" : {
+                "siteName" : "Mercado Ejemplo",
+                "summary" : "Tendencias del mercado",
+                "title" : "Informe anual",
+                "url" : "https://mercado.example.com/informe"
+              },
+              "deleted" : false,
+              "id" : "iisrchb222",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 300,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbsrch2222",
+            "entity" : "item",
+            "entityId" : "iisrchb222",
+            "op" : "create",
+            "seq" : 5
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsrchb222",
+              "content" : {
+                "text" : "Brasil y México: mercados emergentes"
+              },
+              "deleted" : false,
+              "id" : "iisrchc222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbsrchb222",
+            "entity" : "item",
+            "entityId" : "iisrchc222",
+            "op" : "create",
+            "seq" : 6
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsrchc222",
+              "content" : {
+                "text" : "Nada que ver"
+              },
+              "deleted" : false,
+              "id" : "iisrchd222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbsrchc222",
+            "entity" : "item",
+            "entityId" : "iisrchd222",
+            "op" : "create",
+            "seq" : 7
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsrch2222",
+              "content" : {
+                "linkedBoardId" : "bbsrchb222"
+              },
+              "deleted" : false,
+              "id" : "iisrche222",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 300,
+              "z" : 3
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbsrch2222",
+            "entity" : "item",
+            "entityId" : "iisrche222",
+            "op" : "create",
+            "seq" : 8
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsrchc222",
+              "content" : {
+                "title" : "Mercadillo"
+              },
+              "deleted" : false,
+              "id" : "iisrchf222",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 400,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbsrchc222",
+            "entity" : "item",
+            "entityId" : "iisrchf222",
+            "op" : "create",
+            "seq" : 9
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsrchc222",
+              "content" : {
+                "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+              },
+              "deleted" : false,
+              "h" : 180,
+              "id" : "@img",
+              "kind" : "image",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 240,
+              "x" : 840,
+              "y" : 0,
+              "z" : 3
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbsrchc222",
+            "entity" : "item",
+            "entityId" : "@img",
+            "op" : "create",
+            "seq" : 10
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbsrchb222",
+              "parentId" : "bbsrch2222",
+              "permission" : "free",
+              "title" : "Emergentes",
+              "updatedBy" : "user",
+              "version" : 2
+            },
+            "batchId" : "@W2",
+            "before" : {
+              "deleted" : false,
+              "id" : "bbsrchb222",
+              "parentId" : "bbsrch2222",
+              "permission" : "free",
+              "title" : "Mercados emergentes",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "boardId" : "bbsrchb222",
+            "entity" : "board",
+            "entityId" : "bbsrchb222",
+            "op" : "update",
+            "seq" : 11
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsrch2222",
+              "content" : {
+                "text" : "Análisis del mercado español\ncon datos de 2024"
+              },
+              "deleted" : true,
+              "id" : "iisrcha222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W3",
+            "before" : {
+              "boardId" : "bbsrch2222",
+              "content" : {
+                "text" : "Análisis del mercado español\ncon datos de 2024"
+              },
+              "deleted" : false,
+              "id" : "iisrcha222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "boardId" : "bbsrch2222",
+            "entity" : "item",
+            "entityId" : "iisrcha222",
+            "op" : "delete",
+            "seq" : 12
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsrchb222",
+              "content" : {
+                "text" : "Brasil y México: mercados emergentes"
+              },
+              "deleted" : true,
+              "id" : "iisrchc222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W4",
+            "before" : {
+              "boardId" : "bbsrchb222",
+              "content" : {
+                "text" : "Brasil y México: mercados emergentes"
+              },
+              "deleted" : false,
+              "id" : "iisrchc222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "boardId" : "bbsrchb222",
+            "entity" : "item",
+            "entityId" : "iisrchc222",
+            "op" : "delete",
+            "seq" : 13
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : true,
+              "id" : "bbsrchb222",
+              "parentId" : "bbsrch2222",
+              "permission" : "free",
+              "title" : "Emergentes",
+              "updatedBy" : "user",
+              "version" : 3
+            },
+            "batchId" : "@W4",
+            "before" : {
+              "deleted" : false,
+              "id" : "bbsrchb222",
+              "parentId" : "bbsrch2222",
+              "permission" : "free",
+              "title" : "Emergentes",
+              "updatedBy" : "user",
+              "version" : 2
+            },
+            "boardId" : "bbsrchb222",
+            "entity" : "board",
+            "entityId" : "bbsrchb222",
+            "op" : "delete",
+            "seq" : 14
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsrch2222",
+              "content" : {
+                "linkedBoardId" : "bbsrchb222"
+              },
+              "deleted" : true,
+              "id" : "iisrche222",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 0,
+              "y" : 300,
+              "z" : 3
+            },
+            "batchId" : "@W4",
+            "before" : {
+              "boardId" : "bbsrch2222",
+              "content" : {
+                "linkedBoardId" : "bbsrchb222"
+              },
+              "deleted" : false,
+              "id" : "iisrche222",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 300,
+              "z" : 3
+            },
+            "boardId" : "bbsrch2222",
+            "entity" : "item",
+            "entityId" : "iisrche222",
+            "op" : "delete",
+            "seq" : 15
+          }
+        ],
+        "connections" : [
+
+        ],
+        "items" : [
+          {
+            "boardId" : "bbsrch2222",
+            "content" : {
+              "text" : "Análisis del mercado español\ncon datos de 2024"
+            },
+            "deleted" : true,
+            "id" : "iisrcha222",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbsrch2222",
+            "content" : {
+              "siteName" : "Mercado Ejemplo",
+              "summary" : "Tendencias del mercado",
+              "title" : "Informe anual",
+              "url" : "https://mercado.example.com/informe"
+            },
+            "deleted" : false,
+            "id" : "iisrchb222",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 300,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbsrchb222",
+            "content" : {
+              "text" : "Brasil y México: mercados emergentes"
+            },
+            "deleted" : true,
+            "id" : "iisrchc222",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbsrchc222",
+            "content" : {
+              "text" : "Nada que ver"
+            },
+            "deleted" : false,
+            "id" : "iisrchd222",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbsrch2222",
+            "content" : {
+              "linkedBoardId" : "bbsrchb222"
+            },
+            "deleted" : true,
+            "id" : "iisrche222",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : 0,
+            "y" : 300,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbsrchc222",
+            "content" : {
+              "title" : "Mercadillo"
+            },
+            "deleted" : false,
+            "id" : "iisrchf222",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 400,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbsrchc222",
+            "content" : {
+              "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+            },
+            "deleted" : false,
+            "h" : 180,
+            "id" : "@img",
+            "kind" : "image",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 240,
+            "x" : 840,
+            "y" : 0,
+            "z" : 3
+          }
+        ],
+        "itemsFts" : [
+          {
+            "boardId" : "bbsrchc222",
+            "body" : "logo-mercado.png",
+            "itemId" : "@img",
+            "kind" : "image",
+            "title" : "logo-mercado.png"
+          },
+          {
+            "boardId" : "bbsrch2222",
+            "body" : "https://mercado.example.com/informe\nTendencias del mercado\nMercado Ejemplo",
+            "itemId" : "iisrchb222",
+            "kind" : "link",
+            "title" : "Informe anual"
+          },
+          {
+            "boardId" : "bbsrchc222",
+            "body" : "Nada que ver",
+            "itemId" : "iisrchd222",
+            "kind" : "note",
+            "title" : "Nada que ver"
+          },
+          {
+            "boardId" : "bbsrchc222",
+            "body" : "",
+            "itemId" : "iisrchf222",
+            "kind" : "column",
+            "title" : "Mercadillo"
+          }
+        ],
+        "links" : [
+
+        ]
+      },
+      "step" : 20
+    }
+  ]
+}

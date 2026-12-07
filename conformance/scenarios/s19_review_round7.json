@@ -1,0 +1,42 @@
+{
+ "description": "Review round 7 of link previews (recorded HTTP of conformance/http/round7 and youtube). An image that declares more pixels than a preview may decode (a 17 KB PNG of 12000 × 12000) is never decoded: the article keeps its title and gets its icon, a direct link gets no image, and an image card refuses it. A one-byte Type 1 font whose ToUnicode declares a two-byte codespace (Adobe PDF Library) still gives the first line. A CMap whose ranges would create billions of entries stops at its budget (its first line still read, the page not rendered); a page drawing more than 50 000 operators (Form XObjects counted each time they are drawn) is not rendered, its first line still read. A removed YouTube video gets a derived title; a description equal to the title is dropped; a public name that also resolves to a private address does not unlock the private network. Pointing a card at another URL clears the old preview (a video's title too) and the next fill brings the new one; a title typed by hand survives a refresh until it is cleared.",
+ "steps": [
+  {"do": "createBoard", "title": "Ronda 7", "as": "r7"},
+  {"do": "previewLink", "url": "https://r7.test/articulo-bomba", "http": "round7"},
+  {"do": "previewLink", "url": "https://r7.test/bomba.png", "http": "round7"},
+  {"do": "previewLink", "url": "https://r7.test/adobe.pdf", "http": "round7"},
+  {"do": "previewLink", "url": "https://r7.test/cmap-rangos.pdf", "http": "round7"},
+  {"do": "previewLink", "url": "https://r7.test/trazos.pdf", "http": "round7"},
+  {"do": "previewLink", "url": "https://r7.test/formulario-trazos.pdf", "http": "round7"},
+  {"do": "previewLink", "url": "https://r7.test/dibujo.pdf", "http": "round7"},
+  {"do": "previewLink", "url": "https://www.youtube.com/watch?v=aaaaaaaaaaa", "http": "round7"},
+  {"do": "previewLink", "url": "https://tienda.test/dp/B0D1XD1ZV3", "http": "round7"},
+  {"do": "previewLink", "url": "https://evil.test/articulo", "http": "round7"},
+  {"do": "importAsset", "file": "http/round7/bomba.png", "requireImage": true},
+  {"do": "importAsset", "file": "http/round7/bomba.png"},
+
+  {"do": "addLink", "board": "Ronda 7", "url": "https://r7.test/pagina-a", "http": "round7", "as": "repunta", "actor": "user", "x": 0, "y": 0},
+  {"do": "edit", "item": "@repunta", "patch": {"url": "https://r7.test/pagina-b"}, "actor": "agent:cli", "nameBatch": "repuntar"},
+  {"do": "detail", "item": "@repunta"},
+  {"do": "fillLink", "item": "@repunta", "http": "round7", "continuing": "@repuntar", "actor": "agent:cli"},
+
+  {"do": "addLink", "board": "Ronda 7", "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "http": "youtube", "as": "video", "actor": "user", "x": 400, "y": 0},
+  {"do": "edit", "item": "@video", "patch": {"url": "https://youtu.be/jNQXAC9IVRw"}, "actor": "agent:cli", "nameBatch": "otroVideo"},
+  {"do": "detail", "item": "@video"},
+  {"do": "fillLink", "item": "@video", "http": "youtube", "continuing": "@otroVideo", "actor": "agent:cli"},
+  {"do": "edit", "item": "@video", "patch": {"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "title": "Elegido a mano"}, "actor": "user"},
+  {"do": "detail", "item": "@video"},
+
+  {"do": "addLink", "board": "Ronda 7", "url": "https://r7.test/pagina-a", "http": "round7", "as": "renombrada", "actor": "user", "x": 0, "y": 400},
+  {"do": "edit", "item": "@renombrada", "patch": {"title": "Editado a mano"}, "actor": "user"},
+  {"do": "refreshLink", "item": "@renombrada", "http": "round7", "actor": "user"},
+  {"do": "edit", "item": "@renombrada", "patch": {"title": ""}, "actor": "user"},
+  {"do": "detail", "item": "@renombrada"},
+  {"do": "refreshLink", "item": "@renombrada", "http": "round7", "actor": "user"},
+
+  {"do": "addLink", "board": "Ronda 7", "url": "https://r7.test/articulo-bomba", "http": "round7", "as": "bomba", "actor": "user", "x": 400, "y": 400},
+  {"do": "addLink", "board": "Ronda 7", "url": "https://r7.test/adobe.pdf", "http": "round7", "as": "adobe", "actor": "user", "x": 800, "y": 400},
+  {"do": "assets"},
+  {"do": "list", "board": "Ronda 7"}
+ ]
+}

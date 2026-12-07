@@ -1,0 +1,159 @@
+{
+  "results" : [
+    {
+      "fn" : "id.alphabet",
+      "out" : "abcdefghijkmnpqrstuvwxyz23456789"
+    },
+    {
+      "fn" : "id.length",
+      "out" : 10
+    },
+    {
+      "fn" : "id.generated",
+      "out" : {
+        "allValid" : true,
+        "distinct" : true
+      }
+    },
+    {
+      "fn" : "id.isID",
+      "out" : true
+    },
+    {
+      "fn" : "id.isID",
+      "out" : false
+    },
+    {
+      "fn" : "id.isID",
+      "out" : false
+    },
+    {
+      "fn" : "id.isID",
+      "out" : false
+    },
+    {
+      "fn" : "id.isID",
+      "out" : false
+    },
+    {
+      "fn" : "id.isID",
+      "out" : false
+    },
+    {
+      "fn" : "id.isID",
+      "out" : false
+    },
+    {
+      "fn" : "id.isID",
+      "out" : true
+    },
+    {
+      "fn" : "id.isID",
+      "out" : false
+    },
+    {
+      "fn" : "id.isPrefix",
+      "out" : false
+    },
+    {
+      "fn" : "id.isPrefix",
+      "out" : true
+    },
+    {
+      "fn" : "id.isPrefix",
+      "out" : true
+    },
+    {
+      "fn" : "id.isPrefix",
+      "out" : false
+    },
+    {
+      "fn" : "id.isPrefix",
+      "out" : false
+    },
+    {
+      "fn" : "id.isPrefix",
+      "out" : false
+    },
+    {
+      "fn" : "id.isPrefix",
+      "out" : true
+    },
+    {
+      "fn" : "actor.normalize",
+      "out" : "agent:cli"
+    },
+    {
+      "fn" : "actor.normalize",
+      "out" : "agent:cli"
+    },
+    {
+      "fn" : "actor.normalize",
+      "out" : "agent:cli"
+    },
+    {
+      "fn" : "actor.normalize",
+      "out" : "agent:claude"
+    },
+    {
+      "fn" : "actor.normalize",
+      "out" : "agent:claude-code"
+    },
+    {
+      "fn" : "actor.normalize",
+      "out" : "user"
+    },
+    {
+      "fn" : "actor.normalize",
+      "out" : "user:carla"
+    },
+    {
+      "fn" : "actor.normalize",
+      "out" : "agent:mcp"
+    },
+    {
+      "fn" : "actor.normalize",
+      "out" : "agent:User"
+    },
+    {
+      "fn" : "actor.isAgent",
+      "out" : false
+    },
+    {
+      "fn" : "actor.isAgent",
+      "out" : false
+    },
+    {
+      "fn" : "actor.isAgent",
+      "out" : true
+    },
+    {
+      "fn" : "actor.isAgent",
+      "out" : true
+    },
+    {
+      "fn" : "actor.isAgent",
+      "out" : true
+    },
+    {
+      "fn" : "actor.displayName",
+      "out" : "claude-code"
+    },
+    {
+      "fn" : "actor.displayName",
+      "out" : "carla"
+    },
+    {
+      "fn" : "actor.displayName",
+      "out" : "user"
+    },
+    {
+      "fn" : "actor.displayName",
+      "out" : ""
+    },
+    {
+      "fn" : "version.schema",
+      "out" : 1
+    }
+  ]
+}

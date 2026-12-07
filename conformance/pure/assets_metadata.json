@@ -1,0 +1,558 @@
+{
+  "description": "Asset inspection (mime from magic bytes / extension, pixel size of PNG, JPEG, GIF, HEIC incl. grid images, WebP lossy/lossless/alpha, TIFF, BMP), link metadata parsing (Open Graph / Twitter / <title>, relative image URLs, entities) and YouTube URLs.",
+  "cases": [
+    {
+      "fn": "asset.mimeType",
+      "in": {
+        "file": "assets/pixel.png"
+      }
+    },
+    {
+      "fn": "asset.imageSize",
+      "in": {
+        "file": "assets/pixel.png"
+      }
+    },
+    {
+      "fn": "asset.mimeType",
+      "in": {
+        "file": "assets/grid.heic"
+      }
+    },
+    {
+      "fn": "asset.imageSize",
+      "in": {
+        "file": "assets/grid.heic"
+      }
+    },
+    {
+      "fn": "asset.mimeType",
+      "in": {
+        "file": "assets/lossless.webp"
+      }
+    },
+    {
+      "fn": "asset.imageSize",
+      "in": {
+        "file": "assets/lossless.webp"
+      }
+    },
+    {
+      "fn": "asset.mimeType",
+      "in": {
+        "file": "assets/lossy.webp"
+      }
+    },
+    {
+      "fn": "asset.imageSize",
+      "in": {
+        "file": "assets/lossy.webp"
+      }
+    },
+    {
+      "fn": "asset.mimeType",
+      "in": {
+        "file": "assets/alpha.webp"
+      }
+    },
+    {
+      "fn": "asset.imageSize",
+      "in": {
+        "file": "assets/alpha.webp"
+      }
+    },
+    {
+      "fn": "asset.mimeType",
+      "in": {
+        "file": "assets/small.tiff"
+      }
+    },
+    {
+      "fn": "asset.imageSize",
+      "in": {
+        "file": "assets/small.tiff"
+      }
+    },
+    {
+      "fn": "asset.mimeType",
+      "in": {
+        "file": "assets/small.bmp"
+      }
+    },
+    {
+      "fn": "asset.imageSize",
+      "in": {
+        "file": "assets/small.bmp"
+      }
+    },
+    {
+      "fn": "asset.mimeType",
+      "in": {
+        "file": "assets/rotated.jpg"
+      }
+    },
+    {
+      "fn": "asset.imageSize",
+      "in": {
+        "file": "assets/rotated.jpg"
+      }
+    },
+    {
+      "fn": "asset.mimeType",
+      "in": {
+        "file": "assets/tiny.gif"
+      }
+    },
+    {
+      "fn": "asset.imageSize",
+      "in": {
+        "file": "assets/tiny.gif"
+      }
+    },
+    {
+      "fn": "asset.mimeType",
+      "in": {
+        "text": "%PDF-1.7\n",
+        "name": "doc"
+      }
+    },
+    {
+      "fn": "asset.mimeType",
+      "in": {
+        "text": "<?xml version=\"1.0\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"5\"></svg>",
+        "name": "x"
+      }
+    },
+    {
+      "fn": "asset.mimeType",
+      "in": {
+        "text": "hola",
+        "name": "notas.md"
+      }
+    },
+    {
+      "fn": "asset.mimeType",
+      "in": {
+        "text": "hola",
+        "name": "NOTAS.TXT"
+      }
+    },
+    {
+      "fn": "asset.mimeType",
+      "in": {
+        "text": "hola",
+        "name": "foto.JPG"
+      }
+    },
+    {
+      "fn": "asset.mimeType",
+      "in": {
+        "text": "hola",
+        "name": "sin-extension"
+      }
+    },
+    {
+      "fn": "asset.mimeType",
+      "in": {
+        "text": "hola"
+      }
+    },
+    {
+      "fn": "asset.mimeType",
+      "in": {
+        "base64": "AAAAGGZ0eXBhdmlmAAAAAG1pZjE=",
+        "name": "a.bin"
+      }
+    },
+    {
+      "fn": "asset.mimeType",
+      "in": {
+        "base64": "AAAAGGZ0eXBtaWYxAAAAAA==",
+        "name": "a.bin"
+      }
+    },
+    {
+      "fn": "asset.mimeType",
+      "in": {
+        "base64": "SUkqAA==",
+        "name": "a"
+      }
+    },
+    {
+      "fn": "asset.mimeType",
+      "in": {
+        "base64": "TU0AKg==",
+        "name": "a"
+      }
+    },
+    {
+      "fn": "asset.mimeType",
+      "in": {
+        "base64": "UklGRgAAAABXQVZF",
+        "name": "sonido.wav"
+      }
+    },
+    {
+      "fn": "asset.imageSize",
+      "in": {
+        "text": "no es una imagen"
+      }
+    },
+    {
+      "fn": "asset.imageSize",
+      "in": {
+        "base64": "iVBORw0KGgo=",
+        "name": "truncado.png"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<html><head><meta property=\"og:title\" content=\"Título &amp; más\"><meta property=\"og:description\" content=\"  Resumen &quot;citado&quot; \"><meta property=\"og:image\" content=\"/img/a.png\"><meta property=\"og:site_name\" content=\"Sitio\"><title>Ignorado</title></head></html>",
+        "baseURL": "https://example.com/blog/post"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<title>\n  Sólo   el\n título &#8211; web </title><meta name=\"description\" content=\"desc\">",
+        "baseURL": "https://www.example.org/x"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta name='twitter:title' content='Tw'><meta name=twitter:image content=https://cdn.example.com/i.jpg><meta itemprop=\"description\" content=\"micro\">",
+        "baseURL": "https://example.net"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<META PROPERTY=\"OG:TITLE\" CONTENT=\"Mayúsculas\"><meta property=\"og:image:secure_url\" content=\"img.png\">",
+        "baseURL": "https://example.com/a/b/"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:title\" content=\"\"><title></title>",
+        "baseURL": "https://vacio.example.com"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:title\" content=\"Primero\"><meta property=\"og:title\" content=\"Segundo\">"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"/imágenes/foto 1.jpg\">",
+        "baseURL": "https://ex.es/a"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"a b.png\">",
+        "baseURL": "https://ex.com"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"/ß\">",
+        "baseURL": "https://ex.com"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"?Ç\">",
+        "baseURL": "https://ex.com"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"?v=2\">",
+        "baseURL": "https://ex.com/a/b"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"#frag\">",
+        "baseURL": "https://ex.com/a/b?q=1"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"../x.png\">",
+        "baseURL": "https://ex.com/a/b/c"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"../../../../x.png\">",
+        "baseURL": "https://ex.com/a/b"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"//cdn.ex.com/i.png\">",
+        "baseURL": "https://ex.com/a"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"img/%41 b%zz.png\">",
+        "baseURL": "https://ex.com/a/"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"/a|b{c}^`<>.png\">",
+        "baseURL": "https://ex.com"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"/p?q=a b&amp;r=ñ#f g\">",
+        "baseURL": "https://ex.com/x"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"x.png\">",
+        "baseURL": "https://ex.com/a/b?q=1#f"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"/x[1].png\">",
+        "baseURL": "https://ex.com"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"a/./b/../c.png\">",
+        "baseURL": "https://ex.com/d/e"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"/a\\b.png\">",
+        "baseURL": "https://ex.com"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\";p\">",
+        "baseURL": "https://ex.com/a/b"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"..\">",
+        "baseURL": "https://ex.com/a/b/c"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\".\">",
+        "baseURL": "https://ex.com/a/b/c"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"g;x?y#s\">",
+        "baseURL": "https://ex.com/b/c/d;p?q"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"/a%2Fb\">",
+        "baseURL": "https://ex.com"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"é#ü\">",
+        "baseURL": "https://ex.com/r/"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"?a=%\">",
+        "baseURL": "https://ex.com/p"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"/😀.png\">",
+        "baseURL": "https://ex.com"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"/x.png\">",
+        "baseURL": "https://ex.com:8443/a"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"//ex.org/ñ ç\">",
+        "baseURL": "https://ex.com/a"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"a#b#c\">",
+        "baseURL": "https://ex.com/"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"//ñ.com/x\">",
+        "baseURL": "https://ex.com/"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"?x=1?y\">",
+        "baseURL": "https://ex.com/p"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"/a%41?b c\">",
+        "baseURL": "https://ex.com"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"//h/a/../b\">",
+        "baseURL": "https://ex.com"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"a//b\">",
+        "baseURL": "https://ex.com/c/d"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"1x:y\">",
+        "baseURL": "https://ex.com/"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"https://ex.com/a b.png\">",
+        "baseURL": "https://ex.com/"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"//h h/x\">",
+        "baseURL": "https://ex.com"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"//u ser@h:8080/x\">",
+        "baseURL": "https://ex.com"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"x\">",
+        "baseURL": "http://ex.com/a/../b/c"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"?q\">",
+        "baseURL": "https://ex.com"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"x/..\">",
+        "baseURL": "https://ex.com/a/b"
+      }
+    },
+    {
+      "fn": "metadata.parse",
+      "in": {
+        "html": "<meta property=\"og:image\" content=\"%E2%82\">",
+        "baseURL": "https://ex.com/"
+      }
+    },
+    {
+      "fn": "metadata.decodeEntities",
+      "in": "a &amp; b &lt;c&gt; &quot;d&quot; &#39;e&#39; &apos;f&apos;"
+    },
+    {
+      "fn": "metadata.decodeEntities",
+      "in": "&#8211; &#x2014; &#X41; &nbsp;fin"
+    },
+    {
+      "fn": "metadata.decodeEntities",
+      "in": "&amp;amp; &unknown; &#; &#xZZ; & suelto"
+    },
+    {
+      "fn": "metadata.decodeEntities",
+      "in": "&#128512; &#x1F600; &#0; &#1114112;"
+    },
+    {
+      "fn": "metadata.decodeEntities",
+      "in": ""
+    },
+    {
+      "fn": "youtube.urls",
+      "in": "dQw4w9WgXcQ"
+    },
+    {
+      "fn": "youtube.urls",
+      "in": "a-b_c1234XY"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "description": "Japanese portal: no charset in Content-Type, <meta http-equiv=\"content-type\" content=\"text/html;charset=shift_jis\">; og:image GIF 1200×630.",
+  "exchanges": [
+    {
+      "body": "001.html",
+      "headers": {
+        "content-type": "text/html"
+      },
+      "status": 200,
+      "ua": "default",
+      "url": "https://www.itmedia.co.jp/"
+    },
+    {
+      "body": "002.gif",
+      "headers": {
+        "content-type": "image/gif"
+      },
+      "status": 200,
+      "ua": "default",
+      "url": "https://image.itmedia.co.jp/images/logo/1200x630_500x500_top.gif"
+    }
+  ]
+}

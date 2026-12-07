@@ -1,0 +1,22 @@
+{
+  "description": "Markdown import parsing (MarkdownOutline.parse / sections / title). parse output: forest of {text, body, isHeading, noteText, children}.",
+  "cases": [
+    {"fn": "outline.title", "in": "intro\n# Plan de lanzamiento\n## Sub"},
+    {"fn": "outline.title", "in": "## Only sub\n#NoSpace"},
+    {"fn": "outline.title", "in": "  # Indented **title** "},
+    {"fn": "outline.parse", "in": "# Proyecto\n\nIntro del proyecto.\n\n## Objetivos\n- Crecer\n  - Usuarios\n  - Ingresos\n- Retener\n\n## Riesgos\n1. Plazo\n2) Coste\n\n# Otro tema\nTexto suelto"},
+    {"fn": "outline.parse", "in": "Preámbulo antes de todo.\nSegunda línea.\n\n- a\n\t- b\n      - c\n- d"},
+    {"fn": "outline.parse", "in": "# T\n```swift\nlet x = 1\n# not a heading\n- not a bullet\n```\n- [ ] tarea\n- [x] hecha\n* star\n+ plus"},
+    {"fn": "outline.parse", "in": "### Deep first\n# Then top\n## Closing hashes ##\r\n- crlf bullet\r\n"},
+    {"fn": "outline.parse", "in": ""},
+    {"fn": "outline.parse", "in": "\n\n   \n"},
+    {"fn": "outline.parse", "in": "~~~\nfenced first\n~~~\n# H"},
+    {"fn": "outline.parse", "in": "# \u200bTema\u200b\n- \u200bpunto\n\u200b\n\u200btexto"},
+    {"fn": "outline.sections", "in": "Intro uno\n\nIntro dos\n# A\ncuerpo a\n\n## B\ncuerpo b\n```\n# no\n```"},
+    {"fn": "outline.sections", "in": "solo texto\n\n\nmás"},
+    {"fn": "outline.sections", "in": ""},
+    {"fn": "outline.title", "in": "# Plan\r\n\r\n## Fase 1\r\n- tarea a\r\n- tarea b\r\n"},
+    {"fn": "outline.parse", "in": "# Plan\r\n\r\n## Fase 1\r\n- tarea a\r\n  - sub\r\n- tarea b\r\n"},
+    {"fn": "outline.parse", "in": "# Viejo\r## Mac\r- uno\r"}
+  ]
+}

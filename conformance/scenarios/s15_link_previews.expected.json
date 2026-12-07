@@ -1,0 +1,4052 @@
+{
+  "steps" : [
+    {
+      "do" : "createBoard",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@enl",
+          "permission" : "free",
+          "title" : "Enlaces",
+          "updatedBy" : "user",
+          "version" : 1
+        }
+      },
+      "step" : 0
+    },
+    {
+      "do" : "createBoard",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@arch",
+          "permission" : "free",
+          "title" : "Archivo",
+          "updatedBy" : "user",
+          "version" : 1
+        }
+      },
+      "step" : 1
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 675,
+            "id" : "@R1",
+            "mime" : "image/jpeg",
+            "originalName" : "maxresdefault.jpg",
+            "width" : 1200
+          }
+        },
+        "batchId" : "@W3",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : null,
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "channel" : "Rick Astley",
+            "imageAssetId" : "@R1",
+            "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg",
+            "title" : "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)",
+            "url" : "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "videoId" : "dQw4w9WgXcQ"
+          },
+          "deleted" : false,
+          "id" : "@yt_watch",
+          "kind" : "video",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 320,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+            "url" : "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "videoId" : "dQw4w9WgXcQ"
+          },
+          "deleted" : false,
+          "id" : "@yt_watch",
+          "kind" : "video",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 320,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        },
+        "requests" : [
+          "GET https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ",
+          "GET https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "youtube"
+      },
+      "step" : 2
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 360,
+            "id" : "e701b0ee9075c2846491e3d17c29c046f7530a11c14c32ca94a63393c9d06bdb",
+            "mime" : "image/jpeg",
+            "originalName" : "hqdefault.jpg",
+            "size" : 10040,
+            "width" : 480
+          }
+        },
+        "batchId" : "@W4",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : null,
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "channel" : "YouTube",
+            "imageAssetId" : "e701b0ee9075c2846491e3d17c29c046f7530a11c14c32ca94a63393c9d06bdb",
+            "imageURL" : "https://i.ytimg.com/vi/0pBIn6zz394/hqdefault.jpg",
+            "title" : "NITROUS - engineered live was just the warm up. catch @dontoliver at the Kia Forum tonight",
+            "url" : "https://www.youtube.com/shorts/0pBIn6zz394",
+            "videoId" : "0pBIn6zz394"
+          },
+          "deleted" : false,
+          "id" : "@yt_short",
+          "kind" : "video",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 320,
+          "x" : 360,
+          "y" : 0,
+          "z" : 2
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "imageURL" : "https://i.ytimg.com/vi/0pBIn6zz394/hqdefault.jpg",
+            "url" : "https://www.youtube.com/shorts/0pBIn6zz394",
+            "videoId" : "0pBIn6zz394"
+          },
+          "deleted" : false,
+          "id" : "@yt_short",
+          "kind" : "video",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 320,
+          "x" : 360,
+          "y" : 0,
+          "z" : 2
+        },
+        "requests" : [
+          "GET https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D0pBIn6zz394",
+          "GET https://i.ytimg.com/vi/0pBIn6zz394/maxresdefault.jpg",
+          "GET https://i.ytimg.com/vi/0pBIn6zz394/hqdefault.jpg"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "youtube"
+      },
+      "step" : 3
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 360,
+            "id" : "8cc043f4fa59fb6492c18072c8621bbbb2e1a25dff6b508823a6a229fdc1c8b2",
+            "mime" : "image/jpeg",
+            "originalName" : "hqdefault.jpg",
+            "size" : 15921,
+            "width" : 480
+          }
+        },
+        "batchId" : "@W5",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : null,
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "channel" : "jawed",
+            "imageAssetId" : "8cc043f4fa59fb6492c18072c8621bbbb2e1a25dff6b508823a6a229fdc1c8b2",
+            "imageURL" : "https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg",
+            "title" : "Me at the zoo",
+            "url" : "https://youtu.be/jNQXAC9IVRw",
+            "videoId" : "jNQXAC9IVRw"
+          },
+          "deleted" : false,
+          "id" : "@yt_be",
+          "kind" : "video",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 320,
+          "x" : 720,
+          "y" : 0,
+          "z" : 3
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "imageURL" : "https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg",
+            "url" : "https://youtu.be/jNQXAC9IVRw",
+            "videoId" : "jNQXAC9IVRw"
+          },
+          "deleted" : false,
+          "id" : "@yt_be",
+          "kind" : "video",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 320,
+          "x" : 720,
+          "y" : 0,
+          "z" : 3
+        },
+        "requests" : [
+          "GET https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DjNQXAC9IVRw",
+          "GET https://i.ytimg.com/vi/jNQXAC9IVRw/maxresdefault.jpg",
+          "GET https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "youtube"
+      },
+      "step" : 4
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 600,
+            "id" : "0594394b54d9b44f39cfef1c882acfcec1a1530d33e87054938a77bf7cdbbb78",
+            "mime" : "image/png",
+            "originalName" : "swift-argument-parser",
+            "size" : 51317,
+            "width" : 1200
+          }
+        },
+        "batchId" : "@W6",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://github.com/apple/swift-argument-parser",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "0594394b54d9b44f39cfef1c882acfcec1a1530d33e87054938a77bf7cdbbb78",
+            "imageURL" : "https://opengraph.githubassets.com/475b67c6a5b8672e020ad575a2696c938e16c34bdc11959b92fcc2f9aac97d2d/apple/swift-argument-parser",
+            "siteName" : "GitHub",
+            "summary" : "Straightforward, type-safe argument parsing for Swift - apple/swift-argument-parser",
+            "title" : "GitHub - apple/swift-argument-parser: Straightforward, type-safe argument parsing for Swift",
+            "url" : "https://github.com/apple/swift-argument-parser"
+          },
+          "deleted" : false,
+          "id" : "@gh",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 0,
+          "y" : 390,
+          "z" : 4
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "github.com",
+            "url" : "https://github.com/apple/swift-argument-parser"
+          },
+          "deleted" : false,
+          "id" : "@gh",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 260,
+          "x" : 0,
+          "y" : 390,
+          "z" : 4
+        },
+        "requests" : [
+          "GET https://github.com/apple/swift-argument-parser",
+          "GET https://opengraph.githubassets.com/475b67c6a5b8672e020ad575a2696c938e16c34bdc11959b92fcc2f9aac97d2d/apple/swift-argument-parser"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 5
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 1002,
+            "id" : "bea6dc69cabb952d57478df6dcdefe8c4489344e87c147bc6c1d9a41d1122ea6",
+            "mime" : "image/jpeg",
+            "originalName" : "Alan_turing_header.jpg",
+            "size" : 143128,
+            "width" : 752
+          }
+        },
+        "batchId" : "@W7",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://en.wikipedia.org/wiki/Alan_Turing",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "bea6dc69cabb952d57478df6dcdefe8c4489344e87c147bc6c1d9a41d1122ea6",
+            "imageURL" : "https://upload.wikimedia.org/wikipedia/commons/c/ce/Alan_turing_header.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail_unscaled",
+            "siteName" : "en.wikipedia.org",
+            "title" : "Alan Turing - Wikipedia",
+            "url" : "https://en.wikipedia.org/wiki/Alan_Turing"
+          },
+          "deleted" : false,
+          "id" : "@wiki_turing",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 300,
+          "y" : 390,
+          "z" : 5
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "en.wikipedia.org",
+            "url" : "https://en.wikipedia.org/wiki/Alan_Turing"
+          },
+          "deleted" : false,
+          "id" : "@wiki_turing",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 260,
+          "x" : 300,
+          "y" : 390,
+          "z" : 5
+        },
+        "requests" : [
+          "GET https://en.wikipedia.org/wiki/Alan_Turing",
+          "GET https://upload.wikimedia.org/wikipedia/commons/c/ce/Alan_turing_header.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail_unscaled"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 6
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "icon" : {
+            "height" : 160,
+            "id" : "4c8bf96d667fa2e9f072bdd8e9f25c8ba6ba2ad55df1af7d9ea0dd575c12abee",
+            "mime" : "image/png",
+            "originalName" : "wikipedia.png",
+            "size" : 1313,
+            "width" : 160
+          }
+        },
+        "batchId" : "@W8",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://en.wikipedia.org/wiki/Local-first_software",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "text/html",
+            "iconAssetId" : "4c8bf96d667fa2e9f072bdd8e9f25c8ba6ba2ad55df1af7d9ea0dd575c12abee",
+            "siteName" : "en.wikipedia.org",
+            "title" : "Local-first software - Wikipedia",
+            "url" : "https://en.wikipedia.org/wiki/Local-first_software"
+          },
+          "deleted" : false,
+          "id" : "@wiki_lf",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 600,
+          "y" : 390,
+          "z" : 6
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "en.wikipedia.org",
+            "url" : "https://en.wikipedia.org/wiki/Local-first_software"
+          },
+          "deleted" : false,
+          "id" : "@wiki_lf",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 260,
+          "x" : 600,
+          "y" : 390,
+          "z" : 6
+        },
+        "requests" : [
+          "GET https://en.wikipedia.org/wiki/Local-first_software",
+          "GET https://en.wikipedia.org/static/apple-touch/wikipedia.png"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 7
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 1200,
+            "id" : "@R2",
+            "mime" : "image/jpeg",
+            "originalName" : "2306.00001",
+            "width" : 927
+          }
+        },
+        "batchId" : "@W9",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://arxiv.org/abs/2306.00001",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "@R2",
+            "siteName" : "arXiv.org",
+            "summary" : "Julian Moosmann, Marco Giordano, Christian Vogt, Michele Magno",
+            "title" : "TinyissimoYOLO: A Quantized, Low-Memory Footprint, TinyML Object Detection Network for Low Power Microcontrollers",
+            "url" : "https://arxiv.org/abs/2306.00001"
+          },
+          "deleted" : false,
+          "id" : "@arxiv_abs",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 900,
+          "y" : 390,
+          "z" : 7
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "arxiv.org",
+            "url" : "https://arxiv.org/abs/2306.00001"
+          },
+          "deleted" : false,
+          "id" : "@arxiv_abs",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 260,
+          "x" : 900,
+          "y" : 390,
+          "z" : 7
+        },
+        "requests" : [
+          "GET https://arxiv.org/abs/2306.00001",
+          "GET https://arxiv.org/pdf/2306.00001"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "arxiv"
+      },
+      "step" : 8
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 1200,
+            "id" : "@R2",
+            "mime" : "image/jpeg",
+            "originalName" : "2306.00001",
+            "width" : 927
+          }
+        },
+        "batchId" : "@W10",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://arxiv.org/abs/2306.00001",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "application/pdf",
+            "imageAssetId" : "@R2",
+            "siteName" : "arXiv.org",
+            "summary" : "Julian Moosmann, Marco Giordano, Christian Vogt, Michele Magno",
+            "title" : "TinyissimoYOLO: A Quantized, Low-Memory Footprint, TinyML Object Detection Network for Low Power Microcontrollers",
+            "url" : "https://arxiv.org/pdf/2306.00001"
+          },
+          "deleted" : false,
+          "id" : "@arxiv_pdf",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 600,
+          "y" : 520,
+          "z" : 8
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "arxiv.org",
+            "url" : "https://arxiv.org/pdf/2306.00001"
+          },
+          "deleted" : false,
+          "id" : "@arxiv_pdf",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 260,
+          "x" : 600,
+          "y" : 520,
+          "z" : 8
+        },
+        "requests" : [
+          "GET https://arxiv.org/abs/2306.00001",
+          "GET https://arxiv.org/pdf/2306.00001"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "arxiv"
+      },
+      "step" : 9
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 460,
+            "id" : "aab63047f77905735924a371128908122e6f6fcfb7d719c3169aad447cde68dd",
+            "mime" : "image/jpeg",
+            "originalName" : "cuneiform.jpg",
+            "size" : 66896,
+            "width" : 600
+          }
+        },
+        "batchId" : "@W11",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://www.inkandswitch.com/essay/local-first/",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "aab63047f77905735924a371128908122e6f6fcfb7d719c3169aad447cde68dd",
+            "imageURL" : "https://www.inkandswitch.com/essay/local-first/cuneiform.jpg",
+            "siteName" : "www.inkandswitch.com",
+            "summary" : "A new generation of collaborative software that allows users to retain ownership of their data.",
+            "title" : "Local-first software: You own your data, in spite of the cloud",
+            "url" : "https://inkandswitch.com/local-first"
+          },
+          "deleted" : false,
+          "id" : "@ink",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 0,
+          "y" : 650,
+          "z" : 9
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "inkandswitch.com",
+            "url" : "https://inkandswitch.com/local-first"
+          },
+          "deleted" : false,
+          "id" : "@ink",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 260,
+          "x" : 0,
+          "y" : 650,
+          "z" : 9
+        },
+        "requests" : [
+          "GET https://inkandswitch.com/local-first",
+          "GET https://www.inkandswitch.com/local-first",
+          "GET https://www.inkandswitch.com/local-first/",
+          "GET https://www.inkandswitch.com/essay/local-first",
+          "GET https://www.inkandswitch.com/essay/local-first/",
+          "GET https://www.inkandswitch.com/essay/local-first/cuneiform.jpg"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 10
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "icon" : {
+            "height" : 48,
+            "id" : "5866636f18764cd66366ae6eb682e972b4eae1771512cd76b304b6dd3c0f1d2d",
+            "mime" : "image/x-icon",
+            "originalName" : "favicon.ico",
+            "size" : 15086,
+            "width" : 48
+          }
+        },
+        "batchId" : "@W12",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : null,
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "iconAssetId" : "5866636f18764cd66366ae6eb682e972b4eae1771512cd76b304b6dd3c0f1d2d",
+            "siteName" : "www.amazon.com",
+            "title" : "Apple MacBook 13 inch 256GB Storage · amazon.com",
+            "url" : "https://www.amazon.com/Apple-MacBook-13-inch-256GB-Storage/dp/B08N5WRWNW"
+          },
+          "deleted" : false,
+          "id" : "@amz",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 300,
+          "y" : 650,
+          "z" : 10
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "www.amazon.com",
+            "url" : "https://www.amazon.com/Apple-MacBook-13-inch-256GB-Storage/dp/B08N5WRWNW"
+          },
+          "deleted" : false,
+          "id" : "@amz",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 260,
+          "x" : 300,
+          "y" : 650,
+          "z" : 10
+        },
+        "requests" : [
+          "GET https://www.amazon.com/Apple-MacBook-13-inch-256GB-Storage/dp/B08N5WRWNW",
+          "GET https://www.amazon.com/Apple-MacBook-13-inch-256GB-Storage/dp/B08N5WRWNW (browser)",
+          "GET https://www.amazon.com/favicon.ico (browser)"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "derived"
+      },
+      "step" : 11
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 675,
+            "id" : "153a384ac7b33cd6a796fc86980120e87177d1130d6d1f8d3fabbcab2ef08682",
+            "mime" : "image/jpeg",
+            "originalName" : "elmundo__logo-generica.jpg",
+            "size" : 18017,
+            "width" : 1200
+          }
+        },
+        "batchId" : "@W13",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://www.elmundo.es/",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "153a384ac7b33cd6a796fc86980120e87177d1130d6d1f8d3fabbcab2ef08682",
+            "imageURL" : "https://e00-elmundo.uecdn.es/assets/v26/img/destacadas/elmundo__logo-generica.jpg",
+            "siteName" : "El Mundo",
+            "summary" : "Noticias, actualidad, álbumes, debates, sociedad, servicios, entretenimiento y última hora en España y el mundo",
+            "title" : "EL MUNDO - Diario online líder de información en español",
+            "url" : "https://www.elmundo.es/"
+          },
+          "deleted" : false,
+          "id" : "@elmundo",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 900,
+          "y" : 650,
+          "z" : 11
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "www.elmundo.es",
+            "url" : "https://www.elmundo.es/"
+          },
+          "deleted" : false,
+          "id" : "@elmundo",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 260,
+          "x" : 900,
+          "y" : 650,
+          "z" : 11
+        },
+        "requests" : [
+          "GET https://www.elmundo.es/",
+          "GET https://e00-elmundo.uecdn.es/assets/v26/img/destacadas/elmundo__logo-generica.jpg"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 12
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 630,
+            "id" : "6ca3e36fb497d65647a001363779bba59ac9507a3390454945a9005bc57ab81d",
+            "mime" : "image/gif",
+            "originalName" : "1200x630_500x500_top.gif",
+            "size" : 6678,
+            "width" : 1200
+          }
+        },
+        "batchId" : "@W14",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://www.itmedia.co.jp/",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "6ca3e36fb497d65647a001363779bba59ac9507a3390454945a9005bc57ab81d",
+            "imageURL" : "https://image.itmedia.co.jp/images/logo/1200x630_500x500_top.gif",
+            "siteName" : "ITmedia",
+            "summary" : "テクノロジー関連のニュース及び速報を中心に、レビューや特集記事を掲載。",
+            "title" : "IT総合情報ポータル「ITmedia」Home",
+            "url" : "https://www.itmedia.co.jp/"
+          },
+          "deleted" : false,
+          "id" : "@itmedia",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 300,
+          "y" : 780,
+          "z" : 12
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "www.itmedia.co.jp",
+            "url" : "https://www.itmedia.co.jp/"
+          },
+          "deleted" : false,
+          "id" : "@itmedia",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 260,
+          "x" : 300,
+          "y" : 780,
+          "z" : 12
+        },
+        "requests" : [
+          "GET https://www.itmedia.co.jp/",
+          "GET https://image.itmedia.co.jp/images/logo/1200x630_500x500_top.gif"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 13
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 1200,
+            "id" : "@R3",
+            "mime" : "image/jpeg",
+            "originalName" : "dummy.pdf",
+            "width" : 848
+          }
+        },
+        "batchId" : "@W15",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "application/pdf",
+            "imageAssetId" : "@R3",
+            "siteName" : "www.w3.org",
+            "title" : "Dummy PDF file",
+            "url" : "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"
+          },
+          "deleted" : false,
+          "id" : "@w3pdf",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 600,
+          "y" : 780,
+          "z" : 13
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "www.w3.org",
+            "url" : "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"
+          },
+          "deleted" : false,
+          "id" : "@w3pdf",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 260,
+          "x" : 600,
+          "y" : 780,
+          "z" : 13
+        },
+        "requests" : [
+          "GET https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "pdf"
+      },
+      "step" : 14
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 1200,
+            "id" : "@R4",
+            "mime" : "image/jpeg",
+            "originalName" : "untitled.pdf",
+            "width" : 927
+          }
+        },
+        "batchId" : "@W16",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://crafted.test/untitled.pdf",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "application/pdf",
+            "imageAssetId" : "@R4",
+            "siteName" : "crafted.test",
+            "title" : "Informe trimestral de ventas",
+            "url" : "https://crafted.test/untitled.pdf"
+          },
+          "deleted" : false,
+          "id" : "@c_untitled_pdf",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 0,
+          "y" : 910,
+          "z" : 14
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "crafted.test",
+            "url" : "https://crafted.test/untitled.pdf"
+          },
+          "deleted" : false,
+          "id" : "@c_untitled_pdf",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 260,
+          "x" : 0,
+          "y" : 910,
+          "z" : 14
+        },
+        "requests" : [
+          "GET https://crafted.test/untitled.pdf"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "pdf"
+      },
+      "step" : 15
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 1200,
+            "id" : "@R5",
+            "mime" : "image/jpeg",
+            "originalName" : "descarga",
+            "width" : 927
+          }
+        },
+        "batchId" : "@W17",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://crafted.test/descarga?id=7",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "application/pdf",
+            "imageAssetId" : "@R5",
+            "siteName" : "crafted.test",
+            "title" : "Guía de diseño",
+            "url" : "https://crafted.test/descarga?id=7"
+          },
+          "deleted" : false,
+          "id" : "@c_octet_pdf",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 900,
+          "y" : 910,
+          "z" : 15
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "crafted.test",
+            "url" : "https://crafted.test/descarga?id=7"
+          },
+          "deleted" : false,
+          "id" : "@c_octet_pdf",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 260,
+          "x" : 900,
+          "y" : 910,
+          "z" : 15
+        },
+        "requests" : [
+          "GET https://crafted.test/descarga?id=7"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "pdf"
+      },
+      "step" : 16
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "icon" : {
+            "height" : 16,
+            "id" : "51896f457d5dc16cd30f012cc4b103c26c53102dc3454925425bc0a89e37cc35",
+            "mime" : "image/x-icon",
+            "originalName" : "favicon.ico",
+            "size" : 101,
+            "width" : 16
+          }
+        },
+        "batchId" : "@W18",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : null,
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "iconAssetId" : "51896f457d5dc16cd30f012cc4b103c26c53102dc3454925425bc0a89e37cc35",
+            "siteName" : "crafted.test",
+            "title" : "Redirect loop · crafted.test",
+            "url" : "https://crafted.test/redirect-loop"
+          },
+          "deleted" : false,
+          "id" : "@c_loop",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 300,
+          "y" : 1040,
+          "z" : 16
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "crafted.test",
+            "url" : "https://crafted.test/redirect-loop"
+          },
+          "deleted" : false,
+          "id" : "@c_loop",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 260,
+          "x" : 300,
+          "y" : 1040,
+          "z" : 16
+        },
+        "requests" : [
+          "GET https://crafted.test/redirect-loop",
+          "GET https://crafted.test/redirect-loop",
+          "GET https://crafted.test/redirect-loop",
+          "GET https://crafted.test/redirect-loop",
+          "GET https://crafted.test/redirect-loop",
+          "GET https://crafted.test/redirect-loop",
+          "GET https://crafted.test/redirect-loop",
+          "GET https://crafted.test/redirect-loop",
+          "GET https://crafted.test/redirect-loop",
+          "GET https://crafted.test/redirect-loop",
+          "GET https://crafted.test/redirect-loop",
+          "GET https://crafted.test/redirect-loop (browser)",
+          "GET https://crafted.test/redirect-loop (browser)",
+          "GET https://crafted.test/redirect-loop (browser)",
+          "GET https://crafted.test/redirect-loop (browser)",
+          "GET https://crafted.test/redirect-loop (browser)",
+          "GET https://crafted.test/redirect-loop (browser)",
+          "GET https://crafted.test/redirect-loop (browser)",
+          "GET https://crafted.test/redirect-loop (browser)",
+          "GET https://crafted.test/redirect-loop (browser)",
+          "GET https://crafted.test/redirect-loop (browser)",
+          "GET https://crafted.test/redirect-loop (browser)",
+          "GET https://crafted.test/favicon.ico (browser)"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "derived"
+      },
+      "step" : 17
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "icon" : {
+            "height" : 16,
+            "id" : "51896f457d5dc16cd30f012cc4b103c26c53102dc3454925425bc0a89e37cc35",
+            "mime" : "image/x-icon",
+            "originalName" : "favicon.ico",
+            "size" : 101,
+            "width" : 16
+          }
+        },
+        "batchId" : "@W19",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://crafted.test/paso-3",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "text/html",
+            "iconAssetId" : "51896f457d5dc16cd30f012cc4b103c26c53102dc3454925425bc0a89e37cc35",
+            "siteName" : "crafted.test",
+            "title" : "Paso 3",
+            "url" : "https://crafted.test/refresh-chain"
+          },
+          "deleted" : false,
+          "id" : "@c_refresh",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 600,
+          "y" : 1040,
+          "z" : 17
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "crafted.test",
+            "url" : "https://crafted.test/refresh-chain"
+          },
+          "deleted" : false,
+          "id" : "@c_refresh",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 260,
+          "x" : 600,
+          "y" : 1040,
+          "z" : 17
+        },
+        "requests" : [
+          "GET https://crafted.test/refresh-chain",
+          "GET https://crafted.test/paso-1",
+          "GET https://crafted.test/paso-2",
+          "GET https://crafted.test/paso-3",
+          "GET https://crafted.test/favicon.ico"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 18
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "icon" : {
+            "height" : 32,
+            "id" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+            "mime" : "image/png",
+            "originalName" : "icon-32.png",
+            "size" : 99,
+            "width" : 32
+          }
+        },
+        "batchId" : "@W20",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://crafted.test/svg-image",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "text/html",
+            "iconAssetId" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+            "siteName" : "crafted.test",
+            "title" : "Diagrama \"vectorial\"",
+            "url" : "https://crafted.test/svg-image"
+          },
+          "deleted" : false,
+          "id" : "@c_svg",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 0,
+          "y" : 1170,
+          "z" : 18
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "crafted.test",
+            "url" : "https://crafted.test/svg-image"
+          },
+          "deleted" : false,
+          "id" : "@c_svg",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 260,
+          "x" : 0,
+          "y" : 1170,
+          "z" : 18
+        },
+        "requests" : [
+          "GET https://crafted.test/svg-image",
+          "GET https://crafted.test/diagram.svg",
+          "GET https://crafted.test/icon-192.png",
+          "GET https://crafted.test/icon-32.png"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 19
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 200,
+            "id" : "89a42933aa2e7512ea41c3172daaeddd9c680a233f943c77100f7f2919bda087",
+            "mime" : "image/png",
+            "originalName" : "cover.png",
+            "size" : 490,
+            "width" : 300
+          }
+        },
+        "batchId" : "@W21",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://crafted.test/blocked-then-ok",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "89a42933aa2e7512ea41c3172daaeddd9c680a233f943c77100f7f2919bda087",
+            "imageURL" : "https://cdn.crafted.test/cover.png",
+            "siteName" : "crafted.test",
+            "summary" : "Texto con espacios",
+            "title" : "Abierto para navegadores",
+            "url" : "https://crafted.test/blocked-then-ok"
+          },
+          "deleted" : false,
+          "id" : "@c_403",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 300,
+          "y" : 1170,
+          "z" : 19
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "crafted.test",
+            "url" : "https://crafted.test/blocked-then-ok"
+          },
+          "deleted" : false,
+          "id" : "@c_403",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 260,
+          "x" : 300,
+          "y" : 1170,
+          "z" : 19
+        },
+        "requests" : [
+          "GET https://crafted.test/blocked-then-ok",
+          "GET https://crafted.test/blocked-then-ok (browser)",
+          "GET https://cdn.crafted.test/cover.png (browser)"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 20
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 150,
+            "id" : "@R6",
+            "mime" : "image/jpeg",
+            "originalName" : "grande.png",
+            "width" : 1200
+          }
+        },
+        "batchId" : "@W22",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://crafted.test/article",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "@R6",
+            "imageURL" : "https://crafted.test/img/grande.png",
+            "siteName" : "crafted.test",
+            "summary" : "Resumen de Twitter",
+            "title" : "Título & más cosas",
+            "url" : "https://crafted.test/article"
+          },
+          "deleted" : false,
+          "id" : "@c_article",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 600,
+          "y" : 1170,
+          "z" : 20
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "crafted.test",
+            "url" : "https://crafted.test/article"
+          },
+          "deleted" : false,
+          "id" : "@c_article",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 260,
+          "x" : 600,
+          "y" : 1170,
+          "z" : 20
+        },
+        "requests" : [
+          "GET https://crafted.test/article",
+          "GET https://crafted.test/img/grande.png"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 21
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "icon" : {
+            "height" : 16,
+            "id" : "51896f457d5dc16cd30f012cc4b103c26c53102dc3454925425bc0a89e37cc35",
+            "mime" : "image/x-icon",
+            "originalName" : "favicon.ico",
+            "size" : 101,
+            "width" : 16
+          }
+        },
+        "batchId" : "@W23",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://crafted.test/cp1252",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "text/html",
+            "iconAssetId" : "51896f457d5dc16cd30f012cc4b103c26c53102dc3454925425bc0a89e37cc35",
+            "siteName" : "crafted.test",
+            "title" : "Café “Lienzo” – menú",
+            "url" : "https://crafted.test/cp1252"
+          },
+          "deleted" : false,
+          "id" : "@c_cp1252",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 900,
+          "y" : 1170,
+          "z" : 21
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "crafted.test",
+            "url" : "https://crafted.test/cp1252"
+          },
+          "deleted" : false,
+          "id" : "@c_cp1252",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 260,
+          "x" : 900,
+          "y" : 1170,
+          "z" : 21
+        },
+        "requests" : [
+          "GET https://crafted.test/cp1252",
+          "GET https://crafted.test/favicon.ico"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 22
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 300,
+            "id" : "65e4eb6b2b82a9f42468863b290380eaa01ae0498cb726df93680bd4e9e4060d",
+            "mime" : "image/png",
+            "originalName" : "playa azul.png",
+            "size" : 814,
+            "width" : 400
+          }
+        },
+        "batchId" : "@W24",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://crafted.test/fotos/playa%20azul.png",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "image/png",
+            "imageAssetId" : "65e4eb6b2b82a9f42468863b290380eaa01ae0498cb726df93680bd4e9e4060d",
+            "imageURL" : "https://crafted.test/fotos/playa%20azul.png",
+            "siteName" : "crafted.test",
+            "title" : "Playa azul",
+            "url" : "https://crafted.test/fotos/playa%20azul.png"
+          },
+          "deleted" : false,
+          "id" : "@c_image",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 0,
+          "y" : 1300,
+          "z" : 22
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "crafted.test",
+            "url" : "https://crafted.test/fotos/playa%20azul.png"
+          },
+          "deleted" : false,
+          "id" : "@c_image",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 260,
+          "x" : 0,
+          "y" : 1300,
+          "z" : 22
+        },
+        "requests" : [
+          "GET https://crafted.test/fotos/playa%20azul.png"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "file"
+      },
+      "step" : 23
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "icon" : {
+            "height" : 16,
+            "id" : "51896f457d5dc16cd30f012cc4b103c26c53102dc3454925425bc0a89e37cc35",
+            "mime" : "image/x-icon",
+            "originalName" : "favicon.ico",
+            "size" : 101,
+            "width" : 16
+          }
+        },
+        "batchId" : "@W25",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://crafted.test/descargas/archivo-final.zip",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "application/zip",
+            "iconAssetId" : "51896f457d5dc16cd30f012cc4b103c26c53102dc3454925425bc0a89e37cc35",
+            "siteName" : "crafted.test",
+            "title" : "archivo-final.zip",
+            "url" : "https://crafted.test/descargas/archivo-final.zip"
+          },
+          "deleted" : false,
+          "id" : "@c_zip",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 900,
+          "y" : 1300,
+          "z" : 23
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "crafted.test",
+            "url" : "https://crafted.test/descargas/archivo-final.zip"
+          },
+          "deleted" : false,
+          "id" : "@c_zip",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 260,
+          "x" : 900,
+          "y" : 1300,
+          "z" : 23
+        },
+        "requests" : [
+          "GET https://crafted.test/descargas/archivo-final.zip",
+          "GET https://crafted.test/favicon.ico"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "file"
+      },
+      "step" : 24
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+
+        },
+        "batchId" : "@W26",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : null,
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "offline.crafted.test",
+            "title" : "Ideas para el lienzo · offline.crafted.test",
+            "url" : "https://offline.crafted.test/notas/ideas_para-el_lienzo.html"
+          },
+          "deleted" : false,
+          "id" : "@c_offline",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 300,
+          "y" : 1430,
+          "z" : 24
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "offline.crafted.test",
+            "url" : "https://offline.crafted.test/notas/ideas_para-el_lienzo.html"
+          },
+          "deleted" : false,
+          "id" : "@c_offline",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 260,
+          "x" : 300,
+          "y" : 1430,
+          "z" : 24
+        },
+        "requests" : [
+          "GET https://offline.crafted.test/notas/ideas_para-el_lienzo.html",
+          "GET https://offline.crafted.test/notas/ideas_para-el_lienzo.html (browser)",
+          "GET https://offline.crafted.test/favicon.ico (browser)"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "derived"
+      },
+      "step" : 25
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 200,
+            "id" : "89a42933aa2e7512ea41c3172daaeddd9c680a233f943c77100f7f2919bda087",
+            "mime" : "image/png",
+            "originalName" : "cover.png",
+            "size" : 490,
+            "width" : 300
+          }
+        },
+        "batchId" : "@W27",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://crafted.test/image-src",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "89a42933aa2e7512ea41c3172daaeddd9c680a233f943c77100f7f2919bda087",
+            "imageURL" : "https://cdn.crafted.test/cover.png",
+            "siteName" : "crafted.test",
+            "title" : "Con image_src",
+            "url" : "https://crafted.test/image-src"
+          },
+          "deleted" : false,
+          "id" : "@c_imagesrc",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 600,
+          "y" : 1430,
+          "z" : 25
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "crafted.test",
+            "url" : "https://crafted.test/image-src"
+          },
+          "deleted" : false,
+          "id" : "@c_imagesrc",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 260,
+          "x" : 600,
+          "y" : 1430,
+          "z" : 25
+        },
+        "requests" : [
+          "GET https://crafted.test/image-src",
+          "GET https://cdn.crafted.test/cover.png"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 26
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 600,
+            "id" : "0594394b54d9b44f39cfef1c882acfcec1a1530d33e87054938a77bf7cdbbb78",
+            "mime" : "image/png",
+            "originalName" : "swift-argument-parser",
+            "size" : 51317,
+            "width" : 1200
+          }
+        },
+        "batchId" : "@W28",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://github.com/apple/swift-argument-parser",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "0594394b54d9b44f39cfef1c882acfcec1a1530d33e87054938a77bf7cdbbb78",
+            "imageURL" : "https://opengraph.githubassets.com/475b67c6a5b8672e020ad575a2696c938e16c34bdc11959b92fcc2f9aac97d2d/apple/swift-argument-parser",
+            "siteName" : "GitHub",
+            "summary" : "Straightforward, type-safe argument parsing for Swift - apple/swift-argument-parser",
+            "title" : "Mi parser favorito",
+            "url" : "https://github.com/apple/swift-argument-parser"
+          },
+          "deleted" : false,
+          "id" : "@gh_titled",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 2000,
+          "y" : 0,
+          "z" : 26
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "github.com",
+            "title" : "Mi parser favorito",
+            "url" : "https://github.com/apple/swift-argument-parser"
+          },
+          "deleted" : false,
+          "id" : "@gh_titled",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 260,
+          "x" : 2000,
+          "y" : 0,
+          "z" : 26
+        },
+        "requests" : [
+          "GET https://github.com/apple/swift-argument-parser",
+          "GET https://opengraph.githubassets.com/475b67c6a5b8672e020ad575a2696c938e16c34bdc11959b92fcc2f9aac97d2d/apple/swift-argument-parser"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 27
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : "jawed",
+          "contentType" : null,
+          "declaredImageURL" : "https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg",
+          "finalURL" : null,
+          "icon" : null,
+          "image" : {
+            "bytes" : 15921,
+            "height" : 360,
+            "mime" : "image/jpeg",
+            "originalName" : "hqdefault.jpg",
+            "reencoded" : false,
+            "sha256" : "8cc043f4fa59fb6492c18072c8621bbbb2e1a25dff6b508823a6a229fdc1c8b2",
+            "sourceURL" : "https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg",
+            "width" : 480
+          },
+          "imageURL" : "https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg",
+          "kind" : "video",
+          "siteName" : null,
+          "source" : "youtube",
+          "summary" : null,
+          "title" : "Me at the zoo",
+          "url" : "https://youtu.be/jNQXAC9IVRw",
+          "videoId" : "jNQXAC9IVRw"
+        },
+        "requests" : [
+          "GET https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DjNQXAC9IVRw",
+          "GET https://i.ytimg.com/vi/jNQXAC9IVRw/maxresdefault.jpg",
+          "GET https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg"
+        ]
+      },
+      "step" : 28
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "text/html",
+          "declaredImageURL" : "https://crafted.test/diagram.svg",
+          "finalURL" : "https://crafted.test/svg-image",
+          "icon" : {
+            "bytes" : 99,
+            "height" : 32,
+            "mime" : "image/png",
+            "originalName" : "icon-32.png",
+            "reencoded" : false,
+            "sha256" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+            "sourceURL" : "https://crafted.test/icon-32.png",
+            "width" : 32
+          },
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "crafted.test",
+          "source" : "html",
+          "summary" : null,
+          "title" : "Diagrama \"vectorial\"",
+          "url" : "https://crafted.test/svg-image",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://crafted.test/svg-image",
+          "GET https://crafted.test/diagram.svg",
+          "GET https://crafted.test/icon-192.png",
+          "GET https://crafted.test/icon-32.png"
+        ]
+      },
+      "step" : 29
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "batchId" : "@W29",
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "www.elmundo.es",
+            "url" : "https://www.elmundo.es"
+          },
+          "deleted" : false,
+          "id" : "@later",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 260,
+          "x" : 2000,
+          "y" : 400,
+          "z" : 27
+        }
+      },
+      "step" : 30
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Enlaces",
+        "boardTitle" : "Enlaces",
+        "deepLink" : "lienzo://b/@enl#@later",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "www.elmundo.es",
+            "url" : "https://www.elmundo.es"
+          },
+          "deleted" : false,
+          "id" : "@later",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 260,
+          "x" : 2000,
+          "y" : 400,
+          "z" : 27
+        },
+        "neighbors" : [
+
+        ],
+        "title" : "https://www.elmundo.es"
+      },
+      "step" : 31
+    },
+    {
+      "do" : "refreshLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 675,
+            "id" : "153a384ac7b33cd6a796fc86980120e87177d1130d6d1f8d3fabbcab2ef08682",
+            "mime" : "image/jpeg",
+            "originalName" : "elmundo__logo-generica.jpg",
+            "size" : 18017,
+            "width" : 1200
+          }
+        },
+        "batchId" : "@refresh1",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://www.elmundo.es/",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "153a384ac7b33cd6a796fc86980120e87177d1130d6d1f8d3fabbcab2ef08682",
+            "imageURL" : "https://e00-elmundo.uecdn.es/assets/v26/img/destacadas/elmundo__logo-generica.jpg",
+            "siteName" : "El Mundo",
+            "summary" : "Noticias, actualidad, álbumes, debates, sociedad, servicios, entretenimiento y última hora en España y el mundo",
+            "title" : "EL MUNDO - Diario online líder de información en español",
+            "url" : "https://www.elmundo.es"
+          },
+          "deleted" : false,
+          "id" : "@later",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 260,
+          "x" : 2000,
+          "y" : 400,
+          "z" : 27
+        },
+        "requests" : [
+          "GET https://www.elmundo.es/",
+          "GET https://e00-elmundo.uecdn.es/assets/v26/img/destacadas/elmundo__logo-generica.jpg"
+        ],
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 32
+    },
+    {
+      "do" : "refreshLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 675,
+            "id" : "153a384ac7b33cd6a796fc86980120e87177d1130d6d1f8d3fabbcab2ef08682",
+            "mime" : "image/jpeg",
+            "originalName" : "elmundo__logo-generica.jpg",
+            "size" : 18017,
+            "width" : 1200
+          }
+        },
+        "batchId" : null,
+        "batchStatus" : null,
+        "changes" : 0,
+        "finalURL" : "https://www.elmundo.es/",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "153a384ac7b33cd6a796fc86980120e87177d1130d6d1f8d3fabbcab2ef08682",
+            "imageURL" : "https://e00-elmundo.uecdn.es/assets/v26/img/destacadas/elmundo__logo-generica.jpg",
+            "siteName" : "El Mundo",
+            "summary" : "Noticias, actualidad, álbumes, debates, sociedad, servicios, entretenimiento y última hora en España y el mundo",
+            "title" : "EL MUNDO - Diario online líder de información en español",
+            "url" : "https://www.elmundo.es"
+          },
+          "deleted" : false,
+          "id" : "@later",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 260,
+          "x" : 2000,
+          "y" : 400,
+          "z" : 27
+        },
+        "requests" : [
+          "GET https://www.elmundo.es/",
+          "GET https://e00-elmundo.uecdn.es/assets/v26/img/destacadas/elmundo__logo-generica.jpg"
+        ],
+        "skipped" : "unchanged",
+        "source" : "html"
+      },
+      "step" : 33
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "@enl",
+        "content" : {
+          "contentType" : "text/html",
+          "imageAssetId" : "89a42933aa2e7512ea41c3172daaeddd9c680a233f943c77100f7f2919bda087",
+          "imageURL" : "https://cdn.crafted.test/cover.png",
+          "siteName" : "crafted.test",
+          "summary" : "Resumen a mano",
+          "title" : "Editado a mano",
+          "titleEdited" : true,
+          "url" : "https://crafted.test/blocked-then-ok"
+        },
+        "deleted" : false,
+        "id" : "@c_403",
+        "kind" : "link",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 3,
+        "w" : 260,
+        "x" : 300,
+        "y" : 1170,
+        "z" : 19
+      },
+      "step" : 34
+    },
+    {
+      "do" : "refreshLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 200,
+            "id" : "89a42933aa2e7512ea41c3172daaeddd9c680a233f943c77100f7f2919bda087",
+            "mime" : "image/png",
+            "originalName" : "cover.png",
+            "size" : 490,
+            "width" : 300
+          }
+        },
+        "batchId" : "@W31",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://crafted.test/blocked-then-ok",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "89a42933aa2e7512ea41c3172daaeddd9c680a233f943c77100f7f2919bda087",
+            "imageURL" : "https://cdn.crafted.test/cover.png",
+            "siteName" : "crafted.test",
+            "summary" : "Texto con espacios",
+            "title" : "Editado a mano",
+            "titleEdited" : true,
+            "url" : "https://crafted.test/blocked-then-ok"
+          },
+          "deleted" : false,
+          "id" : "@c_403",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 4,
+          "w" : 260,
+          "x" : 300,
+          "y" : 1170,
+          "z" : 19
+        },
+        "requests" : [
+          "GET https://crafted.test/blocked-then-ok",
+          "GET https://crafted.test/blocked-then-ok (browser)",
+          "GET https://cdn.crafted.test/cover.png (browser)"
+        ],
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 35
+    },
+    {
+      "do" : "refreshLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 600,
+            "id" : "0594394b54d9b44f39cfef1c882acfcec1a1530d33e87054938a77bf7cdbbb78",
+            "mime" : "image/png",
+            "originalName" : "swift-argument-parser",
+            "size" : 51317,
+            "width" : 1200
+          }
+        },
+        "batchId" : null,
+        "batchStatus" : null,
+        "changes" : 0,
+        "finalURL" : null,
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "0594394b54d9b44f39cfef1c882acfcec1a1530d33e87054938a77bf7cdbbb78",
+            "imageURL" : "https://opengraph.githubassets.com/475b67c6a5b8672e020ad575a2696c938e16c34bdc11959b92fcc2f9aac97d2d/apple/swift-argument-parser",
+            "siteName" : "GitHub",
+            "summary" : "Straightforward, type-safe argument parsing for Swift - apple/swift-argument-parser",
+            "title" : "GitHub - apple/swift-argument-parser: Straightforward, type-safe argument parsing for Swift",
+            "url" : "https://github.com/apple/swift-argument-parser"
+          },
+          "deleted" : false,
+          "id" : "@gh",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 0,
+          "y" : 390,
+          "z" : 4
+        },
+        "requests" : [
+          "GET https://github.com/apple/swift-argument-parser",
+          "GET https://github.com/apple/swift-argument-parser (browser)",
+          "GET https://github.com/favicon.ico (browser)"
+        ],
+        "skipped" : "unchanged",
+        "source" : "derived"
+      },
+      "step" : 36
+    },
+    {
+      "do" : "fillLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 600,
+            "id" : "0594394b54d9b44f39cfef1c882acfcec1a1530d33e87054938a77bf7cdbbb78",
+            "mime" : "image/png",
+            "originalName" : "swift-argument-parser",
+            "size" : 51317,
+            "width" : 1200
+          }
+        },
+        "batchId" : null,
+        "batchStatus" : null,
+        "changes" : 0,
+        "finalURL" : "https://github.com/apple/swift-argument-parser",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "0594394b54d9b44f39cfef1c882acfcec1a1530d33e87054938a77bf7cdbbb78",
+            "imageURL" : "https://opengraph.githubassets.com/475b67c6a5b8672e020ad575a2696c938e16c34bdc11959b92fcc2f9aac97d2d/apple/swift-argument-parser",
+            "siteName" : "GitHub",
+            "summary" : "Straightforward, type-safe argument parsing for Swift - apple/swift-argument-parser",
+            "title" : "GitHub - apple/swift-argument-parser: Straightforward, type-safe argument parsing for Swift",
+            "url" : "https://github.com/apple/swift-argument-parser"
+          },
+          "deleted" : false,
+          "id" : "@gh",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 0,
+          "y" : 390,
+          "z" : 4
+        },
+        "requests" : [
+          "GET https://github.com/apple/swift-argument-parser",
+          "GET https://opengraph.githubassets.com/475b67c6a5b8672e020ad575a2696c938e16c34bdc11959b92fcc2f9aac97d2d/apple/swift-argument-parser"
+        ],
+        "skipped" : "unchanged",
+        "source" : "html"
+      },
+      "step" : 37
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "@enl",
+        "content" : {
+          "siteName" : "crafted.test",
+          "url" : "https://crafted.test/cp1252"
+        },
+        "deleted" : false,
+        "id" : "@c_zip",
+        "kind" : "link",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 3,
+        "w" : 260,
+        "x" : 900,
+        "y" : 1300,
+        "z" : 23
+      },
+      "step" : 38
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Enlaces",
+        "boardTitle" : "Enlaces",
+        "deepLink" : "lienzo://b/@enl#@c_zip",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "crafted.test",
+            "url" : "https://crafted.test/cp1252"
+          },
+          "deleted" : false,
+          "id" : "@c_zip",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 3,
+          "w" : 260,
+          "x" : 900,
+          "y" : 1300,
+          "z" : 23
+        },
+        "neighbors" : [
+
+        ],
+        "title" : "https://crafted.test/cp1252"
+      },
+      "step" : 39
+    },
+    {
+      "do" : "refreshLink",
+      "out" : {
+        "assets" : {
+          "icon" : {
+            "height" : 16,
+            "id" : "51896f457d5dc16cd30f012cc4b103c26c53102dc3454925425bc0a89e37cc35",
+            "mime" : "image/x-icon",
+            "originalName" : "favicon.ico",
+            "size" : 101,
+            "width" : 16
+          }
+        },
+        "batchId" : "@W33",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://crafted.test/cp1252",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "text/html",
+            "iconAssetId" : "51896f457d5dc16cd30f012cc4b103c26c53102dc3454925425bc0a89e37cc35",
+            "siteName" : "crafted.test",
+            "title" : "Café “Lienzo” – menú",
+            "url" : "https://crafted.test/cp1252"
+          },
+          "deleted" : false,
+          "id" : "@c_zip",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 4,
+          "w" : 260,
+          "x" : 900,
+          "y" : 1300,
+          "z" : 23
+        },
+        "requests" : [
+          "GET https://crafted.test/cp1252",
+          "GET https://crafted.test/favicon.ico"
+        ],
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 40
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@W34",
+        "changes" : 1,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@nota",
+            "kind" : "note",
+            "op" : 0,
+            "ref" : "nota"
+          }
+        ],
+        "refs" : {
+          "nota" : "@nota"
+        },
+        "status" : "applied"
+      },
+      "step" : 41
+    },
+    {
+      "do" : "fillLink",
+      "out" : {
+        "assets" : {
+
+        },
+        "batchId" : null,
+        "batchStatus" : null,
+        "changes" : 0,
+        "finalURL" : null,
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "text" : "una nota"
+          },
+          "deleted" : false,
+          "id" : "@nota",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 220,
+          "x" : 2000,
+          "y" : 800,
+          "z" : 28
+        },
+        "requests" : [
+
+        ],
+        "skipped" : "not_a_link",
+        "source" : null
+      },
+      "step" : 42
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 150,
+            "id" : "@R6",
+            "mime" : "image/jpeg",
+            "originalName" : "grande.png",
+            "width" : 1200
+          }
+        },
+        "batchId" : "@W35",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://crafted.test/article",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "@R6",
+            "imageURL" : "https://crafted.test/img/grande.png",
+            "siteName" : "crafted.test",
+            "summary" : "Resumen de Twitter",
+            "title" : "Título & más cosas",
+            "url" : "https://crafted.test/article"
+          },
+          "deleted" : false,
+          "id" : "@toVideo",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 260,
+          "x" : 2000,
+          "y" : 1000,
+          "z" : 29
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "crafted.test",
+            "url" : "https://crafted.test/article"
+          },
+          "deleted" : false,
+          "id" : "@toVideo",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 260,
+          "x" : 2000,
+          "y" : 1000,
+          "z" : 29
+        },
+        "requests" : [
+          "GET https://crafted.test/article",
+          "GET https://crafted.test/img/grande.png"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 43
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "@enl",
+        "content" : {
+          "imageURL" : "https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg",
+          "url" : "https://youtu.be/jNQXAC9IVRw",
+          "videoId" : "jNQXAC9IVRw"
+        },
+        "deleted" : false,
+        "id" : "@toVideo",
+        "kind" : "video",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 3,
+        "w" : 320,
+        "x" : 2000,
+        "y" : 1000,
+        "z" : 29
+      },
+      "step" : 44
+    },
+    {
+      "do" : "fillLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 360,
+            "id" : "8cc043f4fa59fb6492c18072c8621bbbb2e1a25dff6b508823a6a229fdc1c8b2",
+            "mime" : "image/jpeg",
+            "originalName" : "hqdefault.jpg",
+            "size" : 15921,
+            "width" : 480
+          }
+        },
+        "batchId" : "@W37",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : null,
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "channel" : "jawed",
+            "imageAssetId" : "8cc043f4fa59fb6492c18072c8621bbbb2e1a25dff6b508823a6a229fdc1c8b2",
+            "imageURL" : "https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg",
+            "title" : "Me at the zoo",
+            "url" : "https://youtu.be/jNQXAC9IVRw",
+            "videoId" : "jNQXAC9IVRw"
+          },
+          "deleted" : false,
+          "id" : "@toVideo",
+          "kind" : "video",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 4,
+          "w" : 320,
+          "x" : 2000,
+          "y" : 1000,
+          "z" : 29
+        },
+        "requests" : [
+          "GET https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DjNQXAC9IVRw",
+          "GET https://i.ytimg.com/vi/jNQXAC9IVRw/maxresdefault.jpg",
+          "GET https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg"
+        ],
+        "skipped" : null,
+        "source" : "youtube"
+      },
+      "step" : 45
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 200,
+            "id" : "89a42933aa2e7512ea41c3172daaeddd9c680a233f943c77100f7f2919bda087",
+            "mime" : "image/png",
+            "originalName" : "cover.png",
+            "size" : 490,
+            "width" : 300
+          }
+        },
+        "batchId" : "@undoMeBatch",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://crafted.test/image-src",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "89a42933aa2e7512ea41c3172daaeddd9c680a233f943c77100f7f2919bda087",
+            "imageURL" : "https://cdn.crafted.test/cover.png",
+            "siteName" : "crafted.test",
+            "title" : "Con image_src",
+            "url" : "https://crafted.test/image-src"
+          },
+          "deleted" : false,
+          "id" : "@undoMe",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 260,
+          "x" : 2000,
+          "y" : 1400,
+          "z" : 30
+        },
+        "placeholder" : {
+          "boardId" : "@enl",
+          "content" : {
+            "siteName" : "crafted.test",
+            "url" : "https://crafted.test/image-src"
+          },
+          "deleted" : false,
+          "id" : "@undoMe",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 260,
+          "x" : 2000,
+          "y" : 1400,
+          "z" : 30
+        },
+        "requests" : [
+          "GET https://crafted.test/image-src",
+          "GET https://cdn.crafted.test/cover.png"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 46
+    },
+    {
+      "do" : "activity",
+      "out" : [
+        {
+          "batch" : {
+            "actor" : "user",
+            "id" : "@undoMeBatch",
+            "status" : "applied"
+          },
+          "boardIds" : [
+            "@enl"
+          ],
+          "changes" : [
+            {
+              "actor" : "user",
+              "after" : {
+                "boardId" : "@enl",
+                "content" : {
+                  "siteName" : "crafted.test",
+                  "url" : "https://crafted.test/image-src"
+                },
+                "deleted" : false,
+                "id" : "@undoMe",
+                "kind" : "link",
+                "sortIndex" : 0,
+                "updatedBy" : "user",
+                "version" : 1,
+                "w" : 260,
+                "x" : 2000,
+                "y" : 1400,
+                "z" : 30
+              },
+              "batchId" : "@undoMeBatch",
+              "boardId" : "@enl",
+              "entity" : "item",
+              "entityId" : "@undoMe",
+              "op" : "create",
+              "seq" : 66
+            },
+            {
+              "actor" : "user",
+              "after" : {
+                "boardId" : "@enl",
+                "content" : {
+                  "contentType" : "text/html",
+                  "imageAssetId" : "89a42933aa2e7512ea41c3172daaeddd9c680a233f943c77100f7f2919bda087",
+                  "imageURL" : "https://cdn.crafted.test/cover.png",
+                  "siteName" : "crafted.test",
+                  "title" : "Con image_src",
+                  "url" : "https://crafted.test/image-src"
+                },
+                "deleted" : false,
+                "id" : "@undoMe",
+                "kind" : "link",
+                "sortIndex" : 0,
+                "updatedBy" : "user",
+                "version" : 2,
+                "w" : 260,
+                "x" : 2000,
+                "y" : 1400,
+                "z" : 30
+              },
+              "batchId" : "@undoMeBatch",
+              "before" : {
+                "boardId" : "@enl",
+                "content" : {
+                  "siteName" : "crafted.test",
+                  "url" : "https://crafted.test/image-src"
+                },
+                "deleted" : false,
+                "id" : "@undoMe",
+                "kind" : "link",
+                "sortIndex" : 0,
+                "updatedBy" : "user",
+                "version" : 1,
+                "w" : 260,
+                "x" : 2000,
+                "y" : 1400,
+                "z" : 30
+              },
+              "boardId" : "@enl",
+              "entity" : "item",
+              "entityId" : "@undoMe",
+              "op" : "update",
+              "seq" : 67
+            }
+          ],
+          "counts" : {
+            "item.create" : 1,
+            "item.update" : 1
+          },
+          "firstSeq" : 66,
+          "lastSeq" : 67
+        }
+      ],
+      "step" : 47
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@undoMe"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@W38",
+        "undoneBatchId" : "@undoMeBatch"
+      },
+      "step" : 48
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "hint" : "use a board path (/A/B), an id or id prefix, a board title, or <board>#<card title>",
+          "message" : "reference not found: @undoMe"
+        }
+      },
+      "step" : 49
+    },
+    {
+      "do" : "fillLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 600,
+            "id" : "0594394b54d9b44f39cfef1c882acfcec1a1530d33e87054938a77bf7cdbbb78",
+            "mime" : "image/png",
+            "originalName" : "swift-argument-parser",
+            "size" : 51317,
+            "width" : 1200
+          }
+        },
+        "batchId" : null,
+        "batchStatus" : null,
+        "changes" : 0,
+        "finalURL" : "https://github.com/apple/swift-argument-parser",
+        "item" : {
+          "boardId" : "@enl",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "0594394b54d9b44f39cfef1c882acfcec1a1530d33e87054938a77bf7cdbbb78",
+            "imageURL" : "https://opengraph.githubassets.com/475b67c6a5b8672e020ad575a2696c938e16c34bdc11959b92fcc2f9aac97d2d/apple/swift-argument-parser",
+            "siteName" : "GitHub",
+            "summary" : "Straightforward, type-safe argument parsing for Swift - apple/swift-argument-parser",
+            "title" : "Mi parser favorito",
+            "url" : "https://github.com/apple/swift-argument-parser"
+          },
+          "deleted" : false,
+          "id" : "@gh_titled",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 2000,
+          "y" : 0,
+          "z" : 26
+        },
+        "requests" : [
+          "GET https://github.com/apple/swift-argument-parser",
+          "GET https://opengraph.githubassets.com/475b67c6a5b8672e020ad575a2696c938e16c34bdc11959b92fcc2f9aac97d2d/apple/swift-argument-parser"
+        ],
+        "skipped" : "batch_undone",
+        "source" : "html"
+      },
+      "step" : 50
+    },
+    {
+      "do" : "assets",
+      "out" : [
+        {
+          "height" : 630,
+          "id" : "6ca3e36fb497d65647a001363779bba59ac9507a3390454945a9005bc57ab81d",
+          "mime" : "image/gif",
+          "originalName" : "1200x630_500x500_top.gif",
+          "size" : 6678,
+          "width" : 1200
+        },
+        {
+          "height" : 1200,
+          "id" : "@R2",
+          "mime" : "image/jpeg",
+          "originalName" : "2306.00001",
+          "width" : 927
+        },
+        {
+          "height" : 1002,
+          "id" : "bea6dc69cabb952d57478df6dcdefe8c4489344e87c147bc6c1d9a41d1122ea6",
+          "mime" : "image/jpeg",
+          "originalName" : "Alan_turing_header.jpg",
+          "size" : 143128,
+          "width" : 752
+        },
+        {
+          "height" : 200,
+          "id" : "89a42933aa2e7512ea41c3172daaeddd9c680a233f943c77100f7f2919bda087",
+          "mime" : "image/png",
+          "originalName" : "cover.png",
+          "size" : 490,
+          "width" : 300
+        },
+        {
+          "height" : 460,
+          "id" : "aab63047f77905735924a371128908122e6f6fcfb7d719c3169aad447cde68dd",
+          "mime" : "image/jpeg",
+          "originalName" : "cuneiform.jpg",
+          "size" : 66896,
+          "width" : 600
+        },
+        {
+          "height" : 1200,
+          "id" : "@R5",
+          "mime" : "image/jpeg",
+          "originalName" : "descarga",
+          "width" : 927
+        },
+        {
+          "height" : 1200,
+          "id" : "@R3",
+          "mime" : "image/jpeg",
+          "originalName" : "dummy.pdf",
+          "width" : 848
+        },
+        {
+          "height" : 675,
+          "id" : "153a384ac7b33cd6a796fc86980120e87177d1130d6d1f8d3fabbcab2ef08682",
+          "mime" : "image/jpeg",
+          "originalName" : "elmundo__logo-generica.jpg",
+          "size" : 18017,
+          "width" : 1200
+        },
+        {
+          "height" : 16,
+          "id" : "51896f457d5dc16cd30f012cc4b103c26c53102dc3454925425bc0a89e37cc35",
+          "mime" : "image/x-icon",
+          "originalName" : "favicon.ico",
+          "size" : 101,
+          "width" : 16
+        },
+        {
+          "height" : 48,
+          "id" : "5866636f18764cd66366ae6eb682e972b4eae1771512cd76b304b6dd3c0f1d2d",
+          "mime" : "image/x-icon",
+          "originalName" : "favicon.ico",
+          "size" : 15086,
+          "width" : 48
+        },
+        {
+          "height" : 150,
+          "id" : "@R6",
+          "mime" : "image/jpeg",
+          "originalName" : "grande.png",
+          "width" : 1200
+        },
+        {
+          "height" : 360,
+          "id" : "8cc043f4fa59fb6492c18072c8621bbbb2e1a25dff6b508823a6a229fdc1c8b2",
+          "mime" : "image/jpeg",
+          "originalName" : "hqdefault.jpg",
+          "size" : 15921,
+          "width" : 480
+        },
+        {
+          "height" : 360,
+          "id" : "e701b0ee9075c2846491e3d17c29c046f7530a11c14c32ca94a63393c9d06bdb",
+          "mime" : "image/jpeg",
+          "originalName" : "hqdefault.jpg",
+          "size" : 10040,
+          "width" : 480
+        },
+        {
+          "height" : 32,
+          "id" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+          "mime" : "image/png",
+          "originalName" : "icon-32.png",
+          "size" : 99,
+          "width" : 32
+        },
+        {
+          "height" : 675,
+          "id" : "@R1",
+          "mime" : "image/jpeg",
+          "originalName" : "maxresdefault.jpg",
+          "width" : 1200
+        },
+        {
+          "height" : 300,
+          "id" : "65e4eb6b2b82a9f42468863b290380eaa01ae0498cb726df93680bd4e9e4060d",
+          "mime" : "image/png",
+          "originalName" : "playa azul.png",
+          "size" : 814,
+          "width" : 400
+        },
+        {
+          "height" : 600,
+          "id" : "0594394b54d9b44f39cfef1c882acfcec1a1530d33e87054938a77bf7cdbbb78",
+          "mime" : "image/png",
+          "originalName" : "swift-argument-parser",
+          "size" : 51317,
+          "width" : 1200
+        },
+        {
+          "height" : 1200,
+          "id" : "@R4",
+          "mime" : "image/jpeg",
+          "originalName" : "untitled.pdf",
+          "width" : 927
+        },
+        {
+          "height" : 160,
+          "id" : "4c8bf96d667fa2e9f072bdd8e9f25c8ba6ba2ad55df1af7d9ea0dd575c12abee",
+          "mime" : "image/png",
+          "originalName" : "wikipedia.png",
+          "size" : 1313,
+          "width" : 160
+        }
+      ],
+      "step" : 51
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@W39",
+        "changes" : 1,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@al",
+            "kind" : "link",
+            "op" : 0,
+            "ref" : "al"
+          }
+        ],
+        "refs" : {
+          "al" : "@al"
+        },
+        "status" : "applied"
+      },
+      "step" : 52
+    },
+    {
+      "do" : "fillLink",
+      "out" : {
+        "assets" : {
+          "icon" : {
+            "height" : 32,
+            "id" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+            "mime" : "image/png",
+            "originalName" : "icon-32.png",
+            "size" : 99,
+            "width" : 32
+          }
+        },
+        "batchId" : "@W40",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://crafted.test/svg-image",
+        "item" : {
+          "boardId" : "@arch",
+          "content" : {
+            "contentType" : "text/html",
+            "iconAssetId" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+            "siteName" : "crafted.test",
+            "title" : "Diagrama \"vectorial\"",
+            "url" : "https://crafted.test/svg-image"
+          },
+          "deleted" : false,
+          "id" : "@al",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 260,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        },
+        "requests" : [
+          "GET https://crafted.test/svg-image",
+          "GET https://crafted.test/diagram.svg",
+          "GET https://crafted.test/icon-192.png",
+          "GET https://crafted.test/icon-32.png"
+        ],
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 53
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 675,
+            "id" : "@R1",
+            "mime" : "image/jpeg",
+            "originalName" : "maxresdefault.jpg",
+            "width" : 1200
+          }
+        },
+        "batchId" : "@W41",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : null,
+        "item" : {
+          "boardId" : "@arch",
+          "content" : {
+            "channel" : "Rick Astley",
+            "imageAssetId" : "@R1",
+            "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg",
+            "title" : "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)",
+            "url" : "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "videoId" : "dQw4w9WgXcQ"
+          },
+          "deleted" : false,
+          "id" : "@av",
+          "kind" : "video",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 320,
+          "x" : 400,
+          "y" : 0,
+          "z" : 2
+        },
+        "placeholder" : {
+          "boardId" : "@arch",
+          "content" : {
+            "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+            "url" : "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "videoId" : "dQw4w9WgXcQ"
+          },
+          "deleted" : false,
+          "id" : "@av",
+          "kind" : "video",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 320,
+          "x" : 400,
+          "y" : 0,
+          "z" : 2
+        },
+        "requests" : [
+          "GET https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ",
+          "GET https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "youtube"
+      },
+      "step" : 54
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 150,
+            "id" : "@R6",
+            "mime" : "image/jpeg",
+            "originalName" : "grande.png",
+            "width" : 1200
+          }
+        },
+        "batchId" : "@W42",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://crafted.test/article",
+        "item" : {
+          "boardId" : "@arch",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "@R6",
+            "imageURL" : "https://crafted.test/img/grande.png",
+            "siteName" : "crafted.test",
+            "summary" : "Resumen de Twitter",
+            "title" : "Título & más cosas",
+            "url" : "https://crafted.test/article"
+          },
+          "deleted" : false,
+          "id" : "@aa",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 260,
+          "x" : 800,
+          "y" : 0,
+          "z" : 3
+        },
+        "placeholder" : {
+          "boardId" : "@arch",
+          "content" : {
+            "siteName" : "crafted.test",
+            "url" : "https://crafted.test/article"
+          },
+          "deleted" : false,
+          "id" : "@aa",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 260,
+          "x" : 800,
+          "y" : 0,
+          "z" : 3
+        },
+        "requests" : [
+          "GET https://crafted.test/article",
+          "GET https://crafted.test/img/grande.png"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 55
+    },
+    {
+      "do" : "exportArchive",
+      "out" : {
+        "assets" : [
+          {
+            "hasData" : true,
+            "height" : 32,
+            "id" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+            "mime" : "image/png",
+            "originalName" : "icon-32.png",
+            "size" : 99,
+            "width" : 32
+          },
+          {
+            "hasData" : true,
+            "height" : 675,
+            "id" : "@R1",
+            "mime" : "image/jpeg",
+            "originalName" : "maxresdefault.jpg",
+            "width" : 1200
+          },
+          {
+            "hasData" : true,
+            "height" : 150,
+            "id" : "@R6",
+            "mime" : "image/jpeg",
+            "originalName" : "grande.png",
+            "width" : 1200
+          }
+        ],
+        "boards" : [
+          {
+            "deleted" : false,
+            "id" : "@arch",
+            "permission" : "free",
+            "title" : "Archivo",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "connections" : [
+
+        ],
+        "format" : "lienzo",
+        "items" : [
+          {
+            "boardId" : "@arch",
+            "content" : {
+              "contentType" : "text/html",
+              "iconAssetId" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+              "siteName" : "crafted.test",
+              "title" : "Diagrama \"vectorial\"",
+              "url" : "https://crafted.test/svg-image"
+            },
+            "deleted" : false,
+            "id" : "@al",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 260,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@arch",
+            "content" : {
+              "channel" : "Rick Astley",
+              "imageAssetId" : "@R1",
+              "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg",
+              "title" : "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)",
+              "url" : "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+              "videoId" : "dQw4w9WgXcQ"
+            },
+            "deleted" : false,
+            "id" : "@av",
+            "kind" : "video",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 320,
+            "x" : 400,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "@arch",
+            "content" : {
+              "contentType" : "text/html",
+              "imageAssetId" : "@R6",
+              "imageURL" : "https://crafted.test/img/grande.png",
+              "siteName" : "crafted.test",
+              "summary" : "Resumen de Twitter",
+              "title" : "Título & más cosas",
+              "url" : "https://crafted.test/article"
+            },
+            "deleted" : false,
+            "id" : "@aa",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 260,
+            "x" : 800,
+            "y" : 0,
+            "z" : 3
+          }
+        ],
+        "root" : "@arch",
+        "version" : 1
+      },
+      "step" : 56
+    },
+    {
+      "do" : "exportArchive",
+      "out" : {
+        "assets" : [
+          {
+            "hasData" : false,
+            "height" : 32,
+            "id" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+            "mime" : "image/png",
+            "originalName" : "icon-32.png",
+            "size" : 99,
+            "width" : 32
+          },
+          {
+            "hasData" : false,
+            "height" : 675,
+            "id" : "@R1",
+            "mime" : "image/jpeg",
+            "originalName" : "maxresdefault.jpg",
+            "width" : 1200
+          },
+          {
+            "hasData" : false,
+            "height" : 150,
+            "id" : "@R6",
+            "mime" : "image/jpeg",
+            "originalName" : "grande.png",
+            "width" : 1200
+          }
+        ],
+        "boards" : [
+          {
+            "deleted" : false,
+            "id" : "@arch",
+            "permission" : "free",
+            "title" : "Archivo",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "connections" : [
+
+        ],
+        "format" : "lienzo",
+        "items" : [
+          {
+            "boardId" : "@arch",
+            "content" : {
+              "contentType" : "text/html",
+              "iconAssetId" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+              "siteName" : "crafted.test",
+              "title" : "Diagrama \"vectorial\"",
+              "url" : "https://crafted.test/svg-image"
+            },
+            "deleted" : false,
+            "id" : "@al",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 260,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@arch",
+            "content" : {
+              "channel" : "Rick Astley",
+              "imageAssetId" : "@R1",
+              "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg",
+              "title" : "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)",
+              "url" : "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+              "videoId" : "dQw4w9WgXcQ"
+            },
+            "deleted" : false,
+            "id" : "@av",
+            "kind" : "video",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 320,
+            "x" : 400,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "@arch",
+            "content" : {
+              "contentType" : "text/html",
+              "imageAssetId" : "@R6",
+              "imageURL" : "https://crafted.test/img/grande.png",
+              "siteName" : "crafted.test",
+              "summary" : "Resumen de Twitter",
+              "title" : "Título & más cosas",
+              "url" : "https://crafted.test/article"
+            },
+            "deleted" : false,
+            "id" : "@aa",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 260,
+            "x" : 800,
+            "y" : 0,
+            "z" : 3
+          }
+        ],
+        "root" : "@arch",
+        "version" : 1
+      },
+      "step" : 57
+    },
+    {
+      "do" : "importArchive",
+      "out" : {
+        "assetCount" : 3,
+        "boardCount" : 1,
+        "connectionCount" : 0,
+        "idMap" : {
+          "@aa" : "@I3",
+          "@al" : "@I1",
+          "@arch" : "@reimp",
+          "@av" : "@I2"
+        },
+        "itemCount" : 3,
+        "rootBoardId" : "@reimp"
+      },
+      "step" : 58
+    },
+    {
+      "do" : "boardSnapshot",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@reimp",
+          "permission" : "free",
+          "title" : "Archivo",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "connections" : [
+
+        ],
+        "items" : [
+          {
+            "boardId" : "@reimp",
+            "content" : {
+              "contentType" : "text/html",
+              "iconAssetId" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+              "siteName" : "crafted.test",
+              "title" : "Diagrama \"vectorial\"",
+              "url" : "https://crafted.test/svg-image"
+            },
+            "deleted" : false,
+            "id" : "@I1",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@reimp",
+            "content" : {
+              "channel" : "Rick Astley",
+              "imageAssetId" : "@R1",
+              "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg",
+              "title" : "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)",
+              "url" : "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+              "videoId" : "dQw4w9WgXcQ"
+            },
+            "deleted" : false,
+            "id" : "@I2",
+            "kind" : "video",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 320,
+            "x" : 400,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "@reimp",
+            "content" : {
+              "contentType" : "text/html",
+              "imageAssetId" : "@R6",
+              "imageURL" : "https://crafted.test/img/grande.png",
+              "siteName" : "crafted.test",
+              "summary" : "Resumen de Twitter",
+              "title" : "Título & más cosas",
+              "url" : "https://crafted.test/article"
+            },
+            "deleted" : false,
+            "id" : "@I3",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 800,
+            "y" : 0,
+            "z" : 3
+          }
+        ],
+        "path" : "/Archivo"
+      },
+      "step" : 59
+    },
+    {
+      "do" : "importArchive",
+      "out" : {
+        "assetCount" : 2,
+        "boardCount" : 1,
+        "connectionCount" : 0,
+        "idMap" : {
+          "pvlie22222" : "@I6",
+          "pvlink2222" : "@I4",
+          "pvroot2222" : "@crafted_prev",
+          "pvvide2222" : "@I5"
+        },
+        "itemCount" : 3,
+        "rootBoardId" : "@crafted_prev"
+      },
+      "step" : 60
+    },
+    {
+      "do" : "boardSnapshot",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@crafted_prev",
+          "permission" : "free",
+          "title" : "Vistas previas importadas",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "connections" : [
+
+        ],
+        "items" : [
+          {
+            "boardId" : "@crafted_prev",
+            "content" : {
+              "contentType" : "text/html",
+              "iconAssetId" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+              "siteName" : "crafted.test",
+              "title" : "Con icono",
+              "url" : "https://crafted.test/svg-image"
+            },
+            "deleted" : false,
+            "id" : "@I4",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@crafted_prev",
+            "content" : {
+              "channel" : "Rick Astley",
+              "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg",
+              "title" : "Vídeo",
+              "url" : "https://youtu.be/dQw4w9WgXcQ",
+              "videoId" : "dQw4w9WgXcQ"
+            },
+            "deleted" : false,
+            "id" : "@I5",
+            "kind" : "video",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 320,
+            "x" : 0,
+            "y" : 300,
+            "z" : 1
+          },
+          {
+            "boardId" : "@crafted_prev",
+            "content" : {
+              "title" : "Id que no es su sha",
+              "url" : "https://crafted.test/article"
+            },
+            "deleted" : false,
+            "id" : "@I6",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 600,
+            "z" : 1
+          }
+        ],
+        "path" : "/Vistas previas importadas"
+      },
+      "step" : 61
+    },
+    {
+      "do" : "boardSnapshot",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@enl",
+          "permission" : "free",
+          "title" : "Enlaces",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "connections" : [
+
+        ],
+        "items" : [
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "channel" : "Rick Astley",
+              "imageAssetId" : "@R1",
+              "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg",
+              "title" : "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)",
+              "url" : "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+              "videoId" : "dQw4w9WgXcQ"
+            },
+            "deleted" : false,
+            "id" : "@yt_watch",
+            "kind" : "video",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 320,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "channel" : "YouTube",
+              "imageAssetId" : "e701b0ee9075c2846491e3d17c29c046f7530a11c14c32ca94a63393c9d06bdb",
+              "imageURL" : "https://i.ytimg.com/vi/0pBIn6zz394/hqdefault.jpg",
+              "title" : "NITROUS - engineered live was just the warm up. catch @dontoliver at the Kia Forum tonight",
+              "url" : "https://www.youtube.com/shorts/0pBIn6zz394",
+              "videoId" : "0pBIn6zz394"
+            },
+            "deleted" : false,
+            "id" : "@yt_short",
+            "kind" : "video",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 320,
+            "x" : 360,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "channel" : "jawed",
+              "imageAssetId" : "8cc043f4fa59fb6492c18072c8621bbbb2e1a25dff6b508823a6a229fdc1c8b2",
+              "imageURL" : "https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg",
+              "title" : "Me at the zoo",
+              "url" : "https://youtu.be/jNQXAC9IVRw",
+              "videoId" : "jNQXAC9IVRw"
+            },
+            "deleted" : false,
+            "id" : "@yt_be",
+            "kind" : "video",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 320,
+            "x" : 720,
+            "y" : 0,
+            "z" : 3
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "contentType" : "text/html",
+              "imageAssetId" : "0594394b54d9b44f39cfef1c882acfcec1a1530d33e87054938a77bf7cdbbb78",
+              "imageURL" : "https://opengraph.githubassets.com/475b67c6a5b8672e020ad575a2696c938e16c34bdc11959b92fcc2f9aac97d2d/apple/swift-argument-parser",
+              "siteName" : "GitHub",
+              "summary" : "Straightforward, type-safe argument parsing for Swift - apple/swift-argument-parser",
+              "title" : "GitHub - apple/swift-argument-parser: Straightforward, type-safe argument parsing for Swift",
+              "url" : "https://github.com/apple/swift-argument-parser"
+            },
+            "deleted" : false,
+            "id" : "@gh",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 260,
+            "x" : 0,
+            "y" : 390,
+            "z" : 4
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "contentType" : "text/html",
+              "imageAssetId" : "bea6dc69cabb952d57478df6dcdefe8c4489344e87c147bc6c1d9a41d1122ea6",
+              "imageURL" : "https://upload.wikimedia.org/wikipedia/commons/c/ce/Alan_turing_header.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail_unscaled",
+              "siteName" : "en.wikipedia.org",
+              "title" : "Alan Turing - Wikipedia",
+              "url" : "https://en.wikipedia.org/wiki/Alan_Turing"
+            },
+            "deleted" : false,
+            "id" : "@wiki_turing",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 260,
+            "x" : 300,
+            "y" : 390,
+            "z" : 5
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "contentType" : "text/html",
+              "iconAssetId" : "4c8bf96d667fa2e9f072bdd8e9f25c8ba6ba2ad55df1af7d9ea0dd575c12abee",
+              "siteName" : "en.wikipedia.org",
+              "title" : "Local-first software - Wikipedia",
+              "url" : "https://en.wikipedia.org/wiki/Local-first_software"
+            },
+            "deleted" : false,
+            "id" : "@wiki_lf",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 260,
+            "x" : 600,
+            "y" : 390,
+            "z" : 6
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "contentType" : "text/html",
+              "imageAssetId" : "@R2",
+              "siteName" : "arXiv.org",
+              "summary" : "Julian Moosmann, Marco Giordano, Christian Vogt, Michele Magno",
+              "title" : "TinyissimoYOLO: A Quantized, Low-Memory Footprint, TinyML Object Detection Network for Low Power Microcontrollers",
+              "url" : "https://arxiv.org/abs/2306.00001"
+            },
+            "deleted" : false,
+            "id" : "@arxiv_abs",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 260,
+            "x" : 900,
+            "y" : 390,
+            "z" : 7
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "contentType" : "application/pdf",
+              "imageAssetId" : "@R2",
+              "siteName" : "arXiv.org",
+              "summary" : "Julian Moosmann, Marco Giordano, Christian Vogt, Michele Magno",
+              "title" : "TinyissimoYOLO: A Quantized, Low-Memory Footprint, TinyML Object Detection Network for Low Power Microcontrollers",
+              "url" : "https://arxiv.org/pdf/2306.00001"
+            },
+            "deleted" : false,
+            "id" : "@arxiv_pdf",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 260,
+            "x" : 600,
+            "y" : 520,
+            "z" : 8
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "contentType" : "text/html",
+              "imageAssetId" : "aab63047f77905735924a371128908122e6f6fcfb7d719c3169aad447cde68dd",
+              "imageURL" : "https://www.inkandswitch.com/essay/local-first/cuneiform.jpg",
+              "siteName" : "www.inkandswitch.com",
+              "summary" : "A new generation of collaborative software that allows users to retain ownership of their data.",
+              "title" : "Local-first software: You own your data, in spite of the cloud",
+              "url" : "https://inkandswitch.com/local-first"
+            },
+            "deleted" : false,
+            "id" : "@ink",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 260,
+            "x" : 0,
+            "y" : 650,
+            "z" : 9
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "iconAssetId" : "5866636f18764cd66366ae6eb682e972b4eae1771512cd76b304b6dd3c0f1d2d",
+              "siteName" : "www.amazon.com",
+              "title" : "Apple MacBook 13 inch 256GB Storage · amazon.com",
+              "url" : "https://www.amazon.com/Apple-MacBook-13-inch-256GB-Storage/dp/B08N5WRWNW"
+            },
+            "deleted" : false,
+            "id" : "@amz",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 260,
+            "x" : 300,
+            "y" : 650,
+            "z" : 10
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "contentType" : "text/html",
+              "imageAssetId" : "153a384ac7b33cd6a796fc86980120e87177d1130d6d1f8d3fabbcab2ef08682",
+              "imageURL" : "https://e00-elmundo.uecdn.es/assets/v26/img/destacadas/elmundo__logo-generica.jpg",
+              "siteName" : "El Mundo",
+              "summary" : "Noticias, actualidad, álbumes, debates, sociedad, servicios, entretenimiento y última hora en España y el mundo",
+              "title" : "EL MUNDO - Diario online líder de información en español",
+              "url" : "https://www.elmundo.es/"
+            },
+            "deleted" : false,
+            "id" : "@elmundo",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 260,
+            "x" : 900,
+            "y" : 650,
+            "z" : 11
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "contentType" : "text/html",
+              "imageAssetId" : "6ca3e36fb497d65647a001363779bba59ac9507a3390454945a9005bc57ab81d",
+              "imageURL" : "https://image.itmedia.co.jp/images/logo/1200x630_500x500_top.gif",
+              "siteName" : "ITmedia",
+              "summary" : "テクノロジー関連のニュース及び速報を中心に、レビューや特集記事を掲載。",
+              "title" : "IT総合情報ポータル「ITmedia」Home",
+              "url" : "https://www.itmedia.co.jp/"
+            },
+            "deleted" : false,
+            "id" : "@itmedia",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 260,
+            "x" : 300,
+            "y" : 780,
+            "z" : 12
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "contentType" : "application/pdf",
+              "imageAssetId" : "@R3",
+              "siteName" : "www.w3.org",
+              "title" : "Dummy PDF file",
+              "url" : "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"
+            },
+            "deleted" : false,
+            "id" : "@w3pdf",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 260,
+            "x" : 600,
+            "y" : 780,
+            "z" : 13
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "contentType" : "application/pdf",
+              "imageAssetId" : "@R4",
+              "siteName" : "crafted.test",
+              "title" : "Informe trimestral de ventas",
+              "url" : "https://crafted.test/untitled.pdf"
+            },
+            "deleted" : false,
+            "id" : "@c_untitled_pdf",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 260,
+            "x" : 0,
+            "y" : 910,
+            "z" : 14
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "contentType" : "application/pdf",
+              "imageAssetId" : "@R5",
+              "siteName" : "crafted.test",
+              "title" : "Guía de diseño",
+              "url" : "https://crafted.test/descarga?id=7"
+            },
+            "deleted" : false,
+            "id" : "@c_octet_pdf",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 260,
+            "x" : 900,
+            "y" : 910,
+            "z" : 15
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "iconAssetId" : "51896f457d5dc16cd30f012cc4b103c26c53102dc3454925425bc0a89e37cc35",
+              "siteName" : "crafted.test",
+              "title" : "Redirect loop · crafted.test",
+              "url" : "https://crafted.test/redirect-loop"
+            },
+            "deleted" : false,
+            "id" : "@c_loop",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 260,
+            "x" : 300,
+            "y" : 1040,
+            "z" : 16
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "contentType" : "text/html",
+              "iconAssetId" : "51896f457d5dc16cd30f012cc4b103c26c53102dc3454925425bc0a89e37cc35",
+              "siteName" : "crafted.test",
+              "title" : "Paso 3",
+              "url" : "https://crafted.test/refresh-chain"
+            },
+            "deleted" : false,
+            "id" : "@c_refresh",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 260,
+            "x" : 600,
+            "y" : 1040,
+            "z" : 17
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "contentType" : "text/html",
+              "iconAssetId" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+              "siteName" : "crafted.test",
+              "title" : "Diagrama \"vectorial\"",
+              "url" : "https://crafted.test/svg-image"
+            },
+            "deleted" : false,
+            "id" : "@c_svg",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 260,
+            "x" : 0,
+            "y" : 1170,
+            "z" : 18
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "contentType" : "text/html",
+              "imageAssetId" : "89a42933aa2e7512ea41c3172daaeddd9c680a233f943c77100f7f2919bda087",
+              "imageURL" : "https://cdn.crafted.test/cover.png",
+              "siteName" : "crafted.test",
+              "summary" : "Texto con espacios",
+              "title" : "Editado a mano",
+              "titleEdited" : true,
+              "url" : "https://crafted.test/blocked-then-ok"
+            },
+            "deleted" : false,
+            "id" : "@c_403",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 4,
+            "w" : 260,
+            "x" : 300,
+            "y" : 1170,
+            "z" : 19
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "contentType" : "text/html",
+              "imageAssetId" : "@R6",
+              "imageURL" : "https://crafted.test/img/grande.png",
+              "siteName" : "crafted.test",
+              "summary" : "Resumen de Twitter",
+              "title" : "Título & más cosas",
+              "url" : "https://crafted.test/article"
+            },
+            "deleted" : false,
+            "id" : "@c_article",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 260,
+            "x" : 600,
+            "y" : 1170,
+            "z" : 20
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "contentType" : "text/html",
+              "iconAssetId" : "51896f457d5dc16cd30f012cc4b103c26c53102dc3454925425bc0a89e37cc35",
+              "siteName" : "crafted.test",
+              "title" : "Café “Lienzo” – menú",
+              "url" : "https://crafted.test/cp1252"
+            },
+            "deleted" : false,
+            "id" : "@c_cp1252",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 260,
+            "x" : 900,
+            "y" : 1170,
+            "z" : 21
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "contentType" : "image/png",
+              "imageAssetId" : "65e4eb6b2b82a9f42468863b290380eaa01ae0498cb726df93680bd4e9e4060d",
+              "imageURL" : "https://crafted.test/fotos/playa%20azul.png",
+              "siteName" : "crafted.test",
+              "title" : "Playa azul",
+              "url" : "https://crafted.test/fotos/playa%20azul.png"
+            },
+            "deleted" : false,
+            "id" : "@c_image",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 260,
+            "x" : 0,
+            "y" : 1300,
+            "z" : 22
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "contentType" : "text/html",
+              "iconAssetId" : "51896f457d5dc16cd30f012cc4b103c26c53102dc3454925425bc0a89e37cc35",
+              "siteName" : "crafted.test",
+              "title" : "Café “Lienzo” – menú",
+              "url" : "https://crafted.test/cp1252"
+            },
+            "deleted" : false,
+            "id" : "@c_zip",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 4,
+            "w" : 260,
+            "x" : 900,
+            "y" : 1300,
+            "z" : 23
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "siteName" : "offline.crafted.test",
+              "title" : "Ideas para el lienzo · offline.crafted.test",
+              "url" : "https://offline.crafted.test/notas/ideas_para-el_lienzo.html"
+            },
+            "deleted" : false,
+            "id" : "@c_offline",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 260,
+            "x" : 300,
+            "y" : 1430,
+            "z" : 24
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "contentType" : "text/html",
+              "imageAssetId" : "89a42933aa2e7512ea41c3172daaeddd9c680a233f943c77100f7f2919bda087",
+              "imageURL" : "https://cdn.crafted.test/cover.png",
+              "siteName" : "crafted.test",
+              "title" : "Con image_src",
+              "url" : "https://crafted.test/image-src"
+            },
+            "deleted" : false,
+            "id" : "@c_imagesrc",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 260,
+            "x" : 600,
+            "y" : 1430,
+            "z" : 25
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "contentType" : "text/html",
+              "imageAssetId" : "0594394b54d9b44f39cfef1c882acfcec1a1530d33e87054938a77bf7cdbbb78",
+              "imageURL" : "https://opengraph.githubassets.com/475b67c6a5b8672e020ad575a2696c938e16c34bdc11959b92fcc2f9aac97d2d/apple/swift-argument-parser",
+              "siteName" : "GitHub",
+              "summary" : "Straightforward, type-safe argument parsing for Swift - apple/swift-argument-parser",
+              "title" : "Mi parser favorito",
+              "url" : "https://github.com/apple/swift-argument-parser"
+            },
+            "deleted" : false,
+            "id" : "@gh_titled",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 260,
+            "x" : 2000,
+            "y" : 0,
+            "z" : 26
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "contentType" : "text/html",
+              "imageAssetId" : "153a384ac7b33cd6a796fc86980120e87177d1130d6d1f8d3fabbcab2ef08682",
+              "imageURL" : "https://e00-elmundo.uecdn.es/assets/v26/img/destacadas/elmundo__logo-generica.jpg",
+              "siteName" : "El Mundo",
+              "summary" : "Noticias, actualidad, álbumes, debates, sociedad, servicios, entretenimiento y última hora en España y el mundo",
+              "title" : "EL MUNDO - Diario online líder de información en español",
+              "url" : "https://www.elmundo.es"
+            },
+            "deleted" : false,
+            "id" : "@later",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 260,
+            "x" : 2000,
+            "y" : 400,
+            "z" : 27
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "text" : "una nota"
+            },
+            "deleted" : false,
+            "id" : "@nota",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 2000,
+            "y" : 800,
+            "z" : 28
+          },
+          {
+            "boardId" : "@enl",
+            "content" : {
+              "channel" : "jawed",
+              "imageAssetId" : "8cc043f4fa59fb6492c18072c8621bbbb2e1a25dff6b508823a6a229fdc1c8b2",
+              "imageURL" : "https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg",
+              "title" : "Me at the zoo",
+              "url" : "https://youtu.be/jNQXAC9IVRw",
+              "videoId" : "jNQXAC9IVRw"
+            },
+            "deleted" : false,
+            "id" : "@toVideo",
+            "kind" : "video",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 4,
+            "w" : 320,
+            "x" : 2000,
+            "y" : 1000,
+            "z" : 29
+          }
+        ],
+        "path" : "/Enlaces"
+      },
+      "step" : 62
+    }
+  ]
+}

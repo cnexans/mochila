@@ -1,0 +1,1519 @@
+{
+  "steps" : [
+    {
+      "do" : "createBoard",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@conf",
+          "permission" : "free",
+          "title" : "Conf",
+          "updatedBy" : "user",
+          "version" : 1
+        }
+      },
+      "step" : 0
+    },
+    {
+      "do" : "setPermission",
+      "out" : {
+        "deleted" : false,
+        "id" : "@conf",
+        "permission" : "confirm",
+        "title" : "Conf",
+        "updatedBy" : "user",
+        "version" : 2
+      },
+      "step" : 1
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "error" : {
+          "code" : "readonly",
+          "hint" : "ask the user to change it in the Lienzo app (Actividad ▸ Permisos)",
+          "message" : "only the user can relax the permission of board 'Conf' (confirm → free)"
+        }
+      },
+      "step" : 2
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@a1",
+        "changes" : 1,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@I1",
+            "kind" : "note",
+            "op" : 0
+          }
+        ],
+        "refs" : {
+
+        },
+        "status" : "pending"
+      },
+      "step" : 3
+    },
+    {
+      "do" : "createBoard",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@agente",
+          "permission" : "free",
+          "title" : "Agente",
+          "updatedBy" : "user",
+          "version" : 1
+        }
+      },
+      "step" : 4
+    },
+    {
+      "do" : "setPermission",
+      "out" : {
+        "deleted" : false,
+        "id" : "@agente",
+        "permission" : "confirm",
+        "title" : "Agente",
+        "updatedBy" : "agent:test",
+        "version" : 2
+      },
+      "step" : 5
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "error" : {
+          "code" : "readonly",
+          "hint" : "ask the user to change it in the Lienzo app (Actividad ▸ Permisos)",
+          "message" : "only the user can relax the permission of board 'Agente' (confirm → free)"
+        }
+      },
+      "step" : 6
+    },
+    {
+      "do" : "setPermission",
+      "out" : {
+        "deleted" : false,
+        "id" : "@agente",
+        "permission" : "readonly",
+        "title" : "Agente",
+        "updatedBy" : "agent:test",
+        "version" : 3
+      },
+      "step" : 7
+    },
+    {
+      "do" : "discard",
+      "out" : {
+        "error" : {
+          "code" : "readonly",
+          "hint" : "ask the user to change it in the Lienzo app (Actividad ▸ Permisos)",
+          "message" : "board 'Agente' (@agente) is read-only for agents"
+        }
+      },
+      "step" : 8
+    },
+    {
+      "do" : "discard",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "board",
+            "id" : "@agente"
+          }
+        ],
+        "status" : "discarded",
+        "undoBatchId" : "@W3",
+        "undoneBatchId" : "@a3"
+      },
+      "step" : 9
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "board",
+            "id" : "@agente"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@W4",
+        "undoneBatchId" : "@a2"
+      },
+      "step" : 10
+    },
+    {
+      "do" : "boardList",
+      "out" : [
+        {
+          "board" : {
+            "deleted" : false,
+            "id" : "@agente",
+            "permission" : "free",
+            "title" : "Agente",
+            "updatedBy" : "user",
+            "version" : 5
+          },
+          "childCount" : 0,
+          "depth" : 0,
+          "itemCount" : 0,
+          "path" : "/Agente"
+        },
+        {
+          "board" : {
+            "deleted" : false,
+            "id" : "@conf",
+            "permission" : "confirm",
+            "title" : "Conf",
+            "updatedBy" : "user",
+            "version" : 2
+          },
+          "childCount" : 0,
+          "depth" : 0,
+          "itemCount" : 1,
+          "path" : "/Conf"
+        }
+      ],
+      "step" : 11
+    },
+    {
+      "do" : "batches",
+      "out" : [
+        {
+          "actor" : "agent:test",
+          "id" : "@a1",
+          "status" : "pending"
+        }
+      ],
+      "step" : 12
+    },
+    {
+      "do" : "createBoard",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@prod",
+          "permission" : "free",
+          "title" : "Producto",
+          "updatedBy" : "user",
+          "version" : 1
+        }
+      },
+      "step" : 13
+    },
+    {
+      "do" : "createBoard",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@road",
+          "parentId" : "@prod",
+          "permission" : "free",
+          "title" : "Roadmap",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "card" : {
+          "boardId" : "@prod",
+          "content" : {
+            "linkedBoardId" : "@road"
+          },
+          "deleted" : false,
+          "id" : "@road_card",
+          "kind" : "board",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 220,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        }
+      },
+      "step" : 14
+    },
+    {
+      "do" : "createBoard",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@hitos",
+          "parentId" : "@road",
+          "permission" : "free",
+          "title" : "Hitos",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "card" : {
+          "boardId" : "@road",
+          "content" : {
+            "linkedBoardId" : "@hitos"
+          },
+          "deleted" : false,
+          "id" : "@hitos_card",
+          "kind" : "board",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 220,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        }
+      },
+      "step" : 15
+    },
+    {
+      "do" : "createBoard",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@dest",
+          "permission" : "free",
+          "title" : "Destino",
+          "updatedBy" : "user",
+          "version" : 1
+        }
+      },
+      "step" : 16
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@W9",
+        "changes" : 6,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@n1",
+            "kind" : "note",
+            "op" : 0,
+            "ref" : "n1"
+          },
+          {
+            "entity" : "item",
+            "id" : "@c1",
+            "kind" : "note",
+            "op" : 1,
+            "ref" : "c1"
+          },
+          {
+            "entity" : "item",
+            "id" : "@n2",
+            "kind" : "note",
+            "op" : 2,
+            "ref" : "n2"
+          },
+          {
+            "entity" : "item",
+            "id" : "@col",
+            "kind" : "column",
+            "op" : 3,
+            "ref" : "col"
+          },
+          {
+            "entity" : "item",
+            "id" : "@c2",
+            "kind" : "note",
+            "op" : 4,
+            "ref" : "c2"
+          },
+          {
+            "entity" : "item",
+            "id" : "@n3",
+            "kind" : "note",
+            "op" : 5,
+            "ref" : "n3"
+          }
+        ],
+        "refs" : {
+          "c1" : "@c1",
+          "c2" : "@c2",
+          "col" : "@col",
+          "n1" : "@n1",
+          "n2" : "@n2",
+          "n3" : "@n3"
+        },
+        "status" : "applied"
+      },
+      "step" : 17
+    },
+    {
+      "do" : "moveBoard",
+      "out" : {
+        "deleted" : false,
+        "id" : "@road",
+        "parentId" : "@dest",
+        "permission" : "free",
+        "title" : "Roadmap",
+        "updatedBy" : "agent:test",
+        "version" : 2
+      },
+      "step" : 18
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Producto",
+        "boardTitle" : "Producto",
+        "deepLink" : "lienzo://b/@prod#@n1",
+        "item" : {
+          "boardId" : "@prod",
+          "content" : {
+            "text" : "ver [[/Destino/Roadmap]], [[/Destino/Roadmap/Hitos|hitos]] y [[Destino#Roadmap]]"
+          },
+          "deleted" : false,
+          "id" : "@n1",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 220,
+          "x" : 0,
+          "y" : 400,
+          "z" : 2
+        },
+        "neighbors" : [
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "@n1"
+            },
+            "node" : {
+              "boardId" : "@road",
+              "entity" : "board",
+              "id" : "@road",
+              "path" : "/Destino/Roadmap",
+              "title" : "Roadmap"
+            },
+            "via" : "wiki"
+          },
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "@n1"
+            },
+            "node" : {
+              "boardId" : "@hitos",
+              "entity" : "board",
+              "id" : "@hitos",
+              "path" : "/Destino/Roadmap/Hitos",
+              "title" : "Hitos"
+            },
+            "via" : "wiki"
+          },
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "@n1"
+            },
+            "node" : {
+              "boardId" : "@dest",
+              "entity" : "item",
+              "id" : "@road_card",
+              "kind" : "board",
+              "path" : "/Destino",
+              "title" : "Roadmap"
+            },
+            "via" : "wiki"
+          }
+        ],
+        "title" : "ver /Destino/Roadmap, hitos y Destino#Roadmap"
+      },
+      "step" : 19
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "board",
+            "id" : "@road"
+          },
+          {
+            "entity" : "item",
+            "id" : "@n1"
+          },
+          {
+            "entity" : "item",
+            "id" : "@road_card"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@W10",
+        "undoneBatchId" : "@m1"
+      },
+      "step" : 20
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Producto",
+        "boardTitle" : "Producto",
+        "deepLink" : "lienzo://b/@prod#@n1",
+        "item" : {
+          "boardId" : "@prod",
+          "content" : {
+            "text" : "ver [[/Producto/Roadmap]], [[/Producto/Roadmap/Hitos|hitos]] y [[Producto#Roadmap]]"
+          },
+          "deleted" : false,
+          "id" : "@n1",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 3,
+          "w" : 220,
+          "x" : 0,
+          "y" : 400,
+          "z" : 2
+        },
+        "neighbors" : [
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "@n1"
+            },
+            "node" : {
+              "boardId" : "@road",
+              "entity" : "board",
+              "id" : "@road",
+              "path" : "/Producto/Roadmap",
+              "title" : "Roadmap"
+            },
+            "via" : "wiki"
+          },
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "@n1"
+            },
+            "node" : {
+              "boardId" : "@hitos",
+              "entity" : "board",
+              "id" : "@hitos",
+              "path" : "/Producto/Roadmap/Hitos",
+              "title" : "Hitos"
+            },
+            "via" : "wiki"
+          },
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "@n1"
+            },
+            "node" : {
+              "boardId" : "@prod",
+              "entity" : "item",
+              "id" : "@road_card",
+              "kind" : "board",
+              "path" : "/Producto",
+              "title" : "Roadmap"
+            },
+            "via" : "wiki"
+          }
+        ],
+        "title" : "ver /Producto/Roadmap, hitos y Producto#Roadmap"
+      },
+      "step" : 21
+    },
+    {
+      "do" : "move",
+      "out" : [
+        {
+          "boardId" : "@dest",
+          "content" : {
+            "text" : "Tarjeta uno"
+          },
+          "deleted" : false,
+          "id" : "@c1",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 220,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        }
+      ],
+      "step" : 22
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Producto",
+        "boardTitle" : "Producto",
+        "deepLink" : "lienzo://b/@prod#@n2",
+        "item" : {
+          "boardId" : "@prod",
+          "content" : {
+            "text" : "mira [[Destino#Tarjeta uno]] y [[Destino#Tarjeta uno|alias]]"
+          },
+          "deleted" : false,
+          "id" : "@n2",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 220,
+          "x" : 800,
+          "y" : 400,
+          "z" : 4
+        },
+        "neighbors" : [
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "@n2"
+            },
+            "node" : {
+              "boardId" : "@dest",
+              "entity" : "item",
+              "id" : "@c1",
+              "kind" : "note",
+              "path" : "/Destino",
+              "title" : "Tarjeta uno"
+            },
+            "via" : "wiki"
+          }
+        ],
+        "title" : "mira Destino#Tarjeta uno y alias"
+      },
+      "step" : 23
+    },
+    {
+      "do" : "move",
+      "out" : [
+        {
+          "boardId" : "@dest",
+          "content" : {
+            "title" : "Lista"
+          },
+          "deleted" : false,
+          "id" : "@col",
+          "kind" : "column",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 260,
+          "x" : 300,
+          "y" : 0,
+          "z" : 2
+        }
+      ],
+      "step" : 24
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Producto",
+        "boardTitle" : "Producto",
+        "deepLink" : "lienzo://b/@prod#@n3",
+        "item" : {
+          "boardId" : "@prod",
+          "content" : {
+            "text" : "[[Destino#En columna]] y [[Destino#Lista]]"
+          },
+          "deleted" : false,
+          "id" : "@n3",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 2,
+          "w" : 220,
+          "x" : 400,
+          "y" : 800,
+          "z" : 7
+        },
+        "neighbors" : [
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "@n3"
+            },
+            "node" : {
+              "boardId" : "@dest",
+              "entity" : "item",
+              "id" : "@c2",
+              "kind" : "note",
+              "path" : "/Destino",
+              "title" : "En columna"
+            },
+            "via" : "wiki"
+          },
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "@n3"
+            },
+            "node" : {
+              "boardId" : "@dest",
+              "entity" : "item",
+              "id" : "@col",
+              "kind" : "column",
+              "path" : "/Destino",
+              "title" : "Lista"
+            },
+            "via" : "wiki"
+          }
+        ],
+        "title" : "Destino#En columna y Destino#Lista"
+      },
+      "step" : 25
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@n2"
+          },
+          {
+            "entity" : "item",
+            "id" : "@c1"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@W12",
+        "undoneBatchId" : "@m2"
+      },
+      "step" : 26
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Producto",
+        "boardTitle" : "Producto",
+        "deepLink" : "lienzo://b/@prod#@n2",
+        "item" : {
+          "boardId" : "@prod",
+          "content" : {
+            "text" : "mira [[Producto#Tarjeta uno]] y [[Producto#Tarjeta uno|alias]]"
+          },
+          "deleted" : false,
+          "id" : "@n2",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 3,
+          "w" : 220,
+          "x" : 800,
+          "y" : 400,
+          "z" : 4
+        },
+        "neighbors" : [
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "@n2"
+            },
+            "node" : {
+              "boardId" : "@prod",
+              "entity" : "item",
+              "id" : "@c1",
+              "kind" : "note",
+              "path" : "/Producto",
+              "title" : "Tarjeta uno"
+            },
+            "via" : "wiki"
+          }
+        ],
+        "title" : "mira Producto#Tarjeta uno y alias"
+      },
+      "step" : 27
+    },
+    {
+      "do" : "move",
+      "out" : [
+        {
+          "boardId" : "@dest",
+          "content" : {
+            "linkedBoardId" : "@road"
+          },
+          "deleted" : false,
+          "id" : "@road_card",
+          "kind" : "board",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 4,
+          "w" : 220,
+          "x" : 820,
+          "y" : 0,
+          "z" : 7
+        }
+      ],
+      "step" : 28
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Producto",
+        "boardTitle" : "Producto",
+        "deepLink" : "lienzo://b/@prod#@n1",
+        "item" : {
+          "boardId" : "@prod",
+          "content" : {
+            "text" : "ver [[/Destino/Roadmap]], [[/Destino/Roadmap/Hitos|hitos]] y [[Destino#Roadmap]]"
+          },
+          "deleted" : false,
+          "id" : "@n1",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 4,
+          "w" : 220,
+          "x" : 0,
+          "y" : 400,
+          "z" : 2
+        },
+        "neighbors" : [
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "@n1"
+            },
+            "node" : {
+              "boardId" : "@road",
+              "entity" : "board",
+              "id" : "@road",
+              "path" : "/Destino/Roadmap",
+              "title" : "Roadmap"
+            },
+            "via" : "wiki"
+          },
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "@n1"
+            },
+            "node" : {
+              "boardId" : "@hitos",
+              "entity" : "board",
+              "id" : "@hitos",
+              "path" : "/Destino/Roadmap/Hitos",
+              "title" : "Hitos"
+            },
+            "via" : "wiki"
+          },
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "@n1"
+            },
+            "node" : {
+              "boardId" : "@dest",
+              "entity" : "item",
+              "id" : "@road_card",
+              "kind" : "board",
+              "path" : "/Destino",
+              "title" : "Roadmap"
+            },
+            "via" : "wiki"
+          }
+        ],
+        "title" : "ver /Destino/Roadmap, hitos y Destino#Roadmap"
+      },
+      "step" : 29
+    },
+    {
+      "do" : "moveBoard",
+      "out" : {
+        "deleted" : false,
+        "id" : "@road",
+        "permission" : "free",
+        "title" : "Roadmap",
+        "updatedBy" : "user",
+        "version" : 5
+      },
+      "step" : 30
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Producto",
+        "boardTitle" : "Producto",
+        "deepLink" : "lienzo://b/@prod#@n1",
+        "item" : {
+          "boardId" : "@prod",
+          "content" : {
+            "text" : "ver [[/Roadmap]], [[/Roadmap/Hitos|hitos]] y [[Destino#Roadmap]]"
+          },
+          "deleted" : false,
+          "id" : "@n1",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 5,
+          "w" : 220,
+          "x" : 0,
+          "y" : 400,
+          "z" : 2
+        },
+        "neighbors" : [
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "@n1"
+            },
+            "node" : {
+              "boardId" : "@road",
+              "entity" : "board",
+              "id" : "@road",
+              "path" : "/Roadmap",
+              "title" : "Roadmap"
+            },
+            "via" : "wiki"
+          },
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "@n1"
+            },
+            "node" : {
+              "boardId" : "@hitos",
+              "entity" : "board",
+              "id" : "@hitos",
+              "path" : "/Roadmap/Hitos",
+              "title" : "Hitos"
+            },
+            "via" : "wiki"
+          }
+        ],
+        "title" : "ver /Roadmap, hitos y Destino#Roadmap",
+        "wikiIssues" : [
+          {
+            "board" : "Destino",
+            "card" : "Roadmap",
+            "problem" : "unresolved",
+            "text" : "[[Destino#Roadmap]]"
+          }
+        ]
+      },
+      "step" : 31
+    },
+    {
+      "do" : "wikiLinkIssues",
+      "out" : [
+        {
+          "board" : "Destino",
+          "card" : "Roadmap",
+          "problem" : "unresolved",
+          "text" : "[[Destino#Roadmap]]"
+        }
+      ],
+      "step" : 32
+    },
+    {
+      "do" : "createBoard",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@inv",
+          "permission" : "free",
+          "title" : "Investigación",
+          "updatedBy" : "user",
+          "version" : 1
+        }
+      },
+      "step" : 33
+    },
+    {
+      "do" : "createBoard",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@B1",
+          "parentId" : "@inv",
+          "permission" : "free",
+          "title" : "Diseño",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "card" : {
+          "boardId" : "@inv",
+          "content" : {
+            "linkedBoardId" : "@B1"
+          },
+          "deleted" : false,
+          "id" : "@I2",
+          "kind" : "board",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 220,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        }
+      },
+      "step" : 34
+    },
+    {
+      "do" : "createBoard",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@notas",
+          "permission" : "free",
+          "title" : "Notas",
+          "updatedBy" : "user",
+          "version" : 1
+        }
+      },
+      "step" : 35
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@W18",
+        "changes" : 1,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@cafe",
+            "kind" : "note",
+            "op" : 0,
+            "ref" : "cafe"
+          }
+        ],
+        "refs" : {
+          "cafe" : "@cafe"
+        },
+        "status" : "applied"
+      },
+      "step" : 36
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@W19",
+        "changes" : 1,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@nfd",
+            "kind" : "note",
+            "op" : 0,
+            "ref" : "nfd"
+          }
+        ],
+        "refs" : {
+          "nfd" : "@nfd"
+        },
+        "status" : "applied"
+      },
+      "step" : 37
+    },
+    {
+      "do" : "resolveBoard",
+      "out" : {
+        "id" : "@inv",
+        "title" : "Investigación"
+      },
+      "step" : 38
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "@B1",
+        "id" : "@B1",
+        "kind" : "board"
+      },
+      "step" : 39
+    },
+    {
+      "do" : "findCard",
+      "out" : {
+        "id" : "@cafe",
+        "title" : "Café"
+      },
+      "step" : 40
+    },
+    {
+      "do" : "resolveItem",
+      "out" : {
+        "id" : "@cafe",
+        "title" : "Café"
+      },
+      "step" : 41
+    },
+    {
+      "do" : "wikiLinkIssues",
+      "out" : [
+
+      ],
+      "step" : 42
+    },
+    {
+      "do" : "backlinks",
+      "out" : [
+        {
+          "kind" : "wiki",
+          "snippet" : "[[Investigación]] y [[Investigación#Café]]",
+          "sourceBoardId" : "@notas",
+          "sourceBoardPath" : "/Notas",
+          "sourceItemId" : "@nfd",
+          "sourceTitle" : "Investigación y Investigación#Café",
+          "targetBoardId" : "@inv"
+        }
+      ],
+      "step" : 43
+    },
+    {
+      "do" : "renameBoard",
+      "out" : {
+        "deleted" : false,
+        "id" : "@inv",
+        "permission" : "free",
+        "title" : "Investigación 2",
+        "updatedBy" : "user",
+        "version" : 2
+      },
+      "step" : 44
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Notas",
+        "boardTitle" : "Notas",
+        "deepLink" : "lienzo://b/@notas#@nfd",
+        "item" : {
+          "boardId" : "@notas",
+          "content" : {
+            "text" : "[[Investigación 2]] y [[Investigación 2#Café]]"
+          },
+          "deleted" : false,
+          "id" : "@nfd",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 220,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        },
+        "neighbors" : [
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "@nfd"
+            },
+            "node" : {
+              "boardId" : "@inv",
+              "entity" : "board",
+              "id" : "@inv",
+              "path" : "/Investigación 2",
+              "title" : "Investigación 2"
+            },
+            "via" : "wiki"
+          },
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "@nfd"
+            },
+            "node" : {
+              "boardId" : "@inv",
+              "entity" : "item",
+              "id" : "@cafe",
+              "kind" : "note",
+              "path" : "/Investigación 2",
+              "title" : "Café"
+            },
+            "via" : "wiki"
+          }
+        ],
+        "title" : "Investigación 2 y Investigación 2#Café"
+      },
+      "step" : 45
+    },
+    {
+      "do" : "createBoard",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@B2",
+          "permission" : "free",
+          "title" : "ΟΔΟΣ",
+          "updatedBy" : "user",
+          "version" : 1
+        }
+      },
+      "step" : 46
+    },
+    {
+      "do" : "resolveBoard",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "hint" : "use a board path (/A/B), an id or id prefix, a board title, or <board>#<card title>",
+          "message" : "reference not found: οδος"
+        }
+      },
+      "step" : 47
+    },
+    {
+      "do" : "resolveBoard",
+      "out" : {
+        "id" : "@B2",
+        "title" : "ΟΔΟΣ"
+      },
+      "step" : 48
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@W22",
+        "changes" : 2,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@crlf",
+            "kind" : "note",
+            "op" : 0,
+            "ref" : "crlf"
+          },
+          {
+            "entity" : "item",
+            "id" : "@I3",
+            "kind" : "note",
+            "op" : 1
+          }
+        ],
+        "refs" : {
+          "crlf" : "@crlf"
+        },
+        "status" : "applied"
+      },
+      "step" : 49
+    },
+    {
+      "do" : "list",
+      "out" : [
+        {
+          "id" : "@nfd",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "Investigación 2 y Investigación 2#Café",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "id" : "@crlf",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "Lista de compras",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 400,
+          "y" : 0
+        },
+        {
+          "id" : "@I3",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "Viejo Mac",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 800,
+          "y" : 0
+        }
+      ],
+      "step" : 50
+    },
+    {
+      "do" : "findCard",
+      "out" : {
+        "id" : "@crlf",
+        "title" : "Lista de compras"
+      },
+      "step" : 51
+    },
+    {
+      "do" : "markdown",
+      "out" : "# Notas\n\n`@notas` · /Notas · permission: free · 3 cards · 0 connections\n\n- [note] **Investigación 2 y Investigación 2#Café** `@nfd`\n- [note] **Lista de compras** `@crlf`\n  > leche\n  > pan\n- [note] **Viejo Mac** `@I3`\n  > segunda\n\n",
+      "step" : 52
+    },
+    {
+      "do" : "importMarkdown",
+      "out" : {
+        "boardId" : "@plan",
+        "connectionIds" : [
+          "@C1",
+          "@C2",
+          "@C3"
+        ],
+        "createdBoard" : true,
+        "itemIds" : [
+          "@I4",
+          "@I5",
+          "@I6",
+          "@I7"
+        ]
+      },
+      "step" : 53
+    },
+    {
+      "do" : "boardSnapshot",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@plan",
+          "permission" : "free",
+          "title" : "Plan",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "connections" : [
+          {
+            "boardId" : "@plan",
+            "deleted" : false,
+            "fromId" : "@I4",
+            "id" : "@C1",
+            "toId" : "@I5",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "@plan",
+            "deleted" : false,
+            "fromId" : "@I5",
+            "id" : "@C2",
+            "toId" : "@I6",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "@plan",
+            "deleted" : false,
+            "fromId" : "@I5",
+            "id" : "@C3",
+            "toId" : "@I7",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "items" : [
+          {
+            "boardId" : "@plan",
+            "color" : "yellow",
+            "content" : {
+              "text" : "Plan"
+            },
+            "deleted" : false,
+            "id" : "@I4",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 42,
+            "z" : 1
+          },
+          {
+            "boardId" : "@plan",
+            "content" : {
+              "text" : "Fase 1"
+            },
+            "deleted" : false,
+            "id" : "@I5",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 320,
+            "y" : 42,
+            "z" : 2
+          },
+          {
+            "boardId" : "@plan",
+            "content" : {
+              "text" : "tarea a"
+            },
+            "deleted" : false,
+            "id" : "@I6",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 640,
+            "y" : 0,
+            "z" : 3
+          },
+          {
+            "boardId" : "@plan",
+            "content" : {
+              "text" : "tarea b"
+            },
+            "deleted" : false,
+            "id" : "@I7",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 640,
+            "y" : 83,
+            "z" : 4
+          }
+        ],
+        "path" : "/Plan"
+      },
+      "step" : 54
+    },
+    {
+      "do" : "createBoard",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "board titles must be a single line"
+        }
+      },
+      "step" : 55
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbarch2222"
+      },
+      "step" : 56
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 57
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 58
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 59
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 60
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 61
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 62
+    }
+  ]
+}

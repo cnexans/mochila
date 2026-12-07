@@ -1,0 +1,107 @@
+{
+ "description": "Stage 1 review round 2: undoing an earlier batch after the later batches on the same card were undone (user and agent, card + connection, column card), an auto-placed column re-placed when the cards added to it in the same write would overlap other cards, several cards moved to another board each get their own slot, a card named twice in layout moves once, ref cards whose target board or card was deleted are flagged (list targetDeleted, markdown '(deleted)').",
+ "seed": {
+  "boards": [
+   {"id": "bbund22222", "title": "Deshacer"},
+   {"id": "bbcc222222", "title": "Columnas"},
+   {"id": "bbsrc22222", "title": "Origen"},
+   {"id": "bbdst22222", "title": "Destino"},
+   {"id": "bbgne22222", "title": "Se va"}
+  ],
+  "items": [
+   {"id": "iiaa222222", "boardId": "bbcc222222", "kind": "note", "x": 0, "y": 0, "z": 1, "content": {"text": "A"}},
+   {"id": "iibb222222", "boardId": "bbcc222222", "kind": "note", "x": 300, "y": 200, "z": 2, "content": {"text": "B"}},
+   {"id": "iisrca2222", "boardId": "bbsrc22222", "kind": "note", "x": 0, "y": 0, "z": 1, "content": {"text": "a"}},
+   {"id": "iisrcb2222", "boardId": "bbsrc22222", "kind": "note", "x": 0, "y": 200, "z": 2, "content": {"text": "b"}},
+   {"id": "iisrcc2222", "boardId": "bbsrc22222", "kind": "note", "x": 400, "y": 0, "z": 3, "content": {"text": "c"}},
+   {"id": "iidst22222", "boardId": "bbdst22222", "kind": "note", "x": 0, "y": 0, "z": 1, "content": {"text": "ya estaba"}},
+   {"id": "iigne22222", "boardId": "bbgne22222", "kind": "note", "x": 0, "y": 0, "z": 1, "content": {"text": "Objetivo"}}
+  ]
+ },
+ "steps": [
+  {"do": "apply", "board": "Deshacer", "actor": "user", "nameBatch": "u1",
+   "plan": {"ops": [{"op": "add", "text": "uno", "at": [0, 0], "ref": "n"}]}},
+  {"do": "edit", "item": "@n", "patch": {"text": "dos"}, "nameBatch": "u2"},
+  {"do": "move", "ids": ["@n"], "target": {"by": [10, 10]}, "nameBatch": "u3"},
+  {"do": "undo", "batch": "@u3"},
+  {"do": "undo", "batch": "@u2"},
+  {"do": "boardSnapshot", "board": "Deshacer"},
+  {"do": "undo", "batch": "@u1"},
+  {"do": "boardSnapshot", "board": "Deshacer"},
+
+  {"do": "apply", "board": "Deshacer", "actor": "agent:test", "nameBatch": "a1",
+   "plan": {"ops": [
+    {"op": "add", "text": "origen", "at": [0, 300], "ref": "p"},
+    {"op": "add", "text": "destino", "at": [400, 300], "ref": "q"},
+    {"op": "connect", "from": "$p", "to": "$q", "label": "va", "ref": "e"}
+   ]}},
+  {"do": "apply", "board": "Deshacer", "actor": "agent:test", "nameBatch": "a2",
+   "plan": {"ops": [
+    {"op": "edit", "id": "@p", "text": "origen editado"},
+    {"op": "move", "ids": ["@q"], "by": [0, 50]}
+   ]}},
+  {"do": "undo", "batch": "@a2", "actor": "user"},
+  {"do": "undo", "batch": "@a1", "actor": "user"},
+  {"do": "boardSnapshot", "board": "Deshacer"},
+
+  {"do": "apply", "board": "Deshacer", "actor": "user", "nameBatch": "c1",
+   "plan": {"ops": [
+    {"op": "add", "kind": "column", "title": "Lista", "at": [1000, 0], "ref": "col"},
+    {"op": "add", "in": "$col", "text": "primera", "ref": "k1"}
+   ]}},
+  {"do": "edit", "item": "@k1", "patch": {"text": "primera\ncon\nvarias\nlíneas"}, "nameBatch": "c2"},
+  {"do": "undo", "batch": "@c2"},
+  {"do": "undo", "batch": "@c1"},
+  {"do": "list", "board": "Deshacer"},
+
+  {"do": "apply", "board": "Columnas", "actor": "agent:test",
+   "plan": {"ops": [
+    {"op": "add", "kind": "column", "title": "Col", "ref": "c"},
+    {"op": "add", "in": "$c", "text": "uno"},
+    {"op": "add", "in": "$c", "text": "dos"},
+    {"op": "add", "in": "$c", "text": "tres"},
+    {"op": "add", "in": "$c", "text": "cuatro"}
+   ]}},
+  {"do": "list", "board": "Columnas"},
+  {"do": "apply", "board": "Columnas", "actor": "agent:test",
+   "plan": {"ops": [
+    {"op": "add", "kind": "column", "title": "Cerca", "near": "iiaa222222", "dir": "below", "ref": "near"},
+    {"op": "add", "in": "$near", "text": "x1"},
+    {"op": "add", "in": "$near", "text": "x2"},
+    {"op": "add", "in": "$near", "text": "x3"}
+   ]}},
+  {"do": "apply", "board": "Columnas", "actor": "agent:test",
+   "plan": {"ops": [
+    {"op": "add", "kind": "column", "title": "Fija", "at": [-200, -100], "ref": "fixed"},
+    {"op": "add", "in": "$fixed", "text": "f1"},
+    {"op": "add", "in": "$fixed", "text": "f2"},
+    {"op": "add", "in": "$fixed", "text": "f3"},
+    {"op": "add", "in": "$fixed", "text": "f4"}
+   ]}},
+  {"do": "list", "board": "Columnas"},
+
+  {"do": "move", "ids": ["iisrca2222", "iisrcb2222", "iisrcc2222"], "target": {"board": "Destino"}},
+  {"do": "list", "board": "Destino"},
+
+  {"do": "layout", "board": "Origen", "mode": "tree", "items": ["iidst22222"]},
+  {"do": "apply", "board": "Destino", "actor": "agent:test",
+   "plan": {"ops": [{"op": "connect", "from": "iisrca2222", "to": "iisrcb2222"}]}},
+  {"do": "layout", "board": "Destino", "mode": "tree", "items": ["iisrca2222", "iisrca2222", "iisrcb2222", "iisrcb", "Destino#a"]},
+  {"do": "layout", "board": "Destino", "mode": "grid", "items": ["iisrcc2222", "iisrcc2222"]},
+  {"do": "apply", "board": "Destino", "actor": "agent:test",
+   "plan": {"ops": [{"op": "layout", "mode": "cluster", "items": ["iidst22222", "iidst22222"]}]}},
+  {"do": "list", "board": "Destino"},
+
+  {"do": "apply", "board": "Destino", "actor": "user",
+   "plan": {"ops": [
+    {"op": "link", "to": "Se va", "at": [0, 900]},
+    {"op": "link", "to": "Se va#Objetivo", "at": [400, 900]},
+    {"op": "link", "to": "Origen", "at": [800, 900]}
+   ]}},
+  {"do": "delete", "ids": ["iigne22222"]},
+  {"do": "list", "board": "Destino"},
+  {"do": "deleteBoard", "board": "Se va"},
+  {"do": "list", "board": "Destino"},
+  {"do": "markdown", "board": "Destino"}
+ ]
+}

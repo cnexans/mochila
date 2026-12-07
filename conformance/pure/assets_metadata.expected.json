@@ -1,0 +1,655 @@
+{
+  "results" : [
+    {
+      "fn" : "asset.mimeType",
+      "out" : "image/png"
+    },
+    {
+      "fn" : "asset.imageSize",
+      "out" : {
+        "height" : 3,
+        "width" : 4
+      }
+    },
+    {
+      "fn" : "asset.mimeType",
+      "out" : "image/heic"
+    },
+    {
+      "fn" : "asset.imageSize",
+      "out" : {
+        "height" : 900,
+        "width" : 1300
+      }
+    },
+    {
+      "fn" : "asset.mimeType",
+      "out" : "image/webp"
+    },
+    {
+      "fn" : "asset.imageSize",
+      "out" : {
+        "height" : 30,
+        "width" : 50
+      }
+    },
+    {
+      "fn" : "asset.mimeType",
+      "out" : "image/webp"
+    },
+    {
+      "fn" : "asset.imageSize",
+      "out" : {
+        "height" : 20,
+        "width" : 40
+      }
+    },
+    {
+      "fn" : "asset.mimeType",
+      "out" : "image/webp"
+    },
+    {
+      "fn" : "asset.imageSize",
+      "out" : {
+        "height" : 45,
+        "width" : 60
+      }
+    },
+    {
+      "fn" : "asset.mimeType",
+      "out" : "image/tiff"
+    },
+    {
+      "fn" : "asset.imageSize",
+      "out" : {
+        "height" : 30,
+        "width" : 50
+      }
+    },
+    {
+      "fn" : "asset.mimeType",
+      "out" : "image/bmp"
+    },
+    {
+      "fn" : "asset.imageSize",
+      "out" : {
+        "height" : 30,
+        "width" : 50
+      }
+    },
+    {
+      "fn" : "asset.mimeType",
+      "out" : "image/jpeg"
+    },
+    {
+      "fn" : "asset.imageSize",
+      "out" : {
+        "height" : 8,
+        "width" : 6
+      }
+    },
+    {
+      "fn" : "asset.mimeType",
+      "out" : "image/gif"
+    },
+    {
+      "fn" : "asset.imageSize",
+      "out" : {
+        "height" : 7,
+        "width" : 5
+      }
+    },
+    {
+      "fn" : "asset.mimeType",
+      "out" : "application/pdf"
+    },
+    {
+      "fn" : "asset.mimeType",
+      "out" : "image/svg+xml"
+    },
+    {
+      "fn" : "asset.mimeType",
+      "out" : "text/markdown"
+    },
+    {
+      "fn" : "asset.mimeType",
+      "out" : "text/plain"
+    },
+    {
+      "fn" : "asset.mimeType",
+      "out" : "image/jpeg"
+    },
+    {
+      "fn" : "asset.mimeType",
+      "out" : "application/octet-stream"
+    },
+    {
+      "fn" : "asset.mimeType",
+      "out" : "application/octet-stream"
+    },
+    {
+      "fn" : "asset.mimeType",
+      "out" : "image/avif"
+    },
+    {
+      "fn" : "asset.mimeType",
+      "out" : "image/heic"
+    },
+    {
+      "fn" : "asset.mimeType",
+      "out" : "image/tiff"
+    },
+    {
+      "fn" : "asset.mimeType",
+      "out" : "image/tiff"
+    },
+    {
+      "fn" : "asset.mimeType",
+      "out" : "application/octet-stream"
+    },
+    {
+      "fn" : "asset.imageSize",
+      "out" : null
+    },
+    {
+      "fn" : "asset.imageSize",
+      "out" : null
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://example.com/img/a.png",
+        "siteName" : "Sitio",
+        "summary" : "Resumen \"citado\"",
+        "title" : "Título & más",
+        "url" : "https://example.com/blog/post"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : null,
+        "siteName" : "www.example.org",
+        "summary" : "desc",
+        "title" : "Sólo el título – web",
+        "url" : "https://www.example.org/x"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://cdn.example.com/i.jpg",
+        "siteName" : "example.net",
+        "summary" : "micro",
+        "title" : "Tw",
+        "url" : "https://example.net"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://example.com/a/b/img.png",
+        "siteName" : "example.com",
+        "summary" : null,
+        "title" : "Mayúsculas",
+        "url" : "https://example.com/a/b/"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : null,
+        "siteName" : "vacio.example.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://vacio.example.com"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : "Primero",
+        "url" : ""
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.es/im%C3%A1genes/foto%201.jpg",
+        "siteName" : "ex.es",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.es/a"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/a%20b.png",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/%C3%9F",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/?%C3%87",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/a/b?v=2",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com/a/b"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/a/b?q=1",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com/a/b?q=1"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/a/x.png",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com/a/b/c"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/x.png",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com/a/b"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://cdn.ex.com/i.png",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com/a"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/a/img/%41%20b%25zz.png",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com/a/"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/a%7Cb%7Bc%7D%5E%60%3C%3E.png",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/p?q=a%20b&r=%C3%B1",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com/x"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/a/x.png",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com/a/b?q=1#f"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/x%5B1%5D.png",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/d/a/c.png",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com/d/e"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/a%5Cb.png",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/a/;p",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com/a/b"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/a/",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com/a/b/c"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/a/b/",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com/a/b/c"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/b/c/g;x?y",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com/b/c/d;p?q"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/a%2Fb",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/r/%C3%A9",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com/r/"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/p?a=%25",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com/p"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/%F0%9F%98%80.png",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com:8443/x.png",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com:8443/a"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.org/%C3%B1%20%C3%A7",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com/a"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/a",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com/"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://xn--ida.com/x",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com/"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/p?x=1?y",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com/p"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/a%41?b%20c",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://h/a/../b",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/c/a//b",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com/c/d"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : null,
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com/"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/a%20b.png",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com/"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : null,
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://u%20ser@h:8080/x",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "http://ex.com/b/x",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "http://ex.com/a/../b/c"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/?q",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/a/",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com/a/b"
+      }
+    },
+    {
+      "fn" : "metadata.parse",
+      "out" : {
+        "imageURL" : "https://ex.com/%E2%82",
+        "siteName" : "ex.com",
+        "summary" : null,
+        "title" : null,
+        "url" : "https://ex.com/"
+      }
+    },
+    {
+      "fn" : "metadata.decodeEntities",
+      "out" : "a & b <c> \"d\" 'e' 'f'"
+    },
+    {
+      "fn" : "metadata.decodeEntities",
+      "out" : "– — A  fin"
+    },
+    {
+      "fn" : "metadata.decodeEntities",
+      "out" : "&amp; &unknown; &#; &#xZZ; & suelto"
+    },
+    {
+      "fn" : "metadata.decodeEntities",
+      "out" : "😀 😀 &#0; &#1114112;"
+    },
+    {
+      "fn" : "metadata.decodeEntities",
+      "out" : ""
+    },
+    {
+      "fn" : "youtube.urls",
+      "out" : {
+        "embed" : "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
+        "thumbnail" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+        "watch" : "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+      }
+    },
+    {
+      "fn" : "youtube.urls",
+      "out" : {
+        "embed" : "https://www.youtube-nocookie.com/embed/a-b_c1234XY",
+        "thumbnail" : "https://i.ytimg.com/vi/a-b_c1234XY/hqdefault.jpg",
+        "watch" : "https://www.youtube.com/watch?v=a-b_c1234XY"
+      }
+    }
+  ]
+}

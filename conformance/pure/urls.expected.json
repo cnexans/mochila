@@ -1,0 +1,400 @@
+{
+  "results" : [
+    {
+      "fn" : "url.normalize",
+      "out" : "https://example.com"
+    },
+    {
+      "fn" : "url.normalize",
+      "out" : "https://example.com/a?b=c#d"
+    },
+    {
+      "fn" : "url.normalize",
+      "out" : "https://example.com"
+    },
+    {
+      "fn" : "url.normalize",
+      "out" : "https://example.com/path"
+    },
+    {
+      "fn" : "url.normalize",
+      "out" : "https://www.lienzo.dev/docs?x=1"
+    },
+    {
+      "fn" : "url.normalize",
+      "out" : "https://cdn.example.com/x.png"
+    },
+    {
+      "fn" : "url.normalize",
+      "out" : "http://localhost:8080/x"
+    },
+    {
+      "fn" : "url.normalize",
+      "out" : null
+    },
+    {
+      "fn" : "url.normalize",
+      "out" : "https://example.com:8080/path"
+    },
+    {
+      "fn" : "url.normalize",
+      "out" : "mailto:a@b.c"
+    },
+    {
+      "fn" : "url.normalize",
+      "out" : "tel:+34600000000"
+    },
+    {
+      "fn" : "url.normalize",
+      "out" : null
+    },
+    {
+      "fn" : "url.normalize",
+      "out" : "ftp://files.example.com/a.txt"
+    },
+    {
+      "fn" : "url.normalize",
+      "out" : null
+    },
+    {
+      "fn" : "url.normalize",
+      "out" : null
+    },
+    {
+      "fn" : "url.normalize",
+      "out" : null
+    },
+    {
+      "fn" : "url.normalize",
+      "out" : null
+    },
+    {
+      "fn" : "url.normalize",
+      "out" : null
+    },
+    {
+      "fn" : "url.normalize",
+      "out" : null
+    },
+    {
+      "fn" : "url.normalize",
+      "out" : null
+    },
+    {
+      "fn" : "url.normalize",
+      "out" : "https://es.wikipedia.org/wiki/Lienzo"
+    },
+    {
+      "fn" : "url.normalize",
+      "out" : "HTTPS://EXAMPLE.COM/Path"
+    },
+    {
+      "fn" : "url.normalize",
+      "out" : "https://example.com/a"
+    },
+    {
+      "fn" : "url.normalize",
+      "out" : "https://example.com"
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : true
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : true
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : false
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : false
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : false
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : false
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : false
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : true
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : false
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : true
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : false
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : false
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : false
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : false
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : false
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : false
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : false
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : false
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : false
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : false
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : false
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : true
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : true
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : true
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : true
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : false
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : true
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : true
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : true
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : true
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : true
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : false
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : false
+    },
+    {
+      "fn" : "url.looksLikeURL",
+      "out" : false
+    },
+    {
+      "fn" : "youtube.videoId",
+      "out" : "dQw4w9WgXcQ"
+    },
+    {
+      "fn" : "youtube.videoId",
+      "out" : "dQw4w9WgXcQ"
+    },
+    {
+      "fn" : "youtube.videoId",
+      "out" : "dQw4w9WgXcQ"
+    },
+    {
+      "fn" : "youtube.videoId",
+      "out" : "dQw4w9WgXcQ"
+    },
+    {
+      "fn" : "youtube.videoId",
+      "out" : "dQw4w9WgXcQ"
+    },
+    {
+      "fn" : "youtube.videoId",
+      "out" : "dQw4w9WgXcQ"
+    },
+    {
+      "fn" : "youtube.videoId",
+      "out" : "dQw4w9WgXcQ"
+    },
+    {
+      "fn" : "youtube.videoId",
+      "out" : "dQw4w9WgXcQ"
+    },
+    {
+      "fn" : "youtube.videoId",
+      "out" : "aBcDeFgHiJk"
+    },
+    {
+      "fn" : "youtube.videoId",
+      "out" : "aBcDeFgHiJk"
+    },
+    {
+      "fn" : "youtube.videoId",
+      "out" : "aBcDeFgHiJk"
+    },
+    {
+      "fn" : "youtube.videoId",
+      "out" : "aBcDeFgHiJk"
+    },
+    {
+      "fn" : "youtube.videoId",
+      "out" : "aBcDeFgHiJk"
+    },
+    {
+      "fn" : "youtube.videoId",
+      "out" : "aBcDeFgHiJk"
+    },
+    {
+      "fn" : "youtube.videoId",
+      "out" : "dQw4w9WgXcQ"
+    },
+    {
+      "fn" : "youtube.videoId",
+      "out" : null
+    },
+    {
+      "fn" : "youtube.videoId",
+      "out" : null
+    },
+    {
+      "fn" : "youtube.videoId",
+      "out" : null
+    },
+    {
+      "fn" : "youtube.videoId",
+      "out" : null
+    },
+    {
+      "fn" : "youtube.videoId",
+      "out" : null
+    },
+    {
+      "fn" : "youtube.videoId",
+      "out" : null
+    },
+    {
+      "fn" : "youtube.videoId",
+      "out" : null
+    },
+    {
+      "fn" : "youtube.videoId",
+      "out" : "dQw4w9WgXcQ"
+    },
+    {
+      "fn" : "youtube.isValidId",
+      "out" : true
+    },
+    {
+      "fn" : "youtube.isValidId",
+      "out" : true
+    },
+    {
+      "fn" : "youtube.isValidId",
+      "out" : false
+    },
+    {
+      "fn" : "youtube.isValidId",
+      "out" : false
+    },
+    {
+      "fn" : "youtube.urls",
+      "out" : {
+        "embed" : "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
+        "thumbnail" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+        "watch" : "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+      }
+    },
+    {
+      "fn" : "deeplink.parse",
+      "out" : {
+        "boardId" : "abcdefghij",
+        "itemId" : null
+      }
+    },
+    {
+      "fn" : "deeplink.parse",
+      "out" : {
+        "boardId" : "abcdefghij",
+        "itemId" : "bcdefghijk"
+      }
+    },
+    {
+      "fn" : "deeplink.parse",
+      "out" : {
+        "boardId" : "abcdefghij",
+        "itemId" : null
+      }
+    },
+    {
+      "fn" : "deeplink.parse",
+      "out" : {
+        "boardId" : "abcdefghij",
+        "itemId" : null
+      }
+    },
+    {
+      "fn" : "deeplink.parse",
+      "out" : null
+    },
+    {
+      "fn" : "deeplink.parse",
+      "out" : null
+    },
+    {
+      "fn" : "deeplink.parse",
+      "out" : null
+    },
+    {
+      "fn" : "deeplink.format",
+      "out" : "lienzo://b/abcdefghij"
+    },
+    {
+      "fn" : "deeplink.format",
+      "out" : "lienzo://b/abcdefghij#bcdefghijk"
+    }
+  ]
+}

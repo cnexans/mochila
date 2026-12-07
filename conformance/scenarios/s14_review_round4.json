@@ -1,0 +1,310 @@
+{
+ "description": "Stage 1 review round 4: .lienzo import checks the card structure of crafted files: column membership only into a column of the same board (never itself, never a column inside a column, never a note), connections only between two distinct cards of the connection's board, ref card targets only cards of the target board, and a `board` card only on its board's parent (one per board; others become `ref` cards, so deleting one with its board never deletes the board it sits on). Decoding is the same on both platforms: invalid UTF-8 and unpaired surrogate escapes, numbers outside the JSON grammar (leading zeros, `1.`, `.5`) or out of range (`1e400`, `1e-400`) and integers beyond 64 bits are rejected; UTF-16/32 text is detected from a byte order mark or null bytes; a repeated key keeps its first value; asset base64 must be canonical (length a multiple of 4, at most two `=` at the end); imported z values are clamped to ±1e9.",
+ "steps": [
+  {
+   "do": "importArchive",
+   "file": "archives/structure.lienzo",
+   "actor": "user",
+   "as": "st"
+  },
+  {
+   "do": "tree",
+   "board": "@st"
+  },
+  {
+   "do": "boardSnapshot",
+   "board": "@st"
+  },
+  {
+   "do": "boardSnapshot",
+   "board": "/Estructura/Hija"
+  },
+  {
+   "do": "list",
+   "board": "@st"
+  },
+  {
+   "do": "markdown",
+   "board": "@st",
+   "depth": 1
+  },
+  {
+   "do": "delete",
+   "ids": [
+    "/Estructura/Hija#Estructura"
+   ],
+   "withBoards": true
+  },
+  {
+   "do": "tree",
+   "board": "@st"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/dup_root_key.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/dup_title_key.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/escape_high_then_letter.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/escape_lone_high.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/escape_lone_low.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/escape_pair.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/nul_escape.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/num_1.8e308.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/num_1e-310.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/num_2.5e-324.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/num_2e-324.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/num_bare_exp.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/num_dot_exp.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/num_dot_first.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/num_double_zero.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/num_exp_overflow.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/num_exp_underflow.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/num_leading_zero.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/num_minus_only.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/num_neg_leading_zero.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/num_neg_zero.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/num_plus.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/num_trailing_dot.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/num_upper_exp.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/num_zero_frac.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/raw_control_char.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/utf16be_bom.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/utf16be_nobom.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/utf16be_nobom_odd.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/utf16le_bom.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/utf16le_bom_lone_surrogate.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/utf16le_nobom.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/utf16le_odd_length.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/utf32be_bom.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/utf32be_nobom.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/utf32be_trailing.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/utf32le_bom.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/utf32le_nobom.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/utf8_bom.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/utf8_bom_twice.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/utf8_cesu_surrogate.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/utf8_invalid_byte.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/utf8_noncharacter.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/utf8_overlong.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/utf8_truncated.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/ws_leading_nobom_utf16le.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/z_exp_int.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/z_float_big.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/z_float_int.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/z_int64_max.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/z_int64_min.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/z_int64_over.lienzo"
+  },
+  {
+   "do": "decodeArchive",
+   "file": "archives/decode/z_two_pow_31.lienzo"
+  },
+  {
+   "do": "importArchive",
+   "file": "archives/decode/b64_extra_pad.lienzo",
+   "actor": "user"
+  },
+  {
+   "do": "importArchive",
+   "file": "archives/decode/b64_newline.lienzo",
+   "actor": "user"
+  },
+  {
+   "do": "importArchive",
+   "file": "archives/decode/b64_nopad.lienzo",
+   "actor": "user"
+  },
+  {
+   "do": "importArchive",
+   "file": "archives/decode/b64_ok.lienzo",
+   "actor": "user"
+  },
+  {
+   "do": "importArchive",
+   "file": "archives/decode/b64_one_extra_pad.lienzo",
+   "actor": "user"
+  },
+  {
+   "do": "importArchive",
+   "file": "archives/decode/b64_pad_middle.lienzo",
+   "actor": "user"
+  },
+  {
+   "do": "importArchive",
+   "file": "archives/decode/b64_space.lienzo",
+   "actor": "user"
+  },
+  {
+   "do": "importArchive",
+   "file": "archives/decode/z_int64_max.lienzo",
+   "actor": "user",
+   "as": "zmax"
+  },
+  {
+   "do": "boardSnapshot",
+   "board": "@zmax"
+  },
+  {
+   "do": "importArchive",
+   "file": "archives/decode/dup_title_key.lienzo",
+   "actor": "user",
+   "as": "dup"
+  },
+  {
+   "do": "tree",
+   "board": "@dup"
+  }
+ ]
+}

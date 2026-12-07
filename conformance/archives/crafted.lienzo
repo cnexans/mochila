@@ -1,0 +1,419 @@
+{
+ "format": "lienzo",
+ "version": 1,
+ "exportedAt": 1733500000.25,
+ "root": "xxroot2222",
+ "boards": [
+  {
+   "id": "xxroot2222",
+   "title": "Raíz / importada",
+   "permission": "confirm",
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "user",
+   "version": 3,
+   "deleted": false,
+   "parentId": "foreign2222"
+  },
+  {
+   "id": "xxchild222",
+   "title": "Hija\ncon salto",
+   "permission": "free",
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "user",
+   "version": 3,
+   "deleted": false,
+   "parentId": "xxroot2222"
+  },
+  {
+   "id": "xxcyca2222",
+   "title": "Ciclo A",
+   "permission": "free",
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "user",
+   "version": 3,
+   "deleted": false,
+   "parentId": "xxcycb2222"
+  },
+  {
+   "id": "xxcycb2222",
+   "title": "Ciclo B",
+   "permission": "free",
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "user",
+   "version": 3,
+   "deleted": false,
+   "parentId": "xxcyca2222"
+  },
+  {
+   "id": "xxorph2222",
+   "title": "Huérfana",
+   "permission": "free",
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "user",
+   "version": 3,
+   "deleted": false,
+   "parentId": "notinarch2"
+  }
+ ],
+ "items": [
+  {
+   "id": "xxnote2222",
+   "boardId": "xxroot2222",
+   "kind": "note",
+   "x": 0,
+   "y": 0,
+   "w": 220,
+   "z": 1,
+   "sortIndex": 0,
+   "content": {
+    "text": "Ver lienzo://b/xxchild222#xxdeep2222 y lienzo://b/zzzzzzzzzz y [[Hija con salto]]"
+   },
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "agent:other",
+   "version": 7,
+   "deleted": false,
+   "color": "yellow"
+  },
+  {
+   "id": "xxdeep2222",
+   "boardId": "xxchild222",
+   "kind": "note",
+   "x": 10,
+   "y": 20,
+   "w": 220,
+   "z": 1,
+   "sortIndex": 0,
+   "content": {
+    "text": "profunda"
+   },
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "agent:other",
+   "version": 7,
+   "deleted": false
+  },
+  {
+   "id": "xxcard2222",
+   "boardId": "xxroot2222",
+   "kind": "board",
+   "x": 400,
+   "y": 0,
+   "w": 220,
+   "z": 2,
+   "sortIndex": 0,
+   "content": {
+    "linkedBoardId": "xxchild222"
+   },
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "agent:other",
+   "version": 7,
+   "deleted": false
+  },
+  {
+   "id": "xxextb2222",
+   "boardId": "xxroot2222",
+   "kind": "board",
+   "x": 700,
+   "y": 0,
+   "w": 220,
+   "z": 3,
+   "sortIndex": 0,
+   "content": {
+    "linkedBoardId": "missingbd2",
+    "title": "Tablero perdido"
+   },
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "agent:other",
+   "version": 7,
+   "deleted": false
+  },
+  {
+   "id": "xxextr2222",
+   "boardId": "xxroot2222",
+   "kind": "ref",
+   "x": 1000,
+   "y": 0,
+   "w": 220,
+   "z": 4,
+   "sortIndex": 0,
+   "content": {
+    "linkedBoardId": "missingbd2",
+    "linkedItemId": "missingit2",
+    "title": "Ref perdida"
+   },
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "agent:other",
+   "version": 7,
+   "deleted": false
+  },
+  {
+   "id": "xxintr2222",
+   "boardId": "xxroot2222",
+   "kind": "ref",
+   "x": 1300,
+   "y": 0,
+   "w": 220,
+   "z": 5,
+   "sortIndex": 0,
+   "content": {
+    "linkedBoardId": "xxchild222",
+    "linkedItemId": "xxdeep2222",
+    "title": "stale title"
+   },
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "agent:other",
+   "version": 7,
+   "deleted": false
+  },
+  {
+   "id": "xximg22222",
+   "boardId": "xxroot2222",
+   "kind": "image",
+   "x": 0,
+   "y": 300,
+   "w": 240,
+   "z": 6,
+   "sortIndex": 0,
+   "content": {
+    "assetId": "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08",
+    "title": "píxel"
+   },
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "agent:other",
+   "version": 7,
+   "deleted": false,
+   "h": 180
+  },
+  {
+   "id": "xxnoimg222",
+   "boardId": "xxroot2222",
+   "kind": "image",
+   "x": 300,
+   "y": 300,
+   "w": 240,
+   "z": 7,
+   "sortIndex": 0,
+   "content": {
+    "assetId": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+   },
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "agent:other",
+   "version": 7,
+   "deleted": false,
+   "h": 180
+  },
+  {
+   "id": "xxnoimgt22",
+   "boardId": "xxroot2222",
+   "kind": "image",
+   "x": 600,
+   "y": 300,
+   "w": 220,
+   "z": 8,
+   "sortIndex": 0,
+   "content": {
+    "assetId": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "title": "foto"
+   },
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "agent:other",
+   "version": 7,
+   "deleted": false
+  },
+  {
+   "id": "xxcol22222",
+   "boardId": "xxroot2222",
+   "kind": "column",
+   "x": 0,
+   "y": 600,
+   "w": 260,
+   "z": 9,
+   "sortIndex": 0,
+   "content": {
+    "title": "Columna"
+   },
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "agent:other",
+   "version": 7,
+   "deleted": false
+  },
+  {
+   "id": "xxincol222",
+   "boardId": "xxroot2222",
+   "kind": "note",
+   "x": 12,
+   "y": 644,
+   "w": 220,
+   "z": 10,
+   "sortIndex": 0,
+   "content": {
+    "text": "en columna"
+   },
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "agent:other",
+   "version": 7,
+   "deleted": false,
+   "parentItemId": "xxcol22222"
+  },
+  {
+   "id": "xxbad22222",
+   "boardId": "xxroot2222",
+   "kind": "note",
+   "x": 1000000000000.0,
+   "y": -1000000000000.0,
+   "w": -5,
+   "z": 11,
+   "sortIndex": 0,
+   "content": {
+    "text": "coordenadas locas"
+   },
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "agent:other",
+   "version": 7,
+   "deleted": false,
+   "h": 0
+  },
+  {
+   "id": "xxbig22222",
+   "boardId": "xxroot2222",
+   "kind": "note",
+   "x": 5,
+   "y": 5,
+   "w": 5000000000.0,
+   "z": 12,
+   "sortIndex": 0,
+   "content": {
+    "text": "enorme"
+   },
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "agent:other",
+   "version": 7,
+   "deleted": false,
+   "h": 5000000000.0
+  },
+  {
+   "id": "xxgone2222",
+   "boardId": "notinarch2",
+   "kind": "note",
+   "x": 0,
+   "y": 0,
+   "w": 220,
+   "z": 1,
+   "sortIndex": 0,
+   "content": {
+    "text": "board not in archive"
+   },
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "agent:other",
+   "version": 7,
+   "deleted": false
+  },
+  {
+   "id": "xxdel22222",
+   "boardId": "xxroot2222",
+   "kind": "note",
+   "x": 2000,
+   "y": 2000,
+   "w": 220,
+   "z": 13,
+   "sortIndex": 0,
+   "content": {
+    "text": "was deleted"
+   },
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "agent:other",
+   "version": 7,
+   "deleted": true
+  },
+  {
+   "id": "xxcyit2222",
+   "boardId": "xxcyca2222",
+   "kind": "note",
+   "x": 0,
+   "y": 0,
+   "w": 220,
+   "z": 1,
+   "sortIndex": 0,
+   "content": {
+    "text": "en ciclo"
+   },
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "agent:other",
+   "version": 7,
+   "deleted": false
+  }
+ ],
+ "connections": [
+  {
+   "id": "xxconn2222",
+   "boardId": "xxroot2222",
+   "fromId": "xxnote2222",
+   "toId": "xxcard2222",
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "user",
+   "version": 2,
+   "deleted": false,
+   "label": "baja"
+  },
+  {
+   "id": "xxconb2222",
+   "boardId": "xxroot2222",
+   "fromId": "xxnote2222",
+   "toId": "xxextb2222",
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "user",
+   "version": 2,
+   "deleted": false,
+   "label": "a perdido"
+  },
+  {
+   "id": "xxconc2222",
+   "boardId": "xxroot2222",
+   "fromId": "xxnote2222",
+   "toId": "xxgone2222",
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "user",
+   "version": 2,
+   "deleted": false
+  }
+ ],
+ "assets": [
+  {
+   "id": "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08",
+   "mime": "image/png",
+   "originalName": "pixel.png",
+   "size": 76,
+   "width": 4,
+   "height": 3,
+   "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAE0lEQVR4nGM8oaHBAANMcBY6BwAptAEexxDr1QAAAABJRU5ErkJggg=="
+  },
+  {
+   "id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+   "mime": "image/png",
+   "originalName": "missing.png"
+  }
+ ]
+}

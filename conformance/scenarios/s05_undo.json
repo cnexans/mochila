@@ -1,0 +1,61 @@
+{
+  "description": "Undo: collapsed per entity, reverse order, version conflicts (later edits are kept and reported), cascaded removals (connections made later to removed cards), boards holding later work are kept, restores recorded as create, undo of undo (redo), undoing deletes and columns; activity and change-log reads.",
+  "seed": {
+    "boards": [{"id": "bbundw2222", "title": "Deshacer"}],
+    "items": [
+      {"id": "iibase2222", "boardId": "bbundw2222", "kind": "note", "x": 0, "y": 0, "z": 1, "content": {"text": "base"}},
+      {"id": "iikeep2222", "boardId": "bbundw2222", "kind": "note", "x": 0, "y": 200, "z": 2, "content": {"text": "keep"}}
+    ],
+    "connections": [{"id": "ccbase2222", "boardId": "bbundw2222", "fromId": "iibase2222", "toId": "iikeep2222", "label": "seed"}]
+  },
+  "steps": [
+    {"do": "apply", "board": "Deshacer", "actor": "agent:claude", "intent": "lote grande", "nameBatch": "big", "plan": [
+      {"op": "add", "text": "n1", "ref": "n1", "at": [400, 0]},
+      {"op": "add", "text": "n2", "ref": "n2", "at": [700, 0]},
+      {"op": "add", "text": "n3", "ref": "n3", "at": [1000, 0]},
+      {"op": "connect", "from": "$n1", "to": "$n2", "ref": "c12"},
+      {"op": "connect", "from": "$n2", "to": "$n3", "ref": "c23"},
+      {"op": "edit", "id": "iibase2222", "text": "base editada por agente", "color": "yellow"},
+      {"op": "edit", "id": "iibase2222", "x": 50},
+      {"op": "add", "kind": "column", "title": "Col", "ref": "col", "at": [0, 600]},
+      {"op": "add", "text": "en col", "in": "$col", "ref": "incol"},
+      {"op": "board_new", "title": "Hijo", "ref": "child", "at": [1400, 0]},
+      {"op": "add", "text": "dentro del hijo", "board": "$child", "ref": "deep"},
+      {"op": "board_new", "title": "Hijo vacío", "ref": "child2", "at": [1700, 0]},
+      {"op": "rm", "id": "ccbase2222"}
+    ]},
+    {"do": "edit", "item": "@n2", "patch": {"text": "n2 editada por el usuario"}, "actor": "user"},
+    {"do": "connect", "from": "@n1", "to": "iibase2222", "label": "después", "actor": "user"},
+    {"do": "apply", "board": "Hijo", "actor": "user", "plan": [{"op": "add", "text": "trabajo posterior en hijo"}]},
+    {"do": "activity", "board": "Deshacer"},
+    {"do": "undo", "batch": "@big", "actor": "user", "nameBatch": "undo1"},
+    {"do": "snapshot"},
+    {"do": "undo", "batch": "@big", "actor": "user"},
+    {"do": "undo", "batch": "@undo1", "actor": "user", "nameBatch": "redo1"},
+    {"do": "boardSnapshot", "board": "Deshacer"},
+    {"do": "undo", "batch": "@redo1", "actor": "user", "nameBatch": "undo2"},
+    {"do": "boardSnapshot", "board": "Deshacer"},
+    {"do": "apply", "board": "Deshacer", "actor": "user", "plan": [
+      {"op": "add", "kind": "column", "title": "Col2", "ref": "col2", "at": [0, 1200]},
+      {"op": "add", "text": "k1", "in": "$col2", "ref": "k1"},
+      {"op": "add", "text": "k2", "in": "$col2", "ref": "k2"},
+      {"op": "connect", "from": "$k1", "to": "$k2", "ref": "ck"}
+    ]},
+    {"do": "delete", "ids": ["@col2", "@k1"], "actor": "user", "nameBatch": "delcol"},
+    {"do": "boardSnapshot", "board": "Deshacer"},
+    {"do": "undo", "batch": "@delcol", "actor": "agent:claude"},
+    {"do": "boardSnapshot", "board": "Deshacer"},
+    {"do": "delete", "ids": ["iikeep2222"], "actor": "user", "nameBatch": "delkeep"},
+    {"do": "undo", "batch": "@delkeep", "actor": "user"},
+    {"do": "moveBoard", "board": "Hijo", "parent": "/", "actor": "user", "nameBatch": "toroot"},
+    {"do": "undo", "batch": "@toroot", "actor": "user"},
+    {"do": "deleteBoard", "board": "Hijo", "actor": "user", "nameBatch": "delchild"},
+    {"do": "undo", "batch": "@delchild", "actor": "user"},
+    {"do": "tree"},
+    {"do": "undo", "batch": "zzzz", "actor": "user"},
+    {"do": "undo", "batch": "nothing-like-a-batch", "actor": "user"},
+    {"do": "activity", "since": 0, "limit": 3},
+    {"do": "changes", "since": 40, "board": "Hijo"},
+    {"do": "snapshot"}
+  ]
+}

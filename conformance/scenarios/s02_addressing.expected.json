@@ -1,0 +1,918 @@
+{
+  "steps" : [
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : null,
+        "id" : null,
+        "kind" : "root"
+      },
+      "step" : 0
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbinvest22",
+        "id" : "bbinvest22",
+        "kind" : "board"
+      },
+      "step" : 1
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbinvest22",
+        "id" : "bbinvest22",
+        "kind" : "board"
+      },
+      "step" : 2
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbq2222222",
+        "id" : "bbq2222222",
+        "kind" : "board"
+      },
+      "step" : 3
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "hint" : "use `lienzo tree` to see board paths",
+          "message" : "board path not found: /investigacion"
+        }
+      },
+      "step" : 4
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbq2222222",
+        "id" : "bbq2222222",
+        "kind" : "board"
+      },
+      "step" : 5
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbq2222222",
+        "id" : "bbq2222222",
+        "kind" : "board"
+      },
+      "step" : 6
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbq2222222",
+        "id" : "bbq2222222",
+        "kind" : "board"
+      },
+      "step" : 7
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbq2222222",
+        "id" : "bbq2222222",
+        "kind" : "board"
+      },
+      "step" : 8
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbq2222222",
+        "id" : "iiidea2222",
+        "kind" : "item"
+      },
+      "step" : 9
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "error" : {
+          "candidates" : [
+            {
+              "entity" : "item",
+              "id" : "iirisk2222",
+              "path" : "/Investigación/Lanzamiento Q1",
+              "title" : "Riesgos"
+            },
+            {
+              "entity" : "item",
+              "id" : "iiriskb222",
+              "path" : "/Investigación/Lanzamiento Q1",
+              "title" : "riesgos"
+            }
+          ],
+          "code" : "ambiguous",
+          "hint" : "use the card id",
+          "message" : "card title 'riesgos' matches 2 cards in 'Lanzamiento Q1'"
+        }
+      },
+      "step" : 10
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbq2222222",
+        "id" : "iirisk2222",
+        "kind" : "item"
+      },
+      "step" : 11
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbq2222222",
+        "id" : "iiidea2222",
+        "kind" : "item"
+      },
+      "step" : 12
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "hint" : "use `lienzo ls <board>` to list cards",
+          "message" : "card not found: 'iiri' in board 'Lanzamiento Q1'"
+        }
+      },
+      "step" : 13
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "hint" : "use `lienzo ls <board>` to list cards",
+          "message" : "card not found: 'Nada' in board 'Lanzamiento Q1'"
+        }
+      },
+      "step" : 14
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbhash2222",
+        "id" : "bbhash2222",
+        "kind" : "board"
+      },
+      "step" : 15
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbhash2222",
+        "id" : "iicard2222",
+        "kind" : "item"
+      },
+      "step" : 16
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbdupa2222",
+        "id" : "bbdupa2222",
+        "kind" : "board"
+      },
+      "step" : 17
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbdupb2222",
+        "id" : "bbdupb2222",
+        "kind" : "board"
+      },
+      "step" : 18
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "hint" : "use `lienzo tree` to see board paths",
+          "message" : "board path not found: /Nope/Notas"
+        }
+      },
+      "step" : 19
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "error" : {
+          "candidates" : [
+            {
+              "entity" : "board",
+              "id" : "bbdupa2222",
+              "path" : "/Notas",
+              "title" : "Notas"
+            },
+            {
+              "entity" : "board",
+              "id" : "bbdupb2222",
+              "path" : "/Investigación/Notas",
+              "title" : "Notas"
+            }
+          ],
+          "code" : "ambiguous",
+          "hint" : "use the board path or id",
+          "message" : "board title 'Notas' matches 2 boards"
+        }
+      },
+      "step" : 20
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbq2222222",
+        "id" : "bbq2222222",
+        "kind" : "board"
+      },
+      "step" : 21
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbq2222222",
+        "id" : "iiidea2222",
+        "kind" : "item"
+      },
+      "step" : 22
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbq2222222",
+        "id" : "cccwn22222",
+        "kind" : "connection"
+      },
+      "step" : 23
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "error" : {
+          "candidates" : [
+            {
+              "entity" : "board",
+              "id" : "bbdupa2222",
+              "path" : "/Notas",
+              "title" : "Notas"
+            },
+            {
+              "entity" : "board",
+              "id" : "bbdupb2222",
+              "path" : "/Investigación/Notas",
+              "title" : "Notas"
+            }
+          ],
+          "code" : "ambiguous",
+          "hint" : "use more characters of the id",
+          "message" : "id prefix 'bbdu' matches 2 entities"
+        }
+      },
+      "step" : 24
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbdupa2222",
+        "id" : "bbdupa2222",
+        "kind" : "board"
+      },
+      "step" : 25
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "hint" : "use a board path (/A/B), an id or id prefix, a board title, or <board>#<card title>",
+          "message" : "reference not found: bbd"
+        }
+      },
+      "step" : 26
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbq2222222",
+        "id" : "iiidea2222",
+        "kind" : "item"
+      },
+      "step" : 27
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbq2222222",
+        "id" : "cccwn22222",
+        "kind" : "connection"
+      },
+      "step" : 28
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "error" : {
+          "candidates" : [
+            {
+              "entity" : "item",
+              "id" : "iirisk2222",
+              "path" : "/Investigación/Lanzamiento Q1",
+              "title" : "Riesgos"
+            },
+            {
+              "entity" : "item",
+              "id" : "iiriskb222",
+              "path" : "/Investigación/Lanzamiento Q1",
+              "title" : "riesgos"
+            }
+          ],
+          "code" : "ambiguous",
+          "hint" : "use more characters of the id",
+          "message" : "id prefix 'iiri' matches 2 entities"
+        }
+      },
+      "step" : 29
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbcase2222",
+        "id" : "bbcase2222",
+        "kind" : "board"
+      },
+      "step" : 30
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbcase2222",
+        "id" : "bbcase2222",
+        "kind" : "board"
+      },
+      "step" : 31
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbcase2222",
+        "id" : "iicwk22222",
+        "kind" : "item"
+      },
+      "step" : 32
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbcase2222",
+        "id" : "iiincwk222",
+        "kind" : "item"
+      },
+      "step" : 33
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbcase2222",
+        "id" : "iiref22222",
+        "kind" : "item"
+      },
+      "step" : 34
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbcase2222",
+        "id" : "iirefb2222",
+        "kind" : "item"
+      },
+      "step" : 35
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "hint" : "use `lienzo ls <board>` to list cards",
+          "message" : "card not found: 'pixel.png' in board 'Roadmap'"
+        }
+      },
+      "step" : 36
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbhash2222",
+        "id" : "bbhash2222",
+        "kind" : "board"
+      },
+      "step" : 37
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbhash2222",
+        "id" : "iicard2222",
+        "kind" : "item"
+      },
+      "step" : 38
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbhash2222",
+        "id" : "iicard2222",
+        "kind" : "item"
+      },
+      "step" : 39
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbq2222222",
+        "id" : "iiidea2222",
+        "kind" : "item"
+      },
+      "step" : 40
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "error" : {
+          "candidates" : [
+            {
+              "entity" : "item",
+              "id" : "iirisk2222",
+              "path" : "/Investigación/Lanzamiento Q1",
+              "title" : "Riesgos"
+            },
+            {
+              "entity" : "item",
+              "id" : "iiriskb222",
+              "path" : "/Investigación/Lanzamiento Q1",
+              "title" : "riesgos"
+            }
+          ],
+          "code" : "ambiguous",
+          "hint" : "use the card id",
+          "message" : "card title 'riesgos' matches 2 cards in 'Lanzamiento Q1'"
+        }
+      },
+      "step" : 41
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "hint" : "use `lienzo ls <board>` to list cards",
+          "message" : "card not found: 'Nada' in board 'Lanzamiento Q1'"
+        }
+      },
+      "step" : 42
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "hint" : "use a board path (/A/B), an id or id prefix, a board title, or <board>#<card title>",
+          "message" : "reference not found: Nope"
+        }
+      },
+      "step" : 43
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "error" : {
+          "candidates" : [
+            {
+              "entity" : "board",
+              "id" : "bbdupa2222",
+              "path" : "/Notas",
+              "title" : "Notas"
+            },
+            {
+              "entity" : "board",
+              "id" : "bbdupb2222",
+              "path" : "/Investigación/Notas",
+              "title" : "Notas"
+            }
+          ],
+          "code" : "ambiguous",
+          "hint" : "use the board path or id",
+          "message" : "board title 'Notas' matches 2 boards"
+        }
+      },
+      "step" : 44
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbq2222222",
+        "id" : "iirisk2222",
+        "kind" : "item"
+      },
+      "step" : 45
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbq2222222",
+        "id" : "bbq2222222",
+        "kind" : "board"
+      },
+      "step" : 46
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbq2222222",
+        "id" : "iiidea2222",
+        "kind" : "item"
+      },
+      "step" : 47
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbq2222222",
+        "id" : "bbq2222222",
+        "kind" : "board"
+      },
+      "step" : 48
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "message" : "card not found: iicard2222 in board 'Lanzamiento Q1'"
+        }
+      },
+      "step" : 49
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "message" : "board not found: zzzzzzzzzz"
+        }
+      },
+      "step" : 50
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbq2222222",
+        "id" : "iiidea2222",
+        "kind" : "item"
+      },
+      "step" : 51
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "error" : {
+          "candidates" : [
+            {
+              "entity" : "item",
+              "id" : "iirisk2222",
+              "path" : "/Investigación/Lanzamiento Q1",
+              "title" : "Riesgos"
+            },
+            {
+              "entity" : "item",
+              "id" : "iiriskb222",
+              "path" : "/Investigación/Lanzamiento Q1",
+              "title" : "riesgos"
+            }
+          ],
+          "code" : "ambiguous",
+          "hint" : "use the card id",
+          "message" : "card title 'riesgos' matches 2 cards in 'Lanzamiento Q1'"
+        }
+      },
+      "step" : 52
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "hint" : "use a board path (/A/B), an id or id prefix, a board title, or <board>#<card title>",
+          "message" : "reference not found: Idea principal"
+        }
+      },
+      "step" : 53
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "error" : {
+          "candidates" : [
+            {
+              "entity" : "board",
+              "id" : "bbdupa2222",
+              "path" : "/Notas",
+              "title" : "Notas"
+            },
+            {
+              "entity" : "board",
+              "id" : "bbdupb2222",
+              "path" : "/Investigación/Notas",
+              "title" : "Notas"
+            }
+          ],
+          "code" : "ambiguous",
+          "hint" : "use the board path or id",
+          "message" : "board title 'Notas' matches 2 boards"
+        }
+      },
+      "step" : 54
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "empty reference"
+        }
+      },
+      "step" : 55
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "empty reference"
+        }
+      },
+      "step" : 56
+    },
+    {
+      "do" : "resolveBoard",
+      "out" : {
+        "id" : "bbq2222222",
+        "title" : "Lanzamiento Q1"
+      },
+      "step" : 57
+    },
+    {
+      "do" : "resolveBoard",
+      "out" : {
+        "id" : "bbq2222222",
+        "title" : "Lanzamiento Q1"
+      },
+      "step" : 58
+    },
+    {
+      "do" : "resolveBoard",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "'iiidea2222' is not a board"
+        }
+      },
+      "step" : 59
+    },
+    {
+      "do" : "resolveBoard",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "'cccwn22222' is not a board"
+        }
+      },
+      "step" : 60
+    },
+    {
+      "do" : "resolveBoard",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "hint" : "use a board path such as /Title",
+          "message" : "'/' is not a board"
+        }
+      },
+      "step" : 61
+    },
+    {
+      "do" : "resolveParent",
+      "out" : null,
+      "step" : 62
+    },
+    {
+      "do" : "resolveParent",
+      "out" : null,
+      "step" : 63
+    },
+    {
+      "do" : "resolveParent",
+      "out" : null,
+      "step" : 64
+    },
+    {
+      "do" : "resolveParent",
+      "out" : {
+        "id" : "bbcase2222",
+        "title" : "Roadmap"
+      },
+      "step" : 65
+    },
+    {
+      "do" : "resolveItem",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "hint" : "use <board>#<card title> or a card id",
+          "message" : "'Roadmap' is a board (bbcase2222), not a card"
+        }
+      },
+      "step" : 66
+    },
+    {
+      "do" : "resolveItem",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "'cccwn22222' is a connection, not a card"
+        }
+      },
+      "step" : 67
+    },
+    {
+      "do" : "resolveItem",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "'/' is not a card"
+        }
+      },
+      "step" : 68
+    },
+    {
+      "do" : "resolveItem",
+      "out" : {
+        "id" : "iiidea2222",
+        "title" : "Idea principal"
+      },
+      "step" : 69
+    },
+    {
+      "do" : "resolveItem",
+      "out" : {
+        "id" : "iibward222",
+        "title" : "Lanzamiento Q1"
+      },
+      "step" : 70
+    },
+    {
+      "do" : "findCard",
+      "out" : {
+        "id" : "iiidea2222",
+        "title" : "Idea principal"
+      },
+      "step" : 71
+    },
+    {
+      "do" : "findCard",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "hint" : "use `lienzo ls <board>` to list cards",
+          "message" : "card not found: 'iiris' in board 'Lanzamiento Q1'"
+        }
+      },
+      "step" : 72
+    },
+    {
+      "do" : "findCard",
+      "out" : {
+        "id" : "iibwardb22",
+        "title" : "Notas"
+      },
+      "step" : 73
+    },
+    {
+      "do" : "displayTitle",
+      "out" : "Lanzamiento Q1 › Idea principal",
+      "step" : 74
+    },
+    {
+      "do" : "displayTitle",
+      "out" : "C# tips",
+      "step" : 75
+    },
+    {
+      "do" : "displayTitle",
+      "out" : "Lanzamiento Q1",
+      "step" : 76
+    },
+    {
+      "do" : "displayTitle",
+      "out" : "Docs",
+      "step" : 77
+    },
+    {
+      "do" : "displayTitle",
+      "out" : "Backlog",
+      "step" : 78
+    },
+    {
+      "do" : "displayTitle",
+      "out" : "Imagen",
+      "step" : 79
+    },
+    {
+      "do" : "displayTitle",
+      "out" : "Riesgos",
+      "step" : 80
+    },
+    {
+      "do" : "delete",
+      "out" : {
+        "boards" : [
+
+        ],
+        "connections" : [
+
+        ],
+        "items" : [
+          "iicard2222"
+        ]
+      },
+      "step" : 81
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "hint" : "use a board path (/A/B), an id or id prefix, a board title, or <board>#<card title>",
+          "message" : "reference not found: iicard2222"
+        }
+      },
+      "step" : 82
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "hint" : "use a board path (/A/B), an id or id prefix, a board title, or <board>#<card title>",
+          "message" : "reference not found: C"
+        }
+      },
+      "step" : 83
+    },
+    {
+      "do" : "deleteBoard",
+      "out" : {
+        "boards" : [
+          "bbdupb2222"
+        ],
+        "connections" : [
+
+        ],
+        "items" : [
+          "iibwardb22"
+        ]
+      },
+      "step" : 84
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "boardId" : "bbdupa2222",
+        "id" : "bbdupa2222",
+        "kind" : "board"
+      },
+      "step" : 85
+    },
+    {
+      "do" : "resolve",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "hint" : "use `lienzo tree` to see board paths",
+          "message" : "board path not found: /Investigación/Notas"
+        }
+      },
+      "step" : 86
+    }
+  ]
+}

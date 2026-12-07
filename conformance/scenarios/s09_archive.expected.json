@@ -1,0 +1,6485 @@
+{
+  "steps" : [
+    {
+      "do" : "importAsset",
+      "out" : {
+        "height" : 3,
+        "id" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08",
+        "mime" : "image/png",
+        "originalName" : "pixel.png",
+        "size" : 76,
+        "width" : 4
+      },
+      "step" : 0
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@W1",
+        "changes" : 10,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@col",
+            "kind" : "column",
+            "op" : 0,
+            "ref" : "col"
+          },
+          {
+            "entity" : "item",
+            "id" : "@incol",
+            "kind" : "note",
+            "op" : 1,
+            "ref" : "incol"
+          },
+          {
+            "entity" : "item",
+            "id" : "@img",
+            "kind" : "image",
+            "op" : 2,
+            "ref" : "img"
+          },
+          {
+            "entity" : "item",
+            "id" : "@a",
+            "kind" : "note",
+            "op" : 3,
+            "ref" : "a"
+          },
+          {
+            "entity" : "connection",
+            "id" : "@C1",
+            "op" : 4
+          },
+          {
+            "entity" : "item",
+            "id" : "@deep",
+            "kind" : "note",
+            "op" : 5,
+            "ref" : "deep"
+          },
+          {
+            "entity" : "item",
+            "id" : "@intref",
+            "kind" : "ref",
+            "op" : 6,
+            "ref" : "intref"
+          },
+          {
+            "entity" : "item",
+            "id" : "@extref",
+            "kind" : "ref",
+            "op" : 7,
+            "ref" : "extref"
+          },
+          {
+            "entity" : "item",
+            "id" : "@extitem",
+            "kind" : "ref",
+            "op" : 8,
+            "ref" : "extitem"
+          },
+          {
+            "entity" : "item",
+            "id" : "@web",
+            "kind" : "link",
+            "op" : 9,
+            "ref" : "web"
+          }
+        ],
+        "refs" : {
+          "a" : "@a",
+          "col" : "@col",
+          "deep" : "@deep",
+          "extitem" : "@extitem",
+          "extref" : "@extref",
+          "img" : "@img",
+          "incol" : "@incol",
+          "intref" : "@intref",
+          "web" : "@web"
+        },
+        "status" : "applied"
+      },
+      "step" : 1
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "bbsrc22222",
+        "color" : "green",
+        "content" : {
+          "text" : "A [[Sub fuente]] lienzo://b/bbsrcch222#@deep y lienzo://b/bbwut22222"
+        },
+        "deleted" : false,
+        "id" : "@a",
+        "kind" : "note",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 2,
+        "w" : 220,
+        "x" : 800,
+        "y" : 0,
+        "z" : 5
+      },
+      "step" : 2
+    },
+    {
+      "do" : "exportArchive",
+      "out" : {
+        "assets" : [
+          {
+            "data" : "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAE0lEQVR4nGM8oaHBAANMcBY6BwAptAEexxDr1QAAAABJRU5ErkJggg==",
+            "height" : 3,
+            "id" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08",
+            "mime" : "image/png",
+            "originalName" : "pixel.png",
+            "size" : 76,
+            "width" : 4
+          }
+        ],
+        "boards" : [
+          {
+            "deleted" : false,
+            "id" : "bbsrc22222",
+            "permission" : "free",
+            "title" : "Fuente",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "bbsrcch222",
+            "parentId" : "bbsrc22222",
+            "permission" : "free",
+            "title" : "Sub fuente",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "connections" : [
+          {
+            "boardId" : "bbsrc22222",
+            "deleted" : false,
+            "fromId" : "@a",
+            "id" : "@C1",
+            "label" : "ver",
+            "toId" : "@img",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "format" : "lienzo",
+        "items" : [
+          {
+            "boardId" : "bbsrc22222",
+            "content" : {
+              "linkedBoardId" : "bbsrcch222"
+            },
+            "deleted" : false,
+            "id" : "iisrccard2",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 400,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "content" : {
+              "title" : "Col"
+            },
+            "deleted" : false,
+            "id" : "@col",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "content" : {
+              "text" : "en col"
+            },
+            "deleted" : false,
+            "id" : "@incol",
+            "kind" : "note",
+            "parentItemId" : "@col",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 12,
+            "y" : 44,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "content" : {
+              "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+            },
+            "deleted" : false,
+            "h" : 180,
+            "id" : "@img",
+            "kind" : "image",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 240,
+            "x" : 400,
+            "y" : 0,
+            "z" : 4
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "color" : "green",
+            "content" : {
+              "text" : "A [[Sub fuente]] lienzo://b/bbsrcch222#@deep y lienzo://b/bbwut22222"
+            },
+            "deleted" : false,
+            "id" : "@a",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : 800,
+            "y" : 0,
+            "z" : 5
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "content" : {
+              "linkedBoardId" : "bbsrcch222",
+              "linkedItemId" : "@deep"
+            },
+            "deleted" : false,
+            "id" : "@intref",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1200,
+            "y" : 0,
+            "z" : 6
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "content" : {
+              "linkedBoardId" : "bbwut22222",
+              "title" : "Fuera"
+            },
+            "deleted" : false,
+            "id" : "@extref",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1500,
+            "y" : 0,
+            "z" : 7
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "content" : {
+              "linkedBoardId" : "bbwut22222",
+              "linkedItemId" : "iiwutn2222",
+              "title" : "Fuera nota"
+            },
+            "deleted" : false,
+            "id" : "@extitem",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1800,
+            "y" : 0,
+            "z" : 8
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "content" : {
+              "siteName" : "example.com",
+              "title" : "Web",
+              "url" : "https://example.com"
+            },
+            "deleted" : false,
+            "id" : "@web",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 2100,
+            "y" : 0,
+            "z" : 9
+          },
+          {
+            "boardId" : "bbsrcch222",
+            "content" : {
+              "text" : "profunda"
+            },
+            "deleted" : false,
+            "id" : "@deep",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          }
+        ],
+        "root" : "bbsrc22222",
+        "version" : 1
+      },
+      "step" : 3
+    },
+    {
+      "do" : "exportArchive",
+      "out" : {
+        "assets" : [
+          {
+            "height" : 3,
+            "id" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08",
+            "mime" : "image/png",
+            "originalName" : "pixel.png",
+            "size" : 76,
+            "width" : 4
+          }
+        ],
+        "boards" : [
+          {
+            "deleted" : false,
+            "id" : "bbsrc22222",
+            "permission" : "free",
+            "title" : "Fuente",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "connections" : [
+          {
+            "boardId" : "bbsrc22222",
+            "deleted" : false,
+            "fromId" : "@a",
+            "id" : "@C1",
+            "label" : "ver",
+            "toId" : "@img",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "format" : "lienzo",
+        "items" : [
+          {
+            "boardId" : "bbsrc22222",
+            "content" : {
+              "linkedBoardId" : "bbsrcch222",
+              "title" : "Sub fuente"
+            },
+            "deleted" : false,
+            "id" : "iisrccard2",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 400,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "content" : {
+              "title" : "Col"
+            },
+            "deleted" : false,
+            "id" : "@col",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "content" : {
+              "text" : "en col"
+            },
+            "deleted" : false,
+            "id" : "@incol",
+            "kind" : "note",
+            "parentItemId" : "@col",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 12,
+            "y" : 44,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "content" : {
+              "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+            },
+            "deleted" : false,
+            "h" : 180,
+            "id" : "@img",
+            "kind" : "image",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 240,
+            "x" : 400,
+            "y" : 0,
+            "z" : 4
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "color" : "green",
+            "content" : {
+              "text" : "A [[Sub fuente]] lienzo://b/bbsrcch222#@deep y lienzo://b/bbwut22222"
+            },
+            "deleted" : false,
+            "id" : "@a",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : 800,
+            "y" : 0,
+            "z" : 5
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "content" : {
+              "linkedBoardId" : "bbsrcch222",
+              "linkedItemId" : "@deep",
+              "title" : "profunda"
+            },
+            "deleted" : false,
+            "id" : "@intref",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1200,
+            "y" : 0,
+            "z" : 6
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "content" : {
+              "linkedBoardId" : "bbwut22222",
+              "title" : "Fuera"
+            },
+            "deleted" : false,
+            "id" : "@extref",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1500,
+            "y" : 0,
+            "z" : 7
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "content" : {
+              "linkedBoardId" : "bbwut22222",
+              "linkedItemId" : "iiwutn2222",
+              "title" : "Fuera nota"
+            },
+            "deleted" : false,
+            "id" : "@extitem",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1800,
+            "y" : 0,
+            "z" : 8
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "content" : {
+              "siteName" : "example.com",
+              "title" : "Web",
+              "url" : "https://example.com"
+            },
+            "deleted" : false,
+            "id" : "@web",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 2100,
+            "y" : 0,
+            "z" : 9
+          }
+        ],
+        "root" : "bbsrc22222",
+        "version" : 1
+      },
+      "step" : 4
+    },
+    {
+      "do" : "importArchive",
+      "out" : {
+        "assetCount" : 1,
+        "boardCount" : 2,
+        "connectionCount" : 1,
+        "idMap" : {
+          "@C1" : "@C2",
+          "@a" : "@I5",
+          "@col" : "@I1",
+          "@deep" : "@I10",
+          "@extitem" : "@I8",
+          "@extref" : "@I7",
+          "@img" : "@I4",
+          "@incol" : "@I3",
+          "@intref" : "@I6",
+          "@web" : "@I9",
+          "bbsrc22222" : "@imp",
+          "bbsrcch222" : "@B1",
+          "iisrccard2" : "@I2"
+        },
+        "itemCount" : 10,
+        "refCardId" : "@I12",
+        "rootBoardId" : "@imp",
+        "rootCardId" : "@I11"
+      },
+      "step" : 5
+    },
+    {
+      "do" : "markdown",
+      "out" : "# Fuente\n\n`@imp` · /Destino/Fuente · permission: free · 9 cards · 1 connections\n\n## Column: Col `@I1`\n\n- [note] **en col** `@I3`\n\n## Cards\n\n- [image] **pixel.png** `@I4` — image 4×3 image/png\n- [note] **A Sub fuente lienzo://b/@B1#@I10 y lienzo://b/bbwut22222** `@I5` (green)\n  → pixel.png `@I4` \"ver\"\n- [ref] **Sub fuente › profunda** `@I6` — ↗ /Destino/Fuente/Sub fuente#@I10\n- [ref] **Fuera** `@I7` — ↗ /Fuera\n- [ref] **Fuera › Fuera nota** `@I8` — ↗ /Fuera#iiwutn2222\n- [link] **Web** `@I9` — https://example.com\n- [board] **Sub fuente** `@I2` — ▸ sub-board · 1 cards · /Destino/Fuente/Sub fuente\n\n## Connections\n\n- A Sub fuente lienzo://b/@B1#@I10 y lienzo://b/bbwut22222 `@I5` → pixel.png `@I4` — \"ver\" `@C2`\n\n## Sub fuente\n\n`@B1` · /Destino/Fuente/Sub fuente · permission: free · 1 cards · 0 connections\n\n- [note] **profunda** `@I10`\n\n## Fuera\n\n`bbwut22222` · /Fuera · permission: free · 1 cards · 0 connections\n\n- [note] **Fuera nota** `iiwutn2222`\n\n",
+      "step" : 6
+    },
+    {
+      "do" : "boardSnapshot",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "bbdest2222",
+          "permission" : "free",
+          "title" : "Destino",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "connections" : [
+
+        ],
+        "items" : [
+          {
+            "boardId" : "bbdest2222",
+            "content" : {
+              "text" : "Ya en destino"
+            },
+            "deleted" : false,
+            "id" : "iidestn222",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbdest2222",
+            "content" : {
+              "linkedBoardId" : "@imp"
+            },
+            "deleted" : false,
+            "id" : "@I11",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 260,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbdest2222",
+            "content" : {
+              "linkedBoardId" : "@imp"
+            },
+            "deleted" : false,
+            "id" : "@I12",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 520,
+            "y" : 0,
+            "z" : 3
+          }
+        ],
+        "path" : "/Destino"
+      },
+      "step" : 7
+    },
+    {
+      "do" : "importArchive",
+      "out" : {
+        "assetCount" : 0,
+        "boardCount" : 1,
+        "connectionCount" : 1,
+        "idMap" : {
+          "@C1" : "@C3",
+          "@a" : "@I17",
+          "@col" : "@I13",
+          "@extitem" : "@I20",
+          "@extref" : "@I19",
+          "@img" : "@I16",
+          "@incol" : "@I15",
+          "@intref" : "@I18",
+          "@web" : "@I21",
+          "bbsrc22222" : "@flatimp",
+          "iisrccard2" : "@I14"
+        },
+        "itemCount" : 9,
+        "rootBoardId" : "@flatimp"
+      },
+      "step" : 8
+    },
+    {
+      "do" : "boardSnapshot",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@flatimp",
+          "permission" : "free",
+          "title" : "Fuente",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "connections" : [
+          {
+            "boardId" : "@flatimp",
+            "deleted" : false,
+            "fromId" : "@I17",
+            "id" : "@C3",
+            "label" : "ver",
+            "toId" : "@I16",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "items" : [
+          {
+            "boardId" : "@flatimp",
+            "content" : {
+              "linkedBoardId" : "bbsrcch222"
+            },
+            "deleted" : false,
+            "id" : "@I14",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 400,
+            "z" : 1
+          },
+          {
+            "boardId" : "@flatimp",
+            "content" : {
+              "title" : "Col"
+            },
+            "deleted" : false,
+            "id" : "@I13",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "@flatimp",
+            "content" : {
+              "text" : "en col"
+            },
+            "deleted" : false,
+            "id" : "@I15",
+            "kind" : "note",
+            "parentItemId" : "@I13",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 12,
+            "y" : 44,
+            "z" : 3
+          },
+          {
+            "boardId" : "@flatimp",
+            "content" : {
+              "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+            },
+            "deleted" : false,
+            "h" : 180,
+            "id" : "@I16",
+            "kind" : "image",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 240,
+            "x" : 400,
+            "y" : 0,
+            "z" : 4
+          },
+          {
+            "boardId" : "@flatimp",
+            "color" : "green",
+            "content" : {
+              "text" : "A [[Sub fuente]] lienzo://b/bbsrcch222#@deep y lienzo://b/bbwut22222"
+            },
+            "deleted" : false,
+            "id" : "@I17",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 800,
+            "y" : 0,
+            "z" : 5
+          },
+          {
+            "boardId" : "@flatimp",
+            "content" : {
+              "linkedBoardId" : "bbsrcch222",
+              "linkedItemId" : "@deep"
+            },
+            "deleted" : false,
+            "id" : "@I18",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1200,
+            "y" : 0,
+            "z" : 6
+          },
+          {
+            "boardId" : "@flatimp",
+            "content" : {
+              "linkedBoardId" : "bbwut22222"
+            },
+            "deleted" : false,
+            "id" : "@I19",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1500,
+            "y" : 0,
+            "z" : 7
+          },
+          {
+            "boardId" : "@flatimp",
+            "content" : {
+              "linkedBoardId" : "bbwut22222",
+              "linkedItemId" : "iiwutn2222"
+            },
+            "deleted" : false,
+            "id" : "@I20",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1800,
+            "y" : 0,
+            "z" : 8
+          },
+          {
+            "boardId" : "@flatimp",
+            "content" : {
+              "siteName" : "example.com",
+              "title" : "Web",
+              "url" : "https://example.com"
+            },
+            "deleted" : false,
+            "id" : "@I21",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 2100,
+            "y" : 0,
+            "z" : 9
+          }
+        ],
+        "path" : "/Fuente"
+      },
+      "step" : 9
+    },
+    {
+      "do" : "importArchive",
+      "out" : {
+        "assetCount" : 1,
+        "boardCount" : 5,
+        "connectionCount" : 1,
+        "idMap" : {
+          "xxbad22222" : "@I32",
+          "xxbig22222" : "@I33",
+          "xxcard2222" : "@I25",
+          "xxchild222" : "@B2",
+          "xxcol22222" : "@I22",
+          "xxconb2222" : "(unused)",
+          "xxconc2222" : "(unused)",
+          "xxconn2222" : "@C4",
+          "xxcyca2222" : "@B4",
+          "xxcycb2222" : "@B5",
+          "xxcyit2222" : "@I35",
+          "xxdeep2222" : "@I24",
+          "xxdel22222" : "@I34",
+          "xxextb2222" : "(unused)",
+          "xxextr2222" : "@I26",
+          "xxgone2222" : "(unused)",
+          "xximg22222" : "@I28",
+          "xxincol222" : "@I31",
+          "xxintr2222" : "@I27",
+          "xxnoimg222" : "@I29",
+          "xxnoimgt22" : "@I30",
+          "xxnote2222" : "@I23",
+          "xxorph2222" : "@B3",
+          "xxroot2222" : "@crafted"
+        },
+        "itemCount" : 14,
+        "rootBoardId" : "@crafted",
+        "rootCardId" : "@I36"
+      },
+      "step" : 10
+    },
+    {
+      "do" : "tree",
+      "out" : [
+        {
+          "children" : [
+            {
+              "children" : [
+
+              ],
+              "id" : "@B4",
+              "itemCount" : 1,
+              "path" : "/Destino/Raíz - importada/Ciclo A",
+              "permission" : "free",
+              "refs" : [
+
+              ],
+              "title" : "Ciclo A",
+              "truncated" : false
+            },
+            {
+              "children" : [
+
+              ],
+              "id" : "@B5",
+              "itemCount" : 0,
+              "path" : "/Destino/Raíz - importada/Ciclo B",
+              "permission" : "free",
+              "refs" : [
+
+              ],
+              "title" : "Ciclo B",
+              "truncated" : false
+            },
+            {
+              "children" : [
+
+              ],
+              "id" : "@B2",
+              "itemCount" : 1,
+              "path" : "/Destino/Raíz - importada/Hija con salto",
+              "permission" : "free",
+              "refs" : [
+
+              ],
+              "title" : "Hija con salto",
+              "truncated" : false
+            },
+            {
+              "children" : [
+
+              ],
+              "id" : "@B3",
+              "itemCount" : 0,
+              "path" : "/Destino/Raíz - importada/Huérfana",
+              "permission" : "free",
+              "refs" : [
+
+              ],
+              "title" : "Huérfana",
+              "truncated" : false
+            }
+          ],
+          "id" : "@crafted",
+          "itemCount" : 12,
+          "path" : "/Destino/Raíz - importada",
+          "permission" : "confirm",
+          "refs" : [
+            {
+              "itemId" : "@I27",
+              "targetBoardId" : "@B2",
+              "targetItemId" : "@I24",
+              "targetPath" : "/Destino/Raíz - importada/Hija con salto#profunda",
+              "title" : "Hija con salto › profunda"
+            }
+          ],
+          "title" : "Raíz - importada",
+          "truncated" : false
+        }
+      ],
+      "step" : 11
+    },
+    {
+      "do" : "boardSnapshot",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@crafted",
+          "parentId" : "bbdest2222",
+          "permission" : "confirm",
+          "title" : "Raíz - importada",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "connections" : [
+          {
+            "boardId" : "@crafted",
+            "deleted" : false,
+            "fromId" : "@I23",
+            "id" : "@C4",
+            "label" : "baja",
+            "toId" : "@I25",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "items" : [
+          {
+            "boardId" : "@crafted",
+            "color" : "yellow",
+            "content" : {
+              "text" : "Ver lienzo://b/xxchild222#xxdeep2222 y lienzo://b/zzzzzzzzzz y [[Hija con salto]]"
+            },
+            "deleted" : false,
+            "id" : "@I23",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@crafted",
+            "content" : {
+              "linkedBoardId" : "@B2"
+            },
+            "deleted" : false,
+            "id" : "@I25",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 400,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "@crafted",
+            "content" : {
+              "text" : "↗ Ref perdida"
+            },
+            "deleted" : false,
+            "id" : "@I26",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1000,
+            "y" : 0,
+            "z" : 4
+          },
+          {
+            "boardId" : "@crafted",
+            "content" : {
+              "linkedBoardId" : "@B2",
+              "linkedItemId" : "@I24"
+            },
+            "deleted" : false,
+            "id" : "@I27",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1300,
+            "y" : 0,
+            "z" : 5
+          },
+          {
+            "boardId" : "@crafted",
+            "content" : {
+              "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08",
+              "title" : "píxel"
+            },
+            "deleted" : false,
+            "h" : 180,
+            "id" : "@I28",
+            "kind" : "image",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 240,
+            "x" : 0,
+            "y" : 300,
+            "z" : 6
+          },
+          {
+            "boardId" : "@crafted",
+            "content" : {
+              "text" : "🖼 imagen no disponible (ffffffff)"
+            },
+            "deleted" : false,
+            "id" : "@I29",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 240,
+            "x" : 300,
+            "y" : 300,
+            "z" : 7
+          },
+          {
+            "boardId" : "@crafted",
+            "content" : {
+              "text" : "🖼 foto"
+            },
+            "deleted" : false,
+            "id" : "@I30",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 600,
+            "y" : 300,
+            "z" : 8
+          },
+          {
+            "boardId" : "@crafted",
+            "content" : {
+              "title" : "Columna"
+            },
+            "deleted" : false,
+            "id" : "@I22",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 600,
+            "z" : 9
+          },
+          {
+            "boardId" : "@crafted",
+            "content" : {
+              "text" : "en columna"
+            },
+            "deleted" : false,
+            "id" : "@I31",
+            "kind" : "note",
+            "parentItemId" : "@I22",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 12,
+            "y" : 644,
+            "z" : 10
+          },
+          {
+            "boardId" : "@crafted",
+            "content" : {
+              "text" : "coordenadas locas"
+            },
+            "deleted" : false,
+            "id" : "@I32",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 10000000,
+            "y" : -10000000,
+            "z" : 11
+          },
+          {
+            "boardId" : "@crafted",
+            "content" : {
+              "text" : "enorme"
+            },
+            "deleted" : false,
+            "h" : 1000000,
+            "id" : "@I33",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 1000000,
+            "x" : 5,
+            "y" : 5,
+            "z" : 12
+          },
+          {
+            "boardId" : "@crafted",
+            "content" : {
+              "text" : "was deleted"
+            },
+            "deleted" : false,
+            "id" : "@I34",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 2000,
+            "y" : 2000,
+            "z" : 13
+          }
+        ],
+        "path" : "/Destino/Raíz - importada"
+      },
+      "step" : 12
+    },
+    {
+      "do" : "importArchive",
+      "out" : {
+        "assetCount" : 1,
+        "boardCount" : 2,
+        "connectionCount" : 1,
+        "idMap" : {
+          "3f292r66c3" : "@I39",
+          "63s8444bu7" : "@I42",
+          "8vaz8kpda6" : "@I40",
+          "94axc3f4pp" : "@I41",
+          "c2q7qweidh" : "@I38",
+          "d8vyckmu5h" : "@fromswift",
+          "eipv8fbys7" : "@I43",
+          "g3jn76ymme" : "@C5",
+          "gdn7bj9j2a" : "@I44",
+          "p6btmm2nfb" : "@I37",
+          "re3bgdpzcb" : "@B6"
+        },
+        "itemCount" : 8,
+        "rootBoardId" : "@fromswift"
+      },
+      "step" : 13
+    },
+    {
+      "do" : "tree",
+      "out" : [
+        {
+          "children" : [
+            {
+              "children" : [
+
+              ],
+              "id" : "@B6",
+              "itemCount" : 1,
+              "path" : "/Exportado desde Swift/Hija Swift",
+              "permission" : "free",
+              "refs" : [
+
+              ],
+              "title" : "Hija Swift",
+              "truncated" : false
+            }
+          ],
+          "id" : "@fromswift",
+          "itemCount" : 7,
+          "path" : "/Exportado desde Swift",
+          "permission" : "free",
+          "refs" : [
+            {
+              "itemId" : "@I43",
+              "targetBoardId" : "@B6",
+              "targetItemId" : "@I44",
+              "targetPath" : "/Exportado desde Swift/Hija Swift#Dentro de la hija",
+              "title" : "Hija Swift › Dentro de la hija"
+            }
+          ],
+          "title" : "Exportado desde Swift",
+          "truncated" : false
+        }
+      ],
+      "step" : 14
+    },
+    {
+      "do" : "markdown",
+      "out" : "# Exportado desde Swift\n\n`@fromswift` · /Exportado desde Swift · permission: free · 7 cards · 1 connections\n\n## Column: Columna `@I37`\n\n- [note] **En columna** `@I39`\n\n## Cards\n\n- [board] **Hija Swift** `@I38` — ▸ sub-board · 1 cards · /Exportado desde Swift/Hija Swift\n- [note] **Nota principal** `@I40` (yellow)\n  > segunda línea con [[Hija Swift]]\n  → En columna `@I39` \"enlaza\"\n- [image] **rotated.jpg** `@I41` — image 6×8 image/jpeg\n- [ref] **Hija Swift › Dentro de la hija** `@I43` — ↗ /Exportado desde Swift/Hija Swift#@I44\n- [video] **Vídeo** `@I42` — ▶ https://youtu.be/dQw4w9WgXcQ\n\n## Connections\n\n- Nota principal `@I40` → En columna `@I39` — \"enlaza\" `@C5`\n\n## Hija Swift\n\n`@B6` · /Exportado desde Swift/Hija Swift · permission: free · 1 cards · 0 connections\n\n- [note] **Dentro de la hija** `@I44`\n\n",
+      "step" : 15
+    },
+    {
+      "do" : "importArchive",
+      "out" : {
+        "assetCount" : 1,
+        "boardCount" : 2,
+        "connectionCount" : 1,
+        "idMap" : {
+          "3er755h2bp" : "@C6",
+          "5xd9jpmtq4" : "@I50",
+          "6d2whvzyki" : "@I51",
+          "7j5ifanjgm" : "@B7",
+          "a9hfurawny" : "@I47",
+          "awmb9pqpwc" : "@I48",
+          "cdsjj5vzxj" : "@I49",
+          "euxcrq49tk" : "@fromkotlin",
+          "f8echnk5ns" : "@I45",
+          "hujhmpmdmb" : "@I52",
+          "uswt6t77bj" : "@I54",
+          "xqubb6uzsi" : "@I46",
+          "zff4ezc8dt" : "@I53"
+        },
+        "itemCount" : 10,
+        "rootBoardId" : "@fromkotlin"
+      },
+      "step" : 16
+    },
+    {
+      "do" : "tree",
+      "out" : [
+        {
+          "children" : [
+            {
+              "children" : [
+
+              ],
+              "id" : "@B7",
+              "itemCount" : 1,
+              "path" : "/Exportado desde Kotlin/Hija Kotlin",
+              "permission" : "free",
+              "refs" : [
+
+              ],
+              "title" : "Hija Kotlin",
+              "truncated" : false
+            }
+          ],
+          "id" : "@fromkotlin",
+          "itemCount" : 9,
+          "path" : "/Exportado desde Kotlin",
+          "permission" : "free",
+          "refs" : [
+            {
+              "itemId" : "@I53",
+              "targetBoardId" : "@B7",
+              "targetItemId" : "@I54",
+              "targetPath" : "/Exportado desde Kotlin/Hija Kotlin#Dentro de la hija",
+              "title" : "Hija Kotlin › Dentro de la hija"
+            }
+          ],
+          "title" : "Exportado desde Kotlin",
+          "truncated" : false
+        }
+      ],
+      "step" : 17
+    },
+    {
+      "do" : "markdown",
+      "out" : "# Exportado desde Kotlin\n\n`@fromkotlin` · /Exportado desde Kotlin · permission: free · 9 cards · 1 connections\n\n## Column: Columna `@I45` (purple)\n\n- [note] **En columna** `@I47`\n- [note] **Segunda en columna** `@I48`\n\n## Cards\n\n- [note] **Nota principal** `@I49` (yellow)\n  > segunda línea con [[Hija Kotlin]] ñandú 🇪🇸\n  > ver lienzo://b/@B7#@I54\n  → pixel.png `@I50` \"enlaza\"\n- [image] **pixel.png** `@I50` — image 4×3 image/png\n- [video] **Vídeo** `@I51` — ▶ https://www.youtube.com/watch?v=dQw4w9WgXcQ\n- [link] **Web** `@I52` — https://example.org/a?b=1\n  > Resumen\n- [ref] **Hija Kotlin › Dentro de la hija** `@I53` — ↗ /Exportado desde Kotlin/Hija Kotlin#@I54\n- [board] **Hija Kotlin** `@I46` — ▸ sub-board · 1 cards · /Exportado desde Kotlin/Hija Kotlin\n\n## Connections\n\n- Nota principal `@I49` → pixel.png `@I50` — \"enlaza\" `@C6`\n\n## Hija Kotlin\n\n`@B7` · /Exportado desde Kotlin/Hija Kotlin · permission: free · 1 cards · 0 connections\n\n- [note] **Dentro de la hija** `@I54`\n\n",
+      "step" : 18
+    },
+    {
+      "do" : "importArchive",
+      "out" : {
+        "assetCount" : 1,
+        "boardCount" : 2,
+        "connectionCount" : 1,
+        "idMap" : {
+          "@C1" : "@C7",
+          "@a" : "@I59",
+          "@col" : "@I55",
+          "@deep" : "@I64",
+          "@extitem" : "@I62",
+          "@extref" : "@I61",
+          "@img" : "@I58",
+          "@incol" : "@I57",
+          "@intref" : "@I60",
+          "@web" : "@I63",
+          "bbsrc22222" : "@B8",
+          "bbsrcch222" : "@B9",
+          "iisrccard2" : "@I56"
+        },
+        "itemCount" : 10,
+        "rootBoardId" : "@B8",
+        "rootCardId" : "@I65"
+      },
+      "step" : 19
+    },
+    {
+      "do" : "setPermission",
+      "out" : {
+        "deleted" : false,
+        "id" : "bbwut22222",
+        "permission" : "readonly",
+        "title" : "Fuera",
+        "updatedBy" : "user",
+        "version" : 2
+      },
+      "step" : 20
+    },
+    {
+      "do" : "importArchive",
+      "out" : {
+        "error" : {
+          "code" : "readonly",
+          "hint" : "ask the user to change it in the Lienzo app (Actividad ▸ Permisos)",
+          "message" : "board 'Fuera' (bbwut22222) is read-only for agents"
+        }
+      },
+      "step" : 21
+    },
+    {
+      "do" : "importArchive",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "hint" : "use a board path (/A/B), an id or id prefix, a board title, or <board>#<card title>",
+          "message" : "reference not found: Nowhere"
+        }
+      },
+      "step" : 22
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 2,
+        "boards" : 5,
+        "connections" : 3,
+        "items" : 16,
+        "root" : "xxroot2222"
+      },
+      "step" : 23
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "unexpected format 'other'"
+        }
+      },
+      "step" : 24
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "unsupported .lienzo version 2"
+        }
+      },
+      "step" : 25
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "archive root board missing"
+        }
+      },
+      "step" : 26
+    },
+    {
+      "do" : "snapshot",
+      "out" : {
+        "assets" : [
+          {
+            "height" : 8,
+            "id" : "7b7bbd9d83004c575bce058a736e013d428c34aa938f88afc8d0c786ae4e233b",
+            "mime" : "image/jpeg",
+            "originalName" : "rotated.jpg",
+            "size" : 670,
+            "width" : 6
+          },
+          {
+            "height" : 3,
+            "id" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08",
+            "mime" : "image/png",
+            "originalName" : "pixel.png",
+            "size" : 76,
+            "width" : 4
+          }
+        ],
+        "batches" : [
+          {
+            "actor" : "user",
+            "id" : "@seed",
+            "intent" : "seed",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W1",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W2",
+            "status" : "applied"
+          },
+          {
+            "actor" : "agent:test",
+            "id" : "@W3",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W4",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W5",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W6",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W7",
+            "status" : "applied"
+          },
+          {
+            "actor" : "agent:test",
+            "id" : "@W8",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W9",
+            "status" : "applied"
+          }
+        ],
+        "boards" : [
+          {
+            "deleted" : false,
+            "id" : "bbsrc22222",
+            "permission" : "free",
+            "title" : "Fuente",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "bbsrcch222",
+            "parentId" : "bbsrc22222",
+            "permission" : "free",
+            "title" : "Sub fuente",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "bbwut22222",
+            "permission" : "readonly",
+            "title" : "Fuera",
+            "updatedBy" : "user",
+            "version" : 2
+          },
+          {
+            "deleted" : false,
+            "id" : "bbdest2222",
+            "permission" : "free",
+            "title" : "Destino",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@imp",
+            "parentId" : "bbdest2222",
+            "permission" : "free",
+            "title" : "Fuente",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@B1",
+            "parentId" : "@imp",
+            "permission" : "free",
+            "title" : "Sub fuente",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@flatimp",
+            "permission" : "free",
+            "title" : "Fuente",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@crafted",
+            "parentId" : "bbdest2222",
+            "permission" : "confirm",
+            "title" : "Raíz - importada",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@B2",
+            "parentId" : "@crafted",
+            "permission" : "free",
+            "title" : "Hija con salto",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@B3",
+            "parentId" : "@crafted",
+            "permission" : "free",
+            "title" : "Huérfana",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@B4",
+            "parentId" : "@crafted",
+            "permission" : "free",
+            "title" : "Ciclo A",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@B5",
+            "parentId" : "@crafted",
+            "permission" : "free",
+            "title" : "Ciclo B",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@fromswift",
+            "permission" : "free",
+            "title" : "Exportado desde Swift",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@B6",
+            "parentId" : "@fromswift",
+            "permission" : "free",
+            "title" : "Hija Swift",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@fromkotlin",
+            "permission" : "free",
+            "title" : "Exportado desde Kotlin",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@B7",
+            "parentId" : "@fromkotlin",
+            "permission" : "free",
+            "title" : "Hija Kotlin",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@B8",
+            "parentId" : "bbwut22222",
+            "permission" : "free",
+            "title" : "Fuente",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@B9",
+            "parentId" : "@B8",
+            "permission" : "free",
+            "title" : "Sub fuente",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          }
+        ],
+        "boardsFts" : [
+          {
+            "boardId" : "@B1",
+            "title" : "Sub fuente"
+          },
+          {
+            "boardId" : "@B2",
+            "title" : "Hija con salto"
+          },
+          {
+            "boardId" : "@B3",
+            "title" : "Huérfana"
+          },
+          {
+            "boardId" : "@B4",
+            "title" : "Ciclo A"
+          },
+          {
+            "boardId" : "@B5",
+            "title" : "Ciclo B"
+          },
+          {
+            "boardId" : "@B6",
+            "title" : "Hija Swift"
+          },
+          {
+            "boardId" : "@B7",
+            "title" : "Hija Kotlin"
+          },
+          {
+            "boardId" : "@B8",
+            "title" : "Fuente"
+          },
+          {
+            "boardId" : "@B9",
+            "title" : "Sub fuente"
+          },
+          {
+            "boardId" : "@crafted",
+            "title" : "Raíz - importada"
+          },
+          {
+            "boardId" : "@flatimp",
+            "title" : "Fuente"
+          },
+          {
+            "boardId" : "@fromkotlin",
+            "title" : "Exportado desde Kotlin"
+          },
+          {
+            "boardId" : "@fromswift",
+            "title" : "Exportado desde Swift"
+          },
+          {
+            "boardId" : "@imp",
+            "title" : "Fuente"
+          },
+          {
+            "boardId" : "bbdest2222",
+            "title" : "Destino"
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "title" : "Fuente"
+          },
+          {
+            "boardId" : "bbsrcch222",
+            "title" : "Sub fuente"
+          },
+          {
+            "boardId" : "bbwut22222",
+            "title" : "Fuera"
+          }
+        ],
+        "changes" : [
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbsrc22222",
+              "permission" : "free",
+              "title" : "Fuente",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbsrc22222",
+            "entity" : "board",
+            "entityId" : "bbsrc22222",
+            "op" : "create",
+            "seq" : 1
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbsrcch222",
+              "parentId" : "bbsrc22222",
+              "permission" : "free",
+              "title" : "Sub fuente",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbsrcch222",
+            "entity" : "board",
+            "entityId" : "bbsrcch222",
+            "op" : "create",
+            "seq" : 2
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbwut22222",
+              "permission" : "free",
+              "title" : "Fuera",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbwut22222",
+            "entity" : "board",
+            "entityId" : "bbwut22222",
+            "op" : "create",
+            "seq" : 3
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbdest2222",
+              "permission" : "free",
+              "title" : "Destino",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbdest2222",
+            "entity" : "board",
+            "entityId" : "bbdest2222",
+            "op" : "create",
+            "seq" : 4
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsrc22222",
+              "content" : {
+                "linkedBoardId" : "bbsrcch222"
+              },
+              "deleted" : false,
+              "id" : "iisrccard2",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 400,
+              "z" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbsrc22222",
+            "entity" : "item",
+            "entityId" : "iisrccard2",
+            "op" : "create",
+            "seq" : 5
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbwut22222",
+              "content" : {
+                "text" : "Fuera nota"
+              },
+              "deleted" : false,
+              "id" : "iiwutn2222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbwut22222",
+            "entity" : "item",
+            "entityId" : "iiwutn2222",
+            "op" : "create",
+            "seq" : 6
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbdest2222",
+              "content" : {
+                "text" : "Ya en destino"
+              },
+              "deleted" : false,
+              "id" : "iidestn222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbdest2222",
+            "entity" : "item",
+            "entityId" : "iidestn222",
+            "op" : "create",
+            "seq" : 7
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsrc22222",
+              "content" : {
+                "title" : "Col"
+              },
+              "deleted" : false,
+              "id" : "@col",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbsrc22222",
+            "entity" : "item",
+            "entityId" : "@col",
+            "op" : "create",
+            "seq" : 8
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsrc22222",
+              "content" : {
+                "text" : "en col"
+              },
+              "deleted" : false,
+              "id" : "@incol",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 12,
+              "y" : 44,
+              "z" : 3
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbsrc22222",
+            "entity" : "item",
+            "entityId" : "@incol",
+            "op" : "create",
+            "seq" : 9
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsrc22222",
+              "content" : {
+                "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+              },
+              "deleted" : false,
+              "h" : 180,
+              "id" : "@img",
+              "kind" : "image",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 240,
+              "x" : 400,
+              "y" : 0,
+              "z" : 4
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbsrc22222",
+            "entity" : "item",
+            "entityId" : "@img",
+            "op" : "create",
+            "seq" : 10
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsrc22222",
+              "color" : "green",
+              "content" : {
+                "text" : "A [[Sub fuente]]"
+              },
+              "deleted" : false,
+              "id" : "@a",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 800,
+              "y" : 0,
+              "z" : 5
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbsrc22222",
+            "entity" : "item",
+            "entityId" : "@a",
+            "op" : "create",
+            "seq" : 11
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsrc22222",
+              "deleted" : false,
+              "fromId" : "@a",
+              "id" : "@C1",
+              "label" : "ver",
+              "toId" : "@img",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbsrc22222",
+            "entity" : "connection",
+            "entityId" : "@C1",
+            "op" : "create",
+            "seq" : 12
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsrcch222",
+              "content" : {
+                "text" : "profunda"
+              },
+              "deleted" : false,
+              "id" : "@deep",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbsrcch222",
+            "entity" : "item",
+            "entityId" : "@deep",
+            "op" : "create",
+            "seq" : 13
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsrc22222",
+              "content" : {
+                "linkedBoardId" : "bbsrcch222",
+                "linkedItemId" : "@deep"
+              },
+              "deleted" : false,
+              "id" : "@intref",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1200,
+              "y" : 0,
+              "z" : 6
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbsrc22222",
+            "entity" : "item",
+            "entityId" : "@intref",
+            "op" : "create",
+            "seq" : 14
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsrc22222",
+              "content" : {
+                "linkedBoardId" : "bbwut22222"
+              },
+              "deleted" : false,
+              "id" : "@extref",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1500,
+              "y" : 0,
+              "z" : 7
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbsrc22222",
+            "entity" : "item",
+            "entityId" : "@extref",
+            "op" : "create",
+            "seq" : 15
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsrc22222",
+              "content" : {
+                "linkedBoardId" : "bbwut22222",
+                "linkedItemId" : "iiwutn2222"
+              },
+              "deleted" : false,
+              "id" : "@extitem",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1800,
+              "y" : 0,
+              "z" : 8
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbsrc22222",
+            "entity" : "item",
+            "entityId" : "@extitem",
+            "op" : "create",
+            "seq" : 16
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsrc22222",
+              "content" : {
+                "siteName" : "example.com",
+                "title" : "Web",
+                "url" : "https://example.com"
+              },
+              "deleted" : false,
+              "id" : "@web",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 2100,
+              "y" : 0,
+              "z" : 9
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbsrc22222",
+            "entity" : "item",
+            "entityId" : "@web",
+            "op" : "create",
+            "seq" : 17
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsrc22222",
+              "color" : "green",
+              "content" : {
+                "text" : "A [[Sub fuente]] lienzo://b/bbsrcch222#@deep y lienzo://b/bbwut22222"
+              },
+              "deleted" : false,
+              "id" : "@a",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 800,
+              "y" : 0,
+              "z" : 5
+            },
+            "batchId" : "@W2",
+            "before" : {
+              "boardId" : "bbsrc22222",
+              "color" : "green",
+              "content" : {
+                "text" : "A [[Sub fuente]]"
+              },
+              "deleted" : false,
+              "id" : "@a",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 800,
+              "y" : 0,
+              "z" : 5
+            },
+            "boardId" : "bbsrc22222",
+            "entity" : "item",
+            "entityId" : "@a",
+            "op" : "update",
+            "seq" : 18
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "deleted" : false,
+              "id" : "@imp",
+              "parentId" : "bbdest2222",
+              "permission" : "free",
+              "title" : "Fuente",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@W3",
+            "boardId" : "@imp",
+            "entity" : "board",
+            "entityId" : "@imp",
+            "op" : "create",
+            "seq" : 19
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "deleted" : false,
+              "id" : "@B1",
+              "parentId" : "@imp",
+              "permission" : "free",
+              "title" : "Sub fuente",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "board",
+            "entityId" : "@B1",
+            "op" : "create",
+            "seq" : 20
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@imp",
+              "content" : {
+                "title" : "Col"
+              },
+              "deleted" : false,
+              "id" : "@I1",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W3",
+            "boardId" : "@imp",
+            "entity" : "item",
+            "entityId" : "@I1",
+            "op" : "create",
+            "seq" : 21
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@imp",
+              "content" : {
+                "linkedBoardId" : "@B1"
+              },
+              "deleted" : false,
+              "id" : "@I2",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 400,
+              "z" : 1
+            },
+            "batchId" : "@W3",
+            "boardId" : "@imp",
+            "entity" : "item",
+            "entityId" : "@I2",
+            "op" : "create",
+            "seq" : 22
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@imp",
+              "content" : {
+                "text" : "en col"
+              },
+              "deleted" : false,
+              "id" : "@I3",
+              "kind" : "note",
+              "parentItemId" : "@I1",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 12,
+              "y" : 44,
+              "z" : 3
+            },
+            "batchId" : "@W3",
+            "boardId" : "@imp",
+            "entity" : "item",
+            "entityId" : "@I3",
+            "op" : "create",
+            "seq" : 23
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@imp",
+              "content" : {
+                "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+              },
+              "deleted" : false,
+              "h" : 180,
+              "id" : "@I4",
+              "kind" : "image",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 240,
+              "x" : 400,
+              "y" : 0,
+              "z" : 4
+            },
+            "batchId" : "@W3",
+            "boardId" : "@imp",
+            "entity" : "item",
+            "entityId" : "@I4",
+            "op" : "create",
+            "seq" : 24
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@imp",
+              "color" : "green",
+              "content" : {
+                "text" : "A [[Sub fuente]] lienzo://b/@B1#@I10 y lienzo://b/bbwut22222"
+              },
+              "deleted" : false,
+              "id" : "@I5",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 800,
+              "y" : 0,
+              "z" : 5
+            },
+            "batchId" : "@W3",
+            "boardId" : "@imp",
+            "entity" : "item",
+            "entityId" : "@I5",
+            "op" : "create",
+            "seq" : 25
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@imp",
+              "content" : {
+                "linkedBoardId" : "@B1",
+                "linkedItemId" : "@I10"
+              },
+              "deleted" : false,
+              "id" : "@I6",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1200,
+              "y" : 0,
+              "z" : 6
+            },
+            "batchId" : "@W3",
+            "boardId" : "@imp",
+            "entity" : "item",
+            "entityId" : "@I6",
+            "op" : "create",
+            "seq" : 26
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@imp",
+              "content" : {
+                "linkedBoardId" : "bbwut22222"
+              },
+              "deleted" : false,
+              "id" : "@I7",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1500,
+              "y" : 0,
+              "z" : 7
+            },
+            "batchId" : "@W3",
+            "boardId" : "@imp",
+            "entity" : "item",
+            "entityId" : "@I7",
+            "op" : "create",
+            "seq" : 27
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@imp",
+              "content" : {
+                "linkedBoardId" : "bbwut22222",
+                "linkedItemId" : "iiwutn2222"
+              },
+              "deleted" : false,
+              "id" : "@I8",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1800,
+              "y" : 0,
+              "z" : 8
+            },
+            "batchId" : "@W3",
+            "boardId" : "@imp",
+            "entity" : "item",
+            "entityId" : "@I8",
+            "op" : "create",
+            "seq" : 28
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@imp",
+              "content" : {
+                "siteName" : "example.com",
+                "title" : "Web",
+                "url" : "https://example.com"
+              },
+              "deleted" : false,
+              "id" : "@I9",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 260,
+              "x" : 2100,
+              "y" : 0,
+              "z" : 9
+            },
+            "batchId" : "@W3",
+            "boardId" : "@imp",
+            "entity" : "item",
+            "entityId" : "@I9",
+            "op" : "create",
+            "seq" : 29
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@B1",
+              "content" : {
+                "text" : "profunda"
+              },
+              "deleted" : false,
+              "id" : "@I10",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "item",
+            "entityId" : "@I10",
+            "op" : "create",
+            "seq" : 30
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@imp",
+              "deleted" : false,
+              "fromId" : "@I5",
+              "id" : "@C2",
+              "label" : "ver",
+              "toId" : "@I4",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@W3",
+            "boardId" : "@imp",
+            "entity" : "connection",
+            "entityId" : "@C2",
+            "op" : "create",
+            "seq" : 31
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbdest2222",
+              "content" : {
+                "linkedBoardId" : "@imp"
+              },
+              "deleted" : false,
+              "id" : "@I11",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 260,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W3",
+            "boardId" : "bbdest2222",
+            "entity" : "item",
+            "entityId" : "@I11",
+            "op" : "create",
+            "seq" : 32
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbdest2222",
+              "content" : {
+                "linkedBoardId" : "@imp"
+              },
+              "deleted" : false,
+              "id" : "@I12",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 520,
+              "y" : 0,
+              "z" : 3
+            },
+            "batchId" : "@W3",
+            "boardId" : "bbdest2222",
+            "entity" : "item",
+            "entityId" : "@I12",
+            "op" : "create",
+            "seq" : 33
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@flatimp",
+              "permission" : "free",
+              "title" : "Fuente",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W4",
+            "boardId" : "@flatimp",
+            "entity" : "board",
+            "entityId" : "@flatimp",
+            "op" : "create",
+            "seq" : 34
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@flatimp",
+              "content" : {
+                "title" : "Col"
+              },
+              "deleted" : false,
+              "id" : "@I13",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W4",
+            "boardId" : "@flatimp",
+            "entity" : "item",
+            "entityId" : "@I13",
+            "op" : "create",
+            "seq" : 35
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@flatimp",
+              "content" : {
+                "linkedBoardId" : "bbsrcch222"
+              },
+              "deleted" : false,
+              "id" : "@I14",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 400,
+              "z" : 1
+            },
+            "batchId" : "@W4",
+            "boardId" : "@flatimp",
+            "entity" : "item",
+            "entityId" : "@I14",
+            "op" : "create",
+            "seq" : 36
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@flatimp",
+              "content" : {
+                "text" : "en col"
+              },
+              "deleted" : false,
+              "id" : "@I15",
+              "kind" : "note",
+              "parentItemId" : "@I13",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 12,
+              "y" : 44,
+              "z" : 3
+            },
+            "batchId" : "@W4",
+            "boardId" : "@flatimp",
+            "entity" : "item",
+            "entityId" : "@I15",
+            "op" : "create",
+            "seq" : 37
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@flatimp",
+              "content" : {
+                "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+              },
+              "deleted" : false,
+              "h" : 180,
+              "id" : "@I16",
+              "kind" : "image",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 240,
+              "x" : 400,
+              "y" : 0,
+              "z" : 4
+            },
+            "batchId" : "@W4",
+            "boardId" : "@flatimp",
+            "entity" : "item",
+            "entityId" : "@I16",
+            "op" : "create",
+            "seq" : 38
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@flatimp",
+              "color" : "green",
+              "content" : {
+                "text" : "A [[Sub fuente]] lienzo://b/bbsrcch222#@deep y lienzo://b/bbwut22222"
+              },
+              "deleted" : false,
+              "id" : "@I17",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 800,
+              "y" : 0,
+              "z" : 5
+            },
+            "batchId" : "@W4",
+            "boardId" : "@flatimp",
+            "entity" : "item",
+            "entityId" : "@I17",
+            "op" : "create",
+            "seq" : 39
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@flatimp",
+              "content" : {
+                "linkedBoardId" : "bbsrcch222",
+                "linkedItemId" : "@deep"
+              },
+              "deleted" : false,
+              "id" : "@I18",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1200,
+              "y" : 0,
+              "z" : 6
+            },
+            "batchId" : "@W4",
+            "boardId" : "@flatimp",
+            "entity" : "item",
+            "entityId" : "@I18",
+            "op" : "create",
+            "seq" : 40
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@flatimp",
+              "content" : {
+                "linkedBoardId" : "bbwut22222"
+              },
+              "deleted" : false,
+              "id" : "@I19",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1500,
+              "y" : 0,
+              "z" : 7
+            },
+            "batchId" : "@W4",
+            "boardId" : "@flatimp",
+            "entity" : "item",
+            "entityId" : "@I19",
+            "op" : "create",
+            "seq" : 41
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@flatimp",
+              "content" : {
+                "linkedBoardId" : "bbwut22222",
+                "linkedItemId" : "iiwutn2222"
+              },
+              "deleted" : false,
+              "id" : "@I20",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1800,
+              "y" : 0,
+              "z" : 8
+            },
+            "batchId" : "@W4",
+            "boardId" : "@flatimp",
+            "entity" : "item",
+            "entityId" : "@I20",
+            "op" : "create",
+            "seq" : 42
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@flatimp",
+              "content" : {
+                "siteName" : "example.com",
+                "title" : "Web",
+                "url" : "https://example.com"
+              },
+              "deleted" : false,
+              "id" : "@I21",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 2100,
+              "y" : 0,
+              "z" : 9
+            },
+            "batchId" : "@W4",
+            "boardId" : "@flatimp",
+            "entity" : "item",
+            "entityId" : "@I21",
+            "op" : "create",
+            "seq" : 43
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@flatimp",
+              "deleted" : false,
+              "fromId" : "@I17",
+              "id" : "@C3",
+              "label" : "ver",
+              "toId" : "@I16",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W4",
+            "boardId" : "@flatimp",
+            "entity" : "connection",
+            "entityId" : "@C3",
+            "op" : "create",
+            "seq" : 44
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@crafted",
+              "parentId" : "bbdest2222",
+              "permission" : "confirm",
+              "title" : "Raíz - importada",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W5",
+            "boardId" : "@crafted",
+            "entity" : "board",
+            "entityId" : "@crafted",
+            "op" : "create",
+            "seq" : 45
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@B2",
+              "parentId" : "@crafted",
+              "permission" : "free",
+              "title" : "Hija con salto",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W5",
+            "boardId" : "@B2",
+            "entity" : "board",
+            "entityId" : "@B2",
+            "op" : "create",
+            "seq" : 46
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@B3",
+              "parentId" : "@crafted",
+              "permission" : "free",
+              "title" : "Huérfana",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W5",
+            "boardId" : "@B3",
+            "entity" : "board",
+            "entityId" : "@B3",
+            "op" : "create",
+            "seq" : 47
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@B4",
+              "parentId" : "@crafted",
+              "permission" : "free",
+              "title" : "Ciclo A",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W5",
+            "boardId" : "@B4",
+            "entity" : "board",
+            "entityId" : "@B4",
+            "op" : "create",
+            "seq" : 48
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@B5",
+              "parentId" : "@crafted",
+              "permission" : "free",
+              "title" : "Ciclo B",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W5",
+            "boardId" : "@B5",
+            "entity" : "board",
+            "entityId" : "@B5",
+            "op" : "create",
+            "seq" : 49
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@crafted",
+              "content" : {
+                "title" : "Columna"
+              },
+              "deleted" : false,
+              "id" : "@I22",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 9
+            },
+            "batchId" : "@W5",
+            "boardId" : "@crafted",
+            "entity" : "item",
+            "entityId" : "@I22",
+            "op" : "create",
+            "seq" : 50
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@crafted",
+              "color" : "yellow",
+              "content" : {
+                "text" : "Ver lienzo://b/xxchild222#xxdeep2222 y lienzo://b/zzzzzzzzzz y [[Hija con salto]]"
+              },
+              "deleted" : false,
+              "id" : "@I23",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W5",
+            "boardId" : "@crafted",
+            "entity" : "item",
+            "entityId" : "@I23",
+            "op" : "create",
+            "seq" : 51
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B2",
+              "content" : {
+                "text" : "profunda"
+              },
+              "deleted" : false,
+              "id" : "@I24",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 10,
+              "y" : 20,
+              "z" : 1
+            },
+            "batchId" : "@W5",
+            "boardId" : "@B2",
+            "entity" : "item",
+            "entityId" : "@I24",
+            "op" : "create",
+            "seq" : 52
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@crafted",
+              "content" : {
+                "linkedBoardId" : "@B2"
+              },
+              "deleted" : false,
+              "id" : "@I25",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 400,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W5",
+            "boardId" : "@crafted",
+            "entity" : "item",
+            "entityId" : "@I25",
+            "op" : "create",
+            "seq" : 53
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@crafted",
+              "content" : {
+                "text" : "↗ Ref perdida"
+              },
+              "deleted" : false,
+              "id" : "@I26",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1000,
+              "y" : 0,
+              "z" : 4
+            },
+            "batchId" : "@W5",
+            "boardId" : "@crafted",
+            "entity" : "item",
+            "entityId" : "@I26",
+            "op" : "create",
+            "seq" : 54
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@crafted",
+              "content" : {
+                "linkedBoardId" : "@B2",
+                "linkedItemId" : "@I24"
+              },
+              "deleted" : false,
+              "id" : "@I27",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1300,
+              "y" : 0,
+              "z" : 5
+            },
+            "batchId" : "@W5",
+            "boardId" : "@crafted",
+            "entity" : "item",
+            "entityId" : "@I27",
+            "op" : "create",
+            "seq" : 55
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@crafted",
+              "content" : {
+                "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08",
+                "title" : "píxel"
+              },
+              "deleted" : false,
+              "h" : 180,
+              "id" : "@I28",
+              "kind" : "image",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 240,
+              "x" : 0,
+              "y" : 300,
+              "z" : 6
+            },
+            "batchId" : "@W5",
+            "boardId" : "@crafted",
+            "entity" : "item",
+            "entityId" : "@I28",
+            "op" : "create",
+            "seq" : 56
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@crafted",
+              "content" : {
+                "text" : "🖼 imagen no disponible (ffffffff)"
+              },
+              "deleted" : false,
+              "id" : "@I29",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 240,
+              "x" : 300,
+              "y" : 300,
+              "z" : 7
+            },
+            "batchId" : "@W5",
+            "boardId" : "@crafted",
+            "entity" : "item",
+            "entityId" : "@I29",
+            "op" : "create",
+            "seq" : 57
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@crafted",
+              "content" : {
+                "text" : "🖼 foto"
+              },
+              "deleted" : false,
+              "id" : "@I30",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 600,
+              "y" : 300,
+              "z" : 8
+            },
+            "batchId" : "@W5",
+            "boardId" : "@crafted",
+            "entity" : "item",
+            "entityId" : "@I30",
+            "op" : "create",
+            "seq" : 58
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@crafted",
+              "content" : {
+                "text" : "en columna"
+              },
+              "deleted" : false,
+              "id" : "@I31",
+              "kind" : "note",
+              "parentItemId" : "@I22",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 12,
+              "y" : 644,
+              "z" : 10
+            },
+            "batchId" : "@W5",
+            "boardId" : "@crafted",
+            "entity" : "item",
+            "entityId" : "@I31",
+            "op" : "create",
+            "seq" : 59
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@crafted",
+              "content" : {
+                "text" : "coordenadas locas"
+              },
+              "deleted" : false,
+              "id" : "@I32",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 10000000,
+              "y" : -10000000,
+              "z" : 11
+            },
+            "batchId" : "@W5",
+            "boardId" : "@crafted",
+            "entity" : "item",
+            "entityId" : "@I32",
+            "op" : "create",
+            "seq" : 60
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@crafted",
+              "content" : {
+                "text" : "enorme"
+              },
+              "deleted" : false,
+              "h" : 1000000,
+              "id" : "@I33",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 1000000,
+              "x" : 5,
+              "y" : 5,
+              "z" : 12
+            },
+            "batchId" : "@W5",
+            "boardId" : "@crafted",
+            "entity" : "item",
+            "entityId" : "@I33",
+            "op" : "create",
+            "seq" : 61
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@crafted",
+              "content" : {
+                "text" : "was deleted"
+              },
+              "deleted" : false,
+              "id" : "@I34",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 2000,
+              "y" : 2000,
+              "z" : 13
+            },
+            "batchId" : "@W5",
+            "boardId" : "@crafted",
+            "entity" : "item",
+            "entityId" : "@I34",
+            "op" : "create",
+            "seq" : 62
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B4",
+              "content" : {
+                "text" : "en ciclo"
+              },
+              "deleted" : false,
+              "id" : "@I35",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W5",
+            "boardId" : "@B4",
+            "entity" : "item",
+            "entityId" : "@I35",
+            "op" : "create",
+            "seq" : 63
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@crafted",
+              "deleted" : false,
+              "fromId" : "@I23",
+              "id" : "@C4",
+              "label" : "baja",
+              "toId" : "@I25",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W5",
+            "boardId" : "@crafted",
+            "entity" : "connection",
+            "entityId" : "@C4",
+            "op" : "create",
+            "seq" : 64
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbdest2222",
+              "content" : {
+                "linkedBoardId" : "@crafted"
+              },
+              "deleted" : false,
+              "id" : "@I36",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 780,
+              "y" : 0,
+              "z" : 4
+            },
+            "batchId" : "@W5",
+            "boardId" : "bbdest2222",
+            "entity" : "item",
+            "entityId" : "@I36",
+            "op" : "create",
+            "seq" : 65
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@fromswift",
+              "permission" : "free",
+              "title" : "Exportado desde Swift",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W6",
+            "boardId" : "@fromswift",
+            "entity" : "board",
+            "entityId" : "@fromswift",
+            "op" : "create",
+            "seq" : 66
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@B6",
+              "parentId" : "@fromswift",
+              "permission" : "free",
+              "title" : "Hija Swift",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W6",
+            "boardId" : "@B6",
+            "entity" : "board",
+            "entityId" : "@B6",
+            "op" : "create",
+            "seq" : 67
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@fromswift",
+              "content" : {
+                "title" : "Columna"
+              },
+              "deleted" : false,
+              "id" : "@I37",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W6",
+            "boardId" : "@fromswift",
+            "entity" : "item",
+            "entityId" : "@I37",
+            "op" : "create",
+            "seq" : 68
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@fromswift",
+              "content" : {
+                "linkedBoardId" : "@B6"
+              },
+              "deleted" : false,
+              "id" : "@I38",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W6",
+            "boardId" : "@fromswift",
+            "entity" : "item",
+            "entityId" : "@I38",
+            "op" : "create",
+            "seq" : 69
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@fromswift",
+              "content" : {
+                "text" : "En columna"
+              },
+              "deleted" : false,
+              "id" : "@I39",
+              "kind" : "note",
+              "parentItemId" : "@I37",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 12,
+              "y" : 44,
+              "z" : 3
+            },
+            "batchId" : "@W6",
+            "boardId" : "@fromswift",
+            "entity" : "item",
+            "entityId" : "@I39",
+            "op" : "create",
+            "seq" : 70
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@fromswift",
+              "color" : "yellow",
+              "content" : {
+                "text" : "Nota **principal**\nsegunda línea con [[Hija Swift]]"
+              },
+              "deleted" : false,
+              "id" : "@I40",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 400,
+              "y" : 0,
+              "z" : 4
+            },
+            "batchId" : "@W6",
+            "boardId" : "@fromswift",
+            "entity" : "item",
+            "entityId" : "@I40",
+            "op" : "create",
+            "seq" : 71
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@fromswift",
+              "content" : {
+                "assetId" : "7b7bbd9d83004c575bce058a736e013d428c34aa938f88afc8d0c786ae4e233b"
+              },
+              "deleted" : false,
+              "h" : 320,
+              "id" : "@I41",
+              "kind" : "image",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 240,
+              "x" : 840,
+              "y" : 0,
+              "z" : 5
+            },
+            "batchId" : "@W6",
+            "boardId" : "@fromswift",
+            "entity" : "item",
+            "entityId" : "@I41",
+            "op" : "create",
+            "seq" : 72
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@fromswift",
+              "content" : {
+                "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+                "title" : "Vídeo",
+                "url" : "https://youtu.be/dQw4w9WgXcQ",
+                "videoId" : "dQw4w9WgXcQ"
+              },
+              "deleted" : false,
+              "id" : "@I42",
+              "kind" : "video",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 320,
+              "x" : 0,
+              "y" : 276,
+              "z" : 6
+            },
+            "batchId" : "@W6",
+            "boardId" : "@fromswift",
+            "entity" : "item",
+            "entityId" : "@I42",
+            "op" : "create",
+            "seq" : 73
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@fromswift",
+              "content" : {
+                "linkedBoardId" : "@B6",
+                "linkedItemId" : "@I44"
+              },
+              "deleted" : false,
+              "id" : "@I43",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 520,
+              "y" : 130,
+              "z" : 7
+            },
+            "batchId" : "@W6",
+            "boardId" : "@fromswift",
+            "entity" : "item",
+            "entityId" : "@I43",
+            "op" : "create",
+            "seq" : 74
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B6",
+              "content" : {
+                "text" : "Dentro de la hija"
+              },
+              "deleted" : false,
+              "id" : "@I44",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W6",
+            "boardId" : "@B6",
+            "entity" : "item",
+            "entityId" : "@I44",
+            "op" : "create",
+            "seq" : 75
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@fromswift",
+              "deleted" : false,
+              "fromId" : "@I40",
+              "id" : "@C5",
+              "label" : "enlaza",
+              "toId" : "@I39",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W6",
+            "boardId" : "@fromswift",
+            "entity" : "connection",
+            "entityId" : "@C5",
+            "op" : "create",
+            "seq" : 76
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@fromkotlin",
+              "permission" : "free",
+              "title" : "Exportado desde Kotlin",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W7",
+            "boardId" : "@fromkotlin",
+            "entity" : "board",
+            "entityId" : "@fromkotlin",
+            "op" : "create",
+            "seq" : 77
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@B7",
+              "parentId" : "@fromkotlin",
+              "permission" : "free",
+              "title" : "Hija Kotlin",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W7",
+            "boardId" : "@B7",
+            "entity" : "board",
+            "entityId" : "@B7",
+            "op" : "create",
+            "seq" : 78
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@fromkotlin",
+              "color" : "purple",
+              "content" : {
+                "title" : "Columna"
+              },
+              "deleted" : false,
+              "id" : "@I45",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W7",
+            "boardId" : "@fromkotlin",
+            "entity" : "item",
+            "entityId" : "@I45",
+            "op" : "create",
+            "seq" : 79
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@fromkotlin",
+              "content" : {
+                "linkedBoardId" : "@B7"
+              },
+              "deleted" : false,
+              "id" : "@I46",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 700,
+              "z" : 1
+            },
+            "batchId" : "@W7",
+            "boardId" : "@fromkotlin",
+            "entity" : "item",
+            "entityId" : "@I46",
+            "op" : "create",
+            "seq" : 80
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@fromkotlin",
+              "content" : {
+                "text" : "En columna"
+              },
+              "deleted" : false,
+              "id" : "@I47",
+              "kind" : "note",
+              "parentItemId" : "@I45",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 12,
+              "y" : 44,
+              "z" : 3
+            },
+            "batchId" : "@W7",
+            "boardId" : "@fromkotlin",
+            "entity" : "item",
+            "entityId" : "@I47",
+            "op" : "create",
+            "seq" : 81
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@fromkotlin",
+              "content" : {
+                "text" : "Segunda en columna"
+              },
+              "deleted" : false,
+              "id" : "@I48",
+              "kind" : "note",
+              "parentItemId" : "@I45",
+              "sortIndex" : 1,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 12,
+              "y" : 95,
+              "z" : 4
+            },
+            "batchId" : "@W7",
+            "boardId" : "@fromkotlin",
+            "entity" : "item",
+            "entityId" : "@I48",
+            "op" : "create",
+            "seq" : 82
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@fromkotlin",
+              "color" : "yellow",
+              "content" : {
+                "text" : "Nota **principal**\nsegunda línea con [[Hija Kotlin]] ñandú 🇪🇸\nver lienzo://b/@B7#@I54"
+              },
+              "deleted" : false,
+              "id" : "@I49",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 400,
+              "y" : 0,
+              "z" : 5
+            },
+            "batchId" : "@W7",
+            "boardId" : "@fromkotlin",
+            "entity" : "item",
+            "entityId" : "@I49",
+            "op" : "create",
+            "seq" : 83
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@fromkotlin",
+              "content" : {
+                "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+              },
+              "deleted" : false,
+              "h" : 180,
+              "id" : "@I50",
+              "kind" : "image",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 240,
+              "x" : 800,
+              "y" : 0,
+              "z" : 6
+            },
+            "batchId" : "@W7",
+            "boardId" : "@fromkotlin",
+            "entity" : "item",
+            "entityId" : "@I50",
+            "op" : "create",
+            "seq" : 84
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@fromkotlin",
+              "content" : {
+                "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+                "title" : "Vídeo",
+                "url" : "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                "videoId" : "dQw4w9WgXcQ"
+              },
+              "deleted" : false,
+              "id" : "@I51",
+              "kind" : "video",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 320,
+              "x" : 1200,
+              "y" : 0,
+              "z" : 7
+            },
+            "batchId" : "@W7",
+            "boardId" : "@fromkotlin",
+            "entity" : "item",
+            "entityId" : "@I51",
+            "op" : "create",
+            "seq" : 85
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@fromkotlin",
+              "content" : {
+                "siteName" : "Example",
+                "summary" : "Resumen",
+                "title" : "Web",
+                "url" : "https://example.org/a?b=1"
+              },
+              "deleted" : false,
+              "id" : "@I52",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 1600,
+              "y" : 0,
+              "z" : 8
+            },
+            "batchId" : "@W7",
+            "boardId" : "@fromkotlin",
+            "entity" : "item",
+            "entityId" : "@I52",
+            "op" : "create",
+            "seq" : 86
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@fromkotlin",
+              "content" : {
+                "linkedBoardId" : "@B7",
+                "linkedItemId" : "@I54"
+              },
+              "deleted" : false,
+              "id" : "@I53",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 2000,
+              "y" : 0,
+              "z" : 9
+            },
+            "batchId" : "@W7",
+            "boardId" : "@fromkotlin",
+            "entity" : "item",
+            "entityId" : "@I53",
+            "op" : "create",
+            "seq" : 87
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B7",
+              "content" : {
+                "text" : "Dentro de la hija"
+              },
+              "deleted" : false,
+              "id" : "@I54",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W7",
+            "boardId" : "@B7",
+            "entity" : "item",
+            "entityId" : "@I54",
+            "op" : "create",
+            "seq" : 88
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@fromkotlin",
+              "color" : "blue",
+              "deleted" : false,
+              "fromId" : "@I49",
+              "id" : "@C6",
+              "label" : "enlaza",
+              "style" : "dashed",
+              "toId" : "@I50",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W7",
+            "boardId" : "@fromkotlin",
+            "entity" : "connection",
+            "entityId" : "@C6",
+            "op" : "create",
+            "seq" : 89
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "deleted" : false,
+              "id" : "@B8",
+              "parentId" : "bbwut22222",
+              "permission" : "free",
+              "title" : "Fuente",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@W8",
+            "boardId" : "@B8",
+            "entity" : "board",
+            "entityId" : "@B8",
+            "op" : "create",
+            "seq" : 90
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "deleted" : false,
+              "id" : "@B9",
+              "parentId" : "@B8",
+              "permission" : "free",
+              "title" : "Sub fuente",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@W8",
+            "boardId" : "@B9",
+            "entity" : "board",
+            "entityId" : "@B9",
+            "op" : "create",
+            "seq" : 91
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@B8",
+              "content" : {
+                "title" : "Col"
+              },
+              "deleted" : false,
+              "id" : "@I55",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W8",
+            "boardId" : "@B8",
+            "entity" : "item",
+            "entityId" : "@I55",
+            "op" : "create",
+            "seq" : 92
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@B8",
+              "content" : {
+                "linkedBoardId" : "@B9"
+              },
+              "deleted" : false,
+              "id" : "@I56",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 400,
+              "z" : 1
+            },
+            "batchId" : "@W8",
+            "boardId" : "@B8",
+            "entity" : "item",
+            "entityId" : "@I56",
+            "op" : "create",
+            "seq" : 93
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@B8",
+              "content" : {
+                "text" : "en col"
+              },
+              "deleted" : false,
+              "id" : "@I57",
+              "kind" : "note",
+              "parentItemId" : "@I55",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 12,
+              "y" : 44,
+              "z" : 3
+            },
+            "batchId" : "@W8",
+            "boardId" : "@B8",
+            "entity" : "item",
+            "entityId" : "@I57",
+            "op" : "create",
+            "seq" : 94
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@B8",
+              "content" : {
+                "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+              },
+              "deleted" : false,
+              "h" : 180,
+              "id" : "@I58",
+              "kind" : "image",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 240,
+              "x" : 400,
+              "y" : 0,
+              "z" : 4
+            },
+            "batchId" : "@W8",
+            "boardId" : "@B8",
+            "entity" : "item",
+            "entityId" : "@I58",
+            "op" : "create",
+            "seq" : 95
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@B8",
+              "color" : "green",
+              "content" : {
+                "text" : "A [[Sub fuente]] lienzo://b/@B9#@I64 y lienzo://b/bbwut22222"
+              },
+              "deleted" : false,
+              "id" : "@I59",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 800,
+              "y" : 0,
+              "z" : 5
+            },
+            "batchId" : "@W8",
+            "boardId" : "@B8",
+            "entity" : "item",
+            "entityId" : "@I59",
+            "op" : "create",
+            "seq" : 96
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@B8",
+              "content" : {
+                "linkedBoardId" : "@B9",
+                "linkedItemId" : "@I64"
+              },
+              "deleted" : false,
+              "id" : "@I60",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1200,
+              "y" : 0,
+              "z" : 6
+            },
+            "batchId" : "@W8",
+            "boardId" : "@B8",
+            "entity" : "item",
+            "entityId" : "@I60",
+            "op" : "create",
+            "seq" : 97
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@B8",
+              "content" : {
+                "linkedBoardId" : "bbwut22222"
+              },
+              "deleted" : false,
+              "id" : "@I61",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1500,
+              "y" : 0,
+              "z" : 7
+            },
+            "batchId" : "@W8",
+            "boardId" : "@B8",
+            "entity" : "item",
+            "entityId" : "@I61",
+            "op" : "create",
+            "seq" : 98
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@B8",
+              "content" : {
+                "linkedBoardId" : "bbwut22222",
+                "linkedItemId" : "iiwutn2222"
+              },
+              "deleted" : false,
+              "id" : "@I62",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1800,
+              "y" : 0,
+              "z" : 8
+            },
+            "batchId" : "@W8",
+            "boardId" : "@B8",
+            "entity" : "item",
+            "entityId" : "@I62",
+            "op" : "create",
+            "seq" : 99
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@B8",
+              "content" : {
+                "siteName" : "example.com",
+                "title" : "Web",
+                "url" : "https://example.com"
+              },
+              "deleted" : false,
+              "id" : "@I63",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 260,
+              "x" : 2100,
+              "y" : 0,
+              "z" : 9
+            },
+            "batchId" : "@W8",
+            "boardId" : "@B8",
+            "entity" : "item",
+            "entityId" : "@I63",
+            "op" : "create",
+            "seq" : 100
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@B9",
+              "content" : {
+                "text" : "profunda"
+              },
+              "deleted" : false,
+              "id" : "@I64",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W8",
+            "boardId" : "@B9",
+            "entity" : "item",
+            "entityId" : "@I64",
+            "op" : "create",
+            "seq" : 101
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@B8",
+              "deleted" : false,
+              "fromId" : "@I59",
+              "id" : "@C7",
+              "label" : "ver",
+              "toId" : "@I58",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@W8",
+            "boardId" : "@B8",
+            "entity" : "connection",
+            "entityId" : "@C7",
+            "op" : "create",
+            "seq" : 102
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbwut22222",
+              "content" : {
+                "linkedBoardId" : "@B8"
+              },
+              "deleted" : false,
+              "id" : "@I65",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 260,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W8",
+            "boardId" : "bbwut22222",
+            "entity" : "item",
+            "entityId" : "@I65",
+            "op" : "create",
+            "seq" : 103
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbwut22222",
+              "permission" : "readonly",
+              "title" : "Fuera",
+              "updatedBy" : "user",
+              "version" : 2
+            },
+            "batchId" : "@W9",
+            "before" : {
+              "deleted" : false,
+              "id" : "bbwut22222",
+              "permission" : "free",
+              "title" : "Fuera",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "boardId" : "bbwut22222",
+            "entity" : "board",
+            "entityId" : "bbwut22222",
+            "op" : "update",
+            "seq" : 104
+          }
+        ],
+        "connections" : [
+          {
+            "boardId" : "bbsrc22222",
+            "deleted" : false,
+            "fromId" : "@a",
+            "id" : "@C1",
+            "label" : "ver",
+            "toId" : "@img",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "@imp",
+            "deleted" : false,
+            "fromId" : "@I5",
+            "id" : "@C2",
+            "label" : "ver",
+            "toId" : "@I4",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          },
+          {
+            "boardId" : "@flatimp",
+            "deleted" : false,
+            "fromId" : "@I17",
+            "id" : "@C3",
+            "label" : "ver",
+            "toId" : "@I16",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "@crafted",
+            "deleted" : false,
+            "fromId" : "@I23",
+            "id" : "@C4",
+            "label" : "baja",
+            "toId" : "@I25",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "@fromswift",
+            "deleted" : false,
+            "fromId" : "@I40",
+            "id" : "@C5",
+            "label" : "enlaza",
+            "toId" : "@I39",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "@fromkotlin",
+            "color" : "blue",
+            "deleted" : false,
+            "fromId" : "@I49",
+            "id" : "@C6",
+            "label" : "enlaza",
+            "style" : "dashed",
+            "toId" : "@I50",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "@B8",
+            "deleted" : false,
+            "fromId" : "@I59",
+            "id" : "@C7",
+            "label" : "ver",
+            "toId" : "@I58",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          }
+        ],
+        "items" : [
+          {
+            "boardId" : "bbsrc22222",
+            "content" : {
+              "linkedBoardId" : "bbsrcch222"
+            },
+            "deleted" : false,
+            "id" : "iisrccard2",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 400,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbwut22222",
+            "content" : {
+              "text" : "Fuera nota"
+            },
+            "deleted" : false,
+            "id" : "iiwutn2222",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbdest2222",
+            "content" : {
+              "text" : "Ya en destino"
+            },
+            "deleted" : false,
+            "id" : "iidestn222",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "content" : {
+              "title" : "Col"
+            },
+            "deleted" : false,
+            "id" : "@col",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "content" : {
+              "text" : "en col"
+            },
+            "deleted" : false,
+            "id" : "@incol",
+            "kind" : "note",
+            "parentItemId" : "@col",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 12,
+            "y" : 44,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "content" : {
+              "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+            },
+            "deleted" : false,
+            "h" : 180,
+            "id" : "@img",
+            "kind" : "image",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 240,
+            "x" : 400,
+            "y" : 0,
+            "z" : 4
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "color" : "green",
+            "content" : {
+              "text" : "A [[Sub fuente]] lienzo://b/bbsrcch222#@deep y lienzo://b/bbwut22222"
+            },
+            "deleted" : false,
+            "id" : "@a",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : 800,
+            "y" : 0,
+            "z" : 5
+          },
+          {
+            "boardId" : "bbsrcch222",
+            "content" : {
+              "text" : "profunda"
+            },
+            "deleted" : false,
+            "id" : "@deep",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "content" : {
+              "linkedBoardId" : "bbsrcch222",
+              "linkedItemId" : "@deep"
+            },
+            "deleted" : false,
+            "id" : "@intref",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1200,
+            "y" : 0,
+            "z" : 6
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "content" : {
+              "linkedBoardId" : "bbwut22222"
+            },
+            "deleted" : false,
+            "id" : "@extref",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1500,
+            "y" : 0,
+            "z" : 7
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "content" : {
+              "linkedBoardId" : "bbwut22222",
+              "linkedItemId" : "iiwutn2222"
+            },
+            "deleted" : false,
+            "id" : "@extitem",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1800,
+            "y" : 0,
+            "z" : 8
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "content" : {
+              "siteName" : "example.com",
+              "title" : "Web",
+              "url" : "https://example.com"
+            },
+            "deleted" : false,
+            "id" : "@web",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 2100,
+            "y" : 0,
+            "z" : 9
+          },
+          {
+            "boardId" : "@imp",
+            "content" : {
+              "title" : "Col"
+            },
+            "deleted" : false,
+            "id" : "@I1",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "@imp",
+            "content" : {
+              "linkedBoardId" : "@B1"
+            },
+            "deleted" : false,
+            "id" : "@I2",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 400,
+            "z" : 1
+          },
+          {
+            "boardId" : "@imp",
+            "content" : {
+              "text" : "en col"
+            },
+            "deleted" : false,
+            "id" : "@I3",
+            "kind" : "note",
+            "parentItemId" : "@I1",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 12,
+            "y" : 44,
+            "z" : 3
+          },
+          {
+            "boardId" : "@imp",
+            "content" : {
+              "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+            },
+            "deleted" : false,
+            "h" : 180,
+            "id" : "@I4",
+            "kind" : "image",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 240,
+            "x" : 400,
+            "y" : 0,
+            "z" : 4
+          },
+          {
+            "boardId" : "@imp",
+            "color" : "green",
+            "content" : {
+              "text" : "A [[Sub fuente]] lienzo://b/@B1#@I10 y lienzo://b/bbwut22222"
+            },
+            "deleted" : false,
+            "id" : "@I5",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 800,
+            "y" : 0,
+            "z" : 5
+          },
+          {
+            "boardId" : "@imp",
+            "content" : {
+              "linkedBoardId" : "@B1",
+              "linkedItemId" : "@I10"
+            },
+            "deleted" : false,
+            "id" : "@I6",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1200,
+            "y" : 0,
+            "z" : 6
+          },
+          {
+            "boardId" : "@imp",
+            "content" : {
+              "linkedBoardId" : "bbwut22222"
+            },
+            "deleted" : false,
+            "id" : "@I7",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1500,
+            "y" : 0,
+            "z" : 7
+          },
+          {
+            "boardId" : "@imp",
+            "content" : {
+              "linkedBoardId" : "bbwut22222",
+              "linkedItemId" : "iiwutn2222"
+            },
+            "deleted" : false,
+            "id" : "@I8",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1800,
+            "y" : 0,
+            "z" : 8
+          },
+          {
+            "boardId" : "@imp",
+            "content" : {
+              "siteName" : "example.com",
+              "title" : "Web",
+              "url" : "https://example.com"
+            },
+            "deleted" : false,
+            "id" : "@I9",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 260,
+            "x" : 2100,
+            "y" : 0,
+            "z" : 9
+          },
+          {
+            "boardId" : "@B1",
+            "content" : {
+              "text" : "profunda"
+            },
+            "deleted" : false,
+            "id" : "@I10",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbdest2222",
+            "content" : {
+              "linkedBoardId" : "@imp"
+            },
+            "deleted" : false,
+            "id" : "@I11",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 260,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbdest2222",
+            "content" : {
+              "linkedBoardId" : "@imp"
+            },
+            "deleted" : false,
+            "id" : "@I12",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 520,
+            "y" : 0,
+            "z" : 3
+          },
+          {
+            "boardId" : "@flatimp",
+            "content" : {
+              "title" : "Col"
+            },
+            "deleted" : false,
+            "id" : "@I13",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "@flatimp",
+            "content" : {
+              "linkedBoardId" : "bbsrcch222"
+            },
+            "deleted" : false,
+            "id" : "@I14",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 400,
+            "z" : 1
+          },
+          {
+            "boardId" : "@flatimp",
+            "content" : {
+              "text" : "en col"
+            },
+            "deleted" : false,
+            "id" : "@I15",
+            "kind" : "note",
+            "parentItemId" : "@I13",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 12,
+            "y" : 44,
+            "z" : 3
+          },
+          {
+            "boardId" : "@flatimp",
+            "content" : {
+              "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+            },
+            "deleted" : false,
+            "h" : 180,
+            "id" : "@I16",
+            "kind" : "image",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 240,
+            "x" : 400,
+            "y" : 0,
+            "z" : 4
+          },
+          {
+            "boardId" : "@flatimp",
+            "color" : "green",
+            "content" : {
+              "text" : "A [[Sub fuente]] lienzo://b/bbsrcch222#@deep y lienzo://b/bbwut22222"
+            },
+            "deleted" : false,
+            "id" : "@I17",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 800,
+            "y" : 0,
+            "z" : 5
+          },
+          {
+            "boardId" : "@flatimp",
+            "content" : {
+              "linkedBoardId" : "bbsrcch222",
+              "linkedItemId" : "@deep"
+            },
+            "deleted" : false,
+            "id" : "@I18",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1200,
+            "y" : 0,
+            "z" : 6
+          },
+          {
+            "boardId" : "@flatimp",
+            "content" : {
+              "linkedBoardId" : "bbwut22222"
+            },
+            "deleted" : false,
+            "id" : "@I19",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1500,
+            "y" : 0,
+            "z" : 7
+          },
+          {
+            "boardId" : "@flatimp",
+            "content" : {
+              "linkedBoardId" : "bbwut22222",
+              "linkedItemId" : "iiwutn2222"
+            },
+            "deleted" : false,
+            "id" : "@I20",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1800,
+            "y" : 0,
+            "z" : 8
+          },
+          {
+            "boardId" : "@flatimp",
+            "content" : {
+              "siteName" : "example.com",
+              "title" : "Web",
+              "url" : "https://example.com"
+            },
+            "deleted" : false,
+            "id" : "@I21",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 2100,
+            "y" : 0,
+            "z" : 9
+          },
+          {
+            "boardId" : "@crafted",
+            "content" : {
+              "title" : "Columna"
+            },
+            "deleted" : false,
+            "id" : "@I22",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 600,
+            "z" : 9
+          },
+          {
+            "boardId" : "@crafted",
+            "color" : "yellow",
+            "content" : {
+              "text" : "Ver lienzo://b/xxchild222#xxdeep2222 y lienzo://b/zzzzzzzzzz y [[Hija con salto]]"
+            },
+            "deleted" : false,
+            "id" : "@I23",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@B2",
+            "content" : {
+              "text" : "profunda"
+            },
+            "deleted" : false,
+            "id" : "@I24",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 10,
+            "y" : 20,
+            "z" : 1
+          },
+          {
+            "boardId" : "@crafted",
+            "content" : {
+              "linkedBoardId" : "@B2"
+            },
+            "deleted" : false,
+            "id" : "@I25",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 400,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "@crafted",
+            "content" : {
+              "text" : "↗ Ref perdida"
+            },
+            "deleted" : false,
+            "id" : "@I26",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1000,
+            "y" : 0,
+            "z" : 4
+          },
+          {
+            "boardId" : "@crafted",
+            "content" : {
+              "linkedBoardId" : "@B2",
+              "linkedItemId" : "@I24"
+            },
+            "deleted" : false,
+            "id" : "@I27",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1300,
+            "y" : 0,
+            "z" : 5
+          },
+          {
+            "boardId" : "@crafted",
+            "content" : {
+              "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08",
+              "title" : "píxel"
+            },
+            "deleted" : false,
+            "h" : 180,
+            "id" : "@I28",
+            "kind" : "image",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 240,
+            "x" : 0,
+            "y" : 300,
+            "z" : 6
+          },
+          {
+            "boardId" : "@crafted",
+            "content" : {
+              "text" : "🖼 imagen no disponible (ffffffff)"
+            },
+            "deleted" : false,
+            "id" : "@I29",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 240,
+            "x" : 300,
+            "y" : 300,
+            "z" : 7
+          },
+          {
+            "boardId" : "@crafted",
+            "content" : {
+              "text" : "🖼 foto"
+            },
+            "deleted" : false,
+            "id" : "@I30",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 600,
+            "y" : 300,
+            "z" : 8
+          },
+          {
+            "boardId" : "@crafted",
+            "content" : {
+              "text" : "en columna"
+            },
+            "deleted" : false,
+            "id" : "@I31",
+            "kind" : "note",
+            "parentItemId" : "@I22",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 12,
+            "y" : 644,
+            "z" : 10
+          },
+          {
+            "boardId" : "@crafted",
+            "content" : {
+              "text" : "coordenadas locas"
+            },
+            "deleted" : false,
+            "id" : "@I32",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 10000000,
+            "y" : -10000000,
+            "z" : 11
+          },
+          {
+            "boardId" : "@crafted",
+            "content" : {
+              "text" : "enorme"
+            },
+            "deleted" : false,
+            "h" : 1000000,
+            "id" : "@I33",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 1000000,
+            "x" : 5,
+            "y" : 5,
+            "z" : 12
+          },
+          {
+            "boardId" : "@crafted",
+            "content" : {
+              "text" : "was deleted"
+            },
+            "deleted" : false,
+            "id" : "@I34",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 2000,
+            "y" : 2000,
+            "z" : 13
+          },
+          {
+            "boardId" : "@B4",
+            "content" : {
+              "text" : "en ciclo"
+            },
+            "deleted" : false,
+            "id" : "@I35",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbdest2222",
+            "content" : {
+              "linkedBoardId" : "@crafted"
+            },
+            "deleted" : false,
+            "id" : "@I36",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 780,
+            "y" : 0,
+            "z" : 4
+          },
+          {
+            "boardId" : "@fromswift",
+            "content" : {
+              "title" : "Columna"
+            },
+            "deleted" : false,
+            "id" : "@I37",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "@fromswift",
+            "content" : {
+              "linkedBoardId" : "@B6"
+            },
+            "deleted" : false,
+            "id" : "@I38",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@fromswift",
+            "content" : {
+              "text" : "En columna"
+            },
+            "deleted" : false,
+            "id" : "@I39",
+            "kind" : "note",
+            "parentItemId" : "@I37",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 12,
+            "y" : 44,
+            "z" : 3
+          },
+          {
+            "boardId" : "@fromswift",
+            "color" : "yellow",
+            "content" : {
+              "text" : "Nota **principal**\nsegunda línea con [[Hija Swift]]"
+            },
+            "deleted" : false,
+            "id" : "@I40",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 400,
+            "y" : 0,
+            "z" : 4
+          },
+          {
+            "boardId" : "@fromswift",
+            "content" : {
+              "assetId" : "7b7bbd9d83004c575bce058a736e013d428c34aa938f88afc8d0c786ae4e233b"
+            },
+            "deleted" : false,
+            "h" : 320,
+            "id" : "@I41",
+            "kind" : "image",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 240,
+            "x" : 840,
+            "y" : 0,
+            "z" : 5
+          },
+          {
+            "boardId" : "@fromswift",
+            "content" : {
+              "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+              "title" : "Vídeo",
+              "url" : "https://youtu.be/dQw4w9WgXcQ",
+              "videoId" : "dQw4w9WgXcQ"
+            },
+            "deleted" : false,
+            "id" : "@I42",
+            "kind" : "video",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 320,
+            "x" : 0,
+            "y" : 276,
+            "z" : 6
+          },
+          {
+            "boardId" : "@fromswift",
+            "content" : {
+              "linkedBoardId" : "@B6",
+              "linkedItemId" : "@I44"
+            },
+            "deleted" : false,
+            "id" : "@I43",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 520,
+            "y" : 130,
+            "z" : 7
+          },
+          {
+            "boardId" : "@B6",
+            "content" : {
+              "text" : "Dentro de la hija"
+            },
+            "deleted" : false,
+            "id" : "@I44",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@fromkotlin",
+            "color" : "purple",
+            "content" : {
+              "title" : "Columna"
+            },
+            "deleted" : false,
+            "id" : "@I45",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "@fromkotlin",
+            "content" : {
+              "linkedBoardId" : "@B7"
+            },
+            "deleted" : false,
+            "id" : "@I46",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 700,
+            "z" : 1
+          },
+          {
+            "boardId" : "@fromkotlin",
+            "content" : {
+              "text" : "En columna"
+            },
+            "deleted" : false,
+            "id" : "@I47",
+            "kind" : "note",
+            "parentItemId" : "@I45",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 12,
+            "y" : 44,
+            "z" : 3
+          },
+          {
+            "boardId" : "@fromkotlin",
+            "content" : {
+              "text" : "Segunda en columna"
+            },
+            "deleted" : false,
+            "id" : "@I48",
+            "kind" : "note",
+            "parentItemId" : "@I45",
+            "sortIndex" : 1,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 12,
+            "y" : 95,
+            "z" : 4
+          },
+          {
+            "boardId" : "@fromkotlin",
+            "color" : "yellow",
+            "content" : {
+              "text" : "Nota **principal**\nsegunda línea con [[Hija Kotlin]] ñandú 🇪🇸\nver lienzo://b/@B7#@I54"
+            },
+            "deleted" : false,
+            "id" : "@I49",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 400,
+            "y" : 0,
+            "z" : 5
+          },
+          {
+            "boardId" : "@fromkotlin",
+            "content" : {
+              "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+            },
+            "deleted" : false,
+            "h" : 180,
+            "id" : "@I50",
+            "kind" : "image",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 240,
+            "x" : 800,
+            "y" : 0,
+            "z" : 6
+          },
+          {
+            "boardId" : "@fromkotlin",
+            "content" : {
+              "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+              "title" : "Vídeo",
+              "url" : "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+              "videoId" : "dQw4w9WgXcQ"
+            },
+            "deleted" : false,
+            "id" : "@I51",
+            "kind" : "video",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 320,
+            "x" : 1200,
+            "y" : 0,
+            "z" : 7
+          },
+          {
+            "boardId" : "@fromkotlin",
+            "content" : {
+              "siteName" : "Example",
+              "summary" : "Resumen",
+              "title" : "Web",
+              "url" : "https://example.org/a?b=1"
+            },
+            "deleted" : false,
+            "id" : "@I52",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 1600,
+            "y" : 0,
+            "z" : 8
+          },
+          {
+            "boardId" : "@fromkotlin",
+            "content" : {
+              "linkedBoardId" : "@B7",
+              "linkedItemId" : "@I54"
+            },
+            "deleted" : false,
+            "id" : "@I53",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 2000,
+            "y" : 0,
+            "z" : 9
+          },
+          {
+            "boardId" : "@B7",
+            "content" : {
+              "text" : "Dentro de la hija"
+            },
+            "deleted" : false,
+            "id" : "@I54",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@B8",
+            "content" : {
+              "title" : "Col"
+            },
+            "deleted" : false,
+            "id" : "@I55",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "@B8",
+            "content" : {
+              "linkedBoardId" : "@B9"
+            },
+            "deleted" : false,
+            "id" : "@I56",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 400,
+            "z" : 1
+          },
+          {
+            "boardId" : "@B8",
+            "content" : {
+              "text" : "en col"
+            },
+            "deleted" : false,
+            "id" : "@I57",
+            "kind" : "note",
+            "parentItemId" : "@I55",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 12,
+            "y" : 44,
+            "z" : 3
+          },
+          {
+            "boardId" : "@B8",
+            "content" : {
+              "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+            },
+            "deleted" : false,
+            "h" : 180,
+            "id" : "@I58",
+            "kind" : "image",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 240,
+            "x" : 400,
+            "y" : 0,
+            "z" : 4
+          },
+          {
+            "boardId" : "@B8",
+            "color" : "green",
+            "content" : {
+              "text" : "A [[Sub fuente]] lienzo://b/@B9#@I64 y lienzo://b/bbwut22222"
+            },
+            "deleted" : false,
+            "id" : "@I59",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 800,
+            "y" : 0,
+            "z" : 5
+          },
+          {
+            "boardId" : "@B8",
+            "content" : {
+              "linkedBoardId" : "@B9",
+              "linkedItemId" : "@I64"
+            },
+            "deleted" : false,
+            "id" : "@I60",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1200,
+            "y" : 0,
+            "z" : 6
+          },
+          {
+            "boardId" : "@B8",
+            "content" : {
+              "linkedBoardId" : "bbwut22222"
+            },
+            "deleted" : false,
+            "id" : "@I61",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1500,
+            "y" : 0,
+            "z" : 7
+          },
+          {
+            "boardId" : "@B8",
+            "content" : {
+              "linkedBoardId" : "bbwut22222",
+              "linkedItemId" : "iiwutn2222"
+            },
+            "deleted" : false,
+            "id" : "@I62",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1800,
+            "y" : 0,
+            "z" : 8
+          },
+          {
+            "boardId" : "@B8",
+            "content" : {
+              "siteName" : "example.com",
+              "title" : "Web",
+              "url" : "https://example.com"
+            },
+            "deleted" : false,
+            "id" : "@I63",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 260,
+            "x" : 2100,
+            "y" : 0,
+            "z" : 9
+          },
+          {
+            "boardId" : "@B9",
+            "content" : {
+              "text" : "profunda"
+            },
+            "deleted" : false,
+            "id" : "@I64",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbwut22222",
+            "content" : {
+              "linkedBoardId" : "@B8"
+            },
+            "deleted" : false,
+            "id" : "@I65",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 260,
+            "y" : 0,
+            "z" : 2
+          }
+        ],
+        "itemsFts" : [
+          {
+            "boardId" : "@imp",
+            "body" : "",
+            "itemId" : "@I1",
+            "kind" : "column",
+            "title" : "Col"
+          },
+          {
+            "boardId" : "@B1",
+            "body" : "profunda",
+            "itemId" : "@I10",
+            "kind" : "note",
+            "title" : "profunda"
+          },
+          {
+            "boardId" : "bbdest2222",
+            "body" : "",
+            "itemId" : "@I11",
+            "kind" : "board",
+            "title" : "Fuente"
+          },
+          {
+            "boardId" : "bbdest2222",
+            "body" : "",
+            "itemId" : "@I12",
+            "kind" : "ref",
+            "title" : "Fuente"
+          },
+          {
+            "boardId" : "@flatimp",
+            "body" : "",
+            "itemId" : "@I13",
+            "kind" : "column",
+            "title" : "Col"
+          },
+          {
+            "boardId" : "@flatimp",
+            "body" : "",
+            "itemId" : "@I14",
+            "kind" : "ref",
+            "title" : "Sub fuente"
+          },
+          {
+            "boardId" : "@flatimp",
+            "body" : "en col",
+            "itemId" : "@I15",
+            "kind" : "note",
+            "title" : "en col"
+          },
+          {
+            "boardId" : "@flatimp",
+            "body" : "pixel.png",
+            "itemId" : "@I16",
+            "kind" : "image",
+            "title" : "pixel.png"
+          },
+          {
+            "boardId" : "@flatimp",
+            "body" : "A [[Sub fuente]] lienzo://b/bbsrcch222#@deep y lienzo://b/bbwut22222",
+            "itemId" : "@I17",
+            "kind" : "note",
+            "title" : "A Sub fuente lienzo://b/bbsrcch222#@deep y lienzo://b/bbwut22222"
+          },
+          {
+            "boardId" : "@flatimp",
+            "body" : "",
+            "itemId" : "@I18",
+            "kind" : "ref",
+            "title" : "Sub fuente › profunda"
+          },
+          {
+            "boardId" : "@flatimp",
+            "body" : "",
+            "itemId" : "@I19",
+            "kind" : "ref",
+            "title" : "Fuera"
+          },
+          {
+            "boardId" : "@imp",
+            "body" : "",
+            "itemId" : "@I2",
+            "kind" : "board",
+            "title" : "Sub fuente"
+          },
+          {
+            "boardId" : "@flatimp",
+            "body" : "",
+            "itemId" : "@I20",
+            "kind" : "ref",
+            "title" : "Fuera › Fuera nota"
+          },
+          {
+            "boardId" : "@flatimp",
+            "body" : "https://example.com\nexample.com",
+            "itemId" : "@I21",
+            "kind" : "link",
+            "title" : "Web"
+          },
+          {
+            "boardId" : "@crafted",
+            "body" : "",
+            "itemId" : "@I22",
+            "kind" : "column",
+            "title" : "Columna"
+          },
+          {
+            "boardId" : "@crafted",
+            "body" : "Ver lienzo://b/xxchild222#xxdeep2222 y lienzo://b/zzzzzzzzzz y [[Hija con salto]]",
+            "itemId" : "@I23",
+            "kind" : "note",
+            "title" : "Ver lienzo://b/xxchild222#xxdeep2222 y lienzo://b/zzzzzzzzzz y Hija con salto"
+          },
+          {
+            "boardId" : "@B2",
+            "body" : "profunda",
+            "itemId" : "@I24",
+            "kind" : "note",
+            "title" : "profunda"
+          },
+          {
+            "boardId" : "@crafted",
+            "body" : "",
+            "itemId" : "@I25",
+            "kind" : "board",
+            "title" : "Hija con salto"
+          },
+          {
+            "boardId" : "@crafted",
+            "body" : "↗ Ref perdida",
+            "itemId" : "@I26",
+            "kind" : "note",
+            "title" : "↗ Ref perdida"
+          },
+          {
+            "boardId" : "@crafted",
+            "body" : "",
+            "itemId" : "@I27",
+            "kind" : "ref",
+            "title" : "Hija con salto › profunda"
+          },
+          {
+            "boardId" : "@crafted",
+            "body" : "pixel.png",
+            "itemId" : "@I28",
+            "kind" : "image",
+            "title" : "píxel"
+          },
+          {
+            "boardId" : "@crafted",
+            "body" : "🖼 imagen no disponible (ffffffff)",
+            "itemId" : "@I29",
+            "kind" : "note",
+            "title" : "🖼 imagen no disponible (ffffffff)"
+          },
+          {
+            "boardId" : "@imp",
+            "body" : "en col",
+            "itemId" : "@I3",
+            "kind" : "note",
+            "title" : "en col"
+          },
+          {
+            "boardId" : "@crafted",
+            "body" : "🖼 foto",
+            "itemId" : "@I30",
+            "kind" : "note",
+            "title" : "🖼 foto"
+          },
+          {
+            "boardId" : "@crafted",
+            "body" : "en columna",
+            "itemId" : "@I31",
+            "kind" : "note",
+            "title" : "en columna"
+          },
+          {
+            "boardId" : "@crafted",
+            "body" : "coordenadas locas",
+            "itemId" : "@I32",
+            "kind" : "note",
+            "title" : "coordenadas locas"
+          },
+          {
+            "boardId" : "@crafted",
+            "body" : "enorme",
+            "itemId" : "@I33",
+            "kind" : "note",
+            "title" : "enorme"
+          },
+          {
+            "boardId" : "@crafted",
+            "body" : "was deleted",
+            "itemId" : "@I34",
+            "kind" : "note",
+            "title" : "was deleted"
+          },
+          {
+            "boardId" : "@B4",
+            "body" : "en ciclo",
+            "itemId" : "@I35",
+            "kind" : "note",
+            "title" : "en ciclo"
+          },
+          {
+            "boardId" : "bbdest2222",
+            "body" : "",
+            "itemId" : "@I36",
+            "kind" : "board",
+            "title" : "Raíz - importada"
+          },
+          {
+            "boardId" : "@fromswift",
+            "body" : "",
+            "itemId" : "@I37",
+            "kind" : "column",
+            "title" : "Columna"
+          },
+          {
+            "boardId" : "@fromswift",
+            "body" : "",
+            "itemId" : "@I38",
+            "kind" : "board",
+            "title" : "Hija Swift"
+          },
+          {
+            "boardId" : "@fromswift",
+            "body" : "En columna",
+            "itemId" : "@I39",
+            "kind" : "note",
+            "title" : "En columna"
+          },
+          {
+            "boardId" : "@imp",
+            "body" : "pixel.png",
+            "itemId" : "@I4",
+            "kind" : "image",
+            "title" : "pixel.png"
+          },
+          {
+            "boardId" : "@fromswift",
+            "body" : "Nota **principal**\nsegunda línea con [[Hija Swift]]",
+            "itemId" : "@I40",
+            "kind" : "note",
+            "title" : "Nota principal"
+          },
+          {
+            "boardId" : "@fromswift",
+            "body" : "rotated.jpg",
+            "itemId" : "@I41",
+            "kind" : "image",
+            "title" : "rotated.jpg"
+          },
+          {
+            "boardId" : "@fromswift",
+            "body" : "https://youtu.be/dQw4w9WgXcQ",
+            "itemId" : "@I42",
+            "kind" : "video",
+            "title" : "Vídeo"
+          },
+          {
+            "boardId" : "@fromswift",
+            "body" : "",
+            "itemId" : "@I43",
+            "kind" : "ref",
+            "title" : "Hija Swift"
+          },
+          {
+            "boardId" : "@B6",
+            "body" : "Dentro de la hija",
+            "itemId" : "@I44",
+            "kind" : "note",
+            "title" : "Dentro de la hija"
+          },
+          {
+            "boardId" : "@fromkotlin",
+            "body" : "",
+            "itemId" : "@I45",
+            "kind" : "column",
+            "title" : "Columna"
+          },
+          {
+            "boardId" : "@fromkotlin",
+            "body" : "",
+            "itemId" : "@I46",
+            "kind" : "board",
+            "title" : "Hija Kotlin"
+          },
+          {
+            "boardId" : "@fromkotlin",
+            "body" : "En columna",
+            "itemId" : "@I47",
+            "kind" : "note",
+            "title" : "En columna"
+          },
+          {
+            "boardId" : "@fromkotlin",
+            "body" : "Segunda en columna",
+            "itemId" : "@I48",
+            "kind" : "note",
+            "title" : "Segunda en columna"
+          },
+          {
+            "boardId" : "@fromkotlin",
+            "body" : "Nota **principal**\nsegunda línea con [[Hija Kotlin]] ñandú 🇪🇸\nver lienzo://b/@B7#@I54",
+            "itemId" : "@I49",
+            "kind" : "note",
+            "title" : "Nota principal"
+          },
+          {
+            "boardId" : "@imp",
+            "body" : "A [[Sub fuente]] lienzo://b/@B1#@I10 y lienzo://b/bbwut22222",
+            "itemId" : "@I5",
+            "kind" : "note",
+            "title" : "A Sub fuente lienzo://b/@B1#@I10 y lienzo://b/bbwut22222"
+          },
+          {
+            "boardId" : "@fromkotlin",
+            "body" : "pixel.png",
+            "itemId" : "@I50",
+            "kind" : "image",
+            "title" : "pixel.png"
+          },
+          {
+            "boardId" : "@fromkotlin",
+            "body" : "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "itemId" : "@I51",
+            "kind" : "video",
+            "title" : "Vídeo"
+          },
+          {
+            "boardId" : "@fromkotlin",
+            "body" : "https://example.org/a?b=1\nResumen\nExample",
+            "itemId" : "@I52",
+            "kind" : "link",
+            "title" : "Web"
+          },
+          {
+            "boardId" : "@fromkotlin",
+            "body" : "",
+            "itemId" : "@I53",
+            "kind" : "ref",
+            "title" : "Hija Kotlin"
+          },
+          {
+            "boardId" : "@B7",
+            "body" : "Dentro de la hija",
+            "itemId" : "@I54",
+            "kind" : "note",
+            "title" : "Dentro de la hija"
+          },
+          {
+            "boardId" : "@B8",
+            "body" : "",
+            "itemId" : "@I55",
+            "kind" : "column",
+            "title" : "Col"
+          },
+          {
+            "boardId" : "@B8",
+            "body" : "",
+            "itemId" : "@I56",
+            "kind" : "board",
+            "title" : "Sub fuente"
+          },
+          {
+            "boardId" : "@B8",
+            "body" : "en col",
+            "itemId" : "@I57",
+            "kind" : "note",
+            "title" : "en col"
+          },
+          {
+            "boardId" : "@B8",
+            "body" : "pixel.png",
+            "itemId" : "@I58",
+            "kind" : "image",
+            "title" : "pixel.png"
+          },
+          {
+            "boardId" : "@B8",
+            "body" : "A [[Sub fuente]] lienzo://b/@B9#@I64 y lienzo://b/bbwut22222",
+            "itemId" : "@I59",
+            "kind" : "note",
+            "title" : "A Sub fuente lienzo://b/@B9#@I64 y lienzo://b/bbwut22222"
+          },
+          {
+            "boardId" : "@imp",
+            "body" : "",
+            "itemId" : "@I6",
+            "kind" : "ref",
+            "title" : "Sub fuente"
+          },
+          {
+            "boardId" : "@B8",
+            "body" : "",
+            "itemId" : "@I60",
+            "kind" : "ref",
+            "title" : "Sub fuente"
+          },
+          {
+            "boardId" : "@B8",
+            "body" : "",
+            "itemId" : "@I61",
+            "kind" : "ref",
+            "title" : "Fuera"
+          },
+          {
+            "boardId" : "@B8",
+            "body" : "",
+            "itemId" : "@I62",
+            "kind" : "ref",
+            "title" : "Fuera › Fuera nota"
+          },
+          {
+            "boardId" : "@B8",
+            "body" : "https://example.com\nexample.com",
+            "itemId" : "@I63",
+            "kind" : "link",
+            "title" : "Web"
+          },
+          {
+            "boardId" : "@B9",
+            "body" : "profunda",
+            "itemId" : "@I64",
+            "kind" : "note",
+            "title" : "profunda"
+          },
+          {
+            "boardId" : "bbwut22222",
+            "body" : "",
+            "itemId" : "@I65",
+            "kind" : "board",
+            "title" : "Fuente"
+          },
+          {
+            "boardId" : "@imp",
+            "body" : "",
+            "itemId" : "@I7",
+            "kind" : "ref",
+            "title" : "Fuera"
+          },
+          {
+            "boardId" : "@imp",
+            "body" : "",
+            "itemId" : "@I8",
+            "kind" : "ref",
+            "title" : "Fuera › Fuera nota"
+          },
+          {
+            "boardId" : "@imp",
+            "body" : "https://example.com\nexample.com",
+            "itemId" : "@I9",
+            "kind" : "link",
+            "title" : "Web"
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "body" : "A [[Sub fuente]] lienzo://b/bbsrcch222#@deep y lienzo://b/bbwut22222",
+            "itemId" : "@a",
+            "kind" : "note",
+            "title" : "A Sub fuente lienzo://b/bbsrcch222#@deep y lienzo://b/bbwut22222"
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "body" : "",
+            "itemId" : "@col",
+            "kind" : "column",
+            "title" : "Col"
+          },
+          {
+            "boardId" : "bbsrcch222",
+            "body" : "profunda",
+            "itemId" : "@deep",
+            "kind" : "note",
+            "title" : "profunda"
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "body" : "",
+            "itemId" : "@extitem",
+            "kind" : "ref",
+            "title" : "Fuera › Fuera nota"
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "body" : "",
+            "itemId" : "@extref",
+            "kind" : "ref",
+            "title" : "Fuera"
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "body" : "pixel.png",
+            "itemId" : "@img",
+            "kind" : "image",
+            "title" : "pixel.png"
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "body" : "en col",
+            "itemId" : "@incol",
+            "kind" : "note",
+            "title" : "en col"
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "body" : "",
+            "itemId" : "@intref",
+            "kind" : "ref",
+            "title" : "Sub fuente › profunda"
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "body" : "https://example.com\nexample.com",
+            "itemId" : "@web",
+            "kind" : "link",
+            "title" : "Web"
+          },
+          {
+            "boardId" : "bbdest2222",
+            "body" : "Ya en destino",
+            "itemId" : "iidestn222",
+            "kind" : "note",
+            "title" : "Ya en destino"
+          },
+          {
+            "boardId" : "bbsrc22222",
+            "body" : "",
+            "itemId" : "iisrccard2",
+            "kind" : "board",
+            "title" : "Sub fuente"
+          },
+          {
+            "boardId" : "bbwut22222",
+            "body" : "Fuera nota",
+            "itemId" : "iiwutn2222",
+            "kind" : "note",
+            "title" : "Fuera nota"
+          }
+        ],
+        "links" : [
+          {
+            "kind" : "child",
+            "sourceBoardId" : "@B8",
+            "sourceItemId" : "@I56",
+            "targetBoardId" : "@B9"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "@B8",
+            "sourceItemId" : "@I59",
+            "targetBoardId" : "@B8",
+            "targetItemId" : "@I58"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "@B8",
+            "sourceItemId" : "@I59",
+            "targetBoardId" : "@B9"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "@B8",
+            "sourceItemId" : "@I59",
+            "targetBoardId" : "@B9",
+            "targetItemId" : "@I64"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "@B8",
+            "sourceItemId" : "@I59",
+            "targetBoardId" : "bbwut22222"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "@B8",
+            "sourceItemId" : "@I60",
+            "targetBoardId" : "@B9",
+            "targetItemId" : "@I64"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "@B8",
+            "sourceItemId" : "@I61",
+            "targetBoardId" : "bbwut22222"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "@B8",
+            "sourceItemId" : "@I62",
+            "targetBoardId" : "bbwut22222",
+            "targetItemId" : "iiwutn2222"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "@crafted",
+            "targetBoardId" : "@B3"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "@crafted",
+            "targetBoardId" : "@B4"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "@crafted",
+            "targetBoardId" : "@B5"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "@crafted",
+            "sourceItemId" : "@I23",
+            "targetBoardId" : "@B2"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "@crafted",
+            "sourceItemId" : "@I23",
+            "targetBoardId" : "@crafted",
+            "targetItemId" : "@I25"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "@crafted",
+            "sourceItemId" : "@I25",
+            "targetBoardId" : "@B2"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "@crafted",
+            "sourceItemId" : "@I27",
+            "targetBoardId" : "@B2",
+            "targetItemId" : "@I24"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "@flatimp",
+            "sourceItemId" : "@I14",
+            "targetBoardId" : "bbsrcch222"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "@flatimp",
+            "sourceItemId" : "@I17",
+            "targetBoardId" : "@flatimp",
+            "targetItemId" : "@I16"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "@flatimp",
+            "sourceItemId" : "@I17",
+            "targetBoardId" : "bbsrcch222"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "@flatimp",
+            "sourceItemId" : "@I17",
+            "targetBoardId" : "bbsrcch222",
+            "targetItemId" : "@deep"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "@flatimp",
+            "sourceItemId" : "@I17",
+            "targetBoardId" : "bbwut22222"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "@flatimp",
+            "sourceItemId" : "@I18",
+            "targetBoardId" : "bbsrcch222",
+            "targetItemId" : "@deep"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "@flatimp",
+            "sourceItemId" : "@I19",
+            "targetBoardId" : "bbwut22222"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "@flatimp",
+            "sourceItemId" : "@I20",
+            "targetBoardId" : "bbwut22222",
+            "targetItemId" : "iiwutn2222"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "@fromkotlin",
+            "sourceItemId" : "@I46",
+            "targetBoardId" : "@B7"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "@fromkotlin",
+            "sourceItemId" : "@I49",
+            "targetBoardId" : "@B7"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "@fromkotlin",
+            "sourceItemId" : "@I49",
+            "targetBoardId" : "@B7",
+            "targetItemId" : "@I54"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "@fromkotlin",
+            "sourceItemId" : "@I49",
+            "targetBoardId" : "@fromkotlin",
+            "targetItemId" : "@I50"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "@fromkotlin",
+            "sourceItemId" : "@I53",
+            "targetBoardId" : "@B7",
+            "targetItemId" : "@I54"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "@fromswift",
+            "sourceItemId" : "@I38",
+            "targetBoardId" : "@B6"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "@fromswift",
+            "sourceItemId" : "@I40",
+            "targetBoardId" : "@B6"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "@fromswift",
+            "sourceItemId" : "@I40",
+            "targetBoardId" : "@fromswift",
+            "targetItemId" : "@I39"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "@fromswift",
+            "sourceItemId" : "@I43",
+            "targetBoardId" : "@B6",
+            "targetItemId" : "@I44"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "@imp",
+            "sourceItemId" : "@I2",
+            "targetBoardId" : "@B1"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "@imp",
+            "sourceItemId" : "@I5",
+            "targetBoardId" : "@B1"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "@imp",
+            "sourceItemId" : "@I5",
+            "targetBoardId" : "@B1",
+            "targetItemId" : "@I10"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "@imp",
+            "sourceItemId" : "@I5",
+            "targetBoardId" : "@imp",
+            "targetItemId" : "@I4"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "@imp",
+            "sourceItemId" : "@I5",
+            "targetBoardId" : "bbwut22222"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "@imp",
+            "sourceItemId" : "@I6",
+            "targetBoardId" : "@B1",
+            "targetItemId" : "@I10"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "@imp",
+            "sourceItemId" : "@I7",
+            "targetBoardId" : "bbwut22222"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "@imp",
+            "sourceItemId" : "@I8",
+            "targetBoardId" : "bbwut22222",
+            "targetItemId" : "iiwutn2222"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "bbdest2222",
+            "sourceItemId" : "@I11",
+            "targetBoardId" : "@imp"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "bbdest2222",
+            "sourceItemId" : "@I12",
+            "targetBoardId" : "@imp"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "bbdest2222",
+            "sourceItemId" : "@I36",
+            "targetBoardId" : "@crafted"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "bbsrc22222",
+            "sourceItemId" : "@a",
+            "targetBoardId" : "bbsrc22222",
+            "targetItemId" : "@img"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "bbsrc22222",
+            "sourceItemId" : "@a",
+            "targetBoardId" : "bbsrcch222"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "bbsrc22222",
+            "sourceItemId" : "@a",
+            "targetBoardId" : "bbsrcch222",
+            "targetItemId" : "@deep"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "bbsrc22222",
+            "sourceItemId" : "@a",
+            "targetBoardId" : "bbwut22222"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "bbsrc22222",
+            "sourceItemId" : "@extitem",
+            "targetBoardId" : "bbwut22222",
+            "targetItemId" : "iiwutn2222"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "bbsrc22222",
+            "sourceItemId" : "@extref",
+            "targetBoardId" : "bbwut22222"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "bbsrc22222",
+            "sourceItemId" : "@intref",
+            "targetBoardId" : "bbsrcch222",
+            "targetItemId" : "@deep"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "bbsrc22222",
+            "sourceItemId" : "iisrccard2",
+            "targetBoardId" : "bbsrcch222"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "bbwut22222",
+            "sourceItemId" : "@I65",
+            "targetBoardId" : "@B8"
+          }
+        ]
+      },
+      "step" : 27
+    }
+  ]
+}

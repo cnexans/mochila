@@ -1,0 +1,46 @@
+{
+  "description": "Board permissions for agents: confirm -> pending batches (accept is user-only, discard undoes), readonly -> rollback with error readonly, agents may only make permissions stricter; user writes are never blocked.",
+  "seed": {
+    "boards": [
+      {"id": "bbfree2222", "title": "Libre"},
+      {"id": "bbcwnf2222", "title": "Confirmar", "permission": "confirm"},
+      {"id": "bbread2222", "title": "Lectura", "permission": "readonly"}
+    ],
+    "items": [
+      {"id": "iiread2222", "boardId": "bbread2222", "kind": "note", "x": 0, "y": 0, "z": 1, "content": {"text": "protegida"}},
+      {"id": "iifree2222", "boardId": "bbfree2222", "kind": "note", "x": 0, "y": 0, "z": 1, "content": {"text": "libre"}}
+    ]
+  },
+  "steps": [
+    {"do": "apply", "board": "Confirmar", "actor": "agent:claude", "intent": "propuesta", "nameBatch": "p1", "plan": [{"op": "add", "text": "propuesta 1", "ref": "prop1"}]},
+    {"do": "batches", "status": "pending"},
+    {"do": "accept", "batch": "@p1", "actor": "agent:claude"},
+    {"do": "accept", "batch": "@p1", "actor": "user"},
+    {"do": "accept", "batch": "@p1", "actor": "user"},
+    {"do": "apply", "board": "Confirmar", "actor": "agent:claude", "nameBatch": "p2", "plan": [{"op": "add", "text": "propuesta 2"}, {"op": "edit", "id": "@prop1", "text": "propuesta 1 editada"}]},
+    {"do": "discard", "batch": "@p2", "actor": "agent:claude"},
+    {"do": "discard", "batch": "@p2", "actor": "user"},
+    {"do": "undo", "batch": "@p2", "actor": "user"},
+    {"do": "apply", "board": "Libre", "actor": "agent:claude", "nameBatch": "mixed", "plan": [{"op": "add", "text": "en libre"}, {"op": "add", "text": "en confirmar", "board": "Confirmar"}]},
+    {"do": "batches", "status": "pending"},
+    {"do": "apply", "board": "Lectura", "actor": "agent:claude", "plan": [{"op": "add", "text": "no"}]},
+    {"do": "apply", "board": "Libre", "actor": "agent:claude", "plan": [{"op": "add", "text": "sí"}, {"op": "edit", "id": "iiread2222", "text": "hack"}]},
+    {"do": "apply", "board": "Libre", "actor": "agent:claude", "plan": [{"op": "move", "id": "iifree2222", "board": "Lectura"}]},
+    {"do": "apply", "board": "Libre", "actor": "agent:claude", "plan": [{"op": "board_new", "title": "Bajo lectura", "parent": "Lectura"}]},
+    {"do": "renameBoard", "board": "Lectura", "title": "Lectura 2", "actor": "agent:claude"},
+    {"do": "deleteBoard", "board": "Lectura", "actor": "agent:claude"},
+    {"do": "apply", "board": "Lectura", "actor": "user", "plan": [{"op": "add", "text": "el usuario sí puede"}]},
+    {"do": "setPermission", "board": "Confirmar", "permission": "free", "actor": "agent:claude"},
+    {"do": "setPermission", "board": "Lectura", "permission": "confirm", "actor": "agent:claude"},
+    {"do": "setPermission", "board": "Libre", "permission": "confirm", "actor": "agent:claude"},
+    {"do": "setPermission", "board": "Libre", "permission": "readonly", "actor": "agent:claude"},
+    {"do": "setPermission", "board": "Libre", "permission": "readonly", "actor": "agent:claude"},
+    {"do": "setPermission", "board": "Libre", "permission": "free", "actor": "user"},
+    {"do": "setPermission", "board": "Lectura", "permission": "free", "actor": "user:carla"},
+    {"do": "apply", "board": "Lectura", "actor": "agent:claude", "plan": [{"op": "add", "text": "ahora sí"}]},
+    {"do": "batches"},
+    {"do": "batches", "actorFilter": "agent:claude"},
+    {"do": "batches", "board": "Confirmar"},
+    {"do": "snapshot"}
+  ]
+}

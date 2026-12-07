@@ -1,0 +1,1225 @@
+{
+  "steps" : [
+    {
+      "do" : "createBoard",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@r7",
+          "permission" : "free",
+          "title" : "Ronda 7",
+          "updatedBy" : "user",
+          "version" : 1
+        }
+      },
+      "step" : 0
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "text/html",
+          "declaredImageURL" : "https://r7.test/bomba.png",
+          "finalURL" : "https://r7.test/articulo-bomba",
+          "icon" : {
+            "bytes" : 98,
+            "height" : 32,
+            "mime" : "image/png",
+            "originalName" : "icono.png",
+            "reencoded" : false,
+            "sha256" : "f28061aa453925ef20d3b8a230feed5d451d48e6fcc53144b8751babda04e3d5",
+            "sourceURL" : "https://r7.test/icono.png",
+            "width" : 32
+          },
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "r7.test",
+          "source" : "html",
+          "summary" : "La imagen declara 144 millones de píxeles.",
+          "title" : "Artículo con una imagen bomba",
+          "url" : "https://r7.test/articulo-bomba",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://r7.test/articulo-bomba",
+          "GET https://r7.test/bomba.png",
+          "GET https://r7.test/icono.png"
+        ]
+      },
+      "step" : 1
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "image/png",
+          "declaredImageURL" : null,
+          "finalURL" : "https://r7.test/bomba.png",
+          "icon" : null,
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "r7.test",
+          "source" : "file",
+          "summary" : null,
+          "title" : "Bomba",
+          "url" : "https://r7.test/bomba.png",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://r7.test/bomba.png",
+          "GET https://r7.test/favicon.ico"
+        ]
+      },
+      "step" : 2
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "application/pdf",
+          "declaredImageURL" : null,
+          "finalURL" : "https://r7.test/adobe.pdf",
+          "icon" : null,
+          "image" : {
+            "height" : 1200,
+            "mime" : "image/jpeg",
+            "originalName" : "adobe.pdf",
+            "reencoded" : true,
+            "sourceURL" : "https://r7.test/adobe.pdf",
+            "width" : 927
+          },
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "r7.test",
+          "source" : "pdf",
+          "summary" : null,
+          "title" : "CLIMATE CHANGE 2023",
+          "url" : "https://r7.test/adobe.pdf",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://r7.test/adobe.pdf"
+        ]
+      },
+      "step" : 3
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "application/pdf",
+          "declaredImageURL" : null,
+          "finalURL" : "https://r7.test/cmap-rangos.pdf",
+          "icon" : null,
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "r7.test",
+          "source" : "pdf",
+          "summary" : null,
+          "title" : "Hola mundo",
+          "url" : "https://r7.test/cmap-rangos.pdf",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://r7.test/cmap-rangos.pdf",
+          "GET https://r7.test/favicon.ico"
+        ]
+      },
+      "step" : 4
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "application/pdf",
+          "declaredImageURL" : null,
+          "finalURL" : "https://r7.test/trazos.pdf",
+          "icon" : null,
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "r7.test",
+          "source" : "pdf",
+          "summary" : null,
+          "title" : "Hola trazos",
+          "url" : "https://r7.test/trazos.pdf",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://r7.test/trazos.pdf",
+          "GET https://r7.test/favicon.ico"
+        ]
+      },
+      "step" : 5
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "application/pdf",
+          "declaredImageURL" : null,
+          "finalURL" : "https://r7.test/formulario-trazos.pdf",
+          "icon" : null,
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "r7.test",
+          "source" : "pdf",
+          "summary" : null,
+          "title" : "Formulario de trazos",
+          "url" : "https://r7.test/formulario-trazos.pdf",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://r7.test/formulario-trazos.pdf",
+          "GET https://r7.test/favicon.ico"
+        ]
+      },
+      "step" : 6
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "application/pdf",
+          "declaredImageURL" : null,
+          "finalURL" : "https://r7.test/dibujo.pdf",
+          "icon" : null,
+          "image" : {
+            "height" : 1200,
+            "mime" : "image/jpeg",
+            "originalName" : "dibujo.pdf",
+            "reencoded" : true,
+            "sourceURL" : "https://r7.test/dibujo.pdf",
+            "width" : 927
+          },
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "r7.test",
+          "source" : "pdf",
+          "summary" : null,
+          "title" : "Un dibujo",
+          "url" : "https://r7.test/dibujo.pdf",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://r7.test/dibujo.pdf"
+        ]
+      },
+      "step" : 7
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : null,
+          "declaredImageURL" : "https://i.ytimg.com/vi/aaaaaaaaaaa/hqdefault.jpg",
+          "finalURL" : null,
+          "icon" : null,
+          "image" : null,
+          "imageURL" : "https://i.ytimg.com/vi/aaaaaaaaaaa/hqdefault.jpg",
+          "kind" : "video",
+          "siteName" : null,
+          "source" : "youtube",
+          "summary" : null,
+          "title" : "Video de YouTube · aaaaaaaaaaa",
+          "url" : "https://www.youtube.com/watch?v=aaaaaaaaaaa",
+          "videoId" : "aaaaaaaaaaa"
+        },
+        "requests" : [
+          "GET https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Daaaaaaaaaaa",
+          "GET https://i.ytimg.com/vi/aaaaaaaaaaa/maxresdefault.jpg",
+          "GET https://i.ytimg.com/vi/aaaaaaaaaaa/hqdefault.jpg",
+          "GET https://www.youtube.com/watch?v=aaaaaaaaaaa"
+        ]
+      },
+      "step" : 8
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "text/html",
+          "declaredImageURL" : null,
+          "finalURL" : "https://tienda.test/dp/B0D1XD1ZV3",
+          "icon" : {
+            "bytes" : 98,
+            "height" : 32,
+            "mime" : "image/png",
+            "originalName" : "icono.png",
+            "reencoded" : false,
+            "sha256" : "f28061aa453925ef20d3b8a230feed5d451d48e6fcc53144b8751babda04e3d5",
+            "sourceURL" : "https://tienda.test/icono.png",
+            "width" : 32
+          },
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "tienda.test",
+          "source" : "html",
+          "summary" : null,
+          "title" : "Amazon.com: Auriculares inalámbricos con cancelación de ruido, 60 horas de batería, Bluetooth 5.3, estuche de carga, color negro : Electrónica",
+          "url" : "https://tienda.test/dp/B0D1XD1ZV3",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://tienda.test/dp/B0D1XD1ZV3",
+          "GET https://tienda.test/icono.png"
+        ]
+      },
+      "step" : 9
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "text/html",
+          "declaredImageURL" : "http://127.0.0.1:8080/router/backup.png",
+          "finalURL" : "https://evil.test/articulo",
+          "icon" : null,
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "evil.test",
+          "source" : "html",
+          "summary" : null,
+          "title" : "Una página con trampa",
+          "url" : "https://evil.test/articulo",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://evil.test/articulo",
+          "GET https://evil.test/favicon.ico"
+        ]
+      },
+      "step" : 10
+    },
+    {
+      "do" : "importAsset",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "hint" : "scale the image down before adding it",
+          "message" : "bomba.png is too large: 12000×12000 pixels (at most 134 megapixels)"
+        }
+      },
+      "step" : 11
+    },
+    {
+      "do" : "importAsset",
+      "out" : {
+        "height" : 12000,
+        "id" : "cc8270f5296991a1208c99a0c487443be3ca4776fab9d6ae43013bc1b9dc843d",
+        "mime" : "image/png",
+        "originalName" : "bomba.png",
+        "size" : 17582,
+        "width" : 12000
+      },
+      "step" : 12
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 30,
+            "id" : "70de5795e888885ac648090193da63e71ef342d8aec49b2f0943be731dc369a7",
+            "mime" : "image/png",
+            "originalName" : "a.png",
+            "size" : 100,
+            "width" : 40
+          }
+        },
+        "batchId" : "@W2",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://r7.test/pagina-a",
+        "item" : {
+          "boardId" : "@r7",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "70de5795e888885ac648090193da63e71ef342d8aec49b2f0943be731dc369a7",
+            "imageURL" : "https://r7.test/a.png",
+            "siteName" : "Ronda 7",
+            "summary" : "Primera página.",
+            "title" : "Página A",
+            "url" : "https://r7.test/pagina-a"
+          },
+          "deleted" : false,
+          "id" : "@repunta",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 260,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        },
+        "placeholder" : {
+          "boardId" : "@r7",
+          "content" : {
+            "siteName" : "r7.test",
+            "url" : "https://r7.test/pagina-a"
+          },
+          "deleted" : false,
+          "id" : "@repunta",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 260,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        },
+        "requests" : [
+          "GET https://r7.test/pagina-a",
+          "GET https://r7.test/a.png"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 13
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "@r7",
+        "content" : {
+          "siteName" : "r7.test",
+          "url" : "https://r7.test/pagina-b"
+        },
+        "deleted" : false,
+        "id" : "@repunta",
+        "kind" : "link",
+        "sortIndex" : 0,
+        "updatedBy" : "agent:cli",
+        "version" : 3,
+        "w" : 260,
+        "x" : 0,
+        "y" : 0,
+        "z" : 1
+      },
+      "step" : 14
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Ronda 7",
+        "boardTitle" : "Ronda 7",
+        "deepLink" : "lienzo://b/@r7#@repunta",
+        "item" : {
+          "boardId" : "@r7",
+          "content" : {
+            "siteName" : "r7.test",
+            "url" : "https://r7.test/pagina-b"
+          },
+          "deleted" : false,
+          "id" : "@repunta",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:cli",
+          "version" : 3,
+          "w" : 260,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        },
+        "neighbors" : [
+
+        ],
+        "title" : "https://r7.test/pagina-b"
+      },
+      "step" : 15
+    },
+    {
+      "do" : "fillLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 40,
+            "id" : "6b52b6e4f9d22dce91caaf274821ef8a292f6f8c8335d1c21bf2c05ff850bd4e",
+            "mime" : "image/png",
+            "originalName" : "b.png",
+            "size" : 101,
+            "width" : 30
+          }
+        },
+        "batchId" : "@repuntar",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://r7.test/pagina-b",
+        "item" : {
+          "boardId" : "@r7",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "6b52b6e4f9d22dce91caaf274821ef8a292f6f8c8335d1c21bf2c05ff850bd4e",
+            "imageURL" : "https://r7.test/b.png",
+            "siteName" : "Ronda 7",
+            "summary" : "Segunda página.",
+            "title" : "Página B",
+            "url" : "https://r7.test/pagina-b"
+          },
+          "deleted" : false,
+          "id" : "@repunta",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:cli",
+          "version" : 4,
+          "w" : 260,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        },
+        "requests" : [
+          "GET https://r7.test/pagina-b",
+          "GET https://r7.test/b.png"
+        ],
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 16
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 675,
+            "id" : "@R3",
+            "mime" : "image/jpeg",
+            "originalName" : "maxresdefault.jpg",
+            "width" : 1200
+          }
+        },
+        "batchId" : "@W3",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : null,
+        "item" : {
+          "boardId" : "@r7",
+          "content" : {
+            "channel" : "Rick Astley",
+            "imageAssetId" : "@R3",
+            "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg",
+            "title" : "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)",
+            "url" : "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "videoId" : "dQw4w9WgXcQ"
+          },
+          "deleted" : false,
+          "id" : "@video",
+          "kind" : "video",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 320,
+          "x" : 400,
+          "y" : 0,
+          "z" : 2
+        },
+        "placeholder" : {
+          "boardId" : "@r7",
+          "content" : {
+            "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+            "url" : "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "videoId" : "dQw4w9WgXcQ"
+          },
+          "deleted" : false,
+          "id" : "@video",
+          "kind" : "video",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 320,
+          "x" : 400,
+          "y" : 0,
+          "z" : 2
+        },
+        "requests" : [
+          "GET https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ",
+          "GET https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "youtube"
+      },
+      "step" : 17
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "@r7",
+        "content" : {
+          "imageURL" : "https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg",
+          "url" : "https://youtu.be/jNQXAC9IVRw",
+          "videoId" : "jNQXAC9IVRw"
+        },
+        "deleted" : false,
+        "id" : "@video",
+        "kind" : "video",
+        "sortIndex" : 0,
+        "updatedBy" : "agent:cli",
+        "version" : 3,
+        "w" : 320,
+        "x" : 400,
+        "y" : 0,
+        "z" : 2
+      },
+      "step" : 18
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Ronda 7",
+        "boardTitle" : "Ronda 7",
+        "deepLink" : "lienzo://b/@r7#@video",
+        "item" : {
+          "boardId" : "@r7",
+          "content" : {
+            "imageURL" : "https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg",
+            "url" : "https://youtu.be/jNQXAC9IVRw",
+            "videoId" : "jNQXAC9IVRw"
+          },
+          "deleted" : false,
+          "id" : "@video",
+          "kind" : "video",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:cli",
+          "version" : 3,
+          "w" : 320,
+          "x" : 400,
+          "y" : 0,
+          "z" : 2
+        },
+        "neighbors" : [
+
+        ],
+        "title" : "https://youtu.be/jNQXAC9IVRw"
+      },
+      "step" : 19
+    },
+    {
+      "do" : "fillLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 360,
+            "id" : "8cc043f4fa59fb6492c18072c8621bbbb2e1a25dff6b508823a6a229fdc1c8b2",
+            "mime" : "image/jpeg",
+            "originalName" : "hqdefault.jpg",
+            "size" : 15921,
+            "width" : 480
+          }
+        },
+        "batchId" : "@otroVideo",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : null,
+        "item" : {
+          "boardId" : "@r7",
+          "content" : {
+            "channel" : "jawed",
+            "imageAssetId" : "8cc043f4fa59fb6492c18072c8621bbbb2e1a25dff6b508823a6a229fdc1c8b2",
+            "imageURL" : "https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg",
+            "title" : "Me at the zoo",
+            "url" : "https://youtu.be/jNQXAC9IVRw",
+            "videoId" : "jNQXAC9IVRw"
+          },
+          "deleted" : false,
+          "id" : "@video",
+          "kind" : "video",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:cli",
+          "version" : 4,
+          "w" : 320,
+          "x" : 400,
+          "y" : 0,
+          "z" : 2
+        },
+        "requests" : [
+          "GET https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DjNQXAC9IVRw",
+          "GET https://i.ytimg.com/vi/jNQXAC9IVRw/maxresdefault.jpg",
+          "GET https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg"
+        ],
+        "skipped" : null,
+        "source" : "youtube"
+      },
+      "step" : 20
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "@r7",
+        "content" : {
+          "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+          "title" : "Elegido a mano",
+          "titleEdited" : true,
+          "url" : "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+          "videoId" : "dQw4w9WgXcQ"
+        },
+        "deleted" : false,
+        "id" : "@video",
+        "kind" : "video",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 5,
+        "w" : 320,
+        "x" : 400,
+        "y" : 0,
+        "z" : 2
+      },
+      "step" : 21
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Ronda 7",
+        "boardTitle" : "Ronda 7",
+        "deepLink" : "lienzo://b/@r7#@video",
+        "item" : {
+          "boardId" : "@r7",
+          "content" : {
+            "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+            "title" : "Elegido a mano",
+            "titleEdited" : true,
+            "url" : "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "videoId" : "dQw4w9WgXcQ"
+          },
+          "deleted" : false,
+          "id" : "@video",
+          "kind" : "video",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 5,
+          "w" : 320,
+          "x" : 400,
+          "y" : 0,
+          "z" : 2
+        },
+        "neighbors" : [
+
+        ],
+        "title" : "Elegido a mano"
+      },
+      "step" : 22
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 30,
+            "id" : "70de5795e888885ac648090193da63e71ef342d8aec49b2f0943be731dc369a7",
+            "mime" : "image/png",
+            "originalName" : "a.png",
+            "size" : 100,
+            "width" : 40
+          }
+        },
+        "batchId" : "@W5",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://r7.test/pagina-a",
+        "item" : {
+          "boardId" : "@r7",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "70de5795e888885ac648090193da63e71ef342d8aec49b2f0943be731dc369a7",
+            "imageURL" : "https://r7.test/a.png",
+            "siteName" : "Ronda 7",
+            "summary" : "Primera página.",
+            "title" : "Página A",
+            "url" : "https://r7.test/pagina-a"
+          },
+          "deleted" : false,
+          "id" : "@renombrada",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 260,
+          "x" : 0,
+          "y" : 400,
+          "z" : 3
+        },
+        "placeholder" : {
+          "boardId" : "@r7",
+          "content" : {
+            "siteName" : "r7.test",
+            "url" : "https://r7.test/pagina-a"
+          },
+          "deleted" : false,
+          "id" : "@renombrada",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 260,
+          "x" : 0,
+          "y" : 400,
+          "z" : 3
+        },
+        "requests" : [
+          "GET https://r7.test/pagina-a",
+          "GET https://r7.test/a.png"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 23
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "@r7",
+        "content" : {
+          "contentType" : "text/html",
+          "imageAssetId" : "70de5795e888885ac648090193da63e71ef342d8aec49b2f0943be731dc369a7",
+          "imageURL" : "https://r7.test/a.png",
+          "siteName" : "Ronda 7",
+          "summary" : "Primera página.",
+          "title" : "Editado a mano",
+          "titleEdited" : true,
+          "url" : "https://r7.test/pagina-a"
+        },
+        "deleted" : false,
+        "id" : "@renombrada",
+        "kind" : "link",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 3,
+        "w" : 260,
+        "x" : 0,
+        "y" : 400,
+        "z" : 3
+      },
+      "step" : 24
+    },
+    {
+      "do" : "refreshLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 30,
+            "id" : "70de5795e888885ac648090193da63e71ef342d8aec49b2f0943be731dc369a7",
+            "mime" : "image/png",
+            "originalName" : "a.png",
+            "size" : 100,
+            "width" : 40
+          }
+        },
+        "batchId" : null,
+        "batchStatus" : null,
+        "changes" : 0,
+        "finalURL" : "https://r7.test/pagina-a",
+        "item" : {
+          "boardId" : "@r7",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "70de5795e888885ac648090193da63e71ef342d8aec49b2f0943be731dc369a7",
+            "imageURL" : "https://r7.test/a.png",
+            "siteName" : "Ronda 7",
+            "summary" : "Primera página.",
+            "title" : "Editado a mano",
+            "titleEdited" : true,
+            "url" : "https://r7.test/pagina-a"
+          },
+          "deleted" : false,
+          "id" : "@renombrada",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 3,
+          "w" : 260,
+          "x" : 0,
+          "y" : 400,
+          "z" : 3
+        },
+        "requests" : [
+          "GET https://r7.test/pagina-a",
+          "GET https://r7.test/a.png"
+        ],
+        "skipped" : "unchanged",
+        "source" : "html"
+      },
+      "step" : 25
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "@r7",
+        "content" : {
+          "contentType" : "text/html",
+          "imageAssetId" : "70de5795e888885ac648090193da63e71ef342d8aec49b2f0943be731dc369a7",
+          "imageURL" : "https://r7.test/a.png",
+          "siteName" : "Ronda 7",
+          "summary" : "Primera página.",
+          "url" : "https://r7.test/pagina-a"
+        },
+        "deleted" : false,
+        "id" : "@renombrada",
+        "kind" : "link",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 4,
+        "w" : 260,
+        "x" : 0,
+        "y" : 400,
+        "z" : 3
+      },
+      "step" : 26
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Ronda 7",
+        "boardTitle" : "Ronda 7",
+        "deepLink" : "lienzo://b/@r7#@renombrada",
+        "item" : {
+          "boardId" : "@r7",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "70de5795e888885ac648090193da63e71ef342d8aec49b2f0943be731dc369a7",
+            "imageURL" : "https://r7.test/a.png",
+            "siteName" : "Ronda 7",
+            "summary" : "Primera página.",
+            "url" : "https://r7.test/pagina-a"
+          },
+          "deleted" : false,
+          "id" : "@renombrada",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 4,
+          "w" : 260,
+          "x" : 0,
+          "y" : 400,
+          "z" : 3
+        },
+        "neighbors" : [
+
+        ],
+        "title" : "https://r7.test/pagina-a"
+      },
+      "step" : 27
+    },
+    {
+      "do" : "refreshLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 30,
+            "id" : "70de5795e888885ac648090193da63e71ef342d8aec49b2f0943be731dc369a7",
+            "mime" : "image/png",
+            "originalName" : "a.png",
+            "size" : 100,
+            "width" : 40
+          }
+        },
+        "batchId" : "@W8",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://r7.test/pagina-a",
+        "item" : {
+          "boardId" : "@r7",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "70de5795e888885ac648090193da63e71ef342d8aec49b2f0943be731dc369a7",
+            "imageURL" : "https://r7.test/a.png",
+            "siteName" : "Ronda 7",
+            "summary" : "Primera página.",
+            "title" : "Página A",
+            "url" : "https://r7.test/pagina-a"
+          },
+          "deleted" : false,
+          "id" : "@renombrada",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 5,
+          "w" : 260,
+          "x" : 0,
+          "y" : 400,
+          "z" : 3
+        },
+        "requests" : [
+          "GET https://r7.test/pagina-a",
+          "GET https://r7.test/a.png"
+        ],
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 28
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "icon" : {
+            "height" : 32,
+            "id" : "f28061aa453925ef20d3b8a230feed5d451d48e6fcc53144b8751babda04e3d5",
+            "mime" : "image/png",
+            "originalName" : "icono.png",
+            "size" : 98,
+            "width" : 32
+          }
+        },
+        "batchId" : "@W9",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://r7.test/articulo-bomba",
+        "item" : {
+          "boardId" : "@r7",
+          "content" : {
+            "contentType" : "text/html",
+            "iconAssetId" : "f28061aa453925ef20d3b8a230feed5d451d48e6fcc53144b8751babda04e3d5",
+            "siteName" : "r7.test",
+            "summary" : "La imagen declara 144 millones de píxeles.",
+            "title" : "Artículo con una imagen bomba",
+            "url" : "https://r7.test/articulo-bomba"
+          },
+          "deleted" : false,
+          "id" : "@bomba",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 260,
+          "x" : 400,
+          "y" : 400,
+          "z" : 4
+        },
+        "placeholder" : {
+          "boardId" : "@r7",
+          "content" : {
+            "siteName" : "r7.test",
+            "url" : "https://r7.test/articulo-bomba"
+          },
+          "deleted" : false,
+          "id" : "@bomba",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 260,
+          "x" : 400,
+          "y" : 400,
+          "z" : 4
+        },
+        "requests" : [
+          "GET https://r7.test/articulo-bomba",
+          "GET https://r7.test/bomba.png",
+          "GET https://r7.test/icono.png"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 29
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 1200,
+            "id" : "@R1",
+            "mime" : "image/jpeg",
+            "originalName" : "adobe.pdf",
+            "width" : 927
+          }
+        },
+        "batchId" : "@W10",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://r7.test/adobe.pdf",
+        "item" : {
+          "boardId" : "@r7",
+          "content" : {
+            "contentType" : "application/pdf",
+            "imageAssetId" : "@R1",
+            "siteName" : "r7.test",
+            "title" : "CLIMATE CHANGE 2023",
+            "url" : "https://r7.test/adobe.pdf"
+          },
+          "deleted" : false,
+          "id" : "@adobe",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 260,
+          "x" : 800,
+          "y" : 400,
+          "z" : 5
+        },
+        "placeholder" : {
+          "boardId" : "@r7",
+          "content" : {
+            "siteName" : "r7.test",
+            "url" : "https://r7.test/adobe.pdf"
+          },
+          "deleted" : false,
+          "id" : "@adobe",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 260,
+          "x" : 800,
+          "y" : 400,
+          "z" : 5
+        },
+        "requests" : [
+          "GET https://r7.test/adobe.pdf"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "pdf"
+      },
+      "step" : 30
+    },
+    {
+      "do" : "assets",
+      "out" : [
+        {
+          "height" : 30,
+          "id" : "70de5795e888885ac648090193da63e71ef342d8aec49b2f0943be731dc369a7",
+          "mime" : "image/png",
+          "originalName" : "a.png",
+          "size" : 100,
+          "width" : 40
+        },
+        {
+          "height" : 1200,
+          "id" : "@R1",
+          "mime" : "image/jpeg",
+          "originalName" : "adobe.pdf",
+          "width" : 927
+        },
+        {
+          "height" : 40,
+          "id" : "6b52b6e4f9d22dce91caaf274821ef8a292f6f8c8335d1c21bf2c05ff850bd4e",
+          "mime" : "image/png",
+          "originalName" : "b.png",
+          "size" : 101,
+          "width" : 30
+        },
+        {
+          "height" : 12000,
+          "id" : "cc8270f5296991a1208c99a0c487443be3ca4776fab9d6ae43013bc1b9dc843d",
+          "mime" : "image/png",
+          "originalName" : "bomba.png",
+          "size" : 17582,
+          "width" : 12000
+        },
+        {
+          "height" : 360,
+          "id" : "8cc043f4fa59fb6492c18072c8621bbbb2e1a25dff6b508823a6a229fdc1c8b2",
+          "mime" : "image/jpeg",
+          "originalName" : "hqdefault.jpg",
+          "size" : 15921,
+          "width" : 480
+        },
+        {
+          "height" : 32,
+          "id" : "f28061aa453925ef20d3b8a230feed5d451d48e6fcc53144b8751babda04e3d5",
+          "mime" : "image/png",
+          "originalName" : "icono.png",
+          "size" : 98,
+          "width" : 32
+        },
+        {
+          "height" : 675,
+          "id" : "@R3",
+          "mime" : "image/jpeg",
+          "originalName" : "maxresdefault.jpg",
+          "width" : 1200
+        }
+      ],
+      "step" : 31
+    },
+    {
+      "do" : "list",
+      "out" : [
+        {
+          "id" : "@repunta",
+          "inConnections" : 0,
+          "kind" : "link",
+          "outConnections" : 0,
+          "title" : "Página B",
+          "updatedBy" : "agent:cli",
+          "url" : "https://r7.test/pagina-b",
+          "w" : 260,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "id" : "@video",
+          "inConnections" : 0,
+          "kind" : "video",
+          "outConnections" : 0,
+          "title" : "Elegido a mano",
+          "updatedBy" : "user",
+          "url" : "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+          "w" : 320,
+          "x" : 400,
+          "y" : 0
+        },
+        {
+          "id" : "@renombrada",
+          "inConnections" : 0,
+          "kind" : "link",
+          "outConnections" : 0,
+          "title" : "Página A",
+          "updatedBy" : "user",
+          "url" : "https://r7.test/pagina-a",
+          "w" : 260,
+          "x" : 0,
+          "y" : 400
+        },
+        {
+          "id" : "@bomba",
+          "inConnections" : 0,
+          "kind" : "link",
+          "outConnections" : 0,
+          "title" : "Artículo con una imagen bomba",
+          "updatedBy" : "user",
+          "url" : "https://r7.test/articulo-bomba",
+          "w" : 260,
+          "x" : 400,
+          "y" : 400
+        },
+        {
+          "id" : "@adobe",
+          "inConnections" : 0,
+          "kind" : "link",
+          "outConnections" : 0,
+          "title" : "CLIMATE CHANGE 2023",
+          "updatedBy" : "user",
+          "url" : "https://r7.test/adobe.pdf",
+          "w" : 260,
+          "x" : 800,
+          "y" : 400
+        }
+      ],
+      "step" : 32
+    }
+  ]
+}

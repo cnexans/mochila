@@ -1,0 +1,479 @@
+{
+  "results" : [
+    {
+      "fn" : "outline.title",
+      "out" : "Plan de lanzamiento"
+    },
+    {
+      "fn" : "outline.title",
+      "out" : null
+    },
+    {
+      "fn" : "outline.title",
+      "out" : "Indented title"
+    },
+    {
+      "fn" : "outline.parse",
+      "out" : [
+        {
+          "body" : [
+            "Intro del proyecto."
+          ],
+          "children" : [
+            {
+              "body" : [
+
+              ],
+              "children" : [
+                {
+                  "body" : [
+
+                  ],
+                  "children" : [
+                    {
+                      "body" : [
+
+                      ],
+                      "children" : [
+
+                      ],
+                      "isHeading" : false,
+                      "noteText" : "Usuarios",
+                      "text" : "Usuarios"
+                    },
+                    {
+                      "body" : [
+
+                      ],
+                      "children" : [
+
+                      ],
+                      "isHeading" : false,
+                      "noteText" : "Ingresos",
+                      "text" : "Ingresos"
+                    }
+                  ],
+                  "isHeading" : false,
+                  "noteText" : "Crecer",
+                  "text" : "Crecer"
+                },
+                {
+                  "body" : [
+
+                  ],
+                  "children" : [
+
+                  ],
+                  "isHeading" : false,
+                  "noteText" : "Retener",
+                  "text" : "Retener"
+                }
+              ],
+              "isHeading" : true,
+              "noteText" : "Objetivos",
+              "text" : "Objetivos"
+            },
+            {
+              "body" : [
+
+              ],
+              "children" : [
+                {
+                  "body" : [
+
+                  ],
+                  "children" : [
+
+                  ],
+                  "isHeading" : false,
+                  "noteText" : "Plazo",
+                  "text" : "Plazo"
+                },
+                {
+                  "body" : [
+
+                  ],
+                  "children" : [
+
+                  ],
+                  "isHeading" : false,
+                  "noteText" : "Coste",
+                  "text" : "Coste"
+                }
+              ],
+              "isHeading" : true,
+              "noteText" : "Riesgos",
+              "text" : "Riesgos"
+            }
+          ],
+          "isHeading" : true,
+          "noteText" : "Proyecto\n\nIntro del proyecto.",
+          "text" : "Proyecto"
+        },
+        {
+          "body" : [
+            "Texto suelto"
+          ],
+          "children" : [
+
+          ],
+          "isHeading" : true,
+          "noteText" : "Otro tema\n\nTexto suelto",
+          "text" : "Otro tema"
+        }
+      ]
+    },
+    {
+      "fn" : "outline.parse",
+      "out" : [
+        {
+          "body" : [
+
+          ],
+          "children" : [
+
+          ],
+          "isHeading" : false,
+          "noteText" : "Preámbulo antes de todo.\nSegunda línea.",
+          "text" : "Preámbulo antes de todo.\nSegunda línea."
+        },
+        {
+          "body" : [
+
+          ],
+          "children" : [
+            {
+              "body" : [
+
+              ],
+              "children" : [
+                {
+                  "body" : [
+
+                  ],
+                  "children" : [
+
+                  ],
+                  "isHeading" : false,
+                  "noteText" : "c",
+                  "text" : "c"
+                }
+              ],
+              "isHeading" : false,
+              "noteText" : "b",
+              "text" : "b"
+            }
+          ],
+          "isHeading" : false,
+          "noteText" : "a",
+          "text" : "a"
+        },
+        {
+          "body" : [
+
+          ],
+          "children" : [
+
+          ],
+          "isHeading" : false,
+          "noteText" : "d",
+          "text" : "d"
+        }
+      ]
+    },
+    {
+      "fn" : "outline.parse",
+      "out" : [
+        {
+          "body" : [
+            "```swift",
+            "let x = 1",
+            "# not a heading",
+            "- not a bullet",
+            "```"
+          ],
+          "children" : [
+            {
+              "body" : [
+
+              ],
+              "children" : [
+
+              ],
+              "isHeading" : false,
+              "noteText" : "- [ ] tarea",
+              "text" : "- [ ] tarea"
+            },
+            {
+              "body" : [
+
+              ],
+              "children" : [
+
+              ],
+              "isHeading" : false,
+              "noteText" : "- [x] hecha",
+              "text" : "- [x] hecha"
+            },
+            {
+              "body" : [
+
+              ],
+              "children" : [
+
+              ],
+              "isHeading" : false,
+              "noteText" : "star",
+              "text" : "star"
+            },
+            {
+              "body" : [
+
+              ],
+              "children" : [
+
+              ],
+              "isHeading" : false,
+              "noteText" : "plus",
+              "text" : "plus"
+            }
+          ],
+          "isHeading" : true,
+          "noteText" : "T\n\n```swift\nlet x = 1\n# not a heading\n- not a bullet\n```",
+          "text" : "T"
+        }
+      ]
+    },
+    {
+      "fn" : "outline.parse",
+      "out" : [
+        {
+          "body" : [
+
+          ],
+          "children" : [
+
+          ],
+          "isHeading" : true,
+          "noteText" : "Deep first",
+          "text" : "Deep first"
+        },
+        {
+          "body" : [
+
+          ],
+          "children" : [
+            {
+              "body" : [
+
+              ],
+              "children" : [
+                {
+                  "body" : [
+
+                  ],
+                  "children" : [
+
+                  ],
+                  "isHeading" : false,
+                  "noteText" : "crlf bullet",
+                  "text" : "crlf bullet"
+                }
+              ],
+              "isHeading" : true,
+              "noteText" : "Closing hashes",
+              "text" : "Closing hashes"
+            }
+          ],
+          "isHeading" : true,
+          "noteText" : "Then top",
+          "text" : "Then top"
+        }
+      ]
+    },
+    {
+      "fn" : "outline.parse",
+      "out" : [
+
+      ]
+    },
+    {
+      "fn" : "outline.parse",
+      "out" : [
+
+      ]
+    },
+    {
+      "fn" : "outline.parse",
+      "out" : [
+        {
+          "body" : [
+
+          ],
+          "children" : [
+
+          ],
+          "isHeading" : false,
+          "noteText" : "~~~\nfenced first\n~~~",
+          "text" : "~~~\nfenced first\n~~~"
+        },
+        {
+          "body" : [
+
+          ],
+          "children" : [
+
+          ],
+          "isHeading" : true,
+          "noteText" : "H",
+          "text" : "H"
+        }
+      ]
+    },
+    {
+      "fn" : "outline.parse",
+      "out" : [
+        {
+          "body" : [
+
+          ],
+          "children" : [
+            {
+              "body" : [
+                "texto"
+              ],
+              "children" : [
+
+              ],
+              "isHeading" : false,
+              "noteText" : "punto\n\ntexto",
+              "text" : "punto"
+            }
+          ],
+          "isHeading" : true,
+          "noteText" : "Tema",
+          "text" : "Tema"
+        }
+      ]
+    },
+    {
+      "fn" : "outline.sections",
+      "out" : [
+        "Intro uno",
+        "Intro dos",
+        "# A\ncuerpo a",
+        "## B\ncuerpo b\n```\n# no\n```"
+      ]
+    },
+    {
+      "fn" : "outline.sections",
+      "out" : [
+        "solo texto",
+        "más"
+      ]
+    },
+    {
+      "fn" : "outline.sections",
+      "out" : [
+
+      ]
+    },
+    {
+      "fn" : "outline.title",
+      "out" : "Plan"
+    },
+    {
+      "fn" : "outline.parse",
+      "out" : [
+        {
+          "body" : [
+
+          ],
+          "children" : [
+            {
+              "body" : [
+
+              ],
+              "children" : [
+                {
+                  "body" : [
+
+                  ],
+                  "children" : [
+                    {
+                      "body" : [
+
+                      ],
+                      "children" : [
+
+                      ],
+                      "isHeading" : false,
+                      "noteText" : "sub",
+                      "text" : "sub"
+                    }
+                  ],
+                  "isHeading" : false,
+                  "noteText" : "tarea a",
+                  "text" : "tarea a"
+                },
+                {
+                  "body" : [
+
+                  ],
+                  "children" : [
+
+                  ],
+                  "isHeading" : false,
+                  "noteText" : "tarea b",
+                  "text" : "tarea b"
+                }
+              ],
+              "isHeading" : true,
+              "noteText" : "Fase 1",
+              "text" : "Fase 1"
+            }
+          ],
+          "isHeading" : true,
+          "noteText" : "Plan",
+          "text" : "Plan"
+        }
+      ]
+    },
+    {
+      "fn" : "outline.parse",
+      "out" : [
+        {
+          "body" : [
+
+          ],
+          "children" : [
+            {
+              "body" : [
+
+              ],
+              "children" : [
+                {
+                  "body" : [
+
+                  ],
+                  "children" : [
+
+                  ],
+                  "isHeading" : false,
+                  "noteText" : "uno",
+                  "text" : "uno"
+                }
+              ],
+              "isHeading" : true,
+              "noteText" : "Mac",
+              "text" : "Mac"
+            }
+          ],
+          "isHeading" : true,
+          "noteText" : "Viejo",
+          "text" : "Viejo"
+        }
+      ]
+    }
+  ]
+}

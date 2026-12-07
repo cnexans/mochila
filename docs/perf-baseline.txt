@@ -1,0 +1,20 @@
+# CA6 reference numbers for `make perf-ui` (docs/APP_NOTES.md "CA6"). perf-ui prints each metric next to
+# its baseline and a "REGRESSION vs baseline" line when a value exceeds baseline x tolerance; it never
+# fails the build. Measured on an M-series MacBook Pro (macOS 26, Xcode 26) with the Mac otherwise busy
+# (other agents' builds and an Android emulator running): update these lines after an intended change,
+# from the metrics perf-ui writes to /private/tmp/lienzo-perf-ui/metrics.txt.
+configuration=Release
+tolerance=1.5
+# Pan / zoom step latency on the 500-card board (event -> committed frame), milliseconds. CA6 budget: p95 <= 33
+# (two frames at 60 Hz; a latency budget, not a frame rate).
+# Run: 2026-12-07 06:34, e2e-artifacts/LienzoPerfUITests-20261207-063422.xcresult (53 steps). Later runs: 06:57
+# median 6.8 / p95 15.1; 08:41 median 7.0 / p95 23.9; 09:16 (091602) median 7.8 / p95 28.1.
+pan_zoom_median_ms=8.5
+pan_zoom_p95_ms=23.6
+# Percentage of those steps longer than one 60 Hz frame (16.7 ms): each misses at least one frame
+# Run: 2026-12-07 08:41, e2e-artifacts/LienzoPerfUITests-20261207-084103.xcresult (10 of 55 steps). Latest (091602): 14.5.
+pan_zoom_over_frame_pct=18.2
+# Launch onto the board until idle, and the first render seen by XCUITest, milliseconds.
+# Run: 2026-12-07 06:34 (063422), as above. Latest (091602): launch 2189, first render 3838.
+launch_median_ms=2253
+first_render_ms=3959

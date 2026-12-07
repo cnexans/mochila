@@ -1,0 +1,3722 @@
+{
+  "steps" : [
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@W1",
+        "changes" : 5,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@w1",
+            "kind" : "note",
+            "op" : 0,
+            "ref" : "w1"
+          },
+          {
+            "entity" : "item",
+            "id" : "@d1",
+            "kind" : "note",
+            "op" : 1,
+            "ref" : "d1"
+          },
+          {
+            "entity" : "item",
+            "id" : "@r1",
+            "kind" : "ref",
+            "op" : 2,
+            "ref" : "r1"
+          },
+          {
+            "entity" : "item",
+            "id" : "@r2",
+            "kind" : "ref",
+            "op" : 3,
+            "ref" : "r2"
+          },
+          {
+            "entity" : "connection",
+            "id" : "@C1",
+            "op" : 4
+          }
+        ],
+        "refs" : {
+          "d1" : "@d1",
+          "r1" : "@r1",
+          "r2" : "@r2",
+          "w1" : "@w1"
+        },
+        "status" : "applied"
+      },
+      "step" : 0
+    },
+    {
+      "do" : "snapshot",
+      "out" : {
+        "assets" : [
+
+        ],
+        "batches" : [
+          {
+            "actor" : "user",
+            "id" : "@seed",
+            "intent" : "seed",
+            "status" : "applied"
+          },
+          {
+            "actor" : "agent:test",
+            "id" : "@W1",
+            "status" : "applied"
+          }
+        ],
+        "boards" : [
+          {
+            "deleted" : false,
+            "id" : "bbhwme2222",
+            "permission" : "free",
+            "title" : "Inicio",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "bbrwad2222",
+            "permission" : "free",
+            "title" : "Roadmap",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "bbsub22222",
+            "parentId" : "bbhwme2222",
+            "permission" : "free",
+            "title" : "Sub",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "bbiske2222",
+            "permission" : "free",
+            "title" : "Isla",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "boardsFts" : [
+          {
+            "boardId" : "bbhwme2222",
+            "title" : "Inicio"
+          },
+          {
+            "boardId" : "bbiske2222",
+            "title" : "Isla"
+          },
+          {
+            "boardId" : "bbrwad2222",
+            "title" : "Roadmap"
+          },
+          {
+            "boardId" : "bbsub22222",
+            "title" : "Sub"
+          }
+        ],
+        "changes" : [
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbhwme2222",
+              "permission" : "free",
+              "title" : "Inicio",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbhwme2222",
+            "entity" : "board",
+            "entityId" : "bbhwme2222",
+            "op" : "create",
+            "seq" : 1
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbrwad2222",
+              "permission" : "free",
+              "title" : "Roadmap",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbrwad2222",
+            "entity" : "board",
+            "entityId" : "bbrwad2222",
+            "op" : "create",
+            "seq" : 2
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbsub22222",
+              "parentId" : "bbhwme2222",
+              "permission" : "free",
+              "title" : "Sub",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbsub22222",
+            "entity" : "board",
+            "entityId" : "bbsub22222",
+            "op" : "create",
+            "seq" : 3
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbiske2222",
+              "permission" : "free",
+              "title" : "Isla",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbiske2222",
+            "entity" : "board",
+            "entityId" : "bbiske2222",
+            "op" : "create",
+            "seq" : 4
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "linkedBoardId" : "bbsub22222"
+              },
+              "deleted" : false,
+              "id" : "iisubcard2",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 400,
+              "z" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "entityId" : "iisubcard2",
+            "op" : "create",
+            "seq" : 5
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbrwad2222",
+              "content" : {
+                "text" : "Objetivo 2025"
+              },
+              "deleted" : false,
+              "id" : "iigwak2222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbrwad2222",
+            "entity" : "item",
+            "entityId" : "iigwak2222",
+            "op" : "create",
+            "seq" : 6
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsub22222",
+              "content" : {
+                "text" : "En sub"
+              },
+              "deleted" : false,
+              "id" : "iisubn2222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbsub22222",
+            "entity" : "item",
+            "entityId" : "iisubn2222",
+            "op" : "create",
+            "seq" : 7
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "text" : "Ver [[Roadmap]] y [[Roadmap#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Inicio/Sub]]"
+              },
+              "deleted" : false,
+              "id" : "@w1",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "entityId" : "@w1",
+            "op" : "create",
+            "seq" : 8
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "text" : "deep lienzo://b/bbrwad2222#iigwak2222 y lienzo://b/bbiske2222 y lienzo://b/zzzzzzzzzz"
+              },
+              "deleted" : false,
+              "id" : "@d1",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 400,
+              "y" : 0,
+              "z" : 3
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "entityId" : "@d1",
+            "op" : "create",
+            "seq" : 9
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "linkedBoardId" : "bbrwad2222",
+                "linkedItemId" : "iigwak2222"
+              },
+              "deleted" : false,
+              "id" : "@r1",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 800,
+              "y" : 0,
+              "z" : 4
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "entityId" : "@r1",
+            "op" : "create",
+            "seq" : 10
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "linkedBoardId" : "bbiske2222"
+              },
+              "deleted" : false,
+              "id" : "@r2",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1100,
+              "y" : 0,
+              "z" : 5
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "entityId" : "@r2",
+            "op" : "create",
+            "seq" : 11
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbhwme2222",
+              "deleted" : false,
+              "fromId" : "@w1",
+              "id" : "@C1",
+              "label" : "sigue",
+              "toId" : "@d1",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbhwme2222",
+            "entity" : "connection",
+            "entityId" : "@C1",
+            "op" : "create",
+            "seq" : 12
+          }
+        ],
+        "connections" : [
+          {
+            "boardId" : "bbhwme2222",
+            "deleted" : false,
+            "fromId" : "@w1",
+            "id" : "@C1",
+            "label" : "sigue",
+            "toId" : "@d1",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          }
+        ],
+        "items" : [
+          {
+            "boardId" : "bbhwme2222",
+            "content" : {
+              "linkedBoardId" : "bbsub22222"
+            },
+            "deleted" : false,
+            "id" : "iisubcard2",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 400,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbrwad2222",
+            "content" : {
+              "text" : "Objetivo 2025"
+            },
+            "deleted" : false,
+            "id" : "iigwak2222",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbsub22222",
+            "content" : {
+              "text" : "En sub"
+            },
+            "deleted" : false,
+            "id" : "iisubn2222",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "content" : {
+              "text" : "Ver [[Roadmap]] y [[Roadmap#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Inicio/Sub]]"
+            },
+            "deleted" : false,
+            "id" : "@w1",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "content" : {
+              "text" : "deep lienzo://b/bbrwad2222#iigwak2222 y lienzo://b/bbiske2222 y lienzo://b/zzzzzzzzzz"
+            },
+            "deleted" : false,
+            "id" : "@d1",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 400,
+            "y" : 0,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "content" : {
+              "linkedBoardId" : "bbrwad2222",
+              "linkedItemId" : "iigwak2222"
+            },
+            "deleted" : false,
+            "id" : "@r1",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 800,
+            "y" : 0,
+            "z" : 4
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "content" : {
+              "linkedBoardId" : "bbiske2222"
+            },
+            "deleted" : false,
+            "id" : "@r2",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1100,
+            "y" : 0,
+            "z" : 5
+          }
+        ],
+        "itemsFts" : [
+          {
+            "boardId" : "bbhwme2222",
+            "body" : "deep lienzo://b/bbrwad2222#iigwak2222 y lienzo://b/bbiske2222 y lienzo://b/zzzzzzzzzz",
+            "itemId" : "@d1",
+            "kind" : "note",
+            "title" : "deep lienzo://b/bbrwad2222#iigwak2222 y lienzo://b/bbiske2222 y lienzo://b/zzzz…"
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "body" : "",
+            "itemId" : "@r1",
+            "kind" : "ref",
+            "title" : "Roadmap › Objetivo 2025"
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "body" : "",
+            "itemId" : "@r2",
+            "kind" : "ref",
+            "title" : "Isla"
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "body" : "Ver [[Roadmap]] y [[Roadmap#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Inicio/Sub]]",
+            "itemId" : "@w1",
+            "kind" : "note",
+            "title" : "Ver Roadmap y el objetivo y Nada y /Inicio/Sub"
+          },
+          {
+            "boardId" : "bbrwad2222",
+            "body" : "Objetivo 2025",
+            "itemId" : "iigwak2222",
+            "kind" : "note",
+            "title" : "Objetivo 2025"
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "body" : "",
+            "itemId" : "iisubcard2",
+            "kind" : "board",
+            "title" : "Sub"
+          },
+          {
+            "boardId" : "bbsub22222",
+            "body" : "En sub",
+            "itemId" : "iisubn2222",
+            "kind" : "note",
+            "title" : "En sub"
+          }
+        ],
+        "links" : [
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "@d1",
+            "targetBoardId" : "bbiske2222"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "@d1",
+            "targetBoardId" : "bbrwad2222",
+            "targetItemId" : "iigwak2222"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "@r1",
+            "targetBoardId" : "bbrwad2222",
+            "targetItemId" : "iigwak2222"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "@r2",
+            "targetBoardId" : "bbiske2222"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "@w1",
+            "targetBoardId" : "bbhwme2222",
+            "targetItemId" : "@d1"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "@w1",
+            "targetBoardId" : "bbrwad2222"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "@w1",
+            "targetBoardId" : "bbrwad2222",
+            "targetItemId" : "iigwak2222"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "@w1",
+            "targetBoardId" : "bbsub22222"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "iisubcard2",
+            "targetBoardId" : "bbsub22222"
+          }
+        ]
+      },
+      "step" : 1
+    },
+    {
+      "do" : "backlinks",
+      "out" : [
+        {
+          "kind" : "wiki",
+          "snippet" : "Ver [[Roadmap]] y [[Roadmap#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Inicio/Sub]]",
+          "sourceBoardId" : "bbhwme2222",
+          "sourceBoardPath" : "/Inicio",
+          "sourceItemId" : "@w1",
+          "sourceTitle" : "Ver Roadmap y el objetivo y Nada y /Inicio/Sub",
+          "targetBoardId" : "bbrwad2222"
+        }
+      ],
+      "step" : 2
+    },
+    {
+      "do" : "backlinks",
+      "out" : [
+        {
+          "kind" : "wiki",
+          "snippet" : "Ver [[Roadmap]] y [[Roadmap#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Inicio/Sub]]",
+          "sourceBoardId" : "bbhwme2222",
+          "sourceBoardPath" : "/Inicio",
+          "sourceItemId" : "@w1",
+          "sourceTitle" : "Ver Roadmap y el objetivo y Nada y /Inicio/Sub",
+          "targetBoardId" : "bbrwad2222",
+          "targetItemId" : "iigwak2222"
+        },
+        {
+          "kind" : "wiki",
+          "snippet" : "deep lienzo://b/bbrwad2222#iigwak2222 y lienzo://b/bbiske2222 y lienzo://b/zzzzzzzzzz",
+          "sourceBoardId" : "bbhwme2222",
+          "sourceBoardPath" : "/Inicio",
+          "sourceItemId" : "@d1",
+          "sourceTitle" : "deep lienzo://b/bbrwad2222#iigwak2222 y lienzo://b/bbiske2222 y lienzo://b/zzzz…",
+          "targetBoardId" : "bbrwad2222",
+          "targetItemId" : "iigwak2222"
+        },
+        {
+          "kind" : "ref",
+          "snippet" : "↗ Roadmap › Objetivo 2025",
+          "sourceBoardId" : "bbhwme2222",
+          "sourceBoardPath" : "/Inicio",
+          "sourceItemId" : "@r1",
+          "sourceTitle" : "Roadmap › Objetivo 2025",
+          "targetBoardId" : "bbrwad2222",
+          "targetItemId" : "iigwak2222"
+        }
+      ],
+      "step" : 3
+    },
+    {
+      "do" : "backlinks",
+      "out" : [
+        {
+          "kind" : "connection",
+          "snippet" : "sigue",
+          "sourceBoardId" : "bbhwme2222",
+          "sourceBoardPath" : "/Inicio",
+          "sourceItemId" : "@w1",
+          "sourceTitle" : "Ver Roadmap y el objetivo y Nada y /Inicio/Sub",
+          "targetBoardId" : "bbhwme2222",
+          "targetItemId" : "@d1"
+        }
+      ],
+      "step" : 4
+    },
+    {
+      "do" : "backlinks",
+      "out" : [
+        {
+          "kind" : "child",
+          "sourceBoardId" : "bbhwme2222",
+          "sourceBoardPath" : "/Inicio",
+          "sourceItemId" : "iisubcard2",
+          "sourceTitle" : "Sub",
+          "targetBoardId" : "bbsub22222"
+        },
+        {
+          "kind" : "wiki",
+          "snippet" : "Ver [[Roadmap]] y [[Roadmap#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Inicio/Sub]]",
+          "sourceBoardId" : "bbhwme2222",
+          "sourceBoardPath" : "/Inicio",
+          "sourceItemId" : "@w1",
+          "sourceTitle" : "Ver Roadmap y el objetivo y Nada y /Inicio/Sub",
+          "targetBoardId" : "bbsub22222"
+        }
+      ],
+      "step" : 5
+    },
+    {
+      "do" : "backlinks",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "'/' has no backlinks"
+        }
+      },
+      "step" : 6
+    },
+    {
+      "do" : "renameBoard",
+      "out" : {
+        "deleted" : false,
+        "id" : "bbrwad2222",
+        "permission" : "free",
+        "title" : "Hoja de ruta",
+        "updatedBy" : "user",
+        "version" : 2
+      },
+      "step" : 7
+    },
+    {
+      "do" : "createBoard",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@nada",
+          "permission" : "free",
+          "title" : "Nada",
+          "updatedBy" : "user",
+          "version" : 1
+        }
+      },
+      "step" : 8
+    },
+    {
+      "do" : "snapshot",
+      "out" : {
+        "assets" : [
+
+        ],
+        "batches" : [
+          {
+            "actor" : "user",
+            "id" : "@seed",
+            "intent" : "seed",
+            "status" : "applied"
+          },
+          {
+            "actor" : "agent:test",
+            "id" : "@W1",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W2",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W3",
+            "status" : "applied"
+          }
+        ],
+        "boards" : [
+          {
+            "deleted" : false,
+            "id" : "bbhwme2222",
+            "permission" : "free",
+            "title" : "Inicio",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "bbrwad2222",
+            "permission" : "free",
+            "title" : "Hoja de ruta",
+            "updatedBy" : "user",
+            "version" : 2
+          },
+          {
+            "deleted" : false,
+            "id" : "bbsub22222",
+            "parentId" : "bbhwme2222",
+            "permission" : "free",
+            "title" : "Sub",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "bbiske2222",
+            "permission" : "free",
+            "title" : "Isla",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@nada",
+            "permission" : "free",
+            "title" : "Nada",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "boardsFts" : [
+          {
+            "boardId" : "@nada",
+            "title" : "Nada"
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "title" : "Inicio"
+          },
+          {
+            "boardId" : "bbiske2222",
+            "title" : "Isla"
+          },
+          {
+            "boardId" : "bbrwad2222",
+            "title" : "Hoja de ruta"
+          },
+          {
+            "boardId" : "bbsub22222",
+            "title" : "Sub"
+          }
+        ],
+        "changes" : [
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbhwme2222",
+              "permission" : "free",
+              "title" : "Inicio",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbhwme2222",
+            "entity" : "board",
+            "entityId" : "bbhwme2222",
+            "op" : "create",
+            "seq" : 1
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbrwad2222",
+              "permission" : "free",
+              "title" : "Roadmap",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbrwad2222",
+            "entity" : "board",
+            "entityId" : "bbrwad2222",
+            "op" : "create",
+            "seq" : 2
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbsub22222",
+              "parentId" : "bbhwme2222",
+              "permission" : "free",
+              "title" : "Sub",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbsub22222",
+            "entity" : "board",
+            "entityId" : "bbsub22222",
+            "op" : "create",
+            "seq" : 3
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbiske2222",
+              "permission" : "free",
+              "title" : "Isla",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbiske2222",
+            "entity" : "board",
+            "entityId" : "bbiske2222",
+            "op" : "create",
+            "seq" : 4
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "linkedBoardId" : "bbsub22222"
+              },
+              "deleted" : false,
+              "id" : "iisubcard2",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 400,
+              "z" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "entityId" : "iisubcard2",
+            "op" : "create",
+            "seq" : 5
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbrwad2222",
+              "content" : {
+                "text" : "Objetivo 2025"
+              },
+              "deleted" : false,
+              "id" : "iigwak2222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbrwad2222",
+            "entity" : "item",
+            "entityId" : "iigwak2222",
+            "op" : "create",
+            "seq" : 6
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsub22222",
+              "content" : {
+                "text" : "En sub"
+              },
+              "deleted" : false,
+              "id" : "iisubn2222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbsub22222",
+            "entity" : "item",
+            "entityId" : "iisubn2222",
+            "op" : "create",
+            "seq" : 7
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "text" : "Ver [[Roadmap]] y [[Roadmap#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Inicio/Sub]]"
+              },
+              "deleted" : false,
+              "id" : "@w1",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "entityId" : "@w1",
+            "op" : "create",
+            "seq" : 8
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "text" : "deep lienzo://b/bbrwad2222#iigwak2222 y lienzo://b/bbiske2222 y lienzo://b/zzzzzzzzzz"
+              },
+              "deleted" : false,
+              "id" : "@d1",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 400,
+              "y" : 0,
+              "z" : 3
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "entityId" : "@d1",
+            "op" : "create",
+            "seq" : 9
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "linkedBoardId" : "bbrwad2222",
+                "linkedItemId" : "iigwak2222"
+              },
+              "deleted" : false,
+              "id" : "@r1",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 800,
+              "y" : 0,
+              "z" : 4
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "entityId" : "@r1",
+            "op" : "create",
+            "seq" : 10
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "linkedBoardId" : "bbiske2222"
+              },
+              "deleted" : false,
+              "id" : "@r2",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1100,
+              "y" : 0,
+              "z" : 5
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "entityId" : "@r2",
+            "op" : "create",
+            "seq" : 11
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbhwme2222",
+              "deleted" : false,
+              "fromId" : "@w1",
+              "id" : "@C1",
+              "label" : "sigue",
+              "toId" : "@d1",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbhwme2222",
+            "entity" : "connection",
+            "entityId" : "@C1",
+            "op" : "create",
+            "seq" : 12
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbrwad2222",
+              "permission" : "free",
+              "title" : "Hoja de ruta",
+              "updatedBy" : "user",
+              "version" : 2
+            },
+            "batchId" : "@W2",
+            "before" : {
+              "deleted" : false,
+              "id" : "bbrwad2222",
+              "permission" : "free",
+              "title" : "Roadmap",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "boardId" : "bbrwad2222",
+            "entity" : "board",
+            "entityId" : "bbrwad2222",
+            "op" : "update",
+            "seq" : 13
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "text" : "Ver [[Hoja de ruta]] y [[Hoja de ruta#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Inicio/Sub]]"
+              },
+              "deleted" : false,
+              "id" : "@w1",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W2",
+            "before" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "text" : "Ver [[Roadmap]] y [[Roadmap#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Inicio/Sub]]"
+              },
+              "deleted" : false,
+              "id" : "@w1",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 2
+            },
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "entityId" : "@w1",
+            "op" : "update",
+            "seq" : 14
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@nada",
+              "permission" : "free",
+              "title" : "Nada",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W3",
+            "boardId" : "@nada",
+            "entity" : "board",
+            "entityId" : "@nada",
+            "op" : "create",
+            "seq" : 15
+          }
+        ],
+        "connections" : [
+          {
+            "boardId" : "bbhwme2222",
+            "deleted" : false,
+            "fromId" : "@w1",
+            "id" : "@C1",
+            "label" : "sigue",
+            "toId" : "@d1",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          }
+        ],
+        "items" : [
+          {
+            "boardId" : "bbhwme2222",
+            "content" : {
+              "linkedBoardId" : "bbsub22222"
+            },
+            "deleted" : false,
+            "id" : "iisubcard2",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 400,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbrwad2222",
+            "content" : {
+              "text" : "Objetivo 2025"
+            },
+            "deleted" : false,
+            "id" : "iigwak2222",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbsub22222",
+            "content" : {
+              "text" : "En sub"
+            },
+            "deleted" : false,
+            "id" : "iisubn2222",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "content" : {
+              "text" : "Ver [[Hoja de ruta]] y [[Hoja de ruta#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Inicio/Sub]]"
+            },
+            "deleted" : false,
+            "id" : "@w1",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "content" : {
+              "text" : "deep lienzo://b/bbrwad2222#iigwak2222 y lienzo://b/bbiske2222 y lienzo://b/zzzzzzzzzz"
+            },
+            "deleted" : false,
+            "id" : "@d1",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 400,
+            "y" : 0,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "content" : {
+              "linkedBoardId" : "bbrwad2222",
+              "linkedItemId" : "iigwak2222"
+            },
+            "deleted" : false,
+            "id" : "@r1",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 800,
+            "y" : 0,
+            "z" : 4
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "content" : {
+              "linkedBoardId" : "bbiske2222"
+            },
+            "deleted" : false,
+            "id" : "@r2",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1100,
+            "y" : 0,
+            "z" : 5
+          }
+        ],
+        "itemsFts" : [
+          {
+            "boardId" : "bbhwme2222",
+            "body" : "deep lienzo://b/bbrwad2222#iigwak2222 y lienzo://b/bbiske2222 y lienzo://b/zzzzzzzzzz",
+            "itemId" : "@d1",
+            "kind" : "note",
+            "title" : "deep lienzo://b/bbrwad2222#iigwak2222 y lienzo://b/bbiske2222 y lienzo://b/zzzz…"
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "body" : "",
+            "itemId" : "@r1",
+            "kind" : "ref",
+            "title" : "Hoja de ruta › Objetivo 2025"
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "body" : "",
+            "itemId" : "@r2",
+            "kind" : "ref",
+            "title" : "Isla"
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "body" : "Ver [[Hoja de ruta]] y [[Hoja de ruta#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Inicio/Sub]]",
+            "itemId" : "@w1",
+            "kind" : "note",
+            "title" : "Ver Hoja de ruta y el objetivo y Nada y /Inicio/Sub"
+          },
+          {
+            "boardId" : "bbrwad2222",
+            "body" : "Objetivo 2025",
+            "itemId" : "iigwak2222",
+            "kind" : "note",
+            "title" : "Objetivo 2025"
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "body" : "",
+            "itemId" : "iisubcard2",
+            "kind" : "board",
+            "title" : "Sub"
+          },
+          {
+            "boardId" : "bbsub22222",
+            "body" : "En sub",
+            "itemId" : "iisubn2222",
+            "kind" : "note",
+            "title" : "En sub"
+          }
+        ],
+        "links" : [
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "@d1",
+            "targetBoardId" : "bbiske2222"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "@d1",
+            "targetBoardId" : "bbrwad2222",
+            "targetItemId" : "iigwak2222"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "@r1",
+            "targetBoardId" : "bbrwad2222",
+            "targetItemId" : "iigwak2222"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "@r2",
+            "targetBoardId" : "bbiske2222"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "@w1",
+            "targetBoardId" : "@nada"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "@w1",
+            "targetBoardId" : "bbhwme2222",
+            "targetItemId" : "@d1"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "@w1",
+            "targetBoardId" : "bbrwad2222"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "@w1",
+            "targetBoardId" : "bbrwad2222",
+            "targetItemId" : "iigwak2222"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "@w1",
+            "targetBoardId" : "bbsub22222"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "iisubcard2",
+            "targetBoardId" : "bbsub22222"
+          }
+        ]
+      },
+      "step" : 9
+    },
+    {
+      "do" : "neighbors",
+      "out" : [
+        {
+          "depth" : 1,
+          "direction" : "out",
+          "from" : {
+            "entity" : "board",
+            "id" : "bbhwme2222"
+          },
+          "node" : {
+            "boardId" : "bbsub22222",
+            "entity" : "board",
+            "id" : "bbsub22222",
+            "path" : "/Inicio/Sub",
+            "title" : "Sub"
+          },
+          "via" : "child"
+        },
+        {
+          "depth" : 1,
+          "direction" : "out",
+          "from" : {
+            "entity" : "board",
+            "id" : "bbhwme2222"
+          },
+          "node" : {
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "id" : "iisubcard2",
+            "kind" : "board",
+            "path" : "/Inicio",
+            "title" : "Sub"
+          },
+          "via" : "contains"
+        },
+        {
+          "depth" : 1,
+          "direction" : "out",
+          "from" : {
+            "entity" : "board",
+            "id" : "bbhwme2222"
+          },
+          "node" : {
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "id" : "@w1",
+            "kind" : "note",
+            "path" : "/Inicio",
+            "title" : "Ver Hoja de ruta y el objetivo y Nada y /Inicio/Sub"
+          },
+          "via" : "contains"
+        },
+        {
+          "depth" : 1,
+          "direction" : "out",
+          "from" : {
+            "entity" : "board",
+            "id" : "bbhwme2222"
+          },
+          "node" : {
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "id" : "@d1",
+            "kind" : "note",
+            "path" : "/Inicio",
+            "title" : "deep lienzo://b/bbrwad2222#iigwak2222 y lienzo://b/bbiske2222 y lienzo://b/zzzz…"
+          },
+          "via" : "contains"
+        },
+        {
+          "depth" : 1,
+          "direction" : "out",
+          "from" : {
+            "entity" : "board",
+            "id" : "bbhwme2222"
+          },
+          "node" : {
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "id" : "@r1",
+            "kind" : "ref",
+            "path" : "/Inicio",
+            "title" : "Hoja de ruta › Objetivo 2025"
+          },
+          "via" : "contains"
+        },
+        {
+          "depth" : 1,
+          "direction" : "out",
+          "from" : {
+            "entity" : "board",
+            "id" : "bbhwme2222"
+          },
+          "node" : {
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "id" : "@r2",
+            "kind" : "ref",
+            "path" : "/Inicio",
+            "title" : "Isla"
+          },
+          "via" : "contains"
+        },
+        {
+          "depth" : 2,
+          "direction" : "out",
+          "from" : {
+            "entity" : "board",
+            "id" : "bbsub22222"
+          },
+          "node" : {
+            "boardId" : "bbsub22222",
+            "entity" : "item",
+            "id" : "iisubn2222",
+            "kind" : "note",
+            "path" : "/Inicio/Sub",
+            "title" : "En sub"
+          },
+          "via" : "contains"
+        },
+        {
+          "depth" : 2,
+          "direction" : "out",
+          "from" : {
+            "entity" : "item",
+            "id" : "@w1"
+          },
+          "node" : {
+            "boardId" : "bbrwad2222",
+            "entity" : "board",
+            "id" : "bbrwad2222",
+            "path" : "/Hoja de ruta",
+            "title" : "Hoja de ruta"
+          },
+          "via" : "wiki"
+        },
+        {
+          "depth" : 2,
+          "direction" : "out",
+          "from" : {
+            "entity" : "item",
+            "id" : "@w1"
+          },
+          "node" : {
+            "boardId" : "bbrwad2222",
+            "entity" : "item",
+            "id" : "iigwak2222",
+            "kind" : "note",
+            "path" : "/Hoja de ruta",
+            "title" : "Objetivo 2025"
+          },
+          "via" : "wiki"
+        },
+        {
+          "depth" : 2,
+          "direction" : "out",
+          "from" : {
+            "entity" : "item",
+            "id" : "@w1"
+          },
+          "node" : {
+            "boardId" : "@nada",
+            "entity" : "board",
+            "id" : "@nada",
+            "path" : "/Nada",
+            "title" : "Nada"
+          },
+          "via" : "wiki"
+        },
+        {
+          "depth" : 2,
+          "direction" : "out",
+          "from" : {
+            "entity" : "item",
+            "id" : "@d1"
+          },
+          "node" : {
+            "boardId" : "bbiske2222",
+            "entity" : "board",
+            "id" : "bbiske2222",
+            "path" : "/Isla",
+            "title" : "Isla"
+          },
+          "via" : "wiki"
+        }
+      ],
+      "step" : 10
+    },
+    {
+      "do" : "neighbors",
+      "out" : [
+        {
+          "depth" : 1,
+          "direction" : "out",
+          "from" : {
+            "entity" : "item",
+            "id" : "@w1"
+          },
+          "node" : {
+            "boardId" : "bbrwad2222",
+            "entity" : "board",
+            "id" : "bbrwad2222",
+            "path" : "/Hoja de ruta",
+            "title" : "Hoja de ruta"
+          },
+          "via" : "wiki"
+        },
+        {
+          "depth" : 1,
+          "direction" : "out",
+          "from" : {
+            "entity" : "item",
+            "id" : "@w1"
+          },
+          "node" : {
+            "boardId" : "bbrwad2222",
+            "entity" : "item",
+            "id" : "iigwak2222",
+            "kind" : "note",
+            "path" : "/Hoja de ruta",
+            "title" : "Objetivo 2025"
+          },
+          "via" : "wiki"
+        },
+        {
+          "depth" : 1,
+          "direction" : "out",
+          "from" : {
+            "entity" : "item",
+            "id" : "@w1"
+          },
+          "node" : {
+            "boardId" : "@nada",
+            "entity" : "board",
+            "id" : "@nada",
+            "path" : "/Nada",
+            "title" : "Nada"
+          },
+          "via" : "wiki"
+        },
+        {
+          "depth" : 1,
+          "direction" : "out",
+          "from" : {
+            "entity" : "item",
+            "id" : "@w1"
+          },
+          "node" : {
+            "boardId" : "bbsub22222",
+            "entity" : "board",
+            "id" : "bbsub22222",
+            "path" : "/Inicio/Sub",
+            "title" : "Sub"
+          },
+          "via" : "wiki"
+        },
+        {
+          "depth" : 1,
+          "direction" : "out",
+          "from" : {
+            "entity" : "item",
+            "id" : "@w1"
+          },
+          "label" : "sigue",
+          "node" : {
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "id" : "@d1",
+            "kind" : "note",
+            "path" : "/Inicio",
+            "title" : "deep lienzo://b/bbrwad2222#iigwak2222 y lienzo://b/bbiske2222 y lienzo://b/zzzz…"
+          },
+          "via" : "connection"
+        }
+      ],
+      "step" : 11
+    },
+    {
+      "do" : "neighbors",
+      "out" : [
+        {
+          "depth" : 1,
+          "direction" : "in",
+          "from" : {
+            "entity" : "item",
+            "id" : "@w1"
+          },
+          "node" : {
+            "boardId" : "bbhwme2222",
+            "entity" : "board",
+            "id" : "bbhwme2222",
+            "path" : "/Inicio",
+            "title" : "Inicio"
+          },
+          "via" : "contains"
+        }
+      ],
+      "step" : 12
+    },
+    {
+      "do" : "neighbors",
+      "out" : [
+        {
+          "depth" : 1,
+          "direction" : "in",
+          "from" : {
+            "entity" : "item",
+            "id" : "iigwak2222"
+          },
+          "node" : {
+            "boardId" : "bbrwad2222",
+            "entity" : "board",
+            "id" : "bbrwad2222",
+            "path" : "/Hoja de ruta",
+            "title" : "Hoja de ruta"
+          },
+          "via" : "contains"
+        },
+        {
+          "depth" : 1,
+          "direction" : "in",
+          "from" : {
+            "entity" : "item",
+            "id" : "iigwak2222"
+          },
+          "node" : {
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "id" : "@r1",
+            "kind" : "ref",
+            "path" : "/Inicio",
+            "title" : "Hoja de ruta › Objetivo 2025"
+          },
+          "via" : "ref"
+        },
+        {
+          "depth" : 1,
+          "direction" : "in",
+          "from" : {
+            "entity" : "item",
+            "id" : "iigwak2222"
+          },
+          "node" : {
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "id" : "@d1",
+            "kind" : "note",
+            "path" : "/Inicio",
+            "title" : "deep lienzo://b/bbrwad2222#iigwak2222 y lienzo://b/bbiske2222 y lienzo://b/zzzz…"
+          },
+          "via" : "wiki"
+        },
+        {
+          "depth" : 1,
+          "direction" : "in",
+          "from" : {
+            "entity" : "item",
+            "id" : "iigwak2222"
+          },
+          "node" : {
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "id" : "@w1",
+            "kind" : "note",
+            "path" : "/Inicio",
+            "title" : "Ver Hoja de ruta y el objetivo y Nada y /Inicio/Sub"
+          },
+          "via" : "wiki"
+        },
+        {
+          "depth" : 2,
+          "direction" : "in",
+          "from" : {
+            "entity" : "item",
+            "id" : "@r1"
+          },
+          "node" : {
+            "boardId" : "bbhwme2222",
+            "entity" : "board",
+            "id" : "bbhwme2222",
+            "path" : "/Inicio",
+            "title" : "Inicio"
+          },
+          "via" : "contains"
+        },
+        {
+          "depth" : 2,
+          "direction" : "out",
+          "from" : {
+            "entity" : "item",
+            "id" : "@d1"
+          },
+          "node" : {
+            "boardId" : "bbiske2222",
+            "entity" : "board",
+            "id" : "bbiske2222",
+            "path" : "/Isla",
+            "title" : "Isla"
+          },
+          "via" : "wiki"
+        },
+        {
+          "depth" : 2,
+          "direction" : "out",
+          "from" : {
+            "entity" : "item",
+            "id" : "@w1"
+          },
+          "node" : {
+            "boardId" : "@nada",
+            "entity" : "board",
+            "id" : "@nada",
+            "path" : "/Nada",
+            "title" : "Nada"
+          },
+          "via" : "wiki"
+        },
+        {
+          "depth" : 2,
+          "direction" : "out",
+          "from" : {
+            "entity" : "item",
+            "id" : "@w1"
+          },
+          "node" : {
+            "boardId" : "bbsub22222",
+            "entity" : "board",
+            "id" : "bbsub22222",
+            "path" : "/Inicio/Sub",
+            "title" : "Sub"
+          },
+          "via" : "wiki"
+        }
+      ],
+      "step" : 13
+    },
+    {
+      "do" : "path",
+      "out" : [
+        {
+          "node" : {
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "id" : "@w1",
+            "kind" : "note",
+            "path" : "/Inicio",
+            "title" : "Ver Hoja de ruta y el objetivo y Nada y /Inicio/Sub"
+          }
+        },
+        {
+          "direction" : "out",
+          "node" : {
+            "boardId" : "bbsub22222",
+            "entity" : "board",
+            "id" : "bbsub22222",
+            "path" : "/Inicio/Sub",
+            "title" : "Sub"
+          },
+          "via" : "wiki"
+        },
+        {
+          "direction" : "out",
+          "node" : {
+            "boardId" : "bbsub22222",
+            "entity" : "item",
+            "id" : "iisubn2222",
+            "kind" : "note",
+            "path" : "/Inicio/Sub",
+            "title" : "En sub"
+          },
+          "via" : "contains"
+        }
+      ],
+      "step" : 14
+    },
+    {
+      "do" : "path",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "hint" : "try an undirected search",
+          "message" : "no path from iisubn2222 to @r1"
+        }
+      },
+      "step" : 15
+    },
+    {
+      "do" : "path",
+      "out" : [
+        {
+          "node" : {
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "id" : "@w1",
+            "kind" : "note",
+            "path" : "/Inicio",
+            "title" : "Ver Hoja de ruta y el objetivo y Nada y /Inicio/Sub"
+          }
+        }
+      ],
+      "step" : 16
+    },
+    {
+      "do" : "path",
+      "out" : [
+        {
+          "node" : {
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "id" : "@w1",
+            "kind" : "note",
+            "path" : "/Inicio",
+            "title" : "Ver Hoja de ruta y el objetivo y Nada y /Inicio/Sub"
+          }
+        },
+        {
+          "direction" : "out",
+          "node" : {
+            "boardId" : "@nada",
+            "entity" : "board",
+            "id" : "@nada",
+            "path" : "/Nada",
+            "title" : "Nada"
+          },
+          "via" : "wiki"
+        }
+      ],
+      "step" : 17
+    },
+    {
+      "do" : "tree",
+      "out" : [
+        {
+          "children" : [
+
+          ],
+          "id" : "bbrwad2222",
+          "itemCount" : 1,
+          "path" : "/Hoja de ruta",
+          "permission" : "free",
+          "refs" : [
+
+          ],
+          "title" : "Hoja de ruta",
+          "truncated" : false
+        },
+        {
+          "children" : [
+            {
+              "children" : [
+
+              ],
+              "id" : "bbsub22222",
+              "itemCount" : 1,
+              "path" : "/Inicio/Sub",
+              "permission" : "free",
+              "refs" : [
+
+              ],
+              "title" : "Sub",
+              "truncated" : false
+            }
+          ],
+          "id" : "bbhwme2222",
+          "itemCount" : 5,
+          "path" : "/Inicio",
+          "permission" : "free",
+          "refs" : [
+            {
+              "itemId" : "@r1",
+              "targetBoardId" : "bbrwad2222",
+              "targetItemId" : "iigwak2222",
+              "targetPath" : "/Hoja de ruta#Objetivo 2025",
+              "title" : "Hoja de ruta › Objetivo 2025"
+            },
+            {
+              "itemId" : "@r2",
+              "targetBoardId" : "bbiske2222",
+              "targetPath" : "/Isla",
+              "title" : "Isla"
+            }
+          ],
+          "title" : "Inicio",
+          "truncated" : false
+        },
+        {
+          "children" : [
+
+          ],
+          "id" : "bbiske2222",
+          "itemCount" : 0,
+          "path" : "/Isla",
+          "permission" : "free",
+          "refs" : [
+
+          ],
+          "title" : "Isla",
+          "truncated" : false
+        },
+        {
+          "children" : [
+
+          ],
+          "id" : "@nada",
+          "itemCount" : 0,
+          "path" : "/Nada",
+          "permission" : "free",
+          "refs" : [
+
+          ],
+          "title" : "Nada",
+          "truncated" : false
+        }
+      ],
+      "step" : 18
+    },
+    {
+      "do" : "tree",
+      "out" : [
+        {
+          "children" : [
+
+          ],
+          "id" : "bbhwme2222",
+          "itemCount" : 5,
+          "path" : "/Inicio",
+          "permission" : "free",
+          "refs" : [
+            {
+              "itemId" : "@r1",
+              "targetBoardId" : "bbrwad2222",
+              "targetItemId" : "iigwak2222",
+              "targetPath" : "/Hoja de ruta#Objetivo 2025",
+              "title" : "Hoja de ruta › Objetivo 2025"
+            },
+            {
+              "itemId" : "@r2",
+              "targetBoardId" : "bbiske2222",
+              "targetPath" : "/Isla",
+              "title" : "Isla"
+            }
+          ],
+          "title" : "Inicio",
+          "truncated" : true
+        }
+      ],
+      "step" : 19
+    },
+    {
+      "do" : "boardList",
+      "out" : [
+        {
+          "board" : {
+            "deleted" : false,
+            "id" : "bbrwad2222",
+            "permission" : "free",
+            "title" : "Hoja de ruta",
+            "updatedBy" : "user",
+            "version" : 2
+          },
+          "childCount" : 0,
+          "depth" : 0,
+          "itemCount" : 1,
+          "path" : "/Hoja de ruta"
+        },
+        {
+          "board" : {
+            "deleted" : false,
+            "id" : "bbhwme2222",
+            "permission" : "free",
+            "title" : "Inicio",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          "childCount" : 1,
+          "depth" : 0,
+          "itemCount" : 5,
+          "path" : "/Inicio"
+        },
+        {
+          "board" : {
+            "deleted" : false,
+            "id" : "bbsub22222",
+            "parentId" : "bbhwme2222",
+            "permission" : "free",
+            "title" : "Sub",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          "childCount" : 0,
+          "depth" : 1,
+          "itemCount" : 1,
+          "path" : "/Inicio/Sub"
+        },
+        {
+          "board" : {
+            "deleted" : false,
+            "id" : "bbiske2222",
+            "permission" : "free",
+            "title" : "Isla",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          "childCount" : 0,
+          "depth" : 0,
+          "itemCount" : 0,
+          "path" : "/Isla"
+        },
+        {
+          "board" : {
+            "deleted" : false,
+            "id" : "@nada",
+            "permission" : "free",
+            "title" : "Nada",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          "childCount" : 0,
+          "depth" : 0,
+          "itemCount" : 0,
+          "path" : "/Nada"
+        }
+      ],
+      "step" : 20
+    },
+    {
+      "do" : "boardInfo",
+      "out" : {
+        "backlinks" : [
+
+        ],
+        "board" : {
+          "deleted" : false,
+          "id" : "bbhwme2222",
+          "permission" : "free",
+          "title" : "Inicio",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "children" : [
+          {
+            "deleted" : false,
+            "id" : "bbsub22222",
+            "parentId" : "bbhwme2222",
+            "permission" : "free",
+            "title" : "Sub",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "deepLink" : "lienzo://b/bbhwme2222",
+        "itemCount" : 5,
+        "linksTo" : [
+          {
+            "boardId" : "bbrwad2222",
+            "entity" : "item",
+            "id" : "iigwak2222",
+            "kind" : "note",
+            "path" : "/Hoja de ruta",
+            "title" : "Objetivo 2025"
+          },
+          {
+            "boardId" : "bbiske2222",
+            "entity" : "board",
+            "id" : "bbiske2222",
+            "path" : "/Isla",
+            "title" : "Isla"
+          },
+          {
+            "boardId" : "bbrwad2222",
+            "entity" : "board",
+            "id" : "bbrwad2222",
+            "path" : "/Hoja de ruta",
+            "title" : "Hoja de ruta"
+          },
+          {
+            "boardId" : "@nada",
+            "entity" : "board",
+            "id" : "@nada",
+            "path" : "/Nada",
+            "title" : "Nada"
+          },
+          {
+            "boardId" : "bbsub22222",
+            "entity" : "board",
+            "id" : "bbsub22222",
+            "path" : "/Inicio/Sub",
+            "title" : "Sub"
+          }
+        ],
+        "path" : "/Inicio"
+      },
+      "step" : 21
+    },
+    {
+      "do" : "boardInfo",
+      "out" : {
+        "backlinks" : [
+          {
+            "kind" : "ref",
+            "snippet" : "↗ Hoja de ruta › Objetivo 2025",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceBoardPath" : "/Inicio",
+            "sourceItemId" : "@r1",
+            "sourceTitle" : "Hoja de ruta › Objetivo 2025",
+            "targetBoardId" : "bbrwad2222",
+            "targetItemId" : "iigwak2222"
+          },
+          {
+            "kind" : "wiki",
+            "snippet" : "deep lienzo://b/bbrwad2222#iigwak2222 y lienzo://b/bbiske2222 y lienzo://b/zzzzzzzzzz",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceBoardPath" : "/Inicio",
+            "sourceItemId" : "@d1",
+            "sourceTitle" : "deep lienzo://b/bbrwad2222#iigwak2222 y lienzo://b/bbiske2222 y lienzo://b/zzzz…",
+            "targetBoardId" : "bbrwad2222",
+            "targetItemId" : "iigwak2222"
+          },
+          {
+            "kind" : "wiki",
+            "snippet" : "Ver [[Hoja de ruta]] y [[Hoja de ruta#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Inicio/Sub]]",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceBoardPath" : "/Inicio",
+            "sourceItemId" : "@w1",
+            "sourceTitle" : "Ver Hoja de ruta y el objetivo y Nada y /Inicio/Sub",
+            "targetBoardId" : "bbrwad2222"
+          },
+          {
+            "kind" : "wiki",
+            "snippet" : "Ver [[Hoja de ruta]] y [[Hoja de ruta#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Inicio/Sub]]",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceBoardPath" : "/Inicio",
+            "sourceItemId" : "@w1",
+            "sourceTitle" : "Ver Hoja de ruta y el objetivo y Nada y /Inicio/Sub",
+            "targetBoardId" : "bbrwad2222",
+            "targetItemId" : "iigwak2222"
+          }
+        ],
+        "board" : {
+          "deleted" : false,
+          "id" : "bbrwad2222",
+          "permission" : "free",
+          "title" : "Hoja de ruta",
+          "updatedBy" : "user",
+          "version" : 2
+        },
+        "children" : [
+
+        ],
+        "deepLink" : "lienzo://b/bbrwad2222",
+        "itemCount" : 1,
+        "linksTo" : [
+
+        ],
+        "path" : "/Hoja de ruta"
+      },
+      "step" : 22
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Inicio",
+        "boardTitle" : "Inicio",
+        "deepLink" : "lienzo://b/bbhwme2222#@w1",
+        "item" : {
+          "boardId" : "bbhwme2222",
+          "content" : {
+            "text" : "Ver [[Hoja de ruta]] y [[Hoja de ruta#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Inicio/Sub]]"
+          },
+          "deleted" : false,
+          "id" : "@w1",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 220,
+          "x" : 0,
+          "y" : 0,
+          "z" : 2
+        },
+        "neighbors" : [
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "@w1"
+            },
+            "node" : {
+              "boardId" : "bbrwad2222",
+              "entity" : "board",
+              "id" : "bbrwad2222",
+              "path" : "/Hoja de ruta",
+              "title" : "Hoja de ruta"
+            },
+            "via" : "wiki"
+          },
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "@w1"
+            },
+            "node" : {
+              "boardId" : "bbrwad2222",
+              "entity" : "item",
+              "id" : "iigwak2222",
+              "kind" : "note",
+              "path" : "/Hoja de ruta",
+              "title" : "Objetivo 2025"
+            },
+            "via" : "wiki"
+          },
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "@w1"
+            },
+            "node" : {
+              "boardId" : "@nada",
+              "entity" : "board",
+              "id" : "@nada",
+              "path" : "/Nada",
+              "title" : "Nada"
+            },
+            "via" : "wiki"
+          },
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "@w1"
+            },
+            "node" : {
+              "boardId" : "bbsub22222",
+              "entity" : "board",
+              "id" : "bbsub22222",
+              "path" : "/Inicio/Sub",
+              "title" : "Sub"
+            },
+            "via" : "wiki"
+          },
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "@w1"
+            },
+            "label" : "sigue",
+            "node" : {
+              "boardId" : "bbhwme2222",
+              "entity" : "item",
+              "id" : "@d1",
+              "kind" : "note",
+              "path" : "/Inicio",
+              "title" : "deep lienzo://b/bbrwad2222#iigwak2222 y lienzo://b/bbiske2222 y lienzo://b/zzzz…"
+            },
+            "via" : "connection"
+          }
+        ],
+        "title" : "Ver Hoja de ruta y el objetivo y Nada y /Inicio/Sub"
+      },
+      "step" : 23
+    },
+    {
+      "do" : "markdown",
+      "out" : "# Inicio\n\n`bbhwme2222` · /Inicio · permission: free · 5 cards · 1 connections\n\n- [note] **Ver Hoja de ruta y el objetivo y Nada y /Inicio/Sub** `@w1`\n  → deep lienzo://b/bbrwad2222#iigwak2222 y lienzo://b/bbiske2222 y lienzo://b/zzzz… `@d1` \"sigue\"\n- [note] **deep lienzo://b/bbrwad2222#iigwak2222 y lienzo://b/bbiske2222 y lienzo://b/zzzz…** `@d1`\n- [ref] **Hoja de ruta › Objetivo 2025** `@r1` — ↗ /Hoja de ruta#iigwak2222\n- [ref] **Isla** `@r2` — ↗ /Isla\n- [board] **Sub** `iisubcard2` — ▸ sub-board · 1 cards · /Inicio/Sub\n\n## Connections\n\n- Ver Hoja de ruta y el objetivo y Nada y /Inicio/Sub `@w1` → deep lienzo://b/bbrwad2222#iigwak2222 y lienzo://b/bbiske2222 y lienzo://b/zzzz… `@d1` — \"sigue\" `@C1`\n\n## Hoja de ruta\n\n`bbrwad2222` · /Hoja de ruta · permission: free · 1 cards · 0 connections\n\n- [note] **Objetivo 2025** `iigwak2222`\n\n## Isla\n\n`bbiske2222` · /Isla · permission: free · 0 cards · 0 connections\n\n_(empty board)_\n\n## Sub\n\n`bbsub22222` · /Inicio/Sub · permission: free · 1 cards · 0 connections\n\n- [note] **En sub** `iisubn2222`\n\n",
+      "step" : 24
+    },
+    {
+      "do" : "move",
+      "out" : [
+        {
+          "boardId" : "bbsub22222",
+          "content" : {
+            "text" : "Objetivo 2025"
+          },
+          "deleted" : false,
+          "id" : "iigwak2222",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 220,
+          "x" : 260,
+          "y" : 0,
+          "z" : 2
+        }
+      ],
+      "step" : 25
+    },
+    {
+      "do" : "displayTitle",
+      "out" : "Sub › Objetivo 2025",
+      "step" : 26
+    },
+    {
+      "do" : "moveBoard",
+      "out" : {
+        "deleted" : false,
+        "id" : "bbsub22222",
+        "permission" : "free",
+        "title" : "Sub",
+        "updatedBy" : "user",
+        "version" : 2
+      },
+      "step" : 27
+    },
+    {
+      "do" : "moveBoard",
+      "out" : {
+        "deleted" : false,
+        "id" : "bbsub22222",
+        "parentId" : "bbrwad2222",
+        "permission" : "free",
+        "title" : "Sub",
+        "updatedBy" : "user",
+        "version" : 3
+      },
+      "step" : 28
+    },
+    {
+      "do" : "moveBoard",
+      "out" : {
+        "error" : {
+          "code" : "cycle",
+          "hint" : "choose a parent outside the board's subtree",
+          "message" : "cannot move 'Hoja de ruta' into /Hoja de ruta/Sub: it would become its own ancestor"
+        }
+      },
+      "step" : 29
+    },
+    {
+      "do" : "moveBoard",
+      "out" : {
+        "error" : {
+          "code" : "cycle",
+          "hint" : "choose a parent outside the board's subtree",
+          "message" : "cannot move 'Sub' into /Hoja de ruta/Sub: it would become its own ancestor"
+        }
+      },
+      "step" : 30
+    },
+    {
+      "do" : "moveBoard",
+      "out" : {
+        "deleted" : false,
+        "id" : "bbhwme2222",
+        "parentId" : "bbsub22222",
+        "permission" : "free",
+        "title" : "Inicio",
+        "updatedBy" : "user",
+        "version" : 2
+      },
+      "step" : 31
+    },
+    {
+      "do" : "tree",
+      "out" : [
+        {
+          "children" : [
+            {
+              "children" : [
+                {
+                  "children" : [
+
+                  ],
+                  "id" : "bbhwme2222",
+                  "itemCount" : 4,
+                  "path" : "/Hoja de ruta/Sub/Inicio",
+                  "permission" : "free",
+                  "refs" : [
+                    {
+                      "itemId" : "@r1",
+                      "targetBoardId" : "bbsub22222",
+                      "targetItemId" : "iigwak2222",
+                      "targetPath" : "/Hoja de ruta/Sub#Objetivo 2025",
+                      "title" : "Sub › Objetivo 2025"
+                    },
+                    {
+                      "itemId" : "@r2",
+                      "targetBoardId" : "bbiske2222",
+                      "targetPath" : "/Isla",
+                      "title" : "Isla"
+                    }
+                  ],
+                  "title" : "Inicio",
+                  "truncated" : false
+                }
+              ],
+              "id" : "bbsub22222",
+              "itemCount" : 3,
+              "path" : "/Hoja de ruta/Sub",
+              "permission" : "free",
+              "refs" : [
+
+              ],
+              "title" : "Sub",
+              "truncated" : false
+            }
+          ],
+          "id" : "bbrwad2222",
+          "itemCount" : 1,
+          "path" : "/Hoja de ruta",
+          "permission" : "free",
+          "refs" : [
+
+          ],
+          "title" : "Hoja de ruta",
+          "truncated" : false
+        },
+        {
+          "children" : [
+
+          ],
+          "id" : "bbiske2222",
+          "itemCount" : 0,
+          "path" : "/Isla",
+          "permission" : "free",
+          "refs" : [
+
+          ],
+          "title" : "Isla",
+          "truncated" : false
+        },
+        {
+          "children" : [
+
+          ],
+          "id" : "@nada",
+          "itemCount" : 0,
+          "path" : "/Nada",
+          "permission" : "free",
+          "refs" : [
+
+          ],
+          "title" : "Nada",
+          "truncated" : false
+        }
+      ],
+      "step" : 32
+    },
+    {
+      "do" : "snapshot",
+      "out" : {
+        "assets" : [
+
+        ],
+        "batches" : [
+          {
+            "actor" : "user",
+            "id" : "@seed",
+            "intent" : "seed",
+            "status" : "applied"
+          },
+          {
+            "actor" : "agent:test",
+            "id" : "@W1",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W2",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W3",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W4",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W5",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W6",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W7",
+            "status" : "applied"
+          }
+        ],
+        "boards" : [
+          {
+            "deleted" : false,
+            "id" : "bbhwme2222",
+            "parentId" : "bbsub22222",
+            "permission" : "free",
+            "title" : "Inicio",
+            "updatedBy" : "user",
+            "version" : 2
+          },
+          {
+            "deleted" : false,
+            "id" : "bbrwad2222",
+            "permission" : "free",
+            "title" : "Hoja de ruta",
+            "updatedBy" : "user",
+            "version" : 2
+          },
+          {
+            "deleted" : false,
+            "id" : "bbsub22222",
+            "parentId" : "bbrwad2222",
+            "permission" : "free",
+            "title" : "Sub",
+            "updatedBy" : "user",
+            "version" : 3
+          },
+          {
+            "deleted" : false,
+            "id" : "bbiske2222",
+            "permission" : "free",
+            "title" : "Isla",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@nada",
+            "permission" : "free",
+            "title" : "Nada",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "boardsFts" : [
+          {
+            "boardId" : "@nada",
+            "title" : "Nada"
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "title" : "Inicio"
+          },
+          {
+            "boardId" : "bbiske2222",
+            "title" : "Isla"
+          },
+          {
+            "boardId" : "bbrwad2222",
+            "title" : "Hoja de ruta"
+          },
+          {
+            "boardId" : "bbsub22222",
+            "title" : "Sub"
+          }
+        ],
+        "changes" : [
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbhwme2222",
+              "permission" : "free",
+              "title" : "Inicio",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbhwme2222",
+            "entity" : "board",
+            "entityId" : "bbhwme2222",
+            "op" : "create",
+            "seq" : 1
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbrwad2222",
+              "permission" : "free",
+              "title" : "Roadmap",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbrwad2222",
+            "entity" : "board",
+            "entityId" : "bbrwad2222",
+            "op" : "create",
+            "seq" : 2
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbsub22222",
+              "parentId" : "bbhwme2222",
+              "permission" : "free",
+              "title" : "Sub",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbsub22222",
+            "entity" : "board",
+            "entityId" : "bbsub22222",
+            "op" : "create",
+            "seq" : 3
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbiske2222",
+              "permission" : "free",
+              "title" : "Isla",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbiske2222",
+            "entity" : "board",
+            "entityId" : "bbiske2222",
+            "op" : "create",
+            "seq" : 4
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "linkedBoardId" : "bbsub22222"
+              },
+              "deleted" : false,
+              "id" : "iisubcard2",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 400,
+              "z" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "entityId" : "iisubcard2",
+            "op" : "create",
+            "seq" : 5
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbrwad2222",
+              "content" : {
+                "text" : "Objetivo 2025"
+              },
+              "deleted" : false,
+              "id" : "iigwak2222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbrwad2222",
+            "entity" : "item",
+            "entityId" : "iigwak2222",
+            "op" : "create",
+            "seq" : 6
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsub22222",
+              "content" : {
+                "text" : "En sub"
+              },
+              "deleted" : false,
+              "id" : "iisubn2222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbsub22222",
+            "entity" : "item",
+            "entityId" : "iisubn2222",
+            "op" : "create",
+            "seq" : 7
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "text" : "Ver [[Roadmap]] y [[Roadmap#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Inicio/Sub]]"
+              },
+              "deleted" : false,
+              "id" : "@w1",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "entityId" : "@w1",
+            "op" : "create",
+            "seq" : 8
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "text" : "deep lienzo://b/bbrwad2222#iigwak2222 y lienzo://b/bbiske2222 y lienzo://b/zzzzzzzzzz"
+              },
+              "deleted" : false,
+              "id" : "@d1",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 400,
+              "y" : 0,
+              "z" : 3
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "entityId" : "@d1",
+            "op" : "create",
+            "seq" : 9
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "linkedBoardId" : "bbrwad2222",
+                "linkedItemId" : "iigwak2222"
+              },
+              "deleted" : false,
+              "id" : "@r1",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 800,
+              "y" : 0,
+              "z" : 4
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "entityId" : "@r1",
+            "op" : "create",
+            "seq" : 10
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "linkedBoardId" : "bbiske2222"
+              },
+              "deleted" : false,
+              "id" : "@r2",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1100,
+              "y" : 0,
+              "z" : 5
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "entityId" : "@r2",
+            "op" : "create",
+            "seq" : 11
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbhwme2222",
+              "deleted" : false,
+              "fromId" : "@w1",
+              "id" : "@C1",
+              "label" : "sigue",
+              "toId" : "@d1",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbhwme2222",
+            "entity" : "connection",
+            "entityId" : "@C1",
+            "op" : "create",
+            "seq" : 12
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbrwad2222",
+              "permission" : "free",
+              "title" : "Hoja de ruta",
+              "updatedBy" : "user",
+              "version" : 2
+            },
+            "batchId" : "@W2",
+            "before" : {
+              "deleted" : false,
+              "id" : "bbrwad2222",
+              "permission" : "free",
+              "title" : "Roadmap",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "boardId" : "bbrwad2222",
+            "entity" : "board",
+            "entityId" : "bbrwad2222",
+            "op" : "update",
+            "seq" : 13
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "text" : "Ver [[Hoja de ruta]] y [[Hoja de ruta#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Inicio/Sub]]"
+              },
+              "deleted" : false,
+              "id" : "@w1",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W2",
+            "before" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "text" : "Ver [[Roadmap]] y [[Roadmap#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Inicio/Sub]]"
+              },
+              "deleted" : false,
+              "id" : "@w1",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 2
+            },
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "entityId" : "@w1",
+            "op" : "update",
+            "seq" : 14
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@nada",
+              "permission" : "free",
+              "title" : "Nada",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W3",
+            "boardId" : "@nada",
+            "entity" : "board",
+            "entityId" : "@nada",
+            "op" : "create",
+            "seq" : 15
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsub22222",
+              "content" : {
+                "text" : "Objetivo 2025"
+              },
+              "deleted" : false,
+              "id" : "iigwak2222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 260,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W4",
+            "before" : {
+              "boardId" : "bbrwad2222",
+              "content" : {
+                "text" : "Objetivo 2025"
+              },
+              "deleted" : false,
+              "id" : "iigwak2222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "boardId" : "bbsub22222",
+            "entity" : "item",
+            "entityId" : "iigwak2222",
+            "op" : "update",
+            "seq" : 16
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "linkedBoardId" : "bbsub22222",
+                "linkedItemId" : "iigwak2222"
+              },
+              "deleted" : false,
+              "id" : "@r1",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 800,
+              "y" : 0,
+              "z" : 4
+            },
+            "batchId" : "@W4",
+            "before" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "linkedBoardId" : "bbrwad2222",
+                "linkedItemId" : "iigwak2222"
+              },
+              "deleted" : false,
+              "id" : "@r1",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 800,
+              "y" : 0,
+              "z" : 4
+            },
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "entityId" : "@r1",
+            "op" : "update",
+            "seq" : 17
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "text" : "Ver [[Hoja de ruta]] y [[Sub#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Inicio/Sub]]"
+              },
+              "deleted" : false,
+              "id" : "@w1",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W4",
+            "before" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "text" : "Ver [[Hoja de ruta]] y [[Hoja de ruta#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Inicio/Sub]]"
+              },
+              "deleted" : false,
+              "id" : "@w1",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 2
+            },
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "entityId" : "@w1",
+            "op" : "update",
+            "seq" : 18
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbsub22222",
+              "permission" : "free",
+              "title" : "Sub",
+              "updatedBy" : "user",
+              "version" : 2
+            },
+            "batchId" : "@W5",
+            "before" : {
+              "deleted" : false,
+              "id" : "bbsub22222",
+              "parentId" : "bbhwme2222",
+              "permission" : "free",
+              "title" : "Sub",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "boardId" : "bbsub22222",
+            "entity" : "board",
+            "entityId" : "bbsub22222",
+            "op" : "update",
+            "seq" : 19
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "linkedBoardId" : "bbsub22222"
+              },
+              "deleted" : true,
+              "id" : "iisubcard2",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 0,
+              "y" : 400,
+              "z" : 1
+            },
+            "batchId" : "@W5",
+            "before" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "linkedBoardId" : "bbsub22222"
+              },
+              "deleted" : false,
+              "id" : "iisubcard2",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 400,
+              "z" : 1
+            },
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "entityId" : "iisubcard2",
+            "op" : "delete",
+            "seq" : 20
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "text" : "Ver [[Hoja de ruta]] y [[Sub#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Sub]]"
+              },
+              "deleted" : false,
+              "id" : "@w1",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 4,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W5",
+            "before" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "text" : "Ver [[Hoja de ruta]] y [[Sub#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Inicio/Sub]]"
+              },
+              "deleted" : false,
+              "id" : "@w1",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 2
+            },
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "entityId" : "@w1",
+            "op" : "update",
+            "seq" : 21
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbsub22222",
+              "parentId" : "bbrwad2222",
+              "permission" : "free",
+              "title" : "Sub",
+              "updatedBy" : "user",
+              "version" : 3
+            },
+            "batchId" : "@W6",
+            "before" : {
+              "deleted" : false,
+              "id" : "bbsub22222",
+              "permission" : "free",
+              "title" : "Sub",
+              "updatedBy" : "user",
+              "version" : 2
+            },
+            "boardId" : "bbsub22222",
+            "entity" : "board",
+            "entityId" : "bbsub22222",
+            "op" : "update",
+            "seq" : 22
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbrwad2222",
+              "content" : {
+                "linkedBoardId" : "bbsub22222"
+              },
+              "deleted" : false,
+              "id" : "@I1",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W6",
+            "boardId" : "bbrwad2222",
+            "entity" : "item",
+            "entityId" : "@I1",
+            "op" : "create",
+            "seq" : 23
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "text" : "Ver [[Hoja de ruta]] y [[Sub#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Hoja de ruta/Sub]]"
+              },
+              "deleted" : false,
+              "id" : "@w1",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 5,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W6",
+            "before" : {
+              "boardId" : "bbhwme2222",
+              "content" : {
+                "text" : "Ver [[Hoja de ruta]] y [[Sub#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Sub]]"
+              },
+              "deleted" : false,
+              "id" : "@w1",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 4,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 2
+            },
+            "boardId" : "bbhwme2222",
+            "entity" : "item",
+            "entityId" : "@w1",
+            "op" : "update",
+            "seq" : 24
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbhwme2222",
+              "parentId" : "bbsub22222",
+              "permission" : "free",
+              "title" : "Inicio",
+              "updatedBy" : "user",
+              "version" : 2
+            },
+            "batchId" : "@W7",
+            "before" : {
+              "deleted" : false,
+              "id" : "bbhwme2222",
+              "permission" : "free",
+              "title" : "Inicio",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "boardId" : "bbhwme2222",
+            "entity" : "board",
+            "entityId" : "bbhwme2222",
+            "op" : "update",
+            "seq" : 25
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbsub22222",
+              "content" : {
+                "linkedBoardId" : "bbhwme2222"
+              },
+              "deleted" : false,
+              "id" : "@I2",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 520,
+              "y" : 0,
+              "z" : 3
+            },
+            "batchId" : "@W7",
+            "boardId" : "bbsub22222",
+            "entity" : "item",
+            "entityId" : "@I2",
+            "op" : "create",
+            "seq" : 26
+          }
+        ],
+        "connections" : [
+          {
+            "boardId" : "bbhwme2222",
+            "deleted" : false,
+            "fromId" : "@w1",
+            "id" : "@C1",
+            "label" : "sigue",
+            "toId" : "@d1",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          }
+        ],
+        "items" : [
+          {
+            "boardId" : "bbhwme2222",
+            "content" : {
+              "linkedBoardId" : "bbsub22222"
+            },
+            "deleted" : true,
+            "id" : "iisubcard2",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : 0,
+            "y" : 400,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbsub22222",
+            "content" : {
+              "text" : "Objetivo 2025"
+            },
+            "deleted" : false,
+            "id" : "iigwak2222",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : 260,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbsub22222",
+            "content" : {
+              "text" : "En sub"
+            },
+            "deleted" : false,
+            "id" : "iisubn2222",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "content" : {
+              "text" : "Ver [[Hoja de ruta]] y [[Sub#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Hoja de ruta/Sub]]"
+            },
+            "deleted" : false,
+            "id" : "@w1",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 5,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "content" : {
+              "text" : "deep lienzo://b/bbrwad2222#iigwak2222 y lienzo://b/bbiske2222 y lienzo://b/zzzzzzzzzz"
+            },
+            "deleted" : false,
+            "id" : "@d1",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 400,
+            "y" : 0,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "content" : {
+              "linkedBoardId" : "bbsub22222",
+              "linkedItemId" : "iigwak2222"
+            },
+            "deleted" : false,
+            "id" : "@r1",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : 800,
+            "y" : 0,
+            "z" : 4
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "content" : {
+              "linkedBoardId" : "bbiske2222"
+            },
+            "deleted" : false,
+            "id" : "@r2",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1100,
+            "y" : 0,
+            "z" : 5
+          },
+          {
+            "boardId" : "bbrwad2222",
+            "content" : {
+              "linkedBoardId" : "bbsub22222"
+            },
+            "deleted" : false,
+            "id" : "@I1",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbsub22222",
+            "content" : {
+              "linkedBoardId" : "bbhwme2222"
+            },
+            "deleted" : false,
+            "id" : "@I2",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 520,
+            "y" : 0,
+            "z" : 3
+          }
+        ],
+        "itemsFts" : [
+          {
+            "boardId" : "bbrwad2222",
+            "body" : "",
+            "itemId" : "@I1",
+            "kind" : "board",
+            "title" : "Sub"
+          },
+          {
+            "boardId" : "bbsub22222",
+            "body" : "",
+            "itemId" : "@I2",
+            "kind" : "board",
+            "title" : "Inicio"
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "body" : "deep lienzo://b/bbrwad2222#iigwak2222 y lienzo://b/bbiske2222 y lienzo://b/zzzzzzzzzz",
+            "itemId" : "@d1",
+            "kind" : "note",
+            "title" : "deep lienzo://b/bbrwad2222#iigwak2222 y lienzo://b/bbiske2222 y lienzo://b/zzzz…"
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "body" : "",
+            "itemId" : "@r1",
+            "kind" : "ref",
+            "title" : "Sub › Objetivo 2025"
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "body" : "",
+            "itemId" : "@r2",
+            "kind" : "ref",
+            "title" : "Isla"
+          },
+          {
+            "boardId" : "bbhwme2222",
+            "body" : "Ver [[Hoja de ruta]] y [[Sub#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Hoja de ruta/Sub]]",
+            "itemId" : "@w1",
+            "kind" : "note",
+            "title" : "Ver Hoja de ruta y el objetivo y Nada y /Hoja de ruta/Sub"
+          },
+          {
+            "boardId" : "bbsub22222",
+            "body" : "Objetivo 2025",
+            "itemId" : "iigwak2222",
+            "kind" : "note",
+            "title" : "Objetivo 2025"
+          },
+          {
+            "boardId" : "bbsub22222",
+            "body" : "En sub",
+            "itemId" : "iisubn2222",
+            "kind" : "note",
+            "title" : "En sub"
+          }
+        ],
+        "links" : [
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "@d1",
+            "targetBoardId" : "bbiske2222"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "@r1",
+            "targetBoardId" : "bbsub22222",
+            "targetItemId" : "iigwak2222"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "@r2",
+            "targetBoardId" : "bbiske2222"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "@w1",
+            "targetBoardId" : "@nada"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "@w1",
+            "targetBoardId" : "bbhwme2222",
+            "targetItemId" : "@d1"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "@w1",
+            "targetBoardId" : "bbrwad2222"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "@w1",
+            "targetBoardId" : "bbsub22222"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "bbhwme2222",
+            "sourceItemId" : "@w1",
+            "targetBoardId" : "bbsub22222",
+            "targetItemId" : "iigwak2222"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "bbrwad2222",
+            "sourceItemId" : "@I1",
+            "targetBoardId" : "bbsub22222"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "bbsub22222",
+            "sourceItemId" : "@I2",
+            "targetBoardId" : "bbhwme2222"
+          }
+        ]
+      },
+      "step" : 33
+    }
+  ]
+}

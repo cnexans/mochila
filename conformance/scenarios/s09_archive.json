@@ -1,0 +1,57 @@
+{
+  "description": ".lienzo export/import: archive shape (root without parent, outside targets carry titles, assets with base64), import with NEW ids (all references remapped, deep links in notes rewritten), board card under parent + ref card from linkFrom, sha256 asset dedupe, outside refs kept when present / turned into notes when missing, missing images -> notes, parent cycles reattached, clamped geometry; archives written by the Swift CLI and by the Kotlin port; decode validation.",
+  "seed": {
+    "boards": [
+      {"id": "bbsrc22222", "title": "Fuente"},
+      {"id": "bbsrcch222", "title": "Sub fuente", "parentId": "bbsrc22222"},
+      {"id": "bbwut22222", "title": "Fuera"},
+      {"id": "bbdest2222", "title": "Destino"}
+    ],
+    "items": [
+      {"id": "iisrccard2", "boardId": "bbsrc22222", "kind": "board", "x": 0, "y": 400, "z": 1, "content": {"linkedBoardId": "bbsrcch222"}},
+      {"id": "iiwutn2222", "boardId": "bbwut22222", "kind": "note", "x": 0, "y": 0, "z": 1, "content": {"text": "Fuera nota"}},
+      {"id": "iidestn222", "boardId": "bbdest2222", "kind": "note", "x": 0, "y": 0, "z": 1, "content": {"text": "Ya en destino"}}
+    ]
+  },
+  "steps": [
+    {"do": "importAsset", "file": "assets/pixel.png", "name": "pixel.png"},
+    {"do": "apply", "board": "Fuente", "actor": "user", "plan": [
+      {"op": "add", "kind": "column", "title": "Col", "ref": "col", "at": [0, 0]},
+      {"op": "add", "text": "en col", "in": "$col", "ref": "incol"},
+      {"op": "add", "kind": "image", "assetId": "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08", "ref": "img", "at": [400, 0]},
+      {"op": "add", "text": "A [[Sub fuente]]", "ref": "a", "at": [800, 0], "color": "green"},
+      {"op": "connect", "from": "$a", "to": "$img", "label": "ver"},
+      {"op": "add", "text": "profunda", "board": "Sub fuente", "ref": "deep", "at": [0, 0]},
+      {"op": "link", "to": "$deep", "ref": "intref", "at": [1200, 0]},
+      {"op": "link", "to": "Fuera", "ref": "extref", "at": [1500, 0]},
+      {"op": "link", "to": "Fuera#Fuera nota", "ref": "extitem", "at": [1800, 0]},
+      {"op": "add", "kind": "link", "url": "https://example.com", "title": "Web", "ref": "web", "at": [2100, 0]}
+    ]},
+    {"do": "edit", "item": "@a", "patch": {"text": "A [[Sub fuente]] lienzo://b/bbsrcch222#@deep y lienzo://b/bbwut22222"}},
+    {"do": "exportArchive", "board": "Fuente", "withChildren": true, "as": "full"},
+    {"do": "exportArchive", "board": "Fuente", "withChildren": false, "includeAssetData": false, "as": "flat"},
+    {"do": "importArchive", "archive": "full", "parent": "Destino", "linkFrom": "Destino", "actor": "agent:test", "as": "imp"},
+    {"do": "markdown", "board": "@imp", "depth": 1},
+    {"do": "boardSnapshot", "board": "Destino"},
+    {"do": "importArchive", "archive": "flat", "actor": "user", "as": "flatimp"},
+    {"do": "boardSnapshot", "board": "@flatimp"},
+    {"do": "importArchive", "file": "archives/crafted.lienzo", "parent": "Destino", "actor": "user", "as": "crafted"},
+    {"do": "tree", "board": "@crafted"},
+    {"do": "boardSnapshot", "board": "@crafted"},
+    {"do": "importArchive", "file": "archives/swift-cli.lienzo", "actor": "user", "as": "fromswift"},
+    {"do": "tree", "board": "@fromswift"},
+    {"do": "markdown", "board": "@fromswift", "depth": 5},
+    {"do": "importArchive", "file": "archives/kotlin-core.lienzo", "actor": "user", "as": "fromkotlin"},
+    {"do": "tree", "board": "@fromkotlin"},
+    {"do": "markdown", "board": "@fromkotlin", "depth": 5},
+    {"do": "importArchive", "archive": "full", "parent": "Fuera", "actor": "agent:test"},
+    {"do": "setPermission", "board": "Fuera", "permission": "readonly"},
+    {"do": "importArchive", "archive": "full", "parent": "Fuera", "actor": "agent:test"},
+    {"do": "importArchive", "archive": "full", "linkFrom": "Nowhere", "actor": "agent:test"},
+    {"do": "decodeArchive", "file": "archives/crafted.lienzo"},
+    {"do": "decodeArchive", "text": "{\"format\":\"other\",\"version\":1,\"exportedAt\":0,\"root\":\"a\",\"boards\":[],\"items\":[],\"connections\":[],\"assets\":[]}"},
+    {"do": "decodeArchive", "text": "{\"format\":\"lienzo\",\"version\":2,\"exportedAt\":0,\"root\":\"a\",\"boards\":[],\"items\":[],\"connections\":[],\"assets\":[]}"},
+    {"do": "decodeArchive", "text": "{\"format\":\"lienzo\",\"version\":1,\"exportedAt\":0,\"root\":\"a\",\"boards\":[],\"items\":[],\"connections\":[],\"assets\":[]}"},
+    {"do": "snapshot"}
+  ]
+}

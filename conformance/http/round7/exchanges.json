@@ -1,0 +1,202 @@
+{
+ "description": "Review round 7: image bombs, Adobe one-byte CMaps, CMap entry and render-operator budgets, a removed YouTube video, a summary equal to the title, a mixed public/private DNS answer (generate.py)",
+ "hosts": {
+  "evil.test": [
+   "93.184.216.34",
+   "127.0.0.1"
+  ]
+ },
+ "exchanges": [
+  {
+   "url": "https://r7.test/articulo-bomba",
+   "status": 200,
+   "headers": {
+    "content-type": "text/html; charset=utf-8"
+   },
+   "body": "articulo-bomba.html"
+  },
+  {
+   "url": "https://r7.test/bomba.png",
+   "status": 200,
+   "headers": {
+    "content-type": "image/png"
+   },
+   "body": "bomba.png"
+  },
+  {
+   "url": "https://r7.test/icono.png",
+   "status": 200,
+   "headers": {
+    "content-type": "image/png"
+   },
+   "body": "icono.png"
+  },
+  {
+   "url": "https://r7.test/pagina-a",
+   "status": 200,
+   "headers": {
+    "content-type": "text/html; charset=utf-8"
+   },
+   "body": "pagina-a.html"
+  },
+  {
+   "url": "https://r7.test/pagina-b",
+   "status": 200,
+   "headers": {
+    "content-type": "text/html; charset=utf-8"
+   },
+   "body": "pagina-b.html"
+  },
+  {
+   "url": "https://r7.test/a.png",
+   "status": 200,
+   "headers": {
+    "content-type": "image/png"
+   },
+   "body": "a.png"
+  },
+  {
+   "url": "https://r7.test/b.png",
+   "status": 200,
+   "headers": {
+    "content-type": "image/png"
+   },
+   "body": "b.png"
+  },
+  {
+   "url": "https://r7.test/foto-redirigida.png",
+   "status": 302,
+   "headers": {
+    "location": "http://127.0.0.1:8080/router/backup.png"
+   }
+  },
+  {
+   "url": "https://r7.test/adobe.pdf",
+   "status": 200,
+   "headers": {
+    "content-type": "application/pdf"
+   },
+   "body": "adobe.pdf"
+  },
+  {
+   "url": "https://r7.test/cmap-rangos.pdf",
+   "status": 200,
+   "headers": {
+    "content-type": "application/pdf"
+   },
+   "body": "cmap-rangos.pdf"
+  },
+  {
+   "url": "https://r7.test/trazos.pdf",
+   "status": 200,
+   "headers": {
+    "content-type": "application/pdf"
+   },
+   "body": "trazos.pdf"
+  },
+  {
+   "url": "https://r7.test/formulario-trazos.pdf",
+   "status": 200,
+   "headers": {
+    "content-type": "application/pdf"
+   },
+   "body": "formulario-trazos.pdf"
+  },
+  {
+   "url": "https://r7.test/dibujo.pdf",
+   "status": 200,
+   "headers": {
+    "content-type": "application/pdf"
+   },
+   "body": "dibujo.pdf"
+  },
+  {
+   "url": "https://r7.test/favicon.ico",
+   "status": 404,
+   "headers": {
+    "content-type": "text/html"
+   },
+   "body": "404.html"
+  },
+  {
+   "url": "https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Daaaaaaaaaaa",
+   "status": 400,
+   "headers": {
+    "content-type": "text/html"
+   },
+   "body": "400.txt"
+  },
+  {
+   "url": "https://i.ytimg.com/vi/aaaaaaaaaaa/maxresdefault.jpg",
+   "status": 404,
+   "headers": {
+    "content-type": "text/html"
+   },
+   "body": "404.html"
+  },
+  {
+   "url": "https://i.ytimg.com/vi/aaaaaaaaaaa/hqdefault.jpg",
+   "status": 404,
+   "headers": {
+    "content-type": "text/html"
+   },
+   "body": "404.html"
+  },
+  {
+   "url": "https://www.youtube.com/watch?v=aaaaaaaaaaa",
+   "status": 200,
+   "headers": {
+    "content-type": "text/html; charset=utf-8"
+   },
+   "body": "watch.html"
+  },
+  {
+   "url": "https://tienda.test/dp/B0D1XD1ZV3",
+   "status": 200,
+   "headers": {
+    "content-type": "text/html; charset=utf-8"
+   },
+   "body": "tienda.html"
+  },
+  {
+   "url": "https://tienda.test/icono.png",
+   "status": 200,
+   "headers": {
+    "content-type": "image/png"
+   },
+   "body": "icono.png"
+  },
+  {
+   "url": "https://evil.test/articulo",
+   "status": 200,
+   "headers": {
+    "content-type": "text/html; charset=utf-8"
+   },
+   "body": "evil.html"
+  },
+  {
+   "url": "https://evil.test/favicon.ico",
+   "status": 404,
+   "headers": {
+    "content-type": "text/html"
+   },
+   "body": "404.html"
+  },
+  {
+   "url": "http://127.0.0.1:8080/router/backup.png",
+   "status": 200,
+   "headers": {
+    "content-type": "image/png"
+   },
+   "body": "a.png"
+  },
+  {
+   "url": "http://127.0.0.1:8080/favicon.ico",
+   "status": 200,
+   "headers": {
+    "content-type": "image/png"
+   },
+   "body": "icono.png"
+  }
+ ]
+}

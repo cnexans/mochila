@@ -1,0 +1,2640 @@
+{
+  "steps" : [
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@W1",
+        "changes" : 18,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@n1",
+            "kind" : "note",
+            "op" : 0,
+            "ref" : "n1"
+          },
+          {
+            "entity" : "item",
+            "id" : "@n2",
+            "kind" : "note",
+            "op" : 1,
+            "ref" : "n2"
+          },
+          {
+            "entity" : "item",
+            "id" : "@n3",
+            "kind" : "note",
+            "op" : 2,
+            "ref" : "n3"
+          },
+          {
+            "entity" : "item",
+            "id" : "@n4",
+            "kind" : "note",
+            "op" : 3,
+            "ref" : "n4"
+          },
+          {
+            "entity" : "item",
+            "id" : "@n5",
+            "kind" : "note",
+            "op" : 4,
+            "ref" : "n5"
+          },
+          {
+            "entity" : "item",
+            "id" : "@n6",
+            "kind" : "note",
+            "op" : 5,
+            "ref" : "n6"
+          },
+          {
+            "entity" : "item",
+            "id" : "@n7",
+            "kind" : "note",
+            "op" : 6,
+            "ref" : "n7"
+          },
+          {
+            "entity" : "item",
+            "id" : "@l1",
+            "kind" : "link",
+            "op" : 7,
+            "ref" : "l1"
+          },
+          {
+            "entity" : "item",
+            "id" : "@r1",
+            "kind" : "note",
+            "op" : 8,
+            "ref" : "r1"
+          },
+          {
+            "entity" : "item",
+            "id" : "@b1",
+            "kind" : "note",
+            "op" : 9,
+            "ref" : "b1"
+          },
+          {
+            "entity" : "item",
+            "id" : "@col",
+            "kind" : "column",
+            "op" : 10,
+            "ref" : "col"
+          },
+          {
+            "entity" : "item",
+            "id" : "@ca",
+            "kind" : "note",
+            "op" : 11,
+            "ref" : "ca"
+          },
+          {
+            "entity" : "item",
+            "id" : "@cb",
+            "kind" : "note",
+            "op" : 12,
+            "ref" : "cb"
+          },
+          {
+            "entity" : "item",
+            "id" : "@c0",
+            "kind" : "note",
+            "op" : 13,
+            "ref" : "c0"
+          },
+          {
+            "entity" : "item",
+            "id" : "@cm",
+            "kind" : "note",
+            "op" : 14,
+            "ref" : "cm"
+          },
+          {
+            "entity" : "item",
+            "id" : "@ce",
+            "kind" : "note",
+            "op" : 15,
+            "ref" : "ce"
+          },
+          {
+            "entity" : "item",
+            "id" : "@nc",
+            "kind" : "note",
+            "op" : 16,
+            "ref" : "nc"
+          },
+          {
+            "entity" : "item",
+            "id" : "@ncb",
+            "kind" : "note",
+            "op" : 17,
+            "ref" : "ncb"
+          }
+        ],
+        "refs" : {
+          "b1" : "@b1",
+          "c0" : "@c0",
+          "ca" : "@ca",
+          "cb" : "@cb",
+          "ce" : "@ce",
+          "cm" : "@cm",
+          "col" : "@col",
+          "l1" : "@l1",
+          "n1" : "@n1",
+          "n2" : "@n2",
+          "n3" : "@n3",
+          "n4" : "@n4",
+          "n5" : "@n5",
+          "n6" : "@n6",
+          "n7" : "@n7",
+          "nc" : "@nc",
+          "ncb" : "@ncb",
+          "r1" : "@r1"
+        },
+        "status" : "applied"
+      },
+      "step" : 0
+    },
+    {
+      "do" : "list",
+      "out" : [
+        {
+          "id" : "@n1",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "uno",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "id" : "@n2",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "dos",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 260,
+          "y" : 0
+        },
+        {
+          "id" : "@n3",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "tres",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 520,
+          "y" : 0
+        },
+        {
+          "id" : "@n4",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "cuatro",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 780,
+          "y" : 0
+        },
+        {
+          "id" : "@n5",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "cinco",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 1040,
+          "y" : 0
+        },
+        {
+          "children" : [
+            "@c0",
+            "@ca",
+            "@cm",
+            "@cb",
+            "@ce"
+          ],
+          "id" : "@col",
+          "inConnections" : 0,
+          "kind" : "column",
+          "outConnections" : 0,
+          "title" : "Columna",
+          "updatedBy" : "agent:test",
+          "w" : 260,
+          "x" : 3000,
+          "y" : 0
+        },
+        {
+          "columnId" : "@col",
+          "columnTitle" : "Columna",
+          "id" : "@c0",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "c-first",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 3012,
+          "y" : 44
+        },
+        {
+          "columnId" : "@col",
+          "columnTitle" : "Columna",
+          "id" : "@ca",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "c-a",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 3012,
+          "y" : 95
+        },
+        {
+          "columnId" : "@col",
+          "columnTitle" : "Columna",
+          "id" : "@cm",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "c-middle",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 3012,
+          "y" : 146
+        },
+        {
+          "columnId" : "@col",
+          "columnTitle" : "Columna",
+          "id" : "@cb",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "c-b",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 3012,
+          "y" : 197
+        },
+        {
+          "columnId" : "@col",
+          "columnTitle" : "Columna",
+          "id" : "@ce",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "c-end",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 3012,
+          "y" : 248
+        },
+        {
+          "id" : "@nc",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "near column child",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 3320,
+          "y" : 0
+        },
+        {
+          "id" : "@n6",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "seis",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 0,
+          "y" : 83
+        },
+        {
+          "id" : "@n7",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "siete",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 260,
+          "y" : 83
+        },
+        {
+          "id" : "@b1",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "debajo de uno",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 890.5,
+          "y" : 103
+        },
+        {
+          "id" : "@l1",
+          "inConnections" : 0,
+          "kind" : "link",
+          "outConnections" : 0,
+          "title" : "https://example.com/a",
+          "updatedBy" : "agent:test",
+          "url" : "https://example.com/a",
+          "w" : 260,
+          "x" : 600,
+          "y" : 130
+        },
+        {
+          "id" : "@r1",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "derecha de uno",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 280,
+          "y" : 156.5
+        },
+        {
+          "id" : "@ncb",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "near column child below",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 3000,
+          "y" : 371
+        }
+      ],
+      "step" : 1
+    },
+    {
+      "do" : "move",
+      "out" : [
+        {
+          "boardId" : "bbpkace222",
+          "content" : {
+            "text" : "seis"
+          },
+          "deleted" : false,
+          "id" : "@n6",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 220,
+          "x" : -500,
+          "y" : -500,
+          "z" : 6
+        },
+        {
+          "boardId" : "bbpkace222",
+          "content" : {
+            "text" : "siete"
+          },
+          "deleted" : false,
+          "id" : "@n7",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 220,
+          "x" : -240,
+          "y" : -500,
+          "z" : 7
+        }
+      ],
+      "step" : 2
+    },
+    {
+      "do" : "move",
+      "out" : [
+        {
+          "boardId" : "bbpkace222",
+          "content" : {
+            "text" : "seis"
+          },
+          "deleted" : false,
+          "id" : "@n6",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 3,
+          "w" : 220,
+          "x" : -489.5,
+          "y" : -479.75,
+          "z" : 6
+        }
+      ],
+      "step" : 3
+    },
+    {
+      "do" : "move",
+      "out" : [
+        {
+          "boardId" : "bbpkace222",
+          "content" : {
+            "text" : "cinco"
+          },
+          "deleted" : false,
+          "id" : "@n5",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 220,
+          "x" : -240,
+          "y" : -397,
+          "z" : 5
+        },
+        {
+          "boardId" : "bbpkace222",
+          "content" : {
+            "text" : "cuatro"
+          },
+          "deleted" : false,
+          "id" : "@n4",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 220,
+          "x" : 10.5,
+          "y" : -397,
+          "z" : 4
+        }
+      ],
+      "step" : 4
+    },
+    {
+      "do" : "move",
+      "out" : [
+        {
+          "boardId" : "bbpkace222",
+          "content" : {
+            "text" : "tres"
+          },
+          "deleted" : false,
+          "id" : "@n3",
+          "kind" : "note",
+          "parentItemId" : "@col",
+          "sortIndex" : -0.5,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 220,
+          "x" : 3012,
+          "y" : 95,
+          "z" : 3
+        },
+        {
+          "boardId" : "bbpkace222",
+          "content" : {
+            "text" : "dos"
+          },
+          "deleted" : false,
+          "id" : "@n2",
+          "kind" : "note",
+          "parentItemId" : "@col",
+          "sortIndex" : -0.25,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 220,
+          "x" : 3012,
+          "y" : 146,
+          "z" : 2
+        }
+      ],
+      "step" : 5
+    },
+    {
+      "do" : "move",
+      "out" : [
+        {
+          "boardId" : "bbpkace222",
+          "content" : {
+            "text" : "c-a"
+          },
+          "deleted" : false,
+          "id" : "@ca",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 220,
+          "x" : 3320,
+          "y" : 73.5,
+          "z" : 12
+        },
+        {
+          "boardId" : "bbpkace222",
+          "content" : {
+            "text" : "uno"
+          },
+          "deleted" : false,
+          "id" : "@n1",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 1,
+          "w" : 220,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        }
+      ],
+      "step" : 6
+    },
+    {
+      "do" : "move",
+      "out" : [
+        {
+          "boardId" : "bbpkace222",
+          "content" : {
+            "text" : "c-b"
+          },
+          "deleted" : false,
+          "id" : "@cb",
+          "kind" : "note",
+          "sortIndex" : 1,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 220,
+          "x" : 100,
+          "y" : 2000,
+          "z" : 13
+        }
+      ],
+      "step" : 7
+    },
+    {
+      "do" : "move",
+      "out" : [
+        {
+          "boardId" : "bbextra222",
+          "content" : {
+            "text" : "siete"
+          },
+          "deleted" : false,
+          "id" : "@n7",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 3,
+          "w" : 220,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        },
+        {
+          "boardId" : "bbextra222",
+          "content" : {
+            "siteName" : "example.com",
+            "url" : "https://example.com/a"
+          },
+          "deleted" : false,
+          "id" : "@l1",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 260,
+          "x" : 300,
+          "y" : 0,
+          "z" : 2
+        }
+      ],
+      "step" : 8
+    },
+    {
+      "do" : "move",
+      "out" : [
+        {
+          "boardId" : "bbextra222",
+          "content" : {
+            "title" : "Columna"
+          },
+          "deleted" : false,
+          "id" : "@col",
+          "kind" : "column",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 260,
+          "x" : 600,
+          "y" : 0,
+          "z" : 3
+        }
+      ],
+      "step" : 9
+    },
+    {
+      "do" : "list",
+      "out" : [
+        {
+          "id" : "@n7",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "siete",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "id" : "@l1",
+          "inConnections" : 0,
+          "kind" : "link",
+          "outConnections" : 0,
+          "title" : "https://example.com/a",
+          "updatedBy" : "user",
+          "url" : "https://example.com/a",
+          "w" : 260,
+          "x" : 300,
+          "y" : 0
+        },
+        {
+          "children" : [
+            "@c0",
+            "@n3",
+            "@n2",
+            "@cm",
+            "@ce"
+          ],
+          "id" : "@col",
+          "inConnections" : 0,
+          "kind" : "column",
+          "outConnections" : 0,
+          "title" : "Columna",
+          "updatedBy" : "user",
+          "w" : 260,
+          "x" : 600,
+          "y" : 0
+        },
+        {
+          "columnId" : "@col",
+          "columnTitle" : "Columna",
+          "id" : "@c0",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "c-first",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 612,
+          "y" : 44
+        },
+        {
+          "columnId" : "@col",
+          "columnTitle" : "Columna",
+          "id" : "@n3",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "tres",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 612,
+          "y" : 95
+        },
+        {
+          "columnId" : "@col",
+          "columnTitle" : "Columna",
+          "id" : "@n2",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "dos",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 612,
+          "y" : 146
+        },
+        {
+          "columnId" : "@col",
+          "columnTitle" : "Columna",
+          "id" : "@cm",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "c-middle",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 612,
+          "y" : 197
+        },
+        {
+          "columnId" : "@col",
+          "columnTitle" : "Columna",
+          "id" : "@ce",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "c-end",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 612,
+          "y" : 248
+        }
+      ],
+      "step" : 10
+    },
+    {
+      "do" : "move",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "cannot place an item next to itself"
+        }
+      },
+      "step" : 11
+    },
+    {
+      "do" : "move",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "hint" : "move it to the board first",
+          "message" : "item @r1 is on another board than @n7"
+        }
+      },
+      "step" : 12
+    },
+    {
+      "do" : "move",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "x must be a finite number between -10000000 and 10000000 (got 20000000.0)"
+        }
+      },
+      "step" : 13
+    },
+    {
+      "do" : "move",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "y must be a finite number between -10000000 and 10000000 (got -19999843.5)"
+        }
+      },
+      "step" : 14
+    },
+    {
+      "do" : "move",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "@r1 is a note, not a column"
+        }
+      },
+      "step" : 15
+    },
+    {
+      "do" : "move",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "column @col is on another board"
+        }
+      },
+      "step" : 16
+    },
+    {
+      "do" : "move",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "columns cannot be nested"
+        }
+      },
+      "step" : 17
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "width must be positive and at most 1000000 (got 0.0)"
+        }
+      },
+      "step" : 18
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "width must be positive and at most 1000000 (got 2000000.0)"
+        }
+      },
+      "step" : 19
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "height must be positive and at most 1000000 (got -1.0)"
+        }
+      },
+      "step" : 20
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "x must be a finite number between -10000000 and 10000000 (got 1e+20)"
+        }
+      },
+      "step" : 21
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "y must be a finite number between -10000000 and 10000000 (got -10000001.0)"
+        }
+      },
+      "step" : 22
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (add): near card @n7 is on another board"
+        }
+      },
+      "step" : 23
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (add): column @col is on another board"
+        }
+      },
+      "step" : 24
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (add): columns cannot be nested"
+        }
+      },
+      "step" : 25
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (add): @r1 is a note, not a column"
+        }
+      },
+      "step" : 26
+    },
+    {
+      "do" : "snapshot",
+      "out" : {
+        "assets" : [
+
+        ],
+        "batches" : [
+          {
+            "actor" : "user",
+            "id" : "@seed",
+            "intent" : "seed",
+            "status" : "applied"
+          },
+          {
+            "actor" : "agent:test",
+            "id" : "@W1",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W2",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W3",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W4",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W5",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W6",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W7",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W8",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W9",
+            "status" : "applied"
+          }
+        ],
+        "boards" : [
+          {
+            "deleted" : false,
+            "id" : "bbpkace222",
+            "permission" : "free",
+            "title" : "Colocación",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "bbextra222",
+            "permission" : "free",
+            "title" : "Otro",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "boardsFts" : [
+          {
+            "boardId" : "bbextra222",
+            "title" : "Otro"
+          },
+          {
+            "boardId" : "bbpkace222",
+            "title" : "Colocación"
+          }
+        ],
+        "changes" : [
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbpkace222",
+              "permission" : "free",
+              "title" : "Colocación",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbpkace222",
+            "entity" : "board",
+            "entityId" : "bbpkace222",
+            "op" : "create",
+            "seq" : 1
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbextra222",
+              "permission" : "free",
+              "title" : "Otro",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbextra222",
+            "entity" : "board",
+            "entityId" : "bbextra222",
+            "op" : "create",
+            "seq" : 2
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "uno"
+              },
+              "deleted" : false,
+              "id" : "@n1",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@n1",
+            "op" : "create",
+            "seq" : 3
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "dos"
+              },
+              "deleted" : false,
+              "id" : "@n2",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 260,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@n2",
+            "op" : "create",
+            "seq" : 4
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "tres"
+              },
+              "deleted" : false,
+              "id" : "@n3",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 520,
+              "y" : 0,
+              "z" : 3
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@n3",
+            "op" : "create",
+            "seq" : 5
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "cuatro"
+              },
+              "deleted" : false,
+              "id" : "@n4",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 780,
+              "y" : 0,
+              "z" : 4
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@n4",
+            "op" : "create",
+            "seq" : 6
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "cinco"
+              },
+              "deleted" : false,
+              "id" : "@n5",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1040,
+              "y" : 0,
+              "z" : 5
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@n5",
+            "op" : "create",
+            "seq" : 7
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "seis"
+              },
+              "deleted" : false,
+              "id" : "@n6",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 83,
+              "z" : 6
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@n6",
+            "op" : "create",
+            "seq" : 8
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "siete"
+              },
+              "deleted" : false,
+              "id" : "@n7",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 260,
+              "y" : 83,
+              "z" : 7
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@n7",
+            "op" : "create",
+            "seq" : 9
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "siteName" : "example.com",
+                "url" : "https://example.com/a"
+              },
+              "deleted" : false,
+              "id" : "@l1",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 260,
+              "x" : 600,
+              "y" : 130,
+              "z" : 8
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@l1",
+            "op" : "create",
+            "seq" : 10
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "derecha de uno"
+              },
+              "deleted" : false,
+              "id" : "@r1",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 280,
+              "y" : 156.5,
+              "z" : 9
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@r1",
+            "op" : "create",
+            "seq" : 11
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "debajo de uno"
+              },
+              "deleted" : false,
+              "id" : "@b1",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 890.5,
+              "y" : 103,
+              "z" : 10
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@b1",
+            "op" : "create",
+            "seq" : 12
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "title" : "Columna"
+              },
+              "deleted" : false,
+              "id" : "@col",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 260,
+              "x" : 3000,
+              "y" : 0,
+              "z" : 11
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@col",
+            "op" : "create",
+            "seq" : 13
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "c-a"
+              },
+              "deleted" : false,
+              "id" : "@ca",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 3012,
+              "y" : 44,
+              "z" : 12
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@ca",
+            "op" : "create",
+            "seq" : 14
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "c-b"
+              },
+              "deleted" : false,
+              "id" : "@cb",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 1,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 3012,
+              "y" : 95,
+              "z" : 13
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@cb",
+            "op" : "create",
+            "seq" : 15
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "c-first"
+              },
+              "deleted" : false,
+              "id" : "@c0",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : -1,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 3012,
+              "y" : 44,
+              "z" : 14
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@c0",
+            "op" : "create",
+            "seq" : 16
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "c-middle"
+              },
+              "deleted" : false,
+              "id" : "@cm",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 0.5,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 3012,
+              "y" : 146,
+              "z" : 15
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@cm",
+            "op" : "create",
+            "seq" : 17
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "c-end"
+              },
+              "deleted" : false,
+              "id" : "@ce",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 2,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 3012,
+              "y" : 248,
+              "z" : 16
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@ce",
+            "op" : "create",
+            "seq" : 18
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "near column child"
+              },
+              "deleted" : false,
+              "id" : "@nc",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 3320,
+              "y" : 0,
+              "z" : 17
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@nc",
+            "op" : "create",
+            "seq" : 19
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "near column child below"
+              },
+              "deleted" : false,
+              "id" : "@ncb",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 3000,
+              "y" : 371,
+              "z" : 18
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@ncb",
+            "op" : "create",
+            "seq" : 20
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "seis"
+              },
+              "deleted" : false,
+              "id" : "@n6",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : -500,
+              "y" : -500,
+              "z" : 6
+            },
+            "batchId" : "@W2",
+            "before" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "seis"
+              },
+              "deleted" : false,
+              "id" : "@n6",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 83,
+              "z" : 6
+            },
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@n6",
+            "op" : "update",
+            "seq" : 21
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "siete"
+              },
+              "deleted" : false,
+              "id" : "@n7",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : -240,
+              "y" : -500,
+              "z" : 7
+            },
+            "batchId" : "@W2",
+            "before" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "siete"
+              },
+              "deleted" : false,
+              "id" : "@n7",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 260,
+              "y" : 83,
+              "z" : 7
+            },
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@n7",
+            "op" : "update",
+            "seq" : 22
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "seis"
+              },
+              "deleted" : false,
+              "id" : "@n6",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 220,
+              "x" : -489.5,
+              "y" : -479.75,
+              "z" : 6
+            },
+            "batchId" : "@W3",
+            "before" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "seis"
+              },
+              "deleted" : false,
+              "id" : "@n6",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : -500,
+              "y" : -500,
+              "z" : 6
+            },
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@n6",
+            "op" : "update",
+            "seq" : 23
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "cinco"
+              },
+              "deleted" : false,
+              "id" : "@n5",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : -240,
+              "y" : -397,
+              "z" : 5
+            },
+            "batchId" : "@W4",
+            "before" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "cinco"
+              },
+              "deleted" : false,
+              "id" : "@n5",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1040,
+              "y" : 0,
+              "z" : 5
+            },
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@n5",
+            "op" : "update",
+            "seq" : 24
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "cuatro"
+              },
+              "deleted" : false,
+              "id" : "@n4",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 10.5,
+              "y" : -397,
+              "z" : 4
+            },
+            "batchId" : "@W4",
+            "before" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "cuatro"
+              },
+              "deleted" : false,
+              "id" : "@n4",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 780,
+              "y" : 0,
+              "z" : 4
+            },
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@n4",
+            "op" : "update",
+            "seq" : 25
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "tres"
+              },
+              "deleted" : false,
+              "id" : "@n3",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : -0.5,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 3012,
+              "y" : 95,
+              "z" : 3
+            },
+            "batchId" : "@W5",
+            "before" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "tres"
+              },
+              "deleted" : false,
+              "id" : "@n3",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 520,
+              "y" : 0,
+              "z" : 3
+            },
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@n3",
+            "op" : "update",
+            "seq" : 26
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "dos"
+              },
+              "deleted" : false,
+              "id" : "@n2",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : -0.25,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 3012,
+              "y" : 146,
+              "z" : 2
+            },
+            "batchId" : "@W5",
+            "before" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "dos"
+              },
+              "deleted" : false,
+              "id" : "@n2",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 260,
+              "y" : 0,
+              "z" : 2
+            },
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@n2",
+            "op" : "update",
+            "seq" : 27
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "c-a"
+              },
+              "deleted" : false,
+              "id" : "@ca",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 3320,
+              "y" : 73.5,
+              "z" : 12
+            },
+            "batchId" : "@W6",
+            "before" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "c-a"
+              },
+              "deleted" : false,
+              "id" : "@ca",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 3012,
+              "y" : 197,
+              "z" : 12
+            },
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@ca",
+            "op" : "update",
+            "seq" : 28
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "c-b"
+              },
+              "deleted" : false,
+              "id" : "@cb",
+              "kind" : "note",
+              "sortIndex" : 1,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 100,
+              "y" : 2000,
+              "z" : 13
+            },
+            "batchId" : "@W7",
+            "before" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "c-b"
+              },
+              "deleted" : false,
+              "id" : "@cb",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 1,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 3012,
+              "y" : 248,
+              "z" : 13
+            },
+            "boardId" : "bbpkace222",
+            "entity" : "item",
+            "entityId" : "@cb",
+            "op" : "update",
+            "seq" : 29
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbextra222",
+              "content" : {
+                "text" : "siete"
+              },
+              "deleted" : false,
+              "id" : "@n7",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W8",
+            "before" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "siete"
+              },
+              "deleted" : false,
+              "id" : "@n7",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : -240,
+              "y" : -500,
+              "z" : 7
+            },
+            "boardId" : "bbextra222",
+            "entity" : "item",
+            "entityId" : "@n7",
+            "op" : "update",
+            "seq" : 30
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbextra222",
+              "content" : {
+                "siteName" : "example.com",
+                "url" : "https://example.com/a"
+              },
+              "deleted" : false,
+              "id" : "@l1",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 300,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W8",
+            "before" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "siteName" : "example.com",
+                "url" : "https://example.com/a"
+              },
+              "deleted" : false,
+              "id" : "@l1",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 260,
+              "x" : 600,
+              "y" : 130,
+              "z" : 8
+            },
+            "boardId" : "bbextra222",
+            "entity" : "item",
+            "entityId" : "@l1",
+            "op" : "update",
+            "seq" : 31
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbextra222",
+              "content" : {
+                "title" : "Columna"
+              },
+              "deleted" : false,
+              "id" : "@col",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 600,
+              "y" : 0,
+              "z" : 3
+            },
+            "batchId" : "@W9",
+            "before" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "title" : "Columna"
+              },
+              "deleted" : false,
+              "id" : "@col",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 260,
+              "x" : 3000,
+              "y" : 0,
+              "z" : 11
+            },
+            "boardId" : "bbextra222",
+            "entity" : "item",
+            "entityId" : "@col",
+            "op" : "update",
+            "seq" : 32
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbextra222",
+              "content" : {
+                "text" : "c-first"
+              },
+              "deleted" : false,
+              "id" : "@c0",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : -1,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 612,
+              "y" : 44,
+              "z" : 14
+            },
+            "batchId" : "@W9",
+            "before" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "c-first"
+              },
+              "deleted" : false,
+              "id" : "@c0",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : -1,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 3012,
+              "y" : 44,
+              "z" : 14
+            },
+            "boardId" : "bbextra222",
+            "entity" : "item",
+            "entityId" : "@c0",
+            "op" : "update",
+            "seq" : 33
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbextra222",
+              "content" : {
+                "text" : "tres"
+              },
+              "deleted" : false,
+              "id" : "@n3",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : -0.5,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 220,
+              "x" : 612,
+              "y" : 95,
+              "z" : 3
+            },
+            "batchId" : "@W9",
+            "before" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "tres"
+              },
+              "deleted" : false,
+              "id" : "@n3",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : -0.5,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 3012,
+              "y" : 95,
+              "z" : 3
+            },
+            "boardId" : "bbextra222",
+            "entity" : "item",
+            "entityId" : "@n3",
+            "op" : "update",
+            "seq" : 34
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbextra222",
+              "content" : {
+                "text" : "dos"
+              },
+              "deleted" : false,
+              "id" : "@n2",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : -0.25,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 220,
+              "x" : 612,
+              "y" : 146,
+              "z" : 2
+            },
+            "batchId" : "@W9",
+            "before" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "dos"
+              },
+              "deleted" : false,
+              "id" : "@n2",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : -0.25,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 3012,
+              "y" : 146,
+              "z" : 2
+            },
+            "boardId" : "bbextra222",
+            "entity" : "item",
+            "entityId" : "@n2",
+            "op" : "update",
+            "seq" : 35
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbextra222",
+              "content" : {
+                "text" : "c-middle"
+              },
+              "deleted" : false,
+              "id" : "@cm",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 0.5,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 612,
+              "y" : 197,
+              "z" : 15
+            },
+            "batchId" : "@W9",
+            "before" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "c-middle"
+              },
+              "deleted" : false,
+              "id" : "@cm",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 0.5,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 3012,
+              "y" : 197,
+              "z" : 15
+            },
+            "boardId" : "bbextra222",
+            "entity" : "item",
+            "entityId" : "@cm",
+            "op" : "update",
+            "seq" : 36
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbextra222",
+              "content" : {
+                "text" : "c-end"
+              },
+              "deleted" : false,
+              "id" : "@ce",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 2,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 612,
+              "y" : 248,
+              "z" : 16
+            },
+            "batchId" : "@W9",
+            "before" : {
+              "boardId" : "bbpkace222",
+              "content" : {
+                "text" : "c-end"
+              },
+              "deleted" : false,
+              "id" : "@ce",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 2,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 3012,
+              "y" : 248,
+              "z" : 16
+            },
+            "boardId" : "bbextra222",
+            "entity" : "item",
+            "entityId" : "@ce",
+            "op" : "update",
+            "seq" : 37
+          }
+        ],
+        "connections" : [
+
+        ],
+        "items" : [
+          {
+            "boardId" : "bbpkace222",
+            "content" : {
+              "text" : "uno"
+            },
+            "deleted" : false,
+            "id" : "@n1",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbextra222",
+            "content" : {
+              "text" : "dos"
+            },
+            "deleted" : false,
+            "id" : "@n2",
+            "kind" : "note",
+            "parentItemId" : "@col",
+            "sortIndex" : -0.25,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 220,
+            "x" : 612,
+            "y" : 146,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbextra222",
+            "content" : {
+              "text" : "tres"
+            },
+            "deleted" : false,
+            "id" : "@n3",
+            "kind" : "note",
+            "parentItemId" : "@col",
+            "sortIndex" : -0.5,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 220,
+            "x" : 612,
+            "y" : 95,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbpkace222",
+            "content" : {
+              "text" : "cuatro"
+            },
+            "deleted" : false,
+            "id" : "@n4",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : 10.5,
+            "y" : -397,
+            "z" : 4
+          },
+          {
+            "boardId" : "bbpkace222",
+            "content" : {
+              "text" : "cinco"
+            },
+            "deleted" : false,
+            "id" : "@n5",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : -240,
+            "y" : -397,
+            "z" : 5
+          },
+          {
+            "boardId" : "bbpkace222",
+            "content" : {
+              "text" : "seis"
+            },
+            "deleted" : false,
+            "id" : "@n6",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 220,
+            "x" : -489.5,
+            "y" : -479.75,
+            "z" : 6
+          },
+          {
+            "boardId" : "bbextra222",
+            "content" : {
+              "text" : "siete"
+            },
+            "deleted" : false,
+            "id" : "@n7",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbextra222",
+            "content" : {
+              "siteName" : "example.com",
+              "url" : "https://example.com/a"
+            },
+            "deleted" : false,
+            "id" : "@l1",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 260,
+            "x" : 300,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbpkace222",
+            "content" : {
+              "text" : "derecha de uno"
+            },
+            "deleted" : false,
+            "id" : "@r1",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 280,
+            "y" : 156.5,
+            "z" : 9
+          },
+          {
+            "boardId" : "bbpkace222",
+            "content" : {
+              "text" : "debajo de uno"
+            },
+            "deleted" : false,
+            "id" : "@b1",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 890.5,
+            "y" : 103,
+            "z" : 10
+          },
+          {
+            "boardId" : "bbextra222",
+            "content" : {
+              "title" : "Columna"
+            },
+            "deleted" : false,
+            "id" : "@col",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 260,
+            "x" : 600,
+            "y" : 0,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbpkace222",
+            "content" : {
+              "text" : "c-a"
+            },
+            "deleted" : false,
+            "id" : "@ca",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : 3320,
+            "y" : 73.5,
+            "z" : 12
+          },
+          {
+            "boardId" : "bbpkace222",
+            "content" : {
+              "text" : "c-b"
+            },
+            "deleted" : false,
+            "id" : "@cb",
+            "kind" : "note",
+            "sortIndex" : 1,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : 100,
+            "y" : 2000,
+            "z" : 13
+          },
+          {
+            "boardId" : "bbextra222",
+            "content" : {
+              "text" : "c-first"
+            },
+            "deleted" : false,
+            "id" : "@c0",
+            "kind" : "note",
+            "parentItemId" : "@col",
+            "sortIndex" : -1,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : 612,
+            "y" : 44,
+            "z" : 14
+          },
+          {
+            "boardId" : "bbextra222",
+            "content" : {
+              "text" : "c-middle"
+            },
+            "deleted" : false,
+            "id" : "@cm",
+            "kind" : "note",
+            "parentItemId" : "@col",
+            "sortIndex" : 0.5,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : 612,
+            "y" : 197,
+            "z" : 15
+          },
+          {
+            "boardId" : "bbextra222",
+            "content" : {
+              "text" : "c-end"
+            },
+            "deleted" : false,
+            "id" : "@ce",
+            "kind" : "note",
+            "parentItemId" : "@col",
+            "sortIndex" : 2,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : 612,
+            "y" : 248,
+            "z" : 16
+          },
+          {
+            "boardId" : "bbpkace222",
+            "content" : {
+              "text" : "near column child"
+            },
+            "deleted" : false,
+            "id" : "@nc",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 3320,
+            "y" : 0,
+            "z" : 17
+          },
+          {
+            "boardId" : "bbpkace222",
+            "content" : {
+              "text" : "near column child below"
+            },
+            "deleted" : false,
+            "id" : "@ncb",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 3000,
+            "y" : 371,
+            "z" : 18
+          }
+        ],
+        "itemsFts" : [
+          {
+            "boardId" : "bbpkace222",
+            "body" : "debajo de uno",
+            "itemId" : "@b1",
+            "kind" : "note",
+            "title" : "debajo de uno"
+          },
+          {
+            "boardId" : "bbextra222",
+            "body" : "c-first",
+            "itemId" : "@c0",
+            "kind" : "note",
+            "title" : "c-first"
+          },
+          {
+            "boardId" : "bbpkace222",
+            "body" : "c-a",
+            "itemId" : "@ca",
+            "kind" : "note",
+            "title" : "c-a"
+          },
+          {
+            "boardId" : "bbpkace222",
+            "body" : "c-b",
+            "itemId" : "@cb",
+            "kind" : "note",
+            "title" : "c-b"
+          },
+          {
+            "boardId" : "bbextra222",
+            "body" : "c-end",
+            "itemId" : "@ce",
+            "kind" : "note",
+            "title" : "c-end"
+          },
+          {
+            "boardId" : "bbextra222",
+            "body" : "c-middle",
+            "itemId" : "@cm",
+            "kind" : "note",
+            "title" : "c-middle"
+          },
+          {
+            "boardId" : "bbextra222",
+            "body" : "",
+            "itemId" : "@col",
+            "kind" : "column",
+            "title" : "Columna"
+          },
+          {
+            "boardId" : "bbextra222",
+            "body" : "https://example.com/a\nexample.com",
+            "itemId" : "@l1",
+            "kind" : "link",
+            "title" : "https://example.com/a"
+          },
+          {
+            "boardId" : "bbpkace222",
+            "body" : "uno",
+            "itemId" : "@n1",
+            "kind" : "note",
+            "title" : "uno"
+          },
+          {
+            "boardId" : "bbextra222",
+            "body" : "dos",
+            "itemId" : "@n2",
+            "kind" : "note",
+            "title" : "dos"
+          },
+          {
+            "boardId" : "bbextra222",
+            "body" : "tres",
+            "itemId" : "@n3",
+            "kind" : "note",
+            "title" : "tres"
+          },
+          {
+            "boardId" : "bbpkace222",
+            "body" : "cuatro",
+            "itemId" : "@n4",
+            "kind" : "note",
+            "title" : "cuatro"
+          },
+          {
+            "boardId" : "bbpkace222",
+            "body" : "cinco",
+            "itemId" : "@n5",
+            "kind" : "note",
+            "title" : "cinco"
+          },
+          {
+            "boardId" : "bbpkace222",
+            "body" : "seis",
+            "itemId" : "@n6",
+            "kind" : "note",
+            "title" : "seis"
+          },
+          {
+            "boardId" : "bbextra222",
+            "body" : "siete",
+            "itemId" : "@n7",
+            "kind" : "note",
+            "title" : "siete"
+          },
+          {
+            "boardId" : "bbpkace222",
+            "body" : "near column child",
+            "itemId" : "@nc",
+            "kind" : "note",
+            "title" : "near column child"
+          },
+          {
+            "boardId" : "bbpkace222",
+            "body" : "near column child below",
+            "itemId" : "@ncb",
+            "kind" : "note",
+            "title" : "near column child below"
+          },
+          {
+            "boardId" : "bbpkace222",
+            "body" : "derecha de uno",
+            "itemId" : "@r1",
+            "kind" : "note",
+            "title" : "derecha de uno"
+          }
+        ],
+        "links" : [
+
+        ]
+      },
+      "step" : 27
+    }
+  ]
+}

@@ -1,0 +1,4569 @@
+{
+  "steps" : [
+    {
+      "do" : "wikiLinkIssues",
+      "out" : [
+
+      ],
+      "step" : 0
+    },
+    {
+      "do" : "resolveWikiTarget",
+      "out" : {
+        "resolved" : {
+          "boardId" : "bbruta2222",
+          "itemId" : null
+        }
+      },
+      "step" : 1
+    },
+    {
+      "do" : "resolveWikiTarget",
+      "out" : {
+        "resolved" : {
+          "boardId" : "bbruta2222",
+          "itemId" : "iimeta2222"
+        }
+      },
+      "step" : 2
+    },
+    {
+      "do" : "resolveWikiTarget",
+      "out" : {
+        "resolved" : {
+          "boardId" : "bbpan22222",
+          "itemId" : null
+        }
+      },
+      "step" : 3
+    },
+    {
+      "do" : "resolveWikiTarget",
+      "out" : {
+        "unresolved" : true
+      },
+      "step" : 4
+    },
+    {
+      "do" : "resolveWikiTarget",
+      "out" : {
+        "unresolved" : true
+      },
+      "step" : 5
+    },
+    {
+      "do" : "createBoard",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@g1",
+          "parentId" : "bbcasa2222",
+          "permission" : "free",
+          "title" : "Gemelo",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "card" : {
+          "boardId" : "bbcasa2222",
+          "content" : {
+            "linkedBoardId" : "@g1"
+          },
+          "deleted" : false,
+          "id" : "@g1_card",
+          "kind" : "board",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 220,
+          "x" : 260,
+          "y" : 0,
+          "z" : 2
+        }
+      },
+      "step" : 6
+    },
+    {
+      "do" : "createBoard",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@g2",
+          "parentId" : "bbprdct222",
+          "permission" : "free",
+          "title" : "Gemelo",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "card" : {
+          "boardId" : "bbprdct222",
+          "content" : {
+            "linkedBoardId" : "@g2"
+          },
+          "deleted" : false,
+          "id" : "@g2_card",
+          "kind" : "board",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 220,
+          "x" : 260,
+          "y" : 400,
+          "z" : 2
+        }
+      },
+      "step" : 7
+    },
+    {
+      "do" : "resolveWikiTarget",
+      "out" : {
+        "ambiguous" : [
+          {
+            "entity" : "board",
+            "id" : "@g1",
+            "path" : "/Casa/Gemelo",
+            "title" : "Gemelo"
+          },
+          {
+            "entity" : "board",
+            "id" : "@g2",
+            "path" : "/Producto/Gemelo",
+            "title" : "Gemelo"
+          }
+        ]
+      },
+      "step" : 8
+    },
+    {
+      "do" : "resolveWikiTarget",
+      "out" : {
+        "resolved" : {
+          "boardId" : "@g1",
+          "itemId" : null
+        }
+      },
+      "step" : 9
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@W3",
+        "changes" : 1,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@issues",
+            "kind" : "note",
+            "op" : 0,
+            "ref" : "issues"
+          }
+        ],
+        "refs" : {
+          "issues" : "@issues"
+        },
+        "status" : "applied"
+      },
+      "step" : 10
+    },
+    {
+      "do" : "wikiLinkIssues",
+      "out" : {
+        "@issues" : [
+          {
+            "board" : "Gemelo",
+            "candidates" : [
+              {
+                "entity" : "board",
+                "id" : "@g1",
+                "path" : "/Casa/Gemelo",
+                "title" : "Gemelo"
+              },
+              {
+                "entity" : "board",
+                "id" : "@g2",
+                "path" : "/Producto/Gemelo",
+                "title" : "Gemelo"
+              }
+            ],
+            "problem" : "ambiguous",
+            "text" : "[[Gemelo]]"
+          },
+          {
+            "board" : "No existe",
+            "problem" : "unresolved",
+            "text" : "[[No existe]]"
+          },
+          {
+            "board" : "Ruta",
+            "card" : "Falta",
+            "problem" : "unresolved",
+            "text" : "[[Ruta#Falta]]"
+          }
+        ]
+      },
+      "step" : 11
+    },
+    {
+      "do" : "renameBoard",
+      "out" : {
+        "deleted" : false,
+        "id" : "bbruta2222",
+        "permission" : "free",
+        "title" : "Hoja de ruta",
+        "updatedBy" : "user",
+        "version" : 2
+      },
+      "step" : 12
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Casa",
+        "boardTitle" : "Casa",
+        "deepLink" : "lienzo://b/bbcasa2222#iinta22222",
+        "item" : {
+          "boardId" : "bbcasa2222",
+          "content" : {
+            "text" : "Ver [[Hoja de ruta]], [[Hoja de ruta#Meta|la meta]], [[/Producto/Plan]] y [[bbruta2222]]"
+          },
+          "deleted" : false,
+          "id" : "iinta22222",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 220,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        },
+        "neighbors" : [
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "iinta22222"
+            },
+            "node" : {
+              "boardId" : "bbruta2222",
+              "entity" : "board",
+              "id" : "bbruta2222",
+              "path" : "/Hoja de ruta",
+              "title" : "Hoja de ruta"
+            },
+            "via" : "wiki"
+          },
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "iinta22222"
+            },
+            "node" : {
+              "boardId" : "bbruta2222",
+              "entity" : "item",
+              "id" : "iimeta2222",
+              "kind" : "note",
+              "path" : "/Hoja de ruta",
+              "title" : "Meta"
+            },
+            "via" : "wiki"
+          },
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "iinta22222"
+            },
+            "node" : {
+              "boardId" : "bbpan22222",
+              "entity" : "board",
+              "id" : "bbpan22222",
+              "path" : "/Producto/Plan",
+              "title" : "Plan"
+            },
+            "via" : "wiki"
+          }
+        ],
+        "title" : "Ver Hoja de ruta, la meta, /Producto/Plan y bbruta2222"
+      },
+      "step" : 13
+    },
+    {
+      "do" : "renameBoard",
+      "out" : {
+        "deleted" : false,
+        "id" : "bbprdct222",
+        "permission" : "free",
+        "title" : "Plataforma",
+        "updatedBy" : "agent:test",
+        "version" : 2
+      },
+      "step" : 14
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Casa",
+        "boardTitle" : "Casa",
+        "deepLink" : "lienzo://b/bbcasa2222#iinta22222",
+        "item" : {
+          "boardId" : "bbcasa2222",
+          "content" : {
+            "text" : "Ver [[Hoja de ruta]], [[Hoja de ruta#Meta|la meta]], [[/Plataforma/Plan]] y [[bbruta2222]]"
+          },
+          "deleted" : false,
+          "id" : "iinta22222",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "agent:test",
+          "version" : 3,
+          "w" : 220,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        },
+        "neighbors" : [
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "iinta22222"
+            },
+            "node" : {
+              "boardId" : "bbruta2222",
+              "entity" : "board",
+              "id" : "bbruta2222",
+              "path" : "/Hoja de ruta",
+              "title" : "Hoja de ruta"
+            },
+            "via" : "wiki"
+          },
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "iinta22222"
+            },
+            "node" : {
+              "boardId" : "bbruta2222",
+              "entity" : "item",
+              "id" : "iimeta2222",
+              "kind" : "note",
+              "path" : "/Hoja de ruta",
+              "title" : "Meta"
+            },
+            "via" : "wiki"
+          },
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "iinta22222"
+            },
+            "node" : {
+              "boardId" : "bbpan22222",
+              "entity" : "board",
+              "id" : "bbpan22222",
+              "path" : "/Plataforma/Plan",
+              "title" : "Plan"
+            },
+            "via" : "wiki"
+          }
+        ],
+        "title" : "Ver Hoja de ruta, la meta, /Plataforma/Plan y bbruta2222"
+      },
+      "step" : 15
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "bbruta2222",
+        "content" : {
+          "text" : "Meta 2026\nQ1 y Q2"
+        },
+        "deleted" : false,
+        "id" : "iimeta2222",
+        "kind" : "note",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 2,
+        "w" : 220,
+        "x" : 0,
+        "y" : 0,
+        "z" : 1
+      },
+      "step" : 16
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Casa",
+        "boardTitle" : "Casa",
+        "deepLink" : "lienzo://b/bbcasa2222#iinta22222",
+        "item" : {
+          "boardId" : "bbcasa2222",
+          "content" : {
+            "text" : "Ver [[Hoja de ruta]], [[Hoja de ruta#Meta 2026|la meta]], [[/Plataforma/Plan]] y [[bbruta2222]]"
+          },
+          "deleted" : false,
+          "id" : "iinta22222",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 4,
+          "w" : 220,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        },
+        "neighbors" : [
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "iinta22222"
+            },
+            "node" : {
+              "boardId" : "bbruta2222",
+              "entity" : "board",
+              "id" : "bbruta2222",
+              "path" : "/Hoja de ruta",
+              "title" : "Hoja de ruta"
+            },
+            "via" : "wiki"
+          },
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "iinta22222"
+            },
+            "node" : {
+              "boardId" : "bbruta2222",
+              "entity" : "item",
+              "id" : "iimeta2222",
+              "kind" : "note",
+              "path" : "/Hoja de ruta",
+              "title" : "Meta 2026"
+            },
+            "via" : "wiki"
+          },
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "iinta22222"
+            },
+            "node" : {
+              "boardId" : "bbpan22222",
+              "entity" : "board",
+              "id" : "bbpan22222",
+              "path" : "/Plataforma/Plan",
+              "title" : "Plan"
+            },
+            "via" : "wiki"
+          }
+        ],
+        "title" : "Ver Hoja de ruta, la meta, /Plataforma/Plan y bbruta2222"
+      },
+      "step" : 17
+    },
+    {
+      "do" : "backlinks",
+      "out" : [
+        {
+          "kind" : "wiki",
+          "snippet" : "Ver [[Hoja de ruta]], [[Hoja de ruta#Meta 2026|la meta]], [[/Plataforma/Plan]] y [[bbruta2222]]",
+          "sourceBoardId" : "bbcasa2222",
+          "sourceBoardPath" : "/Casa",
+          "sourceItemId" : "iinta22222",
+          "sourceTitle" : "Ver Hoja de ruta, la meta, /Plataforma/Plan y bbruta2222",
+          "targetBoardId" : "bbruta2222",
+          "targetItemId" : "iimeta2222"
+        }
+      ],
+      "step" : 18
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "iinta22222"
+          },
+          {
+            "entity" : "item",
+            "id" : "iimeta2222"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@W5",
+        "undoneBatchId" : "@retitle"
+      },
+      "step" : 19
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Casa",
+        "boardTitle" : "Casa",
+        "deepLink" : "lienzo://b/bbcasa2222#iinta22222",
+        "item" : {
+          "boardId" : "bbcasa2222",
+          "content" : {
+            "text" : "Ver [[Hoja de ruta]], [[Hoja de ruta#Meta|la meta]], [[/Plataforma/Plan]] y [[bbruta2222]]"
+          },
+          "deleted" : false,
+          "id" : "iinta22222",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 5,
+          "w" : 220,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        },
+        "neighbors" : [
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "iinta22222"
+            },
+            "node" : {
+              "boardId" : "bbruta2222",
+              "entity" : "board",
+              "id" : "bbruta2222",
+              "path" : "/Hoja de ruta",
+              "title" : "Hoja de ruta"
+            },
+            "via" : "wiki"
+          },
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "iinta22222"
+            },
+            "node" : {
+              "boardId" : "bbruta2222",
+              "entity" : "item",
+              "id" : "iimeta2222",
+              "kind" : "note",
+              "path" : "/Hoja de ruta",
+              "title" : "Meta"
+            },
+            "via" : "wiki"
+          },
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "iinta22222"
+            },
+            "node" : {
+              "boardId" : "bbpan22222",
+              "entity" : "board",
+              "id" : "bbpan22222",
+              "path" : "/Plataforma/Plan",
+              "title" : "Plan"
+            },
+            "via" : "wiki"
+          }
+        ],
+        "title" : "Ver Hoja de ruta, la meta, /Plataforma/Plan y bbruta2222"
+      },
+      "step" : 20
+    },
+    {
+      "do" : "renameBoard",
+      "out" : {
+        "deleted" : false,
+        "id" : "bbruta2222",
+        "permission" : "free",
+        "title" : "Gemelo",
+        "updatedBy" : "user",
+        "version" : 3
+      },
+      "step" : 21
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Casa",
+        "boardTitle" : "Casa",
+        "deepLink" : "lienzo://b/bbcasa2222#iinta22222",
+        "item" : {
+          "boardId" : "bbcasa2222",
+          "content" : {
+            "text" : "Ver [[bbruta2222|Gemelo]], [[bbruta2222#Meta|la meta]], [[/Plataforma/Plan]] y [[bbruta2222]]"
+          },
+          "deleted" : false,
+          "id" : "iinta22222",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 6,
+          "w" : 220,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        },
+        "neighbors" : [
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "iinta22222"
+            },
+            "node" : {
+              "boardId" : "bbruta2222",
+              "entity" : "board",
+              "id" : "bbruta2222",
+              "path" : "/Gemelo",
+              "title" : "Gemelo"
+            },
+            "via" : "wiki"
+          },
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "iinta22222"
+            },
+            "node" : {
+              "boardId" : "bbruta2222",
+              "entity" : "item",
+              "id" : "iimeta2222",
+              "kind" : "note",
+              "path" : "/Gemelo",
+              "title" : "Meta"
+            },
+            "via" : "wiki"
+          },
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "iinta22222"
+            },
+            "node" : {
+              "boardId" : "bbpan22222",
+              "entity" : "board",
+              "id" : "bbpan22222",
+              "path" : "/Plataforma/Plan",
+              "title" : "Plan"
+            },
+            "via" : "wiki"
+          }
+        ],
+        "title" : "Ver Gemelo, la meta, /Plataforma/Plan y bbruta2222"
+      },
+      "step" : 22
+    },
+    {
+      "do" : "renameBoard",
+      "out" : {
+        "error" : {
+          "candidates" : [
+            {
+              "entity" : "board",
+              "id" : "bbruta2222",
+              "path" : "/Gemelo",
+              "title" : "Gemelo"
+            },
+            {
+              "entity" : "board",
+              "id" : "@g1",
+              "path" : "/Casa/Gemelo",
+              "title" : "Gemelo"
+            },
+            {
+              "entity" : "board",
+              "id" : "@g2",
+              "path" : "/Plataforma/Gemelo",
+              "title" : "Gemelo"
+            }
+          ],
+          "code" : "ambiguous",
+          "hint" : "use the board path or id",
+          "message" : "board title 'Gemelo' matches 3 boards"
+        }
+      },
+      "step" : 23
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Casa",
+        "boardTitle" : "Casa",
+        "deepLink" : "lienzo://b/bbcasa2222#iinta22222",
+        "item" : {
+          "boardId" : "bbcasa2222",
+          "content" : {
+            "text" : "Ver [[bbruta2222|Gemelo]], [[bbruta2222#Meta|la meta]], [[/Plataforma/Plan]] y [[bbruta2222]]"
+          },
+          "deleted" : false,
+          "id" : "iinta22222",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 6,
+          "w" : 220,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        },
+        "neighbors" : [
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "iinta22222"
+            },
+            "node" : {
+              "boardId" : "bbruta2222",
+              "entity" : "board",
+              "id" : "bbruta2222",
+              "path" : "/Gemelo",
+              "title" : "Gemelo"
+            },
+            "via" : "wiki"
+          },
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "iinta22222"
+            },
+            "node" : {
+              "boardId" : "bbruta2222",
+              "entity" : "item",
+              "id" : "iimeta2222",
+              "kind" : "note",
+              "path" : "/Gemelo",
+              "title" : "Meta"
+            },
+            "via" : "wiki"
+          },
+          {
+            "depth" : 1,
+            "direction" : "out",
+            "from" : {
+              "entity" : "item",
+              "id" : "iinta22222"
+            },
+            "node" : {
+              "boardId" : "bbpan22222",
+              "entity" : "board",
+              "id" : "bbpan22222",
+              "path" : "/Plataforma/Plan",
+              "title" : "Plan"
+            },
+            "via" : "wiki"
+          }
+        ],
+        "title" : "Ver Gemelo, la meta, /Plataforma/Plan y bbruta2222"
+      },
+      "step" : 24
+    },
+    {
+      "do" : "wikiLinkIssues",
+      "out" : [
+
+      ],
+      "step" : 25
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@cols",
+        "changes" : 4,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@col",
+            "kind" : "column",
+            "op" : 0,
+            "ref" : "col"
+          },
+          {
+            "entity" : "item",
+            "id" : "@uno",
+            "kind" : "note",
+            "op" : 1,
+            "ref" : "uno"
+          },
+          {
+            "entity" : "item",
+            "id" : "@dos",
+            "kind" : "note",
+            "op" : 2,
+            "ref" : "dos"
+          },
+          {
+            "entity" : "item",
+            "id" : "@tres",
+            "kind" : "note",
+            "op" : 3,
+            "ref" : "tres"
+          }
+        ],
+        "refs" : {
+          "col" : "@col",
+          "dos" : "@dos",
+          "tres" : "@tres",
+          "uno" : "@uno"
+        },
+        "status" : "applied"
+      },
+      "step" : 26
+    },
+    {
+      "do" : "move",
+      "out" : [
+        {
+          "boardId" : "bbcasa2222",
+          "content" : {
+            "title" : "Col"
+          },
+          "deleted" : false,
+          "id" : "@col",
+          "kind" : "column",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 260,
+          "x" : 2000,
+          "y" : 500,
+          "z" : 3
+        }
+      ],
+      "step" : 27
+    },
+    {
+      "do" : "list",
+      "out" : [
+        {
+          "id" : "iinta22222",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "Ver Gemelo, la meta, /Plataforma/Plan y bbruta2222",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "id" : "@g1_card",
+          "inConnections" : 0,
+          "kind" : "board",
+          "linkedBoardId" : "@g1",
+          "outConnections" : 0,
+          "title" : "Gemelo",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 260,
+          "y" : 0
+        },
+        {
+          "children" : [
+            "@uno",
+            "@dos",
+            "@tres"
+          ],
+          "id" : "@col",
+          "inConnections" : 0,
+          "kind" : "column",
+          "outConnections" : 0,
+          "title" : "Col",
+          "updatedBy" : "user",
+          "w" : 260,
+          "x" : 2000,
+          "y" : 500
+        },
+        {
+          "columnId" : "@col",
+          "columnTitle" : "Col",
+          "id" : "@uno",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "uno",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 2012,
+          "y" : 544
+        },
+        {
+          "columnId" : "@col",
+          "columnTitle" : "Col",
+          "id" : "@dos",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "dos",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 2012,
+          "y" : 595
+        },
+        {
+          "columnId" : "@col",
+          "columnTitle" : "Col",
+          "id" : "@tres",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "tres",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 2012,
+          "y" : 665
+        }
+      ],
+      "step" : 28
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "bbcasa2222",
+        "content" : {
+          "text" : "uno"
+        },
+        "deleted" : false,
+        "h" : 300,
+        "id" : "@uno",
+        "kind" : "note",
+        "parentItemId" : "@col",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 2,
+        "w" : 220,
+        "x" : 2012,
+        "y" : 544,
+        "z" : 4
+      },
+      "step" : 29
+    },
+    {
+      "do" : "move",
+      "out" : [
+        {
+          "boardId" : "bbcasa2222",
+          "content" : {
+            "text" : "tres"
+          },
+          "deleted" : false,
+          "id" : "@tres",
+          "kind" : "note",
+          "parentItemId" : "@col",
+          "sortIndex" : -1,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 220,
+          "x" : 2012,
+          "y" : 544,
+          "z" : 6
+        }
+      ],
+      "step" : 30
+    },
+    {
+      "do" : "list",
+      "out" : [
+        {
+          "id" : "iinta22222",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "Ver Gemelo, la meta, /Plataforma/Plan y bbruta2222",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "id" : "@g1_card",
+          "inConnections" : 0,
+          "kind" : "board",
+          "linkedBoardId" : "@g1",
+          "outConnections" : 0,
+          "title" : "Gemelo",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 260,
+          "y" : 0
+        },
+        {
+          "children" : [
+            "@tres",
+            "@uno",
+            "@dos"
+          ],
+          "id" : "@col",
+          "inConnections" : 0,
+          "kind" : "column",
+          "outConnections" : 0,
+          "title" : "Col",
+          "updatedBy" : "user",
+          "w" : 260,
+          "x" : 2000,
+          "y" : 500
+        },
+        {
+          "columnId" : "@col",
+          "columnTitle" : "Col",
+          "id" : "@tres",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "tres",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 2012,
+          "y" : 544
+        },
+        {
+          "columnId" : "@col",
+          "columnTitle" : "Col",
+          "h" : 300,
+          "id" : "@uno",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "uno",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 2012,
+          "y" : 595
+        },
+        {
+          "columnId" : "@col",
+          "columnTitle" : "Col",
+          "id" : "@dos",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "dos",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 2012,
+          "y" : 903
+        }
+      ],
+      "step" : 31
+    },
+    {
+      "do" : "move",
+      "out" : [
+        {
+          "boardId" : "bbcasa2222",
+          "content" : {
+            "text" : "dos\ncon dos líneas"
+          },
+          "deleted" : false,
+          "id" : "@dos",
+          "kind" : "note",
+          "sortIndex" : 1,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 220,
+          "x" : 2320,
+          "y" : 500,
+          "z" : 5
+        }
+      ],
+      "step" : 32
+    },
+    {
+      "do" : "list",
+      "out" : [
+        {
+          "id" : "iinta22222",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "Ver Gemelo, la meta, /Plataforma/Plan y bbruta2222",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "id" : "@g1_card",
+          "inConnections" : 0,
+          "kind" : "board",
+          "linkedBoardId" : "@g1",
+          "outConnections" : 0,
+          "title" : "Gemelo",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 260,
+          "y" : 0
+        },
+        {
+          "children" : [
+            "@tres",
+            "@uno"
+          ],
+          "id" : "@col",
+          "inConnections" : 0,
+          "kind" : "column",
+          "outConnections" : 0,
+          "title" : "Col",
+          "updatedBy" : "user",
+          "w" : 260,
+          "x" : 2000,
+          "y" : 500
+        },
+        {
+          "columnId" : "@col",
+          "columnTitle" : "Col",
+          "id" : "@tres",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "tres",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 2012,
+          "y" : 544
+        },
+        {
+          "columnId" : "@col",
+          "columnTitle" : "Col",
+          "h" : 300,
+          "id" : "@uno",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "uno",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 2012,
+          "y" : 595
+        },
+        {
+          "id" : "@dos",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "dos",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 2320,
+          "y" : 500
+        }
+      ],
+      "step" : 33
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+          {
+            "currentUpdatedBy" : "user",
+            "currentVersion" : 2,
+            "entity" : "item",
+            "entityId" : "@tres",
+            "expectedVersion" : 1,
+            "reason" : "modified after the batch by user"
+          },
+          {
+            "currentUpdatedBy" : "user",
+            "currentVersion" : 2,
+            "entity" : "item",
+            "entityId" : "@dos",
+            "expectedVersion" : 1,
+            "reason" : "modified after the batch by user"
+          },
+          {
+            "currentUpdatedBy" : "user",
+            "currentVersion" : 2,
+            "entity" : "item",
+            "entityId" : "@uno",
+            "expectedVersion" : 1,
+            "reason" : "modified after the batch by user"
+          },
+          {
+            "currentUpdatedBy" : "user",
+            "currentVersion" : 2,
+            "entity" : "item",
+            "entityId" : "@col",
+            "expectedVersion" : 1,
+            "reason" : "modified after the batch by user"
+          }
+        ],
+        "restored" : [
+
+        ],
+        "status" : "applied",
+        "undoneBatchId" : "@cols"
+      },
+      "step" : 34
+    },
+    {
+      "do" : "list",
+      "out" : [
+        {
+          "id" : "iinta22222",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "Ver Gemelo, la meta, /Plataforma/Plan y bbruta2222",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "id" : "@g1_card",
+          "inConnections" : 0,
+          "kind" : "board",
+          "linkedBoardId" : "@g1",
+          "outConnections" : 0,
+          "title" : "Gemelo",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 260,
+          "y" : 0
+        },
+        {
+          "children" : [
+            "@tres",
+            "@uno"
+          ],
+          "id" : "@col",
+          "inConnections" : 0,
+          "kind" : "column",
+          "outConnections" : 0,
+          "title" : "Col",
+          "updatedBy" : "user",
+          "w" : 260,
+          "x" : 2000,
+          "y" : 500
+        },
+        {
+          "columnId" : "@col",
+          "columnTitle" : "Col",
+          "id" : "@tres",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "tres",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 2012,
+          "y" : 544
+        },
+        {
+          "columnId" : "@col",
+          "columnTitle" : "Col",
+          "h" : 300,
+          "id" : "@uno",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "uno",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 2012,
+          "y" : 595
+        },
+        {
+          "id" : "@dos",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "dos",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 2320,
+          "y" : 500
+        }
+      ],
+      "step" : 35
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@W11",
+        "changes" : 13,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@a",
+            "kind" : "note",
+            "op" : 0,
+            "ref" : "a"
+          },
+          {
+            "entity" : "item",
+            "id" : "@b",
+            "kind" : "note",
+            "op" : 1,
+            "ref" : "b"
+          },
+          {
+            "entity" : "item",
+            "id" : "@c",
+            "kind" : "note",
+            "op" : 2,
+            "ref" : "c"
+          },
+          {
+            "entity" : "item",
+            "id" : "@d",
+            "kind" : "note",
+            "op" : 3,
+            "ref" : "d"
+          },
+          {
+            "entity" : "connection",
+            "id" : "@C1",
+            "op" : 4
+          },
+          {
+            "entity" : "connection",
+            "id" : "@C2",
+            "op" : 5
+          },
+          {
+            "entity" : "connection",
+            "id" : "@C3",
+            "op" : 6
+          },
+          {
+            "entity" : "connection",
+            "id" : "@C4",
+            "op" : 7
+          },
+          {
+            "entity" : "connection",
+            "id" : "@C5",
+            "op" : 8
+          },
+          {
+            "entity" : "board",
+            "id" : "@z",
+            "op" : 9,
+            "ref" : "z"
+          },
+          {
+            "entity" : "board",
+            "id" : "@al",
+            "op" : 10,
+            "ref" : "al"
+          }
+        ],
+        "refs" : {
+          "a" : "@a",
+          "al" : "@al",
+          "al.card" : "@al_card",
+          "b" : "@b",
+          "c" : "@c",
+          "d" : "@d",
+          "z" : "@z",
+          "z.card" : "@z_card"
+        },
+        "status" : "applied"
+      },
+      "step" : 36
+    },
+    {
+      "do" : "exportArchive",
+      "out" : {
+        "assets" : [
+
+        ],
+        "boards" : [
+          {
+            "deleted" : false,
+            "id" : "bbarchiv22",
+            "permission" : "free",
+            "title" : "Archivo",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@z",
+            "parentId" : "bbarchiv22",
+            "permission" : "free",
+            "title" : "Zeta hija",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@al",
+            "parentId" : "bbarchiv22",
+            "permission" : "free",
+            "title" : "Alfa hija",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "connections" : [
+          {
+            "boardId" : "bbarchiv22",
+            "deleted" : false,
+            "fromId" : "@a",
+            "id" : "@C1",
+            "label" : "1",
+            "toId" : "@b",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "deleted" : false,
+            "fromId" : "@b",
+            "id" : "@C2",
+            "label" : "2",
+            "toId" : "@c",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "deleted" : false,
+            "fromId" : "@c",
+            "id" : "@C3",
+            "label" : "3",
+            "toId" : "@d",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "deleted" : false,
+            "fromId" : "@d",
+            "id" : "@C4",
+            "label" : "4",
+            "toId" : "@a",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "deleted" : false,
+            "fromId" : "@a",
+            "id" : "@C5",
+            "label" : "5",
+            "toId" : "@c",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "format" : "lienzo",
+        "items" : [
+          {
+            "boardId" : "bbarchiv22",
+            "content" : {
+              "text" : "Hay [[Gemelo]] y [[No existe]] y [[Ruta#Falta]]"
+            },
+            "deleted" : false,
+            "id" : "@issues",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "content" : {
+              "text" : "a"
+            },
+            "deleted" : false,
+            "id" : "@a",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 300,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "content" : {
+              "text" : "b"
+            },
+            "deleted" : false,
+            "id" : "@b",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 400,
+            "y" : 300,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "content" : {
+              "text" : "c"
+            },
+            "deleted" : false,
+            "id" : "@c",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 800,
+            "y" : 300,
+            "z" : 4
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "content" : {
+              "text" : "d"
+            },
+            "deleted" : false,
+            "id" : "@d",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1200,
+            "y" : 300,
+            "z" : 5
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "content" : {
+              "linkedBoardId" : "@z"
+            },
+            "deleted" : false,
+            "id" : "@z_card",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 260,
+            "y" : 0,
+            "z" : 6
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "content" : {
+              "linkedBoardId" : "@al"
+            },
+            "deleted" : false,
+            "id" : "@al_card",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 520,
+            "y" : 0,
+            "z" : 7
+          }
+        ],
+        "root" : "bbarchiv22",
+        "version" : 1
+      },
+      "step" : 37
+    },
+    {
+      "do" : "importArchive",
+      "out" : {
+        "assetCount" : 0,
+        "boardCount" : 3,
+        "connectionCount" : 5,
+        "idMap" : {
+          "@C1" : "@C6",
+          "@C2" : "@C7",
+          "@C3" : "@C8",
+          "@C4" : "@C9",
+          "@C5" : "@C10",
+          "@a" : "@I2",
+          "@al" : "@B2",
+          "@al_card" : "@I7",
+          "@b" : "@I3",
+          "@c" : "@I4",
+          "@d" : "@I5",
+          "@issues" : "@I1",
+          "@z" : "@B1",
+          "@z_card" : "@I6",
+          "bbarchiv22" : "@imp"
+        },
+        "itemCount" : 7,
+        "rootBoardId" : "@imp",
+        "rootCardId" : "@I8"
+      },
+      "step" : 38
+    },
+    {
+      "do" : "boardSnapshot",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@imp",
+          "parentId" : "bbcasa2222",
+          "permission" : "free",
+          "title" : "Archivo",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "connections" : [
+          {
+            "boardId" : "@imp",
+            "deleted" : false,
+            "fromId" : "@I2",
+            "id" : "@C6",
+            "label" : "1",
+            "toId" : "@I3",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "@imp",
+            "deleted" : false,
+            "fromId" : "@I3",
+            "id" : "@C7",
+            "label" : "2",
+            "toId" : "@I4",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "@imp",
+            "deleted" : false,
+            "fromId" : "@I4",
+            "id" : "@C8",
+            "label" : "3",
+            "toId" : "@I5",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "@imp",
+            "deleted" : false,
+            "fromId" : "@I5",
+            "id" : "@C9",
+            "label" : "4",
+            "toId" : "@I2",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "@imp",
+            "deleted" : false,
+            "fromId" : "@I2",
+            "id" : "@C10",
+            "label" : "5",
+            "toId" : "@I4",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "items" : [
+          {
+            "boardId" : "@imp",
+            "content" : {
+              "text" : "Hay [[Gemelo]] y [[No existe]] y [[Ruta#Falta]]"
+            },
+            "deleted" : false,
+            "id" : "@I1",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@imp",
+            "content" : {
+              "text" : "a"
+            },
+            "deleted" : false,
+            "id" : "@I2",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 300,
+            "z" : 2
+          },
+          {
+            "boardId" : "@imp",
+            "content" : {
+              "text" : "b"
+            },
+            "deleted" : false,
+            "id" : "@I3",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 400,
+            "y" : 300,
+            "z" : 3
+          },
+          {
+            "boardId" : "@imp",
+            "content" : {
+              "text" : "c"
+            },
+            "deleted" : false,
+            "id" : "@I4",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 800,
+            "y" : 300,
+            "z" : 4
+          },
+          {
+            "boardId" : "@imp",
+            "content" : {
+              "text" : "d"
+            },
+            "deleted" : false,
+            "id" : "@I5",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1200,
+            "y" : 300,
+            "z" : 5
+          },
+          {
+            "boardId" : "@imp",
+            "content" : {
+              "linkedBoardId" : "@B1"
+            },
+            "deleted" : false,
+            "id" : "@I6",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 260,
+            "y" : 0,
+            "z" : 6
+          },
+          {
+            "boardId" : "@imp",
+            "content" : {
+              "linkedBoardId" : "@B2"
+            },
+            "deleted" : false,
+            "id" : "@I7",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 520,
+            "y" : 0,
+            "z" : 7
+          }
+        ],
+        "path" : "/Casa/Archivo"
+      },
+      "step" : 39
+    },
+    {
+      "do" : "children",
+      "out" : [
+        {
+          "id" : "@B2",
+          "title" : "Alfa hija"
+        },
+        {
+          "id" : "@B1",
+          "title" : "Zeta hija"
+        }
+      ],
+      "step" : 40
+    },
+    {
+      "do" : "rootBoards",
+      "out" : [
+        {
+          "id" : "bbarchiv22",
+          "title" : "Archivo"
+        },
+        {
+          "id" : "bbcasa2222",
+          "title" : "Casa"
+        },
+        {
+          "id" : "bbruta2222",
+          "title" : "Gemelo"
+        },
+        {
+          "id" : "bbprdct222",
+          "title" : "Plataforma"
+        }
+      ],
+      "step" : 41
+    },
+    {
+      "do" : "previewItems",
+      "out" : [
+        {
+          "boardId" : "@imp",
+          "content" : {
+            "text" : "Hay [[Gemelo]] y [[No existe]] y [[Ruta#Falta]]"
+          },
+          "deleted" : false,
+          "id" : "@I1",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 220,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        },
+        {
+          "boardId" : "@imp",
+          "content" : {
+            "linkedBoardId" : "@B1"
+          },
+          "deleted" : false,
+          "id" : "@I6",
+          "kind" : "board",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 220,
+          "x" : 260,
+          "y" : 0,
+          "z" : 6
+        },
+        {
+          "boardId" : "@imp",
+          "content" : {
+            "linkedBoardId" : "@B2"
+          },
+          "deleted" : false,
+          "id" : "@I7",
+          "kind" : "board",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 220,
+          "x" : 520,
+          "y" : 0,
+          "z" : 7
+        }
+      ],
+      "step" : 42
+    },
+    {
+      "do" : "importAsset",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "hint" : "supported: png, jpeg, gif, webp, heic, avif, tiff, bmp, svg",
+          "message" : "not-image.txt is not an image (text/plain)"
+        }
+      },
+      "step" : 43
+    },
+    {
+      "do" : "importAsset",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "hint" : "supported: png, jpeg, gif, webp, heic, avif, tiff, bmp, svg",
+          "message" : "foto.png is not an image (its content is not image data)"
+        }
+      },
+      "step" : 44
+    },
+    {
+      "do" : "importAsset",
+      "out" : {
+        "height" : 3,
+        "id" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08",
+        "mime" : "image/png",
+        "originalName" : "pixel.png",
+        "size" : 76,
+        "width" : 4
+      },
+      "step" : 45
+    },
+    {
+      "do" : "importAsset",
+      "out" : {
+        "id" : "3b0ad38c114c897a7e1ca41c9e5d16296fe40ea4c987e3e2b2e8dea35f2fe0db",
+        "mime" : "text/plain",
+        "originalName" : "not-image.txt",
+        "size" : 40
+      },
+      "step" : 46
+    },
+    {
+      "do" : "snapshot",
+      "out" : {
+        "assets" : [
+          {
+            "id" : "3b0ad38c114c897a7e1ca41c9e5d16296fe40ea4c987e3e2b2e8dea35f2fe0db",
+            "mime" : "text/plain",
+            "originalName" : "not-image.txt",
+            "size" : 40
+          },
+          {
+            "height" : 3,
+            "id" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08",
+            "mime" : "image/png",
+            "originalName" : "pixel.png",
+            "size" : 76,
+            "width" : 4
+          }
+        ],
+        "batches" : [
+          {
+            "actor" : "user",
+            "id" : "@seed",
+            "intent" : "seed",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W1",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W2",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W3",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@ren",
+            "status" : "applied"
+          },
+          {
+            "actor" : "agent:test",
+            "id" : "@W4",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@retitle",
+            "status" : "undone"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W5",
+            "intent" : "undo @retitle",
+            "status" : "applied",
+            "undoOf" : "@retitle"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W6",
+            "status" : "applied"
+          },
+          {
+            "actor" : "agent:test",
+            "id" : "@cols",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W7",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W8",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W9",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W10",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W11",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W12",
+            "status" : "applied"
+          }
+        ],
+        "boards" : [
+          {
+            "deleted" : false,
+            "id" : "bbcasa2222",
+            "permission" : "free",
+            "title" : "Casa",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "bbruta2222",
+            "permission" : "free",
+            "title" : "Gemelo",
+            "updatedBy" : "user",
+            "version" : 3
+          },
+          {
+            "deleted" : false,
+            "id" : "bbprdct222",
+            "permission" : "free",
+            "title" : "Plataforma",
+            "updatedBy" : "agent:test",
+            "version" : 2
+          },
+          {
+            "deleted" : false,
+            "id" : "bbpan22222",
+            "parentId" : "bbprdct222",
+            "permission" : "free",
+            "title" : "Plan",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "bbarchiv22",
+            "permission" : "free",
+            "title" : "Archivo",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@g1",
+            "parentId" : "bbcasa2222",
+            "permission" : "free",
+            "title" : "Gemelo",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@g2",
+            "parentId" : "bbprdct222",
+            "permission" : "free",
+            "title" : "Gemelo",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@z",
+            "parentId" : "bbarchiv22",
+            "permission" : "free",
+            "title" : "Zeta hija",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@al",
+            "parentId" : "bbarchiv22",
+            "permission" : "free",
+            "title" : "Alfa hija",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@imp",
+            "parentId" : "bbcasa2222",
+            "permission" : "free",
+            "title" : "Archivo",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@B1",
+            "parentId" : "@imp",
+            "permission" : "free",
+            "title" : "Zeta hija",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@B2",
+            "parentId" : "@imp",
+            "permission" : "free",
+            "title" : "Alfa hija",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "boardsFts" : [
+          {
+            "boardId" : "@B1",
+            "title" : "Zeta hija"
+          },
+          {
+            "boardId" : "@B2",
+            "title" : "Alfa hija"
+          },
+          {
+            "boardId" : "@al",
+            "title" : "Alfa hija"
+          },
+          {
+            "boardId" : "@g1",
+            "title" : "Gemelo"
+          },
+          {
+            "boardId" : "@g2",
+            "title" : "Gemelo"
+          },
+          {
+            "boardId" : "@imp",
+            "title" : "Archivo"
+          },
+          {
+            "boardId" : "@z",
+            "title" : "Zeta hija"
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "title" : "Archivo"
+          },
+          {
+            "boardId" : "bbcasa2222",
+            "title" : "Casa"
+          },
+          {
+            "boardId" : "bbpan22222",
+            "title" : "Plan"
+          },
+          {
+            "boardId" : "bbprdct222",
+            "title" : "Plataforma"
+          },
+          {
+            "boardId" : "bbruta2222",
+            "title" : "Gemelo"
+          }
+        ],
+        "changes" : [
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbcasa2222",
+              "permission" : "free",
+              "title" : "Casa",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbcasa2222",
+            "entity" : "board",
+            "entityId" : "bbcasa2222",
+            "op" : "create",
+            "seq" : 1
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbruta2222",
+              "permission" : "free",
+              "title" : "Ruta",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbruta2222",
+            "entity" : "board",
+            "entityId" : "bbruta2222",
+            "op" : "create",
+            "seq" : 2
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbprdct222",
+              "permission" : "free",
+              "title" : "Producto",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbprdct222",
+            "entity" : "board",
+            "entityId" : "bbprdct222",
+            "op" : "create",
+            "seq" : 3
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbpan22222",
+              "parentId" : "bbprdct222",
+              "permission" : "free",
+              "title" : "Plan",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbpan22222",
+            "entity" : "board",
+            "entityId" : "bbpan22222",
+            "op" : "create",
+            "seq" : 4
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbarchiv22",
+              "permission" : "free",
+              "title" : "Archivo",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbarchiv22",
+            "entity" : "board",
+            "entityId" : "bbarchiv22",
+            "op" : "create",
+            "seq" : 5
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbruta2222",
+              "content" : {
+                "text" : "Meta\nQ1 y Q2"
+              },
+              "deleted" : false,
+              "id" : "iimeta2222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbruta2222",
+            "entity" : "item",
+            "entityId" : "iimeta2222",
+            "op" : "create",
+            "seq" : 6
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbcasa2222",
+              "content" : {
+                "text" : "Ver [[Ruta]], [[Ruta#Meta|la meta]], [[/Producto/Plan]] y [[bbruta2222]]"
+              },
+              "deleted" : false,
+              "id" : "iinta22222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbcasa2222",
+            "entity" : "item",
+            "entityId" : "iinta22222",
+            "op" : "create",
+            "seq" : 7
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbprdct222",
+              "content" : {
+                "linkedBoardId" : "bbpan22222"
+              },
+              "deleted" : false,
+              "id" : "iipancard2",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 400,
+              "z" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbprdct222",
+            "entity" : "item",
+            "entityId" : "iipancard2",
+            "op" : "create",
+            "seq" : 8
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@g1",
+              "parentId" : "bbcasa2222",
+              "permission" : "free",
+              "title" : "Gemelo",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W1",
+            "boardId" : "@g1",
+            "entity" : "board",
+            "entityId" : "@g1",
+            "op" : "create",
+            "seq" : 9
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbcasa2222",
+              "content" : {
+                "linkedBoardId" : "@g1"
+              },
+              "deleted" : false,
+              "id" : "@g1_card",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 260,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbcasa2222",
+            "entity" : "item",
+            "entityId" : "@g1_card",
+            "op" : "create",
+            "seq" : 10
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@g2",
+              "parentId" : "bbprdct222",
+              "permission" : "free",
+              "title" : "Gemelo",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W2",
+            "boardId" : "@g2",
+            "entity" : "board",
+            "entityId" : "@g2",
+            "op" : "create",
+            "seq" : 11
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbprdct222",
+              "content" : {
+                "linkedBoardId" : "@g2"
+              },
+              "deleted" : false,
+              "id" : "@g2_card",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 260,
+              "y" : 400,
+              "z" : 2
+            },
+            "batchId" : "@W2",
+            "boardId" : "bbprdct222",
+            "entity" : "item",
+            "entityId" : "@g2_card",
+            "op" : "create",
+            "seq" : 12
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbarchiv22",
+              "content" : {
+                "text" : "Hay [[Gemelo]] y [[No existe]] y [[Ruta#Falta]]"
+              },
+              "deleted" : false,
+              "id" : "@issues",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W3",
+            "boardId" : "bbarchiv22",
+            "entity" : "item",
+            "entityId" : "@issues",
+            "op" : "create",
+            "seq" : 13
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbruta2222",
+              "permission" : "free",
+              "title" : "Hoja de ruta",
+              "updatedBy" : "user",
+              "version" : 2
+            },
+            "batchId" : "@ren",
+            "before" : {
+              "deleted" : false,
+              "id" : "bbruta2222",
+              "permission" : "free",
+              "title" : "Ruta",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "boardId" : "bbruta2222",
+            "entity" : "board",
+            "entityId" : "bbruta2222",
+            "op" : "update",
+            "seq" : 14
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbcasa2222",
+              "content" : {
+                "text" : "Ver [[Hoja de ruta]], [[Hoja de ruta#Meta|la meta]], [[/Producto/Plan]] y [[bbruta2222]]"
+              },
+              "deleted" : false,
+              "id" : "iinta22222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@ren",
+            "before" : {
+              "boardId" : "bbcasa2222",
+              "content" : {
+                "text" : "Ver [[Ruta]], [[Ruta#Meta|la meta]], [[/Producto/Plan]] y [[bbruta2222]]"
+              },
+              "deleted" : false,
+              "id" : "iinta22222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "boardId" : "bbcasa2222",
+            "entity" : "item",
+            "entityId" : "iinta22222",
+            "op" : "update",
+            "seq" : 15
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbprdct222",
+              "permission" : "free",
+              "title" : "Plataforma",
+              "updatedBy" : "agent:test",
+              "version" : 2
+            },
+            "batchId" : "@W4",
+            "before" : {
+              "deleted" : false,
+              "id" : "bbprdct222",
+              "permission" : "free",
+              "title" : "Producto",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "boardId" : "bbprdct222",
+            "entity" : "board",
+            "entityId" : "bbprdct222",
+            "op" : "update",
+            "seq" : 16
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbcasa2222",
+              "content" : {
+                "text" : "Ver [[Hoja de ruta]], [[Hoja de ruta#Meta|la meta]], [[/Plataforma/Plan]] y [[bbruta2222]]"
+              },
+              "deleted" : false,
+              "id" : "iinta22222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 3,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W4",
+            "before" : {
+              "boardId" : "bbcasa2222",
+              "content" : {
+                "text" : "Ver [[Hoja de ruta]], [[Hoja de ruta#Meta|la meta]], [[/Producto/Plan]] y [[bbruta2222]]"
+              },
+              "deleted" : false,
+              "id" : "iinta22222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "boardId" : "bbcasa2222",
+            "entity" : "item",
+            "entityId" : "iinta22222",
+            "op" : "update",
+            "seq" : 17
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbruta2222",
+              "content" : {
+                "text" : "Meta 2026\nQ1 y Q2"
+              },
+              "deleted" : false,
+              "id" : "iimeta2222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@retitle",
+            "before" : {
+              "boardId" : "bbruta2222",
+              "content" : {
+                "text" : "Meta\nQ1 y Q2"
+              },
+              "deleted" : false,
+              "id" : "iimeta2222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "boardId" : "bbruta2222",
+            "entity" : "item",
+            "entityId" : "iimeta2222",
+            "op" : "update",
+            "seq" : 18
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbcasa2222",
+              "content" : {
+                "text" : "Ver [[Hoja de ruta]], [[Hoja de ruta#Meta 2026|la meta]], [[/Plataforma/Plan]] y [[bbruta2222]]"
+              },
+              "deleted" : false,
+              "id" : "iinta22222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 4,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@retitle",
+            "before" : {
+              "boardId" : "bbcasa2222",
+              "content" : {
+                "text" : "Ver [[Hoja de ruta]], [[Hoja de ruta#Meta|la meta]], [[/Plataforma/Plan]] y [[bbruta2222]]"
+              },
+              "deleted" : false,
+              "id" : "iinta22222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 3,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "boardId" : "bbcasa2222",
+            "entity" : "item",
+            "entityId" : "iinta22222",
+            "op" : "update",
+            "seq" : 19
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbcasa2222",
+              "content" : {
+                "text" : "Ver [[Hoja de ruta]], [[Hoja de ruta#Meta|la meta]], [[/Plataforma/Plan]] y [[bbruta2222]]"
+              },
+              "deleted" : false,
+              "id" : "iinta22222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 5,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W5",
+            "before" : {
+              "boardId" : "bbcasa2222",
+              "content" : {
+                "text" : "Ver [[Hoja de ruta]], [[Hoja de ruta#Meta 2026|la meta]], [[/Plataforma/Plan]] y [[bbruta2222]]"
+              },
+              "deleted" : false,
+              "id" : "iinta22222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 4,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "boardId" : "bbcasa2222",
+            "entity" : "item",
+            "entityId" : "iinta22222",
+            "op" : "update",
+            "seq" : 20
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbruta2222",
+              "content" : {
+                "text" : "Meta\nQ1 y Q2"
+              },
+              "deleted" : false,
+              "id" : "iimeta2222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W5",
+            "before" : {
+              "boardId" : "bbruta2222",
+              "content" : {
+                "text" : "Meta 2026\nQ1 y Q2"
+              },
+              "deleted" : false,
+              "id" : "iimeta2222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "boardId" : "bbruta2222",
+            "entity" : "item",
+            "entityId" : "iimeta2222",
+            "op" : "update",
+            "seq" : 21
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbruta2222",
+              "permission" : "free",
+              "title" : "Gemelo",
+              "updatedBy" : "user",
+              "version" : 3
+            },
+            "batchId" : "@W6",
+            "before" : {
+              "deleted" : false,
+              "id" : "bbruta2222",
+              "permission" : "free",
+              "title" : "Hoja de ruta",
+              "updatedBy" : "user",
+              "version" : 2
+            },
+            "boardId" : "bbruta2222",
+            "entity" : "board",
+            "entityId" : "bbruta2222",
+            "op" : "update",
+            "seq" : 22
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbcasa2222",
+              "content" : {
+                "text" : "Ver [[bbruta2222|Gemelo]], [[bbruta2222#Meta|la meta]], [[/Plataforma/Plan]] y [[bbruta2222]]"
+              },
+              "deleted" : false,
+              "id" : "iinta22222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 6,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W6",
+            "before" : {
+              "boardId" : "bbcasa2222",
+              "content" : {
+                "text" : "Ver [[Hoja de ruta]], [[Hoja de ruta#Meta|la meta]], [[/Plataforma/Plan]] y [[bbruta2222]]"
+              },
+              "deleted" : false,
+              "id" : "iinta22222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 5,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "boardId" : "bbcasa2222",
+            "entity" : "item",
+            "entityId" : "iinta22222",
+            "op" : "update",
+            "seq" : 23
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbcasa2222",
+              "content" : {
+                "title" : "Col"
+              },
+              "deleted" : false,
+              "id" : "@col",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 260,
+              "x" : 1000,
+              "y" : 0,
+              "z" : 3
+            },
+            "batchId" : "@cols",
+            "boardId" : "bbcasa2222",
+            "entity" : "item",
+            "entityId" : "@col",
+            "op" : "create",
+            "seq" : 24
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbcasa2222",
+              "content" : {
+                "text" : "uno"
+              },
+              "deleted" : false,
+              "id" : "@uno",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1012,
+              "y" : 44,
+              "z" : 4
+            },
+            "batchId" : "@cols",
+            "boardId" : "bbcasa2222",
+            "entity" : "item",
+            "entityId" : "@uno",
+            "op" : "create",
+            "seq" : 25
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbcasa2222",
+              "content" : {
+                "text" : "dos\ncon dos líneas"
+              },
+              "deleted" : false,
+              "id" : "@dos",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 1,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1012,
+              "y" : 95,
+              "z" : 5
+            },
+            "batchId" : "@cols",
+            "boardId" : "bbcasa2222",
+            "entity" : "item",
+            "entityId" : "@dos",
+            "op" : "create",
+            "seq" : 26
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbcasa2222",
+              "content" : {
+                "text" : "tres"
+              },
+              "deleted" : false,
+              "id" : "@tres",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 2,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1012,
+              "y" : 165,
+              "z" : 6
+            },
+            "batchId" : "@cols",
+            "boardId" : "bbcasa2222",
+            "entity" : "item",
+            "entityId" : "@tres",
+            "op" : "create",
+            "seq" : 27
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbcasa2222",
+              "content" : {
+                "title" : "Col"
+              },
+              "deleted" : false,
+              "id" : "@col",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 2000,
+              "y" : 500,
+              "z" : 3
+            },
+            "batchId" : "@W7",
+            "before" : {
+              "boardId" : "bbcasa2222",
+              "content" : {
+                "title" : "Col"
+              },
+              "deleted" : false,
+              "id" : "@col",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 260,
+              "x" : 1000,
+              "y" : 0,
+              "z" : 3
+            },
+            "boardId" : "bbcasa2222",
+            "entity" : "item",
+            "entityId" : "@col",
+            "op" : "update",
+            "seq" : 28
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbcasa2222",
+              "content" : {
+                "text" : "uno"
+              },
+              "deleted" : false,
+              "h" : 300,
+              "id" : "@uno",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 2012,
+              "y" : 544,
+              "z" : 4
+            },
+            "batchId" : "@W8",
+            "before" : {
+              "boardId" : "bbcasa2222",
+              "content" : {
+                "text" : "uno"
+              },
+              "deleted" : false,
+              "id" : "@uno",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 2012,
+              "y" : 544,
+              "z" : 4
+            },
+            "boardId" : "bbcasa2222",
+            "entity" : "item",
+            "entityId" : "@uno",
+            "op" : "update",
+            "seq" : 29
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbcasa2222",
+              "content" : {
+                "text" : "tres"
+              },
+              "deleted" : false,
+              "id" : "@tres",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : -1,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 2012,
+              "y" : 544,
+              "z" : 6
+            },
+            "batchId" : "@W9",
+            "before" : {
+              "boardId" : "bbcasa2222",
+              "content" : {
+                "text" : "tres"
+              },
+              "deleted" : false,
+              "id" : "@tres",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 2,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 2012,
+              "y" : 922,
+              "z" : 6
+            },
+            "boardId" : "bbcasa2222",
+            "entity" : "item",
+            "entityId" : "@tres",
+            "op" : "update",
+            "seq" : 30
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbcasa2222",
+              "content" : {
+                "text" : "dos\ncon dos líneas"
+              },
+              "deleted" : false,
+              "id" : "@dos",
+              "kind" : "note",
+              "sortIndex" : 1,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 2320,
+              "y" : 500,
+              "z" : 5
+            },
+            "batchId" : "@W10",
+            "before" : {
+              "boardId" : "bbcasa2222",
+              "content" : {
+                "text" : "dos\ncon dos líneas"
+              },
+              "deleted" : false,
+              "id" : "@dos",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 1,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 2012,
+              "y" : 903,
+              "z" : 5
+            },
+            "boardId" : "bbcasa2222",
+            "entity" : "item",
+            "entityId" : "@dos",
+            "op" : "update",
+            "seq" : 31
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbarchiv22",
+              "content" : {
+                "text" : "a"
+              },
+              "deleted" : false,
+              "id" : "@a",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 300,
+              "z" : 2
+            },
+            "batchId" : "@W11",
+            "boardId" : "bbarchiv22",
+            "entity" : "item",
+            "entityId" : "@a",
+            "op" : "create",
+            "seq" : 32
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbarchiv22",
+              "content" : {
+                "text" : "b"
+              },
+              "deleted" : false,
+              "id" : "@b",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 400,
+              "y" : 300,
+              "z" : 3
+            },
+            "batchId" : "@W11",
+            "boardId" : "bbarchiv22",
+            "entity" : "item",
+            "entityId" : "@b",
+            "op" : "create",
+            "seq" : 33
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbarchiv22",
+              "content" : {
+                "text" : "c"
+              },
+              "deleted" : false,
+              "id" : "@c",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 800,
+              "y" : 300,
+              "z" : 4
+            },
+            "batchId" : "@W11",
+            "boardId" : "bbarchiv22",
+            "entity" : "item",
+            "entityId" : "@c",
+            "op" : "create",
+            "seq" : 34
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbarchiv22",
+              "content" : {
+                "text" : "d"
+              },
+              "deleted" : false,
+              "id" : "@d",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1200,
+              "y" : 300,
+              "z" : 5
+            },
+            "batchId" : "@W11",
+            "boardId" : "bbarchiv22",
+            "entity" : "item",
+            "entityId" : "@d",
+            "op" : "create",
+            "seq" : 35
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbarchiv22",
+              "deleted" : false,
+              "fromId" : "@a",
+              "id" : "@C1",
+              "label" : "1",
+              "toId" : "@b",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W11",
+            "boardId" : "bbarchiv22",
+            "entity" : "connection",
+            "entityId" : "@C1",
+            "op" : "create",
+            "seq" : 36
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbarchiv22",
+              "deleted" : false,
+              "fromId" : "@b",
+              "id" : "@C2",
+              "label" : "2",
+              "toId" : "@c",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W11",
+            "boardId" : "bbarchiv22",
+            "entity" : "connection",
+            "entityId" : "@C2",
+            "op" : "create",
+            "seq" : 37
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbarchiv22",
+              "deleted" : false,
+              "fromId" : "@c",
+              "id" : "@C3",
+              "label" : "3",
+              "toId" : "@d",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W11",
+            "boardId" : "bbarchiv22",
+            "entity" : "connection",
+            "entityId" : "@C3",
+            "op" : "create",
+            "seq" : 38
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbarchiv22",
+              "deleted" : false,
+              "fromId" : "@d",
+              "id" : "@C4",
+              "label" : "4",
+              "toId" : "@a",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W11",
+            "boardId" : "bbarchiv22",
+            "entity" : "connection",
+            "entityId" : "@C4",
+            "op" : "create",
+            "seq" : 39
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbarchiv22",
+              "deleted" : false,
+              "fromId" : "@a",
+              "id" : "@C5",
+              "label" : "5",
+              "toId" : "@c",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W11",
+            "boardId" : "bbarchiv22",
+            "entity" : "connection",
+            "entityId" : "@C5",
+            "op" : "create",
+            "seq" : 40
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@z",
+              "parentId" : "bbarchiv22",
+              "permission" : "free",
+              "title" : "Zeta hija",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W11",
+            "boardId" : "@z",
+            "entity" : "board",
+            "entityId" : "@z",
+            "op" : "create",
+            "seq" : 41
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbarchiv22",
+              "content" : {
+                "linkedBoardId" : "@z"
+              },
+              "deleted" : false,
+              "id" : "@z_card",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 260,
+              "y" : 0,
+              "z" : 6
+            },
+            "batchId" : "@W11",
+            "boardId" : "bbarchiv22",
+            "entity" : "item",
+            "entityId" : "@z_card",
+            "op" : "create",
+            "seq" : 42
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@al",
+              "parentId" : "bbarchiv22",
+              "permission" : "free",
+              "title" : "Alfa hija",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W11",
+            "boardId" : "@al",
+            "entity" : "board",
+            "entityId" : "@al",
+            "op" : "create",
+            "seq" : 43
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbarchiv22",
+              "content" : {
+                "linkedBoardId" : "@al"
+              },
+              "deleted" : false,
+              "id" : "@al_card",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 520,
+              "y" : 0,
+              "z" : 7
+            },
+            "batchId" : "@W11",
+            "boardId" : "bbarchiv22",
+            "entity" : "item",
+            "entityId" : "@al_card",
+            "op" : "create",
+            "seq" : 44
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@imp",
+              "parentId" : "bbcasa2222",
+              "permission" : "free",
+              "title" : "Archivo",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W12",
+            "boardId" : "@imp",
+            "entity" : "board",
+            "entityId" : "@imp",
+            "op" : "create",
+            "seq" : 45
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@B1",
+              "parentId" : "@imp",
+              "permission" : "free",
+              "title" : "Zeta hija",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W12",
+            "boardId" : "@B1",
+            "entity" : "board",
+            "entityId" : "@B1",
+            "op" : "create",
+            "seq" : 46
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@B2",
+              "parentId" : "@imp",
+              "permission" : "free",
+              "title" : "Alfa hija",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W12",
+            "boardId" : "@B2",
+            "entity" : "board",
+            "entityId" : "@B2",
+            "op" : "create",
+            "seq" : 47
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@imp",
+              "content" : {
+                "text" : "Hay [[Gemelo]] y [[No existe]] y [[Ruta#Falta]]"
+              },
+              "deleted" : false,
+              "id" : "@I1",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W12",
+            "boardId" : "@imp",
+            "entity" : "item",
+            "entityId" : "@I1",
+            "op" : "create",
+            "seq" : 48
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@imp",
+              "content" : {
+                "text" : "a"
+              },
+              "deleted" : false,
+              "id" : "@I2",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 300,
+              "z" : 2
+            },
+            "batchId" : "@W12",
+            "boardId" : "@imp",
+            "entity" : "item",
+            "entityId" : "@I2",
+            "op" : "create",
+            "seq" : 49
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@imp",
+              "content" : {
+                "text" : "b"
+              },
+              "deleted" : false,
+              "id" : "@I3",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 400,
+              "y" : 300,
+              "z" : 3
+            },
+            "batchId" : "@W12",
+            "boardId" : "@imp",
+            "entity" : "item",
+            "entityId" : "@I3",
+            "op" : "create",
+            "seq" : 50
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@imp",
+              "content" : {
+                "text" : "c"
+              },
+              "deleted" : false,
+              "id" : "@I4",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 800,
+              "y" : 300,
+              "z" : 4
+            },
+            "batchId" : "@W12",
+            "boardId" : "@imp",
+            "entity" : "item",
+            "entityId" : "@I4",
+            "op" : "create",
+            "seq" : 51
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@imp",
+              "content" : {
+                "text" : "d"
+              },
+              "deleted" : false,
+              "id" : "@I5",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1200,
+              "y" : 300,
+              "z" : 5
+            },
+            "batchId" : "@W12",
+            "boardId" : "@imp",
+            "entity" : "item",
+            "entityId" : "@I5",
+            "op" : "create",
+            "seq" : 52
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@imp",
+              "content" : {
+                "linkedBoardId" : "@B1"
+              },
+              "deleted" : false,
+              "id" : "@I6",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 260,
+              "y" : 0,
+              "z" : 6
+            },
+            "batchId" : "@W12",
+            "boardId" : "@imp",
+            "entity" : "item",
+            "entityId" : "@I6",
+            "op" : "create",
+            "seq" : 53
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@imp",
+              "content" : {
+                "linkedBoardId" : "@B2"
+              },
+              "deleted" : false,
+              "id" : "@I7",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 520,
+              "y" : 0,
+              "z" : 7
+            },
+            "batchId" : "@W12",
+            "boardId" : "@imp",
+            "entity" : "item",
+            "entityId" : "@I7",
+            "op" : "create",
+            "seq" : 54
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@imp",
+              "deleted" : false,
+              "fromId" : "@I2",
+              "id" : "@C6",
+              "label" : "1",
+              "toId" : "@I3",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W12",
+            "boardId" : "@imp",
+            "entity" : "connection",
+            "entityId" : "@C6",
+            "op" : "create",
+            "seq" : 55
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@imp",
+              "deleted" : false,
+              "fromId" : "@I3",
+              "id" : "@C7",
+              "label" : "2",
+              "toId" : "@I4",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W12",
+            "boardId" : "@imp",
+            "entity" : "connection",
+            "entityId" : "@C7",
+            "op" : "create",
+            "seq" : 56
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@imp",
+              "deleted" : false,
+              "fromId" : "@I4",
+              "id" : "@C8",
+              "label" : "3",
+              "toId" : "@I5",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W12",
+            "boardId" : "@imp",
+            "entity" : "connection",
+            "entityId" : "@C8",
+            "op" : "create",
+            "seq" : 57
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@imp",
+              "deleted" : false,
+              "fromId" : "@I5",
+              "id" : "@C9",
+              "label" : "4",
+              "toId" : "@I2",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W12",
+            "boardId" : "@imp",
+            "entity" : "connection",
+            "entityId" : "@C9",
+            "op" : "create",
+            "seq" : 58
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@imp",
+              "deleted" : false,
+              "fromId" : "@I2",
+              "id" : "@C10",
+              "label" : "5",
+              "toId" : "@I4",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W12",
+            "boardId" : "@imp",
+            "entity" : "connection",
+            "entityId" : "@C10",
+            "op" : "create",
+            "seq" : 59
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbcasa2222",
+              "content" : {
+                "linkedBoardId" : "@imp"
+              },
+              "deleted" : false,
+              "id" : "@I8",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 520,
+              "y" : 0,
+              "z" : 7
+            },
+            "batchId" : "@W12",
+            "boardId" : "bbcasa2222",
+            "entity" : "item",
+            "entityId" : "@I8",
+            "op" : "create",
+            "seq" : 60
+          }
+        ],
+        "connections" : [
+          {
+            "boardId" : "bbarchiv22",
+            "deleted" : false,
+            "fromId" : "@a",
+            "id" : "@C1",
+            "label" : "1",
+            "toId" : "@b",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "deleted" : false,
+            "fromId" : "@b",
+            "id" : "@C2",
+            "label" : "2",
+            "toId" : "@c",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "deleted" : false,
+            "fromId" : "@c",
+            "id" : "@C3",
+            "label" : "3",
+            "toId" : "@d",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "deleted" : false,
+            "fromId" : "@d",
+            "id" : "@C4",
+            "label" : "4",
+            "toId" : "@a",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "deleted" : false,
+            "fromId" : "@a",
+            "id" : "@C5",
+            "label" : "5",
+            "toId" : "@c",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "@imp",
+            "deleted" : false,
+            "fromId" : "@I2",
+            "id" : "@C6",
+            "label" : "1",
+            "toId" : "@I3",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "@imp",
+            "deleted" : false,
+            "fromId" : "@I3",
+            "id" : "@C7",
+            "label" : "2",
+            "toId" : "@I4",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "@imp",
+            "deleted" : false,
+            "fromId" : "@I4",
+            "id" : "@C8",
+            "label" : "3",
+            "toId" : "@I5",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "@imp",
+            "deleted" : false,
+            "fromId" : "@I5",
+            "id" : "@C9",
+            "label" : "4",
+            "toId" : "@I2",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "@imp",
+            "deleted" : false,
+            "fromId" : "@I2",
+            "id" : "@C10",
+            "label" : "5",
+            "toId" : "@I4",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "items" : [
+          {
+            "boardId" : "bbruta2222",
+            "content" : {
+              "text" : "Meta\nQ1 y Q2"
+            },
+            "deleted" : false,
+            "id" : "iimeta2222",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbcasa2222",
+            "content" : {
+              "text" : "Ver [[bbruta2222|Gemelo]], [[bbruta2222#Meta|la meta]], [[/Plataforma/Plan]] y [[bbruta2222]]"
+            },
+            "deleted" : false,
+            "id" : "iinta22222",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 6,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbprdct222",
+            "content" : {
+              "linkedBoardId" : "bbpan22222"
+            },
+            "deleted" : false,
+            "id" : "iipancard2",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 400,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbcasa2222",
+            "content" : {
+              "linkedBoardId" : "@g1"
+            },
+            "deleted" : false,
+            "id" : "@g1_card",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 260,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbprdct222",
+            "content" : {
+              "linkedBoardId" : "@g2"
+            },
+            "deleted" : false,
+            "id" : "@g2_card",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 260,
+            "y" : 400,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "content" : {
+              "text" : "Hay [[Gemelo]] y [[No existe]] y [[Ruta#Falta]]"
+            },
+            "deleted" : false,
+            "id" : "@issues",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbcasa2222",
+            "content" : {
+              "title" : "Col"
+            },
+            "deleted" : false,
+            "id" : "@col",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 260,
+            "x" : 2000,
+            "y" : 500,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbcasa2222",
+            "content" : {
+              "text" : "uno"
+            },
+            "deleted" : false,
+            "h" : 300,
+            "id" : "@uno",
+            "kind" : "note",
+            "parentItemId" : "@col",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : 2012,
+            "y" : 595,
+            "z" : 4
+          },
+          {
+            "boardId" : "bbcasa2222",
+            "content" : {
+              "text" : "dos\ncon dos líneas"
+            },
+            "deleted" : false,
+            "id" : "@dos",
+            "kind" : "note",
+            "sortIndex" : 1,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : 2320,
+            "y" : 500,
+            "z" : 5
+          },
+          {
+            "boardId" : "bbcasa2222",
+            "content" : {
+              "text" : "tres"
+            },
+            "deleted" : false,
+            "id" : "@tres",
+            "kind" : "note",
+            "parentItemId" : "@col",
+            "sortIndex" : -1,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : 2012,
+            "y" : 544,
+            "z" : 6
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "content" : {
+              "text" : "a"
+            },
+            "deleted" : false,
+            "id" : "@a",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 300,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "content" : {
+              "text" : "b"
+            },
+            "deleted" : false,
+            "id" : "@b",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 400,
+            "y" : 300,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "content" : {
+              "text" : "c"
+            },
+            "deleted" : false,
+            "id" : "@c",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 800,
+            "y" : 300,
+            "z" : 4
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "content" : {
+              "text" : "d"
+            },
+            "deleted" : false,
+            "id" : "@d",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1200,
+            "y" : 300,
+            "z" : 5
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "content" : {
+              "linkedBoardId" : "@z"
+            },
+            "deleted" : false,
+            "id" : "@z_card",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 260,
+            "y" : 0,
+            "z" : 6
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "content" : {
+              "linkedBoardId" : "@al"
+            },
+            "deleted" : false,
+            "id" : "@al_card",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 520,
+            "y" : 0,
+            "z" : 7
+          },
+          {
+            "boardId" : "@imp",
+            "content" : {
+              "text" : "Hay [[Gemelo]] y [[No existe]] y [[Ruta#Falta]]"
+            },
+            "deleted" : false,
+            "id" : "@I1",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@imp",
+            "content" : {
+              "text" : "a"
+            },
+            "deleted" : false,
+            "id" : "@I2",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 300,
+            "z" : 2
+          },
+          {
+            "boardId" : "@imp",
+            "content" : {
+              "text" : "b"
+            },
+            "deleted" : false,
+            "id" : "@I3",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 400,
+            "y" : 300,
+            "z" : 3
+          },
+          {
+            "boardId" : "@imp",
+            "content" : {
+              "text" : "c"
+            },
+            "deleted" : false,
+            "id" : "@I4",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 800,
+            "y" : 300,
+            "z" : 4
+          },
+          {
+            "boardId" : "@imp",
+            "content" : {
+              "text" : "d"
+            },
+            "deleted" : false,
+            "id" : "@I5",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1200,
+            "y" : 300,
+            "z" : 5
+          },
+          {
+            "boardId" : "@imp",
+            "content" : {
+              "linkedBoardId" : "@B1"
+            },
+            "deleted" : false,
+            "id" : "@I6",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 260,
+            "y" : 0,
+            "z" : 6
+          },
+          {
+            "boardId" : "@imp",
+            "content" : {
+              "linkedBoardId" : "@B2"
+            },
+            "deleted" : false,
+            "id" : "@I7",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 520,
+            "y" : 0,
+            "z" : 7
+          },
+          {
+            "boardId" : "bbcasa2222",
+            "content" : {
+              "linkedBoardId" : "@imp"
+            },
+            "deleted" : false,
+            "id" : "@I8",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 520,
+            "y" : 0,
+            "z" : 7
+          }
+        ],
+        "itemsFts" : [
+          {
+            "boardId" : "@imp",
+            "body" : "Hay [[Gemelo]] y [[No existe]] y [[Ruta#Falta]]",
+            "itemId" : "@I1",
+            "kind" : "note",
+            "title" : "Hay Gemelo y No existe y Ruta#Falta"
+          },
+          {
+            "boardId" : "@imp",
+            "body" : "a",
+            "itemId" : "@I2",
+            "kind" : "note",
+            "title" : "a"
+          },
+          {
+            "boardId" : "@imp",
+            "body" : "b",
+            "itemId" : "@I3",
+            "kind" : "note",
+            "title" : "b"
+          },
+          {
+            "boardId" : "@imp",
+            "body" : "c",
+            "itemId" : "@I4",
+            "kind" : "note",
+            "title" : "c"
+          },
+          {
+            "boardId" : "@imp",
+            "body" : "d",
+            "itemId" : "@I5",
+            "kind" : "note",
+            "title" : "d"
+          },
+          {
+            "boardId" : "@imp",
+            "body" : "",
+            "itemId" : "@I6",
+            "kind" : "board",
+            "title" : "Zeta hija"
+          },
+          {
+            "boardId" : "@imp",
+            "body" : "",
+            "itemId" : "@I7",
+            "kind" : "board",
+            "title" : "Alfa hija"
+          },
+          {
+            "boardId" : "bbcasa2222",
+            "body" : "",
+            "itemId" : "@I8",
+            "kind" : "board",
+            "title" : "Archivo"
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "body" : "a",
+            "itemId" : "@a",
+            "kind" : "note",
+            "title" : "a"
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "body" : "",
+            "itemId" : "@al_card",
+            "kind" : "board",
+            "title" : "Alfa hija"
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "body" : "b",
+            "itemId" : "@b",
+            "kind" : "note",
+            "title" : "b"
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "body" : "c",
+            "itemId" : "@c",
+            "kind" : "note",
+            "title" : "c"
+          },
+          {
+            "boardId" : "bbcasa2222",
+            "body" : "",
+            "itemId" : "@col",
+            "kind" : "column",
+            "title" : "Col"
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "body" : "d",
+            "itemId" : "@d",
+            "kind" : "note",
+            "title" : "d"
+          },
+          {
+            "boardId" : "bbcasa2222",
+            "body" : "dos\ncon dos líneas",
+            "itemId" : "@dos",
+            "kind" : "note",
+            "title" : "dos"
+          },
+          {
+            "boardId" : "bbcasa2222",
+            "body" : "",
+            "itemId" : "@g1_card",
+            "kind" : "board",
+            "title" : "Gemelo"
+          },
+          {
+            "boardId" : "bbprdct222",
+            "body" : "",
+            "itemId" : "@g2_card",
+            "kind" : "board",
+            "title" : "Gemelo"
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "body" : "Hay [[Gemelo]] y [[No existe]] y [[Ruta#Falta]]",
+            "itemId" : "@issues",
+            "kind" : "note",
+            "title" : "Hay Gemelo y No existe y Ruta#Falta"
+          },
+          {
+            "boardId" : "bbcasa2222",
+            "body" : "tres",
+            "itemId" : "@tres",
+            "kind" : "note",
+            "title" : "tres"
+          },
+          {
+            "boardId" : "bbcasa2222",
+            "body" : "uno",
+            "itemId" : "@uno",
+            "kind" : "note",
+            "title" : "uno"
+          },
+          {
+            "boardId" : "bbarchiv22",
+            "body" : "",
+            "itemId" : "@z_card",
+            "kind" : "board",
+            "title" : "Zeta hija"
+          },
+          {
+            "boardId" : "bbruta2222",
+            "body" : "Meta\nQ1 y Q2",
+            "itemId" : "iimeta2222",
+            "kind" : "note",
+            "title" : "Meta"
+          },
+          {
+            "boardId" : "bbcasa2222",
+            "body" : "Ver [[bbruta2222|Gemelo]], [[bbruta2222#Meta|la meta]], [[/Plataforma/Plan]] y [[bbruta2222]]",
+            "itemId" : "iinta22222",
+            "kind" : "note",
+            "title" : "Ver Gemelo, la meta, /Plataforma/Plan y bbruta2222"
+          },
+          {
+            "boardId" : "bbprdct222",
+            "body" : "",
+            "itemId" : "iipancard2",
+            "kind" : "board",
+            "title" : "Plan"
+          }
+        ],
+        "links" : [
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "@imp",
+            "sourceItemId" : "@I1",
+            "targetBoardId" : "@g1"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "@imp",
+            "sourceItemId" : "@I2",
+            "targetBoardId" : "@imp",
+            "targetItemId" : "@I3"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "@imp",
+            "sourceItemId" : "@I2",
+            "targetBoardId" : "@imp",
+            "targetItemId" : "@I4"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "@imp",
+            "sourceItemId" : "@I3",
+            "targetBoardId" : "@imp",
+            "targetItemId" : "@I4"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "@imp",
+            "sourceItemId" : "@I4",
+            "targetBoardId" : "@imp",
+            "targetItemId" : "@I5"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "@imp",
+            "sourceItemId" : "@I5",
+            "targetBoardId" : "@imp",
+            "targetItemId" : "@I2"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "@imp",
+            "sourceItemId" : "@I6",
+            "targetBoardId" : "@B1"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "@imp",
+            "sourceItemId" : "@I7",
+            "targetBoardId" : "@B2"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "bbarchiv22",
+            "sourceItemId" : "@a",
+            "targetBoardId" : "bbarchiv22",
+            "targetItemId" : "@b"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "bbarchiv22",
+            "sourceItemId" : "@a",
+            "targetBoardId" : "bbarchiv22",
+            "targetItemId" : "@c"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "bbarchiv22",
+            "sourceItemId" : "@al_card",
+            "targetBoardId" : "@al"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "bbarchiv22",
+            "sourceItemId" : "@b",
+            "targetBoardId" : "bbarchiv22",
+            "targetItemId" : "@c"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "bbarchiv22",
+            "sourceItemId" : "@c",
+            "targetBoardId" : "bbarchiv22",
+            "targetItemId" : "@d"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "bbarchiv22",
+            "sourceItemId" : "@d",
+            "targetBoardId" : "bbarchiv22",
+            "targetItemId" : "@a"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "bbarchiv22",
+            "sourceItemId" : "@issues",
+            "targetBoardId" : "bbruta2222"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "bbarchiv22",
+            "sourceItemId" : "@z_card",
+            "targetBoardId" : "@z"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "bbcasa2222",
+            "sourceItemId" : "@I8",
+            "targetBoardId" : "@imp"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "bbcasa2222",
+            "sourceItemId" : "@g1_card",
+            "targetBoardId" : "@g1"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "bbcasa2222",
+            "sourceItemId" : "iinta22222",
+            "targetBoardId" : "bbpan22222"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "bbcasa2222",
+            "sourceItemId" : "iinta22222",
+            "targetBoardId" : "bbruta2222"
+          },
+          {
+            "kind" : "wiki",
+            "sourceBoardId" : "bbcasa2222",
+            "sourceItemId" : "iinta22222",
+            "targetBoardId" : "bbruta2222",
+            "targetItemId" : "iimeta2222"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "bbprdct222",
+            "sourceItemId" : "@g2_card",
+            "targetBoardId" : "@g2"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "bbprdct222",
+            "sourceItemId" : "iipancard2",
+            "targetBoardId" : "bbpan22222"
+          }
+        ]
+      },
+      "step" : 47
+    }
+  ]
+}

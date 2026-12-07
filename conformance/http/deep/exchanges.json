@@ -1,0 +1,69 @@
+{
+ "description": "PDFs with deeply nested objects (generate.py)",
+ "exchanges": [
+  {
+   "url": "https://deep.test/anidado.pdf",
+   "status": 200,
+   "headers": {
+    "content-type": "application/pdf"
+   },
+   "body": "anidado.pdf"
+  },
+  {
+   "url": "https://deep.test/limite.pdf",
+   "status": 200,
+   "headers": {
+    "content-type": "application/pdf"
+   },
+   "body": "limite.pdf"
+  },
+  {
+   "url": "https://deep.test/excesivo.pdf",
+   "status": 200,
+   "headers": {
+    "content-type": "application/pdf"
+   },
+   "body": "excesivo.pdf"
+  },
+  {
+   "url": "https://deep.test/diccionarios.pdf",
+   "status": 200,
+   "headers": {
+    "content-type": "application/pdf"
+   },
+   "body": "diccionarios.pdf"
+  },
+  {
+   "url": "https://deep.test/diccionarios-excesivos.pdf",
+   "status": 200,
+   "headers": {
+    "content-type": "application/pdf"
+   },
+   "body": "diccionarios-excesivos.pdf"
+  },
+  {
+   "url": "https://deep.test/info-profunda.pdf",
+   "status": 200,
+   "headers": {
+    "content-type": "application/pdf"
+   },
+   "body": "info-profunda.pdf"
+  },
+  {
+   "url": "https://deep.test/contenido-profundo.pdf",
+   "status": 200,
+   "headers": {
+    "content-type": "application/pdf"
+   },
+   "body": "contenido-profundo.pdf"
+  },
+  {
+   "url": "https://deep.test/favicon.ico",
+   "status": 404,
+   "headers": {
+    "content-type": "text/html"
+   },
+   "body": "404.html"
+  }
+ ]
+}

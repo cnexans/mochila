@@ -1,0 +1,22 @@
+{
+  "description": "Markdown import (mindmap: notes + parent->child connections + tree layout, top-level headings yellow; notes: one note per section, grid) into new and existing boards; rendered outlines.",
+  "seed": {
+    "boards": [{"id": "bbdwcs2222", "title": "Docs"}],
+    "items": [{"id": "iiexist222", "boardId": "bbdwcs2222", "kind": "note", "x": 100, "y": 50, "z": 1, "content": {"text": "Ya existía"}}]
+  },
+  "steps": [
+    {"do": "importMarkdown", "mode": "mindmap", "parent": "Docs", "actor": "agent:test", "intent": "import", "as": "mm",
+     "markdown": "# Plan de lanzamiento\n\nIntro del plan.\n\n## Objetivos\n- Crecer\n  - Usuarios\n  - Ingresos\n- Retener\n\n## Riesgos\n1. Plazo\n2. Coste\n\n# Comunicación\nTexto"},
+    {"do": "markdown", "board": "@mm"},
+    {"do": "boardSnapshot", "board": "@mm"},
+    {"do": "importMarkdown", "mode": "notes", "board": "Docs", "actor": "agent:test",
+     "markdown": "Párrafo suelto uno.\n\nPárrafo suelto dos.\n\n# Sección A\nCuerpo A\n\n## Sección B\n- punto\n- otro"},
+    {"do": "importMarkdown", "mode": "mindmap", "title": "Título explícito / con barra", "actor": "user", "markdown": "- solo\n- bullets\n  - anidado"},
+    {"do": "importMarkdown", "mode": "notes", "actor": "user", "markdown": "sin encabezados"},
+    {"do": "importMarkdown", "mode": "mindmap", "board": "Docs", "markdown": "\n\n  \n"},
+    {"do": "importMarkdown", "mode": "notes", "board": "Docs", "markdown": ""},
+    {"do": "markdown", "board": "Docs"},
+    {"do": "boardList"},
+    {"do": "snapshot"}
+  ]
+}
