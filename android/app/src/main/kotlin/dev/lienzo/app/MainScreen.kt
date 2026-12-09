@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -483,7 +484,9 @@ private fun MainScaffold(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        // consumeWindowInsets: the Scaffold padding already covers the bottom bar / navigation bar, so the canvas'
+        // imePadding() must only add the part of the keyboard that rises above it (otherwise the gap is counted twice).
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             when {
                 state.loading -> Unit
                 state.boards.isEmpty() && tab != Tab.ACTIVITY -> EmptyLibrary(onNewBoard = { onOverlay(Overlay.NewRootBoard) }, onImport = host.importArchive)
