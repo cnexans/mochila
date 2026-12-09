@@ -1,0 +1,302 @@
+name: Libreta
+# XcodeGen project of the Apple apps (docs/SPEC.md "Architecture", docs/APP_NOTES.md). Generated into
+# App/Libreta.xcodeproj by `make app` (not checked in).
+options:
+  bundleIdPrefix: dev.libreta
+  deploymentTarget:
+    macOS: "14.0"
+    iOS: "17.0"
+  createIntermediateGroups: true
+  developmentLanguage: es
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    CODE_SIGN_IDENTITY: "-"
+    "CODE_SIGN_IDENTITY[sdk=iphoneos*]": "Apple Development"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+    ENABLE_HARDENED_RUNTIME: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SWIFT_STRICT_CONCURRENCY: minimal
+    DEAD_CODE_STRIPPING: YES
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+packages:
+  LibretaPackage:
+    path: ..
+
+targets:
+  # ---------------------------------------------------------------------------------------------
+  # macOS app (SwiftUI + AppKit). No sandbox (the library is shared with the `libreta` CLI in
+  # ~/Library/Application Support/Libreta), no entitlements at all and no App Transport Security
+  # exceptions: stage 1 makes no network requests (docs/SPEC.md CA15; LibretaTests/NoNetworkTests).
+  Libreta:
+    type: application
+    platform: macOS
+    sources:
+      - path: Libreta
+        excludes:
+          - "Info.plist"
+      # Platform-neutral app code shared with the iPad app (docs/APP_NOTES.md "Layout").
+      - path: Shared
+      # MathJax (TeX → SVG, run by JavaScriptCore) and the bundled OFL fonts.
+      - path: ../shared/mathjax/mathjax-tex-svg.js
+        buildPhase: resources
+      - path: ../shared/fonts
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: LibretaPackage
+        product: LibretaCore
+    info:
+      path: Libreta/Info.plist
+      properties:
+        CFBundleDisplayName: Libreta
+        CFBundleName: Libreta
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleDevelopmentRegion: es
+        LSApplicationCategoryType: public.app-category.productivity
+        LSMinimumSystemVersion: "14.0"
+        NSHumanReadableCopyright: "© 2026 Carlos Nexans · MIT"
+        NSPrincipalClass: NSApplication
+        # `.libreta` notebooks (Archivo ▸ Exportar libreta). Same type on iPad (dev.libreta.notebook) and
+        # Android (MIME application/vnd.libreta+json). Opening one from Finder imports a copy; opening a PDF
+        # (Abrir con ▸ Libreta) imports it as a new notebook.
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: dev.libreta.notebook
+            UTTypeDescription: Libreta
+            UTTypeConformsTo:
+              - public.json
+              - public.data
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - libreta
+              public.mime-type:
+                - application/vnd.libreta+json
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Libreta
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+            LSItemContentTypes:
+              - dev.libreta.notebook
+          - CFBundleTypeName: Documento PDF
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - com.adobe.pdf
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.libreta.Libreta
+        PRODUCT_NAME: Libreta
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        COMBINE_HIDPI_IMAGES: YES
+        ENABLE_APP_SANDBOX: NO
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
+    scheme:
+      testTargets:
+        - LibretaTests
+        - LibretaUITests
+      gatherCoverageData: false
+
+  # Logic tests of the app layer (models, tools, undo, layout, rendering offscreen). No test host: they
+  # run inside the xctest process and never launch the app UI. The app sources are compiled into the
+  # bundle (except the @main entry point).
+  LibretaTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      # Fixtures/handwriting-hershey.json goes in as a resource (Scripts/ holds its generator).
+      - path: LibretaTests
+        excludes:
+          - "Scripts/**"
+      - path: Libreta
+        excludes:
+          - "Info.plist"
+          - "App/LibretaApp.swift"
+          - "Resources/**"
+      - path: Shared
+    dependencies:
+      - package: LibretaPackage
+        product: LibretaCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.libreta.LibretaTests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: ""
+        BUNDLE_LOADER: ""
+
+  # XCUITest end-to-end suite (docs/SPEC.md acceptance criteria). Takes control of the mouse and keyboard:
+  # run it only on purpose (`make e2e-ui`, inside the GUI lock). LibretaCore is linked so the runner can seed
+  # and verify the temporary libraries it shares with the app (in /private/tmp, see the entitlements).
+  LibretaUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: LibretaUITests
+        excludes:
+          - "*.entitlements"
+      # Single source of truth for the identifiers the tests query.
+      - path: Shared/Support/AccessibilityID.swift
+      - path: Shared/Support/PerfLog.swift
+    dependencies:
+      - target: Libreta
+      - package: LibretaPackage
+        product: LibretaCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.libreta.LibretaUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Libreta
+        CODE_SIGN_ENTITLEMENTS: LibretaUITests/LibretaUITests.entitlements
+
+  # ---------------------------------------------------------------------------------------------
+  # iPad app (SwiftUI + UIKit; docs/APP_NOTES.md "iPad"). Pencil-first editor: the core's ink engine draws (no
+  # PencilKit), coalesced + predicted touches, palm rejection, Pencil double tap / squeeze, hover, Scribble in text
+  # boxes. No network entitlements and no App Transport Security keys (stage 1 makes no network requests).
+  LibretaPad:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: LibretaPad
+        excludes:
+          - "Info.plist"
+      - path: Shared
+      - path: ../shared/mathjax/mathjax-tex-svg.js
+        buildPhase: resources
+      - path: ../shared/fonts
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: LibretaPackage
+        product: LibretaCore
+    info:
+      path: LibretaPad/Info.plist
+      properties:
+        CFBundleDisplayName: Libreta
+        CFBundleName: Libreta
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleDevelopmentRegion: es
+        LSApplicationCategoryType: public.app-category.productivity
+        UILaunchScreen: {}
+        # Split View / Slide Over need every orientation and no full-screen requirement.
+        UIRequiresFullScreen: false
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        # «Imagen ▸ Cámara». Photos uses the system picker (no permission needed).
+        NSCameraUsageDescription: "Libreta usa la cámara para insertar fotos en tus páginas. Las fotos se guardan solo en este iPad."
+        ITSAppUsesNonExemptEncryption: false
+        # `.libreta` notebooks: same type as macOS (dev.libreta.notebook) and Android (application/vnd.libreta+json).
+        # Opening one (Files, AirDrop, share sheet) imports a copy; opening a PDF imports it as a new notebook.
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: dev.libreta.notebook
+            UTTypeDescription: Libreta
+            UTTypeConformsTo:
+              - public.json
+              - public.data
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - libreta
+              public.mime-type:
+                - application/vnd.libreta+json
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Libreta
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+            LSItemContentTypes:
+              - dev.libreta.notebook
+          - CFBundleTypeName: Documento PDF
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - com.adobe.pdf
+        LSSupportsOpeningDocumentsInPlace: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.libreta.LibretaPad
+        PRODUCT_NAME: LibretaPad
+        TARGETED_DEVICE_FAMILY: "2"
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+    scheme:
+      testTargets:
+        - LibretaPadTests
+        - LibretaPadUITests
+      gatherCoverageData: false
+
+  # iPad logic tests (no UI is launched; no test host): Pencil sample mapping and replay of recorded stylus
+  # samples into the core's ink engine, palm rejection, Pencil double tap / squeeze, canvas input routing, keyboard
+  # shortcuts, import/export, CA10 with the Swift CLI (docs/APP_NOTES.md "iPad tests").
+  LibretaPadTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: LibretaPadTests
+        excludes:
+          - "Scripts/**"
+      # «Escritura a texto» tests and fixtures shared with the macOS logic tests.
+      - path: LibretaTests/HandwritingTests.swift
+      - path: LibretaTests/Fixtures/handwriting-hershey.json
+        buildPhase: resources
+      - path: LibretaPad
+        excludes:
+          - "Info.plist"
+          - "App/LibretaPadApp.swift"
+          - "Resources/**"
+      - path: Shared
+      # Recorded stylus strokes of the conformance corpus (expected outlines from the core).
+      - path: ../conformance/ink/outlines.json
+        buildPhase: resources
+      - path: ../conformance/ink/outlines.expected.json
+        buildPhase: resources
+      - path: ../shared/mathjax/mathjax-tex-svg.js
+        buildPhase: resources
+    dependencies:
+      - package: LibretaPackage
+        product: LibretaCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.libreta.LibretaPadTests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "2"
+        TEST_HOST: ""
+        BUNDLE_LOADER: ""
+
+  # iPad XCUITest suite on the simulator (CA1, CA2, CA4, CA5, CA7, CA8, CA10, CA11; finger-drawing mode). It runs
+  # inside the simulator but still takes the shared GUI lock (`make e2e-ipad`). LibretaCore is linked so the runner
+  # can seed and check the temporary libraries it shares with the app (/private/tmp).
+  LibretaPadUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: LibretaPadUITests
+      - path: Shared/Support/AccessibilityID.swift
+      - path: LibretaPad/Support/PadAccessibilityID.swift
+      - path: LibretaPadTests/Support/ArchiveCanonical.swift
+    dependencies:
+      - target: LibretaPad
+      - package: LibretaPackage
+        product: LibretaCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.libreta.LibretaPadUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "2"
+        TEST_TARGET_NAME: LibretaPad

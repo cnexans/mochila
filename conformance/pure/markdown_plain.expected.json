@@ -1,0 +1,96 @@
+{
+  "results": [
+    {
+      "fn": "markdown.plain",
+      "out": "Física II\n\nLeyes de Newton y Kepler"
+    },
+    {
+      "fn": "markdown.plain",
+      "out": "Cita con enlace y foto https://libreta.dev"
+    },
+    {
+      "fn": "markdown.plain",
+      "out": "Energía: E = mc^2 y snake_case_var\n$ no es math $ y a_1*b_2"
+    },
+    {
+      "fn": "markdown.plain",
+      "out": "Antes\n\\int_0^1 x^2\\,dx = \\frac{1}{3}\nDespués a*b fin"
+    },
+    {
+      "fn": "markdown.plain",
+      "out": "a b\n1 2"
+    },
+    {
+      "fn": "markdown.plain",
+      "out": "let x = *y* // _z_\n# no es título"
+    },
+    {
+      "fn": "markdown.plain",
+      "out": "Precio $5 y *literal* y código y \\q"
+    },
+    {
+      "fn": "markdown.plain",
+      "out": "Título ##\n\nLínea con espacios\notra\nmás"
+    },
+    {
+      "fn": "markdown.plain",
+      "out": "#hashtag no es título\n####### siete"
+    },
+    {
+      "fn": "markdown.plain",
+      "out": "a [b] c y [sin cierre y [x](y"
+    },
+    {
+      "fn": "markdown.plain",
+      "out": "$$sin cierre y x"
+    },
+    {
+      "fn": "markdown.plain",
+      "out": ""
+    },
+    {
+      "fn": "markdown.plain",
+      "out": "[[[[[[[[x](y)](y)](y)](y)](y)](y)](y)](y)"
+    },
+    {
+      "fn": "markdown.plain",
+      "out": "a [b](c) d"
+    },
+    {
+      "fn": "markdown.plain",
+      "out": "![![i](u)](u)"
+    },
+    {
+      "fn": "markdown.plain",
+      "out": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[sin cierre"
+    },
+    {
+      "fn": "markdown.plain",
+      "out": "]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]][[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[ x"
+    },
+    {
+      "fn": "markdown.plain",
+      "out": "<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<http://sin.cierre"
+    },
+    {
+      "fn": "markdown.plain",
+      "out": "<https://a.b mailto:x@y.z <a b://c>"
+    },
+    {
+      "fn": "markdown.plain",
+      "out": "\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$ fin"
+    },
+    {
+      "fn": "markdown.plain",
+      "out": "\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$ fin"
+    },
+    {
+      "fn": "markdown.plain",
+      "out": "texto -1 y 7 y x"
+    },
+    {
+      "fn": "markdown.plain",
+      "out": "a x c d f [h](i) \\j"
+    }
+  ]
+}

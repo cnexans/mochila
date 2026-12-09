@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Exports handed to the share sheet, images copied to the clipboard and camera photos (Exports.kt). -->
+    <cache-path name="exports" path="exports/" />
+    <cache-path name="clipboard" path="clipboard/" />
+    <cache-path name="camera" path="camera/" />
+</paths>

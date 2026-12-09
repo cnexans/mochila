@@ -1,0 +1,169 @@
+import LibretaCore
+import SwiftUI
+import UIKit
+
+/// Libreta for iPad (docs/APP_NOTES.md "iPad"): the shared library and new-notebook sheet, and the Pencil-first
+/// editor (`PadEditorScreen`). Local only: no network, no accounts. Opening `.libreta` / PDF files from Files,
+/// AirDrop or «Abrir en…» imports them (`AppModel.open(urls:)`).
+@main
+struct LibretaPadApp: App {
+    @State private var app: AppModel = {
+        let model = AppModel(sessionId: "ipad")
+        model.platform = PadPlatform()
+        return model
+    }()
+    @State private var settings = PadSettings()
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some Scene {
+        WindowGroup {
+            PadRootView(app: app, settings: settings)
+                .onOpenURL { app.open(urls: [$0]) }
+                .onAppear {
+                    if AppModel.isUITesting { UIView.setAnimationsEnabled(ProcessInfo.processInfo.environment["LIBRETA_UI_TEST_ANIMATIONS"] == "1") }
+                    app.flushPendingOpens()
+                    // UI tests may start inside a notebook (`LIBRETA_UI_TEST_NOTEBOOK=<id>`).
+                    if AppModel.isUITesting, let id = ProcessInfo.processInfo.environment["LIBRETA_UI_TEST_NOTEBOOK"], !id.isEmpty {
+                        app.openNotebook(id)
+                    }
+                }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active {
+                app.editor?.commitTextIfNeeded()
+                PerfLog.flush()
+            }
+        }
+    }
+}
+
+/// Library or editor.
+struct PadRootView: View {
+    let app: AppModel
+    let settings: PadSettings
+
+    var body: some View {
+        Group {
+            if let error = app.loadError {
+                ContentUnavailableView {
+                    Label("No se pudo abrir la biblioteca", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(error)
+                }
+                .accessibilityIdentifier(AccessibilityID.errorBanner)
+            } else if let editor = app.editor {
+                PadEditorScreen(model: editor, app: app, settings: settings)
+                    .id(editor.notebook.id)
+            } else if let library = app.library {
+                PadLibraryScreen(library: library, app: app)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            PadBannerView(message: Binding(get: { app.message }, set: { app.message = $0 })).padding(.bottom, 24)
+        }
+    }
+}
+
+/// The library (docs/mockups/Library on iPad): sidebar + grid, new notebook full screen, imports from Files and
+/// exports through the share sheet.
+struct PadLibraryScreen: View {
+    @Bindable var library: LibraryModel
+    let app: AppModel
+    @State private var newNotebookShown = false
+    @State private var coverTarget: Notebook?
+    @State private var prompt: LibraryPrompt?
+    @State private var move: MoveRequest?
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        NavigationSplitView {
+            LibrarySidebar(library: library, onPrompt: { prompt = $0 }, onMove: { move = $0 })
+                .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 320)
+        } detail: {
+            LibraryContentView(library: library, app: app,
+                               onNewNotebook: { newNotebookShown = true },
+                               onPrompt: { prompt = $0 },
+                               onMove: { move = $0 },
+                               onChangeCover: { coverTarget = $0 },
+                               onImportPDF: { importFiles([.pdf]) },
+                               onImportLibreta: { importFiles([.libreta]) },
+                               onExport: export)
+                .background(Theme.desk)
+                .toolbar(.hidden, for: .navigationBar)
+        }
+        .overlay(alignment: .bottom) { PadBannerView(message: $library.message).padding(.bottom, 24) }
+        .fullScreenCover(isPresented: $newNotebookShown) {
+            NewNotebookView(draft: NotebookDraft(), store: app.store, platform: app.platform) {
+                newNotebookShown = false
+            } onCreate: { draft in
+                newNotebookShown = false
+                if let nb = library.createNotebook(title: draft.effectiveTitle, cover: draft.cover, paper: draft.paper,
+                                                   folderId: library.currentFolderId) {
+                    app.openNotebook(nb.id)
+                }
+            }
+        }
+        .sheet(item: $coverTarget) { nb in
+            NewNotebookView(draft: NotebookDraft(notebook: nb), store: app.store, platform: app.platform, coverOnly: true) {
+                coverTarget = nil
+            } onCreate: { draft in
+                coverTarget = nil
+                library.setCover(nb.id, cover: draft.cover)
+                if draft.effectiveTitle != nb.title { library.renameNotebook(nb.id, to: draft.effectiveTitle) }
+            }
+            .presentationDetents([.large])
+        }
+        .sheet(item: $prompt) { p in
+            PromptSheet(prompt: p) { text in
+                prompt = nil
+                guard let text else { return }
+                switch p {
+                case .newFolder(let parent): _ = library.createFolder(title: text, parentId: parent)
+                case .renameNotebook(let id, _): library.renameNotebook(id, to: text)
+                case .renameFolder(let id, _): library.renameFolder(id, to: text)
+                }
+            }
+            .presentationDetents([.height(220)])
+        }
+        .sheet(item: $move) { m in MoveSheet(library: library, request: m) { move = nil } }
+        .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
+            if scenePhase == .active { library.reloadIfChangedExternally() }
+        }
+    }
+
+    /// Imports without opening (the new notebooks appear in the grid).
+    private func importFiles(_ kinds: [FileKind]) {
+        Task { @MainActor in
+            guard let platform = app.platform else { return }
+            let urls = await platform.chooseFiles(kinds, multiple: true, prompt: "Importar")
+            var imported = 0
+            for url in urls {
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                guard let data = try? Data(contentsOf: url) else {
+                    library.message = .error(LibretaError(.io, "No se puede leer \(url.lastPathComponent)"))
+                    continue
+                }
+                let nb = url.pathExtension.lowercased() == "pdf"
+                    ? library.importPDF(data: data, fileName: url.lastPathComponent)
+                    : library.importLibreta(data: data)
+                if nb != nil { imported += 1 }
+            }
+            if imported > 0, library.message == nil {
+                library.message = .notice(imported == 1 ? "Libreta importada" : "\(imported) libretas importadas")
+            }
+        }
+    }
+
+    private func export(_ nb: Notebook, _ kind: FileKind) {
+        do {
+            let data = kind == .pdf ? try library.exportPDF(nb.id) : try library.exportLibreta(nb.id)
+            let name = LibraryModel.fileName(nb.title, ext: kind.fileExtension)
+            if (app.platform as? PadPlatform)?.share(data, name: name) == true, UITestFiles.saveDirectory != nil {
+                library.message = .notice("Exportado: \(name)")
+            }
+        } catch {
+            library.message = .error(error, context: "No se pudo exportar")
+        }
+    }
+}

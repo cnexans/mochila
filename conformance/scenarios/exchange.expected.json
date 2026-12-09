@@ -1,0 +1,692 @@
+{
+  "steps": [
+    {
+      "do": "importArchive",
+      "out": {
+        "assetCount": 2,
+        "elementCount": 5,
+        "notebook": {
+          "cover": {
+            "color": "#5A3A28",
+            "design": "leather",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "yellow",
+            "height": 792,
+            "margin": true,
+            "orientation": "portrait",
+            "size": "letter",
+            "template": "ruled-narrow",
+            "width": 612
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@basic",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a0",
+          "title": "Física II · apuntes",
+          "updatedAt": "@t"
+        },
+        "pageCount": 3
+      },
+      "step": 0
+    },
+    {
+      "do": "exportBytes",
+      "out": {
+        "equal": true,
+        "size": 6795
+      },
+      "step": 1
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El id nbbasic222222222 ya existe en la biblioteca"
+        }
+      },
+      "step": 2
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "assetCount": 2,
+        "elementCount": 5,
+        "notebook": {
+          "cover": {
+            "color": "#5A3A28",
+            "design": "leather",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "yellow",
+            "height": 792,
+            "margin": true,
+            "orientation": "portrait",
+            "size": "letter",
+            "template": "ruled-narrow",
+            "width": 612
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@copy",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a1",
+          "title": "Física II · apuntes",
+          "updatedAt": "@t"
+        },
+        "pageCount": 3
+      },
+      "step": 3
+    },
+    {
+      "do": "exportNotebook",
+      "out": {
+        "assets": [
+          {
+            "data": "<163 bytes>",
+            "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+            "mime": "image/png"
+          },
+          {
+            "data": "<2651 bytes>",
+            "id": "b9c90e2c02d87e22024939d0cc0e1571a270754a92f9f1842c7dd4e767ca0274",
+            "mime": "application/pdf"
+          }
+        ],
+        "elements": [
+          {
+            "createdAt": "@t",
+            "data": {
+              "color": "#1C1C1EFF",
+              "tool": "fountain",
+              "width": 1.4
+            },
+            "id": "@id1",
+            "kind": "stroke",
+            "pageId": "@id2",
+            "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI",
+            "updatedAt": "@t",
+            "zKey": "a0"
+          },
+          {
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#1C1C1EFF",
+              "font": "serif",
+              "frame": {
+                "h": 80,
+                "w": 320,
+                "x": 72,
+                "y": 200
+              },
+              "markdown": "## Leyes de *Newton*\n\n- $F = ma$\n- [ ] repasar",
+              "math": [],
+              "mode": "markdown",
+              "size": 16
+            },
+            "id": "@id3",
+            "kind": "text",
+            "pageId": "@id2",
+            "updatedAt": "@t",
+            "zKey": "a1"
+          },
+          {
+            "createdAt": "@t",
+            "data": {
+              "color": "#2B59C3FF",
+              "tool": "marker",
+              "width": 5
+            },
+            "id": "@id4",
+            "kind": "stroke",
+            "pageId": "@id2",
+            "stroke": "TEJTMQMAAAAB4F3gXYAAAADkD7oJgAAAEOYPuwmAAAAR",
+            "updatedAt": "@t",
+            "zKey": "a2"
+          },
+          {
+            "createdAt": "@t",
+            "data": {
+              "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+              "crop": {
+                "h": 2,
+                "w": 3,
+                "x": 0,
+                "y": 0
+              },
+              "frame": {
+                "h": 90,
+                "w": 120,
+                "x": 400,
+                "y": 500
+              },
+              "rotation": 15
+            },
+            "id": "@id5",
+            "kind": "image",
+            "pageId": "@id2",
+            "updatedAt": "@t",
+            "zKey": "a3"
+          },
+          {
+            "createdAt": "@t",
+            "data": {
+              "color": "#FFE15A59",
+              "tool": "highlighter",
+              "width": 14
+            },
+            "id": "@id6",
+            "kind": "stroke",
+            "pageId": "@id7",
+            "stroke": "TEJTMQIAAAAAsAngEv8AAACASwD/AAB4",
+            "updatedAt": "@t",
+            "zKey": "a0"
+          }
+        ],
+        "format": "libreta",
+        "notebook": {
+          "cover": {
+            "color": "#5A3A28",
+            "design": "leather",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "yellow",
+            "height": 792,
+            "margin": true,
+            "orientation": "portrait",
+            "size": "letter",
+            "template": "ruled-narrow",
+            "width": 612
+          },
+          "id": "@copy",
+          "title": "Física II · apuntes",
+          "updatedAt": "@t"
+        },
+        "pages": [
+          {
+            "background": null,
+            "bookmarked": false,
+            "createdAt": "@t",
+            "id": "@id2",
+            "paper": {
+              "color": "yellow",
+              "height": 792,
+              "margin": true,
+              "orientation": "portrait",
+              "size": "letter",
+              "template": "ruled-narrow",
+              "width": 612
+            },
+            "sortKey": "a0",
+            "updatedAt": "@t"
+          },
+          {
+            "background": {
+              "assetId": "b9c90e2c02d87e22024939d0cc0e1571a270754a92f9f1842c7dd4e767ca0274",
+              "kind": "pdf",
+              "pageIndex": 0
+            },
+            "bookmarked": true,
+            "createdAt": "@t",
+            "id": "@id8",
+            "paper": {
+              "color": "white",
+              "height": 400,
+              "margin": false,
+              "orientation": "portrait",
+              "size": "custom",
+              "template": "blank",
+              "width": 300
+            },
+            "sortKey": "a1",
+            "updatedAt": "@t"
+          },
+          {
+            "background": {
+              "assetId": "b9c90e2c02d87e22024939d0cc0e1571a270754a92f9f1842c7dd4e767ca0274",
+              "kind": "pdf",
+              "pageIndex": 1
+            },
+            "bookmarked": false,
+            "createdAt": "@t",
+            "id": "@id7",
+            "paper": {
+              "color": "white",
+              "height": 400,
+              "margin": false,
+              "orientation": "portrait",
+              "size": "custom",
+              "template": "blank",
+              "width": 300
+            },
+            "sortKey": "a2",
+            "updatedAt": "@t"
+          }
+        ],
+        "version": 1
+      },
+      "step": 4
+    },
+    {
+      "do": "pages",
+      "out": [
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id2",
+          "notebookId": "@copy",
+          "paper": {
+            "color": "yellow",
+            "height": 792,
+            "margin": true,
+            "orientation": "portrait",
+            "size": "letter",
+            "template": "ruled-narrow",
+            "width": 612
+          },
+          "sortKey": "a0",
+          "updatedAt": "@t"
+        },
+        {
+          "background": {
+            "assetId": "b9c90e2c02d87e22024939d0cc0e1571a270754a92f9f1842c7dd4e767ca0274",
+            "kind": "pdf",
+            "pageIndex": 0
+          },
+          "bookmarked": true,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id8",
+          "notebookId": "@copy",
+          "paper": {
+            "color": "white",
+            "height": 400,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 300
+          },
+          "sortKey": "a1",
+          "updatedAt": "@t"
+        },
+        {
+          "background": {
+            "assetId": "b9c90e2c02d87e22024939d0cc0e1571a270754a92f9f1842c7dd4e767ca0274",
+            "kind": "pdf",
+            "pageIndex": 1
+          },
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id7",
+          "notebookId": "@copy",
+          "paper": {
+            "color": "white",
+            "height": 400,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 300
+          },
+          "sortKey": "a2",
+          "updatedAt": "@t"
+        }
+      ],
+      "step": 5
+    },
+    {
+      "do": "elements",
+      "out": [
+        {
+          "bounds": {
+            "h": 22.999999999999986,
+            "w": 85.04999999999998,
+            "x": 69.9,
+            "y": 108.60000000000001
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#1C1C1EFF",
+            "tool": "fountain",
+            "width": 1.4
+          },
+          "id": "@id1",
+          "kind": "stroke",
+          "pageId": "@id2",
+          "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI",
+          "updatedAt": "@t",
+          "zKey": "a0"
+        },
+        {
+          "bounds": {
+            "h": 80,
+            "w": 320,
+            "x": 72,
+            "y": 200
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#1C1C1EFF",
+            "font": "serif",
+            "frame": {
+              "h": 80,
+              "w": 320,
+              "x": 72,
+              "y": 200
+            },
+            "markdown": "## Leyes de *Newton*\n\n- $F = ma$\n- [ ] repasar",
+            "math": [],
+            "mode": "markdown",
+            "size": 16
+          },
+          "id": "@id3",
+          "kind": "text",
+          "pageId": "@id2",
+          "updatedAt": "@t",
+          "zKey": "a1"
+        },
+        {
+          "bounds": {
+            "h": 45.30000000000001,
+            "w": 116.05000000000001,
+            "x": 292.5,
+            "y": 292.45
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#2B59C3FF",
+            "tool": "marker",
+            "width": 5
+          },
+          "id": "@id4",
+          "kind": "stroke",
+          "pageId": "@id2",
+          "stroke": "TEJTMQMAAAAB4F3gXYAAAADkD7oJgAAAEOYPuwmAAAAR",
+          "updatedAt": "@t",
+          "zKey": "a2"
+        },
+        {
+          "bounds": {
+            "h": 117.99160977831866,
+            "w": 139.20481321391497,
+            "x": 390.3975933930424,
+            "y": 486.0041951108408
+          },
+          "createdAt": "@t",
+          "data": {
+            "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+            "crop": {
+              "h": 2,
+              "w": 3,
+              "x": 0,
+              "y": 0
+            },
+            "frame": {
+              "h": 90,
+              "w": 120,
+              "x": 400,
+              "y": 500
+            },
+            "rotation": 15
+          },
+          "id": "@id5",
+          "kind": "image",
+          "pageId": "@id2",
+          "updatedAt": "@t",
+          "zKey": "a3"
+        }
+      ],
+      "step": 6
+    },
+    {
+      "do": "search",
+      "out": [
+        {
+          "elementId": "@id9",
+          "kind": "text",
+          "notebookId": "@basic",
+          "notebookTitle": "Física II · apuntes",
+          "pageId": "@id10",
+          "pageNumber": 1,
+          "snippet": "Leyes de «Newton»\n\nF = ma\nrepasar"
+        },
+        {
+          "elementId": "@id3",
+          "kind": "text",
+          "notebookId": "@copy",
+          "notebookTitle": "Física II · apuntes",
+          "pageId": "@id2",
+          "pageNumber": 1,
+          "snippet": "Leyes de «Newton»\n\nF = ma\nrepasar"
+        }
+      ],
+      "step": 7
+    },
+    {
+      "do": "assets",
+      "out": [
+        {
+          "byteSize": 163,
+          "createdAt": "@t",
+          "height": 3,
+          "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+          "mime": "image/png",
+          "pageCount": null,
+          "width": 4
+        },
+        {
+          "byteSize": 2651,
+          "createdAt": "@t",
+          "height": null,
+          "id": "b9c90e2c02d87e22024939d0cc0e1571a270754a92f9f1842c7dd4e767ca0274",
+          "mime": "application/pdf",
+          "pageCount": 2,
+          "width": null
+        }
+      ],
+      "step": 8
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "assetCount": 2,
+        "elementCount": 5,
+        "notebook": {
+          "cover": {
+            "color": "#5A3A28",
+            "design": "leather",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "yellow",
+            "height": 792,
+            "margin": true,
+            "orientation": "portrait",
+            "size": "letter",
+            "template": "ruled-narrow",
+            "width": 612
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@copy2",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a2",
+          "title": "Física II · apuntes",
+          "updatedAt": "@t"
+        },
+        "pageCount": 3
+      },
+      "step": 9
+    },
+    {
+      "do": "notebooks",
+      "out": [
+        {
+          "firstPage": "@id2",
+          "id": "@copy",
+          "pageCount": 3,
+          "title": "Física II · apuntes"
+        },
+        {
+          "firstPage": "@id11",
+          "id": "@copy2",
+          "pageCount": 3,
+          "title": "Física II · apuntes"
+        },
+        {
+          "firstPage": "@id10",
+          "id": "@basic",
+          "pageCount": 3,
+          "title": "Física II · apuntes"
+        }
+      ],
+      "step": 10
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es una libreta válida (.libreta): no es JSON válido"
+        }
+      },
+      "step": 11
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es una libreta válida (.libreta): no es JSON válido"
+        }
+      },
+      "step": 12
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es una libreta (.libreta)"
+        }
+      },
+      "step": 13
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "hint": "Actualiza Libreta",
+          "message": "El archivo .libreta es de una versión más nueva (2)"
+        }
+      },
+      "step": 14
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "libreta: se esperaba un objeto JSON"
+        }
+      },
+      "step": 15
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no tiene páginas"
+        }
+      },
+      "step": 16
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Falta un recurso en el archivo .libreta (dddddddddddd)"
+        }
+      },
+      "step": 17
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El recurso dddddddddddd está dañado (su sha256 no coincide)"
+        }
+      },
+      "step": 18
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Trazo dañado: cabecera LBS1 ausente"
+        }
+      },
+      "step": 19
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Página repetida en el archivo: pgbad22222222222"
+        }
+      },
+      "step": 20
+    },
+    {
+      "do": "notebooks",
+      "out": [
+        {
+          "firstPage": "@id2",
+          "id": "@copy",
+          "pageCount": 3,
+          "title": "Física II · apuntes"
+        },
+        {
+          "firstPage": "@id11",
+          "id": "@copy2",
+          "pageCount": 3,
+          "title": "Física II · apuntes"
+        },
+        {
+          "firstPage": "@id10",
+          "id": "@basic",
+          "pageCount": 3,
+          "title": "Física II · apuntes"
+        }
+      ],
+      "step": 21
+    }
+  ]
+}

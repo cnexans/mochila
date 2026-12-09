@@ -1,0 +1,177 @@
+import Foundation
+import LibretaCore
+import XCTest
+import CoreGraphics
+import ImageIO
+
+/// The `libreta` CLI end to end (real binary, temporary library).
+final class CommandTests: CLITestCase {
+    func test_version_check_andHome() {
+        let v = ok("version")
+        XCTAssertEqual(v["version"]?.stringValue, LibretaVersion.current)
+        XCTAssertEqual(v["schema"]?.intValue, LibretaVersion.schema)
+        XCTAssertEqual(v["home"]?.stringValue, home.path)
+        XCTAssertEqual(ok("check")["integrity"]?.stringValue, "ok")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: home.appendingPathComponent("libreta.sqlite").path))
+        // --home wins over LIBRETA_HOME.
+        let other = scratch.appendingPathComponent("other")
+        XCTAssertEqual(ok("version", "--home", other.path)["home"]?.stringValue, other.path)
+        // Text output without --json.
+        let text = run(["version"])
+        XCTAssertEqual(text.status, 0)
+        XCTAssertTrue(text.text.hasPrefix("libreta \(LibretaVersion.current)"))
+    }
+
+    func test_exitCodes() {
+        let usage = run(["frobnicate"])
+        XCTAssertEqual(usage.status, 2)
+        XCTAssertEqual(run(["new", "stroke"]).status, 2, "missing argument")
+        fails(["show", "nada"], code: "not_found", exit: 3)
+        ok("new", "notebook", "Cuaderno")
+        fails(["new", "stroke", "Cuaderno", "--points", "1,2;x"], code: "invalid", exit: 4)
+        fails(["new", "stroke", "Cuaderno", "--tool", "crayon", "--points", "1,2"], code: "invalid", exit: 4)
+        fails(["show", "Cuaderno", "--page", "9"], code: "not_found", exit: 3)
+        fails(["import", scratch.appendingPathComponent("missing.libreta").path], code: "io", exit: 5)
+        fails(["undo", "Cuaderno"], code: "conflict", exit: 6)
+        let err = fails(["show", "nada"], code: "not_found", exit: 3)
+        XCTAssertEqual(err["message"]?.stringValue, "No se encontró la libreta: nada")
+    }
+
+    func test_newListShow() throws {
+        let folder = ok("new", "folder", "Universidad")["folder"]
+        let n = ok("new", "notebook", "Física II", "--folder", "Universidad", "--template", "grid-5", "--paper-color", "black",
+                   "--size", "letter", "--orientation", "landscape", "--cover", "waves", "--cover-color", "#23395b", "--pages", "3")
+        let id = try XCTUnwrap(n["notebook"]?["id"]?.stringValue)
+        XCTAssertEqual(n["notebook"]?["folderId"], folder?["id"])
+        XCTAssertEqual(n["notebook"]?["cover"]?["color"]?.stringValue, "#23395B")
+        XCTAssertEqual(n["notebook"]?["defaultPaper"]?["width"]?.doubleValue, 792)
+        ok("new", "notebook", "Árbol")
+
+        let list = ok("list", "--sort", "name")
+        XCTAssertEqual(list["notebooks"]?.arrayValue?.compactMap { $0["title"]?.stringValue }, ["Árbol", "Física II"])
+        XCTAssertEqual(list["folders"]?.arrayValue?.count, 1)
+        XCTAssertEqual(ok("list", "--folder", "Universidad")["notebooks"]?.arrayValue?.count, 1)
+        XCTAssertEqual(ok("list", "--root")["notebooks"]?.arrayValue?.count, 1)
+
+        // References: id, id prefix, title.
+        for ref in [id, String(id.prefix(5)), "Física II"] {
+            XCTAssertEqual(ok("show", ref)["notebook"]?["id"]?.stringValue, id, ref)
+        }
+        let show = ok("show", id)
+        XCTAssertEqual(show["pages"]?.arrayValue?.count, 3)
+
+        ok("new", "page", id, "--after", "1", "--template", "cornell")
+        let pages = ok("show", id)["pages"]?.arrayValue ?? []
+        XCTAssertEqual(pages.count, 4)
+        XCTAssertEqual(pages[1]["paper"]?["template"]?.stringValue, "cornell")
+        ok("new", "page", id, "--at-start")
+        XCTAssertEqual(ok("show", id)["pages"]?.arrayValue?.count, 5)
+    }
+
+    func test_strokesTextImage_andShowPage() throws {
+        ok("new", "notebook", "Dibujo")
+        let s = ok("new", "stroke", "Dibujo", "--points", "10,10,0.5,30,90,0;20.05,19.95,0.75,30,90,8", "--tool", "fountain",
+                   "--color", "#ff0000", "--width", "2")
+        XCTAssertEqual(s["elementIds"]?.arrayValue?.count, 1)
+        ok("new", "stroke", "Dibujo", "--random", "25", "--seed", "7")
+        ok("new", "text", "Dibujo", "La **segunda** ley $F = ma$", "--at", "100,200", "--font", "serif")
+        let png = scratch.appendingPathComponent("foto.png")
+        try makePNG(width: 40, height: 20).write(to: png)
+        let img = ok("new", "image", "Dibujo", png.path, "--width", "100")
+        XCTAssertEqual(img["element"]?["data"]?["frame"]?["h"]?.doubleValue, 50)
+
+        let page = ok("show", "Dibujo", "--page", "1", "--points")
+        let els = page["elements"]?.arrayValue ?? []
+        XCTAssertEqual(els.count, 28)
+        let first = els[0]
+        XCTAssertEqual(first["data"]?["color"]?.stringValue, "#FF0000FF")
+        XCTAssertEqual(first["data"]?["tool"]?.stringValue, "fountain")
+        let pts = first["points"]?.arrayValue ?? []
+        XCTAssertEqual(pts.count, 2)
+        XCTAssertEqual(pts[1].arrayValue?.compactMap(\.doubleValue), [20.05, 19.95, 0.7490196078431373, 30, 90, 8])
+        // Same seed, same strokes.
+        ok("new", "notebook", "Otro")
+        ok("new", "stroke", "Otro", "--random", "25", "--seed", "7")
+        let a: [JSONValue?] = els[1...25].map { $0["stroke"] }
+        let b: [JSONValue?] = (ok("show", "Otro", "--page", "1")["elements"]?.arrayValue ?? []).map { $0["stroke"] }
+        XCTAssertEqual(a, b)
+        XCTAssertEqual(ok("search", "segunda")["hits"]?.arrayValue?.first?["snippet"]?.stringValue, "La «segunda» ley F = ma")
+        XCTAssertEqual(ok("check")["integrity"]?.stringValue, "ok")
+    }
+
+    func test_undoRedo_andLog() throws {
+        ok("new", "notebook", "U")
+        ok("new", "stroke", "U", "--random", "3", "--seed", "1")
+        ok("new", "text", "U", "hola")
+        XCTAssertEqual(ok("show", "U", "--page", "1")["elements"]?.arrayValue?.count, 4)
+        XCTAssertEqual(ok("undo", "U")["kind"]?.stringValue, "add")
+        XCTAssertEqual(ok("show", "U", "--page", "1")["elements"]?.arrayValue?.count, 3)
+        ok("undo", "U")
+        XCTAssertEqual(ok("show", "U", "--page", "1")["elements"]?.arrayValue?.count, 0, "--random N is one operation")
+        ok("redo", "U")
+        XCTAssertEqual(ok("show", "U", "--page", "1")["elements"]?.arrayValue?.count, 3)
+        let log = ok("undo-log", "U")["entries"]?.arrayValue ?? []
+        XCTAssertEqual(log.compactMap { $0["entry"]?.stringValue }, ["redo", "undo", "undo", "op", "op"])
+        XCTAssertEqual(ok("undo-log", "U", "--session", "app")["entries"]?.arrayValue?.count, 0)
+        fails(["undo", "U", "--session", "app"], code: "conflict", exit: 6)
+        let withChanges = ok("undo-log", "U", "--changes", "--limit", "1")["entries"]?.arrayValue ?? []
+        XCTAssertNotNil(withChanges.first?["changes"]?.arrayValue)
+    }
+
+    func test_exportImportRoundTrip() throws {
+        ok("new", "notebook", "Viaje", "--pages", "2")
+        ok("new", "stroke", "Viaje", "--random", "10", "--seed", "3", "--page", "2")
+        ok("new", "text", "Viaje", "Itinerario", "--page", "1")
+        let png = scratch.appendingPathComponent("p.png")
+        try makePNG(width: 8, height: 8).write(to: png)
+        ok("new", "image", "Viaje", png.path)
+        let file = scratch.appendingPathComponent("viaje.libreta")
+        let e = ok("export", "Viaje", "-o", file.path)
+        XCTAssertEqual(e["file"]?.stringValue, file.path)
+        let bytes = try Data(contentsOf: file)
+        XCTAssertEqual(e["bytes"]?.intValue, bytes.count)
+        XCTAssertEqual(CanonicalJSON.data(try JSONValue.parse(bytes)), bytes, "canonical")
+        // Default name in the current directory, and stdout.
+        ok("export", "Viaje")
+        XCTAssertEqual(try Data(contentsOf: scratch.appendingPathComponent("Viaje.libreta")), bytes)
+        let stdout = run(["export", "Viaje", "-o", "-"])
+        XCTAssertEqual(stdout.stdout, bytes)
+
+        // Into another library: same content.
+        let other = scratch.appendingPathComponent("other-home")
+        let imported = run(["import", file.path, "--json"], env: ["LIBRETA_HOME": other.path])
+        XCTAssertEqual(imported.status, 0, imported.stderr)
+        XCTAssertEqual(imported.json["pageCount"]?.intValue, 2)
+        XCTAssertEqual(imported.json["elementCount"]?.intValue, 12)
+        XCTAssertEqual(imported.json["assetCount"]?.intValue, 1)
+        let reexport = run(["export", "Viaje", "-o", "-"], env: ["LIBRETA_HOME": other.path])
+        XCTAssertEqual(reexport.stdout.count, bytes.count, "same size: only ids and notebook timestamps change")
+
+        // Damaged files are refused in Spanish and leave nothing behind.
+        let bad = scratch.appendingPathComponent("bad.libreta")
+        try Data("{\"format\":\"libreta\",\"version\":9}".utf8).write(to: bad)
+        let err = fails(["import", bad.path], code: "invalid", exit: 4)
+        XCTAssertEqual(err["message"]?.stringValue, "El archivo .libreta es de una versión más nueva (9)")
+        XCTAssertEqual(ok("list")["notebooks"]?.arrayValue?.count, 1)
+    }
+
+    func test_libretaHomeIsolation() {
+        ok("new", "notebook", "Aislada")
+        let other = scratch.appendingPathComponent("h2")
+        let r = run(["list", "--json"], env: ["LIBRETA_HOME": other.path])
+        XCTAssertEqual(r.json["notebooks"]?.arrayValue?.count, 0)
+    }
+
+    /// A small opaque PNG made with ImageIO.
+    func makePNG(width: Int, height: Int) throws -> Data {
+        let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        ctx.setFillColor(CGColor(red: 0.2, green: 0.4, blue: 0.8, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        let out = NSMutableData()
+        let dest = CGImageDestinationCreateWithData(out, "public.png" as CFString, 1, nil)!
+        CGImageDestinationAddImage(dest, ctx.makeImage()!, nil)
+        CGImageDestinationFinalize(dest)
+        return out as Data
+    }
+}

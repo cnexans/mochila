@@ -1,0 +1,35 @@
+{
+  "description": "Operation-based undo/redo: one gesture = one step, redo cleared by a new operation, sessions are separate, page operations.",
+  "steps": [
+    {"do": "createNotebook", "title": "Undo", "as": "n"},
+    {"do": "addElements", "session": "s", "page": "@n/1", "as": ["a", "b"], "elements": [
+      {"kind": "stroke", "style": {"tool": "fountain", "color": "#1C1C1EFF", "width": 1.4}, "points": [[0, 0, 0.5], [10, 10, 0.7]]},
+      {"kind": "text", "data": {"frame": {"x": 5, "y": 5, "w": 20, "h": 10}, "markdown": "uno"}}
+    ]},
+    {"do": "updateElement", "session": "s", "element": "@a", "content": {"kind": "stroke", "style": {"tool": "fountain", "color": "#FF0000FF", "width": 1.4}, "points": [[50, 50, 0.5], [60, 60, 0.7]]}},
+    {"do": "removeElements", "session": "s", "elements": ["@b"]},
+    {"do": "undoLog", "notebook": "@n", "changes": true},
+    {"do": "undo", "notebook": "@n", "session": "s"},
+    {"do": "undo", "notebook": "@n", "session": "s"},
+    {"do": "elements", "page": "@n/1"},
+    {"do": "undo", "notebook": "@n", "session": "other"},
+    {"do": "redo", "notebook": "@n", "session": "s"},
+    {"do": "elements", "page": "@n/1"},
+    {"do": "addElements", "session": "s", "page": "@n/1", "elements": [{"kind": "text", "data": {"frame": {"x": 0, "y": 0, "w": 1, "h": 1}, "markdown": "nuevo"}}]},
+    {"do": "redo", "notebook": "@n", "session": "s"},
+    {"do": "addPage", "session": "s", "notebook": "@n", "as": "p2"},
+    {"do": "movePages", "session": "s", "pages": ["@p2"], "position": "start"},
+    {"do": "setPaperAll", "session": "s", "notebook": "@n", "change": {"template": "cornell"}},
+    {"do": "deletePages", "session": "s", "pages": ["@p2"]},
+    {"do": "undo", "notebook": "@n", "session": "s"},
+    {"do": "undo", "notebook": "@n", "session": "s"},
+    {"do": "undo", "notebook": "@n", "session": "s"},
+    {"do": "pages", "notebook": "@n"},
+    {"do": "redo", "notebook": "@n", "session": "s"},
+    {"do": "pages", "notebook": "@n"},
+    {"do": "undoLog", "notebook": "@n"},
+    {"do": "advanceDays", "days": 31},
+    {"do": "maintenance"},
+    {"do": "undoLog", "notebook": "@n"}
+  ]
+}

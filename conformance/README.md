@@ -1,0 +1,187 @@
+# Conformance corpus
+
+The Swift core (`LibretaCore`) and the Kotlin core (`android/core`) must behave identically. Every behavior both
+implement is pinned here as input → expected output, and both runners must pass the same files byte for byte:
+
+- Swift: `Tests/LibretaCoreTests/Conformance/` (`swift test --filter ConformanceTests`, `make conformance`).
+- Kotlin: `android/core` tests (`make conformance-kotlin`; runner in `android/core/src/testFixtures/…/conformance/`,
+  JUnit entry point `ConformanceTest`), plus an on-device run. Same fixtures, same functions, same comparison rules;
+  the Kotlin runner never records. `math.*` runs the bundle's output cached in
+  `android/core/src/test/resources/mathjax-cache.json` (the JVM has no JavaScript engine; see docs/ANDROID_NOTES.md).
+  `make conformance-kotlin` also builds the Swift CLI and runs `CrossPlatformTest`: `.libreta` files and whole
+  libraries written by one core are read by the other with identical results.
+
+Expected files are recorded from the Swift core (`LIBRETA_CONFORMANCE_RECORD=1 swift test --filter
+ConformanceTests`) and reviewed by hand before committing. Never re-record to make a failing Kotlin run pass:
+fix the port. When a behavior changes on purpose, change both cores, re-record, review the diff.
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `schema.json` | The SQLite schema after migrations: `PRAGMA user_version`, every object of `sqlite_master` (name, type, table, exact SQL; FTS5 shadow tables excluded) and `PRAGMA table_info` of each table. The Kotlin core creates the same database. |
+| `pure/*.json` | Pure functions: `{"cases": [{"fn", "in"}]}` → `pure/*.expected.json` `{"results": [{"fn", "out"}]}`. |
+| `scenarios/*.json` | Library scenarios: `{"steps": [{"do", …}]}` run in order on a fresh library → `scenarios/*.expected.json`. |
+| `assets/` | Binary inputs (`pixel.png` 4×3, `two-pages.pdf` 300×400 pt). Generated once, then committed: never regenerate. |
+| `archives/basic.libreta` | Golden `.libreta` (canonical, fixed ids): import with ids preserved, export, compare bytes. |
+| `ink/` | Ink: outlines, smoothing, eraser, lasso, shapes (see "Ink"). |
+| `paper/`, `covers/`, `render/`, `math/`, `pdf/` | Paper geometry, covers, page display lists, MathJax, PDF import (see "Render, paper, covers, math, PDF"); `pdf/files/` are committed inputs. |
+
+## Comparison rules
+
+- JSON values compare exactly (numbers as doubles: both cores must compute the same bits; see "Numbers").
+- Errors are `{"error": {"code", "message"[, "hint"]}}`: code and Spanish message must match exactly.
+  Codes: `not_found`, `invalid`, `io`, `database`, `conflict`.
+- Object key order does not matter in comparisons (files are written with sorted keys).
+
+## Pure functions
+
+| `fn` | Input | Output |
+| --- | --- | --- |
+| `json.canonical` | `{text}` JSON text | canonical JSON text, or the strict parser's error |
+| `json.number` | `{text}` a JSON number | its canonical text |
+| `base64.isCanonical` | `{text}` | bool: padded standard base64, no whitespace |
+| `sortkey.between` | `{a?, b?}` | key strictly between (null = open end) |
+| `sortkey.betweenN` | `{a?, b?, n}` | n keys, evenly spread between |
+| `sortkey.valid` | `{key}` | bool |
+| `id.isValid` | `{id}` | bool |
+| `stroke.encode` | `{points}` | `{base64, size}` of the LBS1 blob |
+| `stroke.decode` | `{base64}` | `{points, pressureAbsent}` |
+| `stroke.quantize` | `{points}` | points after an encode/decode round trip |
+| `stroke.bounds` | `{style, points}` | element bounds of the stroke |
+| `element.validate` | `{kind, data, stroke?}` | `{data, bounds}` normalized |
+| `markdown.plain` | `{text}` | plain text indexed for search (includes hostile input: 40-deep links, bracket and `$` runs, private-use placeholders) |
+| `title.sanitize` | `{text}` | sanitized title or null (empty) |
+| `title.collationKey` | `{text}` | name-sort key |
+| `title.sortByName` | `{titles}` | titles in name order (ids `id00`, `id01`… by position, createdAt 0) |
+| `paper.normalize` / `cover.normalize` / `background.normalize` | the JSON | normalized JSON |
+| `paper.change` | `{paper, background, change}` | the page's paper after a paper change |
+| `color.parse` | `{hex}` | `#RRGGBBAA` or null |
+| `search.ftsQuery` | `{text}` | the FTS5 MATCH expression or null |
+
+Points are `[x, y, pressure|null, tilt, azimuth, time]` (missing trailing values: pressure null, others 0).
+
+Parts of the core other than storage add their functions in their own runner files
+(`InkConformance.swift`, `RenderConformance.swift` on Swift; the Kotlin runner mirrors them) with prefixes
+`ink.*`, `eraser.*`, `lasso.*`, `shape.*`, `paper.*` (but `paper.normalize`/`paper.change`), `cover.*` (but
+`cover.normalize`), `render.*`, `math.*`, `pdf.*`.
+Geometry outputs are rounded to 0.01 pt by the function itself, so the two cores can use their platform math.
+
+## Scenarios
+
+Each scenario starts from an empty library with a manual clock at 2026-11-30T00:00:00Z (1795996800000 ms); every
+reading of the clock advances it 1 ms, and it advances 1 s before every step (`advanceDays` jumps whole days).
+Timestamps are normalized away (below), so only orderings and the 30-day limits depend on it. Every step's output is recorded, errors included (a failing step
+changes nothing and the scenario goes on).
+
+References in steps: `"@label"` is the id stored by a step's `"as"`; `"@label/N"` is the Nth live page (1-based)
+of notebook `label`; anything else is taken verbatim. Steps with `"session"` run through the operation log of that
+session (`OperationLog.perform`) and output the operation record.
+
+Before comparing, outputs are normalized: timestamps (`createdAt`, `updatedAt`, `openedAt`, `deletedAt`) become
+`"@t"` (null stays null); every 16-character id becomes its label (`@label`) or `@id1`, `@id2`… by first appearance
+in a walk of the output with keys in canonical order. Asset ids (sha256) are kept: they are content hashes.
+
+Steps (`do`): `createFolder`, `renameFolder`, `moveFolder`, `trashFolder`, `restoreFolder`, `deleteFolderForever`,
+`folders`, `createNotebook`, `renameNotebook`, `moveNotebook`, `setFavorite`, `setCover`, `setDefaultPaper`,
+`duplicateNotebook`, `trashNotebook`, `restoreNotebook`, `deleteNotebookForever`, `markOpened`, `notebooks`
+(`filter`: all, folder, favorites, recent, trash; `sort`: modified, created, name, manual), `notebook`, `addPage`,
+`insertPages`, `duplicatePage`, `deletePages`, `restorePages`, `deletePagesForever`, `movePages`, `setBookmarked`,
+`setPaper`, `setPaperAll`, `setPageText`, `pages`, `addElements`, `updateElement`, `removeElements`,
+`replaceElements`, `bringToFront`, `elements` (with `bounds`), `elementsIn`, `undo`, `redo`, `undoLog`,
+`importImage`, `storeFile`, `assets`, `search`, `trash`, `advanceDays`, `maintenance`, `exportNotebook` (asset
+bytes summarized as `"<N bytes>"`), `exportBytes` (byte comparison with a file), `importArchive` (`archive` label,
+`file`, `text` or `json`; `preservingIds`). The Swift implementation (`ScenarioRun.swift`) is the reference for the
+exact parameters.
+
+Scenarios added in the first review round (2026-12-09): `undo_sessions.json` (undo/redo across sessions: an op whose
+rows another session changed since is refused with «Otro cambio impide deshacer» / «… rehacer» and discarded;
+independent changes undo normally) and `exchange_assets.json` (`.libreta` imports streamed from bytes: carried images
+that break the stored-image rules, unusual JSON escapes and key orders, damaged or truncated assets).
+
+## Numbers
+
+Canonical JSON numbers (exports, `json.number`, error messages that quote a number): integral values with
+magnitude below 1e21 print as integers (`-0` prints `0`); otherwise the shortest decimal that parses back to the
+same double, laid out like ECMAScript `Number.prototype.toString` (`1e-7`, `0.000001`, `1e+21`). Kotlin: build
+the digits from the shortest round-tripping representation (`Double.toString` gives it on the JVM) and re-layout.
+
+## Ink (`ink/`)
+
+`ink/*.json` (`{"cases": [{"name", "fn", "in"}]}`) → `ink/*.expected.json` (`{"results": [{"name", "fn", "out"}]}`),
+run by `testInkCorpus` (`Tests/LibretaCoreTests/Conformance/InkConformance.swift`). Inputs are realistic synthesized
+stylus recordings (240 Hz, minimum-jerk speed, hand jitter, pressure ramps, tilt and azimuth wobble, draw-and-hold
+clusters; quantized like stored strokes), generated deterministically by `InkFixtureSynth.swift` when a file is
+missing: handwriting (`l`, `e`, `a`, «hola»), a signature, pencil shading and writing, highlighter lines (horizontal,
+vertical, with barrel roll), a marker curve, a fountain swash, a mouse (pressure-less) stroke, and hand-drawn shapes.
+
+| File | Functions |
+| --- | --- |
+| `outlines.json` | `ink.outline` (every stroke × tool, dots, zero pressure, degenerate input; sparse circles, corners, S curves, a highlighter roll; a pencil pressure ramp with `probes: [[x, y]]` → `alpha` = `grainAlpha` there with the outline's grain, local pressure included), `ink.profile`, `ink.storedColor`, `ink.grain`, `ink.hitTest`, `ink.seed` |
+| `smoothing.json` | `ink.smooth`, `ink.straightLine`, `ink.stabilize` (per-sample `changed`/`counts`, wet points, `finish()`) |
+| `eraser.json` | `eraser.erase` (stroke / precise / highlighter-only over a page), `eraser.split` (cuts, chisel extent, azimuth wrap, dropped tiny pieces, dots; pressure-less fountain strokes whose pieces keep the taper as pressure) |
+| `lasso.json` | `lasso.select` (containment rules, filters, free-form and self-intersecting polygons), `lasso.tap`, `lasso.selectionBounds`, `lasso.transform` (matrix or `gesture`), `lasso.recolor`, `lasso.rewidth`, `lasso.duplicate`, `lasso.pasteboard` (round trip and errors) |
+| `shapes.json` | `shape.fit` (each kind plus rejected scribbles; `in.expect` documents the intended kind), `shape.points`, `shape.hold`, `shape.transform` |
+
+Comparison differs from the other files: every number may differ by **0.02** (strings, booleans, nulls, keys and
+array lengths must match exactly), because outlines go through `sin/cos/atan2/sqrt` that the JVM and Darwin may round
+differently in the last bit. Outputs are rounded by the runner: geometry (points, path commands, bounds, params) to
+0.01 pt (`round2`: half away from zero), pressure, opacity, grain scale/strength and grain samples to 0.0001. Paths are
+`{"fill", "cmds": [["M", x, y], ["L", x, y], ["Q", cx, cy, x, y], ["C", c1x, c1y, c2x, c2y, x, y], ["Z"]]}`; outline
+paint is `{color "#RRGGBBAA", opacity, blend, grain?: {seed, scale, strength, pressureSamples?}}` (`pressureSamples`:
+the number of samples of the pencil's local-pressure field, when there is one). 64-bit seeds are 16-digit lowercase
+hex strings. A tolerance is not a license: a structural difference (another command count, another selection, another
+shape kind) is a bug in the port.
+
+## Render, paper, covers, math, PDF (`paper/`, `covers/`, `render/`, `math/`, `pdf/`)
+
+Same format as `pure/` (`{"description", "cases": [{"fn", "in"}]}` → `*.expected.json` `{"results": [{"fn", "out"}]}`),
+run by `testRenderParts` (`Tests/LibretaCoreTests/Conformance/RenderConformance.swift`). Outputs compare **exactly**:
+the functions round every coordinate themselves with `round2`.
+
+**Display list JSON** (`DisplayListJSON`): `round2(v)` = `v·100` (one IEEE multiplication) rounded half away from
+zero, divided by 100; non-finite → 0, −0 → 0 (Kotlin: not `Math.round`/`kotlin.math.round`, which round half up /
+half even). Paths are strings `M0 70.87L595.28 70.87C…Q…Z` (no separator between a command and its first number,
+one space between numbers, numbers printed as canonical JSON numbers). Items:
+`{"fill": {d, rule, color, opacity, blend, grain?}}`, `{"stroke": {d, color, width, dash}}`,
+`{"pdfPage": {assetId, pageIndex, rect}}`, `{"image": {assetId, frame, rotation, crop?}}`,
+`{"text": {elementId, data}}` (the element's TextData JSON, unrounded), `{"label": {text, frame, size, color, weight}}`,
+`{"clip": {d, rule, items}}`; a list is `{size, background, layers: {paper, background, highlighter, content}}`.
+Large outputs are compared through `sha256` of their canonical JSON (lowercase hex; 16-digit prefixes per combination).
+
+| File | Functions |
+| --- | --- |
+| `paper/paper.json` | `paper.colors {color}`; `paper.layout {paper, visibleRect?}` → `{size, lines: [[x1, y1, x2, y2, role]], dotCount, dots (first and last 6 as [x, y, r]), dotsSha256}`; `paper.items {paper, visibleRect?}` (14 400 pt dot and isometric pages: at most 100 000 dots; tiles get only what reaches them); `paper.itemsHash {}` → the items of all 320 combinations (10 templates × 4 colors × 4 sizes × 2 orientations, no margin): per combination `"<lines>/<dots>/<sha256 prefix>"`, and the sha256 of the array of all of them (in template, color, size, orientation enum order). |
+| `covers/covers.json` | `cover.variants {}`; `cover.size {paper, width}`; `cover.aspectFillCrop {image, target}`; `cover.render {cover (color defaults to the design's default), title, size, imageSize?}` → display list; `cover.renderHash {}` → every vector design × variant × title shown/hidden («Física II», 190 pt wide A4). |
+| `render/render.json` | `render.page {page: {paper, background}, elements: [{id, kind, data, points?}], options?: {includePaper, includeBackground, exclude, visibleRect}}` — stroke outlines are replaced by a rectangle over the element's bounds painted with the style's color (highlighters in the highlighter layer): outlines themselves are pinned by `ink/`; `render.transform {transform: [a, b, c, d, tx, ty], size, page}`; `render.round2 {values}`. |
+| `math/math.json` | `math.spans {text}` → `[{tex, display, range: [from, to]}]` (UTF-16); `math.typeset {tex, display, size}` → MathCache JSON or `{"error": message}` (20 formulas, macros, mhchem, errors, empty, too long); `math.items {tex, display, size, origin, color}`; `math.svgItems {svg, width, height, depth}` (hand-written SVG: shapes, transforms, colors, arcs, garbage); `math.metrics {svg, size}`; `math.path {d}`; `math.transform {transform}` (6 numbers at 0.0001); `math.color {value}` (current color #010203); `math.refresh {text}`; `math.notice {text}` → the notice of a box with more than 500 distinct formulas, or null. |
+| `pdf/pdf.json` | `pdf.inspect {file}`; `pdf.pageTexts {file}`; `pdf.usableTitle {title}`; `pdf.notebookTitle {title, fileName}`; `pdf.clean {text}`; `pdf.glyphText {name}`; `pdf.decodeSimple {encoding, bytes}`; `pdf.parseCMap {cmap, composite, maxEntries?, decode}` → `{entries, codeBytes, cut, text}`; `pdf.worstCase {length, filters}`. |
+
+**Math.** Both cores run the same bundle, `shared/mathjax/mathjax-tex-svg.js` (MathJax 3.2.2, built by
+`shared/mathjax/build.sh`; its sha256 is in `shared/mathjax/VERSION`), and call `LibretaMath.typeset(tex, display)`,
+which returns `{"svg"}` or `{"error"}`. The SVG strings must be byte-identical; metrics come from the root viewBox
+(1/1000 em: width = w/1000·size, height = −y/1000·size, depth = (h + y)/1000·size, each `round2`-ed). Error messages
+are MathJax's, plus «Fórmula vacía» (blank TeX) and «Fórmula demasiado larga» (more than 20 000 UTF-8 bytes).
+
+**Covers.** Patterns are seeded with SplitMix64 (state = FNV-1a 64 of the UTF-8 of `"<design>|<#RRGGBB>"`; `next()` =
+the top 53 bits × 2⁻⁵³). Trigonometry uses the literal constants in `CoverRenderer.swift` (16-entry unit-circle table,
+√2, 160° gradient direction), never `sin`/`cos`, so the lists match exactly. The title label's height (one or two
+lines) comes from an estimate of 0.55 em per Unicode scalar (no font metrics); platforms wrap and ellipsize the text
+inside the label frame.
+
+**PDF.** `pdf/files/` holds the inputs, generated once by `PDFFixtures` (`Tests/LibretaCoreTests/RenderTestSupport.swift`,
+a small hand-written PDF writer, plus CoreGraphics for the encrypted ones) and committed: never regenerate them (the
+Kotlin core reads the same bytes). They cover Td/TD/T*/'/"/Tm/TJ line and word breaking, windows-1252, Mac OS Roman,
+Adobe standard and `/Differences` encodings, the defaults of fonts without `/Encoding` (TrueType → windows-1252,
+others → standard), Type0 fonts with and without ToUnicode (bfchar, bfrange with increments and arrays, Flate), the
+CMap entry budget, inherited resources, a missing font, page boxes with `/Rotate` (90, 180, −90, 45 = ignored), an
+inherited media box, degenerate boxes, a decompression bomb page, user-password and owner-password-only encryption,
+2001 pages and a file that is not a PDF. `malformed-*.pdf` (written by `scripts/make-malformed-pdfs.py` on 2026-12-09, committed) pin
+the malformed-file policy both cores share, which is CoreGraphics': a bad or negative `startxref` is rebuilt from a
+`trailer`, a file without one (or with a readable xref whose offsets are wrong, or truncated) cannot be opened; page
+count = the root `/Count` (missing, 0, negative, real or above the object count → cannot be opened; below the leaves →
+the first pages); a `Kids` cycle, a missing or non-page kid among the counted pages, or an exponent token (`1e5`,
+`9e1`) in a page dictionary → cannot be opened; huge plain numbers clamp to 14 400 pt; `/Rotate 45` = 0; a `/Contents`
+array with anything but streams → the page has no text. The extraction rules (decoding, line breaks relative to the font size,
+cleaning, budgets) are the doc comment of `PDFTextExtractor.swift`; the size and title rules are in
+`PDFImporter.swift`. The Kotlin core implements them over its own parser (Lienzo's `PdfReader`).

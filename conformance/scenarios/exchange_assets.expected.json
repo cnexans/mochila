@@ -1,0 +1,236 @@
+{
+  "steps": [
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Una imagen del archivo .libreta no es válida: debe ser PNG o JPEG sin rotación y de hasta 4096 px de lado"
+        }
+      },
+      "step": 0
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Una imagen del archivo .libreta no es válida: debe ser PNG o JPEG sin rotación y de hasta 4096 px de lado"
+        }
+      },
+      "step": 1
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Una imagen del archivo .libreta no se puede abrir"
+        }
+      },
+      "step": 2
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Un recurso del archivo .libreta no es una imagen ni un PDF"
+        }
+      },
+      "step": 3
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "assetCount": 1,
+        "elementCount": 1,
+        "notebook": {
+          "cover": {
+            "color": "#000000",
+            "design": "none",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "white",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "blank",
+            "width": 595.28
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@edge",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a0",
+          "title": "Imágenes",
+          "updatedAt": "@t"
+        },
+        "pageCount": 1
+      },
+      "step": 4
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "assetCount": 1,
+        "elementCount": 1,
+        "notebook": {
+          "cover": {
+            "color": "#000000",
+            "design": "none",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "white",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "blank",
+            "width": 595.28
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@escaped",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a1",
+          "title": "Imágenes",
+          "updatedAt": "@t"
+        },
+        "pageCount": 1
+      },
+      "step": 5
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "recurso 1: data no es base64 válido"
+        }
+      },
+      "step": 6
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "recurso 1: data debe ser un texto"
+        }
+      },
+      "step": 7
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "recurso 1: data no es base64 válido"
+        }
+      },
+      "step": 8
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "recurso 1: data no es base64 válido"
+        }
+      },
+      "step": 9
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "recurso 1: id no es un sha256"
+        }
+      },
+      "step": 10
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es una libreta válida (.libreta): no es JSON válido"
+        }
+      },
+      "step": 11
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es una libreta válida (.libreta): no es JSON válido"
+        }
+      },
+      "step": 12
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es una libreta válida (.libreta): no es JSON válido"
+        }
+      },
+      "step": 13
+    },
+    {
+      "do": "assets",
+      "out": [
+        {
+          "byteSize": 84,
+          "createdAt": "@t",
+          "height": 1,
+          "id": "1ad5c05fe23a1c8ea7a72ea5dc407c6a92d2b11a6d88fbb7641bbe8b71964feb",
+          "mime": "image/png",
+          "pageCount": null,
+          "width": 4096
+        },
+        {
+          "byteSize": 163,
+          "createdAt": "@t",
+          "height": 3,
+          "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+          "mime": "image/png",
+          "pageCount": null,
+          "width": 4
+        }
+      ],
+      "step": 14
+    },
+    {
+      "do": "notebooks",
+      "out": [
+        {
+          "firstPage": "@id1",
+          "id": "@edge",
+          "pageCount": 1,
+          "title": "Imágenes"
+        },
+        {
+          "firstPage": "@id2",
+          "id": "@escaped",
+          "pageCount": 1,
+          "title": "Imágenes"
+        }
+      ],
+      "step": 15
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "description": "LBS1 stroke point blobs: exact bytes, quantization (1/20 pt, half away from zero), pressure-absent flag, decoding errors. Points are [x, y, pressure|null, tilt, azimuth, time].",
+  "cases": [
+    {"fn": "stroke.encode", "in": {"points": [[10, 20, 0.5, 45, 90, 0], [10.05, 19.95, 1, 0, 359.9, 8.4]]}},
+    {"fn": "stroke.encode", "in": {"points": [[0, 0, null, 0, 0, 0], [1.5, -2.25, null, 0, 0, 16], [3, -4.5, null, 0, 0, 33]]}},
+    {"fn": "stroke.encode", "in": {"points": [[0.025, -0.025, 0.5, 0, 0, 0], [0.075, -0.075, null, 0, 0, 1]]}},
+    {"fn": "stroke.encode", "in": {"points": [[100000, -100000, 2, 120, -30, 5], [-100000, 100000, -1, -5, 725, 1]]}},
+    {"fn": "stroke.encode", "in": {"points": []}},
+    {"fn": "stroke.encode", "in": {"points": [[0, 0, 0.5, 0, 0, 1000000], [0, 0, 0.5, 0, 0, 999999.5]]}},
+    {"fn": "stroke.encode", "in": {"points": [[1000001, 0]]}},
+    {"fn": "stroke.quantize", "in": {"points": [[12.3456, 7.8912, 0.123, 33.3, 123.4, 3.49], [12.3, 7.9, 0.999, 89.9, 0.7, 3.51]]}},
+    {"fn": "stroke.quantize", "in": {"points": [[-0.0125, 0.0375, null, 0, 0, 0.5], [-0.0124, 0.0374, null, 0, 0, 1.5]]}},
+    {"fn": "stroke.decode", "in": {"base64": "TEJTMQIAAAAAkAOgBoCAQAACAf8AAAg="}},
+    {"fn": "stroke.decode", "in": {"base64": "TEJTMQEAAAABAgKAAAAA"}},
+    {"fn": "stroke.decode", "in": {"base64": "TEJTMgEAAAABAgKAAAAA"}},
+    {"fn": "stroke.decode", "in": {"base64": "TEJTMQEAAAACAgKAAAAA"}},
+    {"fn": "stroke.decode", "in": {"base64": "TEJTMQIAAAAAAgKAAAAA"}},
+    {"fn": "stroke.decode", "in": {"base64": "TEJTMQEAAAAAAgKAAAAAAA=="}},
+    {"fn": "stroke.decode", "in": {"base64": "TEJTMQEAAAAA//////////////8AAAAAAA=="}},
+    {"fn": "stroke.decode", "in": {"base64": "TEJT"}},
+    {"fn": "stroke.bounds", "in": {"style": {"tool": "ballpoint", "color": "#000000FF", "width": 2}, "points": [[10, 10], [100, 50]]}},
+    {"fn": "stroke.bounds", "in": {"style": {"tool": "highlighter", "color": "#FFE15A59", "width": 14}, "points": [[30, 60]]}}
+  ]
+}

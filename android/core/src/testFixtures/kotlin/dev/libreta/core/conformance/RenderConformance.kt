@@ -1,0 +1,329 @@
+package dev.libreta.core.conformance
+
+import dev.libreta.core.AffineTransform
+import dev.libreta.core.CoverDesign
+import dev.libreta.core.CoverRenderer
+import dev.libreta.core.CoverSpec
+import dev.libreta.core.DisplayList
+import dev.libreta.core.DisplayListJson
+import dev.libreta.core.DisplayListTransform
+import dev.libreta.core.Element
+import dev.libreta.core.ElementContent
+import dev.libreta.core.ElementKind
+import dev.libreta.core.InkLayer
+import dev.libreta.core.InkOutline
+import dev.libreta.core.InkTool
+import dev.libreta.core.JsonValue
+import dev.libreta.core.LibretaException
+import dev.libreta.core.MathCache
+import dev.libreta.core.MathEngine
+import dev.libreta.core.MathError
+import dev.libreta.core.MathSvg
+import dev.libreta.core.MathTypesetter
+import dev.libreta.core.Page
+import dev.libreta.core.PageBackground
+import dev.libreta.core.PageRenderer
+import dev.libreta.core.Paint
+import dev.libreta.core.PaperColor
+import dev.libreta.core.PaperGeometry
+import dev.libreta.core.PaperLayout
+import dev.libreta.core.PaperOrientation
+import dev.libreta.core.PaperPalette
+import dev.libreta.core.PaperSize
+import dev.libreta.core.PaperSpec
+import dev.libreta.core.PaperTemplate
+import dev.libreta.core.PdfBudget
+import dev.libreta.core.PdfImporter
+import dev.libreta.core.PdfInfo
+import dev.libreta.core.PdfTextExtractor
+import dev.libreta.core.Point
+import dev.libreta.core.RGBAColor
+import dev.libreta.core.Rect
+import dev.libreta.core.RenderOptions
+import dev.libreta.core.Size
+import dev.libreta.core.StrokeStyle
+import dev.libreta.core.SvgNumbers
+import dev.libreta.core.SvgPathParser
+import dev.libreta.core.TextData
+import dev.libreta.core.VectorPath
+import dev.libreta.core.json
+import dev.libreta.core.jsonObj
+import java.io.File
+
+/**
+ * Conformance of the Render / Paper / Covers / Math / PDF parts (Swift `RenderConformance`): `paper.*` (except
+ * `paper.normalize` / `paper.change`), `cover.*` (except `cover.normalize`), `render.*`, `math.*`, `pdf.*`.
+ * Compared exactly.
+ */
+object RenderConformance {
+    /** Directories of these fixtures. */
+    val directories = listOf("paper", "covers", "render", "math", "pdf")
+
+    /**
+     * The MathJax engine behind `math.typeset` / `math.items` / `math.refresh`: installed by the test (the JVM tests use
+     * the bundle's cached output; the app's instrumented tests the real bundle).
+     */
+    @Volatile
+    var mathEngine: MathEngine? = null
+
+    private var typesetterFor: Pair<MathEngine, MathTypesetter>? = null
+
+    @Synchronized
+    fun typesetter(): MathTypesetter {
+        val engine = mathEngine ?: throw IllegalStateException("conformance: no MathEngine installed (RenderConformance.mathEngine)")
+        typesetterFor?.let { (e, t) -> if (e === engine) return t }
+        return MathTypesetter(engine).also { typesetterFor = engine to it }
+    }
+
+    fun run(fn: String, input: JsonValue, root: File): JsonValue? = when (fn) {
+        // Paper
+        "paper.colors" -> {
+            val c = PaperPalette.colors(enumValue(input, "color", PaperColor::of))
+            jsonObj("paper" to c.paper.hex.json, "lines" to c.lines.hex.json, "margin" to c.margin.hex.json, "defaultInk" to c.defaultInk.hex.json)
+        }
+        "paper.layout" -> layoutJson(PaperGeometry.layout(PaperSpec.fromJson(input["paper"]), input["visibleRect"]?.let { rect(it) }))
+        "paper.items" -> DisplayListJson.items(PaperGeometry.items(PaperSpec.fromJson(input["paper"]), input["visibleRect"]?.let { rect(it) }))
+        "paper.itemsHash" -> paperHashes()
+        // Covers
+        "cover.variants" -> JsonValue.Obj(
+            CoverDesign.entries.associate { d ->
+                d.raw to JsonValue.Arr(CoverRenderer.variants(d).map { jsonObj("color" to it.color.json, "name" to it.name.json) })
+            },
+        )
+        "cover.render" -> {
+            // A cover without "color" takes its design's default.
+            var c = input["cover"] ?: JsonValue.Null
+            val o = c.objectValue
+            val d = o?.get("design")?.stringValue?.let { CoverDesign.of(it) }
+            if (o != null && o["color"] == null && d != null) {
+                c = JsonValue.Obj(o + ("color" to CoverRenderer.defaultColor(d).json))
+            }
+            val cover = CoverSpec.fromJson(c)
+            val list = CoverRenderer.displayList(
+                cover, input["title"]?.stringValue ?: "", size(input["size"]), input["imageSize"]?.let { size(it) },
+            )
+            DisplayListJson.list(list)
+        }
+        "cover.renderHash" -> coverHashes()
+        "cover.size" -> {
+            val s = CoverRenderer.coverSize(PaperSpec.fromJson(input["paper"]), input["width"]?.doubleValue ?: 190.0)
+            jsonObj("w" to DisplayListJson.num(s.width), "h" to DisplayListJson.num(s.height))
+        }
+        "cover.aspectFillCrop" -> DisplayListJson.rect(CoverRenderer.aspectFillCrop(size(input["image"]), size(input["target"])))
+        // Render
+        "render.page" -> DisplayListJson.list(renderPage(input))
+        "render.transform" -> {
+            val t = transform(input["transform"])
+            val list = renderPage(input["page"] ?: JsonValue.Null)
+            DisplayListJson.list(DisplayListTransform.apply(t, list, size(input["size"])))
+        }
+        "render.round2" -> JsonValue.Arr(
+            (input["values"]?.arrayValue ?: emptyList()).map { DisplayListJson.round2(it.doubleValue ?: Double.NaN).json },
+        )
+        // Math
+        "math.spans" -> JsonValue.Arr(
+            MathTypesetter.spans(input["text"]?.stringValue ?: "").map {
+                jsonObj(
+                    "tex" to it.tex.json, "display" to it.display.json,
+                    "range" to JsonValue.Arr(listOf(it.from.json, it.to.json)),
+                )
+            },
+        )
+        "math.notice" -> MathTypesetter.formulaNotice(input["text"]?.stringValue ?: "")?.json ?: JsonValue.Null
+        "math.typeset" -> try {
+            typesetter().typeset(input["tex"]?.stringValue ?: "", input["display"]?.boolValue ?: false, input["size"]?.doubleValue ?: 14.0).json
+        } catch (e: MathError) {
+            jsonObj("error" to e.message.json)
+        }
+        "math.items" -> {
+            val m = try {
+                typesetter().typeset(input["tex"]?.stringValue ?: "", input["display"]?.boolValue ?: false, input["size"]?.doubleValue ?: 14.0)
+            } catch (e: MathError) {
+                throw LibretaException.invalid(e.message)
+            }
+            val o = input["origin"]?.arrayValue ?: emptyList()
+            val color = RGBAColor.parse(input["color"]?.stringValue ?: "#000000") ?: RGBAColor.black
+            DisplayListJson.items(MathSvg.items(m, Point(o.firstOrNull()?.doubleValue ?: 0.0, o.lastOrNull()?.doubleValue ?: 0.0), color))
+        }
+        "math.svgItems" -> {
+            val m = MathCache(
+                "", false, input["svg"]?.stringValue ?: "", input["width"]?.doubleValue ?: 0.0, input["height"]?.doubleValue ?: 0.0,
+                input["depth"]?.doubleValue ?: 0.0,
+            )
+            DisplayListJson.items(MathSvg.items(m, Point(0.0, 0.0), RGBAColor.parse("#112233")!!))
+        }
+        "math.metrics" -> MathSvg.metrics(input["svg"]?.stringValue ?: "", input["size"]?.doubleValue ?: 14.0)?.let {
+            jsonObj("width" to it.width.json, "height" to it.height.json, "depth" to it.depth.json)
+        } ?: JsonValue.Null
+        "math.path" -> DisplayListJson.pathData(SvgPathParser.parse(input["d"]?.stringValue ?: "")).json
+        "math.transform" -> SvgNumbers.transform(input["transform"]?.stringValue ?: "")?.let { t ->
+            JsonValue.Arr(listOf(t.a, t.b, t.c, t.d, t.tx, t.ty).map { (DisplayListJson.round2(it * 100) / 100).json })
+        } ?: JsonValue.Null
+        "math.color" -> MathSvg.color(input["value"]?.stringValue, RGBAColor.parse("#010203")!!).hex.json
+        "math.refresh" -> {
+            val t = typesetter().refresh(TextData.fromJson(input["text"]))
+            JsonValue.Arr(
+                t.math.map {
+                    jsonObj(
+                        "tex" to it.tex.json, "display" to it.display.json, "width" to it.width.json, "height" to it.height.json,
+                        "depth" to it.depth.json,
+                    )
+                },
+            )
+        }
+        // PDF
+        "pdf.inspect" -> PdfImporter.inspect(pdfFile(input, root)).json
+        "pdf.pageTexts" -> JsonValue.Arr(PdfTextExtractor.pageTexts(pdfFile(input, root)).map { it.json })
+        "pdf.usableTitle" -> JsonValue.str(PdfImporter.usableTitle(input["title"]?.stringValue))
+        "pdf.notebookTitle" -> {
+            val info = PdfInfo(1, PdfImporter.usableTitle(input["title"]?.stringValue), emptyList())
+            PdfImporter.notebookTitle(info, input["fileName"]?.stringValue ?: "").json
+        }
+        "pdf.clean" -> PdfTextExtractor.clean(input["text"]?.stringValue ?: "").json
+        "pdf.glyphText" -> PdfTextExtractor.glyphText(input["name"]?.stringValue ?: "").json
+        "pdf.decodeSimple" -> {
+            val bytes = bytes(input["bytes"])
+            val d = PdfTextExtractor.FontDecoder()
+            d.base = PdfTextExtractor.SimpleEncoding.named(input["encoding"]?.stringValue ?: "")
+            d.decode(bytes).json
+        }
+        "pdf.parseCMap" -> {
+            val d = PdfTextExtractor.FontDecoder()
+            val entries = d.parseCMap(
+                input["cmap"]?.stringValue ?: "", input["composite"]?.boolValue ?: false,
+                input["maxEntries"]?.intValue ?: PdfBudget.MAX_CMAP_ENTRIES,
+            )
+            val codes = bytes(input["decode"])
+            jsonObj("entries" to entries.json, "codeBytes" to d.codeBytes.json, "cut" to d.cut.json, "text" to d.decode(codes).json)
+        }
+        "pdf.worstCase" -> {
+            val filters = (input["filters"]?.arrayValue ?: emptyList()).mapNotNull { it.stringValue }
+            JsonValue.long(PdfBudget.worstCase(input["length"]?.longValue, filters))
+        }
+        else -> null
+    }
+
+    // MARK: Helpers
+
+    private fun bytes(v: JsonValue?): ByteArray =
+        (v?.arrayValue ?: emptyList()).mapNotNull { it.longValue }.map { it.toByte() }.toByteArray()
+
+    private fun <T> enumValue(v: JsonValue, key: String, parse: (String) -> T?): T =
+        v[key]?.stringValue?.let(parse) ?: throw LibretaException.invalid("conformance: bad $key")
+
+    fun size(v: JsonValue?): Size {
+        val w = v?.get("w")?.doubleValue
+        val h = v?.get("h")?.doubleValue
+        if (w == null || h == null) throw LibretaException.invalid("conformance: bad size")
+        return Size(w, h)
+    }
+
+    fun rect(v: JsonValue?): Rect {
+        val x = v?.get("x")?.doubleValue
+        val y = v?.get("y")?.doubleValue
+        val w = v?.get("w")?.doubleValue
+        val h = v?.get("h")?.doubleValue
+        if (x == null || y == null || w == null || h == null) throw LibretaException.invalid("conformance: bad rect")
+        return Rect(x, y, w, h)
+    }
+
+    fun transform(v: JsonValue?): AffineTransform {
+        val n = (v?.arrayValue ?: emptyList()).mapNotNull { it.doubleValue }
+        if (n.size != 6) throw LibretaException.invalid("conformance: bad transform")
+        return AffineTransform(n[0], n[1], n[2], n[3], n[4], n[5])
+    }
+
+    fun layoutJson(l: PaperLayout): JsonValue {
+        val r = DisplayListJson::num
+        val dots = l.dots.map { JsonValue.Arr(listOf(r(it.center.x), r(it.center.y), r(it.radius))) }
+        val shown = dots.take(6) + if (dots.size > 12) dots.takeLast(6) else dots.drop(6)
+        return jsonObj(
+            "size" to jsonObj("w" to r(l.size.width), "h" to r(l.size.height)),
+            "lines" to JsonValue.Arr(
+                l.lines.map { JsonValue.Arr(listOf(r(it.from.x), r(it.from.y), r(it.to.x), r(it.to.y), it.role.raw.json)) },
+            ),
+            "dotCount" to dots.size.json,
+            "dots" to JsonValue.Arr(shown),
+            "dotsSha256" to DisplayListJson.sha256(JsonValue.Arr(dots)).json,
+        )
+    }
+
+    /** The 320 paper combinations (no margin line): `"<lines>/<dots>/<sha256 of its items, 16 hex>"`, and the sha256 of all. */
+    fun paperHashes(): JsonValue {
+        val combos = linkedMapOf<String, JsonValue>()
+        val all = ArrayList<JsonValue>()
+        for (t in PaperTemplate.entries) {
+            for (c in PaperColor.entries) {
+                for (s in PaperSize.standard) {
+                    for (o in PaperOrientation.entries) {
+                        val paper = PaperSpec.standard(t, c, s, o)
+                        val layout = PaperGeometry.layout(paper)
+                        val items = DisplayListJson.items(PaperGeometry.items(paper))
+                        combos["${t.raw}/${c.raw}/${s.raw}/${o.raw}"] =
+                            "${layout.lines.size}/${layout.dots.size}/${DisplayListJson.sha256(items).take(16)}".json
+                        all.add(items)
+                    }
+                }
+            }
+        }
+        return jsonObj("count" to combos.size.json, "sha256" to DisplayListJson.sha256(JsonValue.Arr(all)).json, "combos" to JsonValue.Obj(combos))
+    }
+
+    /** Every vector design × variant, titled «Física II» and not, 190 pt wide on A4: sha256 of each display list and of all. */
+    fun coverHashes(): JsonValue {
+        val size = CoverRenderer.coverSize(PaperSpec.default, 190.0)
+        val combos = linkedMapOf<String, JsonValue>()
+        val all = ArrayList<JsonValue>()
+        for (d in CoverDesign.vectorDesigns) {
+            for (v in CoverRenderer.variants(d)) {
+                for (show in listOf(true, false)) {
+                    val list = DisplayListJson.list(CoverRenderer.displayList(CoverSpec(d, v.color, show), "Física II", size))
+                    combos["${d.raw}/${v.color}/${if (show) "title" else "plain"}"] = DisplayListJson.sha256(list).take(16).json
+                    all.add(list)
+                }
+            }
+        }
+        return jsonObj("count" to combos.size.json, "sha256" to DisplayListJson.sha256(JsonValue.Arr(all)).json, "combos" to JsonValue.Obj(combos))
+    }
+
+    /**
+     * `render.page`: `{page: {paper, background}, elements: [{id, kind, data, points?}], options?}`. Stroke outlines are
+     * replaced by markers (a rectangle over the element's bounds in the style's color; highlighters in their layer).
+     */
+    fun renderPage(input: JsonValue): DisplayList {
+        val paper = PaperSpec.fromJson(input["page"]?.get("paper"))
+        val background = PageBackground.fromJson(input["page"]?.get("background"))
+        val page = Page(
+            id = "pgconformance222", notebookId = "nbconformance222", sortKey = "a0", paper = paper, background = background,
+            createdAt = 0, updatedAt = 0,
+        )
+        val elements = (input["elements"]?.arrayValue ?: emptyList()).mapIndexed { i, e ->
+            val kind = ElementKind.of(e["kind"]?.stringValue ?: "") ?: ElementKind.TEXT
+            val content = if (kind == ElementKind.STROKE) {
+                ElementContent.stroke(StrokeStyle.fromJson(e["data"]), StoragePure.points(e["points"]))
+            } else {
+                ElementContent.of(kind, e["data"], null)
+            }
+            Element(e["id"]?.stringValue ?: "el$i", page.id, "a$i", content, content.bounds(), 0, 0)
+        }
+        val o = input["options"]
+        val options = RenderOptions(
+            includePaper = o?.get("includePaper")?.boolValue ?: true,
+            includeBackground = o?.get("includeBackground")?.boolValue ?: true,
+            excludedElementIds = (o?.get("exclude")?.arrayValue ?: emptyList()).mapNotNull { it.stringValue }.toSet(),
+            visibleRect = o?.get("visibleRect")?.let { rect(it) },
+        )
+        return PageRenderer.displayList(page, elements, options) { e ->
+            val c = e.content as? ElementContent.Stroke ?: return@displayList null
+            val b = e.bounds
+            InkOutline(
+                listOf(VectorPath.polygon(listOf(Point(b.minX, b.minY), Point(b.maxX, b.minY), Point(b.maxX, b.maxY), Point(b.minX, b.maxY)))),
+                Paint(c.style.rgba),
+                if (c.style.tool == InkTool.HIGHLIGHTER) InkLayer.HIGHLIGHTER else InkLayer.INK,
+                b,
+            )
+        }
+    }
+
+    fun pdfFile(input: JsonValue, root: File): ByteArray = File(root, input["file"]?.stringValue ?: "").readBytes()
+}

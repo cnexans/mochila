@@ -1,0 +1,1026 @@
+{
+  "steps": [
+    {
+      "do": "createNotebook",
+      "out": {
+        "cover": {
+          "color": "#2F4A3A",
+          "design": "classic-green",
+          "showTitle": true
+        },
+        "createdAt": "@t",
+        "defaultPaper": {
+          "color": "organic",
+          "height": 841.89,
+          "margin": false,
+          "orientation": "portrait",
+          "size": "a4",
+          "template": "ruled-medium",
+          "width": 595.28
+        },
+        "deletedAt": null,
+        "favorite": false,
+        "folderId": null,
+        "id": "@n",
+        "lastPageId": null,
+        "openedAt": null,
+        "sortKey": "a0",
+        "title": "Undo",
+        "updatedAt": "@t"
+      },
+      "step": 0
+    },
+    {
+      "do": "addElements",
+      "out": {
+        "elements": [
+          {
+            "bounds": {
+              "h": 14.2,
+              "w": 14.2,
+              "x": -2.0999999999999996,
+              "y": -2.0999999999999996
+            },
+            "createdAt": "@t",
+            "data": {
+              "color": "#1C1C1EFF",
+              "tool": "fountain",
+              "width": 1.4
+            },
+            "id": "@a",
+            "kind": "stroke",
+            "pageId": "@id1",
+            "stroke": "TEJTMQIAAAAAAACAAAAAkAOQA7MAAAA=",
+            "updatedAt": "@t",
+            "zKey": "a0"
+          },
+          {
+            "bounds": {
+              "h": 10,
+              "w": 20,
+              "x": 5,
+              "y": 5
+            },
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#1C1C1EFF",
+              "font": "system",
+              "frame": {
+                "h": 10,
+                "w": 20,
+                "x": 5,
+                "y": 5
+              },
+              "markdown": "uno",
+              "math": [],
+              "mode": "markdown",
+              "size": 14
+            },
+            "id": "@b",
+            "kind": "text",
+            "pageId": "@id1",
+            "updatedAt": "@t",
+            "zKey": "a1"
+          }
+        ],
+        "op": {
+          "changeCount": 2,
+          "createdAt": "@t",
+          "elements": 2,
+          "entry": "op",
+          "kind": "add",
+          "notebookId": "@n",
+          "pages": 0,
+          "seq": 1,
+          "sessionId": "s",
+          "state": "done",
+          "targetSeq": null
+        }
+      },
+      "step": 1
+    },
+    {
+      "do": "updateElement",
+      "out": {
+        "elements": [
+          {
+            "bounds": {
+              "h": 14.199999999999996,
+              "w": 14.199999999999996,
+              "x": 47.9,
+              "y": 47.9
+            },
+            "createdAt": "@t",
+            "data": {
+              "color": "#FF0000FF",
+              "tool": "fountain",
+              "width": 1.4
+            },
+            "id": "@a",
+            "kind": "stroke",
+            "pageId": "@id1",
+            "stroke": "TEJTMQIAAAAA0A/QD4AAAACQA5ADswAAAA==",
+            "updatedAt": "@t",
+            "zKey": "a0"
+          }
+        ],
+        "op": {
+          "changeCount": 1,
+          "createdAt": "@t",
+          "elements": 1,
+          "entry": "op",
+          "kind": "transform",
+          "notebookId": "@n",
+          "pages": 0,
+          "seq": 2,
+          "sessionId": "s",
+          "state": "done",
+          "targetSeq": null
+        }
+      },
+      "step": 2
+    },
+    {
+      "do": "removeElements",
+      "out": {
+        "op": {
+          "changeCount": 1,
+          "createdAt": "@t",
+          "elements": 1,
+          "entry": "op",
+          "kind": "remove",
+          "notebookId": "@n",
+          "pages": 0,
+          "seq": 3,
+          "sessionId": "s",
+          "state": "done",
+          "targetSeq": null
+        }
+      },
+      "step": 3
+    },
+    {
+      "do": "undoLog",
+      "out": [
+        {
+          "changeCount": 1,
+          "changes": [
+            {
+              "after": null,
+              "before": {
+                "createdAt": "@t",
+                "data": {
+                  "align": "left",
+                  "color": "#1C1C1EFF",
+                  "font": "system",
+                  "frame": {
+                    "h": 10,
+                    "w": 20,
+                    "x": 5,
+                    "y": 5
+                  },
+                  "markdown": "uno",
+                  "math": [],
+                  "mode": "markdown",
+                  "size": 14
+                },
+                "id": "@b",
+                "kind": "text",
+                "pageId": "@id1",
+                "updatedAt": "@t",
+                "zKey": "a1"
+              },
+              "id": "@b",
+              "table": "elements"
+            }
+          ],
+          "createdAt": "@t",
+          "elements": 1,
+          "entry": "op",
+          "kind": "remove",
+          "notebookId": "@n",
+          "pages": 0,
+          "seq": 3,
+          "sessionId": "s",
+          "state": "done",
+          "targetSeq": null
+        },
+        {
+          "changeCount": 1,
+          "changes": [
+            {
+              "after": {
+                "createdAt": "@t",
+                "data": {
+                  "color": "#FF0000FF",
+                  "tool": "fountain",
+                  "width": 1.4
+                },
+                "id": "@a",
+                "kind": "stroke",
+                "pageId": "@id1",
+                "stroke": "TEJTMQIAAAAA0A/QD4AAAACQA5ADswAAAA==",
+                "updatedAt": "@t",
+                "zKey": "a0"
+              },
+              "before": {
+                "createdAt": "@t",
+                "data": {
+                  "color": "#1C1C1EFF",
+                  "tool": "fountain",
+                  "width": 1.4
+                },
+                "id": "@a",
+                "kind": "stroke",
+                "pageId": "@id1",
+                "stroke": "TEJTMQIAAAAAAACAAAAAkAOQA7MAAAA=",
+                "updatedAt": "@t",
+                "zKey": "a0"
+              },
+              "id": "@a",
+              "table": "elements"
+            }
+          ],
+          "createdAt": "@t",
+          "elements": 1,
+          "entry": "op",
+          "kind": "transform",
+          "notebookId": "@n",
+          "pages": 0,
+          "seq": 2,
+          "sessionId": "s",
+          "state": "done",
+          "targetSeq": null
+        },
+        {
+          "changeCount": 2,
+          "changes": [
+            {
+              "after": {
+                "createdAt": "@t",
+                "data": {
+                  "color": "#1C1C1EFF",
+                  "tool": "fountain",
+                  "width": 1.4
+                },
+                "id": "@a",
+                "kind": "stroke",
+                "pageId": "@id1",
+                "stroke": "TEJTMQIAAAAAAACAAAAAkAOQA7MAAAA=",
+                "updatedAt": "@t",
+                "zKey": "a0"
+              },
+              "before": null,
+              "id": "@a",
+              "table": "elements"
+            },
+            {
+              "after": {
+                "createdAt": "@t",
+                "data": {
+                  "align": "left",
+                  "color": "#1C1C1EFF",
+                  "font": "system",
+                  "frame": {
+                    "h": 10,
+                    "w": 20,
+                    "x": 5,
+                    "y": 5
+                  },
+                  "markdown": "uno",
+                  "math": [],
+                  "mode": "markdown",
+                  "size": 14
+                },
+                "id": "@b",
+                "kind": "text",
+                "pageId": "@id1",
+                "updatedAt": "@t",
+                "zKey": "a1"
+              },
+              "before": null,
+              "id": "@b",
+              "table": "elements"
+            }
+          ],
+          "createdAt": "@t",
+          "elements": 2,
+          "entry": "op",
+          "kind": "add",
+          "notebookId": "@n",
+          "pages": 0,
+          "seq": 1,
+          "sessionId": "s",
+          "state": "done",
+          "targetSeq": null
+        }
+      ],
+      "step": 4
+    },
+    {
+      "do": "undo",
+      "out": {
+        "changeCount": 1,
+        "createdAt": "@t",
+        "elements": 1,
+        "entry": "undo",
+        "kind": "remove",
+        "notebookId": "@n",
+        "pages": 0,
+        "seq": 4,
+        "sessionId": "s",
+        "state": "applied",
+        "targetSeq": 3
+      },
+      "step": 5
+    },
+    {
+      "do": "undo",
+      "out": {
+        "changeCount": 1,
+        "createdAt": "@t",
+        "elements": 1,
+        "entry": "undo",
+        "kind": "transform",
+        "notebookId": "@n",
+        "pages": 0,
+        "seq": 5,
+        "sessionId": "s",
+        "state": "applied",
+        "targetSeq": 2
+      },
+      "step": 6
+    },
+    {
+      "do": "elements",
+      "out": [
+        {
+          "bounds": {
+            "h": 14.2,
+            "w": 14.2,
+            "x": -2.0999999999999996,
+            "y": -2.0999999999999996
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#1C1C1EFF",
+            "tool": "fountain",
+            "width": 1.4
+          },
+          "id": "@a",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQIAAAAAAACAAAAAkAOQA7MAAAA=",
+          "updatedAt": "@t",
+          "zKey": "a0"
+        },
+        {
+          "bounds": {
+            "h": 10,
+            "w": 20,
+            "x": 5,
+            "y": 5
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#1C1C1EFF",
+            "font": "system",
+            "frame": {
+              "h": 10,
+              "w": 20,
+              "x": 5,
+              "y": 5
+            },
+            "markdown": "uno",
+            "math": [],
+            "mode": "markdown",
+            "size": 14
+          },
+          "id": "@b",
+          "kind": "text",
+          "pageId": "@id1",
+          "updatedAt": "@t",
+          "zKey": "a1"
+        }
+      ],
+      "step": 7
+    },
+    {
+      "do": "undo",
+      "out": {
+        "error": {
+          "code": "conflict",
+          "message": "No hay nada que deshacer"
+        }
+      },
+      "step": 8
+    },
+    {
+      "do": "redo",
+      "out": {
+        "changeCount": 1,
+        "createdAt": "@t",
+        "elements": 1,
+        "entry": "redo",
+        "kind": "transform",
+        "notebookId": "@n",
+        "pages": 0,
+        "seq": 6,
+        "sessionId": "s",
+        "state": "applied",
+        "targetSeq": 2
+      },
+      "step": 9
+    },
+    {
+      "do": "elements",
+      "out": [
+        {
+          "bounds": {
+            "h": 14.199999999999996,
+            "w": 14.199999999999996,
+            "x": 47.9,
+            "y": 47.9
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#FF0000FF",
+            "tool": "fountain",
+            "width": 1.4
+          },
+          "id": "@a",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQIAAAAA0A/QD4AAAACQA5ADswAAAA==",
+          "updatedAt": "@t",
+          "zKey": "a0"
+        },
+        {
+          "bounds": {
+            "h": 10,
+            "w": 20,
+            "x": 5,
+            "y": 5
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#1C1C1EFF",
+            "font": "system",
+            "frame": {
+              "h": 10,
+              "w": 20,
+              "x": 5,
+              "y": 5
+            },
+            "markdown": "uno",
+            "math": [],
+            "mode": "markdown",
+            "size": 14
+          },
+          "id": "@b",
+          "kind": "text",
+          "pageId": "@id1",
+          "updatedAt": "@t",
+          "zKey": "a1"
+        }
+      ],
+      "step": 10
+    },
+    {
+      "do": "addElements",
+      "out": {
+        "elements": [
+          {
+            "bounds": {
+              "h": 1,
+              "w": 1,
+              "x": 0,
+              "y": 0
+            },
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#1C1C1EFF",
+              "font": "system",
+              "frame": {
+                "h": 1,
+                "w": 1,
+                "x": 0,
+                "y": 0
+              },
+              "markdown": "nuevo",
+              "math": [],
+              "mode": "markdown",
+              "size": 14
+            },
+            "id": "@id2",
+            "kind": "text",
+            "pageId": "@id1",
+            "updatedAt": "@t",
+            "zKey": "a2"
+          }
+        ],
+        "op": {
+          "changeCount": 1,
+          "createdAt": "@t",
+          "elements": 1,
+          "entry": "op",
+          "kind": "add",
+          "notebookId": "@n",
+          "pages": 0,
+          "seq": 7,
+          "sessionId": "s",
+          "state": "done",
+          "targetSeq": null
+        }
+      },
+      "step": 11
+    },
+    {
+      "do": "redo",
+      "out": {
+        "error": {
+          "code": "conflict",
+          "message": "No hay nada que rehacer"
+        }
+      },
+      "step": 12
+    },
+    {
+      "do": "addPage",
+      "out": {
+        "op": {
+          "changeCount": 1,
+          "createdAt": "@t",
+          "elements": 0,
+          "entry": "op",
+          "kind": "page.add",
+          "notebookId": "@n",
+          "pages": 1,
+          "seq": 8,
+          "sessionId": "s",
+          "state": "done",
+          "targetSeq": null
+        },
+        "page": {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p2",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a1",
+          "updatedAt": "@t"
+        }
+      },
+      "step": 13
+    },
+    {
+      "do": "movePages",
+      "out": {
+        "op": {
+          "changeCount": 1,
+          "createdAt": "@t",
+          "elements": 0,
+          "entry": "op",
+          "kind": "page.move",
+          "notebookId": "@n",
+          "pages": 1,
+          "seq": 9,
+          "sessionId": "s",
+          "state": "done",
+          "targetSeq": null
+        }
+      },
+      "step": 14
+    },
+    {
+      "do": "setPaperAll",
+      "out": {
+        "op": {
+          "changeCount": 2,
+          "createdAt": "@t",
+          "elements": 0,
+          "entry": "op",
+          "kind": "page.paper",
+          "notebookId": "@n",
+          "pages": 2,
+          "seq": 10,
+          "sessionId": "s",
+          "state": "done",
+          "targetSeq": null
+        }
+      },
+      "step": 15
+    },
+    {
+      "do": "deletePages",
+      "out": {
+        "op": {
+          "changeCount": 1,
+          "createdAt": "@t",
+          "elements": 0,
+          "entry": "op",
+          "kind": "page.delete",
+          "notebookId": "@n",
+          "pages": 1,
+          "seq": 11,
+          "sessionId": "s",
+          "state": "done",
+          "targetSeq": null
+        }
+      },
+      "step": 16
+    },
+    {
+      "do": "undo",
+      "out": {
+        "changeCount": 1,
+        "createdAt": "@t",
+        "elements": 0,
+        "entry": "undo",
+        "kind": "page.delete",
+        "notebookId": "@n",
+        "pages": 1,
+        "seq": 12,
+        "sessionId": "s",
+        "state": "applied",
+        "targetSeq": 11
+      },
+      "step": 17
+    },
+    {
+      "do": "undo",
+      "out": {
+        "changeCount": 2,
+        "createdAt": "@t",
+        "elements": 0,
+        "entry": "undo",
+        "kind": "page.paper",
+        "notebookId": "@n",
+        "pages": 2,
+        "seq": 13,
+        "sessionId": "s",
+        "state": "applied",
+        "targetSeq": 10
+      },
+      "step": 18
+    },
+    {
+      "do": "undo",
+      "out": {
+        "changeCount": 1,
+        "createdAt": "@t",
+        "elements": 0,
+        "entry": "undo",
+        "kind": "page.move",
+        "notebookId": "@n",
+        "pages": 1,
+        "seq": 14,
+        "sessionId": "s",
+        "state": "applied",
+        "targetSeq": 9
+      },
+      "step": 19
+    },
+    {
+      "do": "pages",
+      "out": [
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id1",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a0",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p2",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a1",
+          "updatedAt": "@t"
+        }
+      ],
+      "step": 20
+    },
+    {
+      "do": "redo",
+      "out": {
+        "changeCount": 1,
+        "createdAt": "@t",
+        "elements": 0,
+        "entry": "redo",
+        "kind": "page.move",
+        "notebookId": "@n",
+        "pages": 1,
+        "seq": 15,
+        "sessionId": "s",
+        "state": "applied",
+        "targetSeq": 9
+      },
+      "step": 21
+    },
+    {
+      "do": "pages",
+      "out": [
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p2",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "Zz",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id1",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a0",
+          "updatedAt": "@t"
+        }
+      ],
+      "step": 22
+    },
+    {
+      "do": "undoLog",
+      "out": [
+        {
+          "changeCount": 1,
+          "createdAt": "@t",
+          "elements": 0,
+          "entry": "redo",
+          "kind": "page.move",
+          "notebookId": "@n",
+          "pages": 1,
+          "seq": 15,
+          "sessionId": "s",
+          "state": "applied",
+          "targetSeq": 9
+        },
+        {
+          "changeCount": 1,
+          "createdAt": "@t",
+          "elements": 0,
+          "entry": "undo",
+          "kind": "page.move",
+          "notebookId": "@n",
+          "pages": 1,
+          "seq": 14,
+          "sessionId": "s",
+          "state": "applied",
+          "targetSeq": 9
+        },
+        {
+          "changeCount": 2,
+          "createdAt": "@t",
+          "elements": 0,
+          "entry": "undo",
+          "kind": "page.paper",
+          "notebookId": "@n",
+          "pages": 2,
+          "seq": 13,
+          "sessionId": "s",
+          "state": "applied",
+          "targetSeq": 10
+        },
+        {
+          "changeCount": 1,
+          "createdAt": "@t",
+          "elements": 0,
+          "entry": "undo",
+          "kind": "page.delete",
+          "notebookId": "@n",
+          "pages": 1,
+          "seq": 12,
+          "sessionId": "s",
+          "state": "applied",
+          "targetSeq": 11
+        },
+        {
+          "changeCount": 1,
+          "createdAt": "@t",
+          "elements": 0,
+          "entry": "op",
+          "kind": "page.delete",
+          "notebookId": "@n",
+          "pages": 1,
+          "seq": 11,
+          "sessionId": "s",
+          "state": "undone",
+          "targetSeq": null
+        },
+        {
+          "changeCount": 2,
+          "createdAt": "@t",
+          "elements": 0,
+          "entry": "op",
+          "kind": "page.paper",
+          "notebookId": "@n",
+          "pages": 2,
+          "seq": 10,
+          "sessionId": "s",
+          "state": "undone",
+          "targetSeq": null
+        },
+        {
+          "changeCount": 1,
+          "createdAt": "@t",
+          "elements": 0,
+          "entry": "op",
+          "kind": "page.move",
+          "notebookId": "@n",
+          "pages": 1,
+          "seq": 9,
+          "sessionId": "s",
+          "state": "done",
+          "targetSeq": null
+        },
+        {
+          "changeCount": 1,
+          "createdAt": "@t",
+          "elements": 0,
+          "entry": "op",
+          "kind": "page.add",
+          "notebookId": "@n",
+          "pages": 1,
+          "seq": 8,
+          "sessionId": "s",
+          "state": "done",
+          "targetSeq": null
+        },
+        {
+          "changeCount": 1,
+          "createdAt": "@t",
+          "elements": 1,
+          "entry": "op",
+          "kind": "add",
+          "notebookId": "@n",
+          "pages": 0,
+          "seq": 7,
+          "sessionId": "s",
+          "state": "done",
+          "targetSeq": null
+        },
+        {
+          "changeCount": 1,
+          "createdAt": "@t",
+          "elements": 1,
+          "entry": "redo",
+          "kind": "transform",
+          "notebookId": "@n",
+          "pages": 0,
+          "seq": 6,
+          "sessionId": "s",
+          "state": "applied",
+          "targetSeq": 2
+        },
+        {
+          "changeCount": 1,
+          "createdAt": "@t",
+          "elements": 1,
+          "entry": "undo",
+          "kind": "transform",
+          "notebookId": "@n",
+          "pages": 0,
+          "seq": 5,
+          "sessionId": "s",
+          "state": "applied",
+          "targetSeq": 2
+        },
+        {
+          "changeCount": 1,
+          "createdAt": "@t",
+          "elements": 1,
+          "entry": "undo",
+          "kind": "remove",
+          "notebookId": "@n",
+          "pages": 0,
+          "seq": 4,
+          "sessionId": "s",
+          "state": "applied",
+          "targetSeq": 3
+        },
+        {
+          "changeCount": 1,
+          "createdAt": "@t",
+          "elements": 1,
+          "entry": "op",
+          "kind": "remove",
+          "notebookId": "@n",
+          "pages": 0,
+          "seq": 3,
+          "sessionId": "s",
+          "state": "discarded",
+          "targetSeq": null
+        },
+        {
+          "changeCount": 1,
+          "createdAt": "@t",
+          "elements": 1,
+          "entry": "op",
+          "kind": "transform",
+          "notebookId": "@n",
+          "pages": 0,
+          "seq": 2,
+          "sessionId": "s",
+          "state": "done",
+          "targetSeq": null
+        },
+        {
+          "changeCount": 2,
+          "createdAt": "@t",
+          "elements": 2,
+          "entry": "op",
+          "kind": "add",
+          "notebookId": "@n",
+          "pages": 0,
+          "seq": 1,
+          "sessionId": "s",
+          "state": "done",
+          "targetSeq": null
+        }
+      ],
+      "step": 23
+    },
+    {
+      "do": "advanceDays",
+      "out": null,
+      "step": 24
+    },
+    {
+      "do": "maintenance",
+      "out": {
+        "deletedAssets": 0,
+        "prunedOperations": 15,
+        "purgedFolders": 0,
+        "purgedNotebooks": 0,
+        "purgedPages": 0
+      },
+      "step": 25
+    },
+    {
+      "do": "undoLog",
+      "out": [],
+      "step": 26
+    }
+  ]
+}

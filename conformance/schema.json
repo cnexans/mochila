@@ -1,0 +1,575 @@
+{
+  "columns": {
+    "assets": [
+      {
+        "default": null,
+        "name": "id",
+        "notnull": 1,
+        "pk": 1,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "mime",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "byte_size",
+        "notnull": 1,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "width",
+        "notnull": 0,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "height",
+        "notnull": 0,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "page_count",
+        "notnull": 0,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "created_at",
+        "notnull": 1,
+        "pk": 0,
+        "type": "INTEGER"
+      }
+    ],
+    "elements": [
+      {
+        "default": null,
+        "name": "id",
+        "notnull": 1,
+        "pk": 1,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "page_id",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "kind",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "z_key",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "data_json",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "stroke_blob",
+        "notnull": 0,
+        "pk": 0,
+        "type": "BLOB"
+      },
+      {
+        "default": null,
+        "name": "min_x",
+        "notnull": 1,
+        "pk": 0,
+        "type": "REAL"
+      },
+      {
+        "default": null,
+        "name": "min_y",
+        "notnull": 1,
+        "pk": 0,
+        "type": "REAL"
+      },
+      {
+        "default": null,
+        "name": "max_x",
+        "notnull": 1,
+        "pk": 0,
+        "type": "REAL"
+      },
+      {
+        "default": null,
+        "name": "max_y",
+        "notnull": 1,
+        "pk": 0,
+        "type": "REAL"
+      },
+      {
+        "default": null,
+        "name": "created_at",
+        "notnull": 1,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "updated_at",
+        "notnull": 1,
+        "pk": 0,
+        "type": "INTEGER"
+      }
+    ],
+    "folders": [
+      {
+        "default": null,
+        "name": "id",
+        "notnull": 1,
+        "pk": 1,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "parent_id",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "title",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "sort_key",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "created_at",
+        "notnull": 1,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "updated_at",
+        "notnull": 1,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "deleted_at",
+        "notnull": 0,
+        "pk": 0,
+        "type": "INTEGER"
+      }
+    ],
+    "notebooks": [
+      {
+        "default": null,
+        "name": "id",
+        "notnull": 1,
+        "pk": 1,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "folder_id",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "title",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "cover_json",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "default_paper_json",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": "0",
+        "name": "favorite",
+        "notnull": 1,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "sort_key",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "created_at",
+        "notnull": 1,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "updated_at",
+        "notnull": 1,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "opened_at",
+        "notnull": 0,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "deleted_at",
+        "notnull": 0,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "last_page_id",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      }
+    ],
+    "operations": [
+      {
+        "default": null,
+        "name": "seq",
+        "notnull": 0,
+        "pk": 1,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "notebook_id",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "session_id",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "entry",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "kind",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "target_seq",
+        "notnull": 0,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "state",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "changes_json",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "created_at",
+        "notnull": 1,
+        "pk": 0,
+        "type": "INTEGER"
+      }
+    ],
+    "pages": [
+      {
+        "default": null,
+        "name": "id",
+        "notnull": 1,
+        "pk": 1,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "notebook_id",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "sort_key",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "paper_json",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "background_json",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": "0",
+        "name": "bookmarked",
+        "notnull": 1,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "created_at",
+        "notnull": 1,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "updated_at",
+        "notnull": 1,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "deleted_at",
+        "notnull": 0,
+        "pk": 0,
+        "type": "INTEGER"
+      }
+    ],
+    "search_docs": [
+      {
+        "default": null,
+        "name": "id",
+        "notnull": 0,
+        "pk": 1,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "kind",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "notebook_id",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "page_id",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "element_id",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "body",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      }
+    ]
+  },
+  "objects": [
+    {
+      "name": "assets",
+      "sql": "CREATE TABLE assets (\n    id TEXT PRIMARY KEY NOT NULL,\n    mime TEXT NOT NULL,\n    byte_size INTEGER NOT NULL,\n    width INTEGER,\n    height INTEGER,\n    page_count INTEGER,\n    created_at INTEGER NOT NULL\n)",
+      "table": "assets",
+      "type": "table"
+    },
+    {
+      "name": "elements",
+      "sql": "CREATE TABLE elements (\n    id TEXT PRIMARY KEY NOT NULL,\n    page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,\n    kind TEXT NOT NULL CHECK (kind IN ('stroke', 'text', 'image')),\n    z_key TEXT NOT NULL,\n    data_json TEXT NOT NULL,\n    stroke_blob BLOB,\n    min_x REAL NOT NULL,\n    min_y REAL NOT NULL,\n    max_x REAL NOT NULL,\n    max_y REAL NOT NULL,\n    created_at INTEGER NOT NULL,\n    updated_at INTEGER NOT NULL\n)",
+      "table": "elements",
+      "type": "table"
+    },
+    {
+      "name": "elements_page",
+      "sql": "CREATE INDEX elements_page ON elements(page_id, z_key)",
+      "table": "elements",
+      "type": "index"
+    },
+    {
+      "name": "folders",
+      "sql": "CREATE TABLE folders (\n    id TEXT PRIMARY KEY NOT NULL,\n    parent_id TEXT REFERENCES folders(id) ON DELETE CASCADE,\n    title TEXT NOT NULL,\n    sort_key TEXT NOT NULL,\n    created_at INTEGER NOT NULL,\n    updated_at INTEGER NOT NULL,\n    deleted_at INTEGER\n)",
+      "table": "folders",
+      "type": "table"
+    },
+    {
+      "name": "folders_parent",
+      "sql": "CREATE INDEX folders_parent ON folders(parent_id, sort_key)",
+      "table": "folders",
+      "type": "index"
+    },
+    {
+      "name": "notebooks",
+      "sql": "CREATE TABLE notebooks (\n    id TEXT PRIMARY KEY NOT NULL,\n    folder_id TEXT REFERENCES folders(id) ON DELETE CASCADE,\n    title TEXT NOT NULL,\n    cover_json TEXT NOT NULL,\n    default_paper_json TEXT NOT NULL,\n    favorite INTEGER NOT NULL DEFAULT 0,\n    sort_key TEXT NOT NULL,\n    created_at INTEGER NOT NULL,\n    updated_at INTEGER NOT NULL,\n    opened_at INTEGER,\n    deleted_at INTEGER,\n    last_page_id TEXT REFERENCES pages(id) ON DELETE SET NULL\n)",
+      "table": "notebooks",
+      "type": "table"
+    },
+    {
+      "name": "notebooks_deleted",
+      "sql": "CREATE INDEX notebooks_deleted ON notebooks(deleted_at)",
+      "table": "notebooks",
+      "type": "index"
+    },
+    {
+      "name": "notebooks_folder",
+      "sql": "CREATE INDEX notebooks_folder ON notebooks(folder_id, sort_key)",
+      "table": "notebooks",
+      "type": "index"
+    },
+    {
+      "name": "operations",
+      "sql": "CREATE TABLE operations (\n    seq INTEGER PRIMARY KEY AUTOINCREMENT,\n    notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,\n    session_id TEXT NOT NULL,\n    entry TEXT NOT NULL CHECK (entry IN ('op', 'undo', 'redo')),\n    kind TEXT NOT NULL,\n    target_seq INTEGER,\n    state TEXT NOT NULL CHECK (state IN ('done', 'undone', 'discarded', 'applied')),\n    changes_json TEXT NOT NULL,\n    created_at INTEGER NOT NULL\n)",
+      "table": "operations",
+      "type": "table"
+    },
+    {
+      "name": "operations_session",
+      "sql": "CREATE INDEX operations_session ON operations(notebook_id, session_id, seq)",
+      "table": "operations",
+      "type": "index"
+    },
+    {
+      "name": "pages",
+      "sql": "CREATE TABLE pages (\n    id TEXT PRIMARY KEY NOT NULL,\n    notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,\n    sort_key TEXT NOT NULL,\n    paper_json TEXT NOT NULL,\n    background_json TEXT,\n    bookmarked INTEGER NOT NULL DEFAULT 0,\n    created_at INTEGER NOT NULL,\n    updated_at INTEGER NOT NULL,\n    deleted_at INTEGER\n)",
+      "table": "pages",
+      "type": "table"
+    },
+    {
+      "name": "pages_notebook",
+      "sql": "CREATE INDEX pages_notebook ON pages(notebook_id, sort_key)",
+      "table": "pages",
+      "type": "index"
+    },
+    {
+      "name": "search_docs",
+      "sql": "CREATE TABLE search_docs (\n    id INTEGER PRIMARY KEY,\n    kind TEXT NOT NULL CHECK (kind IN ('notebook', 'text', 'pdf')),\n    notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,\n    page_id TEXT REFERENCES pages(id) ON DELETE CASCADE,\n    element_id TEXT REFERENCES elements(id) ON DELETE CASCADE,\n    body TEXT NOT NULL\n)",
+      "table": "search_docs",
+      "type": "table"
+    },
+    {
+      "name": "search_docs_ad",
+      "sql": "CREATE TRIGGER search_docs_ad AFTER DELETE ON search_docs BEGIN\n    INSERT INTO search_fts(search_fts, rowid, body) VALUES ('delete', old.id, old.body);\nEND",
+      "table": "search_docs",
+      "type": "trigger"
+    },
+    {
+      "name": "search_docs_ai",
+      "sql": "CREATE TRIGGER search_docs_ai AFTER INSERT ON search_docs BEGIN\n    INSERT INTO search_fts(rowid, body) VALUES (new.id, new.body);\nEND",
+      "table": "search_docs",
+      "type": "trigger"
+    },
+    {
+      "name": "search_docs_au",
+      "sql": "CREATE TRIGGER search_docs_au AFTER UPDATE ON search_docs BEGIN\n    INSERT INTO search_fts(search_fts, rowid, body) VALUES ('delete', old.id, old.body);\n    INSERT INTO search_fts(rowid, body) VALUES (new.id, new.body);\nEND",
+      "table": "search_docs",
+      "type": "trigger"
+    },
+    {
+      "name": "search_docs_element",
+      "sql": "CREATE INDEX search_docs_element ON search_docs(element_id)",
+      "table": "search_docs",
+      "type": "index"
+    },
+    {
+      "name": "search_docs_page",
+      "sql": "CREATE INDEX search_docs_page ON search_docs(page_id)",
+      "table": "search_docs",
+      "type": "index"
+    },
+    {
+      "name": "search_docs_source",
+      "sql": "CREATE UNIQUE INDEX search_docs_source ON search_docs(kind, notebook_id, IFNULL(page_id, ''), IFNULL(element_id, ''))",
+      "table": "search_docs",
+      "type": "index"
+    },
+    {
+      "name": "search_fts",
+      "sql": "CREATE VIRTUAL TABLE search_fts USING fts5(\n    body, content = 'search_docs', content_rowid = 'id',\n    tokenize = 'unicode61 remove_diacritics 2'\n)",
+      "table": "search_fts",
+      "type": "table"
+    }
+  ],
+  "userVersion": 1
+}

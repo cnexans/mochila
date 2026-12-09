@@ -1,0 +1,407 @@
+{
+  "steps": [
+    {
+      "do": "createFolder",
+      "out": {
+        "createdAt": "@t",
+        "deletedAt": null,
+        "id": "@f",
+        "parentId": null,
+        "sortKey": "a0",
+        "title": "F",
+        "updatedAt": "@t"
+      },
+      "step": 0
+    },
+    {
+      "do": "createFolder",
+      "out": {
+        "createdAt": "@t",
+        "deletedAt": null,
+        "id": "@g",
+        "parentId": "@f",
+        "sortKey": "a0",
+        "title": "G",
+        "updatedAt": "@t"
+      },
+      "step": 1
+    },
+    {
+      "do": "createNotebook",
+      "out": {
+        "cover": {
+          "color": "#2F4A3A",
+          "design": "classic-green",
+          "showTitle": true
+        },
+        "createdAt": "@t",
+        "defaultPaper": {
+          "color": "organic",
+          "height": 841.89,
+          "margin": false,
+          "orientation": "portrait",
+          "size": "a4",
+          "template": "ruled-medium",
+          "width": 595.28
+        },
+        "deletedAt": null,
+        "favorite": false,
+        "folderId": "@f",
+        "id": "@n1",
+        "lastPageId": null,
+        "openedAt": null,
+        "sortKey": "a0",
+        "title": "Física cuántica",
+        "updatedAt": "@t"
+      },
+      "step": 2
+    },
+    {
+      "do": "createNotebook",
+      "out": {
+        "cover": {
+          "color": "#2F4A3A",
+          "design": "classic-green",
+          "showTitle": true
+        },
+        "createdAt": "@t",
+        "defaultPaper": {
+          "color": "organic",
+          "height": 841.89,
+          "margin": false,
+          "orientation": "portrait",
+          "size": "a4",
+          "template": "ruled-medium",
+          "width": 595.28
+        },
+        "deletedAt": null,
+        "favorite": false,
+        "folderId": "@g",
+        "id": "@n2",
+        "lastPageId": null,
+        "openedAt": null,
+        "sortKey": "a0",
+        "title": "Dinámica",
+        "updatedAt": "@t"
+      },
+      "step": 3
+    },
+    {
+      "do": "createNotebook",
+      "out": {
+        "cover": {
+          "color": "#2F4A3A",
+          "design": "classic-green",
+          "showTitle": true
+        },
+        "createdAt": "@t",
+        "defaultPaper": {
+          "color": "organic",
+          "height": 841.89,
+          "margin": false,
+          "orientation": "portrait",
+          "size": "a4",
+          "template": "ruled-medium",
+          "width": 595.28
+        },
+        "deletedAt": null,
+        "favorite": false,
+        "folderId": "@g",
+        "id": "@n3",
+        "lastPageId": null,
+        "openedAt": null,
+        "sortKey": "a1",
+        "title": "Tres",
+        "updatedAt": "@t"
+      },
+      "step": 4
+    },
+    {
+      "do": "addElements",
+      "out": {
+        "elements": [
+          {
+            "bounds": {
+              "h": 20,
+              "w": 100,
+              "x": 0,
+              "y": 0
+            },
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#1C1C1EFF",
+              "font": "system",
+              "frame": {
+                "h": 20,
+                "w": 100,
+                "x": 0,
+                "y": 0
+              },
+              "markdown": "La **energía** cinética es $\\frac{1}{2}mv^2$",
+              "math": [],
+              "mode": "markdown",
+              "size": 14
+            },
+            "id": "@id1",
+            "kind": "text",
+            "pageId": "@id2",
+            "updatedAt": "@t",
+            "zKey": "a0"
+          }
+        ],
+        "op": null
+      },
+      "step": 5
+    },
+    {
+      "do": "setPageText",
+      "out": null,
+      "step": 6
+    },
+    {
+      "do": "search",
+      "out": [
+        {
+          "elementId": "@id1",
+          "kind": "text",
+          "notebookId": "@n1",
+          "notebookTitle": "Física cuántica",
+          "pageId": "@id2",
+          "pageNumber": 1,
+          "snippet": "La «energía» cinética es \\frac{1}{2}mv^2"
+        }
+      ],
+      "step": 7
+    },
+    {
+      "do": "search",
+      "out": [
+        {
+          "elementId": null,
+          "kind": "notebook",
+          "notebookId": "@n1",
+          "notebookTitle": "Física cuántica",
+          "pageId": null,
+          "pageNumber": null,
+          "snippet": "«Física» cuántica"
+        }
+      ],
+      "step": 8
+    },
+    {
+      "do": "search",
+      "out": [
+        {
+          "elementId": null,
+          "kind": "pdf",
+          "notebookId": "@n2",
+          "notebookTitle": "Dinámica",
+          "pageId": "@id3",
+          "pageNumber": 1,
+          "snippet": "Teorema de «Bayes» y probabilidad condicional"
+        }
+      ],
+      "step": 9
+    },
+    {
+      "do": "search",
+      "out": [],
+      "step": 10
+    },
+    {
+      "do": "trashNotebook",
+      "out": null,
+      "step": 11
+    },
+    {
+      "do": "trashFolder",
+      "out": null,
+      "step": 12
+    },
+    {
+      "do": "trash",
+      "out": {
+        "folders": ["@f"],
+        "notebooks": ["@n3"],
+        "pages": []
+      },
+      "step": 13
+    },
+    {
+      "do": "search",
+      "out": [],
+      "step": 14
+    },
+    {
+      "do": "notebooks",
+      "out": [],
+      "step": 15
+    },
+    {
+      "do": "createNotebook",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "La carpeta «G» está en la Papelera"
+        }
+      },
+      "step": 16
+    },
+    {
+      "do": "restoreFolder",
+      "out": null,
+      "step": 17
+    },
+    {
+      "do": "notebooks",
+      "out": [
+        {
+          "firstPage": "@id3",
+          "id": "@n2",
+          "pageCount": 1,
+          "title": "Dinámica"
+        },
+        {
+          "firstPage": "@id2",
+          "id": "@n1",
+          "pageCount": 1,
+          "title": "Física cuántica"
+        }
+      ],
+      "step": 18
+    },
+    {
+      "do": "trash",
+      "out": {
+        "folders": [],
+        "notebooks": ["@n3"],
+        "pages": []
+      },
+      "step": 19
+    },
+    {
+      "do": "trashFolder",
+      "out": null,
+      "step": 20
+    },
+    {
+      "do": "restoreNotebook",
+      "out": null,
+      "step": 21
+    },
+    {
+      "do": "notebook",
+      "out": {
+        "cover": {
+          "color": "#2F4A3A",
+          "design": "classic-green",
+          "showTitle": true
+        },
+        "createdAt": "@t",
+        "defaultPaper": {
+          "color": "organic",
+          "height": 841.89,
+          "margin": false,
+          "orientation": "portrait",
+          "size": "a4",
+          "template": "ruled-medium",
+          "width": 595.28
+        },
+        "deletedAt": null,
+        "favorite": false,
+        "folderId": null,
+        "id": "@n2",
+        "lastPageId": null,
+        "openedAt": null,
+        "sortKey": "a0",
+        "title": "Dinámica",
+        "updatedAt": "@t"
+      },
+      "step": 22
+    },
+    {
+      "do": "deleteNotebookForever",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Solo se puede eliminar definitivamente desde la Papelera"
+        }
+      },
+      "step": 23
+    },
+    {
+      "do": "advanceDays",
+      "out": null,
+      "step": 24
+    },
+    {
+      "do": "maintenance",
+      "out": {
+        "deletedAssets": 0,
+        "prunedOperations": 0,
+        "purgedFolders": 0,
+        "purgedNotebooks": 0,
+        "purgedPages": 0
+      },
+      "step": 25
+    },
+    {
+      "do": "advanceDays",
+      "out": null,
+      "step": 26
+    },
+    {
+      "do": "maintenance",
+      "out": {
+        "deletedAssets": 0,
+        "prunedOperations": 0,
+        "purgedFolders": 1,
+        "purgedNotebooks": 1,
+        "purgedPages": 0
+      },
+      "step": 27
+    },
+    {
+      "do": "trash",
+      "out": {
+        "folders": [],
+        "notebooks": [],
+        "pages": []
+      },
+      "step": 28
+    },
+    {
+      "do": "folders",
+      "out": [],
+      "step": 29
+    },
+    {
+      "do": "trashNotebook",
+      "out": null,
+      "step": 30
+    },
+    {
+      "do": "trashFolder",
+      "out": null,
+      "step": 31
+    },
+    {
+      "do": "deleteFolderForever",
+      "out": null,
+      "step": 32
+    },
+    {
+      "do": "notebooks",
+      "out": [
+        {
+          "firstPage": "@id3",
+          "id": "@n2",
+          "pageCount": 1,
+          "title": "Dinámica"
+        }
+      ],
+      "step": 33
+    }
+  ]
+}

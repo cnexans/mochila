@@ -1,0 +1,195 @@
+{
+  "results": [
+    {
+      "fn": "json.number",
+      "out": "0"
+    },
+    {
+      "fn": "json.number",
+      "out": "0"
+    },
+    {
+      "fn": "json.number",
+      "out": "0"
+    },
+    {
+      "fn": "json.number",
+      "out": "12.5"
+    },
+    {
+      "fn": "json.number",
+      "out": "1000"
+    },
+    {
+      "fn": "json.number",
+      "out": "0.1"
+    },
+    {
+      "fn": "json.number",
+      "out": "595.28"
+    },
+    {
+      "fn": "json.number",
+      "out": "0.30000000000000004"
+    },
+    {
+      "fn": "json.number",
+      "out": "0.3333333333333333"
+    },
+    {
+      "fn": "json.number",
+      "out": "1e-7"
+    },
+    {
+      "fn": "json.number",
+      "out": "0.000001"
+    },
+    {
+      "fn": "json.number",
+      "out": "0.0000025"
+    },
+    {
+      "fn": "json.number",
+      "out": "123456789012345680000"
+    },
+    {
+      "fn": "json.number",
+      "out": "1e+21"
+    },
+    {
+      "fn": "json.number",
+      "out": "-1.5e+300"
+    },
+    {
+      "fn": "json.number",
+      "out": "5e-324"
+    },
+    {
+      "fn": "json.number",
+      "out": "1.7976931348623157e+308"
+    },
+    {
+      "fn": "json.number",
+      "out": "9007199254740992"
+    },
+    {
+      "fn": "json.number",
+      "out": "1796777523903"
+    },
+    {
+      "fn": "json.number",
+      "out": "2.675"
+    },
+    {
+      "fn": "json.number",
+      "out": "1.005"
+    },
+    {
+      "fn": "json.number",
+      "out": "100.0000000000001"
+    },
+    {
+      "fn": "json.canonical",
+      "out": "{\"B\":{},\"a\":\"x\",\"b\":[1,2,true,null]}"
+    },
+    {
+      "fn": "json.canonical",
+      "out": "\"slash / quote \\\" back \\\\ nl \\n tab \\t ctl \\u0001 \\u001f del \""
+    },
+    {
+      "fn": "json.canonical",
+      "out": "\"é 😀 é 😀 /\""
+    },
+    {
+      "fn": "json.canonical",
+      "out": "{\"Z\":3,\"a\":4,\"z\":2,\"é\":1,\"😀\":5,\"ﬀ\":6}"
+    },
+    {
+      "fn": "json.canonical",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "JSON no válido: clave repetida \"a\" (byte 15)"
+        }
+      }
+    },
+    {
+      "fn": "json.canonical",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "JSON no válido: valor no válido (byte 3)"
+        }
+      }
+    },
+    {
+      "fn": "json.canonical",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "JSON no válido: contenido sobrante (byte 1)"
+        }
+      }
+    },
+    {
+      "fn": "json.canonical",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "JSON no válido: número fuera de rango (byte 5)"
+        }
+      }
+    },
+    {
+      "fn": "json.canonical",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "JSON no válido: sustituto UTF-16 suelto (byte 7)"
+        }
+      }
+    },
+    {
+      "fn": "json.canonical",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "JSON no válido: contenido sobrante (byte 4)"
+        }
+      }
+    },
+    {
+      "fn": "json.canonical",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "JSON no válido: valor no válido (byte 0)"
+        }
+      }
+    },
+    {
+      "fn": "base64.isCanonical",
+      "out": true
+    },
+    {
+      "fn": "base64.isCanonical",
+      "out": true
+    },
+    {
+      "fn": "base64.isCanonical",
+      "out": false
+    },
+    {
+      "fn": "base64.isCanonical",
+      "out": false
+    },
+    {
+      "fn": "base64.isCanonical",
+      "out": false
+    },
+    {
+      "fn": "base64.isCanonical",
+      "out": false
+    }
+  ]
+}

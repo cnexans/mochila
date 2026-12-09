@@ -1,0 +1,466 @@
+{
+  "description": "Paper geometry: palette, layout (lines in pt, dots summarized), display items of a template, and the hash of the items of all 320 standard combinations.",
+  "cases": [
+    {
+      "fn": "paper.colors",
+      "in": {
+        "color": "white"
+      }
+    },
+    {
+      "fn": "paper.colors",
+      "in": {
+        "color": "organic"
+      }
+    },
+    {
+      "fn": "paper.colors",
+      "in": {
+        "color": "yellow"
+      }
+    },
+    {
+      "fn": "paper.colors",
+      "in": {
+        "color": "black"
+      }
+    },
+    {
+      "fn": "paper.layout",
+      "in": {
+        "paper": {
+          "template": "blank",
+          "color": "white",
+          "size": "a4",
+          "orientation": "portrait",
+          "margin": false
+        }
+      }
+    },
+    {
+      "fn": "paper.layout",
+      "in": {
+        "paper": {
+          "template": "ruled-narrow",
+          "color": "white",
+          "size": "a4",
+          "orientation": "portrait",
+          "margin": false
+        }
+      }
+    },
+    {
+      "fn": "paper.layout",
+      "in": {
+        "paper": {
+          "template": "ruled-medium",
+          "color": "white",
+          "size": "a4",
+          "orientation": "portrait",
+          "margin": false
+        }
+      }
+    },
+    {
+      "fn": "paper.layout",
+      "in": {
+        "paper": {
+          "template": "ruled-wide",
+          "color": "white",
+          "size": "a4",
+          "orientation": "portrait",
+          "margin": false
+        }
+      }
+    },
+    {
+      "fn": "paper.layout",
+      "in": {
+        "paper": {
+          "template": "grid-5",
+          "color": "white",
+          "size": "a4",
+          "orientation": "portrait",
+          "margin": false
+        }
+      }
+    },
+    {
+      "fn": "paper.layout",
+      "in": {
+        "paper": {
+          "template": "grid-10",
+          "color": "white",
+          "size": "a4",
+          "orientation": "portrait",
+          "margin": false
+        }
+      }
+    },
+    {
+      "fn": "paper.layout",
+      "in": {
+        "paper": {
+          "template": "dots",
+          "color": "white",
+          "size": "a4",
+          "orientation": "portrait",
+          "margin": false
+        }
+      }
+    },
+    {
+      "fn": "paper.layout",
+      "in": {
+        "paper": {
+          "template": "cornell",
+          "color": "white",
+          "size": "a4",
+          "orientation": "portrait",
+          "margin": false
+        }
+      }
+    },
+    {
+      "fn": "paper.layout",
+      "in": {
+        "paper": {
+          "template": "staff",
+          "color": "white",
+          "size": "a4",
+          "orientation": "portrait",
+          "margin": false
+        }
+      }
+    },
+    {
+      "fn": "paper.layout",
+      "in": {
+        "paper": {
+          "template": "isometric",
+          "color": "white",
+          "size": "a4",
+          "orientation": "portrait",
+          "margin": false
+        }
+      }
+    },
+    {
+      "fn": "paper.layout",
+      "in": {
+        "paper": {
+          "template": "ruled-narrow",
+          "color": "white",
+          "size": "a4",
+          "orientation": "portrait",
+          "margin": true
+        }
+      }
+    },
+    {
+      "fn": "paper.layout",
+      "in": {
+        "paper": {
+          "template": "ruled-wide",
+          "color": "yellow",
+          "size": "letter",
+          "orientation": "landscape",
+          "margin": true
+        }
+      }
+    },
+    {
+      "fn": "paper.layout",
+      "in": {
+        "paper": {
+          "template": "staff",
+          "color": "white",
+          "size": "a4",
+          "orientation": "landscape",
+          "margin": false
+        }
+      }
+    },
+    {
+      "fn": "paper.layout",
+      "in": {
+        "paper": {
+          "template": "cornell",
+          "color": "black",
+          "size": "a5",
+          "orientation": "portrait",
+          "margin": false
+        }
+      }
+    },
+    {
+      "fn": "paper.layout",
+      "in": {
+        "paper": {
+          "template": "grid-10",
+          "color": "organic",
+          "size": "legal",
+          "orientation": "landscape",
+          "margin": false
+        }
+      }
+    },
+    {
+      "fn": "paper.layout",
+      "in": {
+        "paper": {
+          "template": "isometric",
+          "color": "white",
+          "size": "a4",
+          "orientation": "landscape",
+          "margin": false
+        }
+      }
+    },
+    {
+      "fn": "paper.layout",
+      "in": {
+        "paper": {
+          "template": "dots",
+          "color": "white",
+          "size": "custom",
+          "orientation": "portrait",
+          "margin": false,
+          "width": 300,
+          "height": 200
+        }
+      }
+    },
+    {
+      "fn": "paper.layout",
+      "in": {
+        "paper": {
+          "template": "ruled-medium",
+          "color": "white",
+          "size": "custom",
+          "orientation": "portrait",
+          "margin": false,
+          "width": 100,
+          "height": 60
+        }
+      }
+    },
+    {
+      "fn": "paper.items",
+      "in": {
+        "paper": {
+          "template": "ruled-medium",
+          "color": "organic",
+          "size": "a4",
+          "orientation": "portrait",
+          "margin": true
+        }
+      }
+    },
+    {
+      "fn": "paper.items",
+      "in": {
+        "paper": {
+          "template": "grid-10",
+          "color": "black",
+          "size": "a4",
+          "orientation": "portrait",
+          "margin": false
+        }
+      }
+    },
+    {
+      "fn": "paper.items",
+      "in": {
+        "paper": {
+          "template": "dots",
+          "color": "yellow",
+          "size": "a5",
+          "orientation": "landscape",
+          "margin": false
+        }
+      }
+    },
+    {
+      "fn": "paper.items",
+      "in": {
+        "paper": {
+          "template": "cornell",
+          "color": "white",
+          "size": "a4",
+          "orientation": "portrait",
+          "margin": false
+        }
+      }
+    },
+    {
+      "fn": "paper.items",
+      "in": {
+        "paper": {
+          "template": "staff",
+          "color": "white",
+          "size": "letter",
+          "orientation": "portrait",
+          "margin": false
+        }
+      }
+    },
+    {
+      "fn": "paper.items",
+      "in": {
+        "paper": {
+          "template": "blank",
+          "color": "black",
+          "size": "a4",
+          "orientation": "portrait",
+          "margin": false
+        }
+      }
+    },
+    {
+      "fn": "paper.items",
+      "in": {
+        "paper": {
+          "template": "isometric",
+          "color": "white",
+          "size": "a5",
+          "orientation": "portrait",
+          "margin": false
+        }
+      }
+    },
+    {
+      "fn": "paper.itemsHash",
+      "in": {}
+    },
+    {
+      "fn": "paper.layout",
+      "in": {
+        "paper": {
+          "template": "dots",
+          "color": "white",
+          "size": "custom",
+          "width": 14400,
+          "height": 14400
+        }
+      }
+    },
+    {
+      "fn": "paper.layout",
+      "in": {
+        "paper": {
+          "template": "isometric",
+          "color": "white",
+          "size": "custom",
+          "width": 14400,
+          "height": 14400
+        }
+      }
+    },
+    {
+      "fn": "paper.layout",
+      "in": {
+        "paper": {
+          "template": "dots",
+          "color": "white",
+          "size": "custom",
+          "width": 14400,
+          "height": 14400
+        },
+        "visibleRect": {
+          "x": 7000,
+          "y": 7000,
+          "w": 512,
+          "h": 512
+        }
+      }
+    },
+    {
+      "fn": "paper.layout",
+      "in": {
+        "paper": {
+          "template": "isometric",
+          "color": "white",
+          "size": "custom",
+          "width": 14400,
+          "height": 14400
+        },
+        "visibleRect": {
+          "x": -100,
+          "y": 14000,
+          "w": 600,
+          "h": 600
+        }
+      }
+    },
+    {
+      "fn": "paper.layout",
+      "in": {
+        "paper": {
+          "template": "dots",
+          "color": "white",
+          "size": "a4",
+          "orientation": "portrait"
+        },
+        "visibleRect": {
+          "x": 100,
+          "y": 200,
+          "w": 40,
+          "h": 30
+        }
+      }
+    },
+    {
+      "fn": "paper.layout",
+      "in": {
+        "paper": {
+          "template": "dots",
+          "color": "white",
+          "size": "a4",
+          "orientation": "portrait"
+        },
+        "visibleRect": {
+          "x": 900,
+          "y": 900,
+          "w": 40,
+          "h": 30
+        }
+      }
+    },
+    {
+      "fn": "paper.items",
+      "in": {
+        "paper": {
+          "template": "grid-10",
+          "color": "black",
+          "size": "a5",
+          "orientation": "landscape"
+        },
+        "visibleRect": {
+          "x": 50,
+          "y": 60,
+          "w": 30,
+          "h": 20
+        }
+      }
+    },
+    {
+      "fn": "paper.items",
+      "in": {
+        "paper": {
+          "template": "ruled-wide",
+          "color": "yellow",
+          "size": "letter",
+          "orientation": "portrait",
+          "margin": true
+        },
+        "visibleRect": {
+          "x": 0,
+          "y": 300,
+          "w": 80,
+          "h": 40
+        }
+      }
+    }
+  ]
+}

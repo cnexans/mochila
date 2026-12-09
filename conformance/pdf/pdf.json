@@ -1,0 +1,1679 @@
+{
+  "description": "PDF import: inspect (pages, title, page sizes = crop box with /Rotate), errors (not a PDF, password, too many pages), per-page text extraction (encodings, CMaps, budgets), title rules, text cleaning, glyph names, simple encodings, ToUnicode CMaps, decompression worst case. Files in pdf/files/ (made once by RenderTestSupport.swift PDFFixtures). Malformed files (malformed-*.pdf: broken xref, page-tree cycles, absurd /Count and boxes, self-referencing contents) open or fail identically on both cores.",
+  "cases": [
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/latin.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/encodings.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/cmap.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/boxes.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/budget.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/encrypted.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/owner-only.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/pages-2001.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/generated.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/not-a-pdf.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-contents-cycle.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-contents-dangling.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-contents-dict.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-contents-num.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-count-0.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-count-2.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-count-3000.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-count-5.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-count-6.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-count-7.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-count-exact2.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-count-less.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-count-missing.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-count-neg.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-count-real.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-count.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-kids-cycle.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-kids-dangling.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-kids-dup.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-kids-nonpage.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-leaf-notype.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-mb-1e5.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-mb-e20.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-mb-e38.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-mb-e39.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-mb-exp.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-mb-huge.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-mb-huge2.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-mb-missing.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-mb-name.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-mb-neg.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-mb-short.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-mb-zero.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-mediabox.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-nested-cycle.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-no-xref.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-ok.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-prefix-junk.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-rot-90.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-rot-big.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-rot-exp.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-rot45.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-shift-1.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-shifted-xref.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-startxref-inside.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-startxref-neg.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-startxref.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-truncated.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-type-missing.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/latin.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/encodings.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/cmap.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/boxes.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/budget.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/encrypted.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/owner-only.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/generated.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/lines.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-contents-cycle.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-contents-dangling.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-contents-dict.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-contents-num.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-count-0.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-count-2.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-count-3000.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-count-5.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-count-6.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-count-7.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-count-exact2.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-count-less.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-count-missing.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-count-neg.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-count-real.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-count.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-kids-cycle.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-kids-dangling.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-kids-dup.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-kids-nonpage.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-leaf-notype.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-mb-1e5.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-mb-e20.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-mb-e38.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-mb-e39.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-mb-exp.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-mb-huge.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-mb-huge2.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-mb-missing.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-mb-name.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-mb-neg.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-mb-short.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-mb-zero.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-mediabox.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-nested-cycle.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-no-xref.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-ok.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-prefix-junk.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-rot-90.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-rot-big.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-rot-exp.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-rot45.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-shift-1.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-shifted-xref.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-startxref-inside.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-startxref-neg.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-startxref.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-truncated.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-type-missing.pdf"
+      }
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "in": {
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "in": {
+        "title": ""
+      }
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "in": {
+        "title": "  "
+      }
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "in": {
+        "title": "Microsoft Word - informe.docx"
+      }
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "in": {
+        "title": "Untitled"
+      }
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "in": {
+        "title": "untitled document"
+      }
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "in": {
+        "title": "Documento sin título"
+      }
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "in": {
+        "title": "Física II.pdf"
+      }
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "in": {
+        "title": "Apuntes"
+      }
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "in": {
+        "title": "Presentation1"
+      }
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "in": {
+        "title": "Libro1"
+      }
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "in": {
+        "title": "\u0000\u0001"
+      }
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "in": {
+        "title": "   Cálculo   diferencial  "
+      }
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "in": {
+        "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "in": {
+        "title": "Diapositiva 1"
+      }
+    },
+    {
+      "fn": "pdf.notebookTitle",
+      "in": {
+        "title": "Apuntes",
+        "fileName": "otro.pdf"
+      }
+    },
+    {
+      "fn": "pdf.notebookTitle",
+      "in": {
+        "title": null,
+        "fileName": "Física II.pdf"
+      }
+    },
+    {
+      "fn": "pdf.notebookTitle",
+      "in": {
+        "title": null,
+        "fileName": "scan_0001.PDF"
+      }
+    },
+    {
+      "fn": "pdf.notebookTitle",
+      "in": {
+        "title": null,
+        "fileName": ".pdf"
+      }
+    },
+    {
+      "fn": "pdf.notebookTitle",
+      "in": {
+        "title": "Untitled",
+        "fileName": "clase 3.pdf"
+      }
+    },
+    {
+      "fn": "pdf.notebookTitle",
+      "in": {
+        "title": null,
+        "fileName": ""
+      }
+    },
+    {
+      "fn": "pdf.clean",
+      "in": {
+        "text": "  hola   mundo  "
+      }
+    },
+    {
+      "fn": "pdf.clean",
+      "in": {
+        "text": "a\tb\nc\rd e f　g"
+      }
+    },
+    {
+      "fn": "pdf.clean",
+      "in": {
+        "text": "x\u0000y\u0007z​﻿�"
+      }
+    },
+    {
+      "fn": "pdf.clean",
+      "in": {
+        "text": "ﬁn ﬂor ﬀ ﬃ ﬄ ﬅ ﬆ"
+      }
+    },
+    {
+      "fn": "pdf.clean",
+      "in": {
+        "text": " línea "
+      }
+    },
+    {
+      "fn": "pdf.clean",
+      "in": {
+        "text": ""
+      }
+    },
+    {
+      "fn": "pdf.clean",
+      "in": {
+        "text": "     "
+      }
+    },
+    {
+      "fn": "pdf.glyphText",
+      "in": {
+        "name": "a"
+      }
+    },
+    {
+      "fn": "pdf.glyphText",
+      "in": {
+        "name": "bullet"
+      }
+    },
+    {
+      "fn": "pdf.glyphText",
+      "in": {
+        "name": "aacute"
+      }
+    },
+    {
+      "fn": "pdf.glyphText",
+      "in": {
+        "name": "f_i"
+      }
+    },
+    {
+      "fn": "pdf.glyphText",
+      "in": {
+        "name": "f_f_i"
+      }
+    },
+    {
+      "fn": "pdf.glyphText",
+      "in": {
+        "name": "uni00F1"
+      }
+    },
+    {
+      "fn": "pdf.glyphText",
+      "in": {
+        "name": "uni00410042"
+      }
+    },
+    {
+      "fn": "pdf.glyphText",
+      "in": {
+        "name": "u1F600"
+      }
+    },
+    {
+      "fn": "pdf.glyphText",
+      "in": {
+        "name": "u00E9"
+      }
+    },
+    {
+      "fn": "pdf.glyphText",
+      "in": {
+        "name": "a.sc"
+      }
+    },
+    {
+      "fn": "pdf.glyphText",
+      "in": {
+        "name": "eacute.alt1"
+      }
+    },
+    {
+      "fn": "pdf.glyphText",
+      "in": {
+        "name": "g123"
+      }
+    },
+    {
+      "fn": "pdf.glyphText",
+      "in": {
+        "name": "uniD800"
+      }
+    },
+    {
+      "fn": "pdf.glyphText",
+      "in": {
+        "name": "uni00F"
+      }
+    },
+    {
+      "fn": "pdf.glyphText",
+      "in": {
+        "name": "space"
+      }
+    },
+    {
+      "fn": "pdf.glyphText",
+      "in": {
+        "name": "Euro"
+      }
+    },
+    {
+      "fn": "pdf.glyphText",
+      "in": {
+        "name": "fi"
+      }
+    },
+    {
+      "fn": "pdf.glyphText",
+      "in": {
+        "name": ".notdef"
+      }
+    },
+    {
+      "fn": "pdf.glyphText",
+      "in": {
+        "name": "_"
+      }
+    },
+    {
+      "fn": "pdf.decodeSimple",
+      "in": {
+        "encoding": "WinAnsiEncoding",
+        "bytes": [
+          72,
+          111,
+          108,
+          97,
+          32,
+          128,
+          129,
+          130,
+          131,
+          132,
+          133,
+          134,
+          135,
+          136,
+          137,
+          138,
+          139,
+          140,
+          141,
+          142,
+          143,
+          144,
+          145,
+          146,
+          147,
+          148,
+          149,
+          150,
+          151,
+          152,
+          153,
+          154,
+          155,
+          156,
+          157,
+          158,
+          159,
+          160,
+          161,
+          162,
+          163,
+          164,
+          165,
+          166,
+          167,
+          168,
+          169,
+          170,
+          171,
+          172,
+          173,
+          174,
+          175,
+          176,
+          177,
+          178,
+          179,
+          180,
+          181,
+          182,
+          183,
+          184,
+          185,
+          186,
+          187,
+          188,
+          189,
+          190,
+          191,
+          192,
+          193,
+          194,
+          195,
+          196,
+          197,
+          198,
+          199,
+          200,
+          201,
+          202,
+          203,
+          204,
+          205,
+          206,
+          207,
+          208,
+          209,
+          210,
+          211,
+          212,
+          213,
+          214,
+          215,
+          216,
+          217,
+          218,
+          219,
+          220,
+          221,
+          222,
+          223,
+          224,
+          225,
+          226,
+          227,
+          228,
+          229,
+          230,
+          231,
+          232,
+          233,
+          234,
+          235,
+          236,
+          237,
+          238,
+          239,
+          240,
+          241,
+          242,
+          243,
+          244,
+          245,
+          246,
+          247,
+          248,
+          249,
+          250,
+          251,
+          252,
+          253,
+          254,
+          255
+        ]
+      }
+    },
+    {
+      "fn": "pdf.decodeSimple",
+      "in": {
+        "encoding": "MacRomanEncoding",
+        "bytes": [
+          72,
+          111,
+          108,
+          97,
+          32,
+          128,
+          129,
+          130,
+          131,
+          132,
+          133,
+          134,
+          135,
+          136,
+          137,
+          138,
+          139,
+          140,
+          141,
+          142,
+          143,
+          144,
+          145,
+          146,
+          147,
+          148,
+          149,
+          150,
+          151,
+          152,
+          153,
+          154,
+          155,
+          156,
+          157,
+          158,
+          159,
+          160,
+          161,
+          162,
+          163,
+          164,
+          165,
+          166,
+          167,
+          168,
+          169,
+          170,
+          171,
+          172,
+          173,
+          174,
+          175,
+          176,
+          177,
+          178,
+          179,
+          180,
+          181,
+          182,
+          183,
+          184,
+          185,
+          186,
+          187,
+          188,
+          189,
+          190,
+          191,
+          192,
+          193,
+          194,
+          195,
+          196,
+          197,
+          198,
+          199,
+          200,
+          201,
+          202,
+          203,
+          204,
+          205,
+          206,
+          207,
+          208,
+          209,
+          210,
+          211,
+          212,
+          213,
+          214,
+          215,
+          216,
+          217,
+          218,
+          219,
+          220,
+          221,
+          222,
+          223,
+          224,
+          225,
+          226,
+          227,
+          228,
+          229,
+          230,
+          231,
+          232,
+          233,
+          234,
+          235,
+          236,
+          237,
+          238,
+          239,
+          240,
+          241,
+          242,
+          243,
+          244,
+          245,
+          246,
+          247,
+          248,
+          249,
+          250,
+          251,
+          252,
+          253,
+          254,
+          255
+        ]
+      }
+    },
+    {
+      "fn": "pdf.decodeSimple",
+      "in": {
+        "encoding": "StandardEncoding",
+        "bytes": [
+          72,
+          111,
+          108,
+          97,
+          32,
+          128,
+          129,
+          130,
+          131,
+          132,
+          133,
+          134,
+          135,
+          136,
+          137,
+          138,
+          139,
+          140,
+          141,
+          142,
+          143,
+          144,
+          145,
+          146,
+          147,
+          148,
+          149,
+          150,
+          151,
+          152,
+          153,
+          154,
+          155,
+          156,
+          157,
+          158,
+          159,
+          160,
+          161,
+          162,
+          163,
+          164,
+          165,
+          166,
+          167,
+          168,
+          169,
+          170,
+          171,
+          172,
+          173,
+          174,
+          175,
+          176,
+          177,
+          178,
+          179,
+          180,
+          181,
+          182,
+          183,
+          184,
+          185,
+          186,
+          187,
+          188,
+          189,
+          190,
+          191,
+          192,
+          193,
+          194,
+          195,
+          196,
+          197,
+          198,
+          199,
+          200,
+          201,
+          202,
+          203,
+          204,
+          205,
+          206,
+          207,
+          208,
+          209,
+          210,
+          211,
+          212,
+          213,
+          214,
+          215,
+          216,
+          217,
+          218,
+          219,
+          220,
+          221,
+          222,
+          223,
+          224,
+          225,
+          226,
+          227,
+          228,
+          229,
+          230,
+          231,
+          232,
+          233,
+          234,
+          235,
+          236,
+          237,
+          238,
+          239,
+          240,
+          241,
+          242,
+          243,
+          244,
+          245,
+          246,
+          247,
+          248,
+          249,
+          250,
+          251,
+          252,
+          253,
+          254,
+          255
+        ]
+      }
+    },
+    {
+      "fn": "pdf.decodeSimple",
+      "in": {
+        "encoding": "",
+        "bytes": [
+          72,
+          111,
+          108,
+          97,
+          32,
+          128,
+          129,
+          130,
+          131,
+          132,
+          133,
+          134,
+          135,
+          136,
+          137,
+          138,
+          139,
+          140,
+          141,
+          142,
+          143,
+          144,
+          145,
+          146,
+          147,
+          148,
+          149,
+          150,
+          151,
+          152,
+          153,
+          154,
+          155,
+          156,
+          157,
+          158,
+          159,
+          160,
+          161,
+          162,
+          163,
+          164,
+          165,
+          166,
+          167,
+          168,
+          169,
+          170,
+          171,
+          172,
+          173,
+          174,
+          175,
+          176,
+          177,
+          178,
+          179,
+          180,
+          181,
+          182,
+          183,
+          184,
+          185,
+          186,
+          187,
+          188,
+          189,
+          190,
+          191,
+          192,
+          193,
+          194,
+          195,
+          196,
+          197,
+          198,
+          199,
+          200,
+          201,
+          202,
+          203,
+          204,
+          205,
+          206,
+          207,
+          208,
+          209,
+          210,
+          211,
+          212,
+          213,
+          214,
+          215,
+          216,
+          217,
+          218,
+          219,
+          220,
+          221,
+          222,
+          223,
+          224,
+          225,
+          226,
+          227,
+          228,
+          229,
+          230,
+          231,
+          232,
+          233,
+          234,
+          235,
+          236,
+          237,
+          238,
+          239,
+          240,
+          241,
+          242,
+          243,
+          244,
+          245,
+          246,
+          247,
+          248,
+          249,
+          250,
+          251,
+          252,
+          253,
+          254,
+          255
+        ]
+      }
+    },
+    {
+      "fn": "pdf.parseCMap",
+      "in": {
+        "cmap": "1 begincodespacerange <00> <FF> endcodespacerange 2 beginbfchar <01> <0041> <02> <00E100E9> endbfchar 1 beginbfrange <10> <12> <0061> endbfrange",
+        "composite": false,
+        "decode": [
+          1,
+          2,
+          3,
+          16,
+          17,
+          18,
+          19
+        ]
+      }
+    },
+    {
+      "fn": "pdf.parseCMap",
+      "in": {
+        "cmap": "1 begincodespacerange <0000> <FFFF> endcodespacerange 1 beginbfrange <0001> <0003> [<0078> <0079> <D83DDE00>] endbfrange 1 beginbfchar <0100> <00F1> endbfchar",
+        "composite": true,
+        "decode": [
+          0,
+          1,
+          0,
+          2,
+          0,
+          3,
+          1,
+          0,
+          18,
+          52,
+          7
+        ]
+      }
+    },
+    {
+      "fn": "pdf.parseCMap",
+      "in": {
+        "cmap": "1 begincodespacerange <0000> <FFFF> endcodespacerange 1 beginbfrange <0000> <FFFF> <0041> endbfrange",
+        "composite": true,
+        "maxEntries": 100,
+        "decode": [
+          0,
+          0,
+          0,
+          5,
+          0,
+          100,
+          0,
+          99
+        ]
+      }
+    },
+    {
+      "fn": "pdf.parseCMap",
+      "in": {
+        "cmap": "garbage <00> <01> beginbfchar <zz> <0041> endbfchar",
+        "composite": false,
+        "decode": [
+          0
+        ]
+      }
+    },
+    {
+      "fn": "pdf.worstCase",
+      "in": {
+        "length": 1000,
+        "filters": []
+      }
+    },
+    {
+      "fn": "pdf.worstCase",
+      "in": {
+        "length": 1000,
+        "filters": [
+          "FlateDecode"
+        ]
+      }
+    },
+    {
+      "fn": "pdf.worstCase",
+      "in": {
+        "length": 1000,
+        "filters": [
+          "FlateDecode",
+          "FlateDecode"
+        ]
+      }
+    },
+    {
+      "fn": "pdf.worstCase",
+      "in": {
+        "length": 1000,
+        "filters": [
+          "ASCIIHexDecode",
+          "LZWDecode",
+          "RunLengthDecode",
+          "ASCII85Decode"
+        ]
+      }
+    },
+    {
+      "fn": "pdf.worstCase",
+      "in": {
+        "length": null,
+        "filters": [
+          "FlateDecode"
+        ]
+      }
+    },
+    {
+      "fn": "pdf.worstCase",
+      "in": {
+        "length": 10,
+        "filters": [
+          "JBIG2Decode"
+        ]
+      }
+    }
+  ]
+}

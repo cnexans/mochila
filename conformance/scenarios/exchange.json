@@ -1,0 +1,27 @@
+{
+  "description": ".libreta export structure, round trip, byte-identical export of the golden archive, and rejected files with their Spanish messages.",
+  "steps": [
+    {"do": "importArchive", "file": "archives/basic.libreta", "preservingIds": true, "as": "basic"},
+    {"do": "exportBytes", "notebook": "@basic", "file": "archives/basic.libreta"},
+    {"do": "importArchive", "file": "archives/basic.libreta", "preservingIds": true},
+    {"do": "importArchive", "file": "archives/basic.libreta", "as": "copy"},
+    {"do": "exportNotebook", "notebook": "@copy", "as": "copyFile"},
+    {"do": "pages", "notebook": "@copy"},
+    {"do": "elements", "page": "@copy/1"},
+    {"do": "search", "query": "newton"},
+    {"do": "assets"},
+    {"do": "importArchive", "archive": "copyFile", "as": "copy2"},
+    {"do": "notebooks", "sort": "name"},
+    {"do": "importArchive", "text": "no es json"},
+    {"do": "importArchive", "text": ""},
+    {"do": "importArchive", "json": {"format": "lienzo", "version": 1}},
+    {"do": "importArchive", "json": {"format": "libreta", "version": 2}},
+    {"do": "importArchive", "json": {"format": "libreta", "version": 1}},
+    {"do": "importArchive", "json": {"format": "libreta", "version": 1, "notebook": {"id": "nbbad22222222222", "title": "x", "cover": {"design": "none", "color": "#000000"}, "defaultPaper": {"template": "blank", "color": "white", "size": "a4", "orientation": "portrait"}, "createdAt": 0, "updatedAt": 0}, "pages": [], "elements": [], "assets": []}},
+    {"do": "importArchive", "json": {"format": "libreta", "version": 1, "notebook": {"id": "nbbad22222222222", "title": "x", "cover": {"design": "none", "color": "#000000"}, "defaultPaper": {"template": "blank", "color": "white", "size": "a4", "orientation": "portrait"}, "createdAt": 0, "updatedAt": 0}, "pages": [{"id": "pgbad22222222222", "sortKey": "a0", "paper": {"template": "blank", "color": "white", "size": "a4", "orientation": "portrait"}, "background": {"kind": "image", "assetId": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"}, "bookmarked": false, "createdAt": 0, "updatedAt": 0}], "elements": [], "assets": []}},
+    {"do": "importArchive", "json": {"format": "libreta", "version": 1, "notebook": {"id": "nbbad22222222222", "title": "x", "cover": {"design": "none", "color": "#000000"}, "defaultPaper": {"template": "blank", "color": "white", "size": "a4", "orientation": "portrait"}, "createdAt": 0, "updatedAt": 0}, "pages": [{"id": "pgbad22222222222", "sortKey": "a0", "paper": {"template": "blank", "color": "white", "size": "a4", "orientation": "portrait"}, "background": null, "bookmarked": false, "createdAt": 0, "updatedAt": 0}], "elements": [], "assets": [{"id": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", "mime": "image/png", "data": "aG9sYQ=="}]}},
+    {"do": "importArchive", "json": {"format": "libreta", "version": 1, "notebook": {"id": "nbbad22222222222", "title": "x", "cover": {"design": "none", "color": "#000000"}, "defaultPaper": {"template": "blank", "color": "white", "size": "a4", "orientation": "portrait"}, "createdAt": 0, "updatedAt": 0}, "pages": [{"id": "pgbad22222222222", "sortKey": "a0", "paper": {"template": "blank", "color": "white", "size": "a4", "orientation": "portrait"}, "background": null, "bookmarked": false, "createdAt": 0, "updatedAt": 0}], "elements": [{"id": "elbad22222222222", "pageId": "pgbad22222222222", "kind": "stroke", "zKey": "a0", "data": {"tool": "pencil", "color": "#000000FF", "width": 1}, "stroke": "TEJT", "createdAt": 0, "updatedAt": 0}], "assets": []}},
+    {"do": "importArchive", "json": {"format": "libreta", "version": 1, "notebook": {"id": "nbbad22222222222", "title": "x", "cover": {"design": "none", "color": "#000000"}, "defaultPaper": {"template": "blank", "color": "white", "size": "a4", "orientation": "portrait"}, "createdAt": 0, "updatedAt": 0}, "pages": [{"id": "pgbad22222222222", "sortKey": "a0", "paper": {"template": "blank", "color": "white", "size": "a4", "orientation": "portrait"}, "background": null, "bookmarked": false, "createdAt": 0, "updatedAt": 0}, {"id": "pgbad22222222222", "sortKey": "a1", "paper": {"template": "blank", "color": "white", "size": "a4", "orientation": "portrait"}, "background": null, "bookmarked": false, "createdAt": 0, "updatedAt": 0}], "elements": [], "assets": []}},
+    {"do": "notebooks", "sort": "name"}
+  ]
+}

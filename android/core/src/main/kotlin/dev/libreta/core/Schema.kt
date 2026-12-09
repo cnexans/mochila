@@ -1,0 +1,138 @@
+package dev.libreta.core
+
+/**
+ * Schema migrations keyed by `PRAGMA user_version` (LibretaCore `Schema`): the same SQL text, so the database matches
+ * `conformance/schema.json` byte for byte. Never edit a shipped migration: append one.
+ */
+internal object Schema {
+    val migrations: List<String> = listOf(
+        // v1
+        """
+        CREATE TABLE folders (
+            id TEXT PRIMARY KEY NOT NULL,
+            parent_id TEXT REFERENCES folders(id) ON DELETE CASCADE,
+            title TEXT NOT NULL,
+            sort_key TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL,
+            deleted_at INTEGER
+        );
+        CREATE INDEX folders_parent ON folders(parent_id, sort_key);
+
+        CREATE TABLE notebooks (
+            id TEXT PRIMARY KEY NOT NULL,
+            folder_id TEXT REFERENCES folders(id) ON DELETE CASCADE,
+            title TEXT NOT NULL,
+            cover_json TEXT NOT NULL,
+            default_paper_json TEXT NOT NULL,
+            favorite INTEGER NOT NULL DEFAULT 0,
+            sort_key TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL,
+            opened_at INTEGER,
+            deleted_at INTEGER,
+            last_page_id TEXT REFERENCES pages(id) ON DELETE SET NULL
+        );
+        CREATE INDEX notebooks_folder ON notebooks(folder_id, sort_key);
+        CREATE INDEX notebooks_deleted ON notebooks(deleted_at);
+
+        CREATE TABLE pages (
+            id TEXT PRIMARY KEY NOT NULL,
+            notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+            sort_key TEXT NOT NULL,
+            paper_json TEXT NOT NULL,
+            background_json TEXT,
+            bookmarked INTEGER NOT NULL DEFAULT 0,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL,
+            deleted_at INTEGER
+        );
+        CREATE INDEX pages_notebook ON pages(notebook_id, sort_key);
+
+        CREATE TABLE elements (
+            id TEXT PRIMARY KEY NOT NULL,
+            page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+            kind TEXT NOT NULL CHECK (kind IN ('stroke', 'text', 'image')),
+            z_key TEXT NOT NULL,
+            data_json TEXT NOT NULL,
+            stroke_blob BLOB,
+            min_x REAL NOT NULL,
+            min_y REAL NOT NULL,
+            max_x REAL NOT NULL,
+            max_y REAL NOT NULL,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL
+        );
+        CREATE INDEX elements_page ON elements(page_id, z_key);
+
+        CREATE TABLE assets (
+            id TEXT PRIMARY KEY NOT NULL,
+            mime TEXT NOT NULL,
+            byte_size INTEGER NOT NULL,
+            width INTEGER,
+            height INTEGER,
+            page_count INTEGER,
+            created_at INTEGER NOT NULL
+        );
+
+        CREATE TABLE operations (
+            seq INTEGER PRIMARY KEY AUTOINCREMENT,
+            notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+            session_id TEXT NOT NULL,
+            entry TEXT NOT NULL CHECK (entry IN ('op', 'undo', 'redo')),
+            kind TEXT NOT NULL,
+            target_seq INTEGER,
+            state TEXT NOT NULL CHECK (state IN ('done', 'undone', 'discarded', 'applied')),
+            changes_json TEXT NOT NULL,
+            created_at INTEGER NOT NULL
+        );
+        CREATE INDEX operations_session ON operations(notebook_id, session_id, seq);
+
+        CREATE TABLE search_docs (
+            id INTEGER PRIMARY KEY,
+            kind TEXT NOT NULL CHECK (kind IN ('notebook', 'text', 'pdf')),
+            notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+            page_id TEXT REFERENCES pages(id) ON DELETE CASCADE,
+            element_id TEXT REFERENCES elements(id) ON DELETE CASCADE,
+            body TEXT NOT NULL
+        );
+        CREATE UNIQUE INDEX search_docs_source ON search_docs(kind, notebook_id, IFNULL(page_id, ''), IFNULL(element_id, ''));
+        CREATE INDEX search_docs_page ON search_docs(page_id);
+        CREATE INDEX search_docs_element ON search_docs(element_id);
+
+        CREATE VIRTUAL TABLE search_fts USING fts5(
+            body, content = 'search_docs', content_rowid = 'id',
+            tokenize = 'unicode61 remove_diacritics 2'
+        );
+        CREATE TRIGGER search_docs_ai AFTER INSERT ON search_docs BEGIN
+            INSERT INTO search_fts(rowid, body) VALUES (new.id, new.body);
+        END;
+        CREATE TRIGGER search_docs_ad AFTER DELETE ON search_docs BEGIN
+            INSERT INTO search_fts(search_fts, rowid, body) VALUES ('delete', old.id, old.body);
+        END;
+        CREATE TRIGGER search_docs_au AFTER UPDATE ON search_docs BEGIN
+            INSERT INTO search_fts(search_fts, rowid, body) VALUES ('delete', old.id, old.body);
+            INSERT INTO search_fts(rowid, body) VALUES (new.id, new.body);
+        END;
+        """.trimIndent(),
+    )
+
+    /** Applies pending migrations in one immediate transaction; a newer database is refused. */
+    fun migrate(db: SqliteDatabase) {
+        val v = db.userVersion
+        if (v > migrations.size) {
+            throw LibretaException(
+                LibretaErrorCode.INVALID, "La biblioteca es de una versión más nueva de Libreta (esquema $v)",
+                hint = "Actualiza Libreta",
+            )
+        }
+        if (v == migrations.size) return
+        db.writeTransaction {
+            val current = db.userVersion
+            if (current < migrations.size) {
+                for (i in current until migrations.size) db.execScript(migrations[i])
+                db.setUserVersion(migrations.size)
+            }
+        }
+    }
+}

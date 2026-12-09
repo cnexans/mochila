@@ -1,0 +1,1243 @@
+{
+  "steps": [
+    {
+      "do": "createNotebook",
+      "out": {
+        "cover": {
+          "color": "#2F4A3A",
+          "design": "classic-green",
+          "showTitle": true
+        },
+        "createdAt": "@t",
+        "defaultPaper": {
+          "color": "organic",
+          "height": 841.89,
+          "margin": false,
+          "orientation": "portrait",
+          "size": "a4",
+          "template": "ruled-medium",
+          "width": 595.28
+        },
+        "deletedAt": null,
+        "favorite": false,
+        "folderId": null,
+        "id": "@n",
+        "lastPageId": null,
+        "openedAt": null,
+        "sortKey": "a0",
+        "title": "Apuntes",
+        "updatedAt": "@t"
+      },
+      "step": 0
+    },
+    {
+      "do": "addPage",
+      "out": {
+        "op": null,
+        "page": {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p3",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a1",
+          "updatedAt": "@t"
+        }
+      },
+      "step": 1
+    },
+    {
+      "do": "addPage",
+      "out": {
+        "op": null,
+        "page": {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p2",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a0V",
+          "updatedAt": "@t"
+        }
+      },
+      "step": 2
+    },
+    {
+      "do": "addPage",
+      "out": {
+        "op": null,
+        "page": {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p0",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "Zz",
+          "updatedAt": "@t"
+        }
+      },
+      "step": 3
+    },
+    {
+      "do": "addPage",
+      "out": {
+        "op": null,
+        "page": {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p25",
+          "notebookId": "@n",
+          "paper": {
+            "color": "white",
+            "height": 792,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "letter",
+            "template": "staff",
+            "width": 612
+          },
+          "sortKey": "a0l",
+          "updatedAt": "@t"
+        }
+      },
+      "step": 4
+    },
+    {
+      "do": "pages",
+      "out": [
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p0",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "Zz",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id1",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a0",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p2",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a0V",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p25",
+          "notebookId": "@n",
+          "paper": {
+            "color": "white",
+            "height": 792,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "letter",
+            "template": "staff",
+            "width": 612
+          },
+          "sortKey": "a0l",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p3",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a1",
+          "updatedAt": "@t"
+        }
+      ],
+      "step": 5
+    },
+    {
+      "do": "deletePages",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Una libreta necesita al menos una página"
+        }
+      },
+      "step": 6
+    },
+    {
+      "do": "deletePages",
+      "out": {
+        "op": null
+      },
+      "step": 7
+    },
+    {
+      "do": "trash",
+      "out": {
+        "folders": [],
+        "notebooks": [],
+        "pages": ["@p2"]
+      },
+      "step": 8
+    },
+    {
+      "do": "restorePages",
+      "out": null,
+      "step": 9
+    },
+    {
+      "do": "movePages",
+      "out": {
+        "op": null
+      },
+      "step": 10
+    },
+    {
+      "do": "movePages",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "No se puede mover una página junto a sí misma"
+        }
+      },
+      "step": 11
+    },
+    {
+      "do": "pages",
+      "out": [
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id1",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a0",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p2",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a0V",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p0",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a0Z",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p3",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a0d",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p25",
+          "notebookId": "@n",
+          "paper": {
+            "color": "white",
+            "height": 792,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "letter",
+            "template": "staff",
+            "width": 612
+          },
+          "sortKey": "a0l",
+          "updatedAt": "@t"
+        }
+      ],
+      "step": 12
+    },
+    {
+      "do": "addElements",
+      "out": {
+        "elements": [
+          {
+            "bounds": {
+              "h": 6.050000000000001,
+              "w": 96,
+              "x": 7,
+              "y": 7
+            },
+            "createdAt": "@t",
+            "data": {
+              "color": "#1C1C1EFF",
+              "tool": "ballpoint",
+              "width": 2
+            },
+            "id": "@s1",
+            "kind": "stroke",
+            "pageId": "@p2",
+            "stroke": "TEJTMQIAAAAAkAOQA4AAAACQHAKZAAAI",
+            "updatedAt": "@t",
+            "zKey": "a0"
+          },
+          {
+            "bounds": {
+              "h": 60,
+              "w": 200,
+              "x": 300,
+              "y": 300
+            },
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#1C1C1EFF",
+              "font": "system",
+              "frame": {
+                "h": 60,
+                "w": 200,
+                "x": 300,
+                "y": 300
+              },
+              "markdown": "**Hola** $x^2$",
+              "math": [],
+              "mode": "markdown",
+              "size": 14
+            },
+            "id": "@t1",
+            "kind": "text",
+            "pageId": "@p2",
+            "updatedAt": "@t",
+            "zKey": "a1"
+          }
+        ],
+        "op": null
+      },
+      "step": 13
+    },
+    {
+      "do": "elementsIn",
+      "out": ["@t1"],
+      "step": 14
+    },
+    {
+      "do": "elementsIn",
+      "out": ["@s1"],
+      "step": 15
+    },
+    {
+      "do": "bringToFront",
+      "out": null,
+      "step": 16
+    },
+    {
+      "do": "replaceElements",
+      "out": {
+        "elements": [
+          {
+            "bounds": {
+              "h": 6,
+              "w": 36,
+              "x": 7,
+              "y": 7
+            },
+            "createdAt": "@t",
+            "data": {
+              "color": "#1C1C1EFF",
+              "tool": "ballpoint",
+              "width": 2
+            },
+            "id": "@id2",
+            "kind": "stroke",
+            "pageId": "@p2",
+            "stroke": "TEJTMQIAAAABkAOQA4AAAACwCQCAAAAA",
+            "updatedAt": "@t",
+            "zKey": "a3"
+          },
+          {
+            "bounds": {
+              "h": 6,
+              "w": 46,
+              "x": 57,
+              "y": 7
+            },
+            "createdAt": "@t",
+            "data": {
+              "color": "#1C1C1EFF",
+              "tool": "ballpoint",
+              "width": 2
+            },
+            "id": "@id3",
+            "kind": "stroke",
+            "pageId": "@p2",
+            "stroke": "TEJTMQIAAAAB4BKQA4AAAADADACAAAAA",
+            "updatedAt": "@t",
+            "zKey": "a4"
+          }
+        ],
+        "op": null
+      },
+      "step": 17
+    },
+    {
+      "do": "updateElement",
+      "out": {
+        "elements": [
+          {
+            "bounds": {
+              "h": 50,
+              "w": 50,
+              "x": 0,
+              "y": 0
+            },
+            "createdAt": "@t",
+            "data": {
+              "align": "right",
+              "color": "#1C1C1EFF",
+              "font": "mono",
+              "frame": {
+                "h": 50,
+                "w": 50,
+                "x": 0,
+                "y": 0
+              },
+              "markdown": "movido",
+              "math": [],
+              "mode": "markdown",
+              "size": 14
+            },
+            "id": "@t1",
+            "kind": "text",
+            "pageId": "@p3",
+            "updatedAt": "@t",
+            "zKey": "a1"
+          }
+        ],
+        "op": null
+      },
+      "step": 18
+    },
+    {
+      "do": "elements",
+      "out": [
+        {
+          "bounds": {
+            "h": 6,
+            "w": 36,
+            "x": 7,
+            "y": 7
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#1C1C1EFF",
+            "tool": "ballpoint",
+            "width": 2
+          },
+          "id": "@id2",
+          "kind": "stroke",
+          "pageId": "@p2",
+          "stroke": "TEJTMQIAAAABkAOQA4AAAACwCQCAAAAA",
+          "updatedAt": "@t",
+          "zKey": "a3"
+        },
+        {
+          "bounds": {
+            "h": 6,
+            "w": 46,
+            "x": 57,
+            "y": 7
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#1C1C1EFF",
+            "tool": "ballpoint",
+            "width": 2
+          },
+          "id": "@id3",
+          "kind": "stroke",
+          "pageId": "@p2",
+          "stroke": "TEJTMQIAAAAB4BKQA4AAAADADACAAAAA",
+          "updatedAt": "@t",
+          "zKey": "a4"
+        }
+      ],
+      "step": 19
+    },
+    {
+      "do": "elements",
+      "out": [
+        {
+          "bounds": {
+            "h": 50,
+            "w": 50,
+            "x": 0,
+            "y": 0
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "right",
+            "color": "#1C1C1EFF",
+            "font": "mono",
+            "frame": {
+              "h": 50,
+              "w": 50,
+              "x": 0,
+              "y": 0
+            },
+            "markdown": "movido",
+            "math": [],
+            "mode": "markdown",
+            "size": 14
+          },
+          "id": "@t1",
+          "kind": "text",
+          "pageId": "@p3",
+          "updatedAt": "@t",
+          "zKey": "a1"
+        }
+      ],
+      "step": 20
+    },
+    {
+      "do": "addElements",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "La imagen no está en la biblioteca (bbbbbbbbbbbb)"
+        }
+      },
+      "step": 21
+    },
+    {
+      "do": "addElements",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Trazo sin puntos"
+        }
+      },
+      "step": 22
+    },
+    {
+      "do": "addElements",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "trazo: width fuera de rango (600)"
+        }
+      },
+      "step": 23
+    },
+    {
+      "do": "importImage",
+      "out": {
+        "byteSize": 163,
+        "createdAt": "@t",
+        "height": 3,
+        "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+        "mime": "image/png",
+        "pageCount": null,
+        "width": 4
+      },
+      "step": 24
+    },
+    {
+      "do": "addElements",
+      "out": {
+        "elements": [
+          {
+            "bounds": {
+              "h": 100,
+              "w": 50,
+              "x": 25,
+              "y": -25
+            },
+            "createdAt": "@t",
+            "data": {
+              "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+              "frame": {
+                "h": 50,
+                "w": 100,
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 90
+            },
+            "id": "@img",
+            "kind": "image",
+            "pageId": "@p2",
+            "updatedAt": "@t",
+            "zKey": "a5"
+          }
+        ],
+        "op": null
+      },
+      "step": 25
+    },
+    {
+      "do": "duplicatePage",
+      "out": {
+        "op": null,
+        "page": {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p2dup",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a0X",
+          "updatedAt": "@t"
+        }
+      },
+      "step": 26
+    },
+    {
+      "do": "elements",
+      "out": [
+        {
+          "bounds": {
+            "h": 6,
+            "w": 36,
+            "x": 7,
+            "y": 7
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#1C1C1EFF",
+            "tool": "ballpoint",
+            "width": 2
+          },
+          "id": "@id4",
+          "kind": "stroke",
+          "pageId": "@p2dup",
+          "stroke": "TEJTMQIAAAABkAOQA4AAAACwCQCAAAAA",
+          "updatedAt": "@t",
+          "zKey": "a3"
+        },
+        {
+          "bounds": {
+            "h": 6,
+            "w": 46,
+            "x": 57,
+            "y": 7
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#1C1C1EFF",
+            "tool": "ballpoint",
+            "width": 2
+          },
+          "id": "@id5",
+          "kind": "stroke",
+          "pageId": "@p2dup",
+          "stroke": "TEJTMQIAAAAB4BKQA4AAAADADACAAAAA",
+          "updatedAt": "@t",
+          "zKey": "a4"
+        },
+        {
+          "bounds": {
+            "h": 100,
+            "w": 50,
+            "x": 25,
+            "y": -25
+          },
+          "createdAt": "@t",
+          "data": {
+            "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+            "frame": {
+              "h": 50,
+              "w": 100,
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 90
+          },
+          "id": "@id6",
+          "kind": "image",
+          "pageId": "@p2dup",
+          "updatedAt": "@t",
+          "zKey": "a5"
+        }
+      ],
+      "step": 27
+    },
+    {
+      "do": "setPaper",
+      "out": {
+        "op": null
+      },
+      "step": 28
+    },
+    {
+      "do": "storeFile",
+      "out": {
+        "byteSize": 2651,
+        "createdAt": "@t",
+        "height": null,
+        "id": "b9c90e2c02d87e22024939d0cc0e1571a270754a92f9f1842c7dd4e767ca0274",
+        "mime": "application/pdf",
+        "pageCount": 2,
+        "width": null
+      },
+      "step": 29
+    },
+    {
+      "do": "insertPages",
+      "out": [
+        {
+          "background": {
+            "assetId": "b9c90e2c02d87e22024939d0cc0e1571a270754a92f9f1842c7dd4e767ca0274",
+            "kind": "pdf",
+            "pageIndex": 0
+          },
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id7",
+          "notebookId": "@n",
+          "paper": {
+            "color": "white",
+            "height": 400,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 300
+          },
+          "sortKey": "a0VV",
+          "updatedAt": "@t"
+        },
+        {
+          "background": {
+            "assetId": "b9c90e2c02d87e22024939d0cc0e1571a270754a92f9f1842c7dd4e767ca0274",
+            "kind": "pdf",
+            "pageIndex": 1
+          },
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id8",
+          "notebookId": "@n",
+          "paper": {
+            "color": "white",
+            "height": 400,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 300
+          },
+          "sortKey": "a0W",
+          "updatedAt": "@t"
+        }
+      ],
+      "step": 30
+    },
+    {
+      "do": "insertPages",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El PDF no tiene la página 3"
+        }
+      },
+      "step": 31
+    },
+    {
+      "do": "insertPages",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El fondo de la página no está en la biblioteca"
+        }
+      },
+      "step": 32
+    },
+    {
+      "do": "setPaperAll",
+      "out": {
+        "op": null
+      },
+      "step": 33
+    },
+    {
+      "do": "setBookmarked",
+      "out": {
+        "op": null
+      },
+      "step": 34
+    },
+    {
+      "do": "pages",
+      "out": [
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id1",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 612,
+            "margin": false,
+            "orientation": "landscape",
+            "size": "letter",
+            "template": "dots",
+            "width": 792
+          },
+          "sortKey": "a0",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p2",
+          "notebookId": "@n",
+          "paper": {
+            "color": "black",
+            "height": 612,
+            "margin": false,
+            "orientation": "landscape",
+            "size": "letter",
+            "template": "dots",
+            "width": 792
+          },
+          "sortKey": "a0V",
+          "updatedAt": "@t"
+        },
+        {
+          "background": {
+            "assetId": "b9c90e2c02d87e22024939d0cc0e1571a270754a92f9f1842c7dd4e767ca0274",
+            "kind": "pdf",
+            "pageIndex": 0
+          },
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id7",
+          "notebookId": "@n",
+          "paper": {
+            "color": "white",
+            "height": 400,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "dots",
+            "width": 300
+          },
+          "sortKey": "a0VV",
+          "updatedAt": "@t"
+        },
+        {
+          "background": {
+            "assetId": "b9c90e2c02d87e22024939d0cc0e1571a270754a92f9f1842c7dd4e767ca0274",
+            "kind": "pdf",
+            "pageIndex": 1
+          },
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id8",
+          "notebookId": "@n",
+          "paper": {
+            "color": "white",
+            "height": 400,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "dots",
+            "width": 300
+          },
+          "sortKey": "a0W",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p2dup",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 612,
+            "margin": false,
+            "orientation": "landscape",
+            "size": "letter",
+            "template": "dots",
+            "width": 792
+          },
+          "sortKey": "a0X",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p0",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 612,
+            "margin": false,
+            "orientation": "landscape",
+            "size": "letter",
+            "template": "dots",
+            "width": 792
+          },
+          "sortKey": "a0Z",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": true,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p3",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 612,
+            "margin": false,
+            "orientation": "landscape",
+            "size": "letter",
+            "template": "dots",
+            "width": 792
+          },
+          "sortKey": "a0d",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p25",
+          "notebookId": "@n",
+          "paper": {
+            "color": "white",
+            "height": 612,
+            "margin": false,
+            "orientation": "landscape",
+            "size": "letter",
+            "template": "dots",
+            "width": 792
+          },
+          "sortKey": "a0l",
+          "updatedAt": "@t"
+        }
+      ],
+      "step": 35
+    },
+    {
+      "do": "deletePages",
+      "out": {
+        "op": null
+      },
+      "step": 36
+    },
+    {
+      "do": "advanceDays",
+      "out": null,
+      "step": 37
+    },
+    {
+      "do": "maintenance",
+      "out": {
+        "deletedAssets": 0,
+        "prunedOperations": 0,
+        "purgedFolders": 0,
+        "purgedNotebooks": 0,
+        "purgedPages": 1
+      },
+      "step": 38
+    },
+    {
+      "do": "pages",
+      "out": [
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id1",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 612,
+            "margin": false,
+            "orientation": "landscape",
+            "size": "letter",
+            "template": "dots",
+            "width": 792
+          },
+          "sortKey": "a0",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p2",
+          "notebookId": "@n",
+          "paper": {
+            "color": "black",
+            "height": 612,
+            "margin": false,
+            "orientation": "landscape",
+            "size": "letter",
+            "template": "dots",
+            "width": 792
+          },
+          "sortKey": "a0V",
+          "updatedAt": "@t"
+        },
+        {
+          "background": {
+            "assetId": "b9c90e2c02d87e22024939d0cc0e1571a270754a92f9f1842c7dd4e767ca0274",
+            "kind": "pdf",
+            "pageIndex": 0
+          },
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id7",
+          "notebookId": "@n",
+          "paper": {
+            "color": "white",
+            "height": 400,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "dots",
+            "width": 300
+          },
+          "sortKey": "a0VV",
+          "updatedAt": "@t"
+        },
+        {
+          "background": {
+            "assetId": "b9c90e2c02d87e22024939d0cc0e1571a270754a92f9f1842c7dd4e767ca0274",
+            "kind": "pdf",
+            "pageIndex": 1
+          },
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id8",
+          "notebookId": "@n",
+          "paper": {
+            "color": "white",
+            "height": 400,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "dots",
+            "width": 300
+          },
+          "sortKey": "a0W",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p2dup",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 612,
+            "margin": false,
+            "orientation": "landscape",
+            "size": "letter",
+            "template": "dots",
+            "width": 792
+          },
+          "sortKey": "a0X",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p0",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 612,
+            "margin": false,
+            "orientation": "landscape",
+            "size": "letter",
+            "template": "dots",
+            "width": 792
+          },
+          "sortKey": "a0Z",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": true,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p3",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 612,
+            "margin": false,
+            "orientation": "landscape",
+            "size": "letter",
+            "template": "dots",
+            "width": 792
+          },
+          "sortKey": "a0d",
+          "updatedAt": "@t"
+        }
+      ],
+      "step": 39
+    }
+  ]
+}

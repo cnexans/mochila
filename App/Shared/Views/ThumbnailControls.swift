@@ -1,0 +1,42 @@
+import LibretaCore
+import SwiftUI
+
+/// «Todas / Marcadas» above the page thumbnails (Mac and iPad): only the bookmarked pages when «Marcadas».
+struct ThumbnailFilter: View {
+    @Bindable var model: EditorModel
+
+    var body: some View {
+        Picker("Páginas", selection: $model.thumbnailsBookmarkedOnly) {
+            Text("Todas").tag(false)
+            Text("Marcadas").tag(true)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .accessibilityLabel("Mostrar páginas")
+        .accessibilityIdentifier(AccessibilityID.thumbnailsFilter)
+    }
+}
+
+/// The space after the last thumbnail: pages dropped there go to the end of the notebook.
+struct ThumbnailEndDrop: View {
+    let model: EditorModel
+    @State private var targeted = false
+
+    var body: some View {
+        Rectangle()
+            .fill(Color.clear)
+            .frame(height: 44)
+            .overlay(alignment: .top) {
+                if targeted { Rectangle().fill(Theme.accent).frame(height: 3) }
+            }
+            .contentShape(Rectangle())
+            .dropDestination(for: String.self) { items, _ in
+                targeted = false
+                let ids = items.compactMap { $0.hasPrefix("libreta-page:") ? String($0.dropFirst(13)) : nil }
+                guard !ids.isEmpty else { return false }
+                model.dropPages(ids, before: nil)
+                return true
+            } isTargeted: { targeted = $0 }
+            .accessibilityHidden(true)
+    }
+}
