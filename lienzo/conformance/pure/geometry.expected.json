@@ -1,0 +1,303 @@
+{
+  "results" : [
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 43
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 43
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 157
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 81
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 77
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 62
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 62
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 90
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 225.20000000000002
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 236
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 225
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 140
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 90
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 120
+    },
+    {
+      "fn" : "geometry.columnHeight",
+      "out" : 120
+    },
+    {
+      "fn" : "geometry.columnHeight",
+      "out" : 390
+    },
+    {
+      "fn" : "geometry.columnHeight",
+      "out" : 500
+    },
+    {
+      "fn" : "geometry.columnChildPositions",
+      "out" : [
+        {
+          "id" : "kid2222222",
+          "x" : 112,
+          "y" : 94
+        },
+        {
+          "id" : "kid3333333",
+          "x" : 112,
+          "y" : 145
+        },
+        {
+          "id" : "kid4444444",
+          "x" : 112,
+          "y" : 330
+        }
+      ]
+    },
+    {
+      "fn" : "geometry.frames",
+      "out" : {
+        "col2222222" : {
+          "h" : 120,
+          "w" : 260,
+          "x" : 100,
+          "y" : 50
+        },
+        "fre2222222" : {
+          "h" : 236,
+          "w" : 320,
+          "x" : -400,
+          "y" : 900
+        },
+        "orf2222222" : {
+          "h" : 43,
+          "w" : 220,
+          "x" : 5,
+          "y" : 6
+        }
+      }
+    },
+    {
+      "fn" : "geometry.findSlot",
+      "out" : [
+        0,
+        0
+      ]
+    },
+    {
+      "fn" : "geometry.findSlot",
+      "out" : [
+        260,
+        0
+      ]
+    },
+    {
+      "fn" : "geometry.findSlot",
+      "out" : [
+        0,
+        83
+      ]
+    },
+    {
+      "fn" : "geometry.findSlot",
+      "out" : [
+        -500,
+        -160
+      ]
+    },
+    {
+      "fn" : "geometry.findSlot",
+      "out" : [
+        280,
+        0
+      ]
+    },
+    {
+      "fn" : "geometry.findSlot",
+      "out" : [
+        0,
+        103
+      ]
+    },
+    {
+      "fn" : "geometry.findSlot",
+      "out" : [
+        280,
+        130.5
+      ]
+    },
+    {
+      "fn" : "geometry.findSlot",
+      "out" : [
+        330.5,
+        103
+      ]
+    },
+    {
+      "fn" : "geometry.findSlot",
+      "out" : [
+        280,
+        250.5
+      ]
+    },
+    {
+      "fn" : "geometry.findSlot",
+      "out" : [
+        90,
+        0
+      ]
+    },
+    {
+      "fn" : "geometry.validateCoordinate",
+      "out" : {
+        "ok" : true
+      }
+    },
+    {
+      "fn" : "geometry.validateCoordinate",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "x must be a finite number between -10000000 and 10000000 (got -10000000.5)"
+        }
+      }
+    },
+    {
+      "fn" : "geometry.validateCoordinate",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "x must be a finite number between -10000000 and 10000000 (got 1e+20)"
+        }
+      }
+    },
+    {
+      "fn" : "geometry.validateSize",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "width must be positive and at most 1000000 (got 0.0)"
+        }
+      }
+    },
+    {
+      "fn" : "geometry.validateSize",
+      "out" : {
+        "ok" : true
+      }
+    },
+    {
+      "fn" : "geometry.validateSize",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "width must be positive and at most 1000000 (got 1000000.5)"
+        }
+      }
+    },
+    {
+      "fn" : "geometry.validateSize",
+      "out" : {
+        "ok" : true
+      }
+    },
+    {
+      "fn" : "rect.ops",
+      "out" : {
+        "boundingBox" : {
+          "h" : 10,
+          "w" : 15,
+          "x" : 0,
+          "y" : 0
+        },
+        "inset" : {
+          "h" : 20,
+          "w" : 20,
+          "x" : -5,
+          "y" : -5
+        },
+        "intersects" : false,
+        "maxX" : 15,
+        "maxY" : 5,
+        "union" : {
+          "h" : 10,
+          "w" : 15,
+          "x" : 0,
+          "y" : 0
+        }
+      }
+    },
+    {
+      "fn" : "rect.ops",
+      "out" : {
+        "boundingBox" : {
+          "h" : 14.5,
+          "w" : 14.5,
+          "x" : 0,
+          "y" : 0
+        },
+        "inset" : {
+          "h" : 20,
+          "w" : 20,
+          "x" : -5,
+          "y" : -5
+        },
+        "intersects" : true,
+        "maxX" : 14.5,
+        "maxY" : 14.5,
+        "union" : {
+          "h" : 14.5,
+          "w" : 14.5,
+          "x" : 0,
+          "y" : 0
+        }
+      }
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 81
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 81
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 62
+    }
+  ]
+}

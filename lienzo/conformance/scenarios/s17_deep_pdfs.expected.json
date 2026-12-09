@@ -1,0 +1,396 @@
+{
+  "steps" : [
+    {
+      "do" : "createBoard",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@deep",
+          "permission" : "free",
+          "title" : "Anidados",
+          "updatedBy" : "user",
+          "version" : 1
+        }
+      },
+      "step" : 0
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "application/pdf",
+          "declaredImageURL" : null,
+          "finalURL" : "https://deep.test/anidado.pdf",
+          "icon" : null,
+          "image" : {
+            "height" : 1200,
+            "mime" : "image/jpeg",
+            "originalName" : "anidado.pdf",
+            "reencoded" : true,
+            "sourceURL" : "https://deep.test/anidado.pdf",
+            "width" : 927
+          },
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "deep.test",
+          "source" : "pdf",
+          "summary" : null,
+          "title" : "Informe anidado",
+          "url" : "https://deep.test/anidado.pdf",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://deep.test/anidado.pdf"
+        ]
+      },
+      "step" : 1
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "application/pdf",
+          "declaredImageURL" : null,
+          "finalURL" : "https://deep.test/limite.pdf",
+          "icon" : null,
+          "image" : {
+            "height" : 1200,
+            "mime" : "image/jpeg",
+            "originalName" : "limite.pdf",
+            "reencoded" : true,
+            "sourceURL" : "https://deep.test/limite.pdf",
+            "width" : 927
+          },
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "deep.test",
+          "source" : "pdf",
+          "summary" : null,
+          "title" : "Informe anidado",
+          "url" : "https://deep.test/limite.pdf",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://deep.test/limite.pdf"
+        ]
+      },
+      "step" : 2
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "application/pdf",
+          "declaredImageURL" : null,
+          "finalURL" : "https://deep.test/excesivo.pdf",
+          "icon" : null,
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "deep.test",
+          "source" : "pdf",
+          "summary" : null,
+          "title" : "Excesivo · deep.test",
+          "url" : "https://deep.test/excesivo.pdf",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://deep.test/excesivo.pdf",
+          "GET https://deep.test/favicon.ico"
+        ]
+      },
+      "step" : 3
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "application/pdf",
+          "declaredImageURL" : null,
+          "finalURL" : "https://deep.test/diccionarios-excesivos.pdf",
+          "icon" : null,
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "deep.test",
+          "source" : "pdf",
+          "summary" : null,
+          "title" : "Diccionarios excesivos · deep.test",
+          "url" : "https://deep.test/diccionarios-excesivos.pdf",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://deep.test/diccionarios-excesivos.pdf",
+          "GET https://deep.test/favicon.ico"
+        ]
+      },
+      "step" : 4
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "application/pdf",
+          "declaredImageURL" : null,
+          "finalURL" : "https://deep.test/info-profunda.pdf",
+          "icon" : null,
+          "image" : {
+            "height" : 1200,
+            "mime" : "image/jpeg",
+            "originalName" : "info-profunda.pdf",
+            "reencoded" : true,
+            "sourceURL" : "https://deep.test/info-profunda.pdf",
+            "width" : 927
+          },
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "deep.test",
+          "source" : "pdf",
+          "summary" : null,
+          "title" : "Primera línea del informe",
+          "url" : "https://deep.test/info-profunda.pdf",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://deep.test/info-profunda.pdf"
+        ]
+      },
+      "step" : 5
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "application/pdf",
+          "declaredImageURL" : null,
+          "finalURL" : "https://deep.test/contenido-profundo.pdf",
+          "icon" : null,
+          "image" : {
+            "height" : 1200,
+            "mime" : "image/jpeg",
+            "originalName" : "contenido-profundo.pdf",
+            "reencoded" : true,
+            "sourceURL" : "https://deep.test/contenido-profundo.pdf",
+            "width" : 927
+          },
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "deep.test",
+          "source" : "pdf",
+          "summary" : null,
+          "title" : "Informe anidado",
+          "url" : "https://deep.test/contenido-profundo.pdf",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://deep.test/contenido-profundo.pdf"
+        ]
+      },
+      "step" : 6
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 1200,
+            "id" : "@R1",
+            "mime" : "image/jpeg",
+            "originalName" : "anidado.pdf",
+            "width" : 927
+          }
+        },
+        "batchId" : "@W2",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://deep.test/anidado.pdf",
+        "item" : {
+          "boardId" : "@deep",
+          "content" : {
+            "contentType" : "application/pdf",
+            "imageAssetId" : "@R1",
+            "siteName" : "deep.test",
+            "title" : "Informe anidado",
+            "url" : "https://deep.test/anidado.pdf"
+          },
+          "deleted" : false,
+          "id" : "@a",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 260,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        },
+        "placeholder" : {
+          "boardId" : "@deep",
+          "content" : {
+            "siteName" : "deep.test",
+            "url" : "https://deep.test/anidado.pdf"
+          },
+          "deleted" : false,
+          "id" : "@a",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 260,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        },
+        "requests" : [
+          "GET https://deep.test/anidado.pdf"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "pdf"
+      },
+      "step" : 7
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+
+        },
+        "batchId" : "@W3",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://deep.test/excesivo.pdf",
+        "item" : {
+          "boardId" : "@deep",
+          "content" : {
+            "contentType" : "application/pdf",
+            "siteName" : "deep.test",
+            "title" : "Excesivo · deep.test",
+            "url" : "https://deep.test/excesivo.pdf"
+          },
+          "deleted" : false,
+          "id" : "@e",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 260,
+          "x" : 400,
+          "y" : 0,
+          "z" : 2
+        },
+        "placeholder" : {
+          "boardId" : "@deep",
+          "content" : {
+            "siteName" : "deep.test",
+            "url" : "https://deep.test/excesivo.pdf"
+          },
+          "deleted" : false,
+          "id" : "@e",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 260,
+          "x" : 400,
+          "y" : 0,
+          "z" : 2
+        },
+        "requests" : [
+          "GET https://deep.test/excesivo.pdf",
+          "GET https://deep.test/favicon.ico"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "pdf"
+      },
+      "step" : 8
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 1200,
+            "id" : "@R1",
+            "mime" : "image/jpeg",
+            "originalName" : "anidado.pdf",
+            "width" : 927
+          }
+        },
+        "batchId" : "@W4",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://deep.test/info-profunda.pdf",
+        "item" : {
+          "boardId" : "@deep",
+          "content" : {
+            "contentType" : "application/pdf",
+            "imageAssetId" : "@R1",
+            "siteName" : "deep.test",
+            "title" : "Primera línea del informe",
+            "url" : "https://deep.test/info-profunda.pdf"
+          },
+          "deleted" : false,
+          "id" : "@i",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 260,
+          "x" : 800,
+          "y" : 0,
+          "z" : 3
+        },
+        "placeholder" : {
+          "boardId" : "@deep",
+          "content" : {
+            "siteName" : "deep.test",
+            "url" : "https://deep.test/info-profunda.pdf"
+          },
+          "deleted" : false,
+          "id" : "@i",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 260,
+          "x" : 800,
+          "y" : 0,
+          "z" : 3
+        },
+        "requests" : [
+          "GET https://deep.test/info-profunda.pdf"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "pdf"
+      },
+      "step" : 9
+    },
+    {
+      "do" : "assets",
+      "out" : [
+        {
+          "height" : 1200,
+          "id" : "@R1",
+          "mime" : "image/jpeg",
+          "originalName" : "anidado.pdf",
+          "width" : 927
+        }
+      ],
+      "step" : 10
+    },
+    {
+      "do" : "markdown",
+      "out" : "# Anidados\n\n`@deep` · /Anidados · permission: free · 3 cards · 0 connections\n\n- [link] **Informe anidado** `@a` — https://deep.test/anidado.pdf\n- [link] **Excesivo · deep.test** `@e` — https://deep.test/excesivo.pdf\n- [link] **Primera línea del informe** `@i` — https://deep.test/info-profunda.pdf\n\n",
+      "step" : 11
+    }
+  ]
+}

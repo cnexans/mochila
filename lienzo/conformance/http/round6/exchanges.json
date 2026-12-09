@@ -1,0 +1,245 @@
+{
+ "description": "Review round 6 of link previews (generate.py)",
+ "hosts": {
+  "nas.example.com": [
+   "192.168.1.10"
+  ],
+  "myserver.tail1234.ts.net": [
+   "100.101.102.103"
+  ],
+  "publico.test": [
+   "93.184.216.34"
+  ],
+  "mixto.test": [
+   "93.184.216.34",
+   "10.0.0.5"
+  ]
+ },
+ "exchanges": [
+  {
+   "url": "https://www.imdb.test/title/tt0111161/",
+   "status": 202,
+   "headers": {
+    "content-type": "text/html; charset=utf-8",
+    "x-amzn-waf-action": "challenge"
+   },
+   "body": "waf.html"
+  },
+  {
+   "url": "https://www.imdb.test/favicon.ico",
+   "status": 404,
+   "headers": {
+    "content-type": "text/html; charset=utf-8"
+   },
+   "body": "404.html"
+  },
+  {
+   "url": "https://waf2.test/",
+   "status": 202,
+   "headers": {
+    "content-type": "text/html; charset=utf-8"
+   },
+   "body": "waf2.html"
+  },
+  {
+   "url": "https://waf2.test/favicon.ico",
+   "status": 404,
+   "headers": {
+    "content-type": "text/html; charset=utf-8"
+   },
+   "body": "404.html"
+  },
+  {
+   "url": "https://waf3.test/",
+   "status": 200,
+   "headers": {
+    "content-type": "text/html; charset=utf-8"
+   },
+   "body": "waf3.html"
+  },
+  {
+   "url": "https://waf3.test/favicon.ico",
+   "status": 404,
+   "headers": {
+    "content-type": "text/html; charset=utf-8"
+   },
+   "body": "404.html"
+  },
+  {
+   "url": "https://noscript.test/articulo",
+   "status": 200,
+   "headers": {
+    "content-type": "text/html; charset=utf-8"
+   },
+   "body": "noscript.html"
+  },
+  {
+   "url": "https://noscript.test/favicon.ico",
+   "status": 404,
+   "headers": {
+    "content-type": "text/html; charset=utf-8"
+   },
+   "body": "404.html"
+  },
+  {
+   "url": "https://www.reddit.test/r/programming/",
+   "status": 200,
+   "headers": {
+    "content-type": "text/html; charset=utf-8"
+   },
+   "body": "reddit.html"
+  },
+  {
+   "url": "https://www.reddit.test/",
+   "status": 200,
+   "headers": {
+    "content-type": "text/html; charset=utf-8"
+   },
+   "body": "reddit.html"
+  },
+  {
+   "url": "https://www.reddit.test/favicon-32.png",
+   "status": 200,
+   "headers": {
+    "content-type": "image/png"
+   },
+   "body": "rojo.png"
+  },
+  {
+   "url": "https://news.test/seccion/economia",
+   "status": 200,
+   "headers": {
+    "content-type": "text/html; charset=utf-8"
+   },
+   "body": "news.html"
+  },
+  {
+   "url": "https://news.test/logo.png",
+   "status": 200,
+   "headers": {
+    "content-type": "image/png"
+   },
+   "body": "azul.png"
+  },
+  {
+   "url": "https://stack.test/questions/11227809",
+   "status": 403,
+   "headers": {
+    "content-type": "text/html; charset=utf-8"
+   },
+   "body": "cloudflare.html"
+  },
+  {
+   "url": "https://stack.test/favicon.ico",
+   "status": 404,
+   "headers": {
+    "content-type": "text/html; charset=utf-8"
+   },
+   "body": "404.html"
+  },
+  {
+   "url": "http://nas.example.com/",
+   "status": 200,
+   "headers": {
+    "content-type": "text/html; charset=utf-8"
+   },
+   "body": "nas.html"
+  },
+  {
+   "url": "http://192.168.1.10/foto.png",
+   "status": 200,
+   "headers": {
+    "content-type": "image/png"
+   },
+   "body": "verde.png"
+  },
+  {
+   "url": "http://myserver.tail1234.ts.net:8080/",
+   "status": 200,
+   "headers": {
+    "content-type": "text/html; charset=utf-8"
+   },
+   "body": "tailscale.html"
+  },
+  {
+   "url": "http://myserver.tail1234.ts.net:8080/captura.png",
+   "status": 200,
+   "headers": {
+    "content-type": "image/png"
+   },
+   "body": "azul.png"
+  },
+  {
+   "url": "https://publico.test/",
+   "status": 200,
+   "headers": {
+    "content-type": "text/html; charset=utf-8"
+   },
+   "body": "publico.html"
+  },
+  {
+   "url": "https://publico.test/favicon.ico",
+   "status": 200,
+   "headers": {
+    "content-type": "image/png"
+   },
+   "body": "rojo.png"
+  },
+  {
+   "url": "http://192.168.1.20/x.png",
+   "status": 200,
+   "headers": {
+    "content-type": "image/png"
+   },
+   "body": "verde.png"
+  },
+  {
+   "url": "https://mixto.test/",
+   "status": 200,
+   "headers": {
+    "content-type": "text/html; charset=utf-8"
+   },
+   "body": "mixto.html"
+  },
+  {
+   "url": "http://10.0.0.5/logo.png",
+   "status": 200,
+   "headers": {
+    "content-type": "image/png"
+   },
+   "body": "verde.png"
+  },
+  {
+   "url": "https://github.test/apple/swift-argument-parser",
+   "status": 200,
+   "headers": {
+    "content-type": "text/html; charset=utf-8"
+   },
+   "body": "github.html"
+  },
+  {
+   "url": "https://opengraph.github.test/repo.png",
+   "status": 200,
+   "headers": {
+    "content-type": "image/png"
+   },
+   "body": "azul.png"
+  },
+  {
+   "url": "https://lento.test/",
+   "status": 200,
+   "headers": {
+    "content-type": "text/html; charset=utf-8"
+   },
+   "body": "lento.html"
+  },
+  {
+   "url": "https://lento.test/favicon.ico",
+   "status": 200,
+   "headers": {
+    "content-type": "image/png"
+   },
+   "body": "rojo.png"
+  }
+ ]
+}

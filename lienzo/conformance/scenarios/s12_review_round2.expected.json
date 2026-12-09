@@ -1,0 +1,1363 @@
+{
+  "steps" : [
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@u1",
+        "changes" : 1,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@n",
+            "kind" : "note",
+            "op" : 0,
+            "ref" : "n"
+          }
+        ],
+        "refs" : {
+          "n" : "@n"
+        },
+        "status" : "applied"
+      },
+      "step" : 0
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "bbund22222",
+        "content" : {
+          "text" : "dos"
+        },
+        "deleted" : false,
+        "id" : "@n",
+        "kind" : "note",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 2,
+        "w" : 220,
+        "x" : 0,
+        "y" : 0,
+        "z" : 1
+      },
+      "step" : 1
+    },
+    {
+      "do" : "move",
+      "out" : [
+        {
+          "boardId" : "bbund22222",
+          "content" : {
+            "text" : "dos"
+          },
+          "deleted" : false,
+          "id" : "@n",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 3,
+          "w" : 220,
+          "x" : 10,
+          "y" : 10,
+          "z" : 1
+        }
+      ],
+      "step" : 2
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@n"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@W1",
+        "undoneBatchId" : "@u3"
+      },
+      "step" : 3
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@n"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@W2",
+        "undoneBatchId" : "@u2"
+      },
+      "step" : 4
+    },
+    {
+      "do" : "boardSnapshot",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "bbund22222",
+          "permission" : "free",
+          "title" : "Deshacer",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "connections" : [
+
+        ],
+        "items" : [
+          {
+            "boardId" : "bbund22222",
+            "content" : {
+              "text" : "uno"
+            },
+            "deleted" : false,
+            "id" : "@n",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 5,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          }
+        ],
+        "path" : "/Deshacer"
+      },
+      "step" : 5
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@n"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@W3",
+        "undoneBatchId" : "@u1"
+      },
+      "step" : 6
+    },
+    {
+      "do" : "boardSnapshot",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "bbund22222",
+          "permission" : "free",
+          "title" : "Deshacer",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "connections" : [
+
+        ],
+        "items" : [
+
+        ],
+        "path" : "/Deshacer"
+      },
+      "step" : 7
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@a1",
+        "changes" : 3,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@p",
+            "kind" : "note",
+            "op" : 0,
+            "ref" : "p"
+          },
+          {
+            "entity" : "item",
+            "id" : "@q",
+            "kind" : "note",
+            "op" : 1,
+            "ref" : "q"
+          },
+          {
+            "entity" : "connection",
+            "id" : "@e",
+            "op" : 2,
+            "ref" : "e"
+          }
+        ],
+        "refs" : {
+          "e" : "@e",
+          "p" : "@p",
+          "q" : "@q"
+        },
+        "status" : "applied"
+      },
+      "step" : 8
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@a2",
+        "changes" : 2,
+        "created" : [
+
+        ],
+        "refs" : {
+
+        },
+        "status" : "applied"
+      },
+      "step" : 9
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@q"
+          },
+          {
+            "entity" : "item",
+            "id" : "@p"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@W4",
+        "undoneBatchId" : "@a2"
+      },
+      "step" : 10
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "connection",
+            "id" : "@e"
+          },
+          {
+            "entity" : "item",
+            "id" : "@q"
+          },
+          {
+            "entity" : "item",
+            "id" : "@p"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@W5",
+        "undoneBatchId" : "@a1"
+      },
+      "step" : 11
+    },
+    {
+      "do" : "boardSnapshot",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "bbund22222",
+          "permission" : "free",
+          "title" : "Deshacer",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "connections" : [
+
+        ],
+        "items" : [
+
+        ],
+        "path" : "/Deshacer"
+      },
+      "step" : 12
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@c1",
+        "changes" : 2,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@col",
+            "kind" : "column",
+            "op" : 0,
+            "ref" : "col"
+          },
+          {
+            "entity" : "item",
+            "id" : "@k1",
+            "kind" : "note",
+            "op" : 1,
+            "ref" : "k1"
+          }
+        ],
+        "refs" : {
+          "col" : "@col",
+          "k1" : "@k1"
+        },
+        "status" : "applied"
+      },
+      "step" : 13
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "bbund22222",
+        "content" : {
+          "text" : "primera\ncon\nvarias\nlíneas"
+        },
+        "deleted" : false,
+        "id" : "@k1",
+        "kind" : "note",
+        "parentItemId" : "@col",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 2,
+        "w" : 220,
+        "x" : 1012,
+        "y" : 44,
+        "z" : 2
+      },
+      "step" : 14
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@k1"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@W6",
+        "undoneBatchId" : "@c2"
+      },
+      "step" : 15
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@k1"
+          },
+          {
+            "entity" : "item",
+            "id" : "@col"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@W7",
+        "undoneBatchId" : "@c1"
+      },
+      "step" : 16
+    },
+    {
+      "do" : "list",
+      "out" : [
+
+      ],
+      "step" : 17
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@W8",
+        "changes" : 6,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@c",
+            "kind" : "column",
+            "op" : 0,
+            "ref" : "c"
+          },
+          {
+            "entity" : "item",
+            "id" : "@I1",
+            "kind" : "note",
+            "op" : 1
+          },
+          {
+            "entity" : "item",
+            "id" : "@I2",
+            "kind" : "note",
+            "op" : 2
+          },
+          {
+            "entity" : "item",
+            "id" : "@I3",
+            "kind" : "note",
+            "op" : 3
+          },
+          {
+            "entity" : "item",
+            "id" : "@I4",
+            "kind" : "note",
+            "op" : 4
+          }
+        ],
+        "refs" : {
+          "c" : "@c"
+        },
+        "status" : "applied"
+      },
+      "step" : 18
+    },
+    {
+      "do" : "list",
+      "out" : [
+        {
+          "id" : "iiaa222222",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "A",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "children" : [
+            "@I1",
+            "@I2",
+            "@I3",
+            "@I4"
+          ],
+          "id" : "@c",
+          "inConnections" : 0,
+          "kind" : "column",
+          "outConnections" : 0,
+          "title" : "Col",
+          "updatedBy" : "agent:test",
+          "w" : 260,
+          "x" : 600,
+          "y" : 0
+        },
+        {
+          "columnId" : "@c",
+          "columnTitle" : "Col",
+          "id" : "@I1",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "uno",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 612,
+          "y" : 44
+        },
+        {
+          "columnId" : "@c",
+          "columnTitle" : "Col",
+          "id" : "@I2",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "dos",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 612,
+          "y" : 95
+        },
+        {
+          "columnId" : "@c",
+          "columnTitle" : "Col",
+          "id" : "@I3",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "tres",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 612,
+          "y" : 146
+        },
+        {
+          "columnId" : "@c",
+          "columnTitle" : "Col",
+          "id" : "@I4",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "cuatro",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 612,
+          "y" : 197
+        },
+        {
+          "id" : "iibb222222",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "B",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 300,
+          "y" : 200
+        }
+      ],
+      "step" : 19
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@W9",
+        "changes" : 4,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@near",
+            "kind" : "column",
+            "op" : 0,
+            "ref" : "near"
+          },
+          {
+            "entity" : "item",
+            "id" : "@I5",
+            "kind" : "note",
+            "op" : 1
+          },
+          {
+            "entity" : "item",
+            "id" : "@I6",
+            "kind" : "note",
+            "op" : 2
+          },
+          {
+            "entity" : "item",
+            "id" : "@I7",
+            "kind" : "note",
+            "op" : 3
+          }
+        ],
+        "refs" : {
+          "near" : "@near"
+        },
+        "status" : "applied"
+      },
+      "step" : 20
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@W10",
+        "changes" : 5,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@fixed",
+            "kind" : "column",
+            "op" : 0,
+            "ref" : "fixed"
+          },
+          {
+            "entity" : "item",
+            "id" : "@I8",
+            "kind" : "note",
+            "op" : 1
+          },
+          {
+            "entity" : "item",
+            "id" : "@I9",
+            "kind" : "note",
+            "op" : 2
+          },
+          {
+            "entity" : "item",
+            "id" : "@I10",
+            "kind" : "note",
+            "op" : 3
+          },
+          {
+            "entity" : "item",
+            "id" : "@I11",
+            "kind" : "note",
+            "op" : 4
+          }
+        ],
+        "refs" : {
+          "fixed" : "@fixed"
+        },
+        "status" : "applied"
+      },
+      "step" : 21
+    },
+    {
+      "do" : "list",
+      "out" : [
+        {
+          "children" : [
+            "@I8",
+            "@I9",
+            "@I10",
+            "@I11"
+          ],
+          "id" : "@fixed",
+          "inConnections" : 0,
+          "kind" : "column",
+          "outConnections" : 0,
+          "title" : "Fija",
+          "updatedBy" : "agent:test",
+          "w" : 260,
+          "x" : -200,
+          "y" : -100
+        },
+        {
+          "columnId" : "@fixed",
+          "columnTitle" : "Fija",
+          "id" : "@I8",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "f1",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : -188,
+          "y" : -56
+        },
+        {
+          "columnId" : "@fixed",
+          "columnTitle" : "Fija",
+          "id" : "@I9",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "f2",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : -188,
+          "y" : -5
+        },
+        {
+          "columnId" : "@fixed",
+          "columnTitle" : "Fija",
+          "id" : "@I10",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "f3",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : -188,
+          "y" : 46
+        },
+        {
+          "columnId" : "@fixed",
+          "columnTitle" : "Fija",
+          "id" : "@I11",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "f4",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : -188,
+          "y" : 97
+        },
+        {
+          "id" : "iiaa222222",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "A",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "children" : [
+            "@I1",
+            "@I2",
+            "@I3",
+            "@I4"
+          ],
+          "id" : "@c",
+          "inConnections" : 0,
+          "kind" : "column",
+          "outConnections" : 0,
+          "title" : "Col",
+          "updatedBy" : "agent:test",
+          "w" : 260,
+          "x" : 600,
+          "y" : 0
+        },
+        {
+          "columnId" : "@c",
+          "columnTitle" : "Col",
+          "id" : "@I1",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "uno",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 612,
+          "y" : 44
+        },
+        {
+          "columnId" : "@c",
+          "columnTitle" : "Col",
+          "id" : "@I2",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "dos",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 612,
+          "y" : 95
+        },
+        {
+          "columnId" : "@c",
+          "columnTitle" : "Col",
+          "id" : "@I3",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "tres",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 612,
+          "y" : 146
+        },
+        {
+          "columnId" : "@c",
+          "columnTitle" : "Col",
+          "id" : "@I4",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "cuatro",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 612,
+          "y" : 197
+        },
+        {
+          "children" : [
+            "@I5",
+            "@I6",
+            "@I7"
+          ],
+          "id" : "@near",
+          "inConnections" : 0,
+          "kind" : "column",
+          "outConnections" : 0,
+          "title" : "Cerca",
+          "updatedBy" : "agent:test",
+          "w" : 260,
+          "x" : 0,
+          "y" : 103
+        },
+        {
+          "columnId" : "@near",
+          "columnTitle" : "Cerca",
+          "id" : "@I5",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "x1",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 12,
+          "y" : 147
+        },
+        {
+          "columnId" : "@near",
+          "columnTitle" : "Cerca",
+          "id" : "@I6",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "x2",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 12,
+          "y" : 198
+        },
+        {
+          "columnId" : "@near",
+          "columnTitle" : "Cerca",
+          "id" : "@I7",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "x3",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 12,
+          "y" : 249
+        },
+        {
+          "id" : "iibb222222",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "B",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 300,
+          "y" : 200
+        }
+      ],
+      "step" : 22
+    },
+    {
+      "do" : "move",
+      "out" : [
+        {
+          "boardId" : "bbdst22222",
+          "content" : {
+            "text" : "a"
+          },
+          "deleted" : false,
+          "id" : "iisrca2222",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 220,
+          "x" : 260,
+          "y" : 0,
+          "z" : 2
+        },
+        {
+          "boardId" : "bbdst22222",
+          "content" : {
+            "text" : "b"
+          },
+          "deleted" : false,
+          "id" : "iisrcb2222",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 220,
+          "x" : 520,
+          "y" : 0,
+          "z" : 3
+        },
+        {
+          "boardId" : "bbdst22222",
+          "content" : {
+            "text" : "c"
+          },
+          "deleted" : false,
+          "id" : "iisrcc2222",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 220,
+          "x" : 780,
+          "y" : 0,
+          "z" : 4
+        }
+      ],
+      "step" : 23
+    },
+    {
+      "do" : "list",
+      "out" : [
+        {
+          "id" : "iidst22222",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "ya estaba",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "id" : "iisrca2222",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "a",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 260,
+          "y" : 0
+        },
+        {
+          "id" : "iisrcb2222",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "b",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 520,
+          "y" : 0
+        },
+        {
+          "id" : "iisrcc2222",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "c",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 780,
+          "y" : 0
+        }
+      ],
+      "step" : 24
+    },
+    {
+      "do" : "layout",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "message" : "item on this board not found: iidst22222"
+        }
+      },
+      "step" : 25
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@W12",
+        "changes" : 1,
+        "created" : [
+          {
+            "entity" : "connection",
+            "id" : "@C1",
+            "op" : 0
+          }
+        ],
+        "refs" : {
+
+        },
+        "status" : "applied"
+      },
+      "step" : 26
+    },
+    {
+      "do" : "layout",
+      "out" : [
+        {
+          "boardId" : "bbdst22222",
+          "content" : {
+            "text" : "a"
+          },
+          "deleted" : false,
+          "id" : "iisrca2222",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 3,
+          "w" : 220,
+          "x" : 0,
+          "y" : 123,
+          "z" : 2
+        },
+        {
+          "boardId" : "bbdst22222",
+          "content" : {
+            "text" : "b"
+          },
+          "deleted" : false,
+          "id" : "iisrcb2222",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 3,
+          "w" : 220,
+          "x" : 320,
+          "y" : 123,
+          "z" : 3
+        }
+      ],
+      "step" : 27
+    },
+    {
+      "do" : "layout",
+      "out" : [
+        {
+          "boardId" : "bbdst22222",
+          "content" : {
+            "text" : "c"
+          },
+          "deleted" : false,
+          "id" : "iisrcc2222",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 220,
+          "x" : 780,
+          "y" : 0,
+          "z" : 4
+        }
+      ],
+      "step" : 28
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "changes" : 0,
+        "created" : [
+
+        ],
+        "refs" : {
+
+        }
+      },
+      "step" : 29
+    },
+    {
+      "do" : "list",
+      "out" : [
+        {
+          "id" : "iidst22222",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "ya estaba",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "id" : "iisrcc2222",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "c",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 780,
+          "y" : 0
+        },
+        {
+          "id" : "iisrca2222",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 1,
+          "title" : "a",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 0,
+          "y" : 123
+        },
+        {
+          "id" : "iisrcb2222",
+          "inConnections" : 1,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "b",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 320,
+          "y" : 123
+        }
+      ],
+      "step" : 30
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@W14",
+        "changes" : 3,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@I12",
+            "kind" : "ref",
+            "op" : 0
+          },
+          {
+            "entity" : "item",
+            "id" : "@I13",
+            "kind" : "ref",
+            "op" : 1
+          },
+          {
+            "entity" : "item",
+            "id" : "@I14",
+            "kind" : "ref",
+            "op" : 2
+          }
+        ],
+        "refs" : {
+
+        },
+        "status" : "applied"
+      },
+      "step" : 31
+    },
+    {
+      "do" : "delete",
+      "out" : {
+        "boards" : [
+
+        ],
+        "connections" : [
+
+        ],
+        "items" : [
+          "iigne22222"
+        ]
+      },
+      "step" : 32
+    },
+    {
+      "do" : "list",
+      "out" : [
+        {
+          "id" : "iidst22222",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "ya estaba",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "id" : "iisrcc2222",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "c",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 780,
+          "y" : 0
+        },
+        {
+          "id" : "iisrca2222",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 1,
+          "title" : "a",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 0,
+          "y" : 123
+        },
+        {
+          "id" : "iisrcb2222",
+          "inConnections" : 1,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "b",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 320,
+          "y" : 123
+        },
+        {
+          "id" : "@I12",
+          "inConnections" : 0,
+          "kind" : "ref",
+          "linkedBoardId" : "bbgne22222",
+          "outConnections" : 0,
+          "title" : "Se va",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 0,
+          "y" : 900
+        },
+        {
+          "id" : "@I13",
+          "inConnections" : 0,
+          "kind" : "ref",
+          "linkedBoardId" : "bbgne22222",
+          "linkedItemId" : "iigne22222",
+          "outConnections" : 0,
+          "targetDeleted" : true,
+          "title" : "Se va › Objetivo",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 400,
+          "y" : 900
+        },
+        {
+          "id" : "@I14",
+          "inConnections" : 0,
+          "kind" : "ref",
+          "linkedBoardId" : "bbsrc22222",
+          "outConnections" : 0,
+          "title" : "Origen",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 800,
+          "y" : 900
+        }
+      ],
+      "step" : 33
+    },
+    {
+      "do" : "deleteBoard",
+      "out" : {
+        "boards" : [
+          "bbgne22222"
+        ],
+        "connections" : [
+
+        ],
+        "items" : [
+
+        ]
+      },
+      "step" : 34
+    },
+    {
+      "do" : "list",
+      "out" : [
+        {
+          "id" : "iidst22222",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "ya estaba",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "id" : "iisrcc2222",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "c",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 780,
+          "y" : 0
+        },
+        {
+          "id" : "iisrca2222",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 1,
+          "title" : "a",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 0,
+          "y" : 123
+        },
+        {
+          "id" : "iisrcb2222",
+          "inConnections" : 1,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "b",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 320,
+          "y" : 123
+        },
+        {
+          "id" : "@I12",
+          "inConnections" : 0,
+          "kind" : "ref",
+          "linkedBoardId" : "bbgne22222",
+          "outConnections" : 0,
+          "targetDeleted" : true,
+          "title" : "Se va",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 0,
+          "y" : 900
+        },
+        {
+          "id" : "@I13",
+          "inConnections" : 0,
+          "kind" : "ref",
+          "linkedBoardId" : "bbgne22222",
+          "linkedItemId" : "iigne22222",
+          "outConnections" : 0,
+          "targetDeleted" : true,
+          "title" : "Se va › Objetivo",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 400,
+          "y" : 900
+        },
+        {
+          "id" : "@I14",
+          "inConnections" : 0,
+          "kind" : "ref",
+          "linkedBoardId" : "bbsrc22222",
+          "outConnections" : 0,
+          "title" : "Origen",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 800,
+          "y" : 900
+        }
+      ],
+      "step" : 35
+    },
+    {
+      "do" : "markdown",
+      "out" : "# Destino\n\n`bbdst22222` · /Destino · permission: free · 7 cards · 1 connections\n\n- [note] **ya estaba** `iidst22222`\n- [note] **c** `iisrcc2222`\n- [note] **a** `iisrca2222`\n  → b `iisrcb2222`\n- [note] **b** `iisrcb2222`\n- [ref] **Se va** `@I12` — ↗ /Se va (deleted)\n- [ref] **Se va › Objetivo** `@I13` — ↗ /Se va#iigne22222 (deleted)\n- [ref] **Origen** `@I14` — ↗ /Origen\n\n## Connections\n\n- a `iisrca2222` → b `iisrcb2222` `@C1`\n\n",
+      "step" : 36
+    }
+  ]
+}

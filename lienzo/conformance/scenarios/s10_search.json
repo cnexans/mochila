@@ -1,0 +1,41 @@
+{
+  "description": "Full-text search (FTS5, unicode61 remove_diacritics 2): prefix terms, accent/case-insensitive, board/kind filters, board title hits, deleted entities excluded, snippets.",
+  "seed": {
+    "boards": [
+      {"id": "bbsrch2222", "title": "Investigación de mercado"},
+      {"id": "bbsrchb222", "title": "Mercados emergentes", "parentId": "bbsrch2222"},
+      {"id": "bbsrchc222", "title": "Otra cosa"}
+    ],
+    "items": [
+      {"id": "iisrcha222", "boardId": "bbsrch2222", "kind": "note", "x": 0, "y": 0, "z": 1, "content": {"text": "Análisis del mercado español\ncon datos de 2024"}},
+      {"id": "iisrchb222", "boardId": "bbsrch2222", "kind": "link", "x": 300, "y": 0, "z": 2, "w": 260, "content": {"url": "https://mercado.example.com/informe", "title": "Informe anual", "summary": "Tendencias del mercado", "siteName": "Mercado Ejemplo"}},
+      {"id": "iisrchc222", "boardId": "bbsrchb222", "kind": "note", "x": 0, "y": 0, "z": 1, "content": {"text": "Brasil y México: mercados emergentes"}},
+      {"id": "iisrchd222", "boardId": "bbsrchc222", "kind": "note", "x": 0, "y": 0, "z": 1, "content": {"text": "Nada que ver"}},
+      {"id": "iisrche222", "boardId": "bbsrch2222", "kind": "board", "x": 0, "y": 300, "z": 3, "content": {"linkedBoardId": "bbsrchb222"}},
+      {"id": "iisrchf222", "boardId": "bbsrchc222", "kind": "column", "x": 400, "y": 0, "z": 2, "content": {"title": "Mercadillo"}}
+    ]
+  },
+  "steps": [
+    {"do": "search", "query": "mercado"},
+    {"do": "search", "query": "MERCADO espanol"},
+    {"do": "search", "query": "merc"},
+    {"do": "search", "query": "mercado", "board": "Investigación de mercado"},
+    {"do": "search", "query": "mercado", "kind": "note"},
+    {"do": "search", "query": "mercados", "kind": "board"},
+    {"do": "search", "query": "informe"},
+    {"do": "search", "query": "example"},
+    {"do": "search", "query": "2024"},
+    {"do": "search", "query": "   "},
+    {"do": "search", "query": "\"mercado\" OR nada"},
+    {"do": "search", "query": "mercado", "limit": 2},
+    {"do": "importAsset", "file": "assets/pixel.png", "name": "logo-mercado.png"},
+    {"do": "apply", "board": "Otra cosa", "plan": [{"op": "add", "kind": "image", "assetId": "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08", "ref": "img"}]},
+    {"do": "search", "query": "logo"},
+    {"do": "renameBoard", "board": "Mercados emergentes", "title": "Emergentes"},
+    {"do": "search", "query": "emergentes"},
+    {"do": "delete", "ids": ["iisrcha222"]},
+    {"do": "deleteBoard", "board": "Emergentes"},
+    {"do": "search", "query": "mercado"},
+    {"do": "snapshot"}
+  ]
+}

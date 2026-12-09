@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Link previews (Open Graph), YouTube thumbnails and the inline player. Nothing syncs: there is no server. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- "Abrir en YouTube" asks whether the YouTube app is installed. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="vnd.youtube" />
+        </intent>
+    </queries>
+
+    <!-- usesCleartextTraffic: link previews read whatever URL the user pastes, http:// included (an old blog, a NAS
+         on the LAN); Android 9+ blocks plain http otherwise (docs/CORE_API.md § 15). -->
+    <application
+        android:name=".LienzoApplication"
+        android:allowBackup="false"
+        android:enableOnBackInvokedCallback="true"
+        android:icon="@drawable/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@drawable/ic_launcher"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Lienzo"
+        android:usesCleartextTraffic="true">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Open .lienzo files (Files, Quick Share, mail attachments): how boards move between devices in stage 1.
+                 Other Lienzo apps share them as application/vnd.lienzo+json, but Android does not know the extension:
+                 Files, Downloads, Quick Share and mail report application/octet-stream, usually behind a content URI
+                 without the file name (content://…downloads.documents/document/msf:12). So generic binary files are
+                 accepted too; the importer validates the content and reports anything that is not a .lienzo. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/vnd.lienzo+json" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+            <!-- Any other type (application/json, text/plain…) when the path names a .lienzo file. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:mimeType="*/*" />
+                <data android:pathSuffix=".lienzo" />
+                <data android:pathSuffix=".LIENZO" />
+            </intent-filter>
+            <!-- "Compartir" a .lienzo with Lienzo (Files, mail, chat apps): imported like an opened file. -->
+            <intent-filter android:label="@string/import_label">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/vnd.lienzo+json" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+            <!-- Deep links copied from any Lienzo app: lienzo://b/<boardId>[#<itemId>]. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="lienzo" android:host="b" />
+            </intent-filter>
+        </activity>
+
+        <!-- Share target "Guardar en Lienzo": text, URLs (YouTube → video card) and images from any app. -->
+        <activity
+            android:name=".ShareActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/share_label"
+            android:taskAffinity="dev.lienzo.app.share"
+            android:theme="@style/Theme.Lienzo.Sheet"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter android:label="@string/share_label">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/*" />
+            </intent-filter>
+            <intent-filter android:label="@string/share_label">
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+
+        <!-- Exported .lienzo files are shared from the cache through this provider (no storage permission needed). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+</manifest>

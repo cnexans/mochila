@@ -1,0 +1,3111 @@
+{
+  "steps" : [
+    {
+      "do" : "createBoard",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@r5",
+          "permission" : "free",
+          "title" : "Ronda 5",
+          "updatedBy" : "user",
+          "version" : 1
+        }
+      },
+      "step" : 0
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "text/html",
+          "declaredImageURL" : "https://r5.test/no-existe.png",
+          "finalURL" : "https://r5.test/candidatos",
+          "icon" : null,
+          "image" : {
+            "bytes" : 490,
+            "height" : 200,
+            "mime" : "image/png",
+            "originalName" : "foto.png",
+            "reencoded" : false,
+            "sha256" : "75995a624e8ba29b6d2946a0f61019742b5b0c29aa7c6594439f0b6a44f72d56",
+            "sourceURL" : "https://cdn.r5.test/foto.png",
+            "width" : 300
+          },
+          "imageURL" : "https://cdn.r5.test/foto.png",
+          "kind" : "link",
+          "siteName" : "r5.test",
+          "source" : "html",
+          "summary" : null,
+          "title" : "Candidatos de imagen",
+          "url" : "https://r5.test/candidatos",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://r5.test/candidatos",
+          "GET https://r5.test/no-existe.png",
+          "GET https://r5.test/dibujo.svg",
+          "GET https://cdn.r5.test/foto.png"
+        ]
+      },
+      "step" : 1
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "text/html",
+          "declaredImageURL" : "https://r5.test/x1.png",
+          "finalURL" : "https://r5.test/cuatro",
+          "icon" : {
+            "bytes" : 99,
+            "height" : 32,
+            "mime" : "image/png",
+            "originalName" : "icono.png",
+            "reencoded" : false,
+            "sha256" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+            "sourceURL" : "https://r5.test/icono.png",
+            "width" : 32
+          },
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "r5.test",
+          "source" : "html",
+          "summary" : null,
+          "title" : "Cuatro candidatos",
+          "url" : "https://r5.test/cuatro",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://r5.test/cuatro",
+          "GET https://r5.test/x1.png",
+          "GET https://r5.test/x2.png",
+          "GET https://r5.test/x3.png",
+          "GET https://r5.test/icono.png"
+        ]
+      },
+      "step" : 2
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "text/html",
+          "declaredImageURL" : "http://127.0.0.1:8080/secreto.png",
+          "finalURL" : "https://r5.test/ssrf",
+          "icon" : {
+            "bytes" : 101,
+            "height" : 16,
+            "mime" : "image/x-icon",
+            "originalName" : "favicon.ico",
+            "reencoded" : false,
+            "sha256" : "51896f457d5dc16cd30f012cc4b103c26c53102dc3454925425bc0a89e37cc35",
+            "sourceURL" : "https://r5.test/favicon.ico",
+            "width" : 16
+          },
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "r5.test",
+          "source" : "html",
+          "summary" : null,
+          "title" : "Página pública",
+          "url" : "https://r5.test/ssrf",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://r5.test/ssrf",
+          "GET https://r5.test/favicon.ico"
+        ]
+      },
+      "step" : 3
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : null,
+          "declaredImageURL" : null,
+          "finalURL" : null,
+          "icon" : {
+            "bytes" : 101,
+            "height" : 16,
+            "mime" : "image/x-icon",
+            "originalName" : "favicon.ico",
+            "reencoded" : false,
+            "sha256" : "51896f457d5dc16cd30f012cc4b103c26c53102dc3454925425bc0a89e37cc35",
+            "sourceURL" : "https://r5.test/favicon.ico",
+            "width" : 16
+          },
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "r5.test",
+          "source" : "derived",
+          "summary" : null,
+          "title" : "Redir privado · r5.test",
+          "url" : "https://r5.test/redir-privado",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://r5.test/redir-privado",
+          "GET https://r5.test/redir-privado (browser)",
+          "GET https://r5.test/favicon.ico (browser)"
+        ]
+      },
+      "step" : 4
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : null,
+          "declaredImageURL" : null,
+          "finalURL" : null,
+          "icon" : {
+            "bytes" : 101,
+            "height" : 16,
+            "mime" : "image/x-icon",
+            "originalName" : "favicon.ico",
+            "reencoded" : false,
+            "sha256" : "51896f457d5dc16cd30f012cc4b103c26c53102dc3454925425bc0a89e37cc35",
+            "sourceURL" : "https://r5.test/favicon.ico",
+            "width" : 16
+          },
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "r5.test",
+          "source" : "derived",
+          "summary" : null,
+          "title" : "Refresco privado · r5.test",
+          "url" : "https://r5.test/refresco-privado",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://r5.test/refresco-privado",
+          "GET https://r5.test/refresco-privado (browser)",
+          "GET https://r5.test/favicon.ico (browser)"
+        ]
+      },
+      "step" : 5
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "text/html",
+          "declaredImageURL" : "http://192.168.1.20/foto.png",
+          "finalURL" : "http://192.168.1.20/panel",
+          "icon" : null,
+          "image" : {
+            "bytes" : 490,
+            "height" : 200,
+            "mime" : "image/png",
+            "originalName" : "foto.png",
+            "reencoded" : false,
+            "sha256" : "75995a624e8ba29b6d2946a0f61019742b5b0c29aa7c6594439f0b6a44f72d56",
+            "sourceURL" : "http://192.168.1.20/foto.png",
+            "width" : 300
+          },
+          "imageURL" : "http://192.168.1.20/foto.png",
+          "kind" : "link",
+          "siteName" : "192.168.1.20",
+          "source" : "html",
+          "summary" : null,
+          "title" : "Mi NAS",
+          "url" : "http://192.168.1.20/panel",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET http://192.168.1.20/panel",
+          "GET http://192.168.1.20/foto.png"
+        ]
+      },
+      "step" : 6
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : null,
+          "declaredImageURL" : null,
+          "finalURL" : null,
+          "icon" : null,
+          "image" : null,
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "caido.r5.test",
+          "source" : "derived",
+          "summary" : null,
+          "title" : "Plan de trabajo · caido.r5.test",
+          "url" : "https://caido.r5.test/notas/plan-de-trabajo",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://caido.r5.test/notas/plan-de-trabajo"
+        ]
+      },
+      "step" : 7
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "application/pdf",
+          "declaredImageURL" : null,
+          "finalURL" : "https://r5.test/papers/mapreduce.pdf",
+          "icon" : null,
+          "image" : {
+            "height" : 1200,
+            "mime" : "image/jpeg",
+            "originalName" : "mapreduce.pdf",
+            "reencoded" : true,
+            "sourceURL" : "https://r5.test/papers/mapreduce.pdf",
+            "width" : 927
+          },
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "r5.test",
+          "source" : "pdf",
+          "summary" : null,
+          "title" : "MapReduce: Simplified Data Processing on Large Clusters",
+          "url" : "https://r5.test/papers/mapreduce.pdf",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://r5.test/papers/mapreduce.pdf"
+        ]
+      },
+      "step" : 8
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "application/pdf",
+          "declaredImageURL" : null,
+          "finalURL" : "https://r5.test/informe.pdf",
+          "icon" : null,
+          "image" : {
+            "height" : 1200,
+            "mime" : "image/jpeg",
+            "originalName" : "informe.pdf",
+            "reencoded" : true,
+            "sourceURL" : "https://r5.test/informe.pdf",
+            "width" : 927
+          },
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "r5.test",
+          "source" : "pdf",
+          "summary" : null,
+          "title" : "Informe anual 2025",
+          "url" : "https://r5.test/informe.pdf",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://r5.test/informe.pdf"
+        ]
+      },
+      "step" : 9
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "application/pdf",
+          "declaredImageURL" : null,
+          "finalURL" : "https://r5.test/cmap.pdf",
+          "icon" : null,
+          "image" : {
+            "height" : 1200,
+            "mime" : "image/jpeg",
+            "originalName" : "cmap.pdf",
+            "reencoded" : true,
+            "sourceURL" : "https://r5.test/cmap.pdf",
+            "width" : 927
+          },
+          "imageURL" : null,
+          "kind" : "link",
+          "siteName" : "r5.test",
+          "source" : "pdf",
+          "summary" : null,
+          "title" : "AB",
+          "url" : "https://r5.test/cmap.pdf",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://r5.test/cmap.pdf"
+        ]
+      },
+      "step" : 10
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : "image/png",
+          "declaredImageURL" : null,
+          "finalURL" : "https://r5.test/fotos/Van_Gogh_-_Starry_Night.jpg",
+          "icon" : null,
+          "image" : {
+            "bytes" : 418,
+            "height" : 180,
+            "mime" : "image/png",
+            "originalName" : "Van_Gogh_-_Starry_Night.jpg",
+            "reencoded" : false,
+            "sha256" : "8e705fec121107c40c0ed68116264691bb808d3c8a25fd787d4db2d868eb1e8c",
+            "sourceURL" : "https://r5.test/fotos/Van_Gogh_-_Starry_Night.jpg",
+            "width" : 240
+          },
+          "imageURL" : "https://r5.test/fotos/Van_Gogh_-_Starry_Night.jpg",
+          "kind" : "link",
+          "siteName" : "r5.test",
+          "source" : "file",
+          "summary" : null,
+          "title" : "Van Gogh Starry Night",
+          "url" : "https://r5.test/fotos/Van_Gogh_-_Starry_Night.jpg",
+          "videoId" : null
+        },
+        "requests" : [
+          "GET https://r5.test/fotos/Van_Gogh_-_Starry_Night.jpg"
+        ]
+      },
+      "step" : 11
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : null,
+          "declaredImageURL" : "https://i.ytimg.com/vi/AAAAAAAAAA1/hqdefault.jpg",
+          "finalURL" : null,
+          "icon" : null,
+          "image" : {
+            "bytes" : 1587,
+            "height" : 480,
+            "mime" : "image/png",
+            "originalName" : "sddefault.jpg",
+            "reencoded" : false,
+            "sha256" : "d88e0c6aaf5937e3fc2728476203598cb3f77f81c7d7e8ebffba5b93c1a004b2",
+            "sourceURL" : "https://i.ytimg.com/vi/AAAAAAAAAA1/sddefault.jpg",
+            "width" : 640
+          },
+          "imageURL" : "https://i.ytimg.com/vi/AAAAAAAAAA1/sddefault.jpg",
+          "kind" : "video",
+          "siteName" : null,
+          "source" : "youtube",
+          "summary" : null,
+          "title" : "Vídeo sin inserción",
+          "url" : "https://www.youtube.com/watch?v=AAAAAAAAAA1",
+          "videoId" : "AAAAAAAAAA1"
+        },
+        "requests" : [
+          "GET https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DAAAAAAAAAA1",
+          "GET https://i.ytimg.com/vi/AAAAAAAAAA1/maxresdefault.jpg",
+          "GET https://i.ytimg.com/vi/AAAAAAAAAA1/hqdefault.jpg",
+          "GET https://www.youtube.com/watch?v=AAAAAAAAAA1",
+          "GET https://i.ytimg.com/vi/AAAAAAAAAA1/sddefault.jpg"
+        ]
+      },
+      "step" : 12
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : null,
+          "declaredImageURL" : "https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault.jpg",
+          "finalURL" : null,
+          "icon" : null,
+          "image" : null,
+          "imageURL" : "https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault.jpg",
+          "kind" : "video",
+          "siteName" : null,
+          "source" : "youtube",
+          "summary" : null,
+          "title" : "lofi hip hop radio 📚 beats to relax/study to",
+          "url" : "https://www.youtube.com/live/jfKfPfyJRdk",
+          "videoId" : "jfKfPfyJRdk"
+        },
+        "requests" : [
+          "GET https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DjfKfPfyJRdk",
+          "GET https://i.ytimg.com/vi/jfKfPfyJRdk/maxresdefault.jpg",
+          "GET https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault.jpg",
+          "GET https://www.youtube.com/watch?v=jfKfPfyJRdk",
+          "GET https://i.ytimg.com/vi/jfKfPfyJRdk/maxresdefault.jpg?v=6911ace0"
+        ]
+      },
+      "step" : 13
+    },
+    {
+      "do" : "previewLink",
+      "out" : {
+        "preview" : {
+          "channel" : null,
+          "contentType" : null,
+          "declaredImageURL" : "https://i.ytimg.com/vi/BBBBBBBBBB2/hqdefault.jpg",
+          "finalURL" : null,
+          "icon" : null,
+          "image" : null,
+          "imageURL" : "https://i.ytimg.com/vi/BBBBBBBBBB2/hqdefault.jpg",
+          "kind" : "video",
+          "siteName" : null,
+          "source" : "youtube",
+          "summary" : null,
+          "title" : "Video de YouTube · BBBBBBBBBB2",
+          "url" : "https://youtu.be/BBBBBBBBBB2",
+          "videoId" : "BBBBBBBBBB2"
+        },
+        "requests" : [
+          "GET https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DBBBBBBBBBB2",
+          "GET https://i.ytimg.com/vi/BBBBBBBBBB2/maxresdefault.jpg",
+          "GET https://i.ytimg.com/vi/BBBBBBBBBB2/hqdefault.jpg",
+          "GET https://www.youtube.com/watch?v=BBBBBBBBBB2",
+          "GET https://consent.youtube.com/m?continue=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DBBBBBBBBBB2"
+        ]
+      },
+      "step" : 14
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 160,
+            "id" : "1c71bf016240e33a00b3b6325d0e07417593091a96f4db488c0a5c8cbfde8e64",
+            "mime" : "image/png",
+            "originalName" : "portada.png",
+            "size" : 421,
+            "width" : 320
+          }
+        },
+        "batchId" : "@W2",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://r5.test/articulo",
+        "item" : {
+          "boardId" : "@r5",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "1c71bf016240e33a00b3b6325d0e07417593091a96f4db488c0a5c8cbfde8e64",
+            "imageURL" : "https://r5.test/portada.png",
+            "siteName" : "r5.test",
+            "summary" : "Resumen del artículo",
+            "title" : "Artículo con portada",
+            "url" : "https://r5.test/articulo"
+          },
+          "deleted" : false,
+          "id" : "@art",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 260,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        },
+        "placeholder" : {
+          "boardId" : "@r5",
+          "content" : {
+            "siteName" : "r5.test",
+            "url" : "https://r5.test/articulo"
+          },
+          "deleted" : false,
+          "id" : "@art",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 260,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        },
+        "requests" : [
+          "GET https://r5.test/articulo",
+          "GET https://r5.test/portada.png"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 15
+    },
+    {
+      "do" : "refreshLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 160,
+            "id" : "1c71bf016240e33a00b3b6325d0e07417593091a96f4db488c0a5c8cbfde8e64",
+            "mime" : "image/png",
+            "originalName" : "portada.png",
+            "size" : 421,
+            "width" : 320
+          }
+        },
+        "batchId" : null,
+        "batchStatus" : null,
+        "changes" : 0,
+        "finalURL" : "https://r5.test/articulo",
+        "item" : {
+          "boardId" : "@r5",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "1c71bf016240e33a00b3b6325d0e07417593091a96f4db488c0a5c8cbfde8e64",
+            "imageURL" : "https://r5.test/portada.png",
+            "siteName" : "r5.test",
+            "summary" : "Resumen del artículo",
+            "title" : "Artículo con portada",
+            "url" : "https://r5.test/articulo"
+          },
+          "deleted" : false,
+          "id" : "@art",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 260,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        },
+        "requests" : [
+          "GET https://r5.test/articulo",
+          "GET https://r5.test/portada.png",
+          "GET https://r5.test/favicon.ico"
+        ],
+        "skipped" : "unchanged",
+        "source" : "html"
+      },
+      "step" : 16
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 100,
+            "id" : "9f083291fa005374aa0b2eb8026a4b6289ee6a711be5f23e4757c74172b69912",
+            "mime" : "image/png",
+            "originalName" : "c.png",
+            "size" : 261,
+            "width" : 200
+          }
+        },
+        "batchId" : "@W3",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://r5.test/cambia",
+        "item" : {
+          "boardId" : "@r5",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "9f083291fa005374aa0b2eb8026a4b6289ee6a711be5f23e4757c74172b69912",
+            "imageURL" : "https://r5.test/c.png",
+            "siteName" : "r5.test",
+            "title" : "Página que cambia",
+            "url" : "https://r5.test/cambia"
+          },
+          "deleted" : false,
+          "id" : "@cam",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 260,
+          "x" : 400,
+          "y" : 0,
+          "z" : 2
+        },
+        "placeholder" : {
+          "boardId" : "@r5",
+          "content" : {
+            "siteName" : "r5.test",
+            "url" : "https://r5.test/cambia"
+          },
+          "deleted" : false,
+          "id" : "@cam",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 260,
+          "x" : 400,
+          "y" : 0,
+          "z" : 2
+        },
+        "requests" : [
+          "GET https://r5.test/cambia",
+          "GET https://r5.test/c.png"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 17
+    },
+    {
+      "do" : "refreshLink",
+      "out" : {
+        "assets" : {
+          "icon" : {
+            "height" : 16,
+            "id" : "51896f457d5dc16cd30f012cc4b103c26c53102dc3454925425bc0a89e37cc35",
+            "mime" : "image/x-icon",
+            "originalName" : "favicon.ico",
+            "size" : 101,
+            "width" : 16
+          }
+        },
+        "batchId" : "@W4",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://r5.test/cambia",
+        "item" : {
+          "boardId" : "@r5",
+          "content" : {
+            "contentType" : "text/html",
+            "iconAssetId" : "51896f457d5dc16cd30f012cc4b103c26c53102dc3454925425bc0a89e37cc35",
+            "siteName" : "r5.test",
+            "title" : "Página que cambia",
+            "url" : "https://r5.test/cambia"
+          },
+          "deleted" : false,
+          "id" : "@cam",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 3,
+          "w" : 260,
+          "x" : 400,
+          "y" : 0,
+          "z" : 2
+        },
+        "requests" : [
+          "GET https://r5.test/cambia",
+          "GET https://r5.test/favicon.ico"
+        ],
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 18
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 480,
+            "id" : "d88e0c6aaf5937e3fc2728476203598cb3f77f81c7d7e8ebffba5b93c1a004b2",
+            "mime" : "image/png",
+            "originalName" : "sddefault.jpg",
+            "size" : 1587,
+            "width" : 640
+          }
+        },
+        "batchId" : "@W5",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : null,
+        "item" : {
+          "boardId" : "@r5",
+          "content" : {
+            "imageAssetId" : "d88e0c6aaf5937e3fc2728476203598cb3f77f81c7d7e8ebffba5b93c1a004b2",
+            "imageURL" : "https://i.ytimg.com/vi/AAAAAAAAAA1/sddefault.jpg",
+            "title" : "Vídeo sin inserción",
+            "url" : "https://www.youtube.com/watch?v=AAAAAAAAAA1",
+            "videoId" : "AAAAAAAAAA1"
+          },
+          "deleted" : false,
+          "id" : "@vid",
+          "kind" : "video",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 320,
+          "x" : 800,
+          "y" : 0,
+          "z" : 3
+        },
+        "placeholder" : {
+          "boardId" : "@r5",
+          "content" : {
+            "imageURL" : "https://i.ytimg.com/vi/AAAAAAAAAA1/hqdefault.jpg",
+            "url" : "https://www.youtube.com/watch?v=AAAAAAAAAA1",
+            "videoId" : "AAAAAAAAAA1"
+          },
+          "deleted" : false,
+          "id" : "@vid",
+          "kind" : "video",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 320,
+          "x" : 800,
+          "y" : 0,
+          "z" : 3
+        },
+        "requests" : [
+          "GET https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DAAAAAAAAAA1",
+          "GET https://i.ytimg.com/vi/AAAAAAAAAA1/maxresdefault.jpg",
+          "GET https://i.ytimg.com/vi/AAAAAAAAAA1/hqdefault.jpg",
+          "GET https://www.youtube.com/watch?v=AAAAAAAAAA1",
+          "GET https://i.ytimg.com/vi/AAAAAAAAAA1/sddefault.jpg"
+        ],
+        "sameBatch" : true,
+        "skipped" : null,
+        "source" : "youtube"
+      },
+      "step" : 19
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "batchId" : "@crear",
+        "placeholder" : {
+          "boardId" : "@r5",
+          "content" : {
+            "siteName" : "r5.test",
+            "url" : "https://r5.test/candidatos"
+          },
+          "deleted" : false,
+          "id" : "@movida",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 260,
+          "x" : 0,
+          "y" : 600,
+          "z" : 4
+        }
+      },
+      "step" : 20
+    },
+    {
+      "do" : "move",
+      "out" : [
+        {
+          "boardId" : "@r5",
+          "content" : {
+            "siteName" : "r5.test",
+            "url" : "https://r5.test/candidatos"
+          },
+          "deleted" : false,
+          "id" : "@movida",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 260,
+          "x" : 100,
+          "y" : 650,
+          "z" : 4
+        }
+      ],
+      "step" : 21
+    },
+    {
+      "do" : "fillLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 200,
+            "id" : "75995a624e8ba29b6d2946a0f61019742b5b0c29aa7c6594439f0b6a44f72d56",
+            "mime" : "image/png",
+            "originalName" : "foto.png",
+            "size" : 490,
+            "width" : 300
+          }
+        },
+        "batchId" : "@crear",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://r5.test/candidatos",
+        "item" : {
+          "boardId" : "@r5",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "75995a624e8ba29b6d2946a0f61019742b5b0c29aa7c6594439f0b6a44f72d56",
+            "imageURL" : "https://cdn.r5.test/foto.png",
+            "siteName" : "r5.test",
+            "title" : "Candidatos de imagen",
+            "url" : "https://r5.test/candidatos"
+          },
+          "deleted" : false,
+          "id" : "@movida",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 3,
+          "w" : 260,
+          "x" : 100,
+          "y" : 650,
+          "z" : 4
+        },
+        "requests" : [
+          "GET https://r5.test/candidatos",
+          "GET https://r5.test/no-existe.png",
+          "GET https://r5.test/dibujo.svg",
+          "GET https://cdn.r5.test/foto.png"
+        ],
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 22
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@movida"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@deshacerMover",
+        "undoneBatchId" : "@mover"
+      },
+      "step" : 23
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Ronda 5",
+        "boardTitle" : "Ronda 5",
+        "deepLink" : "lienzo://b/@r5#@movida",
+        "item" : {
+          "boardId" : "@r5",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "75995a624e8ba29b6d2946a0f61019742b5b0c29aa7c6594439f0b6a44f72d56",
+            "imageURL" : "https://cdn.r5.test/foto.png",
+            "siteName" : "r5.test",
+            "title" : "Candidatos de imagen",
+            "url" : "https://r5.test/candidatos"
+          },
+          "deleted" : false,
+          "id" : "@movida",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 4,
+          "w" : 260,
+          "x" : 0,
+          "y" : 600,
+          "z" : 4
+        },
+        "neighbors" : [
+
+        ],
+        "title" : "Candidatos de imagen"
+      },
+      "step" : 24
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@movida"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@rehacerMover",
+        "undoneBatchId" : "@deshacerMover"
+      },
+      "step" : 25
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Ronda 5",
+        "boardTitle" : "Ronda 5",
+        "deepLink" : "lienzo://b/@r5#@movida",
+        "item" : {
+          "boardId" : "@r5",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "75995a624e8ba29b6d2946a0f61019742b5b0c29aa7c6594439f0b6a44f72d56",
+            "imageURL" : "https://cdn.r5.test/foto.png",
+            "siteName" : "r5.test",
+            "title" : "Candidatos de imagen",
+            "url" : "https://r5.test/candidatos"
+          },
+          "deleted" : false,
+          "id" : "@movida",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 5,
+          "w" : 260,
+          "x" : 100,
+          "y" : 650,
+          "z" : 4
+        },
+        "neighbors" : [
+
+        ],
+        "title" : "Candidatos de imagen"
+      },
+      "step" : 26
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@movida"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@W6",
+        "undoneBatchId" : "@rehacerMover"
+      },
+      "step" : 27
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@movida"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@W7",
+        "undoneBatchId" : "@crear"
+      },
+      "step" : 28
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "hint" : "use a board path (/A/B), an id or id prefix, a board title, or <board>#<card title>",
+          "message" : "reference not found: @movida"
+        }
+      },
+      "step" : 29
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "batchId" : "@crear2",
+        "placeholder" : {
+          "boardId" : "@r5",
+          "content" : {
+            "siteName" : "r5.test",
+            "url" : "https://r5.test/cuatro"
+          },
+          "deleted" : false,
+          "id" : "@editada",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 260,
+          "x" : 400,
+          "y" : 600,
+          "z" : 4
+        }
+      },
+      "step" : 30
+    },
+    {
+      "do" : "move",
+      "out" : [
+        {
+          "boardId" : "@r5",
+          "content" : {
+            "siteName" : "r5.test",
+            "url" : "https://r5.test/cuatro"
+          },
+          "deleted" : false,
+          "id" : "@editada",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 260,
+          "x" : 400,
+          "y" : 680,
+          "z" : 4
+        }
+      ],
+      "step" : 31
+    },
+    {
+      "do" : "fillLink",
+      "out" : {
+        "assets" : {
+          "icon" : {
+            "height" : 32,
+            "id" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+            "mime" : "image/png",
+            "originalName" : "icono.png",
+            "size" : 99,
+            "width" : 32
+          }
+        },
+        "batchId" : "@crear2",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://r5.test/cuatro",
+        "item" : {
+          "boardId" : "@r5",
+          "content" : {
+            "contentType" : "text/html",
+            "iconAssetId" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+            "siteName" : "r5.test",
+            "title" : "Cuatro candidatos",
+            "url" : "https://r5.test/cuatro"
+          },
+          "deleted" : false,
+          "id" : "@editada",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 3,
+          "w" : 260,
+          "x" : 400,
+          "y" : 680,
+          "z" : 4
+        },
+        "requests" : [
+          "GET https://r5.test/cuatro",
+          "GET https://r5.test/x1.png",
+          "GET https://r5.test/x2.png",
+          "GET https://r5.test/x3.png",
+          "GET https://r5.test/icono.png"
+        ],
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 32
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "@r5",
+        "content" : {
+          "contentType" : "text/html",
+          "iconAssetId" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+          "siteName" : "r5.test",
+          "title" : "Mi título",
+          "titleEdited" : true,
+          "url" : "https://r5.test/cuatro"
+        },
+        "deleted" : false,
+        "id" : "@editada",
+        "kind" : "link",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 4,
+        "w" : 260,
+        "x" : 400,
+        "y" : 680,
+        "z" : 4
+      },
+      "step" : 33
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+          {
+            "currentUpdatedBy" : "user",
+            "currentVersion" : 4,
+            "entity" : "item",
+            "entityId" : "@editada",
+            "expectedVersion" : 2,
+            "reason" : "modified after the batch by user"
+          }
+        ],
+        "restored" : [
+
+        ],
+        "status" : "applied",
+        "undoneBatchId" : "@mover2"
+      },
+      "step" : 34
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@editada"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@W8",
+        "undoneBatchId" : "@titulo2"
+      },
+      "step" : 35
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@editada"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@W9",
+        "undoneBatchId" : "@mover2"
+      },
+      "step" : 36
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "boardPath" : "/Ronda 5",
+        "boardTitle" : "Ronda 5",
+        "deepLink" : "lienzo://b/@r5#@editada",
+        "item" : {
+          "boardId" : "@r5",
+          "content" : {
+            "contentType" : "text/html",
+            "iconAssetId" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+            "siteName" : "r5.test",
+            "title" : "Cuatro candidatos",
+            "url" : "https://r5.test/cuatro"
+          },
+          "deleted" : false,
+          "id" : "@editada",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 6,
+          "w" : 260,
+          "x" : 400,
+          "y" : 600,
+          "z" : 4
+        },
+        "neighbors" : [
+
+        ],
+        "title" : "Cuatro candidatos"
+      },
+      "step" : 37
+    },
+    {
+      "do" : "addLink",
+      "out" : {
+        "batchId" : "@crear3",
+        "placeholder" : {
+          "boardId" : "@r5",
+          "content" : {
+            "siteName" : "r5.test",
+            "url" : "https://r5.test/articulo"
+          },
+          "deleted" : false,
+          "id" : "@rehecha",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 260,
+          "x" : 800,
+          "y" : 600,
+          "z" : 5
+        }
+      },
+      "step" : 38
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@rehecha"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@deshacer3",
+        "undoneBatchId" : "@crear3"
+      },
+      "step" : 39
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@rehecha"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@rehacer3",
+        "undoneBatchId" : "@deshacer3"
+      },
+      "step" : 40
+    },
+    {
+      "do" : "fillLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 160,
+            "id" : "1c71bf016240e33a00b3b6325d0e07417593091a96f4db488c0a5c8cbfde8e64",
+            "mime" : "image/png",
+            "originalName" : "portada.png",
+            "size" : 421,
+            "width" : 320
+          }
+        },
+        "batchId" : "@rehacer3",
+        "batchStatus" : "applied",
+        "changes" : 1,
+        "finalURL" : "https://r5.test/articulo",
+        "item" : {
+          "boardId" : "@r5",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "1c71bf016240e33a00b3b6325d0e07417593091a96f4db488c0a5c8cbfde8e64",
+            "imageURL" : "https://r5.test/portada.png",
+            "siteName" : "r5.test",
+            "summary" : "Resumen del artículo",
+            "title" : "Artículo con portada",
+            "url" : "https://r5.test/articulo"
+          },
+          "deleted" : false,
+          "id" : "@rehecha",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 4,
+          "w" : 260,
+          "x" : 800,
+          "y" : 600,
+          "z" : 5
+        },
+        "requests" : [
+          "GET https://r5.test/articulo",
+          "GET https://r5.test/portada.png"
+        ],
+        "skipped" : null,
+        "source" : "html"
+      },
+      "step" : 41
+    },
+    {
+      "do" : "batches",
+      "out" : [
+        {
+          "actor" : "user",
+          "id" : "@rehacer3",
+          "intent" : "undo @deshacer3: undo @crear3",
+          "status" : "applied",
+          "undoOf" : "@deshacer3"
+        },
+        {
+          "actor" : "user",
+          "id" : "@deshacer3",
+          "intent" : "undo @crear3",
+          "status" : "undone",
+          "undoOf" : "@crear3"
+        },
+        {
+          "actor" : "user",
+          "id" : "@crear3",
+          "status" : "undone"
+        },
+        {
+          "actor" : "user",
+          "id" : "@W9",
+          "intent" : "undo @mover2",
+          "status" : "applied",
+          "undoOf" : "@mover2"
+        },
+        {
+          "actor" : "user",
+          "id" : "@W8",
+          "intent" : "undo @titulo2",
+          "status" : "applied",
+          "undoOf" : "@titulo2"
+        },
+        {
+          "actor" : "user",
+          "id" : "@titulo2",
+          "status" : "undone"
+        },
+        {
+          "actor" : "user",
+          "id" : "@mover2",
+          "status" : "undone"
+        },
+        {
+          "actor" : "user",
+          "id" : "@crear2",
+          "status" : "applied"
+        },
+        {
+          "actor" : "user",
+          "id" : "@W7",
+          "intent" : "undo @crear",
+          "status" : "applied",
+          "undoOf" : "@crear"
+        },
+        {
+          "actor" : "user",
+          "id" : "@W6",
+          "intent" : "undo @rehacerMover: undo @deshacerMover: undo @mover",
+          "status" : "applied",
+          "undoOf" : "@rehacerMover"
+        },
+        {
+          "actor" : "user",
+          "id" : "@rehacerMover",
+          "intent" : "undo @deshacerMover: undo @mover",
+          "status" : "undone",
+          "undoOf" : "@deshacerMover"
+        },
+        {
+          "actor" : "user",
+          "id" : "@deshacerMover",
+          "intent" : "undo @mover",
+          "status" : "undone",
+          "undoOf" : "@mover"
+        },
+        {
+          "actor" : "user",
+          "id" : "@mover",
+          "status" : "undone"
+        },
+        {
+          "actor" : "user",
+          "id" : "@crear",
+          "status" : "undone"
+        },
+        {
+          "actor" : "user",
+          "id" : "@W5",
+          "status" : "applied"
+        },
+        {
+          "actor" : "user",
+          "id" : "@W4",
+          "intent" : "Actualizar vista previa",
+          "status" : "applied"
+        },
+        {
+          "actor" : "user",
+          "id" : "@W3",
+          "status" : "applied"
+        },
+        {
+          "actor" : "user",
+          "id" : "@W2",
+          "status" : "applied"
+        },
+        {
+          "actor" : "user",
+          "id" : "@W1",
+          "status" : "applied"
+        }
+      ],
+      "step" : 42
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@rehecha"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@W10",
+        "undoneBatchId" : "@rehacer3"
+      },
+      "step" : 43
+    },
+    {
+      "do" : "detail",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "hint" : "use a board path (/A/B), an id or id prefix, a board title, or <board>#<card title>",
+          "message" : "reference not found: @rehecha"
+        }
+      },
+      "step" : 44
+    },
+    {
+      "do" : "fillLink",
+      "out" : {
+        "assets" : {
+          "image" : {
+            "height" : 160,
+            "id" : "1c71bf016240e33a00b3b6325d0e07417593091a96f4db488c0a5c8cbfde8e64",
+            "mime" : "image/png",
+            "originalName" : "portada.png",
+            "size" : 421,
+            "width" : 320
+          }
+        },
+        "batchId" : null,
+        "batchStatus" : null,
+        "changes" : 0,
+        "finalURL" : "https://r5.test/articulo",
+        "item" : {
+          "boardId" : "@r5",
+          "content" : {
+            "contentType" : "text/html",
+            "imageAssetId" : "1c71bf016240e33a00b3b6325d0e07417593091a96f4db488c0a5c8cbfde8e64",
+            "imageURL" : "https://r5.test/portada.png",
+            "siteName" : "r5.test",
+            "summary" : "Resumen del artículo",
+            "title" : "Artículo con portada",
+            "url" : "https://r5.test/articulo"
+          },
+          "deleted" : false,
+          "id" : "@art",
+          "kind" : "link",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 2,
+          "w" : 260,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        },
+        "requests" : [
+          "GET https://r5.test/articulo",
+          "GET https://r5.test/portada.png"
+        ],
+        "skipped" : "batch_undone",
+        "source" : "html"
+      },
+      "step" : 45
+    },
+    {
+      "do" : "assets",
+      "out" : [
+        {
+          "height" : 100,
+          "id" : "9f083291fa005374aa0b2eb8026a4b6289ee6a711be5f23e4757c74172b69912",
+          "mime" : "image/png",
+          "originalName" : "c.png",
+          "size" : 261,
+          "width" : 200
+        },
+        {
+          "height" : 16,
+          "id" : "51896f457d5dc16cd30f012cc4b103c26c53102dc3454925425bc0a89e37cc35",
+          "mime" : "image/x-icon",
+          "originalName" : "favicon.ico",
+          "size" : 101,
+          "width" : 16
+        },
+        {
+          "height" : 200,
+          "id" : "75995a624e8ba29b6d2946a0f61019742b5b0c29aa7c6594439f0b6a44f72d56",
+          "mime" : "image/png",
+          "originalName" : "foto.png",
+          "size" : 490,
+          "width" : 300
+        },
+        {
+          "height" : 32,
+          "id" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+          "mime" : "image/png",
+          "originalName" : "icono.png",
+          "size" : 99,
+          "width" : 32
+        },
+        {
+          "height" : 160,
+          "id" : "1c71bf016240e33a00b3b6325d0e07417593091a96f4db488c0a5c8cbfde8e64",
+          "mime" : "image/png",
+          "originalName" : "portada.png",
+          "size" : 421,
+          "width" : 320
+        },
+        {
+          "height" : 480,
+          "id" : "d88e0c6aaf5937e3fc2728476203598cb3f77f81c7d7e8ebffba5b93c1a004b2",
+          "mime" : "image/png",
+          "originalName" : "sddefault.jpg",
+          "size" : 1587,
+          "width" : 640
+        }
+      ],
+      "step" : 46
+    },
+    {
+      "do" : "snapshot",
+      "out" : {
+        "assets" : [
+          {
+            "height" : 160,
+            "id" : "1c71bf016240e33a00b3b6325d0e07417593091a96f4db488c0a5c8cbfde8e64",
+            "mime" : "image/png",
+            "originalName" : "portada.png",
+            "size" : 421,
+            "width" : 320
+          },
+          {
+            "height" : 16,
+            "id" : "51896f457d5dc16cd30f012cc4b103c26c53102dc3454925425bc0a89e37cc35",
+            "mime" : "image/x-icon",
+            "originalName" : "favicon.ico",
+            "size" : 101,
+            "width" : 16
+          },
+          {
+            "height" : 200,
+            "id" : "75995a624e8ba29b6d2946a0f61019742b5b0c29aa7c6594439f0b6a44f72d56",
+            "mime" : "image/png",
+            "originalName" : "foto.png",
+            "size" : 490,
+            "width" : 300
+          },
+          {
+            "height" : 32,
+            "id" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+            "mime" : "image/png",
+            "originalName" : "icono.png",
+            "size" : 99,
+            "width" : 32
+          },
+          {
+            "height" : 100,
+            "id" : "9f083291fa005374aa0b2eb8026a4b6289ee6a711be5f23e4757c74172b69912",
+            "mime" : "image/png",
+            "originalName" : "c.png",
+            "size" : 261,
+            "width" : 200
+          },
+          {
+            "height" : 480,
+            "id" : "d88e0c6aaf5937e3fc2728476203598cb3f77f81c7d7e8ebffba5b93c1a004b2",
+            "mime" : "image/png",
+            "originalName" : "sddefault.jpg",
+            "size" : 1587,
+            "width" : 640
+          }
+        ],
+        "batches" : [
+          {
+            "actor" : "user",
+            "id" : "@W1",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W2",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W3",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W4",
+            "intent" : "Actualizar vista previa",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W5",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@crear",
+            "status" : "undone"
+          },
+          {
+            "actor" : "user",
+            "id" : "@mover",
+            "status" : "undone"
+          },
+          {
+            "actor" : "user",
+            "id" : "@deshacerMover",
+            "intent" : "undo @mover",
+            "status" : "undone",
+            "undoOf" : "@mover"
+          },
+          {
+            "actor" : "user",
+            "id" : "@rehacerMover",
+            "intent" : "undo @deshacerMover: undo @mover",
+            "status" : "undone",
+            "undoOf" : "@deshacerMover"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W6",
+            "intent" : "undo @rehacerMover: undo @deshacerMover: undo @mover",
+            "status" : "applied",
+            "undoOf" : "@rehacerMover"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W7",
+            "intent" : "undo @crear",
+            "status" : "applied",
+            "undoOf" : "@crear"
+          },
+          {
+            "actor" : "user",
+            "id" : "@crear2",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@mover2",
+            "status" : "undone"
+          },
+          {
+            "actor" : "user",
+            "id" : "@titulo2",
+            "status" : "undone"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W8",
+            "intent" : "undo @titulo2",
+            "status" : "applied",
+            "undoOf" : "@titulo2"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W9",
+            "intent" : "undo @mover2",
+            "status" : "applied",
+            "undoOf" : "@mover2"
+          },
+          {
+            "actor" : "user",
+            "id" : "@crear3",
+            "status" : "undone"
+          },
+          {
+            "actor" : "user",
+            "id" : "@deshacer3",
+            "intent" : "undo @crear3",
+            "status" : "undone",
+            "undoOf" : "@crear3"
+          },
+          {
+            "actor" : "user",
+            "id" : "@rehacer3",
+            "intent" : "undo @deshacer3: undo @crear3",
+            "status" : "undone",
+            "undoOf" : "@deshacer3"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W10",
+            "intent" : "undo @rehacer3: undo @deshacer3: undo @crear3",
+            "status" : "applied",
+            "undoOf" : "@rehacer3"
+          }
+        ],
+        "boards" : [
+          {
+            "deleted" : false,
+            "id" : "@r5",
+            "permission" : "free",
+            "title" : "Ronda 5",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "boardsFts" : [
+          {
+            "boardId" : "@r5",
+            "title" : "Ronda 5"
+          }
+        ],
+        "changes" : [
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@r5",
+              "permission" : "free",
+              "title" : "Ronda 5",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W1",
+            "boardId" : "@r5",
+            "entity" : "board",
+            "entityId" : "@r5",
+            "op" : "create",
+            "seq" : 1
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "siteName" : "r5.test",
+                "url" : "https://r5.test/articulo"
+              },
+              "deleted" : false,
+              "id" : "@art",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W2",
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@art",
+            "op" : "create",
+            "seq" : 2
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "1c71bf016240e33a00b3b6325d0e07417593091a96f4db488c0a5c8cbfde8e64",
+                "imageURL" : "https://r5.test/portada.png",
+                "siteName" : "r5.test",
+                "summary" : "Resumen del artículo",
+                "title" : "Artículo con portada",
+                "url" : "https://r5.test/articulo"
+              },
+              "deleted" : false,
+              "id" : "@art",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W2",
+            "before" : {
+              "boardId" : "@r5",
+              "content" : {
+                "siteName" : "r5.test",
+                "url" : "https://r5.test/articulo"
+              },
+              "deleted" : false,
+              "id" : "@art",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@art",
+            "op" : "update",
+            "seq" : 3
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "siteName" : "r5.test",
+                "url" : "https://r5.test/cambia"
+              },
+              "deleted" : false,
+              "id" : "@cam",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 400,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W3",
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@cam",
+            "op" : "create",
+            "seq" : 4
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "9f083291fa005374aa0b2eb8026a4b6289ee6a711be5f23e4757c74172b69912",
+                "imageURL" : "https://r5.test/c.png",
+                "siteName" : "r5.test",
+                "title" : "Página que cambia",
+                "url" : "https://r5.test/cambia"
+              },
+              "deleted" : false,
+              "id" : "@cam",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 400,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W3",
+            "before" : {
+              "boardId" : "@r5",
+              "content" : {
+                "siteName" : "r5.test",
+                "url" : "https://r5.test/cambia"
+              },
+              "deleted" : false,
+              "id" : "@cam",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 400,
+              "y" : 0,
+              "z" : 2
+            },
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@cam",
+            "op" : "update",
+            "seq" : 5
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "contentType" : "text/html",
+                "iconAssetId" : "51896f457d5dc16cd30f012cc4b103c26c53102dc3454925425bc0a89e37cc35",
+                "siteName" : "r5.test",
+                "title" : "Página que cambia",
+                "url" : "https://r5.test/cambia"
+              },
+              "deleted" : false,
+              "id" : "@cam",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 260,
+              "x" : 400,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W4",
+            "before" : {
+              "boardId" : "@r5",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "9f083291fa005374aa0b2eb8026a4b6289ee6a711be5f23e4757c74172b69912",
+                "imageURL" : "https://r5.test/c.png",
+                "siteName" : "r5.test",
+                "title" : "Página que cambia",
+                "url" : "https://r5.test/cambia"
+              },
+              "deleted" : false,
+              "id" : "@cam",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 400,
+              "y" : 0,
+              "z" : 2
+            },
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@cam",
+            "op" : "update",
+            "seq" : 6
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "imageURL" : "https://i.ytimg.com/vi/AAAAAAAAAA1/hqdefault.jpg",
+                "url" : "https://www.youtube.com/watch?v=AAAAAAAAAA1",
+                "videoId" : "AAAAAAAAAA1"
+              },
+              "deleted" : false,
+              "id" : "@vid",
+              "kind" : "video",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 320,
+              "x" : 800,
+              "y" : 0,
+              "z" : 3
+            },
+            "batchId" : "@W5",
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@vid",
+            "op" : "create",
+            "seq" : 7
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "imageAssetId" : "d88e0c6aaf5937e3fc2728476203598cb3f77f81c7d7e8ebffba5b93c1a004b2",
+                "imageURL" : "https://i.ytimg.com/vi/AAAAAAAAAA1/sddefault.jpg",
+                "title" : "Vídeo sin inserción",
+                "url" : "https://www.youtube.com/watch?v=AAAAAAAAAA1",
+                "videoId" : "AAAAAAAAAA1"
+              },
+              "deleted" : false,
+              "id" : "@vid",
+              "kind" : "video",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 320,
+              "x" : 800,
+              "y" : 0,
+              "z" : 3
+            },
+            "batchId" : "@W5",
+            "before" : {
+              "boardId" : "@r5",
+              "content" : {
+                "imageURL" : "https://i.ytimg.com/vi/AAAAAAAAAA1/hqdefault.jpg",
+                "url" : "https://www.youtube.com/watch?v=AAAAAAAAAA1",
+                "videoId" : "AAAAAAAAAA1"
+              },
+              "deleted" : false,
+              "id" : "@vid",
+              "kind" : "video",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 320,
+              "x" : 800,
+              "y" : 0,
+              "z" : 3
+            },
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@vid",
+            "op" : "update",
+            "seq" : 8
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "siteName" : "r5.test",
+                "url" : "https://r5.test/candidatos"
+              },
+              "deleted" : false,
+              "id" : "@movida",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 4
+            },
+            "batchId" : "@crear",
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@movida",
+            "op" : "create",
+            "seq" : 9
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "siteName" : "r5.test",
+                "url" : "https://r5.test/candidatos"
+              },
+              "deleted" : false,
+              "id" : "@movida",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 100,
+              "y" : 650,
+              "z" : 4
+            },
+            "batchId" : "@mover",
+            "before" : {
+              "boardId" : "@r5",
+              "content" : {
+                "siteName" : "r5.test",
+                "url" : "https://r5.test/candidatos"
+              },
+              "deleted" : false,
+              "id" : "@movida",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 4
+            },
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@movida",
+            "op" : "update",
+            "seq" : 10
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "75995a624e8ba29b6d2946a0f61019742b5b0c29aa7c6594439f0b6a44f72d56",
+                "imageURL" : "https://cdn.r5.test/foto.png",
+                "siteName" : "r5.test",
+                "title" : "Candidatos de imagen",
+                "url" : "https://r5.test/candidatos"
+              },
+              "deleted" : false,
+              "id" : "@movida",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 260,
+              "x" : 100,
+              "y" : 650,
+              "z" : 4
+            },
+            "batchId" : "@crear",
+            "before" : {
+              "boardId" : "@r5",
+              "content" : {
+                "siteName" : "r5.test",
+                "url" : "https://r5.test/candidatos"
+              },
+              "deleted" : false,
+              "id" : "@movida",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 100,
+              "y" : 650,
+              "z" : 4
+            },
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@movida",
+            "op" : "update",
+            "seq" : 11
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "75995a624e8ba29b6d2946a0f61019742b5b0c29aa7c6594439f0b6a44f72d56",
+                "imageURL" : "https://cdn.r5.test/foto.png",
+                "siteName" : "r5.test",
+                "title" : "Candidatos de imagen",
+                "url" : "https://r5.test/candidatos"
+              },
+              "deleted" : false,
+              "id" : "@movida",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 4,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 4
+            },
+            "batchId" : "@deshacerMover",
+            "before" : {
+              "boardId" : "@r5",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "75995a624e8ba29b6d2946a0f61019742b5b0c29aa7c6594439f0b6a44f72d56",
+                "imageURL" : "https://cdn.r5.test/foto.png",
+                "siteName" : "r5.test",
+                "title" : "Candidatos de imagen",
+                "url" : "https://r5.test/candidatos"
+              },
+              "deleted" : false,
+              "id" : "@movida",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 260,
+              "x" : 100,
+              "y" : 650,
+              "z" : 4
+            },
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@movida",
+            "op" : "update",
+            "seq" : 12
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "75995a624e8ba29b6d2946a0f61019742b5b0c29aa7c6594439f0b6a44f72d56",
+                "imageURL" : "https://cdn.r5.test/foto.png",
+                "siteName" : "r5.test",
+                "title" : "Candidatos de imagen",
+                "url" : "https://r5.test/candidatos"
+              },
+              "deleted" : false,
+              "id" : "@movida",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 5,
+              "w" : 260,
+              "x" : 100,
+              "y" : 650,
+              "z" : 4
+            },
+            "batchId" : "@rehacerMover",
+            "before" : {
+              "boardId" : "@r5",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "75995a624e8ba29b6d2946a0f61019742b5b0c29aa7c6594439f0b6a44f72d56",
+                "imageURL" : "https://cdn.r5.test/foto.png",
+                "siteName" : "r5.test",
+                "title" : "Candidatos de imagen",
+                "url" : "https://r5.test/candidatos"
+              },
+              "deleted" : false,
+              "id" : "@movida",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 4,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 4
+            },
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@movida",
+            "op" : "update",
+            "seq" : 13
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "75995a624e8ba29b6d2946a0f61019742b5b0c29aa7c6594439f0b6a44f72d56",
+                "imageURL" : "https://cdn.r5.test/foto.png",
+                "siteName" : "r5.test",
+                "title" : "Candidatos de imagen",
+                "url" : "https://r5.test/candidatos"
+              },
+              "deleted" : false,
+              "id" : "@movida",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 6,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 4
+            },
+            "batchId" : "@W6",
+            "before" : {
+              "boardId" : "@r5",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "75995a624e8ba29b6d2946a0f61019742b5b0c29aa7c6594439f0b6a44f72d56",
+                "imageURL" : "https://cdn.r5.test/foto.png",
+                "siteName" : "r5.test",
+                "title" : "Candidatos de imagen",
+                "url" : "https://r5.test/candidatos"
+              },
+              "deleted" : false,
+              "id" : "@movida",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 5,
+              "w" : 260,
+              "x" : 100,
+              "y" : 650,
+              "z" : 4
+            },
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@movida",
+            "op" : "update",
+            "seq" : 14
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "75995a624e8ba29b6d2946a0f61019742b5b0c29aa7c6594439f0b6a44f72d56",
+                "imageURL" : "https://cdn.r5.test/foto.png",
+                "siteName" : "r5.test",
+                "title" : "Candidatos de imagen",
+                "url" : "https://r5.test/candidatos"
+              },
+              "deleted" : true,
+              "id" : "@movida",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 7,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 4
+            },
+            "batchId" : "@W7",
+            "before" : {
+              "boardId" : "@r5",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "75995a624e8ba29b6d2946a0f61019742b5b0c29aa7c6594439f0b6a44f72d56",
+                "imageURL" : "https://cdn.r5.test/foto.png",
+                "siteName" : "r5.test",
+                "title" : "Candidatos de imagen",
+                "url" : "https://r5.test/candidatos"
+              },
+              "deleted" : false,
+              "id" : "@movida",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 6,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 4
+            },
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@movida",
+            "op" : "delete",
+            "seq" : 15
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "siteName" : "r5.test",
+                "url" : "https://r5.test/cuatro"
+              },
+              "deleted" : false,
+              "id" : "@editada",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 400,
+              "y" : 600,
+              "z" : 4
+            },
+            "batchId" : "@crear2",
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@editada",
+            "op" : "create",
+            "seq" : 16
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "siteName" : "r5.test",
+                "url" : "https://r5.test/cuatro"
+              },
+              "deleted" : false,
+              "id" : "@editada",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 400,
+              "y" : 680,
+              "z" : 4
+            },
+            "batchId" : "@mover2",
+            "before" : {
+              "boardId" : "@r5",
+              "content" : {
+                "siteName" : "r5.test",
+                "url" : "https://r5.test/cuatro"
+              },
+              "deleted" : false,
+              "id" : "@editada",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 400,
+              "y" : 600,
+              "z" : 4
+            },
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@editada",
+            "op" : "update",
+            "seq" : 17
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "contentType" : "text/html",
+                "iconAssetId" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+                "siteName" : "r5.test",
+                "title" : "Cuatro candidatos",
+                "url" : "https://r5.test/cuatro"
+              },
+              "deleted" : false,
+              "id" : "@editada",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 260,
+              "x" : 400,
+              "y" : 680,
+              "z" : 4
+            },
+            "batchId" : "@crear2",
+            "before" : {
+              "boardId" : "@r5",
+              "content" : {
+                "siteName" : "r5.test",
+                "url" : "https://r5.test/cuatro"
+              },
+              "deleted" : false,
+              "id" : "@editada",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 400,
+              "y" : 680,
+              "z" : 4
+            },
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@editada",
+            "op" : "update",
+            "seq" : 18
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "contentType" : "text/html",
+                "iconAssetId" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+                "siteName" : "r5.test",
+                "title" : "Mi título",
+                "titleEdited" : true,
+                "url" : "https://r5.test/cuatro"
+              },
+              "deleted" : false,
+              "id" : "@editada",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 4,
+              "w" : 260,
+              "x" : 400,
+              "y" : 680,
+              "z" : 4
+            },
+            "batchId" : "@titulo2",
+            "before" : {
+              "boardId" : "@r5",
+              "content" : {
+                "contentType" : "text/html",
+                "iconAssetId" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+                "siteName" : "r5.test",
+                "title" : "Cuatro candidatos",
+                "url" : "https://r5.test/cuatro"
+              },
+              "deleted" : false,
+              "id" : "@editada",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 260,
+              "x" : 400,
+              "y" : 680,
+              "z" : 4
+            },
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@editada",
+            "op" : "update",
+            "seq" : 19
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "contentType" : "text/html",
+                "iconAssetId" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+                "siteName" : "r5.test",
+                "title" : "Cuatro candidatos",
+                "url" : "https://r5.test/cuatro"
+              },
+              "deleted" : false,
+              "id" : "@editada",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 5,
+              "w" : 260,
+              "x" : 400,
+              "y" : 680,
+              "z" : 4
+            },
+            "batchId" : "@W8",
+            "before" : {
+              "boardId" : "@r5",
+              "content" : {
+                "contentType" : "text/html",
+                "iconAssetId" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+                "siteName" : "r5.test",
+                "title" : "Mi título",
+                "titleEdited" : true,
+                "url" : "https://r5.test/cuatro"
+              },
+              "deleted" : false,
+              "id" : "@editada",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 4,
+              "w" : 260,
+              "x" : 400,
+              "y" : 680,
+              "z" : 4
+            },
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@editada",
+            "op" : "update",
+            "seq" : 20
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "contentType" : "text/html",
+                "iconAssetId" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+                "siteName" : "r5.test",
+                "title" : "Cuatro candidatos",
+                "url" : "https://r5.test/cuatro"
+              },
+              "deleted" : false,
+              "id" : "@editada",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 6,
+              "w" : 260,
+              "x" : 400,
+              "y" : 600,
+              "z" : 4
+            },
+            "batchId" : "@W9",
+            "before" : {
+              "boardId" : "@r5",
+              "content" : {
+                "contentType" : "text/html",
+                "iconAssetId" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+                "siteName" : "r5.test",
+                "title" : "Cuatro candidatos",
+                "url" : "https://r5.test/cuatro"
+              },
+              "deleted" : false,
+              "id" : "@editada",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 5,
+              "w" : 260,
+              "x" : 400,
+              "y" : 680,
+              "z" : 4
+            },
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@editada",
+            "op" : "update",
+            "seq" : 21
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "siteName" : "r5.test",
+                "url" : "https://r5.test/articulo"
+              },
+              "deleted" : false,
+              "id" : "@rehecha",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 800,
+              "y" : 600,
+              "z" : 5
+            },
+            "batchId" : "@crear3",
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@rehecha",
+            "op" : "create",
+            "seq" : 22
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "siteName" : "r5.test",
+                "url" : "https://r5.test/articulo"
+              },
+              "deleted" : true,
+              "id" : "@rehecha",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 800,
+              "y" : 600,
+              "z" : 5
+            },
+            "batchId" : "@deshacer3",
+            "before" : {
+              "boardId" : "@r5",
+              "content" : {
+                "siteName" : "r5.test",
+                "url" : "https://r5.test/articulo"
+              },
+              "deleted" : false,
+              "id" : "@rehecha",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 800,
+              "y" : 600,
+              "z" : 5
+            },
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@rehecha",
+            "op" : "delete",
+            "seq" : 23
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "siteName" : "r5.test",
+                "url" : "https://r5.test/articulo"
+              },
+              "deleted" : false,
+              "id" : "@rehecha",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 260,
+              "x" : 800,
+              "y" : 600,
+              "z" : 5
+            },
+            "batchId" : "@rehacer3",
+            "before" : {
+              "boardId" : "@r5",
+              "content" : {
+                "siteName" : "r5.test",
+                "url" : "https://r5.test/articulo"
+              },
+              "deleted" : true,
+              "id" : "@rehecha",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 800,
+              "y" : 600,
+              "z" : 5
+            },
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@rehecha",
+            "op" : "create",
+            "seq" : 24
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "1c71bf016240e33a00b3b6325d0e07417593091a96f4db488c0a5c8cbfde8e64",
+                "imageURL" : "https://r5.test/portada.png",
+                "siteName" : "r5.test",
+                "summary" : "Resumen del artículo",
+                "title" : "Artículo con portada",
+                "url" : "https://r5.test/articulo"
+              },
+              "deleted" : false,
+              "id" : "@rehecha",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 4,
+              "w" : 260,
+              "x" : 800,
+              "y" : 600,
+              "z" : 5
+            },
+            "batchId" : "@rehacer3",
+            "before" : {
+              "boardId" : "@r5",
+              "content" : {
+                "siteName" : "r5.test",
+                "url" : "https://r5.test/articulo"
+              },
+              "deleted" : false,
+              "id" : "@rehecha",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 260,
+              "x" : 800,
+              "y" : 600,
+              "z" : 5
+            },
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@rehecha",
+            "op" : "update",
+            "seq" : 25
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "1c71bf016240e33a00b3b6325d0e07417593091a96f4db488c0a5c8cbfde8e64",
+                "imageURL" : "https://r5.test/portada.png",
+                "siteName" : "r5.test",
+                "summary" : "Resumen del artículo",
+                "title" : "Artículo con portada",
+                "url" : "https://r5.test/articulo"
+              },
+              "deleted" : true,
+              "id" : "@rehecha",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 5,
+              "w" : 260,
+              "x" : 800,
+              "y" : 600,
+              "z" : 5
+            },
+            "batchId" : "@W10",
+            "before" : {
+              "boardId" : "@r5",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "1c71bf016240e33a00b3b6325d0e07417593091a96f4db488c0a5c8cbfde8e64",
+                "imageURL" : "https://r5.test/portada.png",
+                "siteName" : "r5.test",
+                "summary" : "Resumen del artículo",
+                "title" : "Artículo con portada",
+                "url" : "https://r5.test/articulo"
+              },
+              "deleted" : false,
+              "id" : "@rehecha",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 4,
+              "w" : 260,
+              "x" : 800,
+              "y" : 600,
+              "z" : 5
+            },
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@rehecha",
+            "op" : "delete",
+            "seq" : 26
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@r5",
+              "content" : {
+                "siteName" : "r5.test",
+                "url" : "https://r5.test/articulo"
+              },
+              "deleted" : true,
+              "id" : "@rehecha",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 6,
+              "w" : 260,
+              "x" : 800,
+              "y" : 600,
+              "z" : 5
+            },
+            "batchId" : "@W10",
+            "before" : {
+              "boardId" : "@r5",
+              "content" : {
+                "contentType" : "text/html",
+                "imageAssetId" : "1c71bf016240e33a00b3b6325d0e07417593091a96f4db488c0a5c8cbfde8e64",
+                "imageURL" : "https://r5.test/portada.png",
+                "siteName" : "r5.test",
+                "summary" : "Resumen del artículo",
+                "title" : "Artículo con portada",
+                "url" : "https://r5.test/articulo"
+              },
+              "deleted" : true,
+              "id" : "@rehecha",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 5,
+              "w" : 260,
+              "x" : 800,
+              "y" : 600,
+              "z" : 5
+            },
+            "boardId" : "@r5",
+            "entity" : "item",
+            "entityId" : "@rehecha",
+            "op" : "update",
+            "seq" : 27
+          }
+        ],
+        "connections" : [
+
+        ],
+        "items" : [
+          {
+            "boardId" : "@r5",
+            "content" : {
+              "contentType" : "text/html",
+              "imageAssetId" : "1c71bf016240e33a00b3b6325d0e07417593091a96f4db488c0a5c8cbfde8e64",
+              "imageURL" : "https://r5.test/portada.png",
+              "siteName" : "r5.test",
+              "summary" : "Resumen del artículo",
+              "title" : "Artículo con portada",
+              "url" : "https://r5.test/articulo"
+            },
+            "deleted" : false,
+            "id" : "@art",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 260,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@r5",
+            "content" : {
+              "contentType" : "text/html",
+              "iconAssetId" : "51896f457d5dc16cd30f012cc4b103c26c53102dc3454925425bc0a89e37cc35",
+              "siteName" : "r5.test",
+              "title" : "Página que cambia",
+              "url" : "https://r5.test/cambia"
+            },
+            "deleted" : false,
+            "id" : "@cam",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 260,
+            "x" : 400,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "@r5",
+            "content" : {
+              "imageAssetId" : "d88e0c6aaf5937e3fc2728476203598cb3f77f81c7d7e8ebffba5b93c1a004b2",
+              "imageURL" : "https://i.ytimg.com/vi/AAAAAAAAAA1/sddefault.jpg",
+              "title" : "Vídeo sin inserción",
+              "url" : "https://www.youtube.com/watch?v=AAAAAAAAAA1",
+              "videoId" : "AAAAAAAAAA1"
+            },
+            "deleted" : false,
+            "id" : "@vid",
+            "kind" : "video",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 320,
+            "x" : 800,
+            "y" : 0,
+            "z" : 3
+          },
+          {
+            "boardId" : "@r5",
+            "content" : {
+              "contentType" : "text/html",
+              "imageAssetId" : "75995a624e8ba29b6d2946a0f61019742b5b0c29aa7c6594439f0b6a44f72d56",
+              "imageURL" : "https://cdn.r5.test/foto.png",
+              "siteName" : "r5.test",
+              "title" : "Candidatos de imagen",
+              "url" : "https://r5.test/candidatos"
+            },
+            "deleted" : true,
+            "id" : "@movida",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 7,
+            "w" : 260,
+            "x" : 0,
+            "y" : 600,
+            "z" : 4
+          },
+          {
+            "boardId" : "@r5",
+            "content" : {
+              "contentType" : "text/html",
+              "iconAssetId" : "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+              "siteName" : "r5.test",
+              "title" : "Cuatro candidatos",
+              "url" : "https://r5.test/cuatro"
+            },
+            "deleted" : false,
+            "id" : "@editada",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 6,
+            "w" : 260,
+            "x" : 400,
+            "y" : 600,
+            "z" : 4
+          },
+          {
+            "boardId" : "@r5",
+            "content" : {
+              "siteName" : "r5.test",
+              "url" : "https://r5.test/articulo"
+            },
+            "deleted" : true,
+            "id" : "@rehecha",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 6,
+            "w" : 260,
+            "x" : 800,
+            "y" : 600,
+            "z" : 5
+          }
+        ],
+        "itemsFts" : [
+          {
+            "boardId" : "@r5",
+            "body" : "https://r5.test/articulo\nResumen del artículo\nr5.test",
+            "itemId" : "@art",
+            "kind" : "link",
+            "title" : "Artículo con portada"
+          },
+          {
+            "boardId" : "@r5",
+            "body" : "https://r5.test/cambia\nr5.test",
+            "itemId" : "@cam",
+            "kind" : "link",
+            "title" : "Página que cambia"
+          },
+          {
+            "boardId" : "@r5",
+            "body" : "https://r5.test/cuatro\nr5.test",
+            "itemId" : "@editada",
+            "kind" : "link",
+            "title" : "Cuatro candidatos"
+          },
+          {
+            "boardId" : "@r5",
+            "body" : "https://www.youtube.com/watch?v=AAAAAAAAAA1",
+            "itemId" : "@vid",
+            "kind" : "video",
+            "title" : "Vídeo sin inserción"
+          }
+        ],
+        "links" : [
+
+        ]
+      },
+      "step" : 47
+    }
+  ]
+}

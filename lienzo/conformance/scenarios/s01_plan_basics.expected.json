@@ -1,0 +1,3940 @@
+{
+  "steps" : [
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@map",
+        "changes" : 19,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@root",
+            "kind" : "note",
+            "op" : 0,
+            "ref" : "root"
+          },
+          {
+            "entity" : "item",
+            "id" : "@sub",
+            "kind" : "note",
+            "op" : 1,
+            "ref" : "sub"
+          },
+          {
+            "entity" : "item",
+            "id" : "@lnk",
+            "kind" : "link",
+            "op" : 2,
+            "ref" : "lnk"
+          },
+          {
+            "entity" : "item",
+            "id" : "@vid",
+            "kind" : "video",
+            "op" : 3,
+            "ref" : "vid"
+          },
+          {
+            "entity" : "item",
+            "id" : "@col",
+            "kind" : "column",
+            "op" : 4,
+            "ref" : "col"
+          },
+          {
+            "entity" : "item",
+            "id" : "@t1",
+            "kind" : "note",
+            "op" : 5,
+            "ref" : "t1"
+          },
+          {
+            "entity" : "item",
+            "id" : "@t0",
+            "kind" : "note",
+            "op" : 6,
+            "ref" : "t0"
+          },
+          {
+            "entity" : "connection",
+            "id" : "@c1",
+            "op" : 7,
+            "ref" : "c1"
+          },
+          {
+            "entity" : "board",
+            "id" : "@det",
+            "op" : 8,
+            "ref" : "det"
+          },
+          {
+            "entity" : "item",
+            "id" : "@inner",
+            "kind" : "note",
+            "op" : 9,
+            "ref" : "inner"
+          },
+          {
+            "entity" : "item",
+            "id" : "@r1",
+            "kind" : "ref",
+            "op" : 10,
+            "ref" : "r1"
+          },
+          {
+            "entity" : "item",
+            "id" : "@r2",
+            "kind" : "ref",
+            "op" : 11,
+            "ref" : "r2"
+          },
+          {
+            "entity" : "item",
+            "id" : "@xy",
+            "kind" : "note",
+            "op" : 13,
+            "ref" : "xy"
+          },
+          {
+            "entity" : "item",
+            "id" : "@ats",
+            "kind" : "note",
+            "op" : 14,
+            "ref" : "ats"
+          },
+          {
+            "entity" : "item",
+            "id" : "@ato",
+            "kind" : "note",
+            "op" : 15,
+            "ref" : "ato"
+          }
+        ],
+        "refs" : {
+          "ato" : "@ato",
+          "ats" : "@ats",
+          "c1" : "@c1",
+          "col" : "@col",
+          "det" : "@det",
+          "det.card" : "@det_card",
+          "inner" : "@inner",
+          "lnk" : "@lnk",
+          "r1" : "@r1",
+          "r2" : "@r2",
+          "root" : "@root",
+          "sub" : "@sub",
+          "t0" : "@t0",
+          "t1" : "@t1",
+          "vid" : "@vid",
+          "xy" : "@xy"
+        },
+        "status" : "applied"
+      },
+      "step" : 0
+    },
+    {
+      "do" : "snapshot",
+      "out" : {
+        "assets" : [
+
+        ],
+        "batches" : [
+          {
+            "actor" : "user",
+            "id" : "@seed",
+            "intent" : "seed",
+            "status" : "applied"
+          },
+          {
+            "actor" : "agent:test",
+            "id" : "@map",
+            "intent" : "mapa",
+            "status" : "applied"
+          }
+        ],
+        "boards" : [
+          {
+            "deleted" : false,
+            "id" : "bbmain2222",
+            "permission" : "free",
+            "title" : "Proyecto",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@det",
+            "parentId" : "bbmain2222",
+            "permission" : "free",
+            "title" : "Detalle",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          }
+        ],
+        "boardsFts" : [
+          {
+            "boardId" : "@det",
+            "title" : "Detalle"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "title" : "Proyecto"
+          }
+        ],
+        "changes" : [
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbmain2222",
+              "permission" : "free",
+              "title" : "Proyecto",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbmain2222",
+            "entity" : "board",
+            "entityId" : "bbmain2222",
+            "op" : "create",
+            "seq" : 1
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "color" : "yellow",
+              "content" : {
+                "text" : "Tema central"
+              },
+              "deleted" : false,
+              "id" : "@root",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@root",
+            "op" : "create",
+            "seq" : 2
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Subtema"
+              },
+              "deleted" : false,
+              "id" : "@sub",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 280,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@sub",
+            "op" : "create",
+            "seq" : 3
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "siteName" : "example.com",
+                "summary" : "Resumen del artículo",
+                "title" : "Artículo",
+                "url" : "https://example.com/articulo"
+              },
+              "deleted" : false,
+              "id" : "@lnk",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 260,
+              "x" : 600,
+              "y" : 0,
+              "z" : 3
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@lnk",
+            "op" : "create",
+            "seq" : 4
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+                "title" : "Vídeo",
+                "url" : "https://youtu.be/dQw4w9WgXcQ",
+                "videoId" : "dQw4w9WgXcQ"
+              },
+              "deleted" : false,
+              "id" : "@vid",
+              "kind" : "video",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 320,
+              "x" : 0,
+              "y" : 276,
+              "z" : 4
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@vid",
+            "op" : "create",
+            "seq" : 5
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "title" : "Pendiente"
+              },
+              "deleted" : false,
+              "id" : "@col",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 5
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@col",
+            "op" : "create",
+            "seq" : 6
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Tarea en columna"
+              },
+              "deleted" : false,
+              "id" : "@t1",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 12,
+              "y" : 644,
+              "z" : 6
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@t1",
+            "op" : "create",
+            "seq" : 7
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Primera"
+              },
+              "deleted" : false,
+              "id" : "@t0",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : -1,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 12,
+              "y" : 644,
+              "z" : 7
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@t0",
+            "op" : "create",
+            "seq" : 8
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "deleted" : false,
+              "fromId" : "@root",
+              "id" : "@c1",
+              "label" : "incluye",
+              "toId" : "@sub",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "connection",
+            "entityId" : "@c1",
+            "op" : "create",
+            "seq" : 9
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "deleted" : false,
+              "id" : "@det",
+              "parentId" : "bbmain2222",
+              "permission" : "free",
+              "title" : "Detalle",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@map",
+            "boardId" : "@det",
+            "entity" : "board",
+            "entityId" : "@det",
+            "op" : "create",
+            "seq" : 10
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "linkedBoardId" : "@det"
+              },
+              "deleted" : false,
+              "id" : "@det_card",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 900,
+              "y" : 600,
+              "z" : 8
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@det_card",
+            "op" : "create",
+            "seq" : 11
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@det",
+              "content" : {
+                "text" : "dentro"
+              },
+              "deleted" : false,
+              "id" : "@inner",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@map",
+            "boardId" : "@det",
+            "entity" : "item",
+            "entityId" : "@inner",
+            "op" : "create",
+            "seq" : 12
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "linkedBoardId" : "@det"
+              },
+              "deleted" : false,
+              "id" : "@r1",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 900,
+              "y" : 800,
+              "z" : 9
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@r1",
+            "op" : "create",
+            "seq" : 13
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@det",
+              "content" : {
+                "linkedBoardId" : "bbmain2222",
+                "linkedItemId" : "@root"
+              },
+              "deleted" : false,
+              "id" : "@r2",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 260,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@map",
+            "boardId" : "@det",
+            "entity" : "item",
+            "entityId" : "@r2",
+            "op" : "create",
+            "seq" : 14
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "color" : "green",
+              "content" : {
+                "text" : "Subtema editado"
+              },
+              "deleted" : false,
+              "id" : "@sub",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 2,
+              "w" : 220,
+              "x" : 280,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@map",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Subtema"
+              },
+              "deleted" : false,
+              "id" : "@sub",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 280,
+              "y" : 0,
+              "z" : 2
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@sub",
+            "op" : "update",
+            "seq" : 15
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Texto en x,y"
+              },
+              "deleted" : false,
+              "h" : 120,
+              "id" : "@xy",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 300,
+              "x" : -300,
+              "y" : -200,
+              "z" : 10
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@xy",
+            "op" : "create",
+            "seq" : 16
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "at string"
+              },
+              "deleted" : false,
+              "id" : "@ats",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1500,
+              "y" : 40,
+              "z" : 11
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@ats",
+            "op" : "create",
+            "seq" : 17
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "at object"
+              },
+              "deleted" : false,
+              "id" : "@ato",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1500,
+              "y" : 140,
+              "z" : 12
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@ato",
+            "op" : "create",
+            "seq" : 18
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "siteName" : "example.com",
+                "summary" : "Resumen del artículo",
+                "title" : "Artículo",
+                "url" : "https://example.com/articulo"
+              },
+              "deleted" : false,
+              "id" : "@lnk",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 2,
+              "w" : 260,
+              "x" : -300,
+              "y" : 970,
+              "z" : 3
+            },
+            "batchId" : "@map",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "siteName" : "example.com",
+                "summary" : "Resumen del artículo",
+                "title" : "Artículo",
+                "url" : "https://example.com/articulo"
+              },
+              "deleted" : false,
+              "id" : "@lnk",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 260,
+              "x" : 600,
+              "y" : 0,
+              "z" : 3
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@lnk",
+            "op" : "update",
+            "seq" : 19
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+                "title" : "Vídeo",
+                "url" : "https://youtu.be/dQw4w9WgXcQ",
+                "videoId" : "dQw4w9WgXcQ"
+              },
+              "deleted" : false,
+              "id" : "@vid",
+              "kind" : "video",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 2,
+              "w" : 320,
+              "x" : 0,
+              "y" : 970,
+              "z" : 4
+            },
+            "batchId" : "@map",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+                "title" : "Vídeo",
+                "url" : "https://youtu.be/dQw4w9WgXcQ",
+                "videoId" : "dQw4w9WgXcQ"
+              },
+              "deleted" : false,
+              "id" : "@vid",
+              "kind" : "video",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 320,
+              "x" : 0,
+              "y" : 276,
+              "z" : 4
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@vid",
+            "op" : "update",
+            "seq" : 20
+          }
+        ],
+        "connections" : [
+          {
+            "boardId" : "bbmain2222",
+            "deleted" : false,
+            "fromId" : "@root",
+            "id" : "@c1",
+            "label" : "incluye",
+            "toId" : "@sub",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          }
+        ],
+        "items" : [
+          {
+            "boardId" : "bbmain2222",
+            "color" : "yellow",
+            "content" : {
+              "text" : "Tema central"
+            },
+            "deleted" : false,
+            "id" : "@root",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbmain2222",
+            "color" : "green",
+            "content" : {
+              "text" : "Subtema editado"
+            },
+            "deleted" : false,
+            "id" : "@sub",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 220,
+            "x" : 280,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "siteName" : "example.com",
+              "summary" : "Resumen del artículo",
+              "title" : "Artículo",
+              "url" : "https://example.com/articulo"
+            },
+            "deleted" : false,
+            "id" : "@lnk",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 260,
+            "x" : -300,
+            "y" : 970,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+              "title" : "Vídeo",
+              "url" : "https://youtu.be/dQw4w9WgXcQ",
+              "videoId" : "dQw4w9WgXcQ"
+            },
+            "deleted" : false,
+            "id" : "@vid",
+            "kind" : "video",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 320,
+            "x" : 0,
+            "y" : 970,
+            "z" : 4
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "title" : "Pendiente"
+            },
+            "deleted" : false,
+            "id" : "@col",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 600,
+            "z" : 5
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "text" : "Tarea en columna"
+            },
+            "deleted" : false,
+            "id" : "@t1",
+            "kind" : "note",
+            "parentItemId" : "@col",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 12,
+            "y" : 695,
+            "z" : 6
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "text" : "Primera"
+            },
+            "deleted" : false,
+            "id" : "@t0",
+            "kind" : "note",
+            "parentItemId" : "@col",
+            "sortIndex" : -1,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 12,
+            "y" : 644,
+            "z" : 7
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "linkedBoardId" : "@det"
+            },
+            "deleted" : false,
+            "id" : "@det_card",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 900,
+            "y" : 600,
+            "z" : 8
+          },
+          {
+            "boardId" : "@det",
+            "content" : {
+              "text" : "dentro"
+            },
+            "deleted" : false,
+            "id" : "@inner",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "linkedBoardId" : "@det"
+            },
+            "deleted" : false,
+            "id" : "@r1",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 900,
+            "y" : 800,
+            "z" : 9
+          },
+          {
+            "boardId" : "@det",
+            "content" : {
+              "linkedBoardId" : "bbmain2222",
+              "linkedItemId" : "@root"
+            },
+            "deleted" : false,
+            "id" : "@r2",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 260,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "text" : "Texto en x,y"
+            },
+            "deleted" : false,
+            "h" : 120,
+            "id" : "@xy",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 300,
+            "x" : -300,
+            "y" : -200,
+            "z" : 10
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "text" : "at string"
+            },
+            "deleted" : false,
+            "id" : "@ats",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1500,
+            "y" : 40,
+            "z" : 11
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "text" : "at object"
+            },
+            "deleted" : false,
+            "id" : "@ato",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1500,
+            "y" : 140,
+            "z" : 12
+          }
+        ],
+        "itemsFts" : [
+          {
+            "boardId" : "bbmain2222",
+            "body" : "at object",
+            "itemId" : "@ato",
+            "kind" : "note",
+            "title" : "at object"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "at string",
+            "itemId" : "@ats",
+            "kind" : "note",
+            "title" : "at string"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "",
+            "itemId" : "@col",
+            "kind" : "column",
+            "title" : "Pendiente"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "",
+            "itemId" : "@det_card",
+            "kind" : "board",
+            "title" : "Detalle"
+          },
+          {
+            "boardId" : "@det",
+            "body" : "dentro",
+            "itemId" : "@inner",
+            "kind" : "note",
+            "title" : "dentro"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "https://example.com/articulo\nResumen del artículo\nexample.com",
+            "itemId" : "@lnk",
+            "kind" : "link",
+            "title" : "Artículo"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "",
+            "itemId" : "@r1",
+            "kind" : "ref",
+            "title" : "Detalle"
+          },
+          {
+            "boardId" : "@det",
+            "body" : "",
+            "itemId" : "@r2",
+            "kind" : "ref",
+            "title" : "Proyecto › Tema central"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "Tema central",
+            "itemId" : "@root",
+            "kind" : "note",
+            "title" : "Tema central"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "Subtema editado",
+            "itemId" : "@sub",
+            "kind" : "note",
+            "title" : "Subtema editado"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "Primera",
+            "itemId" : "@t0",
+            "kind" : "note",
+            "title" : "Primera"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "Tarea en columna",
+            "itemId" : "@t1",
+            "kind" : "note",
+            "title" : "Tarea en columna"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "https://youtu.be/dQw4w9WgXcQ",
+            "itemId" : "@vid",
+            "kind" : "video",
+            "title" : "Vídeo"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "Texto en x,y",
+            "itemId" : "@xy",
+            "kind" : "note",
+            "title" : "Texto en x,y"
+          }
+        ],
+        "links" : [
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "@det",
+            "sourceItemId" : "@r2",
+            "targetBoardId" : "bbmain2222",
+            "targetItemId" : "@root"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "bbmain2222",
+            "sourceItemId" : "@det_card",
+            "targetBoardId" : "@det"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "bbmain2222",
+            "sourceItemId" : "@r1",
+            "targetBoardId" : "@det"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "bbmain2222",
+            "sourceItemId" : "@root",
+            "targetBoardId" : "bbmain2222",
+            "targetItemId" : "@sub"
+          }
+        ]
+      },
+      "step" : 1
+    },
+    {
+      "do" : "markdown",
+      "out" : "# Proyecto\n\n`bbmain2222` · /Proyecto · permission: free · 12 cards · 1 connections\n\n## Column: Pendiente `@col`\n\n- [note] **Primera** `@t0`\n- [note] **Tarea en columna** `@t1`\n\n## Cards\n\n- [note] **Texto en x,y** `@xy`\n- [note] **Tema central** `@root` (yellow)\n  → Subtema editado `@sub` \"incluye\"\n- [note] **Subtema editado** `@sub` (green)\n- [note] **at string** `@ats`\n- [note] **at object** `@ato`\n- [board] **Detalle** `@det_card` — ▸ sub-board · 2 cards · /Proyecto/Detalle\n- [ref] **Detalle** `@r1` — ↗ /Proyecto/Detalle\n- [link] **Artículo** `@lnk` — https://example.com/articulo\n  > Resumen del artículo\n- [video] **Vídeo** `@vid` — ▶ https://youtu.be/dQw4w9WgXcQ\n\n## Connections\n\n- Tema central `@root` → Subtema editado `@sub` — \"incluye\" `@c1`\n\n## Detalle\n\n`@det` · /Proyecto/Detalle · permission: free · 2 cards · 0 connections\n\n- [note] **dentro** `@inner`\n- [ref] **Proyecto › Tema central** `@r2` — ↗ /Proyecto#@root\n\n",
+      "step" : 2
+    },
+    {
+      "do" : "list",
+      "out" : [
+        {
+          "h" : 120,
+          "id" : "@xy",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "Texto en x,y",
+          "updatedBy" : "agent:test",
+          "w" : 300,
+          "x" : -300,
+          "y" : -200
+        },
+        {
+          "color" : "yellow",
+          "id" : "@root",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 1,
+          "title" : "Tema central",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "color" : "green",
+          "id" : "@sub",
+          "inConnections" : 1,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "Subtema editado",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 280,
+          "y" : 0
+        },
+        {
+          "id" : "@ats",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "at string",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 1500,
+          "y" : 40
+        },
+        {
+          "id" : "@ato",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "at object",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 1500,
+          "y" : 140
+        },
+        {
+          "children" : [
+            "@t0",
+            "@t1"
+          ],
+          "id" : "@col",
+          "inConnections" : 0,
+          "kind" : "column",
+          "outConnections" : 0,
+          "title" : "Pendiente",
+          "updatedBy" : "agent:test",
+          "w" : 260,
+          "x" : 0,
+          "y" : 600
+        },
+        {
+          "columnId" : "@col",
+          "columnTitle" : "Pendiente",
+          "id" : "@t0",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "Primera",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 12,
+          "y" : 644
+        },
+        {
+          "columnId" : "@col",
+          "columnTitle" : "Pendiente",
+          "id" : "@t1",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "Tarea en columna",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 12,
+          "y" : 695
+        },
+        {
+          "id" : "@det_card",
+          "inConnections" : 0,
+          "kind" : "board",
+          "linkedBoardId" : "@det",
+          "outConnections" : 0,
+          "title" : "Detalle",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 900,
+          "y" : 600
+        },
+        {
+          "id" : "@r1",
+          "inConnections" : 0,
+          "kind" : "ref",
+          "linkedBoardId" : "@det",
+          "outConnections" : 0,
+          "title" : "Detalle",
+          "updatedBy" : "agent:test",
+          "w" : 220,
+          "x" : 900,
+          "y" : 800
+        },
+        {
+          "id" : "@lnk",
+          "inConnections" : 0,
+          "kind" : "link",
+          "outConnections" : 0,
+          "title" : "Artículo",
+          "updatedBy" : "agent:test",
+          "url" : "https://example.com/articulo",
+          "w" : 260,
+          "x" : -300,
+          "y" : 970
+        },
+        {
+          "id" : "@vid",
+          "inConnections" : 0,
+          "kind" : "video",
+          "outConnections" : 0,
+          "title" : "Vídeo",
+          "updatedBy" : "agent:test",
+          "url" : "https://youtu.be/dQw4w9WgXcQ",
+          "w" : 320,
+          "x" : 0,
+          "y" : 970
+        }
+      ],
+      "step" : 3
+    },
+    {
+      "do" : "boardSnapshot",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@det",
+          "parentId" : "bbmain2222",
+          "permission" : "free",
+          "title" : "Detalle",
+          "updatedBy" : "agent:test",
+          "version" : 1
+        },
+        "connections" : [
+
+        ],
+        "items" : [
+          {
+            "boardId" : "@det",
+            "content" : {
+              "text" : "dentro"
+            },
+            "deleted" : false,
+            "id" : "@inner",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@det",
+            "content" : {
+              "linkedBoardId" : "bbmain2222",
+              "linkedItemId" : "@root"
+            },
+            "deleted" : false,
+            "id" : "@r2",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 260,
+            "y" : 0,
+            "z" : 2
+          }
+        ],
+        "path" : "/Proyecto/Detalle"
+      },
+      "step" : 4
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "hint" : "define it earlier with \"ref\": \"nope\"",
+          "message" : "op #1 (connect): unknown plan reference '$nope'"
+        }
+      },
+      "step" : 5
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "hint" : "note, link, video, image, column, board, ref",
+          "message" : "op #0 (add): unknown kind 'sticker'"
+        }
+      },
+      "step" : 6
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (edit): edit needs at least one field"
+        }
+      },
+      "step" : 7
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "hint" : "use white, yellow, green, blue, red, purple or default",
+          "message" : "op #0 (add): unknown color 'orange'"
+        }
+      },
+      "step" : 8
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "hint" : "ops: add, edit, move, connect, disconnect, rm, link, board_new, rename_board, layout",
+          "message" : "op #0 (explode): unknown op 'explode'"
+        }
+      },
+      "step" : 9
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (?): missing \"op\""
+        }
+      },
+      "step" : 10
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (?): op must be an object"
+        }
+      },
+      "step" : 11
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (add): dir must be right or below"
+        }
+      },
+      "step" : 12
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (add): a column needs a title"
+        }
+      },
+      "step" : 13
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (add): a link needs a valid URL (got 'not a url')"
+        }
+      },
+      "step" : 14
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "hint" : "add it as a link instead",
+          "message" : "op #0 (add): not a YouTube URL: https://vimeo.com/1"
+        }
+      },
+      "step" : 15
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (add): board needs a title"
+        }
+      },
+      "step" : 16
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (add): ref needs \"to\""
+        }
+      },
+      "step" : 17
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (add): image needs \"path\" (local file) or \"assetId\""
+        }
+      },
+      "step" : 18
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "hint" : "import the file first",
+          "message" : "op #0 (add): asset not found: 0000"
+        }
+      },
+      "step" : 19
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (add): x must be a finite number between -10000000 and 10000000 (got 20000000.0)"
+        }
+      },
+      "step" : 20
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (add): width must be positive and at most 1000000 (got 0.0)"
+        }
+      },
+      "step" : 21
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (add): 'at' must be [x, y]"
+        }
+      },
+      "step" : 22
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (edit): 'z' must be an integer"
+        }
+      },
+      "step" : 23
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (edit): 'z' is out of range"
+        }
+      },
+      "step" : 24
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (edit): 'x' must be a number"
+        }
+      },
+      "step" : 25
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (move): move needs to, by, near, in, out or board"
+        }
+      },
+      "step" : 26
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (connect): connect needs from and to"
+        }
+      },
+      "step" : 27
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (connect): style must be solid, dashed or dotted"
+        }
+      },
+      "step" : 28
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (disconnect): disconnect needs id or from+to"
+        }
+      },
+      "step" : 29
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (rm): needs \"id\" or \"ids\""
+        }
+      },
+      "step" : 30
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "hint" : "delete boards with `board rm`",
+          "message" : "op #0 (rm): 'Detalle' is a board (@det)"
+        }
+      },
+      "step" : 31
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (link): link needs \"to\""
+        }
+      },
+      "step" : 32
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (board_new): board_new needs a title"
+        }
+      },
+      "step" : 33
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (board_new): board titles cannot contain '/' (it separates path components)"
+        }
+      },
+      "step" : 34
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (rename_board): rename_board needs a title"
+        }
+      },
+      "step" : 35
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (layout): mode must be grid, tree or cluster"
+        }
+      },
+      "step" : 36
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "apply needs a board"
+        }
+      },
+      "step" : 37
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "hint" : "use a board path (/A/B), an id or id prefix, a board title, or <board>#<card title>",
+          "message" : "reference not found: Nowhere"
+        }
+      },
+      "step" : 38
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "plan object needs an \"ops\" array"
+        }
+      },
+      "step" : 39
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "plan must be a JSON array of ops or an object with \"ops\""
+        }
+      },
+      "step" : 40
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@W1",
+        "changes" : 15,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@obj",
+            "kind" : "note",
+            "op" : 0,
+            "ref" : "obj"
+          },
+          {
+            "entity" : "connection",
+            "id" : "@c2",
+            "op" : 10,
+            "ref" : "c2"
+          }
+        ],
+        "refs" : {
+          "c2" : "@c2",
+          "obj" : "@obj"
+        },
+        "status" : "applied"
+      },
+      "step" : 41
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@W2",
+        "changes" : 3,
+        "created" : [
+
+        ],
+        "refs" : {
+
+        },
+        "status" : "applied"
+      },
+      "step" : 42
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@W3",
+        "changes" : 10,
+        "created" : [
+          {
+            "entity" : "board",
+            "id" : "@tmp",
+            "op" : 0,
+            "ref" : "tmp"
+          },
+          {
+            "entity" : "board",
+            "id" : "@tmp2",
+            "op" : 1,
+            "ref" : "tmp2"
+          },
+          {
+            "entity" : "board",
+            "id" : "@kb",
+            "op" : 2,
+            "ref" : "kb"
+          },
+          {
+            "entity" : "item",
+            "id" : "@toTmp",
+            "kind" : "ref",
+            "op" : 5,
+            "ref" : "toTmp"
+          }
+        ],
+        "refs" : {
+          "kb" : "@kb",
+          "kb.card" : "@kb_card",
+          "tmp" : "@tmp",
+          "tmp2" : "@tmp2",
+          "tmp2.card" : "@tmp2_card",
+          "toTmp" : "@toTmp"
+        },
+        "status" : "applied"
+      },
+      "step" : 43
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@W4",
+        "changes" : 2,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@empty",
+            "kind" : "note",
+            "op" : 0,
+            "ref" : "empty"
+          }
+        ],
+        "refs" : {
+          "empty" : "@empty"
+        },
+        "status" : "applied"
+      },
+      "step" : 44
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "changes" : 0,
+        "created" : [
+
+        ],
+        "refs" : {
+
+        }
+      },
+      "step" : 45
+    },
+    {
+      "do" : "snapshot",
+      "out" : {
+        "assets" : [
+
+        ],
+        "batches" : [
+          {
+            "actor" : "user",
+            "id" : "@seed",
+            "intent" : "seed",
+            "status" : "applied"
+          },
+          {
+            "actor" : "agent:test",
+            "id" : "@map",
+            "intent" : "mapa",
+            "status" : "applied"
+          },
+          {
+            "actor" : "agent:test",
+            "id" : "@W1",
+            "intent" : "explicit wins",
+            "status" : "applied"
+          },
+          {
+            "actor" : "agent:test",
+            "id" : "@W2",
+            "status" : "applied"
+          },
+          {
+            "actor" : "agent:test",
+            "id" : "@W3",
+            "status" : "applied"
+          },
+          {
+            "actor" : "agent:test",
+            "id" : "@W4",
+            "status" : "applied"
+          }
+        ],
+        "boards" : [
+          {
+            "deleted" : false,
+            "id" : "bbmain2222",
+            "permission" : "free",
+            "title" : "Proyecto X",
+            "updatedBy" : "agent:test",
+            "version" : 2
+          },
+          {
+            "deleted" : false,
+            "id" : "@det",
+            "parentId" : "bbmain2222",
+            "permission" : "free",
+            "title" : "Detalle renombrado",
+            "updatedBy" : "agent:test",
+            "version" : 2
+          },
+          {
+            "deleted" : false,
+            "id" : "@tmp",
+            "permission" : "free",
+            "title" : "Temporal",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          },
+          {
+            "deleted" : true,
+            "id" : "@tmp2",
+            "parentId" : "@tmp",
+            "permission" : "free",
+            "title" : "Hijo temporal",
+            "updatedBy" : "agent:test",
+            "version" : 2
+          },
+          {
+            "deleted" : true,
+            "id" : "@kb",
+            "parentId" : "@tmp",
+            "permission" : "free",
+            "title" : "Por kind",
+            "updatedBy" : "agent:test",
+            "version" : 2
+          }
+        ],
+        "boardsFts" : [
+          {
+            "boardId" : "@det",
+            "title" : "Detalle renombrado"
+          },
+          {
+            "boardId" : "@tmp",
+            "title" : "Temporal"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "title" : "Proyecto X"
+          }
+        ],
+        "changes" : [
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbmain2222",
+              "permission" : "free",
+              "title" : "Proyecto",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbmain2222",
+            "entity" : "board",
+            "entityId" : "bbmain2222",
+            "op" : "create",
+            "seq" : 1
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "color" : "yellow",
+              "content" : {
+                "text" : "Tema central"
+              },
+              "deleted" : false,
+              "id" : "@root",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@root",
+            "op" : "create",
+            "seq" : 2
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Subtema"
+              },
+              "deleted" : false,
+              "id" : "@sub",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 280,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@sub",
+            "op" : "create",
+            "seq" : 3
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "siteName" : "example.com",
+                "summary" : "Resumen del artículo",
+                "title" : "Artículo",
+                "url" : "https://example.com/articulo"
+              },
+              "deleted" : false,
+              "id" : "@lnk",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 260,
+              "x" : 600,
+              "y" : 0,
+              "z" : 3
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@lnk",
+            "op" : "create",
+            "seq" : 4
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+                "title" : "Vídeo",
+                "url" : "https://youtu.be/dQw4w9WgXcQ",
+                "videoId" : "dQw4w9WgXcQ"
+              },
+              "deleted" : false,
+              "id" : "@vid",
+              "kind" : "video",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 320,
+              "x" : 0,
+              "y" : 276,
+              "z" : 4
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@vid",
+            "op" : "create",
+            "seq" : 5
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "title" : "Pendiente"
+              },
+              "deleted" : false,
+              "id" : "@col",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 5
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@col",
+            "op" : "create",
+            "seq" : 6
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Tarea en columna"
+              },
+              "deleted" : false,
+              "id" : "@t1",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 12,
+              "y" : 644,
+              "z" : 6
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@t1",
+            "op" : "create",
+            "seq" : 7
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Primera"
+              },
+              "deleted" : false,
+              "id" : "@t0",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : -1,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 12,
+              "y" : 644,
+              "z" : 7
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@t0",
+            "op" : "create",
+            "seq" : 8
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "deleted" : false,
+              "fromId" : "@root",
+              "id" : "@c1",
+              "label" : "incluye",
+              "toId" : "@sub",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "connection",
+            "entityId" : "@c1",
+            "op" : "create",
+            "seq" : 9
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "deleted" : false,
+              "id" : "@det",
+              "parentId" : "bbmain2222",
+              "permission" : "free",
+              "title" : "Detalle",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@map",
+            "boardId" : "@det",
+            "entity" : "board",
+            "entityId" : "@det",
+            "op" : "create",
+            "seq" : 10
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "linkedBoardId" : "@det"
+              },
+              "deleted" : false,
+              "id" : "@det_card",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 900,
+              "y" : 600,
+              "z" : 8
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@det_card",
+            "op" : "create",
+            "seq" : 11
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@det",
+              "content" : {
+                "text" : "dentro"
+              },
+              "deleted" : false,
+              "id" : "@inner",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@map",
+            "boardId" : "@det",
+            "entity" : "item",
+            "entityId" : "@inner",
+            "op" : "create",
+            "seq" : 12
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "linkedBoardId" : "@det"
+              },
+              "deleted" : false,
+              "id" : "@r1",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 900,
+              "y" : 800,
+              "z" : 9
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@r1",
+            "op" : "create",
+            "seq" : 13
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@det",
+              "content" : {
+                "linkedBoardId" : "bbmain2222",
+                "linkedItemId" : "@root"
+              },
+              "deleted" : false,
+              "id" : "@r2",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 260,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@map",
+            "boardId" : "@det",
+            "entity" : "item",
+            "entityId" : "@r2",
+            "op" : "create",
+            "seq" : 14
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "color" : "green",
+              "content" : {
+                "text" : "Subtema editado"
+              },
+              "deleted" : false,
+              "id" : "@sub",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 2,
+              "w" : 220,
+              "x" : 280,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@map",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Subtema"
+              },
+              "deleted" : false,
+              "id" : "@sub",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 280,
+              "y" : 0,
+              "z" : 2
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@sub",
+            "op" : "update",
+            "seq" : 15
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Texto en x,y"
+              },
+              "deleted" : false,
+              "h" : 120,
+              "id" : "@xy",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 300,
+              "x" : -300,
+              "y" : -200,
+              "z" : 10
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@xy",
+            "op" : "create",
+            "seq" : 16
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "at string"
+              },
+              "deleted" : false,
+              "id" : "@ats",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1500,
+              "y" : 40,
+              "z" : 11
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@ats",
+            "op" : "create",
+            "seq" : 17
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "at object"
+              },
+              "deleted" : false,
+              "id" : "@ato",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1500,
+              "y" : 140,
+              "z" : 12
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@ato",
+            "op" : "create",
+            "seq" : 18
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "siteName" : "example.com",
+                "summary" : "Resumen del artículo",
+                "title" : "Artículo",
+                "url" : "https://example.com/articulo"
+              },
+              "deleted" : false,
+              "id" : "@lnk",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 2,
+              "w" : 260,
+              "x" : -300,
+              "y" : 970,
+              "z" : 3
+            },
+            "batchId" : "@map",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "siteName" : "example.com",
+                "summary" : "Resumen del artículo",
+                "title" : "Artículo",
+                "url" : "https://example.com/articulo"
+              },
+              "deleted" : false,
+              "id" : "@lnk",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 260,
+              "x" : 600,
+              "y" : 0,
+              "z" : 3
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@lnk",
+            "op" : "update",
+            "seq" : 19
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+                "title" : "Vídeo",
+                "url" : "https://youtu.be/dQw4w9WgXcQ",
+                "videoId" : "dQw4w9WgXcQ"
+              },
+              "deleted" : false,
+              "id" : "@vid",
+              "kind" : "video",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 2,
+              "w" : 320,
+              "x" : 0,
+              "y" : 970,
+              "z" : 4
+            },
+            "batchId" : "@map",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+                "title" : "Vídeo",
+                "url" : "https://youtu.be/dQw4w9WgXcQ",
+                "videoId" : "dQw4w9WgXcQ"
+              },
+              "deleted" : false,
+              "id" : "@vid",
+              "kind" : "video",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 320,
+              "x" : 0,
+              "y" : 276,
+              "z" : 4
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@vid",
+            "op" : "update",
+            "seq" : 20
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Desde objeto"
+              },
+              "deleted" : false,
+              "id" : "@obj",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 220,
+              "y" : -200,
+              "z" : 13
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@obj",
+            "op" : "create",
+            "seq" : 21
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Desde objeto"
+              },
+              "deleted" : false,
+              "id" : "@obj",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 2,
+              "w" : 260,
+              "x" : 220,
+              "y" : -200,
+              "z" : 13
+            },
+            "batchId" : "@W1",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Desde objeto"
+              },
+              "deleted" : false,
+              "id" : "@obj",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 220,
+              "y" : -200,
+              "z" : 13
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@obj",
+            "op" : "update",
+            "seq" : 22
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Texto en x,y"
+              },
+              "deleted" : false,
+              "id" : "@xy",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 2,
+              "w" : 300,
+              "x" : -300,
+              "y" : -200,
+              "z" : 10
+            },
+            "batchId" : "@W1",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Texto en x,y"
+              },
+              "deleted" : false,
+              "h" : 120,
+              "id" : "@xy",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 300,
+              "x" : -300,
+              "y" : -200,
+              "z" : 10
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@xy",
+            "op" : "update",
+            "seq" : 23
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Desde objeto"
+              },
+              "deleted" : false,
+              "id" : "@obj",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 3,
+              "w" : 260,
+              "x" : 230,
+              "y" : -210,
+              "z" : 13
+            },
+            "batchId" : "@W1",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Desde objeto"
+              },
+              "deleted" : false,
+              "id" : "@obj",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 2,
+              "w" : 260,
+              "x" : 220,
+              "y" : -200,
+              "z" : 13
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@obj",
+            "op" : "update",
+            "seq" : 24
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Texto en x,y"
+              },
+              "deleted" : false,
+              "id" : "@xy",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 3,
+              "w" : 300,
+              "x" : -290,
+              "y" : -210,
+              "z" : 10
+            },
+            "batchId" : "@W1",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Texto en x,y"
+              },
+              "deleted" : false,
+              "id" : "@xy",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 2,
+              "w" : 300,
+              "x" : -300,
+              "y" : -200,
+              "z" : 10
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@xy",
+            "op" : "update",
+            "seq" : 25
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Tarea en columna"
+              },
+              "deleted" : false,
+              "id" : "@t1",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 2,
+              "w" : 220,
+              "x" : 320,
+              "y" : 600,
+              "z" : 6
+            },
+            "batchId" : "@W1",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Tarea en columna"
+              },
+              "deleted" : false,
+              "id" : "@t1",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 12,
+              "y" : 695,
+              "z" : 6
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@t1",
+            "op" : "update",
+            "seq" : 26
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "at string"
+              },
+              "deleted" : false,
+              "id" : "@ats",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 2,
+              "w" : 220,
+              "x" : 12,
+              "y" : 695,
+              "z" : 11
+            },
+            "batchId" : "@W1",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "at string"
+              },
+              "deleted" : false,
+              "id" : "@ats",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1500,
+              "y" : 40,
+              "z" : 11
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@ats",
+            "op" : "update",
+            "seq" : 27
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "at object"
+              },
+              "deleted" : false,
+              "id" : "@ato",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 2,
+              "w" : 220,
+              "x" : 0,
+              "y" : 103,
+              "z" : 12
+            },
+            "batchId" : "@W1",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "at object"
+              },
+              "deleted" : false,
+              "id" : "@ato",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1500,
+              "y" : 140,
+              "z" : 12
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@ato",
+            "op" : "update",
+            "seq" : 28
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Desde objeto"
+              },
+              "deleted" : false,
+              "id" : "@obj",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 4,
+              "w" : 260,
+              "x" : 2000,
+              "y" : 2000,
+              "z" : 13
+            },
+            "batchId" : "@W1",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Desde objeto"
+              },
+              "deleted" : false,
+              "id" : "@obj",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 3,
+              "w" : 260,
+              "x" : 230,
+              "y" : -210,
+              "z" : 13
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@obj",
+            "op" : "update",
+            "seq" : 29
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@det",
+              "content" : {
+                "text" : "dentro"
+              },
+              "deleted" : false,
+              "id" : "@inner",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 2,
+              "w" : 220,
+              "x" : 5,
+              "y" : 6,
+              "z" : 1
+            },
+            "batchId" : "@W1",
+            "before" : {
+              "boardId" : "@det",
+              "content" : {
+                "text" : "dentro"
+              },
+              "deleted" : false,
+              "id" : "@inner",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "boardId" : "@det",
+            "entity" : "item",
+            "entityId" : "@inner",
+            "op" : "update",
+            "seq" : 30
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "deleted" : true,
+              "fromId" : "@root",
+              "id" : "@c1",
+              "label" : "incluye",
+              "toId" : "@sub",
+              "updatedBy" : "agent:test",
+              "version" : 2
+            },
+            "batchId" : "@W1",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "deleted" : false,
+              "fromId" : "@root",
+              "id" : "@c1",
+              "label" : "incluye",
+              "toId" : "@sub",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "connection",
+            "entityId" : "@c1",
+            "op" : "delete",
+            "seq" : 31
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "color" : "red",
+              "deleted" : false,
+              "fromId" : "@root",
+              "id" : "@c2",
+              "label" : "de nuevo",
+              "style" : "dashed",
+              "toId" : "@sub",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbmain2222",
+            "entity" : "connection",
+            "entityId" : "@c2",
+            "op" : "create",
+            "seq" : 32
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "color" : "red",
+              "deleted" : true,
+              "fromId" : "@root",
+              "id" : "@c2",
+              "label" : "de nuevo",
+              "style" : "dashed",
+              "toId" : "@sub",
+              "updatedBy" : "agent:test",
+              "version" : 2
+            },
+            "batchId" : "@W1",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "color" : "red",
+              "deleted" : false,
+              "fromId" : "@root",
+              "id" : "@c2",
+              "label" : "de nuevo",
+              "style" : "dashed",
+              "toId" : "@sub",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "connection",
+            "entityId" : "@c2",
+            "op" : "delete",
+            "seq" : 33
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "deleted" : false,
+              "id" : "@det",
+              "parentId" : "bbmain2222",
+              "permission" : "free",
+              "title" : "Detalle renombrado",
+              "updatedBy" : "agent:test",
+              "version" : 2
+            },
+            "batchId" : "@W1",
+            "before" : {
+              "deleted" : false,
+              "id" : "@det",
+              "parentId" : "bbmain2222",
+              "permission" : "free",
+              "title" : "Detalle",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "boardId" : "@det",
+            "entity" : "board",
+            "entityId" : "@det",
+            "op" : "update",
+            "seq" : 34
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbmain2222",
+              "permission" : "free",
+              "title" : "Proyecto X",
+              "updatedBy" : "agent:test",
+              "version" : 2
+            },
+            "batchId" : "@W1",
+            "before" : {
+              "deleted" : false,
+              "id" : "bbmain2222",
+              "permission" : "free",
+              "title" : "Proyecto",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "board",
+            "entityId" : "bbmain2222",
+            "op" : "update",
+            "seq" : 35
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "siteName" : "example.com",
+                "summary" : "Resumen del artículo",
+                "title" : "Artículo",
+                "url" : "https://example.com/articulo"
+              },
+              "deleted" : true,
+              "id" : "@lnk",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 3,
+              "w" : 260,
+              "x" : -300,
+              "y" : 970,
+              "z" : 3
+            },
+            "batchId" : "@W2",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "siteName" : "example.com",
+                "summary" : "Resumen del artículo",
+                "title" : "Artículo",
+                "url" : "https://example.com/articulo"
+              },
+              "deleted" : false,
+              "id" : "@lnk",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 2,
+              "w" : 260,
+              "x" : -300,
+              "y" : 970,
+              "z" : 3
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@lnk",
+            "op" : "delete",
+            "seq" : 36
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "color" : "yellow",
+              "content" : {
+                "text" : "Tema central"
+              },
+              "deleted" : true,
+              "id" : "@root",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 2,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W2",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "color" : "yellow",
+              "content" : {
+                "text" : "Tema central"
+              },
+              "deleted" : false,
+              "id" : "@root",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@root",
+            "op" : "delete",
+            "seq" : 37
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "linkedBoardId" : "@det"
+              },
+              "deleted" : true,
+              "id" : "@r1",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 2,
+              "w" : 220,
+              "x" : 900,
+              "y" : 800,
+              "z" : 9
+            },
+            "batchId" : "@W2",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "linkedBoardId" : "@det"
+              },
+              "deleted" : false,
+              "id" : "@r1",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 900,
+              "y" : 800,
+              "z" : 9
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@r1",
+            "op" : "delete",
+            "seq" : 38
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "deleted" : false,
+              "id" : "@tmp",
+              "permission" : "free",
+              "title" : "Temporal",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@W3",
+            "boardId" : "@tmp",
+            "entity" : "board",
+            "entityId" : "@tmp",
+            "op" : "create",
+            "seq" : 39
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "deleted" : false,
+              "id" : "@tmp2",
+              "parentId" : "@tmp",
+              "permission" : "free",
+              "title" : "Hijo temporal",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@W3",
+            "boardId" : "@tmp2",
+            "entity" : "board",
+            "entityId" : "@tmp2",
+            "op" : "create",
+            "seq" : 40
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@tmp",
+              "content" : {
+                "linkedBoardId" : "@tmp2"
+              },
+              "deleted" : false,
+              "id" : "@tmp2_card",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W3",
+            "boardId" : "@tmp",
+            "entity" : "item",
+            "entityId" : "@tmp2_card",
+            "op" : "create",
+            "seq" : 41
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "deleted" : false,
+              "id" : "@kb",
+              "parentId" : "@tmp",
+              "permission" : "free",
+              "title" : "Por kind",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@W3",
+            "boardId" : "@kb",
+            "entity" : "board",
+            "entityId" : "@kb",
+            "op" : "create",
+            "seq" : 42
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@tmp",
+              "color" : "purple",
+              "content" : {
+                "linkedBoardId" : "@kb"
+              },
+              "deleted" : false,
+              "id" : "@kb_card",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 260,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W3",
+            "boardId" : "@tmp",
+            "entity" : "item",
+            "entityId" : "@kb_card",
+            "op" : "create",
+            "seq" : 43
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "deleted" : true,
+              "id" : "@tmp2",
+              "parentId" : "@tmp",
+              "permission" : "free",
+              "title" : "Hijo temporal",
+              "updatedBy" : "agent:test",
+              "version" : 2
+            },
+            "batchId" : "@W3",
+            "before" : {
+              "deleted" : false,
+              "id" : "@tmp2",
+              "parentId" : "@tmp",
+              "permission" : "free",
+              "title" : "Hijo temporal",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "boardId" : "@tmp2",
+            "entity" : "board",
+            "entityId" : "@tmp2",
+            "op" : "delete",
+            "seq" : 44
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@tmp",
+              "content" : {
+                "linkedBoardId" : "@tmp2"
+              },
+              "deleted" : true,
+              "id" : "@tmp2_card",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 2,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W3",
+            "before" : {
+              "boardId" : "@tmp",
+              "content" : {
+                "linkedBoardId" : "@tmp2"
+              },
+              "deleted" : false,
+              "id" : "@tmp2_card",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "boardId" : "@tmp",
+            "entity" : "item",
+            "entityId" : "@tmp2_card",
+            "op" : "delete",
+            "seq" : 45
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@tmp",
+              "color" : "purple",
+              "content" : {
+                "linkedBoardId" : "@kb"
+              },
+              "deleted" : true,
+              "id" : "@kb_card",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 2,
+              "w" : 220,
+              "x" : 260,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W3",
+            "before" : {
+              "boardId" : "@tmp",
+              "color" : "purple",
+              "content" : {
+                "linkedBoardId" : "@kb"
+              },
+              "deleted" : false,
+              "id" : "@kb_card",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 260,
+              "y" : 0,
+              "z" : 2
+            },
+            "boardId" : "@tmp",
+            "entity" : "item",
+            "entityId" : "@kb_card",
+            "op" : "delete",
+            "seq" : 46
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "deleted" : true,
+              "id" : "@kb",
+              "parentId" : "@tmp",
+              "permission" : "free",
+              "title" : "Por kind",
+              "updatedBy" : "agent:test",
+              "version" : 2
+            },
+            "batchId" : "@W3",
+            "before" : {
+              "deleted" : false,
+              "id" : "@kb",
+              "parentId" : "@tmp",
+              "permission" : "free",
+              "title" : "Por kind",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "boardId" : "@kb",
+            "entity" : "board",
+            "entityId" : "@kb",
+            "op" : "delete",
+            "seq" : 47
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "linkedBoardId" : "@tmp"
+              },
+              "deleted" : false,
+              "id" : "@toTmp",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 230,
+              "y" : -210,
+              "z" : 14
+            },
+            "batchId" : "@W3",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@toTmp",
+            "op" : "create",
+            "seq" : 48
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : ""
+              },
+              "deleted" : false,
+              "id" : "@empty",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 490,
+              "y" : -210,
+              "z" : 15
+            },
+            "batchId" : "@W4",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@empty",
+            "op" : "create",
+            "seq" : 49
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "ya no vacía"
+              },
+              "deleted" : false,
+              "id" : "@empty",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 2,
+              "w" : 220,
+              "x" : 490,
+              "y" : -210,
+              "z" : 15
+            },
+            "batchId" : "@W4",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : ""
+              },
+              "deleted" : false,
+              "id" : "@empty",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 490,
+              "y" : -210,
+              "z" : 15
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@empty",
+            "op" : "update",
+            "seq" : 50
+          }
+        ],
+        "connections" : [
+          {
+            "boardId" : "bbmain2222",
+            "deleted" : true,
+            "fromId" : "@root",
+            "id" : "@c1",
+            "label" : "incluye",
+            "toId" : "@sub",
+            "updatedBy" : "agent:test",
+            "version" : 2
+          },
+          {
+            "boardId" : "bbmain2222",
+            "color" : "red",
+            "deleted" : true,
+            "fromId" : "@root",
+            "id" : "@c2",
+            "label" : "de nuevo",
+            "style" : "dashed",
+            "toId" : "@sub",
+            "updatedBy" : "agent:test",
+            "version" : 2
+          }
+        ],
+        "items" : [
+          {
+            "boardId" : "bbmain2222",
+            "color" : "yellow",
+            "content" : {
+              "text" : "Tema central"
+            },
+            "deleted" : true,
+            "id" : "@root",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbmain2222",
+            "color" : "green",
+            "content" : {
+              "text" : "Subtema editado"
+            },
+            "deleted" : false,
+            "id" : "@sub",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 220,
+            "x" : 280,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "siteName" : "example.com",
+              "summary" : "Resumen del artículo",
+              "title" : "Artículo",
+              "url" : "https://example.com/articulo"
+            },
+            "deleted" : true,
+            "id" : "@lnk",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 3,
+            "w" : 260,
+            "x" : -300,
+            "y" : 970,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+              "title" : "Vídeo",
+              "url" : "https://youtu.be/dQw4w9WgXcQ",
+              "videoId" : "dQw4w9WgXcQ"
+            },
+            "deleted" : false,
+            "id" : "@vid",
+            "kind" : "video",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 320,
+            "x" : 0,
+            "y" : 970,
+            "z" : 4
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "title" : "Pendiente"
+            },
+            "deleted" : false,
+            "id" : "@col",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 600,
+            "z" : 5
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "text" : "Tarea en columna"
+            },
+            "deleted" : false,
+            "id" : "@t1",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 220,
+            "x" : 320,
+            "y" : 600,
+            "z" : 6
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "text" : "Primera"
+            },
+            "deleted" : false,
+            "id" : "@t0",
+            "kind" : "note",
+            "parentItemId" : "@col",
+            "sortIndex" : -1,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 12,
+            "y" : 644,
+            "z" : 7
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "linkedBoardId" : "@det"
+            },
+            "deleted" : false,
+            "id" : "@det_card",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 900,
+            "y" : 600,
+            "z" : 8
+          },
+          {
+            "boardId" : "@det",
+            "content" : {
+              "text" : "dentro"
+            },
+            "deleted" : false,
+            "id" : "@inner",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 220,
+            "x" : 5,
+            "y" : 6,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "linkedBoardId" : "@det"
+            },
+            "deleted" : true,
+            "id" : "@r1",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 220,
+            "x" : 900,
+            "y" : 800,
+            "z" : 9
+          },
+          {
+            "boardId" : "@det",
+            "content" : {
+              "linkedBoardId" : "bbmain2222",
+              "linkedItemId" : "@root"
+            },
+            "deleted" : false,
+            "id" : "@r2",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 260,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "text" : "Texto en x,y"
+            },
+            "deleted" : false,
+            "id" : "@xy",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 3,
+            "w" : 300,
+            "x" : -290,
+            "y" : -210,
+            "z" : 10
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "text" : "at string"
+            },
+            "deleted" : false,
+            "id" : "@ats",
+            "kind" : "note",
+            "parentItemId" : "@col",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 220,
+            "x" : 12,
+            "y" : 695,
+            "z" : 11
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "text" : "at object"
+            },
+            "deleted" : false,
+            "id" : "@ato",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 220,
+            "x" : 0,
+            "y" : 103,
+            "z" : 12
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "text" : "Desde objeto"
+            },
+            "deleted" : false,
+            "id" : "@obj",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 4,
+            "w" : 260,
+            "x" : 2000,
+            "y" : 2000,
+            "z" : 13
+          },
+          {
+            "boardId" : "@tmp",
+            "content" : {
+              "linkedBoardId" : "@tmp2"
+            },
+            "deleted" : true,
+            "id" : "@tmp2_card",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@tmp",
+            "color" : "purple",
+            "content" : {
+              "linkedBoardId" : "@kb"
+            },
+            "deleted" : true,
+            "id" : "@kb_card",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 220,
+            "x" : 260,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "linkedBoardId" : "@tmp"
+            },
+            "deleted" : false,
+            "id" : "@toTmp",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 230,
+            "y" : -210,
+            "z" : 14
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "text" : "ya no vacía"
+            },
+            "deleted" : false,
+            "id" : "@empty",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 2,
+            "w" : 220,
+            "x" : 490,
+            "y" : -210,
+            "z" : 15
+          }
+        ],
+        "itemsFts" : [
+          {
+            "boardId" : "bbmain2222",
+            "body" : "at object",
+            "itemId" : "@ato",
+            "kind" : "note",
+            "title" : "at object"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "at string",
+            "itemId" : "@ats",
+            "kind" : "note",
+            "title" : "at string"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "",
+            "itemId" : "@col",
+            "kind" : "column",
+            "title" : "Pendiente"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "",
+            "itemId" : "@det_card",
+            "kind" : "board",
+            "title" : "Detalle renombrado"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "ya no vacía",
+            "itemId" : "@empty",
+            "kind" : "note",
+            "title" : "ya no vacía"
+          },
+          {
+            "boardId" : "@det",
+            "body" : "dentro",
+            "itemId" : "@inner",
+            "kind" : "note",
+            "title" : "dentro"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "Desde objeto",
+            "itemId" : "@obj",
+            "kind" : "note",
+            "title" : "Desde objeto"
+          },
+          {
+            "boardId" : "@det",
+            "body" : "",
+            "itemId" : "@r2",
+            "kind" : "ref",
+            "title" : "Proyecto X › Tema central"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "Subtema editado",
+            "itemId" : "@sub",
+            "kind" : "note",
+            "title" : "Subtema editado"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "Primera",
+            "itemId" : "@t0",
+            "kind" : "note",
+            "title" : "Primera"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "Tarea en columna",
+            "itemId" : "@t1",
+            "kind" : "note",
+            "title" : "Tarea en columna"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "",
+            "itemId" : "@toTmp",
+            "kind" : "ref",
+            "title" : "Temporal"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "https://youtu.be/dQw4w9WgXcQ",
+            "itemId" : "@vid",
+            "kind" : "video",
+            "title" : "Vídeo"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "Texto en x,y",
+            "itemId" : "@xy",
+            "kind" : "note",
+            "title" : "Texto en x,y"
+          }
+        ],
+        "links" : [
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "@det",
+            "sourceItemId" : "@r2",
+            "targetBoardId" : "bbmain2222",
+            "targetItemId" : "@root"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "bbmain2222",
+            "sourceItemId" : "@det_card",
+            "targetBoardId" : "@det"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "bbmain2222",
+            "sourceItemId" : "@toTmp",
+            "targetBoardId" : "@tmp"
+          }
+        ]
+      },
+      "step" : 46
+    },
+    {
+      "do" : "markdown",
+      "out" : "# Proyecto X\n\n`bbmain2222` · /Proyecto X · permission: free · 12 cards · 0 connections\n\n## Column: Pendiente `@col`\n\n- [note] **Primera** `@t0`\n- [note] **at string** `@ats`\n\n## Cards\n\n- [note] **Texto en x,y** `@xy`\n- [ref] **Temporal** `@toTmp` — ↗ /Temporal\n- [note] **ya no vacía** `@empty`\n- [note] **Subtema editado** `@sub` (green)\n- [note] **at object** `@ato`\n- [note] **Tarea en columna** `@t1`\n- [board] **Detalle renombrado** `@det_card` — ▸ sub-board · 2 cards · /Proyecto X/Detalle renombrado\n- [video] **Vídeo** `@vid` — ▶ https://youtu.be/dQw4w9WgXcQ\n- [note] **Desde objeto** `@obj`\n\n",
+      "step" : 47
+    }
+  ]
+}

@@ -1,0 +1,341 @@
+name: Lienzo
+options:
+  bundleIdPrefix: dev.lienzo
+  deploymentTarget:
+    macOS: "14.0"
+    iOS: "17.0"
+  createIntermediateGroups: true
+  developmentLanguage: es
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    CODE_SIGN_IDENTITY: "-"
+    # Physical iPad builds only (the simulator and macOS keep "-"; XcodeGen already gives the LienzoPad
+    # app "iPhone Developer"). Without it the LienzoShare extension keeps "Sign to Run Locally", which
+    # automatic signing rejects, so ticking "Automatically manage signing" with your team in Xcode
+    # would also need a manual Build Settings edit (docs/MOBILE_NOTES.md "Installing on your iPad").
+    "CODE_SIGN_IDENTITY[sdk=iphoneos*]": "Apple Development"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+    ENABLE_HARDENED_RUNTIME: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SWIFT_STRICT_CONCURRENCY: minimal
+    DEAD_CODE_STRIPPING: YES
+
+packages:
+  LienzoPackage:
+    path: ..
+
+targets:
+  Lienzo:
+    type: application
+    platform: macOS
+    sources:
+      - path: Lienzo
+        excludes:
+          - "Info.plist"
+      # Platform-neutral app code shared with the iPad app (docs/MOBILE_NOTES.md).
+      - path: Shared
+    dependencies:
+      - package: LienzoPackage
+        product: LienzoCore
+    info:
+      path: Lienzo/Info.plist
+      properties:
+        CFBundleDisplayName: Lienzo
+        CFBundleName: Lienzo
+        CFBundleShortVersionString: "0.0.1"
+        CFBundleVersion: "1"
+        CFBundleDevelopmentRegion: es
+        LSApplicationCategoryType: public.app-category.productivity
+        LSMinimumSystemVersion: "14.0"
+        NSHumanReadableCopyright: "Lienzo"
+        NSPrincipalClass: NSApplication
+        # Link previews read whatever URL the user pastes, http:// included (an old blog, a NAS on the LAN):
+        # without this App Transport Security fails every plain-http request (docs/CORE_API.md § 15).
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.lienzo.Lienzo
+            CFBundleTypeRole: Editor
+            CFBundleURLSchemes:
+              - lienzo
+        # `.lienzo` archives (Archivo ▸ Exportar tablero). Opening one from Finder imports it. Same
+        # type as the iPad app (dev.lienzo.board) and Android (MIME application/vnd.lienzo+json),
+        # so AirDrop / Files hand the file to Lienzo on every platform.
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: dev.lienzo.board
+            UTTypeDescription: Archivo Lienzo
+            UTTypeConformsTo:
+              - public.json
+              - public.data
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - lienzo
+              public.mime-type:
+                - application/vnd.lienzo+json
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Archivo Lienzo
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+            LSItemContentTypes:
+              - dev.lienzo.board
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.lienzo.Lienzo
+        PRODUCT_NAME: Lienzo
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        COMBINE_HIDPI_IMAGES: YES
+        ENABLE_APP_SANDBOX: NO
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
+    scheme:
+      testTargets:
+        - LienzoTests
+        - LienzoUITests
+      gatherCoverageData: false
+
+  # Logic tests of the app layer (models, layout, markdown, offscreen rendering). No test host:
+  # they run inside the xctest process and never launch the app UI. The app sources are compiled
+  # into the bundle (except the @main entry point).
+  LienzoTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: LienzoTests
+      - path: Lienzo
+        excludes:
+          - "Info.plist"
+          - "App/LienzoApp.swift"
+          - "Resources/**"
+      - path: Shared
+    dependencies:
+      - package: LienzoPackage
+        product: LienzoCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.lienzo.LienzoTests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: ""
+        BUNDLE_LOADER: ""
+
+  # XCUITest end-to-end suite (docs/SPEC.md acceptance criteria). Takes control of the mouse and
+  # keyboard: run it only on purpose (`make e2e-ui`). LienzoCore is linked so the runner can seed
+  # libraries, act as an agent (core API or the `lienzo` CLI) and verify the database.
+  # The runner is sandboxed by Xcode; the entitlements add read-write access to /private/tmp, where
+  # the tests create the temporary libraries shared with the (non-sandboxed) app.
+  LienzoUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: LienzoUITests
+        excludes:
+          - "*.entitlements"
+      # Single source of truth for the identifiers the tests query.
+      - path: Shared/Support/AccessibilityID.swift
+      # Reader of the app's idle probe file (AppIdleUITests).
+      - path: Shared/Support/IdleProbeLog.swift
+    dependencies:
+      - target: Lienzo
+      - package: LienzoPackage
+        product: LienzoCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.lienzo.LienzoUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Lienzo
+        CODE_SIGN_ENTITLEMENTS: LienzoUITests/LienzoUITests.entitlements
+
+  # ---------------------------------------------------------------------------------------------
+  # iPad app (docs/SPEC-MOBILE.md, docs/MOBILE_NOTES.md). Shares App/Shared with the macOS app and
+  # links LienzoCore unchanged. Simulator builds are signed to run locally (no team).
+  LienzoPad:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: LienzoPad
+        excludes:
+          - "Info.plist"
+          - "*.entitlements"
+      - path: Shared
+    dependencies:
+      - package: LienzoPackage
+        product: LienzoCore
+      - target: LienzoShare
+        embed: true
+    info:
+      path: LienzoPad/Info.plist
+      properties:
+        CFBundleDisplayName: Lienzo
+        CFBundleName: Lienzo
+        CFBundleShortVersionString: "0.0.1"
+        CFBundleVersion: "1"
+        CFBundleDevelopmentRegion: es
+        LSApplicationCategoryType: public.app-category.productivity
+        UILaunchScreen: {}
+        # Link previews read whatever URL the user pastes, http:// included (an old blog, a NAS on the LAN):
+        # without this App Transport Security fails every plain-http request (docs/CORE_API.md § 15).
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        # Split View / Slide Over need every orientation and no full-screen requirement.
+        UIRequiresFullScreen: false
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.lienzo.LienzoPad
+            CFBundleTypeRole: Editor
+            CFBundleURLSchemes:
+              - lienzo
+        # `.lienzo` archives: same type as macOS and Android (MIME application/vnd.lienzo+json).
+        # Opening one (Files, AirDrop, share sheet) imports a copy.
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: dev.lienzo.board
+            UTTypeDescription: Archivo Lienzo
+            UTTypeConformsTo:
+              - public.json
+              - public.data
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - lienzo
+              public.mime-type:
+                - application/vnd.lienzo+json
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Archivo Lienzo
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+            LSItemContentTypes:
+              - dev.lienzo.board
+        LSSupportsOpeningDocumentsInPlace: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.lienzo.LienzoPad
+        PRODUCT_NAME: LienzoPad
+        TARGETED_DEVICE_FAMILY: "2"
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        CODE_SIGN_ENTITLEMENTS: LienzoPad/LienzoPad.entitlements
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+    scheme:
+      testTargets:
+        - LienzoPadTests
+        - LienzoPadUITests
+      gatherCoverageData: false
+
+  # "Guardar en Lienzo": Share Extension (URLs, images, text → chosen board). Writes into the
+  # library in the app group container (App/LienzoPad/Support/PadLibrary.swift).
+  LienzoShare:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: LienzoShare
+        excludes:
+          - "Info.plist"
+          - "*.entitlements"
+      - path: LienzoPad/Support/PadLibrary.swift
+      - path: LienzoPad/Share/ShareImporter.swift
+      # Link previews the extension leaves for the app to finish.
+      - path: Shared/Support/LinkPreviewQueue.swift
+      # Spanish error messages (the core's are English).
+      - path: Shared/Support/UserFacingError.swift
+    dependencies:
+      - package: LienzoPackage
+        product: LienzoCore
+    info:
+      path: LienzoShare/Info.plist
+      properties:
+        CFBundleDisplayName: Guardar en Lienzo
+        CFBundleShortVersionString: "0.0.1"
+        CFBundleVersion: "1"
+        CFBundleDevelopmentRegion: es
+        # Link previews read whatever URL the user pastes, http:// included (an old blog, a NAS on the LAN):
+        # without this App Transport Security fails every plain-http request (docs/CORE_API.md § 15).
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsWebURLWithMaxCount: 10
+              NSExtensionActivationSupportsWebPageWithMaxCount: 1
+              NSExtensionActivationSupportsImageWithMaxCount: 20
+              NSExtensionActivationSupportsText: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.lienzo.LienzoPad.share
+        PRODUCT_NAME: LienzoShare
+        TARGETED_DEVICE_FAMILY: "2"
+        CODE_SIGN_ENTITLEMENTS: LienzoShare/LienzoShare.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
+
+  # iPad logic tests: no test host (like LienzoTests); the iPad and shared sources are compiled into
+  # the bundle (except the @main entry point). Runs on the iPad simulator.
+  LienzoPadTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: LienzoPadTests
+        excludes:
+          - "Scripts/**"
+      - path: LienzoPad
+        excludes:
+          - "Info.plist"
+          - "*.entitlements"
+          - "App/LienzoPadApp.swift"
+          - "Resources/**"
+      - path: Shared
+      # CA19 link previews: the same logic tests as on macOS (fixtures from conformance/http).
+      - path: LienzoTests/LinkPreviewCA19Tests.swift
+      # The Share Extension's model (ShareModel: errors, retry), tested without the extension.
+      - path: LienzoShare
+        excludes:
+          - "Info.plist"
+          - "*.entitlements"
+    dependencies:
+      - package: LienzoPackage
+        product: LienzoCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.lienzo.LienzoPadTests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "2"
+        TEST_HOST: ""
+        BUNDLE_LOADER: ""
+
+  # iPad XCUITest suite (acceptance criteria 13, 14, 16). Runs in the simulator; it does not take
+  # over the Mac's mouse. LienzoCore is linked so the runner can seed and verify test libraries
+  # and act as the Share Extension (ShareImporter).
+  LienzoPadUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: LienzoPadUITests
+      - path: Shared/Support/AccessibilityID.swift
+      - path: Shared/Support/IdleProbeLog.swift
+      - path: LienzoPad/Support/PadAccessibilityID.swift
+      - path: LienzoShare/ShareAccessibilityID.swift
+      - path: LienzoPad/Share/ShareImporter.swift
+      - path: Shared/Support/LinkPreviewQueue.swift
+    dependencies:
+      - target: LienzoPad
+      - package: LienzoPackage
+        product: LienzoCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.lienzo.LienzoPadUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "2"
+        TEST_TARGET_NAME: LienzoPad

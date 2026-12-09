@@ -1,0 +1,23 @@
+{
+  "description": "Spanish news home page served as ISO-8859-15 (Content-Type charset); og:image URL ends with a newline inside the attribute; capitalized Href attributes.",
+  "exchanges": [
+    {
+      "body": "001.html",
+      "headers": {
+        "content-type": "text/html; charset=iso-8859-15"
+      },
+      "status": 200,
+      "ua": "default",
+      "url": "https://www.elmundo.es/"
+    },
+    {
+      "body": "002.jpg",
+      "headers": {
+        "content-type": "image/jpeg"
+      },
+      "status": 200,
+      "ua": "default",
+      "url": "https://e00-elmundo.uecdn.es/assets/v26/img/destacadas/elmundo__logo-generica.jpg"
+    }
+  ]
+}

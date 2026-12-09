@@ -1,0 +1,77 @@
+{
+  "description": "YouTube oEmbed + thumbnails: dQw4w9WgXcQ (maxresdefault 1280×720 exists), Short 0pBIn6zz394 and jNQXAC9IVRw (maxresdefault 404 with a 120×90 placeholder JPEG body → hqdefault).",
+  "exchanges": [
+    {
+      "body": "001.json",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "status": 200,
+      "ua": "default",
+      "url": "https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ"
+    },
+    {
+      "body": "002.jpg",
+      "headers": {
+        "content-type": "image/jpeg"
+      },
+      "status": 200,
+      "ua": "default",
+      "url": "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg"
+    },
+    {
+      "body": "003.json",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "status": 200,
+      "ua": "default",
+      "url": "https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D0pBIn6zz394"
+    },
+    {
+      "body": "004.jpg",
+      "headers": {
+        "content-type": "image/jpeg"
+      },
+      "status": 404,
+      "ua": "default",
+      "url": "https://i.ytimg.com/vi/0pBIn6zz394/maxresdefault.jpg"
+    },
+    {
+      "body": "005.jpg",
+      "headers": {
+        "content-type": "image/jpeg"
+      },
+      "status": 200,
+      "ua": "default",
+      "url": "https://i.ytimg.com/vi/0pBIn6zz394/hqdefault.jpg"
+    },
+    {
+      "body": "006.json",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "status": 200,
+      "ua": "default",
+      "url": "https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DjNQXAC9IVRw"
+    },
+    {
+      "body": "007.jpg",
+      "headers": {
+        "content-type": "image/jpeg"
+      },
+      "status": 404,
+      "ua": "default",
+      "url": "https://i.ytimg.com/vi/jNQXAC9IVRw/maxresdefault.jpg"
+    },
+    {
+      "body": "008.jpg",
+      "headers": {
+        "content-type": "image/jpeg"
+      },
+      "status": 200,
+      "ua": "default",
+      "url": "https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg"
+    }
+  ]
+}

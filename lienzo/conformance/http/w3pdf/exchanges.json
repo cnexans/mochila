@@ -1,0 +1,14 @@
+{
+  "description": "A small real PDF (W3C dummy.pdf, 13 KB) whose document information has Title \"Dummy PDF file\".",
+  "exchanges": [
+    {
+      "body": "001.pdf",
+      "headers": {
+        "content-type": "application/pdf; qs=0.001"
+      },
+      "status": 200,
+      "ua": "default",
+      "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"
+    }
+  ]
+}

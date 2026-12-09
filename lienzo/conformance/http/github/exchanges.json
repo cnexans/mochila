@@ -1,0 +1,23 @@
+{
+  "description": "GitHub repository: og:title/og:description/og:site_name, og:image 1200×600 PNG.",
+  "exchanges": [
+    {
+      "body": "001.html",
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "status": 200,
+      "ua": "default",
+      "url": "https://github.com/apple/swift-argument-parser"
+    },
+    {
+      "body": "002.png",
+      "headers": {
+        "content-type": "image/png"
+      },
+      "status": 200,
+      "ua": "default",
+      "url": "https://opengraph.githubassets.com/475b67c6a5b8672e020ad575a2696c938e16c34bdc11959b92fcc2f9aac97d2d/apple/swift-argument-parser"
+    }
+  ]
+}

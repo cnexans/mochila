@@ -1,0 +1,107 @@
+{
+ "format": "lienzo",
+ "version": 1,
+ "exportedAt": 1733500000.25,
+ "root": "pvroot2222",
+ "boards": [
+  {
+   "id": "pvroot2222",
+   "title": "Vistas previas importadas",
+   "permission": "free",
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false
+  }
+ ],
+ "items": [
+  {
+   "id": "pvlink2222",
+   "boardId": "pvroot2222",
+   "kind": "link",
+   "x": 0,
+   "y": 0,
+   "w": 260,
+   "z": 1,
+   "sortIndex": 0,
+   "content": {
+    "url": "https://crafted.test/svg-image",
+    "title": "Con icono",
+    "siteName": "crafted.test",
+    "iconAssetId": "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+    "imageAssetId": "0000000000000000000000000000000000000000000000000000000000000000",
+    "contentType": "text/html"
+   },
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false
+  },
+  {
+   "id": "pvvide2222",
+   "boardId": "pvroot2222",
+   "kind": "video",
+   "x": 0,
+   "y": 300,
+   "w": 320,
+   "z": 1,
+   "sortIndex": 0,
+   "content": {
+    "url": "https://youtu.be/dQw4w9WgXcQ",
+    "videoId": "dQw4w9WgXcQ",
+    "title": "Vídeo",
+    "channel": "Rick Astley",
+    "imageURL": "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg",
+    "imageAssetId": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+   },
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false
+  },
+  {
+   "id": "pvlie22222",
+   "boardId": "pvroot2222",
+   "kind": "link",
+   "x": 0,
+   "y": 600,
+   "w": 260,
+   "z": 1,
+   "sortIndex": 0,
+   "content": {
+    "url": "https://crafted.test/article",
+    "title": "Id que no es su sha",
+    "imageAssetId": "1111111111111111111111111111111111111111111111111111111111111111"
+   },
+   "createdAt": 1733500000.25,
+   "updatedAt": 1733500000.25,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false
+  }
+ ],
+ "connections": [],
+ "assets": [
+  {
+   "id": "99c2b00300cd7801ab151c8cc600c49353bb93c921f7b936fd5b9fe023629824",
+   "mime": "image/png",
+   "originalName": "icon-32.png",
+   "size": 99,
+   "width": 32,
+   "height": 32,
+   "data": "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKklEQVR42mO4Y6NBU8QwasGoBaMWjFowasGoBaMWjFowasGoBaMWDBULAKMMAExsYKfaAAAAAElFTkSuQmCC"
+  },
+  {
+   "id": "1111111111111111111111111111111111111111111111111111111111111111",
+   "mime": "image/png",
+   "originalName": "mentira.png",
+   "size": 99,
+   "width": 32,
+   "height": 32,
+   "data": "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKklEQVR42mO4Y6NBU8QwasGoBaMWjFowasGoBaMWjFowasGoBaMWDBULAKMMAExsYKfaAAAAAElFTkSuQmCC"
+  }
+ ]
+}

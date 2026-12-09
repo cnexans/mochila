@@ -1,0 +1,77 @@
+{
+ "description": "PDFs past the decoding budget, and PDF titles that are the file name (generate.py)",
+ "exchanges": [
+  {
+   "url": "https://budget.test/cmap-bomba.pdf",
+   "status": 200,
+   "headers": {
+    "content-type": "application/pdf"
+   },
+   "body": "cmap-bomba.pdf"
+  },
+  {
+   "url": "https://budget.test/contenido-doble.pdf",
+   "status": 200,
+   "headers": {
+    "content-type": "application/pdf"
+   },
+   "body": "contenido-doble.pdf"
+  },
+  {
+   "url": "https://budget.test/formulario.pdf",
+   "status": 200,
+   "headers": {
+    "content-type": "application/pdf"
+   },
+   "body": "formulario.pdf"
+  },
+  {
+   "url": "https://budget.test/imagen-enorme.pdf",
+   "status": 200,
+   "headers": {
+    "content-type": "application/pdf"
+   },
+   "body": "imagen-enorme.pdf"
+  },
+  {
+   "url": "https://budget.test/cmaps.pdf",
+   "status": 200,
+   "headers": {
+    "content-type": "application/pdf"
+   },
+   "body": "cmaps.pdf"
+  },
+  {
+   "url": "https://budget.test/cmap-indirecta.pdf",
+   "status": 200,
+   "headers": {
+    "content-type": "application/pdf"
+   },
+   "body": "cmap-indirecta.pdf"
+  },
+  {
+   "url": "https://budget.test/sample.pdf",
+   "status": 200,
+   "headers": {
+    "content-type": "application/pdf"
+   },
+   "body": "sample.pdf"
+  },
+  {
+   "url": "https://budget.test/informe-anual.pdf",
+   "status": 200,
+   "headers": {
+    "content-type": "application/pdf"
+   },
+   "body": "informe-anual.pdf"
+  },
+  {
+   "url": "https://budget.test/favicon.ico",
+   "status": 404,
+   "headers": {
+    "content-type": "text/html"
+   },
+   "body": "404.html"
+  }
+ ]
+}

@@ -1,0 +1,24 @@
+{
+  "intent": "brainstorm: launch ideas as a map",
+  "ops": [
+    {"op": "add", "ref": "goal", "text": "Launch Q1\nGoal: 1,000 paying users", "color": "green"},
+
+    {"op": "add", "ref": "acq", "text": "Acquisition", "color": "yellow", "near": "$goal", "dir": "right"},
+    {"op": "add", "ref": "acq1", "text": "Launch on Product Hunt", "near": "$acq", "dir": "right"},
+    {"op": "add", "ref": "acq2", "text": "Weekly newsletter", "near": "$acq1", "dir": "below"},
+    {"op": "connect", "from": "$goal", "to": "$acq", "label": "needs"},
+    {"op": "connect", "from": "$acq", "to": "$acq1"},
+    {"op": "connect", "from": "$acq", "to": "$acq2"},
+
+    {"op": "add", "ref": "prod", "text": "Product", "color": "yellow", "near": "$acq", "dir": "below"},
+    {"op": "add", "ref": "prod1", "text": "Onboarding in 3 steps", "near": "$prod", "dir": "right"},
+    {"op": "add", "ref": "risk", "text": "Risk: sync bugs\nBeta testers report duplicated cards", "color": "red", "near": "$prod1", "dir": "below"},
+    {"op": "add", "ref": "q", "text": "Free tier or trial?", "color": "purple", "near": "$risk", "dir": "below"},
+    {"op": "connect", "from": "$goal", "to": "$prod", "label": "needs"},
+    {"op": "connect", "from": "$prod", "to": "$prod1"},
+    {"op": "connect", "from": "$risk", "to": "$prod1", "label": "threatens"},
+    {"op": "connect", "from": "$q", "to": "$goal", "label": "open question"},
+
+    {"op": "layout", "mode": "tree", "items": ["$goal", "$acq", "$acq1", "$acq2", "$prod", "$prod1", "$risk", "$q"]}
+  ]
+}

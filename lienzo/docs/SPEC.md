@@ -1,0 +1,183 @@
+# Lienzo — build spec (stage 1)
+
+Source of truth for implementation. Human-facing RFC (Spanish): https://claude.ai/artifact/Bi71UnjyrJhekZiz6LQkDv
+UI mockups: https://claude.ai/artifact/YGDrSXhoR1euKkFyq3ArTC
+
+Lienzo is a native macOS app (Milanote-like) for visual maps of notes, links, images and YouTube videos,
+with hierarchical boards. It is **AI native**: a CLI (`lienzo`) and an MCP server (`lienzo mcp`) let agents
+read, navigate and edit the same boards the user edits, live. Storage is local SQLite. No accounts/cloud in stage 1.
+
+UI language: Spanish (all user-visible strings). Code, identifiers, comments, CLI flags: English.
+CLI human-readable messages may be English; JSON keys English.
+
+## Decisions (defaults for open questions)
+- macOS 14+, Swift 6 toolchain (language mode 5 is fine), SwiftUI + AppKit where needed.
+- iPhone app: NOT in this build (keep LienzoCore free of AppKit so iOS can reuse it later).
+- Dark mode: follow system appearance (use semantic colors; card tints adapt).
+- Agents edit freely by default (board permission default `free`).
+- "Ask Claude Code" field in the app: NOT in this build.
+- App is not sandboxed (CLI and app share the same files). Ad-hoc signing for local builds.
+
+## Repository layout (~/Projects/lienzo)
+```
+Package.swift                 SwiftPM: LienzoCore (library), lienzo (CLI executable), tests
+Sources/LienzoCore/           shared core (no AppKit/UIKit imports; Foundation + SQLite3 only)
+Sources/lienzo/               CLI + MCP server
+Tests/LienzoCoreTests/        core unit tests (XCTest)
+Tests/LienzoCLITests/         CLI + MCP end-to-end tests (run the built binary as a subprocess)
+App/project.yml               XcodeGen spec -> App/Lienzo.xcodeproj (generated, gitignored)
+App/Lienzo/                   macOS app sources (SwiftUI/AppKit)
+App/LienzoUITests/            XCUITest e2e suite
+skill/lienzo/SKILL.md         Claude Code skill (+ examples/)
+scripts/                      e2e helpers (durability, perf, etc.)
+Makefile                      build, test, e2e, install targets
+docs/SPEC.md                  this file
+docs/CORE_API.md              public API of LienzoCore (written by the core implementer)
+```
+
+## Storage
+- Library dir: `$LIENZO_HOME` if set, else `~/Library/Application Support/Lienzo/`.
+  Contains `lienzo.sqlite` (+ -wal/-shm) and `assets/<sha256>` (raw bytes, no extension; mime in DB).
+- SQLite: WAL mode, `busy_timeout=5000`, every write in `BEGIN IMMEDIATE`. Schema versioned via `PRAGMA user_version` migrations.
+- IDs: 10-char random from alphabet `abcdefghijkmnpqrstuvwxyz23456789`. Generated client-side.
+- Every row (boards, items, connections): `created_at`, `updated_at` (unix seconds REAL), `updated_by` (actor), `version` (INTEGER, +1 per change), `deleted` (0/1 soft delete).
+
+### Tables
+| Table | Columns |
+| --- | --- |
+| boards | id, title, parent_id (nullable; tree, exactly one parent), permission (`free`\|`confirm`\|`readonly`), created_at, updated_at, updated_by, version, deleted |
+| items | id, board_id, kind, x, y, w, h (nullable = auto height), z, color (nullable), parent_item_id (column membership, nullable), sort_index (order inside a column), content (JSON), created_at, updated_at, updated_by, version, deleted |
+| connections | id, board_id, from_id, to_id, label, color, style, created_at, updated_at, updated_by, version, deleted |
+| assets | id (sha256 hex), mime, size, original_name, width, height, created_at |
+| batches | id, actor, intent, status (`applied`\|`pending`\|`undone`\|`discarded`), created_at |
+| changes | seq INTEGER PK AUTOINCREMENT, batch_id, board_id, entity (`board`\|`item`\|`connection`), entity_id, op (`create`\|`update`\|`delete`), actor, before (JSON row or null), after (JSON row or null), at |
+| links | source_board_id, source_item_id (nullable), target_board_id, target_item_id (nullable), kind (`child`\|`ref`\|`wiki`\|`connection`) — derived index rebuilt for an item/board on every write |
+| items_fts | FTS5 over item text: note text, titles, urls, summaries (+ board titles via a separate fts or LIKE) |
+
+### Item kinds and `content` JSON
+- `note`: `{text}` markdown. Checklists are markdown `- [ ]`. Wiki links `[[Board title]]` or `[[Board title#Card title]]`.
+- `link`: `{url, title?, summary?, imageURL?, imageAssetId?, iconAssetId?, siteName?, contentType?}`. Metadata fetched async (see "Link previews").
+- `video`: `{url, videoId, title?, imageURL?, imageAssetId?, channel?}` YouTube. Detection covers youtube.com/watch?v=, youtu.be/, /shorts/, /embed/, /live/.
+- `image`: `{assetId, title?}`; w/h from image aspect ratio.
+- `board`: child board card `{linkedBoardId}` (the card that lives in the parent; creating a child board creates this card).
+- `ref`: reference card `{linkedBoardId, linkedItemId?}` to any board or a specific card in another board. Cycles allowed.
+- `column`: `{title}`; contains items via `parent_item_id` + `sort_index`.
+
+### Link previews (added 2026-12-07)
+Pasting/dropping/adding a URL must produce a card with an image and a title automatically, on every platform (macOS, iPad, Android; CLI/MCP too).
+Resolution chain (core, identical in Swift and Kotlin, pinned by the conformance corpus with recorded HTTP fixtures — no live network in tests):
+1. YouTube (all URL forms): oEmbed title + channel; thumbnail `maxresdefault` → `hqdefault` fallback; when oEmbed has no title (videos that cannot be embedded) or no thumbnail loads, the watch page's Open Graph title/image fill the gap.
+2. HTML: follow HTTP redirects (≤ 10) and `<meta http-equiv="refresh">` (≤ 3); title from `og:title` → `twitter:title` → `<title>` → `<h1>` (never one inside `<noscript>`), and a title that only names the site ("Reddit") loses to the readable form of the URL's path; summary from `og:description`/`description`; image from `og:image`/`og:image:secure_url` → `twitter:image` → `<link rel="image_src">` → first large `<img>` in `<article>`/`<main>`, tried in that order (up to 3 candidates) until one downloads; relative URLs resolved against the final URL; HTML entities decoded; charset honored.
+3. Site icon fallback when there is no preview image: `apple-touch-icon` → `<link rel="icon">` (largest) → `/favicon.ico`, stored as `iconAssetId` and shown next to the title.
+4. PDFs (by Content-Type or `.pdf`): title from PDF metadata (unless it is junk such as a file name, the URL's own file name or "Microsoft Word - …") → first text line; first page rendered as the preview image. Decoding is bounded (a small PDF that inflates to gigabytes — a decompression bomb — is judged from its stream sizes before decoding: no render past the budget, the title/first line still used), and so is the work: a CMap creates at most 65 536 entries, a first page drawing more than 50 000 operators is not rendered, and reading and rendering each stop at the preview's deadline (at least 3 s). PDFs larger than 20 MB (the download cap) are not parsed: they get the file name as title and the site icon (a documented limit). arXiv `/pdf/<id>` and `/abs/<id>` use the abs page metadata (title, authors in summary).
+5. Bot-blocked (captcha / Cloudflare / AWS WAF challenge pages) or failed fetches: retry once with a desktop-browser User-Agent; if still nothing, title = readable form of the URL (host + last path segment, de-slugged), siteName = host. Never leave the card showing a bare URL as title when a better title can be derived.
+Images are downloaded once (size cap 5 MB, downscaled to max 1200 px) into the asset store (`imageAssetId`), so previews work offline and travel inside `.lienzo` exports; `imageURL` is kept as the source. Fetch timeout 8 s per request and 20 s per preview; pasting several URLs writes each card's preview as soon as it arrives (one undo step); a card deleted while its preview loads gets it anyway, so undoing the delete brings it back complete; a host that cannot be reached is asked only once (no retry, no favicon). `http://` URLs work in every app (App Transport Security / Android cleartext allowed). SSRF guard: unless the URL the user gave is itself on a private network (a private address or `.local` name, or a name that resolves to a private address: intranet, LAN, Tailscale), nothing a page points to (redirects, refresh, images, icons) is fetched from loopback / LAN / link-local addresses, also when a public name resolves to one; a name counts as private only when every address it resolves to is private (a public + loopback answer keeps the guard). `lienzo add image <url>` / MCP image URLs download under the same rules (5 MB cap, no compressed bodies that could inflate past it, redirects checked, recorded fixtures in tests). Images declaring more than 64 M pixels are never decoded for a preview, and an image card refuses more than 134 M pixels. A refresh whose image download fails keeps the stored image. The card is created immediately with a placeholder and updated in the same undo step when metadata arrives (agents: `--no-fetch` skips, default fetches). `lienzo refresh <card>` / MCP `refresh_link` re-fetches (a title typed by hand is kept; clear it to get the page's back); the apps offer "Actualizar vista previa" in the card menu. Pointing a card at another URL (`edit --url`, an `edit` op, MCP `update_items`, the apps' edit) clears the old page's preview, video title included, and the CLI/MCP fetch the new one in the same undo step. A removed YouTube video is titled "Video de YouTube · <id>"; a description that only repeats the title is not shown as summary.
+
+Colors (named, map to tints in UI): `white yellow green blue red purple` (+ null = default). Agent convention: yellow idea, green decision, red risk, purple question.
+
+## Actors, batches, notifications
+- Actor string: `user` for the app; `agent:<name>` for CLI/MCP (`--actor`, `LIENZO_ACTOR`, default `agent:cli`; MCP uses `agent:<clientInfo.name>`).
+- Every mutation belongs to a batch. CLI: one batch per invocation (`--intent` sets its text). `apply`: one batch. MCP: one batch per tool call (intent param optional).
+- After commit, post `DistributedNotificationCenter` notification `dev.lienzo.changed` (macOS only; guard with `#if os(macOS)`), object = library path. App listens, reads `changes` since its last seq, reloads affected boards. Fallback: check `PRAGMA data_version` / max(seq) when app becomes active and on a 2 s timer while active.
+- Permissions per board: `free` (apply), `confirm` (agent batch stored with status `pending`: changes are written with `deleted`/staged semantics? -> SIMPLE RULE: in `confirm` mode the CLI writes the changes normally but marks the batch `pending`; the app shows Aceptar/Descartar; Descartar = undo batch), `readonly` (agent writes rejected with error code `readonly`). User writes are never blocked.
+- Undo batch: apply `before` snapshots in reverse seq order as a new batch (actor = whoever undoes). If an entity's current version is higher than the batch's `after` version (someone edited later), skip it and report it as a conflict.
+
+## Addressing (all CLI commands & MCP tools accept)
+- Board path: `/Investigación/Lanzamiento Q1` (titles along parent chain; case-insensitive, accent-sensitive match; `/` alone = list roots).
+- Board or item ID, or unique ID prefix (>= 4 chars). Ambiguous -> error `ambiguous` listing candidates.
+- Board title alone if unique.
+- Card by title inside a board: `<board-ref>#<card title or id>` (card title = note first line stripped of markdown, link/video title, column title, board/ref target title).
+- Deep link: `lienzo://b/<boardId>` and `lienzo://b/<boardId>#<itemId>` (also the app's URL scheme).
+
+## Graph / navigation semantics
+- Nodes: boards and items. Edges: `child` (board -> child board, via the board card), `ref` (item -> target board/item), `wiki` (note -> target board/item), `connection` (item -> item, labeled), plus containment (item in board, item in column).
+- `tree`: board hierarchy from a root path with item counts; reference cards shown as `↗` leaves.
+- `ls <board>`: items with id, kind, title, out/in connection counts, column membership.
+- `cat <item>`: full content, board path, direct neighbors.
+- `neighbors <item|board> --depth N --dir in|out|both`: BFS over all edge kinds, crossing boards (entering a child/ref board yields its items as next hop).
+- `backlinks <board|item>`: all `ref`/`wiki`/`child` (+ connections for items) pointing at target.
+- `path <from> <to>`: shortest path (BFS, undirected by default) across all edge kinds; returns node list with edge kinds.
+- `mv <board> --parent <p>`: reparent; reject cycles (error `cycle`); moving to root with `--parent /`.
+
+## Auto placement
+If x/y not given: `--near <item> --dir right|below` places next to item with 60 px gap avoiding overlap (scan downward/rightward). Otherwise find first free slot scanning a grid from the board's content bounding box (row-major, cell = item size + 40 px gap, row width up to max(1400, bbox width)); empty board -> (0,0). Use `estimatedHeight` for auto-height items. Never overlap existing items (30 px padding).
+`layout --mode grid|tree|cluster`: grid = rows; tree = layered layout following connections from roots (left-to-right); cluster = group by color then grid per group. Only moves the given items (default: all agent-created? no: all items of the board when `--items` omitted).
+
+## `.lienzo` file format
+A directory-free single file: ZIP is not available in Foundation without deps, so use a JSON file with embedded base64 assets:
+`{"format":"lienzo","version":1,"exportedAt":..., "boards":[Board...], "items":[...], "connections":[...], "assets":[{"id","mime","originalName","data":"<base64>"}], "root":"<boardId>"}`.
+Import: assigns NEW ids (remap all references), creates boards under a given parent (or root), copies assets (dedupe by sha256), and optionally creates a `ref` card on a target board pointing to the imported root. JSON export (`--format json`) = same structure without asset data.
+
+## CLI `lienzo`
+Built with swift-argument-parser. Output: JSON when stdout is not a TTY or `--format json`; `md`/`text` human formats otherwise. Errors: JSON `{"error":{"code","message","hint"}}` on stderr with non-zero exit (code 2 usage, 3 not found, 4 ambiguous, 5 readonly, 6 cycle, 1 other).
+Global options: `--format json|md|text`, `--actor <name>`, `--intent "<text>"`, `--home <dir>`.
+
+Commands:
+- `boards` — list boards (tree-ordered) with item counts.
+- `board new "Title" [--parent <board>]` (creates child board card in parent at auto position), `board rename <board> "Title"`, `board rm <board>` (soft delete board + its items), `board permission <board> free|confirm|readonly`.
+- `show <board> [--format md|json] [--depth N]` — full board read; md = readable outline grouped by columns/connections with ids; depth includes child/ref board summaries.
+- `add note <board> "text" [--at x,y | --near <item> --dir right|below] [--in <column>] [--color c] [--w n]`
+- `add link <board> <url> [--title t] [--no-fetch]` (YouTube URL -> video card), `add image <board> <path|url>`, `add board <board> "Title"` (child board), `add column <board> "Title"`.
+- `edit <item> [--text --title --url --color --w --h]`, `move <items...> (--to x,y | --by dx,dy | --near <item> [--dir] | --in <column> | --out)`.
+- `connect <from> <to> [--label l] [--color c]`, `disconnect <connectionId | from to>`, `rm <ids...>` (items/connections; deleting an item also soft-deletes its connections; deleting a `board` card does NOT delete the child board unless `--with-board`).
+- `link <board> --to <target>[#item]` (creates `ref` card; position options as add), `mv <board> --parent <board|/>`.
+- Navigation: `tree [path] [--depth N]`, `ls <board>`, `cat <item>`, `neighbors <ref> [--depth N] [--dir in|out|both]`, `backlinks <ref>`, `path <from> <to>`.
+- `layout <board> --mode grid|tree|cluster [--items ids...]`.
+- `apply <board> -f plan.json|-` — ops array executed in ONE transaction & batch. Ops: `add` (kind + fields + placement, `$ref` name), `edit`, `move`, `connect`, `disconnect`, `rm`, `link`, `board_new`. Values `"$name"` resolve to ids created earlier in the plan. Output: `{"batch":..., "refs":{"name":"id"}, "created":[...]}`. Any failure -> rollback, nothing written.
+- `import <file.md> [--board <b>] --as mindmap|notes` — markdown headings/bullets -> mindmap (each heading/bullet a note, parent->child connections, tree layout) or notes grid. `import <file.lienzo> [--parent <b>] [--link-from <b>]`.
+- `export <board> --format md|json|lienzo [--with-children] [-o file]`.
+- `search "text" [--board b] [--kind k]` — FTS5.
+- `activity [--board b] [--since seq] [--limit n]`, `undo <batchId>`, `batches [--status pending]`, `accept <batchId>` / `discard <batchId>`.
+- `watch [<board>] [--since seq]` — polls changes (200 ms) or listens to the distributed notification; prints one JSON line per change; runs until killed.
+- `open <board|item>` — `open lienzo://b/...` (launches app).
+- `mcp` — MCP stdio server. `skill install [--dir ~/.claude/skills]` — copies the bundled SKILL.md (embed the skill text in the binary as a string resource so install works without the repo).
+- `version`.
+
+## MCP server (`lienzo mcp`)
+JSON-RPC 2.0 over stdio, newline-delimited. Implement: `initialize` (echo client protocolVersion if supported, else `2025-06-18`; serverInfo `{name:"lienzo",version}`; capabilities tools+resources), `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list` (one per board, uri `lienzo://board/<id>`, mimeType text/markdown), `resources/read`. Tool errors -> result with `isError:true` and the JSON error text.
+Tools (inputSchema JSON Schema each; descriptions written for agents):
+`list_boards, read_board{board, format md|json, depth}, create_board{title,parent}, add_items{board, items:[{kind,text,url,path,title,color,x,y,near,dir,in}], intent}, update_items{items:[{id,text,title,url,color,x,y,w,h,column}], intent}, connect{from,to,label}, disconnect{id|from,to}, delete{ids}, apply_plan{board, plan}, auto_layout{board,mode,items}, search{query,board,kind}, recent_activity{board,since,limit}, undo_batch{batch}, get_tree{path,depth}, list_items{board}, get_item{item}, neighbors{ref,depth,dir}, backlinks{ref}, find_path{from,to}, link_board{board,to}, move_board{board,parent}`.
+
+## Skill (`skill/lienzo/SKILL.md`)
+Frontmatter `name: lienzo`, description triggering on boards/mind maps/"organiza estas ideas"/lienzo:// links (Spanish + English). Body: workflow rules (read before write with `show --format md`; always `--intent`; place near related cards, never move user cards unless asked; use `apply` for >3 ops; use `tree`/`neighbors`/`backlinks` to navigate; split big boards into child boards and use `ref` instead of duplicating; color conventions; short titles), command cheat sheet, and three recipes: brainstorm -> map, paper/video -> reference sheet, weekly board retro. `examples/` with sample plan.json files.
+
+## macOS app
+- XcodeGen `App/project.yml`: target `Lienzo` (macOS 14, bundle id `dev.lienzo.Lienzo`, non-sandboxed, ad-hoc signing, URL scheme `lienzo`, depends on local package product LienzoCore at path `..`), target `LienzoUITests` (UI testing bundle). Respect `LIENZO_HOME` env var (UI tests pass a temp dir via launchEnvironment).
+- Window: unified toolbar (create buttons: Nota, Enlace, Imagen, Video, Columna, Tablero, Conectar), breadcrumb with back/forward (⌘[ ⌘]) and ⌘↑ parent, agent indicator pill ("Claude conectado" when an agent batch occurred in the last 60 s; show actor name), search ⌘F, activity toggle.
+- Sidebar: board tree (parent hierarchy) with disclosure, new board, rename (double-click), delete, drag a board onto canvas -> creates `ref` card; small "mapa de tableros" graph at bottom (child edges solid, ref edges dashed).
+- Canvas: infinite, dotted background, pan (two-finger scroll, space+drag, background drag), zoom (pinch, ⌘+/⌘−/⌘0) around cursor, minimap bottom-right, zoom control bottom-left. Cards: note (rendered markdown, inline edit on double-click/Enter, `[[` autocomplete popover listing boards with path + "Crear sub-tablero"), link (og image, title, domain; double-click opens browser), video (YouTube thumbnail + play -> inline WKWebView embed via youtube-nocookie; fallback "Abrir en YouTube"), image (from asset), board card (preview grid + "Sub-tablero · N tarjetas"; double-click enters), ref card (dashed blue border, "↗ REFERENCIA", target path; double-click navigates and, for item refs, centers + flashes target card), column (stack of child cards, drag in/out).
+- Interactions: select (click, shift-click, marquee on background drag with shift? -> use: background drag = marquee select, space+drag/two-finger = pan), move (drag; multi), resize (bottom-right handle), connect (drag from right-edge dot to another card; dashed target highlight), delete (⌫), duplicate ⌘D, colors via context menu, context menu (Abrir enlace, Color, Copiar enlace a tarjeta = lienzo:// deep link, Copiar ID para agente, Duplicar, Eliminar), double-click empty = new note at point, ⌘V paste (URL -> link/video, image -> image, text -> note; ⌥⌘V one note per line), drop files/URLs/images/.lienzo files, ⌘Z/⇧⌘Z user undo (local undo stack of user operations), ⌘K quick palette (go to board, create card), ⌘O go to board.
+- AI native: cards changed by an agent within last 10 s get a purple (#6E4BD8) outline + "Claude · hace N s" label (actor display name); dashed ghost while an agent batch is streaming is optional. Toast "Claude añadió N tarjetas y M conexiones · Ver cambios · Deshacer todo" after an agent batch. Activity panel (right): batches grouped with intent, actor, change list, "Deshacer lote", and for pending batches "Aceptar"/"Descartar"; board permission picker (Editar libremente / Pedir confirmación por lote / Sólo lectura).
+- Board info panel "Este tablero": path, id, Hijos, Enlazado desde (backlinks with snippet), Enlaza a.
+- Live reload: when the user is dragging/editing a card that an agent changed, keep the local version; user's save bumps version.
+- Accessibility identifiers on all key elements for XCUITest (e.g. `canvas`, `card.<id>`, `card.note.editor`, `toolbar.newNote`, `sidebar.board.<id>`, `activity.undoBatch.<batchId>`, `breadcrumb`, `wikiAutocomplete`).
+- Visual style: per mockups — light warm gray canvas #F5F4F1 with dot grid, white cards radius 10 + soft shadow, selection blue #0A66D9, agent purple #6E4BD8, system font. Dark mode via semantic colors.
+
+## Acceptance criteria (each backed by an automated test; `make e2e` runs all locally)
+1. With the app open, `lienzo add note` appears on the canvas in < 1 s, purple-highlighted.
+2. Pasting a YouTube URL creates a video card that plays inline.
+3. Dropping 5 images from Finder creates 5 non-overlapping image cards.
+4. A 20-change agent batch is undone with one click.
+5. An agent with the skill converts a document into a connected map (covered by `import --as mindmap` + `apply` tests).
+6. 500 cards pan/zoom smoothly (perf test: load + render a 500-card board; measure). The measurement runs in `make perf-ui` (non-blocking): it reports the pan/zoom step latency (event → committed frame; budget p95 ≤ 33 ms, i.e. at most two frames at 60 Hz — a latency budget, not a frame rate) and the share of steps longer than one 60 Hz frame (16.7 ms); the blocking suites only guard against regressions/hangs.
+7. Force-quitting during writes loses no committed data (`PRAGMA integrity_check` ok).
+8. `[[Roadmap` in a note suggests the board; choosing it links and opens it.
+9. A ref card to a card in another board opens that board centered on it and highlights it.
+10. `tree/ls/neighbors/backlinks/path` output matches what the app shows (same core queries).
+11. Reparenting that would create a cycle is rejected with a clear error.
+12. Exporting a board to `.lienzo` and dropping it on another map imports it with images and leaves a ref card.
+19. Pasting a link shows image + title automatically on macOS, iPad and Android: YouTube, a normal article (og tags), a page behind a meta refresh, a PDF (arXiv), a page with no og:image (site icon), and a bot-blocked page (derived title). Previews survive offline and `.lienzo` round trips. (CA13–17 are in SPEC-MOBILE; CA18 was removed.)
+
+### Test suites
+| Suite | Tool | Command |
+| --- | --- | --- |
+| Core | XCTest | `swift test --filter LienzoCoreTests` |
+| CLI | XCTest running built `lienzo` binary with temp LIENZO_HOME | `swift test --filter LienzoCLITests` |
+| MCP | XCTest speaking JSON-RPC to `lienzo mcp` subprocess | part of LienzoCLITests |
+| App UI | XCUITest | `xcodebuild test -project App/Lienzo.xcodeproj -scheme Lienzo -destination 'platform=macOS' -only-testing:LienzoUITests` |
+| App + agent | XCUITest that runs the CLI while the app is open | same |
+| Durability | `scripts/durability.sh` (kill -9 during CLI write loop, then integrity_check + count) | `make e2e-durability` |
+| Performance | XCTest measure (core load of 500 items) | in suites above (`make e2e-perf`) |
+| Performance (UI) | XCUITest: launch, first render, pan/zoom step latency (p95 ≤ 33 ms) and share of steps over one 60 Hz frame on 500 cards (reports, non-blocking) | `make perf-ui` |
+
+Makefile targets: `build`, `test` (core+CLI+MCP), `app` (xcodegen + xcodebuild build), `e2e-noui` (test + durability + perf), `e2e-ui` (XCUITest; takes control of mouse/keyboard), `perf-ui` (CA6 measurements; takes control of mouse/keyboard, never fails on the numbers), `e2e` (all), `install` (copies `lienzo` to `~/.local/bin` and the app to `~/Applications`). UI test failures save screenshots + DB copy to `e2e-artifacts/`.

@@ -1,0 +1,17 @@
+{
+ "description": "PDFs with deeply nested objects (recorded HTTP of conformance/http/deep): arrays and dictionaries nest up to 512 levels as in CoreGraphics, so a /Pages dictionary holding 100 or 511 nested arrays is read normally (Info title, page 1 rendered); one holding 512 makes the page tree unreadable and the preview falls back to the title derived from the URL and the site icon; an Info dictionary nested too deep only loses the title (the first text line replaces it); a content stream with a too-deep operand still yields its first line.",
+ "steps": [
+  {"do": "createBoard", "title": "Anidados", "as": "deep"},
+  {"do": "previewLink", "url": "https://deep.test/anidado.pdf", "http": "deep"},
+  {"do": "previewLink", "url": "https://deep.test/limite.pdf", "http": "deep"},
+  {"do": "previewLink", "url": "https://deep.test/excesivo.pdf", "http": "deep"},
+  {"do": "previewLink", "url": "https://deep.test/diccionarios-excesivos.pdf", "http": "deep"},
+  {"do": "previewLink", "url": "https://deep.test/info-profunda.pdf", "http": "deep"},
+  {"do": "previewLink", "url": "https://deep.test/contenido-profundo.pdf", "http": "deep"},
+  {"do": "addLink", "board": "Anidados", "url": "https://deep.test/anidado.pdf", "http": "deep", "as": "a", "x": 0, "y": 0},
+  {"do": "addLink", "board": "Anidados", "url": "https://deep.test/excesivo.pdf", "http": "deep", "as": "e", "x": 400, "y": 0},
+  {"do": "addLink", "board": "Anidados", "url": "https://deep.test/info-profunda.pdf", "http": "deep", "as": "i", "x": 800, "y": 0},
+  {"do": "assets"},
+  {"do": "markdown", "board": "Anidados"}
+ ]
+}

@@ -1,0 +1,1476 @@
+{
+  "steps" : [
+    {
+      "do" : "importArchive",
+      "out" : {
+        "assetCount" : 0,
+        "boardCount" : 3,
+        "connectionCount" : 1,
+        "idMap" : {
+          "bbstrroot2" : "@st",
+          "bbstrsub22" : "@B1",
+          "bbstrsub33" : "@B2",
+          "ccacross22" : "(unused)",
+          "ccgood2222" : "@C1",
+          "ccself2222" : "(unused)",
+          "ccwrongb22" : "(unused)",
+          "iicards222" : "@I14",
+          "iicards233" : "@I15",
+          "iicardt222" : "@I16",
+          "iiconna222" : "@I11",
+          "iiconnb222" : "@I12",
+          "iiconnc222" : "@I13",
+          "iicyca2222" : "@I2",
+          "iicycb2222" : "@I3",
+          "iiguest222" : "@I9",
+          "iihost2222" : "@I8",
+          "iiincol222" : "@I6",
+          "iiothercol" : "@I5",
+          "iirealcol2" : "@I4",
+          "iirefbad22" : "@I19",
+          "iirefgood2" : "@I20",
+          "iiselfcol2" : "@I1",
+          "iiselfnote" : "@I10",
+          "iiupward22" : "@I17",
+          "iiupwardt2" : "@I18",
+          "iiwrongcol" : "@I7"
+        },
+        "itemCount" : 20,
+        "rootBoardId" : "@st"
+      },
+      "step" : 0
+    },
+    {
+      "do" : "tree",
+      "out" : [
+        {
+          "children" : [
+            {
+              "children" : [
+
+              ],
+              "id" : "@B1",
+              "itemCount" : 4,
+              "path" : "/Estructura/Hija",
+              "permission" : "free",
+              "refs" : [
+                {
+                  "itemId" : "@I17",
+                  "targetBoardId" : "@st",
+                  "targetPath" : "/Estructura",
+                  "title" : "Estructura"
+                }
+              ],
+              "title" : "Hija",
+              "truncated" : false
+            },
+            {
+              "children" : [
+
+              ],
+              "id" : "@B2",
+              "itemCount" : 1,
+              "path" : "/Estructura/Otra",
+              "permission" : "free",
+              "refs" : [
+                {
+                  "itemId" : "@I18",
+                  "targetBoardId" : "@B1",
+                  "targetPath" : "/Estructura/Hija",
+                  "title" : "Hija"
+                }
+              ],
+              "title" : "Otra",
+              "truncated" : false
+            }
+          ],
+          "id" : "@st",
+          "itemCount" : 15,
+          "path" : "/Estructura",
+          "permission" : "free",
+          "refs" : [
+            {
+              "itemId" : "@I15",
+              "targetBoardId" : "@B1",
+              "targetPath" : "/Estructura/Hija",
+              "title" : "Hija"
+            },
+            {
+              "itemId" : "@I19",
+              "targetBoardId" : "@B1",
+              "targetPath" : "/Estructura/Hija",
+              "title" : "Hija"
+            },
+            {
+              "itemId" : "@I20",
+              "targetBoardId" : "@B1",
+              "targetItemId" : "@I12",
+              "targetPath" : "/Estructura/Hija#Destino en hija",
+              "title" : "Hija › Destino en hija"
+            }
+          ],
+          "title" : "Estructura",
+          "truncated" : false
+        }
+      ],
+      "step" : 1
+    },
+    {
+      "do" : "boardSnapshot",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@st",
+          "permission" : "free",
+          "title" : "Estructura",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "connections" : [
+
+        ],
+        "items" : [
+          {
+            "boardId" : "@st",
+            "content" : {
+              "title" : "Auto"
+            },
+            "deleted" : false,
+            "id" : "@I1",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 0
+          },
+          {
+            "boardId" : "@st",
+            "content" : {
+              "title" : "Ciclo A"
+            },
+            "deleted" : false,
+            "id" : "@I2",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 300,
+            "y" : 0,
+            "z" : 0
+          },
+          {
+            "boardId" : "@st",
+            "content" : {
+              "title" : "Ciclo B"
+            },
+            "deleted" : false,
+            "id" : "@I3",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 600,
+            "y" : 0,
+            "z" : 0
+          },
+          {
+            "boardId" : "@st",
+            "content" : {
+              "title" : "Columna"
+            },
+            "deleted" : false,
+            "id" : "@I4",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 900,
+            "y" : 0,
+            "z" : 0
+          },
+          {
+            "boardId" : "@st",
+            "content" : {
+              "text" : "En columna"
+            },
+            "deleted" : false,
+            "id" : "@I6",
+            "kind" : "note",
+            "parentItemId" : "@I4",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 912,
+            "y" : 44,
+            "z" : 0
+          },
+          {
+            "boardId" : "@st",
+            "content" : {
+              "text" : "Columna de otro tablero"
+            },
+            "deleted" : false,
+            "id" : "@I7",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 400,
+            "z" : 0
+          },
+          {
+            "boardId" : "@st",
+            "content" : {
+              "text" : "Anfitriona"
+            },
+            "deleted" : false,
+            "id" : "@I8",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 600,
+            "z" : 0
+          },
+          {
+            "boardId" : "@st",
+            "content" : {
+              "text" : "Invitada"
+            },
+            "deleted" : false,
+            "id" : "@I9",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 700,
+            "z" : 0
+          },
+          {
+            "boardId" : "@st",
+            "content" : {
+              "text" : "Sola"
+            },
+            "deleted" : false,
+            "id" : "@I10",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 800,
+            "z" : 0
+          },
+          {
+            "boardId" : "@st",
+            "content" : {
+              "text" : "Origen"
+            },
+            "deleted" : false,
+            "id" : "@I11",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1200,
+            "y" : 0,
+            "z" : 0
+          },
+          {
+            "boardId" : "@st",
+            "content" : {
+              "linkedBoardId" : "@B1"
+            },
+            "deleted" : false,
+            "id" : "@I14",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1500,
+            "y" : 0,
+            "z" : 0
+          },
+          {
+            "boardId" : "@st",
+            "content" : {
+              "linkedBoardId" : "@B1"
+            },
+            "deleted" : false,
+            "id" : "@I15",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1800,
+            "y" : 0,
+            "z" : 0
+          },
+          {
+            "boardId" : "@st",
+            "content" : {
+              "linkedBoardId" : "@B2"
+            },
+            "deleted" : false,
+            "id" : "@I16",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 2100,
+            "y" : 0,
+            "z" : 0
+          },
+          {
+            "boardId" : "@st",
+            "content" : {
+              "linkedBoardId" : "@B1"
+            },
+            "deleted" : false,
+            "id" : "@I19",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 1000,
+            "z" : 0
+          },
+          {
+            "boardId" : "@st",
+            "content" : {
+              "linkedBoardId" : "@B1",
+              "linkedItemId" : "@I12"
+            },
+            "deleted" : false,
+            "id" : "@I20",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 1100,
+            "z" : 0
+          }
+        ],
+        "path" : "/Estructura"
+      },
+      "step" : 2
+    },
+    {
+      "do" : "boardSnapshot",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@B1",
+          "parentId" : "@st",
+          "permission" : "free",
+          "title" : "Hija",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "connections" : [
+          {
+            "boardId" : "@B1",
+            "deleted" : false,
+            "fromId" : "@I12",
+            "id" : "@C1",
+            "label" : "válida",
+            "toId" : "@I13",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "items" : [
+          {
+            "boardId" : "@B1",
+            "content" : {
+              "title" : "Columna hija"
+            },
+            "deleted" : false,
+            "id" : "@I5",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 0
+          },
+          {
+            "boardId" : "@B1",
+            "content" : {
+              "text" : "Destino en hija"
+            },
+            "deleted" : false,
+            "id" : "@I12",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 300,
+            "y" : 0,
+            "z" : 0
+          },
+          {
+            "boardId" : "@B1",
+            "content" : {
+              "text" : "Otra en hija"
+            },
+            "deleted" : false,
+            "id" : "@I13",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 600,
+            "y" : 0,
+            "z" : 0
+          },
+          {
+            "boardId" : "@B1",
+            "content" : {
+              "linkedBoardId" : "@st"
+            },
+            "deleted" : false,
+            "id" : "@I17",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 300,
+            "z" : 0
+          }
+        ],
+        "path" : "/Estructura/Hija"
+      },
+      "step" : 3
+    },
+    {
+      "do" : "list",
+      "out" : [
+        {
+          "children" : [
+
+          ],
+          "id" : "@I1",
+          "inConnections" : 0,
+          "kind" : "column",
+          "outConnections" : 0,
+          "title" : "Auto",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "children" : [
+
+          ],
+          "id" : "@I2",
+          "inConnections" : 0,
+          "kind" : "column",
+          "outConnections" : 0,
+          "title" : "Ciclo A",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 300,
+          "y" : 0
+        },
+        {
+          "children" : [
+
+          ],
+          "id" : "@I3",
+          "inConnections" : 0,
+          "kind" : "column",
+          "outConnections" : 0,
+          "title" : "Ciclo B",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 600,
+          "y" : 0
+        },
+        {
+          "children" : [
+            "@I6"
+          ],
+          "id" : "@I4",
+          "inConnections" : 0,
+          "kind" : "column",
+          "outConnections" : 0,
+          "title" : "Columna",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 900,
+          "y" : 0
+        },
+        {
+          "columnId" : "@I4",
+          "columnTitle" : "Columna",
+          "id" : "@I6",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "En columna",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 912,
+          "y" : 44
+        },
+        {
+          "id" : "@I11",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "Origen",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 1200,
+          "y" : 0
+        },
+        {
+          "id" : "@I14",
+          "inConnections" : 0,
+          "kind" : "board",
+          "linkedBoardId" : "@B1",
+          "outConnections" : 0,
+          "title" : "Hija",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 1500,
+          "y" : 0
+        },
+        {
+          "id" : "@I15",
+          "inConnections" : 0,
+          "kind" : "ref",
+          "linkedBoardId" : "@B1",
+          "outConnections" : 0,
+          "title" : "Hija",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 1800,
+          "y" : 0
+        },
+        {
+          "id" : "@I16",
+          "inConnections" : 0,
+          "kind" : "board",
+          "linkedBoardId" : "@B2",
+          "outConnections" : 0,
+          "title" : "Otra",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 2100,
+          "y" : 0
+        },
+        {
+          "id" : "@I7",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "Columna de otro tablero",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 0,
+          "y" : 400
+        },
+        {
+          "id" : "@I8",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "Anfitriona",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 0,
+          "y" : 600
+        },
+        {
+          "id" : "@I9",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "Invitada",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 0,
+          "y" : 700
+        },
+        {
+          "id" : "@I10",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "Sola",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 0,
+          "y" : 800
+        },
+        {
+          "id" : "@I19",
+          "inConnections" : 0,
+          "kind" : "ref",
+          "linkedBoardId" : "@B1",
+          "outConnections" : 0,
+          "title" : "Hija",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 0,
+          "y" : 1000
+        },
+        {
+          "id" : "@I20",
+          "inConnections" : 0,
+          "kind" : "ref",
+          "linkedBoardId" : "@B1",
+          "linkedItemId" : "@I12",
+          "outConnections" : 0,
+          "title" : "Hija › Destino en hija",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 0,
+          "y" : 1100
+        }
+      ],
+      "step" : 4
+    },
+    {
+      "do" : "markdown",
+      "out" : "# Estructura\n\n`@st` · /Estructura · permission: free · 15 cards · 0 connections\n\n## Column: Auto `@I1`\n\n_(empty)_\n\n## Column: Ciclo A `@I2`\n\n_(empty)_\n\n## Column: Ciclo B `@I3`\n\n_(empty)_\n\n## Column: Columna `@I4`\n\n- [note] **En columna** `@I6`\n\n## Cards\n\n- [note] **Origen** `@I11`\n- [board] **Hija** `@I14` — ▸ sub-board · 4 cards · /Estructura/Hija\n- [ref] **Hija** `@I15` — ↗ /Estructura/Hija\n- [board] **Otra** `@I16` — ▸ sub-board · 1 cards · /Estructura/Otra\n- [note] **Columna de otro tablero** `@I7`\n- [note] **Anfitriona** `@I8`\n- [note] **Invitada** `@I9`\n- [note] **Sola** `@I10`\n- [ref] **Hija** `@I19` — ↗ /Estructura/Hija\n- [ref] **Hija › Destino en hija** `@I20` — ↗ /Estructura/Hija#@I12\n\n## Hija\n\n`@B1` · /Estructura/Hija · permission: free · 4 cards · 1 connections\n\n### Column: Columna hija `@I5`\n\n_(empty)_\n\n### Cards\n\n- [note] **Destino en hija** `@I12`\n  → Otra en hija `@I13` \"válida\"\n- [note] **Otra en hija** `@I13`\n- [ref] **Estructura** `@I17` — ↗ /Estructura\n\n### Connections\n\n- Destino en hija `@I12` → Otra en hija `@I13` — \"válida\" `@C1`\n\n## Otra\n\n`@B2` · /Estructura/Otra · permission: free · 1 cards · 0 connections\n\n- [ref] **Hija** `@I18` — ↗ /Estructura/Hija\n\n",
+      "step" : 5
+    },
+    {
+      "do" : "delete",
+      "out" : {
+        "boards" : [
+
+        ],
+        "connections" : [
+
+        ],
+        "items" : [
+          "@I17"
+        ]
+      },
+      "step" : 6
+    },
+    {
+      "do" : "tree",
+      "out" : [
+        {
+          "children" : [
+            {
+              "children" : [
+
+              ],
+              "id" : "@B1",
+              "itemCount" : 3,
+              "path" : "/Estructura/Hija",
+              "permission" : "free",
+              "refs" : [
+
+              ],
+              "title" : "Hija",
+              "truncated" : false
+            },
+            {
+              "children" : [
+
+              ],
+              "id" : "@B2",
+              "itemCount" : 1,
+              "path" : "/Estructura/Otra",
+              "permission" : "free",
+              "refs" : [
+                {
+                  "itemId" : "@I18",
+                  "targetBoardId" : "@B1",
+                  "targetPath" : "/Estructura/Hija",
+                  "title" : "Hija"
+                }
+              ],
+              "title" : "Otra",
+              "truncated" : false
+            }
+          ],
+          "id" : "@st",
+          "itemCount" : 15,
+          "path" : "/Estructura",
+          "permission" : "free",
+          "refs" : [
+            {
+              "itemId" : "@I15",
+              "targetBoardId" : "@B1",
+              "targetPath" : "/Estructura/Hija",
+              "title" : "Hija"
+            },
+            {
+              "itemId" : "@I19",
+              "targetBoardId" : "@B1",
+              "targetPath" : "/Estructura/Hija",
+              "title" : "Hija"
+            },
+            {
+              "itemId" : "@I20",
+              "targetBoardId" : "@B1",
+              "targetItemId" : "@I12",
+              "targetPath" : "/Estructura/Hija#Destino en hija",
+              "title" : "Hija › Destino en hija"
+            }
+          ],
+          "title" : "Estructura",
+          "truncated" : false
+        }
+      ],
+      "step" : 7
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 8
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 9
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 10
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 11
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 12
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 13
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 14
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 15
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 16
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 17
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 18
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 19
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 20
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 21
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 22
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 23
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 24
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 25
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 26
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 27
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 28
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 29
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 30
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 31
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 32
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 33
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 34
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 35
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 36
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 37
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 38
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 39
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 40
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 41
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 42
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 43
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 44
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 45
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 46
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 47
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 48
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 49
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 50
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 51
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 52
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 53
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 54
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 55
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 56
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 57
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 58
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "not a valid .lienzo file"
+        }
+      },
+      "step" : 59
+    },
+    {
+      "do" : "decodeArchive",
+      "out" : {
+        "assets" : 0,
+        "boards" : 1,
+        "connections" : 0,
+        "items" : 1,
+        "root" : "bbdec22222"
+      },
+      "step" : 60
+    },
+    {
+      "do" : "importArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "asset 94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08 has invalid base64 data"
+        }
+      },
+      "step" : 61
+    },
+    {
+      "do" : "importArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "asset 94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08 has invalid base64 data"
+        }
+      },
+      "step" : 62
+    },
+    {
+      "do" : "importArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "asset 94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08 has invalid base64 data"
+        }
+      },
+      "step" : 63
+    },
+    {
+      "do" : "importArchive",
+      "out" : {
+        "assetCount" : 1,
+        "boardCount" : 1,
+        "connectionCount" : 0,
+        "idMap" : {
+          "bbdec22222" : "@B3",
+          "iidec22222" : "@I21",
+          "iiimg22222" : "@I22"
+        },
+        "itemCount" : 2,
+        "rootBoardId" : "@B3"
+      },
+      "step" : 64
+    },
+    {
+      "do" : "importArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "asset 94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08 has invalid base64 data"
+        }
+      },
+      "step" : 65
+    },
+    {
+      "do" : "importArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "asset 94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08 has invalid base64 data"
+        }
+      },
+      "step" : 66
+    },
+    {
+      "do" : "importArchive",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "asset 94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08 has invalid base64 data"
+        }
+      },
+      "step" : 67
+    },
+    {
+      "do" : "importArchive",
+      "out" : {
+        "assetCount" : 0,
+        "boardCount" : 1,
+        "connectionCount" : 0,
+        "idMap" : {
+          "bbdec22222" : "@zmax",
+          "iidec22222" : "@I23"
+        },
+        "itemCount" : 1,
+        "rootBoardId" : "@zmax"
+      },
+      "step" : 68
+    },
+    {
+      "do" : "boardSnapshot",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@zmax",
+          "permission" : "free",
+          "title" : "R",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "connections" : [
+
+        ],
+        "items" : [
+          {
+            "boardId" : "@zmax",
+            "content" : {
+              "text" : "R"
+            },
+            "deleted" : false,
+            "id" : "@I23",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1000000000
+          }
+        ],
+        "path" : "/R"
+      },
+      "step" : 69
+    },
+    {
+      "do" : "importArchive",
+      "out" : {
+        "assetCount" : 0,
+        "boardCount" : 1,
+        "connectionCount" : 0,
+        "idMap" : {
+          "bbdec22222" : "@dup",
+          "iidec22222" : "@I24"
+        },
+        "itemCount" : 1,
+        "rootBoardId" : "@dup"
+      },
+      "step" : 70
+    },
+    {
+      "do" : "tree",
+      "out" : [
+        {
+          "children" : [
+
+          ],
+          "id" : "@dup",
+          "itemCount" : 1,
+          "path" : "/R",
+          "permission" : "free",
+          "refs" : [
+
+          ],
+          "title" : "R",
+          "truncated" : false
+        }
+      ],
+      "step" : 71
+    }
+  ]
+}

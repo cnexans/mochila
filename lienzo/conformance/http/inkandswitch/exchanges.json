@@ -1,0 +1,59 @@
+{
+  "description": "inkandswitch.com/local-first: two HTTP 301s (one relative Location), a meta refresh to /essay/local-first, another 301, then the essay with a relative og:image (cuneiform.jpg).",
+  "exchanges": [
+    {
+      "headers": {
+        "content-type": "text/plain; charset=utf-8",
+        "location": "https://www.inkandswitch.com/local-first"
+      },
+      "status": 301,
+      "ua": "default",
+      "url": "https://inkandswitch.com/local-first"
+    },
+    {
+      "headers": {
+        "content-type": "text/html",
+        "location": "/local-first/"
+      },
+      "status": 301,
+      "ua": "default",
+      "url": "https://www.inkandswitch.com/local-first"
+    },
+    {
+      "body": "003.html",
+      "headers": {
+        "content-type": "text/html; charset=UTF-8"
+      },
+      "status": 200,
+      "ua": "default",
+      "url": "https://www.inkandswitch.com/local-first/"
+    },
+    {
+      "headers": {
+        "content-type": "text/html",
+        "location": "/essay/local-first/"
+      },
+      "status": 301,
+      "ua": "default",
+      "url": "https://www.inkandswitch.com/essay/local-first"
+    },
+    {
+      "body": "005.html",
+      "headers": {
+        "content-type": "text/html; charset=UTF-8"
+      },
+      "status": 200,
+      "ua": "default",
+      "url": "https://www.inkandswitch.com/essay/local-first/"
+    },
+    {
+      "body": "006.jpg",
+      "headers": {
+        "content-type": "image/jpeg"
+      },
+      "status": 200,
+      "ua": "default",
+      "url": "https://www.inkandswitch.com/essay/local-first/cuneiform.jpg"
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "description": "Links index (child/ref/wiki/connection rows), wiki links re-resolved when titles/ids change, deep links in notes, ref cards following moved cards, backlinks, neighbors, shortest path, tree, board list, board info, card detail, reparenting and cycles.",
+  "seed": {
+    "boards": [
+      {"id": "bbhwme2222", "title": "Inicio"},
+      {"id": "bbrwad2222", "title": "Roadmap"},
+      {"id": "bbsub22222", "title": "Sub", "parentId": "bbhwme2222"},
+      {"id": "bbiske2222", "title": "Isla"}
+    ],
+    "items": [
+      {"id": "iisubcard2", "boardId": "bbhwme2222", "kind": "board", "x": 0, "y": 400, "z": 1, "content": {"linkedBoardId": "bbsub22222"}},
+      {"id": "iigwak2222", "boardId": "bbrwad2222", "kind": "note", "x": 0, "y": 0, "z": 1, "content": {"text": "Objetivo 2025"}},
+      {"id": "iisubn2222", "boardId": "bbsub22222", "kind": "note", "x": 0, "y": 0, "z": 1, "content": {"text": "En sub"}}
+    ]
+  },
+  "steps": [
+    {"do": "apply", "board": "Inicio", "actor": "agent:test", "plan": [
+      {"op": "add", "text": "Ver [[Roadmap]] y [[Roadmap#Objetivo 2025|el objetivo]] y [[Nada]] y [[/Inicio/Sub]]", "ref": "w1", "at": [0, 0]},
+      {"op": "add", "text": "deep lienzo://b/bbrwad2222#iigwak2222 y lienzo://b/bbiske2222 y lienzo://b/zzzzzzzzzz", "ref": "d1", "at": [400, 0]},
+      {"op": "link", "to": "Roadmap#Objetivo 2025", "ref": "r1", "at": [800, 0]},
+      {"op": "link", "to": "Isla", "ref": "r2", "at": [1100, 0]},
+      {"op": "connect", "from": "$w1", "to": "$d1", "label": "sigue"}
+    ]},
+    {"do": "snapshot"},
+    {"do": "backlinks", "ref": "Roadmap"},
+    {"do": "backlinks", "ref": "Roadmap#Objetivo 2025"},
+    {"do": "backlinks", "ref": "@d1"},
+    {"do": "backlinks", "ref": "Sub"},
+    {"do": "backlinks", "ref": "/"},
+    {"do": "renameBoard", "board": "Roadmap", "title": "Hoja de ruta"},
+    {"do": "createBoard", "title": "Nada", "as": "nada"},
+    {"do": "snapshot"},
+    {"do": "neighbors", "ref": "Inicio", "depth": 2},
+    {"do": "neighbors", "ref": "@w1", "dir": "out"},
+    {"do": "neighbors", "ref": "@w1", "dir": "in", "depth": 3},
+    {"do": "neighbors", "ref": "iigwak2222", "depth": 2},
+    {"do": "path", "from": "@w1", "to": "iisubn2222"},
+    {"do": "path", "from": "iisubn2222", "to": "@r1", "directed": true},
+    {"do": "path", "from": "@w1", "to": "@w1"},
+    {"do": "path", "from": "@w1", "to": "Nada"},
+    {"do": "tree"},
+    {"do": "tree", "board": "Inicio", "depth": 0},
+    {"do": "boardList"},
+    {"do": "boardInfo", "board": "Inicio"},
+    {"do": "boardInfo", "board": "Hoja de ruta"},
+    {"do": "detail", "item": "@w1"},
+    {"do": "markdown", "board": "Inicio", "depth": 2},
+    {"do": "move", "ids": ["iigwak2222"], "target": {"board": "Sub"}},
+    {"do": "displayTitle", "item": "@r1"},
+    {"do": "moveBoard", "board": "Sub", "parent": "/"},
+    {"do": "moveBoard", "board": "Sub", "parent": "Hoja de ruta"},
+    {"do": "moveBoard", "board": "Hoja de ruta", "parent": "Sub"},
+    {"do": "moveBoard", "board": "Sub", "parent": "Sub"},
+    {"do": "moveBoard", "board": "Inicio", "parent": "Sub"},
+    {"do": "tree"},
+    {"do": "snapshot"}
+  ]
+}

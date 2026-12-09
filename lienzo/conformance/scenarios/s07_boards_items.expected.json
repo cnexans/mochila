@@ -1,0 +1,3679 @@
+{
+  "steps" : [
+    {
+      "do" : "createBoard",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@ha",
+          "parentId" : "bbmain2222",
+          "permission" : "free",
+          "title" : "Hijo A",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "card" : {
+          "boardId" : "bbmain2222",
+          "content" : {
+            "linkedBoardId" : "@ha"
+          },
+          "deleted" : false,
+          "id" : "@ha_card",
+          "kind" : "board",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 220,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        }
+      },
+      "step" : 0
+    },
+    {
+      "do" : "createBoard",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@nieto",
+          "parentId" : "@ha",
+          "permission" : "free",
+          "title" : "Nieto",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "card" : {
+          "boardId" : "@ha",
+          "content" : {
+            "linkedBoardId" : "@nieto"
+          },
+          "deleted" : false,
+          "id" : "@nieto_card",
+          "kind" : "board",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 220,
+          "x" : 0,
+          "y" : 0,
+          "z" : 1
+        }
+      },
+      "step" : 1
+    },
+    {
+      "do" : "createBoard",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@r2",
+          "permission" : "free",
+          "title" : "Raíz 2",
+          "updatedBy" : "user",
+          "version" : 1
+        }
+      },
+      "step" : 2
+    },
+    {
+      "do" : "createBoard",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "board title cannot be empty"
+        }
+      },
+      "step" : 3
+    },
+    {
+      "do" : "createBoard",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "board titles cannot contain '/' (it separates path components)"
+        }
+      },
+      "step" : 4
+    },
+    {
+      "do" : "createBoard",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "board titles must be a single line"
+        }
+      },
+      "step" : 5
+    },
+    {
+      "do" : "createBoard",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "hint" : "use a board path (/A/B), an id or id prefix, a board title, or <board>#<card title>",
+          "message" : "reference not found: Nowhere"
+        }
+      },
+      "step" : 6
+    },
+    {
+      "do" : "renameBoard",
+      "out" : {
+        "deleted" : false,
+        "id" : "@ha",
+        "parentId" : "bbmain2222",
+        "permission" : "free",
+        "title" : "Hijo A2",
+        "updatedBy" : "user",
+        "version" : 2
+      },
+      "step" : 7
+    },
+    {
+      "do" : "renameBoard",
+      "out" : {
+        "deleted" : false,
+        "id" : "@ha",
+        "parentId" : "bbmain2222",
+        "permission" : "free",
+        "title" : "Hijo A2",
+        "updatedBy" : "user",
+        "version" : 2
+      },
+      "step" : 8
+    },
+    {
+      "do" : "renameBoard",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "board title cannot be empty"
+        }
+      },
+      "step" : 9
+    },
+    {
+      "do" : "importAsset",
+      "out" : {
+        "height" : 3,
+        "id" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08",
+        "mime" : "image/png",
+        "originalName" : "pixel.png",
+        "size" : 76,
+        "width" : 4
+      },
+      "step" : 10
+    },
+    {
+      "do" : "importAsset",
+      "out" : {
+        "height" : 8,
+        "id" : "7b7bbd9d83004c575bce058a736e013d428c34aa938f88afc8d0c786ae4e233b",
+        "mime" : "image/jpeg",
+        "originalName" : "foto.jpg",
+        "size" : 670,
+        "width" : 6
+      },
+      "step" : 11
+    },
+    {
+      "do" : "importAsset",
+      "out" : {
+        "height" : 7,
+        "id" : "bd30edde0fc85d65711593967ccd07eb5c159efcbc10e869e5475414e81d4d25",
+        "mime" : "image/gif",
+        "originalName" : "tiny.gif",
+        "size" : 45,
+        "width" : 5
+      },
+      "step" : 12
+    },
+    {
+      "do" : "importAsset",
+      "out" : {
+        "height" : 3,
+        "id" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08",
+        "mime" : "image/png",
+        "originalName" : "pixel.png",
+        "size" : 76,
+        "width" : 4
+      },
+      "step" : 13
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@W5",
+        "changes" : 14,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@lnk",
+            "kind" : "link",
+            "op" : 0,
+            "ref" : "lnk"
+          },
+          {
+            "entity" : "item",
+            "id" : "@lnk2",
+            "kind" : "link",
+            "op" : 1,
+            "ref" : "lnk2"
+          },
+          {
+            "entity" : "item",
+            "id" : "@vid",
+            "kind" : "video",
+            "op" : 2,
+            "ref" : "vid"
+          },
+          {
+            "entity" : "item",
+            "id" : "@img",
+            "kind" : "image",
+            "op" : 3,
+            "ref" : "img"
+          },
+          {
+            "entity" : "item",
+            "id" : "@img2",
+            "kind" : "image",
+            "op" : 4,
+            "ref" : "img2"
+          },
+          {
+            "entity" : "item",
+            "id" : "@img3",
+            "kind" : "image",
+            "op" : 5,
+            "ref" : "img3"
+          },
+          {
+            "entity" : "item",
+            "id" : "@col",
+            "kind" : "column",
+            "op" : 6,
+            "ref" : "col"
+          },
+          {
+            "entity" : "item",
+            "id" : "@c1",
+            "kind" : "note",
+            "op" : 7,
+            "ref" : "c1"
+          },
+          {
+            "entity" : "item",
+            "id" : "@cimg",
+            "kind" : "image",
+            "op" : 8,
+            "ref" : "cimg"
+          },
+          {
+            "entity" : "item",
+            "id" : "@c2",
+            "kind" : "note",
+            "op" : 9,
+            "ref" : "c2"
+          },
+          {
+            "entity" : "item",
+            "id" : "@note",
+            "kind" : "note",
+            "op" : 10,
+            "ref" : "note"
+          },
+          {
+            "entity" : "item",
+            "id" : "@ref1",
+            "kind" : "ref",
+            "op" : 11,
+            "ref" : "ref1"
+          },
+          {
+            "entity" : "connection",
+            "id" : "@C1",
+            "op" : 12
+          },
+          {
+            "entity" : "connection",
+            "id" : "@C2",
+            "op" : 13
+          }
+        ],
+        "refs" : {
+          "c1" : "@c1",
+          "c2" : "@c2",
+          "cimg" : "@cimg",
+          "col" : "@col",
+          "img" : "@img",
+          "img2" : "@img2",
+          "img3" : "@img3",
+          "lnk" : "@lnk",
+          "lnk2" : "@lnk2",
+          "note" : "@note",
+          "ref1" : "@ref1",
+          "vid" : "@vid"
+        },
+        "status" : "applied"
+      },
+      "step" : 14
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "bbmain2222",
+        "content" : {
+          "siteName" : "example.com",
+          "url" : "https://example.com/other"
+        },
+        "deleted" : false,
+        "id" : "@lnk",
+        "kind" : "link",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 2,
+        "w" : 260,
+        "x" : 300,
+        "y" : 0,
+        "z" : 2
+      },
+      "step" : 15
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "bbmain2222",
+        "content" : {
+          "siteName" : "example.com",
+          "title" : "Con título",
+          "titleEdited" : true,
+          "url" : "https://example.com/b2"
+        },
+        "deleted" : false,
+        "id" : "@lnk2",
+        "kind" : "link",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 2,
+        "w" : 260,
+        "x" : 600,
+        "y" : 0,
+        "z" : 3
+      },
+      "step" : 16
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "bbmain2222",
+        "content" : {
+          "imageURL" : "https://i.ytimg.com/vi/aBcDeFgHiJk/hqdefault.jpg",
+          "url" : "https://www.youtube.com/watch?v=aBcDeFgHiJk",
+          "videoId" : "aBcDeFgHiJk"
+        },
+        "deleted" : false,
+        "id" : "@lnk2",
+        "kind" : "video",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 3,
+        "w" : 320,
+        "x" : 600,
+        "y" : 0,
+        "z" : 3
+      },
+      "step" : 17
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "hint" : "add it as a new link card instead",
+          "message" : "not a YouTube URL: https://vimeo.com/1"
+        }
+      },
+      "step" : 18
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "bbmain2222",
+        "content" : {
+          "imageURL" : "https://i.ytimg.com/vi/zzzzzzzzzzz/hqdefault.jpg",
+          "title" : "Otro vídeo",
+          "titleEdited" : true,
+          "url" : "https://youtu.be/zzzzzzzzzzz",
+          "videoId" : "zzzzzzzzzzz"
+        },
+        "deleted" : false,
+        "id" : "@vid",
+        "kind" : "video",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 2,
+        "w" : 320,
+        "x" : 0,
+        "y" : 276,
+        "z" : 4
+      },
+      "step" : 19
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "summary only applies to links"
+        }
+      },
+      "step" : 20
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "bbmain2222",
+        "content" : {
+          "imageURL" : "https://img.example.com/x.png",
+          "siteName" : "Sitio",
+          "url" : "https://example.com/other"
+        },
+        "deleted" : false,
+        "id" : "@lnk",
+        "kind" : "link",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 3,
+        "w" : 260,
+        "x" : 300,
+        "y" : 0,
+        "z" : 2
+      },
+      "step" : 21
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "hint" : "edit the first line with --text",
+          "message" : "notes have no separate title"
+        }
+      },
+      "step" : 22
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "--url only applies to links and videos"
+        }
+      },
+      "step" : 23
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "hint" : "use --title",
+          "message" : "--text only applies to notes (card is a link)"
+        }
+      },
+      "step" : 24
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "a reference card shows its target's title"
+        }
+      },
+      "step" : 25
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "a column needs a title"
+        }
+      },
+      "step" : 26
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "bbmain2222",
+        "color" : "blue",
+        "content" : {
+          "title" : "Columna 2"
+        },
+        "deleted" : false,
+        "id" : "@col",
+        "kind" : "column",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 2,
+        "w" : 260,
+        "x" : 600,
+        "y" : 160,
+        "z" : 8
+      },
+      "step" : 27
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "bbmain2222",
+        "content" : {
+          "linkedBoardId" : "@ha"
+        },
+        "deleted" : false,
+        "id" : "@ha_card",
+        "kind" : "board",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 1,
+        "w" : 220,
+        "x" : 0,
+        "y" : 0,
+        "z" : 1
+      },
+      "step" : 28
+    },
+    {
+      "do" : "list",
+      "out" : [
+        {
+          "id" : "@ha_card",
+          "inConnections" : 0,
+          "kind" : "board",
+          "linkedBoardId" : "@ha",
+          "outConnections" : 0,
+          "title" : "Hijo desde tarjeta",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "id" : "@lnk",
+          "inConnections" : 1,
+          "kind" : "link",
+          "outConnections" : 0,
+          "title" : "https://example.com/other",
+          "updatedBy" : "user",
+          "url" : "https://example.com/other",
+          "w" : 260,
+          "x" : 300,
+          "y" : 0
+        },
+        {
+          "id" : "@lnk2",
+          "inConnections" : 0,
+          "kind" : "video",
+          "outConnections" : 0,
+          "title" : "https://www.youtube.com/watch?v=aBcDeFgHiJk",
+          "updatedBy" : "user",
+          "url" : "https://www.youtube.com/watch?v=aBcDeFgHiJk",
+          "w" : 320,
+          "x" : 600,
+          "y" : 0
+        },
+        {
+          "h" : 160,
+          "id" : "@img2",
+          "inConnections" : 0,
+          "kind" : "image",
+          "outConnections" : 0,
+          "title" : "foto.jpg",
+          "updatedBy" : "user",
+          "w" : 120,
+          "x" : 960,
+          "y" : 0
+        },
+        {
+          "h" : 180,
+          "id" : "@img",
+          "inConnections" : 0,
+          "kind" : "image",
+          "outConnections" : 0,
+          "title" : "pixel.png",
+          "updatedBy" : "user",
+          "w" : 240,
+          "x" : 1120,
+          "y" : 0
+        },
+        {
+          "children" : [
+            "@c1",
+            "@cimg",
+            "@c2"
+          ],
+          "color" : "blue",
+          "id" : "@col",
+          "inConnections" : 0,
+          "kind" : "column",
+          "outConnections" : 0,
+          "title" : "Columna 2",
+          "updatedBy" : "user",
+          "w" : 260,
+          "x" : 600,
+          "y" : 160
+        },
+        {
+          "columnId" : "@col",
+          "columnTitle" : "Columna 2",
+          "id" : "@c1",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 1,
+          "title" : "c1",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 612,
+          "y" : 204
+        },
+        {
+          "columnId" : "@col",
+          "columnTitle" : "Columna 2",
+          "h" : 180,
+          "id" : "@cimg",
+          "inConnections" : 0,
+          "kind" : "image",
+          "outConnections" : 0,
+          "title" : "pixel.png",
+          "updatedBy" : "user",
+          "w" : 240,
+          "x" : 612,
+          "y" : 255
+        },
+        {
+          "columnId" : "@col",
+          "columnTitle" : "Columna 2",
+          "id" : "@c2",
+          "inConnections" : 0,
+          "kind" : "note",
+          "outConnections" : 0,
+          "title" : "c2",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 612,
+          "y" : 440
+        },
+        {
+          "h" : 50,
+          "id" : "@img3",
+          "inConnections" : 0,
+          "kind" : "image",
+          "outConnections" : 0,
+          "title" : "gif",
+          "updatedBy" : "user",
+          "w" : 240,
+          "x" : 0,
+          "y" : 180
+        },
+        {
+          "id" : "@note",
+          "inConnections" : 1,
+          "kind" : "note",
+          "outConnections" : 1,
+          "title" : "nota",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 1040,
+          "y" : 249
+        },
+        {
+          "id" : "@vid",
+          "inConnections" : 0,
+          "kind" : "video",
+          "outConnections" : 0,
+          "title" : "Otro vídeo",
+          "updatedBy" : "user",
+          "url" : "https://youtu.be/zzzzzzzzzzz",
+          "w" : 320,
+          "x" : 0,
+          "y" : 276
+        },
+        {
+          "id" : "@ref1",
+          "inConnections" : 0,
+          "kind" : "ref",
+          "linkedBoardId" : "@ha",
+          "outConnections" : 0,
+          "title" : "Hijo desde tarjeta",
+          "updatedBy" : "user",
+          "w" : 220,
+          "x" : 1040,
+          "y" : 390
+        }
+      ],
+      "step" : 29
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "bbmain2222",
+        "content" : {
+          "linkedBoardId" : "@nieto"
+        },
+        "deleted" : false,
+        "id" : "@ref1",
+        "kind" : "ref",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 2,
+        "w" : 220,
+        "x" : 1040,
+        "y" : 390,
+        "z" : 13
+      },
+      "step" : 30
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "message" : "card in target board not found: @c1"
+        }
+      },
+      "step" : 31
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "bbmain2222",
+        "content" : {
+          "linkedBoardId" : "bbmain2222",
+          "linkedItemId" : "@c1"
+        },
+        "deleted" : false,
+        "id" : "@ref1",
+        "kind" : "ref",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 3,
+        "w" : 220,
+        "x" : 1040,
+        "y" : 390,
+        "z" : 13
+      },
+      "step" : 32
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "bbmain2222",
+        "content" : {
+          "linkedBoardId" : "bbmain2222"
+        },
+        "deleted" : false,
+        "id" : "@ref1",
+        "kind" : "ref",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 4,
+        "w" : 220,
+        "x" : 1040,
+        "y" : 390,
+        "z" : 13
+      },
+      "step" : 33
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "only reference cards can be retargeted"
+        }
+      },
+      "step" : 34
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "bbmain2222",
+        "content" : {
+          "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+        },
+        "deleted" : false,
+        "h" : 360,
+        "id" : "@img",
+        "kind" : "image",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 2,
+        "w" : 480,
+        "x" : 1120,
+        "y" : 0,
+        "z" : 5
+      },
+      "step" : 35
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "bbmain2222",
+        "content" : {
+          "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+        },
+        "deleted" : false,
+        "h" : 100,
+        "id" : "@img",
+        "kind" : "image",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 3,
+        "w" : 100,
+        "x" : 1120,
+        "y" : 0,
+        "z" : 5
+      },
+      "step" : 36
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "bbmain2222",
+        "content" : {
+          "text" : "nota"
+        },
+        "deleted" : false,
+        "h" : 300,
+        "id" : "@note",
+        "kind" : "note",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 2,
+        "w" : 220,
+        "x" : 1040,
+        "y" : 249,
+        "z" : 99
+      },
+      "step" : 37
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "bbmain2222",
+        "color" : "purple",
+        "content" : {
+          "text" : "nota"
+        },
+        "deleted" : false,
+        "id" : "@note",
+        "kind" : "note",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 3,
+        "w" : 220,
+        "x" : 1040,
+        "y" : 249,
+        "z" : 99
+      },
+      "step" : 38
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "bbmain2222",
+        "content" : {
+          "text" : "c2"
+        },
+        "deleted" : false,
+        "id" : "@c2",
+        "kind" : "note",
+        "sortIndex" : 2,
+        "updatedBy" : "user",
+        "version" : 2,
+        "w" : 220,
+        "x" : 5000,
+        "y" : 440,
+        "z" : 11
+      },
+      "step" : 39
+    },
+    {
+      "do" : "edit",
+      "out" : {
+        "boardId" : "bbmain2222",
+        "color" : "purple",
+        "content" : {
+          "text" : "nota"
+        },
+        "deleted" : false,
+        "id" : "@note",
+        "kind" : "note",
+        "sortIndex" : 0,
+        "updatedBy" : "user",
+        "version" : 3,
+        "w" : 220,
+        "x" : 1040,
+        "y" : 249,
+        "z" : 99
+      },
+      "step" : 40
+    },
+    {
+      "do" : "duplicate",
+      "out" : [
+        {
+          "boardId" : "bbmain2222",
+          "color" : "blue",
+          "content" : {
+            "title" : "Columna 2"
+          },
+          "deleted" : false,
+          "id" : "@I1",
+          "kind" : "column",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 260,
+          "x" : 600,
+          "y" : 1160,
+          "z" : 100
+        },
+        {
+          "boardId" : "bbmain2222",
+          "color" : "purple",
+          "content" : {
+            "text" : "nota"
+          },
+          "deleted" : false,
+          "id" : "@I2",
+          "kind" : "note",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 220,
+          "x" : 1040,
+          "y" : 1249,
+          "z" : 101
+        },
+        {
+          "boardId" : "bbmain2222",
+          "content" : {
+            "linkedBoardId" : "@ha"
+          },
+          "deleted" : false,
+          "id" : "@I3",
+          "kind" : "ref",
+          "sortIndex" : 0,
+          "updatedBy" : "user",
+          "version" : 1,
+          "w" : 220,
+          "x" : 0,
+          "y" : 1000,
+          "z" : 102
+        }
+      ],
+      "step" : 41
+    },
+    {
+      "do" : "connect",
+      "out" : {
+        "boardId" : "bbmain2222",
+        "color" : "red",
+        "deleted" : false,
+        "fromId" : "@c1",
+        "id" : "@C1",
+        "label" : "actualizada",
+        "toId" : "@note",
+        "updatedBy" : "user",
+        "version" : 2
+      },
+      "step" : 42
+    },
+    {
+      "do" : "connect",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "cannot connect a card to itself"
+        }
+      },
+      "step" : 43
+    },
+    {
+      "do" : "connect",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "hint" : "use a ref card (`lienzo link`) to point across boards",
+          "message" : "connections must join cards of the same board"
+        }
+      },
+      "step" : 44
+    },
+    {
+      "do" : "updateConnection",
+      "out" : {
+        "boardId" : "bbmain2222",
+        "color" : "red",
+        "deleted" : false,
+        "fromId" : "@c1",
+        "id" : "@C1",
+        "style" : "dotted",
+        "toId" : "@note",
+        "updatedBy" : "user",
+        "version" : 3
+      },
+      "step" : 45
+    },
+    {
+      "do" : "disconnect",
+      "out" : [
+        {
+          "boardId" : "bbmain2222",
+          "deleted" : false,
+          "fromId" : "@note",
+          "id" : "@C2",
+          "toId" : "@lnk",
+          "updatedBy" : "user",
+          "version" : 1
+        }
+      ],
+      "step" : 46
+    },
+    {
+      "do" : "disconnect",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "message" : "no connection between @lnk and @vid"
+        }
+      },
+      "step" : 47
+    },
+    {
+      "do" : "disconnect",
+      "out" : {
+        "boardId" : "bbmain2222",
+        "color" : "red",
+        "deleted" : false,
+        "fromId" : "@c1",
+        "id" : "@C1",
+        "style" : "dotted",
+        "toId" : "@note",
+        "updatedBy" : "user",
+        "version" : 3
+      },
+      "step" : 48
+    },
+    {
+      "do" : "disconnect",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "hint" : "use a board path (/A/B), an id or id prefix, a board title, or <board>#<card title>",
+          "message" : "reference not found: @C1"
+        }
+      },
+      "step" : 49
+    },
+    {
+      "do" : "delete",
+      "out" : {
+        "boards" : [
+
+        ],
+        "connections" : [
+
+        ],
+        "items" : [
+          "@col"
+        ]
+      },
+      "step" : 50
+    },
+    {
+      "do" : "delete",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "hint" : "use a board path (/A/B), an id or id prefix, a board title, or <board>#<card title>",
+          "message" : "reference not found: @col"
+        }
+      },
+      "step" : 51
+    },
+    {
+      "do" : "delete",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "hint" : "use a board path (/A/B), an id or id prefix, a board title, or <board>#<card title>",
+          "message" : "reference not found: zzzzzzzzzz"
+        }
+      },
+      "step" : 52
+    },
+    {
+      "do" : "delete",
+      "out" : {
+        "boards" : [
+
+        ],
+        "connections" : [
+
+        ],
+        "items" : [
+          "@ha_card"
+        ]
+      },
+      "step" : 53
+    },
+    {
+      "do" : "tree",
+      "out" : [
+        {
+          "children" : [
+            {
+              "children" : [
+                {
+                  "children" : [
+
+                  ],
+                  "id" : "@nieto",
+                  "itemCount" : 0,
+                  "path" : "/Principal/Hijo desde tarjeta/Nieto",
+                  "permission" : "free",
+                  "refs" : [
+
+                  ],
+                  "title" : "Nieto",
+                  "truncated" : false
+                }
+              ],
+              "id" : "@ha",
+              "itemCount" : 1,
+              "path" : "/Principal/Hijo desde tarjeta",
+              "permission" : "free",
+              "refs" : [
+
+              ],
+              "title" : "Hijo desde tarjeta",
+              "truncated" : false
+            }
+          ],
+          "id" : "bbmain2222",
+          "itemCount" : 16,
+          "path" : "/Principal",
+          "permission" : "free",
+          "refs" : [
+            {
+              "itemId" : "@ref1",
+              "targetBoardId" : "bbmain2222",
+              "targetPath" : "/Principal",
+              "title" : "Principal"
+            },
+            {
+              "itemId" : "@I3",
+              "targetBoardId" : "@ha",
+              "targetPath" : "/Principal/Hijo desde tarjeta",
+              "title" : "Hijo desde tarjeta"
+            }
+          ],
+          "title" : "Principal",
+          "truncated" : false
+        },
+        {
+          "children" : [
+
+          ],
+          "id" : "@r2",
+          "itemCount" : 0,
+          "path" : "/Raíz 2",
+          "permission" : "free",
+          "refs" : [
+
+          ],
+          "title" : "Raíz 2",
+          "truncated" : false
+        }
+      ],
+      "step" : 54
+    },
+    {
+      "do" : "delete",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "message" : "item or connection not found: @ha"
+        }
+      },
+      "step" : 55
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@W28",
+        "changes" : 2,
+        "created" : [
+
+        ],
+        "refs" : {
+
+        },
+        "status" : "applied"
+      },
+      "step" : 56
+    },
+    {
+      "do" : "deleteBoard",
+      "out" : {
+        "boards" : [
+          "@ha"
+        ],
+        "connections" : [
+
+        ],
+        "items" : [
+
+        ]
+      },
+      "step" : 57
+    },
+    {
+      "do" : "tree",
+      "out" : [
+        {
+          "children" : [
+
+          ],
+          "id" : "bbmain2222",
+          "itemCount" : 16,
+          "path" : "/Principal",
+          "permission" : "free",
+          "refs" : [
+            {
+              "itemId" : "@ref1",
+              "targetBoardId" : "bbmain2222",
+              "targetPath" : "/Principal",
+              "title" : "Principal"
+            }
+          ],
+          "title" : "Principal",
+          "truncated" : false
+        },
+        {
+          "children" : [
+
+          ],
+          "id" : "@r2",
+          "itemCount" : 0,
+          "path" : "/Raíz 2",
+          "permission" : "free",
+          "refs" : [
+
+          ],
+          "title" : "Raíz 2",
+          "truncated" : false
+        }
+      ],
+      "step" : 58
+    },
+    {
+      "do" : "snapshot",
+      "out" : {
+        "assets" : [
+          {
+            "height" : 8,
+            "id" : "7b7bbd9d83004c575bce058a736e013d428c34aa938f88afc8d0c786ae4e233b",
+            "mime" : "image/jpeg",
+            "originalName" : "foto.jpg",
+            "size" : 670,
+            "width" : 6
+          },
+          {
+            "height" : 3,
+            "id" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08",
+            "mime" : "image/png",
+            "originalName" : "pixel.png",
+            "size" : 76,
+            "width" : 4
+          },
+          {
+            "height" : 7,
+            "id" : "bd30edde0fc85d65711593967ccd07eb5c159efcbc10e869e5475414e81d4d25",
+            "mime" : "image/gif",
+            "originalName" : "tiny.gif",
+            "size" : 45,
+            "width" : 5
+          }
+        ],
+        "batches" : [
+          {
+            "actor" : "user",
+            "id" : "@seed",
+            "intent" : "seed",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W1",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W2",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W3",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W4",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W5",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W6",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W7",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W8",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W9",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W10",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W11",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W12",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W13",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W14",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W15",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W16",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W17",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W18",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W19",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W20",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W21",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W22",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W23",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W24",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W25",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W26",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W27",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W28",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W29",
+            "status" : "applied"
+          }
+        ],
+        "boards" : [
+          {
+            "deleted" : false,
+            "id" : "bbmain2222",
+            "permission" : "free",
+            "title" : "Principal",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : true,
+            "id" : "@ha",
+            "parentId" : "bbmain2222",
+            "permission" : "free",
+            "title" : "Hijo desde tarjeta",
+            "updatedBy" : "user",
+            "version" : 4
+          },
+          {
+            "deleted" : true,
+            "id" : "@nieto",
+            "parentId" : "@ha",
+            "permission" : "free",
+            "title" : "Nieto",
+            "updatedBy" : "user",
+            "version" : 2
+          },
+          {
+            "deleted" : false,
+            "id" : "@r2",
+            "permission" : "free",
+            "title" : "Raíz 2",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "boardsFts" : [
+          {
+            "boardId" : "@r2",
+            "title" : "Raíz 2"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "title" : "Principal"
+          }
+        ],
+        "changes" : [
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbmain2222",
+              "permission" : "free",
+              "title" : "Principal",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbmain2222",
+            "entity" : "board",
+            "entityId" : "bbmain2222",
+            "op" : "create",
+            "seq" : 1
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@ha",
+              "parentId" : "bbmain2222",
+              "permission" : "free",
+              "title" : "Hijo A",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W1",
+            "boardId" : "@ha",
+            "entity" : "board",
+            "entityId" : "@ha",
+            "op" : "create",
+            "seq" : 2
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "linkedBoardId" : "@ha"
+              },
+              "deleted" : false,
+              "id" : "@ha_card",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@ha_card",
+            "op" : "create",
+            "seq" : 3
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@nieto",
+              "parentId" : "@ha",
+              "permission" : "free",
+              "title" : "Nieto",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W2",
+            "boardId" : "@nieto",
+            "entity" : "board",
+            "entityId" : "@nieto",
+            "op" : "create",
+            "seq" : 4
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@ha",
+              "content" : {
+                "linkedBoardId" : "@nieto"
+              },
+              "deleted" : false,
+              "id" : "@nieto_card",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W2",
+            "boardId" : "@ha",
+            "entity" : "item",
+            "entityId" : "@nieto_card",
+            "op" : "create",
+            "seq" : 5
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@r2",
+              "permission" : "free",
+              "title" : "Raíz 2",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W3",
+            "boardId" : "@r2",
+            "entity" : "board",
+            "entityId" : "@r2",
+            "op" : "create",
+            "seq" : 6
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@ha",
+              "parentId" : "bbmain2222",
+              "permission" : "free",
+              "title" : "Hijo A2",
+              "updatedBy" : "user",
+              "version" : 2
+            },
+            "batchId" : "@W4",
+            "before" : {
+              "deleted" : false,
+              "id" : "@ha",
+              "parentId" : "bbmain2222",
+              "permission" : "free",
+              "title" : "Hijo A",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "boardId" : "@ha",
+            "entity" : "board",
+            "entityId" : "@ha",
+            "op" : "update",
+            "seq" : 7
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "imageURL" : "https://example.com/a.png",
+                "siteName" : "Ejemplo",
+                "summary" : "s",
+                "title" : "A",
+                "url" : "https://example.com/a"
+              },
+              "deleted" : false,
+              "id" : "@lnk",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 300,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W5",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@lnk",
+            "op" : "create",
+            "seq" : 8
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "siteName" : "example.com",
+                "url" : "https://example.com/b"
+              },
+              "deleted" : false,
+              "id" : "@lnk2",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 600,
+              "y" : 0,
+              "z" : 3
+            },
+            "batchId" : "@W5",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@lnk2",
+            "op" : "create",
+            "seq" : 9
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+                "url" : "https://youtu.be/dQw4w9WgXcQ",
+                "videoId" : "dQw4w9WgXcQ"
+              },
+              "deleted" : false,
+              "id" : "@vid",
+              "kind" : "video",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 320,
+              "x" : 0,
+              "y" : 276,
+              "z" : 4
+            },
+            "batchId" : "@W5",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@vid",
+            "op" : "create",
+            "seq" : 10
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+              },
+              "deleted" : false,
+              "h" : 180,
+              "id" : "@img",
+              "kind" : "image",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 240,
+              "x" : 1120,
+              "y" : 0,
+              "z" : 5
+            },
+            "batchId" : "@W5",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@img",
+            "op" : "create",
+            "seq" : 11
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "assetId" : "7b7bbd9d83004c575bce058a736e013d428c34aa938f88afc8d0c786ae4e233b"
+              },
+              "deleted" : false,
+              "h" : 160,
+              "id" : "@img2",
+              "kind" : "image",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 120,
+              "x" : 960,
+              "y" : 0,
+              "z" : 6
+            },
+            "batchId" : "@W5",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@img2",
+            "op" : "create",
+            "seq" : 12
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "assetId" : "bd30edde0fc85d65711593967ccd07eb5c159efcbc10e869e5475414e81d4d25",
+                "title" : "gif"
+              },
+              "deleted" : false,
+              "h" : 50,
+              "id" : "@img3",
+              "kind" : "image",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 240,
+              "x" : 0,
+              "y" : 180,
+              "z" : 7
+            },
+            "batchId" : "@W5",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@img3",
+            "op" : "create",
+            "seq" : 13
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "title" : "Columna"
+              },
+              "deleted" : false,
+              "id" : "@col",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 600,
+              "y" : 160,
+              "z" : 8
+            },
+            "batchId" : "@W5",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@col",
+            "op" : "create",
+            "seq" : 14
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "c1"
+              },
+              "deleted" : false,
+              "id" : "@c1",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 612,
+              "y" : 204,
+              "z" : 9
+            },
+            "batchId" : "@W5",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@c1",
+            "op" : "create",
+            "seq" : 15
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+              },
+              "deleted" : false,
+              "h" : 180,
+              "id" : "@cimg",
+              "kind" : "image",
+              "parentItemId" : "@col",
+              "sortIndex" : 1,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 240,
+              "x" : 612,
+              "y" : 255,
+              "z" : 10
+            },
+            "batchId" : "@W5",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@cimg",
+            "op" : "create",
+            "seq" : 16
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "c2"
+              },
+              "deleted" : false,
+              "id" : "@c2",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 2,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 612,
+              "y" : 440,
+              "z" : 11
+            },
+            "batchId" : "@W5",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@c2",
+            "op" : "create",
+            "seq" : 17
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "nota"
+              },
+              "deleted" : false,
+              "id" : "@note",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1040,
+              "y" : 249,
+              "z" : 12
+            },
+            "batchId" : "@W5",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@note",
+            "op" : "create",
+            "seq" : 18
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "linkedBoardId" : "@ha"
+              },
+              "deleted" : false,
+              "id" : "@ref1",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1040,
+              "y" : 390,
+              "z" : 13
+            },
+            "batchId" : "@W5",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@ref1",
+            "op" : "create",
+            "seq" : 19
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "deleted" : false,
+              "fromId" : "@c1",
+              "id" : "@C1",
+              "label" : "uno",
+              "toId" : "@note",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W5",
+            "boardId" : "bbmain2222",
+            "entity" : "connection",
+            "entityId" : "@C1",
+            "op" : "create",
+            "seq" : 20
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "deleted" : false,
+              "fromId" : "@note",
+              "id" : "@C2",
+              "toId" : "@lnk",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W5",
+            "boardId" : "bbmain2222",
+            "entity" : "connection",
+            "entityId" : "@C2",
+            "op" : "create",
+            "seq" : 21
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "siteName" : "example.com",
+                "url" : "https://example.com/other"
+              },
+              "deleted" : false,
+              "id" : "@lnk",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 300,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W6",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "imageURL" : "https://example.com/a.png",
+                "siteName" : "Ejemplo",
+                "summary" : "s",
+                "title" : "A",
+                "url" : "https://example.com/a"
+              },
+              "deleted" : false,
+              "id" : "@lnk",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 300,
+              "y" : 0,
+              "z" : 2
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@lnk",
+            "op" : "update",
+            "seq" : 22
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "siteName" : "example.com",
+                "title" : "Con título",
+                "titleEdited" : true,
+                "url" : "https://example.com/b2"
+              },
+              "deleted" : false,
+              "id" : "@lnk2",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 600,
+              "y" : 0,
+              "z" : 3
+            },
+            "batchId" : "@W7",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "siteName" : "example.com",
+                "url" : "https://example.com/b"
+              },
+              "deleted" : false,
+              "id" : "@lnk2",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 600,
+              "y" : 0,
+              "z" : 3
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@lnk2",
+            "op" : "update",
+            "seq" : 23
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "imageURL" : "https://i.ytimg.com/vi/aBcDeFgHiJk/hqdefault.jpg",
+                "url" : "https://www.youtube.com/watch?v=aBcDeFgHiJk",
+                "videoId" : "aBcDeFgHiJk"
+              },
+              "deleted" : false,
+              "id" : "@lnk2",
+              "kind" : "video",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 320,
+              "x" : 600,
+              "y" : 0,
+              "z" : 3
+            },
+            "batchId" : "@W8",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "siteName" : "example.com",
+                "title" : "Con título",
+                "titleEdited" : true,
+                "url" : "https://example.com/b2"
+              },
+              "deleted" : false,
+              "id" : "@lnk2",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 600,
+              "y" : 0,
+              "z" : 3
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@lnk2",
+            "op" : "update",
+            "seq" : 24
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "imageURL" : "https://i.ytimg.com/vi/zzzzzzzzzzz/hqdefault.jpg",
+                "title" : "Otro vídeo",
+                "titleEdited" : true,
+                "url" : "https://youtu.be/zzzzzzzzzzz",
+                "videoId" : "zzzzzzzzzzz"
+              },
+              "deleted" : false,
+              "id" : "@vid",
+              "kind" : "video",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 320,
+              "x" : 0,
+              "y" : 276,
+              "z" : 4
+            },
+            "batchId" : "@W9",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "imageURL" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+                "url" : "https://youtu.be/dQw4w9WgXcQ",
+                "videoId" : "dQw4w9WgXcQ"
+              },
+              "deleted" : false,
+              "id" : "@vid",
+              "kind" : "video",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 320,
+              "x" : 0,
+              "y" : 276,
+              "z" : 4
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@vid",
+            "op" : "update",
+            "seq" : 25
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "imageURL" : "https://img.example.com/x.png",
+                "siteName" : "Sitio",
+                "url" : "https://example.com/other"
+              },
+              "deleted" : false,
+              "id" : "@lnk",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 260,
+              "x" : 300,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W10",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "siteName" : "example.com",
+                "url" : "https://example.com/other"
+              },
+              "deleted" : false,
+              "id" : "@lnk",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 300,
+              "y" : 0,
+              "z" : 2
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@lnk",
+            "op" : "update",
+            "seq" : 26
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "color" : "blue",
+              "content" : {
+                "title" : "Columna 2"
+              },
+              "deleted" : false,
+              "id" : "@col",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 600,
+              "y" : 160,
+              "z" : 8
+            },
+            "batchId" : "@W11",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "title" : "Columna"
+              },
+              "deleted" : false,
+              "id" : "@col",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 600,
+              "y" : 160,
+              "z" : 8
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@col",
+            "op" : "update",
+            "seq" : 27
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@ha",
+              "parentId" : "bbmain2222",
+              "permission" : "free",
+              "title" : "Hijo desde tarjeta",
+              "updatedBy" : "user",
+              "version" : 3
+            },
+            "batchId" : "@W12",
+            "before" : {
+              "deleted" : false,
+              "id" : "@ha",
+              "parentId" : "bbmain2222",
+              "permission" : "free",
+              "title" : "Hijo A2",
+              "updatedBy" : "user",
+              "version" : 2
+            },
+            "boardId" : "@ha",
+            "entity" : "board",
+            "entityId" : "@ha",
+            "op" : "update",
+            "seq" : 28
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "linkedBoardId" : "@nieto"
+              },
+              "deleted" : false,
+              "id" : "@ref1",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 1040,
+              "y" : 390,
+              "z" : 13
+            },
+            "batchId" : "@W13",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "linkedBoardId" : "@ha"
+              },
+              "deleted" : false,
+              "id" : "@ref1",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1040,
+              "y" : 390,
+              "z" : 13
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@ref1",
+            "op" : "update",
+            "seq" : 29
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "linkedBoardId" : "bbmain2222",
+                "linkedItemId" : "@c1"
+              },
+              "deleted" : false,
+              "id" : "@ref1",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 220,
+              "x" : 1040,
+              "y" : 390,
+              "z" : 13
+            },
+            "batchId" : "@W14",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "linkedBoardId" : "@nieto"
+              },
+              "deleted" : false,
+              "id" : "@ref1",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 1040,
+              "y" : 390,
+              "z" : 13
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@ref1",
+            "op" : "update",
+            "seq" : 30
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "linkedBoardId" : "bbmain2222"
+              },
+              "deleted" : false,
+              "id" : "@ref1",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 4,
+              "w" : 220,
+              "x" : 1040,
+              "y" : 390,
+              "z" : 13
+            },
+            "batchId" : "@W15",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "linkedBoardId" : "bbmain2222",
+                "linkedItemId" : "@c1"
+              },
+              "deleted" : false,
+              "id" : "@ref1",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 220,
+              "x" : 1040,
+              "y" : 390,
+              "z" : 13
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@ref1",
+            "op" : "update",
+            "seq" : 31
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+              },
+              "deleted" : false,
+              "h" : 360,
+              "id" : "@img",
+              "kind" : "image",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 480,
+              "x" : 1120,
+              "y" : 0,
+              "z" : 5
+            },
+            "batchId" : "@W16",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+              },
+              "deleted" : false,
+              "h" : 180,
+              "id" : "@img",
+              "kind" : "image",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 240,
+              "x" : 1120,
+              "y" : 0,
+              "z" : 5
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@img",
+            "op" : "update",
+            "seq" : 32
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+              },
+              "deleted" : false,
+              "h" : 100,
+              "id" : "@img",
+              "kind" : "image",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 100,
+              "x" : 1120,
+              "y" : 0,
+              "z" : 5
+            },
+            "batchId" : "@W17",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+              },
+              "deleted" : false,
+              "h" : 360,
+              "id" : "@img",
+              "kind" : "image",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 480,
+              "x" : 1120,
+              "y" : 0,
+              "z" : 5
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@img",
+            "op" : "update",
+            "seq" : 33
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "nota"
+              },
+              "deleted" : false,
+              "h" : 300,
+              "id" : "@note",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 1040,
+              "y" : 249,
+              "z" : 99
+            },
+            "batchId" : "@W18",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "nota"
+              },
+              "deleted" : false,
+              "id" : "@note",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1040,
+              "y" : 249,
+              "z" : 12
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@note",
+            "op" : "update",
+            "seq" : 34
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "color" : "purple",
+              "content" : {
+                "text" : "nota"
+              },
+              "deleted" : false,
+              "id" : "@note",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 220,
+              "x" : 1040,
+              "y" : 249,
+              "z" : 99
+            },
+            "batchId" : "@W19",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "nota"
+              },
+              "deleted" : false,
+              "h" : 300,
+              "id" : "@note",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 1040,
+              "y" : 249,
+              "z" : 99
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@note",
+            "op" : "update",
+            "seq" : 35
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "c2"
+              },
+              "deleted" : false,
+              "id" : "@c2",
+              "kind" : "note",
+              "sortIndex" : 2,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 5000,
+              "y" : 440,
+              "z" : 11
+            },
+            "batchId" : "@W20",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "c2"
+              },
+              "deleted" : false,
+              "id" : "@c2",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 2,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 612,
+              "y" : 440,
+              "z" : 11
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@c2",
+            "op" : "update",
+            "seq" : 36
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "color" : "blue",
+              "content" : {
+                "title" : "Columna 2"
+              },
+              "deleted" : false,
+              "id" : "@I1",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 600,
+              "y" : 1160,
+              "z" : 100
+            },
+            "batchId" : "@W21",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@I1",
+            "op" : "create",
+            "seq" : 37
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "color" : "purple",
+              "content" : {
+                "text" : "nota"
+              },
+              "deleted" : false,
+              "id" : "@I2",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1040,
+              "y" : 1249,
+              "z" : 101
+            },
+            "batchId" : "@W21",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@I2",
+            "op" : "create",
+            "seq" : 38
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "linkedBoardId" : "@ha"
+              },
+              "deleted" : false,
+              "id" : "@I3",
+              "kind" : "ref",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 1000,
+              "z" : 102
+            },
+            "batchId" : "@W21",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@I3",
+            "op" : "create",
+            "seq" : 39
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "c1"
+              },
+              "deleted" : false,
+              "id" : "@I4",
+              "kind" : "note",
+              "parentItemId" : "@I1",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 612,
+              "y" : 1204,
+              "z" : 103
+            },
+            "batchId" : "@W21",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@I4",
+            "op" : "create",
+            "seq" : 40
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+              },
+              "deleted" : false,
+              "h" : 180,
+              "id" : "@I5",
+              "kind" : "image",
+              "parentItemId" : "@I1",
+              "sortIndex" : 1,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 240,
+              "x" : 612,
+              "y" : 1255,
+              "z" : 104
+            },
+            "batchId" : "@W21",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@I5",
+            "op" : "create",
+            "seq" : 41
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "deleted" : false,
+              "fromId" : "@I4",
+              "id" : "@C3",
+              "label" : "uno",
+              "toId" : "@I2",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W21",
+            "boardId" : "bbmain2222",
+            "entity" : "connection",
+            "entityId" : "@C3",
+            "op" : "create",
+            "seq" : 42
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "color" : "red",
+              "deleted" : false,
+              "fromId" : "@c1",
+              "id" : "@C1",
+              "label" : "actualizada",
+              "toId" : "@note",
+              "updatedBy" : "user",
+              "version" : 2
+            },
+            "batchId" : "@W22",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "deleted" : false,
+              "fromId" : "@c1",
+              "id" : "@C1",
+              "label" : "uno",
+              "toId" : "@note",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "connection",
+            "entityId" : "@C1",
+            "op" : "update",
+            "seq" : 43
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "color" : "red",
+              "deleted" : false,
+              "fromId" : "@c1",
+              "id" : "@C1",
+              "style" : "dotted",
+              "toId" : "@note",
+              "updatedBy" : "user",
+              "version" : 3
+            },
+            "batchId" : "@W23",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "color" : "red",
+              "deleted" : false,
+              "fromId" : "@c1",
+              "id" : "@C1",
+              "label" : "actualizada",
+              "toId" : "@note",
+              "updatedBy" : "user",
+              "version" : 2
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "connection",
+            "entityId" : "@C1",
+            "op" : "update",
+            "seq" : 44
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "deleted" : true,
+              "fromId" : "@note",
+              "id" : "@C2",
+              "toId" : "@lnk",
+              "updatedBy" : "user",
+              "version" : 2
+            },
+            "batchId" : "@W24",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "deleted" : false,
+              "fromId" : "@note",
+              "id" : "@C2",
+              "toId" : "@lnk",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "connection",
+            "entityId" : "@C2",
+            "op" : "delete",
+            "seq" : 45
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "color" : "red",
+              "deleted" : true,
+              "fromId" : "@c1",
+              "id" : "@C1",
+              "style" : "dotted",
+              "toId" : "@note",
+              "updatedBy" : "user",
+              "version" : 4
+            },
+            "batchId" : "@W25",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "color" : "red",
+              "deleted" : false,
+              "fromId" : "@c1",
+              "id" : "@C1",
+              "style" : "dotted",
+              "toId" : "@note",
+              "updatedBy" : "user",
+              "version" : 3
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "connection",
+            "entityId" : "@C1",
+            "op" : "delete",
+            "seq" : 46
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "c1"
+              },
+              "deleted" : false,
+              "id" : "@c1",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 612,
+              "y" : 204,
+              "z" : 9
+            },
+            "batchId" : "@W26",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "c1"
+              },
+              "deleted" : false,
+              "id" : "@c1",
+              "kind" : "note",
+              "parentItemId" : "@col",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 612,
+              "y" : 204,
+              "z" : 9
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@c1",
+            "op" : "update",
+            "seq" : 47
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+              },
+              "deleted" : false,
+              "h" : 180,
+              "id" : "@cimg",
+              "kind" : "image",
+              "sortIndex" : 1,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 240,
+              "x" : 612,
+              "y" : 255,
+              "z" : 10
+            },
+            "batchId" : "@W26",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+              },
+              "deleted" : false,
+              "h" : 180,
+              "id" : "@cimg",
+              "kind" : "image",
+              "parentItemId" : "@col",
+              "sortIndex" : 1,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 240,
+              "x" : 612,
+              "y" : 255,
+              "z" : 10
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@cimg",
+            "op" : "update",
+            "seq" : 48
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "color" : "blue",
+              "content" : {
+                "title" : "Columna 2"
+              },
+              "deleted" : true,
+              "id" : "@col",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 260,
+              "x" : 600,
+              "y" : 160,
+              "z" : 8
+            },
+            "batchId" : "@W26",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "color" : "blue",
+              "content" : {
+                "title" : "Columna 2"
+              },
+              "deleted" : false,
+              "id" : "@col",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 600,
+              "y" : 160,
+              "z" : 8
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@col",
+            "op" : "delete",
+            "seq" : 49
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "linkedBoardId" : "@ha"
+              },
+              "deleted" : true,
+              "id" : "@ha_card",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W27",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "linkedBoardId" : "@ha"
+              },
+              "deleted" : false,
+              "id" : "@ha_card",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@ha_card",
+            "op" : "delete",
+            "seq" : 50
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@ha",
+              "content" : {
+                "linkedBoardId" : "@nieto"
+              },
+              "deleted" : true,
+              "id" : "@nieto_card",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W28",
+            "before" : {
+              "boardId" : "@ha",
+              "content" : {
+                "linkedBoardId" : "@nieto"
+              },
+              "deleted" : false,
+              "id" : "@nieto_card",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "boardId" : "@ha",
+            "entity" : "item",
+            "entityId" : "@nieto_card",
+            "op" : "delete",
+            "seq" : 51
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : true,
+              "id" : "@nieto",
+              "parentId" : "@ha",
+              "permission" : "free",
+              "title" : "Nieto",
+              "updatedBy" : "user",
+              "version" : 2
+            },
+            "batchId" : "@W28",
+            "before" : {
+              "deleted" : false,
+              "id" : "@nieto",
+              "parentId" : "@ha",
+              "permission" : "free",
+              "title" : "Nieto",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "boardId" : "@nieto",
+            "entity" : "board",
+            "entityId" : "@nieto",
+            "op" : "delete",
+            "seq" : 52
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : true,
+              "id" : "@ha",
+              "parentId" : "bbmain2222",
+              "permission" : "free",
+              "title" : "Hijo desde tarjeta",
+              "updatedBy" : "user",
+              "version" : 4
+            },
+            "batchId" : "@W29",
+            "before" : {
+              "deleted" : false,
+              "id" : "@ha",
+              "parentId" : "bbmain2222",
+              "permission" : "free",
+              "title" : "Hijo desde tarjeta",
+              "updatedBy" : "user",
+              "version" : 3
+            },
+            "boardId" : "@ha",
+            "entity" : "board",
+            "entityId" : "@ha",
+            "op" : "delete",
+            "seq" : 53
+          }
+        ],
+        "connections" : [
+          {
+            "boardId" : "bbmain2222",
+            "color" : "red",
+            "deleted" : true,
+            "fromId" : "@c1",
+            "id" : "@C1",
+            "style" : "dotted",
+            "toId" : "@note",
+            "updatedBy" : "user",
+            "version" : 4
+          },
+          {
+            "boardId" : "bbmain2222",
+            "deleted" : true,
+            "fromId" : "@note",
+            "id" : "@C2",
+            "toId" : "@lnk",
+            "updatedBy" : "user",
+            "version" : 2
+          },
+          {
+            "boardId" : "bbmain2222",
+            "deleted" : false,
+            "fromId" : "@I4",
+            "id" : "@C3",
+            "label" : "uno",
+            "toId" : "@I2",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "items" : [
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "linkedBoardId" : "@ha"
+            },
+            "deleted" : true,
+            "id" : "@ha_card",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@ha",
+            "content" : {
+              "linkedBoardId" : "@nieto"
+            },
+            "deleted" : true,
+            "id" : "@nieto_card",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "imageURL" : "https://img.example.com/x.png",
+              "siteName" : "Sitio",
+              "url" : "https://example.com/other"
+            },
+            "deleted" : false,
+            "id" : "@lnk",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 260,
+            "x" : 300,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "imageURL" : "https://i.ytimg.com/vi/aBcDeFgHiJk/hqdefault.jpg",
+              "url" : "https://www.youtube.com/watch?v=aBcDeFgHiJk",
+              "videoId" : "aBcDeFgHiJk"
+            },
+            "deleted" : false,
+            "id" : "@lnk2",
+            "kind" : "video",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 320,
+            "x" : 600,
+            "y" : 0,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "imageURL" : "https://i.ytimg.com/vi/zzzzzzzzzzz/hqdefault.jpg",
+              "title" : "Otro vídeo",
+              "titleEdited" : true,
+              "url" : "https://youtu.be/zzzzzzzzzzz",
+              "videoId" : "zzzzzzzzzzz"
+            },
+            "deleted" : false,
+            "id" : "@vid",
+            "kind" : "video",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 320,
+            "x" : 0,
+            "y" : 276,
+            "z" : 4
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+            },
+            "deleted" : false,
+            "h" : 100,
+            "id" : "@img",
+            "kind" : "image",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 100,
+            "x" : 1120,
+            "y" : 0,
+            "z" : 5
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "assetId" : "7b7bbd9d83004c575bce058a736e013d428c34aa938f88afc8d0c786ae4e233b"
+            },
+            "deleted" : false,
+            "h" : 160,
+            "id" : "@img2",
+            "kind" : "image",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 120,
+            "x" : 960,
+            "y" : 0,
+            "z" : 6
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "assetId" : "bd30edde0fc85d65711593967ccd07eb5c159efcbc10e869e5475414e81d4d25",
+              "title" : "gif"
+            },
+            "deleted" : false,
+            "h" : 50,
+            "id" : "@img3",
+            "kind" : "image",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 240,
+            "x" : 0,
+            "y" : 180,
+            "z" : 7
+          },
+          {
+            "boardId" : "bbmain2222",
+            "color" : "blue",
+            "content" : {
+              "title" : "Columna 2"
+            },
+            "deleted" : true,
+            "id" : "@col",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 260,
+            "x" : 600,
+            "y" : 160,
+            "z" : 8
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "text" : "c1"
+            },
+            "deleted" : false,
+            "id" : "@c1",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : 612,
+            "y" : 204,
+            "z" : 9
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+            },
+            "deleted" : false,
+            "h" : 180,
+            "id" : "@cimg",
+            "kind" : "image",
+            "sortIndex" : 1,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 240,
+            "x" : 612,
+            "y" : 255,
+            "z" : 10
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "text" : "c2"
+            },
+            "deleted" : false,
+            "id" : "@c2",
+            "kind" : "note",
+            "sortIndex" : 2,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : 5000,
+            "y" : 440,
+            "z" : 11
+          },
+          {
+            "boardId" : "bbmain2222",
+            "color" : "purple",
+            "content" : {
+              "text" : "nota"
+            },
+            "deleted" : false,
+            "id" : "@note",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 220,
+            "x" : 1040,
+            "y" : 249,
+            "z" : 99
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "linkedBoardId" : "bbmain2222"
+            },
+            "deleted" : false,
+            "id" : "@ref1",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 4,
+            "w" : 220,
+            "x" : 1040,
+            "y" : 390,
+            "z" : 13
+          },
+          {
+            "boardId" : "bbmain2222",
+            "color" : "blue",
+            "content" : {
+              "title" : "Columna 2"
+            },
+            "deleted" : false,
+            "id" : "@I1",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 600,
+            "y" : 1160,
+            "z" : 100
+          },
+          {
+            "boardId" : "bbmain2222",
+            "color" : "purple",
+            "content" : {
+              "text" : "nota"
+            },
+            "deleted" : false,
+            "id" : "@I2",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1040,
+            "y" : 1249,
+            "z" : 101
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "linkedBoardId" : "@ha"
+            },
+            "deleted" : false,
+            "id" : "@I3",
+            "kind" : "ref",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 1000,
+            "z" : 102
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "text" : "c1"
+            },
+            "deleted" : false,
+            "id" : "@I4",
+            "kind" : "note",
+            "parentItemId" : "@I1",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 612,
+            "y" : 1204,
+            "z" : 103
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "assetId" : "94445531324c4739431c64d3df385274a27702406f5f566f1ce211ea2f78cd08"
+            },
+            "deleted" : false,
+            "h" : 180,
+            "id" : "@I5",
+            "kind" : "image",
+            "parentItemId" : "@I1",
+            "sortIndex" : 1,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 240,
+            "x" : 612,
+            "y" : 1255,
+            "z" : 104
+          }
+        ],
+        "itemsFts" : [
+          {
+            "boardId" : "bbmain2222",
+            "body" : "",
+            "itemId" : "@I1",
+            "kind" : "column",
+            "title" : "Columna 2"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "nota",
+            "itemId" : "@I2",
+            "kind" : "note",
+            "title" : "nota"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "",
+            "itemId" : "@I3",
+            "kind" : "ref",
+            "title" : "Hijo desde tarjeta"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "c1",
+            "itemId" : "@I4",
+            "kind" : "note",
+            "title" : "c1"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "pixel.png",
+            "itemId" : "@I5",
+            "kind" : "image",
+            "title" : "pixel.png"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "c1",
+            "itemId" : "@c1",
+            "kind" : "note",
+            "title" : "c1"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "c2",
+            "itemId" : "@c2",
+            "kind" : "note",
+            "title" : "c2"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "pixel.png",
+            "itemId" : "@cimg",
+            "kind" : "image",
+            "title" : "pixel.png"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "pixel.png",
+            "itemId" : "@img",
+            "kind" : "image",
+            "title" : "pixel.png"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "foto.jpg",
+            "itemId" : "@img2",
+            "kind" : "image",
+            "title" : "foto.jpg"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "tiny.gif",
+            "itemId" : "@img3",
+            "kind" : "image",
+            "title" : "gif"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "https://example.com/other\nSitio",
+            "itemId" : "@lnk",
+            "kind" : "link",
+            "title" : "https://example.com/other"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "https://www.youtube.com/watch?v=aBcDeFgHiJk",
+            "itemId" : "@lnk2",
+            "kind" : "video",
+            "title" : "https://www.youtube.com/watch?v=aBcDeFgHiJk"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "nota",
+            "itemId" : "@note",
+            "kind" : "note",
+            "title" : "nota"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "",
+            "itemId" : "@ref1",
+            "kind" : "ref",
+            "title" : "Principal"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "https://youtu.be/zzzzzzzzzzz",
+            "itemId" : "@vid",
+            "kind" : "video",
+            "title" : "Otro vídeo"
+          }
+        ],
+        "links" : [
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "bbmain2222",
+            "sourceItemId" : "@I3",
+            "targetBoardId" : "@ha"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "bbmain2222",
+            "sourceItemId" : "@I4",
+            "targetBoardId" : "bbmain2222",
+            "targetItemId" : "@I2"
+          },
+          {
+            "kind" : "ref",
+            "sourceBoardId" : "bbmain2222",
+            "sourceItemId" : "@ref1",
+            "targetBoardId" : "bbmain2222"
+          }
+        ]
+      },
+      "step" : 59
+    }
+  ]
+}

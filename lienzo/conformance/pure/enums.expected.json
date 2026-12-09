@@ -1,0 +1,179 @@
+{
+  "results" : [
+    {
+      "fn" : "kind.all",
+      "out" : [
+        "note",
+        "link",
+        "video",
+        "image",
+        "board",
+        "ref",
+        "column"
+      ]
+    },
+    {
+      "fn" : "kind.defaultWidth",
+      "out" : 220
+    },
+    {
+      "fn" : "kind.defaultWidth",
+      "out" : 260
+    },
+    {
+      "fn" : "kind.defaultWidth",
+      "out" : 320
+    },
+    {
+      "fn" : "kind.defaultWidth",
+      "out" : 240
+    },
+    {
+      "fn" : "kind.defaultWidth",
+      "out" : 220
+    },
+    {
+      "fn" : "kind.defaultWidth",
+      "out" : 220
+    },
+    {
+      "fn" : "kind.defaultWidth",
+      "out" : 260
+    },
+    {
+      "fn" : "color.all",
+      "out" : [
+        "white",
+        "yellow",
+        "green",
+        "blue",
+        "red",
+        "purple"
+      ]
+    },
+    {
+      "fn" : "color.parse",
+      "out" : {
+        "color" : null
+      }
+    },
+    {
+      "fn" : "color.parse",
+      "out" : {
+        "color" : null
+      }
+    },
+    {
+      "fn" : "color.parse",
+      "out" : {
+        "color" : null
+      }
+    },
+    {
+      "fn" : "color.parse",
+      "out" : {
+        "color" : null
+      }
+    },
+    {
+      "fn" : "color.parse",
+      "out" : {
+        "color" : null
+      }
+    },
+    {
+      "fn" : "color.parse",
+      "out" : {
+        "color" : "yellow"
+      }
+    },
+    {
+      "fn" : "color.parse",
+      "out" : {
+        "color" : "purple"
+      }
+    },
+    {
+      "fn" : "color.parse",
+      "out" : {
+        "invalid" : true
+      }
+    },
+    {
+      "fn" : "permission.strictness",
+      "out" : 0
+    },
+    {
+      "fn" : "permission.strictness",
+      "out" : 1
+    },
+    {
+      "fn" : "permission.strictness",
+      "out" : 2
+    },
+    {
+      "fn" : "error.exitCode",
+      "out" : 3
+    },
+    {
+      "fn" : "error.exitCode",
+      "out" : 4
+    },
+    {
+      "fn" : "error.exitCode",
+      "out" : 5
+    },
+    {
+      "fn" : "error.exitCode",
+      "out" : 6
+    },
+    {
+      "fn" : "error.exitCode",
+      "out" : 2
+    },
+    {
+      "fn" : "error.exitCode",
+      "out" : 1
+    },
+    {
+      "fn" : "error.exitCode",
+      "out" : 1
+    },
+    {
+      "fn" : "error.exitCode",
+      "out" : 1
+    },
+    {
+      "fn" : "error.json",
+      "out" : {
+        "error" : {
+          "candidates" : [
+            {
+              "entity" : "board",
+              "id" : "abcdefghij",
+              "path" : "/A/X",
+              "title" : "X"
+            },
+            {
+              "entity" : "board",
+              "id" : "bcdefghijk",
+              "title" : "X"
+            }
+          ],
+          "code" : "ambiguous",
+          "hint" : "use the board path or id",
+          "message" : "board title 'X' matches 2 boards"
+        }
+      }
+    },
+    {
+      "fn" : "error.json",
+      "out" : {
+        "error" : {
+          "code" : "not_found",
+          "message" : "board not found: zz"
+        }
+      }
+    }
+  ]
+}

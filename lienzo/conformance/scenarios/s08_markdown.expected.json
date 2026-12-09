@@ -1,0 +1,1874 @@
+{
+  "steps" : [
+    {
+      "do" : "importMarkdown",
+      "out" : {
+        "boardId" : "@mm",
+        "connectionIds" : [
+          "@C1",
+          "@C2",
+          "@C3",
+          "@C4",
+          "@C5",
+          "@C6",
+          "@C7",
+          "@C8"
+        ],
+        "createdBoard" : true,
+        "itemIds" : [
+          "@I2",
+          "@I3",
+          "@I4",
+          "@I5",
+          "@I6",
+          "@I7",
+          "@I8",
+          "@I9",
+          "@I10",
+          "@I11"
+        ]
+      },
+      "step" : 0
+    },
+    {
+      "do" : "markdown",
+      "out" : "# Plan de lanzamiento\n\n`@mm` · /Docs/Plan de lanzamiento · permission: free · 10 cards · 8 connections\n\n- [note] **Usuarios** `@I5`\n- [note] **Crecer** `@I4`\n  → Usuarios `@I5`\n  → Ingresos `@I6`\n- [note] **Objetivos** `@I3`\n  → Crecer `@I4`\n  → Retener `@I7`\n- [note] **Ingresos** `@I6`\n- [note] **Plan de lanzamiento** `@I2` (yellow)\n  >\n  > Intro del plan.\n  → Objetivos `@I3`\n  → Riesgos `@I8`\n- [note] **Retener** `@I7`\n- [note] **Plazo** `@I9`\n- [note] **Riesgos** `@I8`\n  → Plazo `@I9`\n  → Coste `@I10`\n- [note] **Coste** `@I10`\n- [note] **Comunicación** `@I11` (yellow)\n  >\n  > Texto\n\n## Connections\n\n- Plan de lanzamiento `@I2` → Objetivos `@I3` `@C1`\n- Objetivos `@I3` → Crecer `@I4` `@C2`\n- Crecer `@I4` → Usuarios `@I5` `@C3`\n- Crecer `@I4` → Ingresos `@I6` `@C4`\n- Objetivos `@I3` → Retener `@I7` `@C5`\n- Plan de lanzamiento `@I2` → Riesgos `@I8` `@C6`\n- Riesgos `@I8` → Plazo `@I9` `@C7`\n- Riesgos `@I8` → Coste `@I10` `@C8`\n\n",
+      "step" : 1
+    },
+    {
+      "do" : "boardSnapshot",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "@mm",
+          "parentId" : "bbdwcs2222",
+          "permission" : "free",
+          "title" : "Plan de lanzamiento",
+          "updatedBy" : "agent:test",
+          "version" : 1
+        },
+        "connections" : [
+          {
+            "boardId" : "@mm",
+            "deleted" : false,
+            "fromId" : "@I2",
+            "id" : "@C1",
+            "toId" : "@I3",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          },
+          {
+            "boardId" : "@mm",
+            "deleted" : false,
+            "fromId" : "@I3",
+            "id" : "@C2",
+            "toId" : "@I4",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          },
+          {
+            "boardId" : "@mm",
+            "deleted" : false,
+            "fromId" : "@I4",
+            "id" : "@C3",
+            "toId" : "@I5",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          },
+          {
+            "boardId" : "@mm",
+            "deleted" : false,
+            "fromId" : "@I4",
+            "id" : "@C4",
+            "toId" : "@I6",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          },
+          {
+            "boardId" : "@mm",
+            "deleted" : false,
+            "fromId" : "@I3",
+            "id" : "@C5",
+            "toId" : "@I7",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          },
+          {
+            "boardId" : "@mm",
+            "deleted" : false,
+            "fromId" : "@I2",
+            "id" : "@C6",
+            "toId" : "@I8",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          },
+          {
+            "boardId" : "@mm",
+            "deleted" : false,
+            "fromId" : "@I8",
+            "id" : "@C7",
+            "toId" : "@I9",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          },
+          {
+            "boardId" : "@mm",
+            "deleted" : false,
+            "fromId" : "@I8",
+            "id" : "@C8",
+            "toId" : "@I10",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          }
+        ],
+        "items" : [
+          {
+            "boardId" : "@mm",
+            "color" : "yellow",
+            "content" : {
+              "text" : "Plan de lanzamiento\n\nIntro del plan."
+            },
+            "deleted" : false,
+            "id" : "@I2",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 147,
+            "z" : 1
+          },
+          {
+            "boardId" : "@mm",
+            "content" : {
+              "text" : "Objetivos"
+            },
+            "deleted" : false,
+            "id" : "@I3",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 320,
+            "y" : 83,
+            "z" : 2
+          },
+          {
+            "boardId" : "@mm",
+            "content" : {
+              "text" : "Crecer"
+            },
+            "deleted" : false,
+            "id" : "@I4",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 640,
+            "y" : 42,
+            "z" : 3
+          },
+          {
+            "boardId" : "@mm",
+            "content" : {
+              "text" : "Usuarios"
+            },
+            "deleted" : false,
+            "id" : "@I5",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 960,
+            "y" : 0,
+            "z" : 4
+          },
+          {
+            "boardId" : "@mm",
+            "content" : {
+              "text" : "Ingresos"
+            },
+            "deleted" : false,
+            "id" : "@I6",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 960,
+            "y" : 83,
+            "z" : 5
+          },
+          {
+            "boardId" : "@mm",
+            "content" : {
+              "text" : "Retener"
+            },
+            "deleted" : false,
+            "id" : "@I7",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 640,
+            "y" : 166,
+            "z" : 6
+          },
+          {
+            "boardId" : "@mm",
+            "content" : {
+              "text" : "Riesgos"
+            },
+            "deleted" : false,
+            "id" : "@I8",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 320,
+            "y" : 291,
+            "z" : 7
+          },
+          {
+            "boardId" : "@mm",
+            "content" : {
+              "text" : "Plazo"
+            },
+            "deleted" : false,
+            "id" : "@I9",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 640,
+            "y" : 249,
+            "z" : 8
+          },
+          {
+            "boardId" : "@mm",
+            "content" : {
+              "text" : "Coste"
+            },
+            "deleted" : false,
+            "id" : "@I10",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 640,
+            "y" : 332,
+            "z" : 9
+          },
+          {
+            "boardId" : "@mm",
+            "color" : "yellow",
+            "content" : {
+              "text" : "Comunicación\n\nTexto"
+            },
+            "deleted" : false,
+            "id" : "@I11",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 455,
+            "z" : 10
+          }
+        ],
+        "path" : "/Docs/Plan de lanzamiento"
+      },
+      "step" : 2
+    },
+    {
+      "do" : "importMarkdown",
+      "out" : {
+        "boardId" : "bbdwcs2222",
+        "connectionIds" : [
+
+        ],
+        "createdBoard" : false,
+        "itemIds" : [
+          "@I12",
+          "@I13",
+          "@I14",
+          "@I15"
+        ]
+      },
+      "step" : 3
+    },
+    {
+      "do" : "importMarkdown",
+      "out" : {
+        "boardId" : "@B1",
+        "connectionIds" : [
+          "@C9"
+        ],
+        "createdBoard" : true,
+        "itemIds" : [
+          "@I16",
+          "@I17",
+          "@I18"
+        ]
+      },
+      "step" : 4
+    },
+    {
+      "do" : "importMarkdown",
+      "out" : {
+        "boardId" : "@B2",
+        "connectionIds" : [
+
+        ],
+        "createdBoard" : true,
+        "itemIds" : [
+          "@I19"
+        ]
+      },
+      "step" : 5
+    },
+    {
+      "do" : "importMarkdown",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "nothing to import"
+        }
+      },
+      "step" : 6
+    },
+    {
+      "do" : "importMarkdown",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "nothing to import"
+        }
+      },
+      "step" : 7
+    },
+    {
+      "do" : "markdown",
+      "out" : "# Docs\n\n`bbdwcs2222` · /Docs · permission: free · 6 cards · 0 connections\n\n- [note] **Ya existía** `iiexist222`\n- [board] **Plan de lanzamiento** `@I1` — ▸ sub-board · 10 cards · /Docs/Plan de lanzamiento\n- [note] **Párrafo suelto uno.** `@I12`\n- [note] **Párrafo suelto dos.** `@I13`\n- [note] **Sección A** `@I14`\n  > Cuerpo A\n- [note] **Sección B** `@I15`\n  > - punto\n  > - otro\n\n",
+      "step" : 8
+    },
+    {
+      "do" : "boardList",
+      "out" : [
+        {
+          "board" : {
+            "deleted" : false,
+            "id" : "bbdwcs2222",
+            "permission" : "free",
+            "title" : "Docs",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          "childCount" : 1,
+          "depth" : 0,
+          "itemCount" : 6,
+          "path" : "/Docs"
+        },
+        {
+          "board" : {
+            "deleted" : false,
+            "id" : "@mm",
+            "parentId" : "bbdwcs2222",
+            "permission" : "free",
+            "title" : "Plan de lanzamiento",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          },
+          "childCount" : 0,
+          "depth" : 1,
+          "itemCount" : 10,
+          "path" : "/Docs/Plan de lanzamiento"
+        },
+        {
+          "board" : {
+            "deleted" : false,
+            "id" : "@B2",
+            "permission" : "free",
+            "title" : "Importado",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          "childCount" : 0,
+          "depth" : 0,
+          "itemCount" : 1,
+          "path" : "/Importado"
+        },
+        {
+          "board" : {
+            "deleted" : false,
+            "id" : "@B1",
+            "permission" : "free",
+            "title" : "Título explícito - con barra",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          "childCount" : 0,
+          "depth" : 0,
+          "itemCount" : 3,
+          "path" : "/Título explícito - con barra"
+        }
+      ],
+      "step" : 9
+    },
+    {
+      "do" : "snapshot",
+      "out" : {
+        "assets" : [
+
+        ],
+        "batches" : [
+          {
+            "actor" : "user",
+            "id" : "@seed",
+            "intent" : "seed",
+            "status" : "applied"
+          },
+          {
+            "actor" : "agent:test",
+            "id" : "@W1",
+            "intent" : "import",
+            "status" : "applied"
+          },
+          {
+            "actor" : "agent:test",
+            "id" : "@W2",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W3",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W4",
+            "status" : "applied"
+          }
+        ],
+        "boards" : [
+          {
+            "deleted" : false,
+            "id" : "bbdwcs2222",
+            "permission" : "free",
+            "title" : "Docs",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@mm",
+            "parentId" : "bbdwcs2222",
+            "permission" : "free",
+            "title" : "Plan de lanzamiento",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@B1",
+            "permission" : "free",
+            "title" : "Título explícito - con barra",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@B2",
+            "permission" : "free",
+            "title" : "Importado",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "boardsFts" : [
+          {
+            "boardId" : "@B1",
+            "title" : "Título explícito - con barra"
+          },
+          {
+            "boardId" : "@B2",
+            "title" : "Importado"
+          },
+          {
+            "boardId" : "@mm",
+            "title" : "Plan de lanzamiento"
+          },
+          {
+            "boardId" : "bbdwcs2222",
+            "title" : "Docs"
+          }
+        ],
+        "changes" : [
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbdwcs2222",
+              "permission" : "free",
+              "title" : "Docs",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbdwcs2222",
+            "entity" : "board",
+            "entityId" : "bbdwcs2222",
+            "op" : "create",
+            "seq" : 1
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbdwcs2222",
+              "content" : {
+                "text" : "Ya existía"
+              },
+              "deleted" : false,
+              "id" : "iiexist222",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 100,
+              "y" : 50,
+              "z" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbdwcs2222",
+            "entity" : "item",
+            "entityId" : "iiexist222",
+            "op" : "create",
+            "seq" : 2
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "deleted" : false,
+              "id" : "@mm",
+              "parentId" : "bbdwcs2222",
+              "permission" : "free",
+              "title" : "Plan de lanzamiento",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@W1",
+            "boardId" : "@mm",
+            "entity" : "board",
+            "entityId" : "@mm",
+            "op" : "create",
+            "seq" : 3
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbdwcs2222",
+              "content" : {
+                "linkedBoardId" : "@mm"
+              },
+              "deleted" : false,
+              "id" : "@I1",
+              "kind" : "board",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 360,
+              "y" : 50,
+              "z" : 2
+            },
+            "batchId" : "@W1",
+            "boardId" : "bbdwcs2222",
+            "entity" : "item",
+            "entityId" : "@I1",
+            "op" : "create",
+            "seq" : 4
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@mm",
+              "color" : "yellow",
+              "content" : {
+                "text" : "Plan de lanzamiento\n\nIntro del plan."
+              },
+              "deleted" : false,
+              "id" : "@I2",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 147,
+              "z" : 1
+            },
+            "batchId" : "@W1",
+            "boardId" : "@mm",
+            "entity" : "item",
+            "entityId" : "@I2",
+            "op" : "create",
+            "seq" : 5
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@mm",
+              "content" : {
+                "text" : "Objetivos"
+              },
+              "deleted" : false,
+              "id" : "@I3",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 320,
+              "y" : 83,
+              "z" : 2
+            },
+            "batchId" : "@W1",
+            "boardId" : "@mm",
+            "entity" : "item",
+            "entityId" : "@I3",
+            "op" : "create",
+            "seq" : 6
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@mm",
+              "deleted" : false,
+              "fromId" : "@I2",
+              "id" : "@C1",
+              "toId" : "@I3",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@W1",
+            "boardId" : "@mm",
+            "entity" : "connection",
+            "entityId" : "@C1",
+            "op" : "create",
+            "seq" : 7
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@mm",
+              "content" : {
+                "text" : "Crecer"
+              },
+              "deleted" : false,
+              "id" : "@I4",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 640,
+              "y" : 42,
+              "z" : 3
+            },
+            "batchId" : "@W1",
+            "boardId" : "@mm",
+            "entity" : "item",
+            "entityId" : "@I4",
+            "op" : "create",
+            "seq" : 8
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@mm",
+              "deleted" : false,
+              "fromId" : "@I3",
+              "id" : "@C2",
+              "toId" : "@I4",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@W1",
+            "boardId" : "@mm",
+            "entity" : "connection",
+            "entityId" : "@C2",
+            "op" : "create",
+            "seq" : 9
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@mm",
+              "content" : {
+                "text" : "Usuarios"
+              },
+              "deleted" : false,
+              "id" : "@I5",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 960,
+              "y" : 0,
+              "z" : 4
+            },
+            "batchId" : "@W1",
+            "boardId" : "@mm",
+            "entity" : "item",
+            "entityId" : "@I5",
+            "op" : "create",
+            "seq" : 10
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@mm",
+              "deleted" : false,
+              "fromId" : "@I4",
+              "id" : "@C3",
+              "toId" : "@I5",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@W1",
+            "boardId" : "@mm",
+            "entity" : "connection",
+            "entityId" : "@C3",
+            "op" : "create",
+            "seq" : 11
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@mm",
+              "content" : {
+                "text" : "Ingresos"
+              },
+              "deleted" : false,
+              "id" : "@I6",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 960,
+              "y" : 83,
+              "z" : 5
+            },
+            "batchId" : "@W1",
+            "boardId" : "@mm",
+            "entity" : "item",
+            "entityId" : "@I6",
+            "op" : "create",
+            "seq" : 12
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@mm",
+              "deleted" : false,
+              "fromId" : "@I4",
+              "id" : "@C4",
+              "toId" : "@I6",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@W1",
+            "boardId" : "@mm",
+            "entity" : "connection",
+            "entityId" : "@C4",
+            "op" : "create",
+            "seq" : 13
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@mm",
+              "content" : {
+                "text" : "Retener"
+              },
+              "deleted" : false,
+              "id" : "@I7",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 640,
+              "y" : 166,
+              "z" : 6
+            },
+            "batchId" : "@W1",
+            "boardId" : "@mm",
+            "entity" : "item",
+            "entityId" : "@I7",
+            "op" : "create",
+            "seq" : 14
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@mm",
+              "deleted" : false,
+              "fromId" : "@I3",
+              "id" : "@C5",
+              "toId" : "@I7",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@W1",
+            "boardId" : "@mm",
+            "entity" : "connection",
+            "entityId" : "@C5",
+            "op" : "create",
+            "seq" : 15
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@mm",
+              "content" : {
+                "text" : "Riesgos"
+              },
+              "deleted" : false,
+              "id" : "@I8",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 320,
+              "y" : 291,
+              "z" : 7
+            },
+            "batchId" : "@W1",
+            "boardId" : "@mm",
+            "entity" : "item",
+            "entityId" : "@I8",
+            "op" : "create",
+            "seq" : 16
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@mm",
+              "deleted" : false,
+              "fromId" : "@I2",
+              "id" : "@C6",
+              "toId" : "@I8",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@W1",
+            "boardId" : "@mm",
+            "entity" : "connection",
+            "entityId" : "@C6",
+            "op" : "create",
+            "seq" : 17
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@mm",
+              "content" : {
+                "text" : "Plazo"
+              },
+              "deleted" : false,
+              "id" : "@I9",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 640,
+              "y" : 249,
+              "z" : 8
+            },
+            "batchId" : "@W1",
+            "boardId" : "@mm",
+            "entity" : "item",
+            "entityId" : "@I9",
+            "op" : "create",
+            "seq" : 18
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@mm",
+              "deleted" : false,
+              "fromId" : "@I8",
+              "id" : "@C7",
+              "toId" : "@I9",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@W1",
+            "boardId" : "@mm",
+            "entity" : "connection",
+            "entityId" : "@C7",
+            "op" : "create",
+            "seq" : 19
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@mm",
+              "content" : {
+                "text" : "Coste"
+              },
+              "deleted" : false,
+              "id" : "@I10",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 640,
+              "y" : 332,
+              "z" : 9
+            },
+            "batchId" : "@W1",
+            "boardId" : "@mm",
+            "entity" : "item",
+            "entityId" : "@I10",
+            "op" : "create",
+            "seq" : 20
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@mm",
+              "deleted" : false,
+              "fromId" : "@I8",
+              "id" : "@C8",
+              "toId" : "@I10",
+              "updatedBy" : "agent:test",
+              "version" : 1
+            },
+            "batchId" : "@W1",
+            "boardId" : "@mm",
+            "entity" : "connection",
+            "entityId" : "@C8",
+            "op" : "create",
+            "seq" : 21
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "@mm",
+              "color" : "yellow",
+              "content" : {
+                "text" : "Comunicación\n\nTexto"
+              },
+              "deleted" : false,
+              "id" : "@I11",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 455,
+              "z" : 10
+            },
+            "batchId" : "@W1",
+            "boardId" : "@mm",
+            "entity" : "item",
+            "entityId" : "@I11",
+            "op" : "create",
+            "seq" : 22
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbdwcs2222",
+              "content" : {
+                "text" : "Párrafo suelto uno."
+              },
+              "deleted" : false,
+              "id" : "@I12",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 100,
+              "y" : 270,
+              "z" : 3
+            },
+            "batchId" : "@W2",
+            "boardId" : "bbdwcs2222",
+            "entity" : "item",
+            "entityId" : "@I12",
+            "op" : "create",
+            "seq" : 23
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbdwcs2222",
+              "content" : {
+                "text" : "Párrafo suelto dos."
+              },
+              "deleted" : false,
+              "id" : "@I13",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 360,
+              "y" : 270,
+              "z" : 4
+            },
+            "batchId" : "@W2",
+            "boardId" : "bbdwcs2222",
+            "entity" : "item",
+            "entityId" : "@I13",
+            "op" : "create",
+            "seq" : 24
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbdwcs2222",
+              "content" : {
+                "text" : "# Sección A\nCuerpo A"
+              },
+              "deleted" : false,
+              "id" : "@I14",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 620,
+              "y" : 270,
+              "z" : 5
+            },
+            "batchId" : "@W2",
+            "boardId" : "bbdwcs2222",
+            "entity" : "item",
+            "entityId" : "@I14",
+            "op" : "create",
+            "seq" : 25
+          },
+          {
+            "actor" : "agent:test",
+            "after" : {
+              "boardId" : "bbdwcs2222",
+              "content" : {
+                "text" : "## Sección B\n- punto\n- otro"
+              },
+              "deleted" : false,
+              "id" : "@I15",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "agent:test",
+              "version" : 1,
+              "w" : 220,
+              "x" : 880,
+              "y" : 270,
+              "z" : 6
+            },
+            "batchId" : "@W2",
+            "boardId" : "bbdwcs2222",
+            "entity" : "item",
+            "entityId" : "@I15",
+            "op" : "create",
+            "seq" : 26
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@B1",
+              "permission" : "free",
+              "title" : "Título explícito - con barra",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "board",
+            "entityId" : "@B1",
+            "op" : "create",
+            "seq" : 27
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B1",
+              "content" : {
+                "text" : "solo"
+              },
+              "deleted" : false,
+              "id" : "@I16",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "item",
+            "entityId" : "@I16",
+            "op" : "create",
+            "seq" : 28
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B1",
+              "content" : {
+                "text" : "bullets"
+              },
+              "deleted" : false,
+              "id" : "@I17",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 123,
+              "z" : 2
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "item",
+            "entityId" : "@I17",
+            "op" : "create",
+            "seq" : 29
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B1",
+              "content" : {
+                "text" : "anidado"
+              },
+              "deleted" : false,
+              "id" : "@I18",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 320,
+              "y" : 123,
+              "z" : 3
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "item",
+            "entityId" : "@I18",
+            "op" : "create",
+            "seq" : 30
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B1",
+              "deleted" : false,
+              "fromId" : "@I17",
+              "id" : "@C9",
+              "toId" : "@I18",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "connection",
+            "entityId" : "@C9",
+            "op" : "create",
+            "seq" : 31
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@B2",
+              "permission" : "free",
+              "title" : "Importado",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W4",
+            "boardId" : "@B2",
+            "entity" : "board",
+            "entityId" : "@B2",
+            "op" : "create",
+            "seq" : 32
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B2",
+              "content" : {
+                "text" : "sin encabezados"
+              },
+              "deleted" : false,
+              "id" : "@I19",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W4",
+            "boardId" : "@B2",
+            "entity" : "item",
+            "entityId" : "@I19",
+            "op" : "create",
+            "seq" : 33
+          }
+        ],
+        "connections" : [
+          {
+            "boardId" : "@mm",
+            "deleted" : false,
+            "fromId" : "@I2",
+            "id" : "@C1",
+            "toId" : "@I3",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          },
+          {
+            "boardId" : "@mm",
+            "deleted" : false,
+            "fromId" : "@I3",
+            "id" : "@C2",
+            "toId" : "@I4",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          },
+          {
+            "boardId" : "@mm",
+            "deleted" : false,
+            "fromId" : "@I4",
+            "id" : "@C3",
+            "toId" : "@I5",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          },
+          {
+            "boardId" : "@mm",
+            "deleted" : false,
+            "fromId" : "@I4",
+            "id" : "@C4",
+            "toId" : "@I6",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          },
+          {
+            "boardId" : "@mm",
+            "deleted" : false,
+            "fromId" : "@I3",
+            "id" : "@C5",
+            "toId" : "@I7",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          },
+          {
+            "boardId" : "@mm",
+            "deleted" : false,
+            "fromId" : "@I2",
+            "id" : "@C6",
+            "toId" : "@I8",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          },
+          {
+            "boardId" : "@mm",
+            "deleted" : false,
+            "fromId" : "@I8",
+            "id" : "@C7",
+            "toId" : "@I9",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          },
+          {
+            "boardId" : "@mm",
+            "deleted" : false,
+            "fromId" : "@I8",
+            "id" : "@C8",
+            "toId" : "@I10",
+            "updatedBy" : "agent:test",
+            "version" : 1
+          },
+          {
+            "boardId" : "@B1",
+            "deleted" : false,
+            "fromId" : "@I17",
+            "id" : "@C9",
+            "toId" : "@I18",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "items" : [
+          {
+            "boardId" : "bbdwcs2222",
+            "content" : {
+              "text" : "Ya existía"
+            },
+            "deleted" : false,
+            "id" : "iiexist222",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 100,
+            "y" : 50,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbdwcs2222",
+            "content" : {
+              "linkedBoardId" : "@mm"
+            },
+            "deleted" : false,
+            "id" : "@I1",
+            "kind" : "board",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 360,
+            "y" : 50,
+            "z" : 2
+          },
+          {
+            "boardId" : "@mm",
+            "color" : "yellow",
+            "content" : {
+              "text" : "Plan de lanzamiento\n\nIntro del plan."
+            },
+            "deleted" : false,
+            "id" : "@I2",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 147,
+            "z" : 1
+          },
+          {
+            "boardId" : "@mm",
+            "content" : {
+              "text" : "Objetivos"
+            },
+            "deleted" : false,
+            "id" : "@I3",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 320,
+            "y" : 83,
+            "z" : 2
+          },
+          {
+            "boardId" : "@mm",
+            "content" : {
+              "text" : "Crecer"
+            },
+            "deleted" : false,
+            "id" : "@I4",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 640,
+            "y" : 42,
+            "z" : 3
+          },
+          {
+            "boardId" : "@mm",
+            "content" : {
+              "text" : "Usuarios"
+            },
+            "deleted" : false,
+            "id" : "@I5",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 960,
+            "y" : 0,
+            "z" : 4
+          },
+          {
+            "boardId" : "@mm",
+            "content" : {
+              "text" : "Ingresos"
+            },
+            "deleted" : false,
+            "id" : "@I6",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 960,
+            "y" : 83,
+            "z" : 5
+          },
+          {
+            "boardId" : "@mm",
+            "content" : {
+              "text" : "Retener"
+            },
+            "deleted" : false,
+            "id" : "@I7",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 640,
+            "y" : 166,
+            "z" : 6
+          },
+          {
+            "boardId" : "@mm",
+            "content" : {
+              "text" : "Riesgos"
+            },
+            "deleted" : false,
+            "id" : "@I8",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 320,
+            "y" : 291,
+            "z" : 7
+          },
+          {
+            "boardId" : "@mm",
+            "content" : {
+              "text" : "Plazo"
+            },
+            "deleted" : false,
+            "id" : "@I9",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 640,
+            "y" : 249,
+            "z" : 8
+          },
+          {
+            "boardId" : "@mm",
+            "content" : {
+              "text" : "Coste"
+            },
+            "deleted" : false,
+            "id" : "@I10",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 640,
+            "y" : 332,
+            "z" : 9
+          },
+          {
+            "boardId" : "@mm",
+            "color" : "yellow",
+            "content" : {
+              "text" : "Comunicación\n\nTexto"
+            },
+            "deleted" : false,
+            "id" : "@I11",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 455,
+            "z" : 10
+          },
+          {
+            "boardId" : "bbdwcs2222",
+            "content" : {
+              "text" : "Párrafo suelto uno."
+            },
+            "deleted" : false,
+            "id" : "@I12",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 100,
+            "y" : 270,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbdwcs2222",
+            "content" : {
+              "text" : "Párrafo suelto dos."
+            },
+            "deleted" : false,
+            "id" : "@I13",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 360,
+            "y" : 270,
+            "z" : 4
+          },
+          {
+            "boardId" : "bbdwcs2222",
+            "content" : {
+              "text" : "# Sección A\nCuerpo A"
+            },
+            "deleted" : false,
+            "id" : "@I14",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 620,
+            "y" : 270,
+            "z" : 5
+          },
+          {
+            "boardId" : "bbdwcs2222",
+            "content" : {
+              "text" : "## Sección B\n- punto\n- otro"
+            },
+            "deleted" : false,
+            "id" : "@I15",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "agent:test",
+            "version" : 1,
+            "w" : 220,
+            "x" : 880,
+            "y" : 270,
+            "z" : 6
+          },
+          {
+            "boardId" : "@B1",
+            "content" : {
+              "text" : "solo"
+            },
+            "deleted" : false,
+            "id" : "@I16",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@B1",
+            "content" : {
+              "text" : "bullets"
+            },
+            "deleted" : false,
+            "id" : "@I17",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 123,
+            "z" : 2
+          },
+          {
+            "boardId" : "@B1",
+            "content" : {
+              "text" : "anidado"
+            },
+            "deleted" : false,
+            "id" : "@I18",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 320,
+            "y" : 123,
+            "z" : 3
+          },
+          {
+            "boardId" : "@B2",
+            "content" : {
+              "text" : "sin encabezados"
+            },
+            "deleted" : false,
+            "id" : "@I19",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          }
+        ],
+        "itemsFts" : [
+          {
+            "boardId" : "bbdwcs2222",
+            "body" : "",
+            "itemId" : "@I1",
+            "kind" : "board",
+            "title" : "Plan de lanzamiento"
+          },
+          {
+            "boardId" : "@mm",
+            "body" : "Coste",
+            "itemId" : "@I10",
+            "kind" : "note",
+            "title" : "Coste"
+          },
+          {
+            "boardId" : "@mm",
+            "body" : "Comunicación\n\nTexto",
+            "itemId" : "@I11",
+            "kind" : "note",
+            "title" : "Comunicación"
+          },
+          {
+            "boardId" : "bbdwcs2222",
+            "body" : "Párrafo suelto uno.",
+            "itemId" : "@I12",
+            "kind" : "note",
+            "title" : "Párrafo suelto uno."
+          },
+          {
+            "boardId" : "bbdwcs2222",
+            "body" : "Párrafo suelto dos.",
+            "itemId" : "@I13",
+            "kind" : "note",
+            "title" : "Párrafo suelto dos."
+          },
+          {
+            "boardId" : "bbdwcs2222",
+            "body" : "# Sección A\nCuerpo A",
+            "itemId" : "@I14",
+            "kind" : "note",
+            "title" : "Sección A"
+          },
+          {
+            "boardId" : "bbdwcs2222",
+            "body" : "## Sección B\n- punto\n- otro",
+            "itemId" : "@I15",
+            "kind" : "note",
+            "title" : "Sección B"
+          },
+          {
+            "boardId" : "@B1",
+            "body" : "solo",
+            "itemId" : "@I16",
+            "kind" : "note",
+            "title" : "solo"
+          },
+          {
+            "boardId" : "@B1",
+            "body" : "bullets",
+            "itemId" : "@I17",
+            "kind" : "note",
+            "title" : "bullets"
+          },
+          {
+            "boardId" : "@B1",
+            "body" : "anidado",
+            "itemId" : "@I18",
+            "kind" : "note",
+            "title" : "anidado"
+          },
+          {
+            "boardId" : "@B2",
+            "body" : "sin encabezados",
+            "itemId" : "@I19",
+            "kind" : "note",
+            "title" : "sin encabezados"
+          },
+          {
+            "boardId" : "@mm",
+            "body" : "Plan de lanzamiento\n\nIntro del plan.",
+            "itemId" : "@I2",
+            "kind" : "note",
+            "title" : "Plan de lanzamiento"
+          },
+          {
+            "boardId" : "@mm",
+            "body" : "Objetivos",
+            "itemId" : "@I3",
+            "kind" : "note",
+            "title" : "Objetivos"
+          },
+          {
+            "boardId" : "@mm",
+            "body" : "Crecer",
+            "itemId" : "@I4",
+            "kind" : "note",
+            "title" : "Crecer"
+          },
+          {
+            "boardId" : "@mm",
+            "body" : "Usuarios",
+            "itemId" : "@I5",
+            "kind" : "note",
+            "title" : "Usuarios"
+          },
+          {
+            "boardId" : "@mm",
+            "body" : "Ingresos",
+            "itemId" : "@I6",
+            "kind" : "note",
+            "title" : "Ingresos"
+          },
+          {
+            "boardId" : "@mm",
+            "body" : "Retener",
+            "itemId" : "@I7",
+            "kind" : "note",
+            "title" : "Retener"
+          },
+          {
+            "boardId" : "@mm",
+            "body" : "Riesgos",
+            "itemId" : "@I8",
+            "kind" : "note",
+            "title" : "Riesgos"
+          },
+          {
+            "boardId" : "@mm",
+            "body" : "Plazo",
+            "itemId" : "@I9",
+            "kind" : "note",
+            "title" : "Plazo"
+          },
+          {
+            "boardId" : "bbdwcs2222",
+            "body" : "Ya existía",
+            "itemId" : "iiexist222",
+            "kind" : "note",
+            "title" : "Ya existía"
+          }
+        ],
+        "links" : [
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "@B1",
+            "sourceItemId" : "@I17",
+            "targetBoardId" : "@B1",
+            "targetItemId" : "@I18"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "@mm",
+            "sourceItemId" : "@I2",
+            "targetBoardId" : "@mm",
+            "targetItemId" : "@I3"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "@mm",
+            "sourceItemId" : "@I2",
+            "targetBoardId" : "@mm",
+            "targetItemId" : "@I8"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "@mm",
+            "sourceItemId" : "@I3",
+            "targetBoardId" : "@mm",
+            "targetItemId" : "@I4"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "@mm",
+            "sourceItemId" : "@I3",
+            "targetBoardId" : "@mm",
+            "targetItemId" : "@I7"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "@mm",
+            "sourceItemId" : "@I4",
+            "targetBoardId" : "@mm",
+            "targetItemId" : "@I5"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "@mm",
+            "sourceItemId" : "@I4",
+            "targetBoardId" : "@mm",
+            "targetItemId" : "@I6"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "@mm",
+            "sourceItemId" : "@I8",
+            "targetBoardId" : "@mm",
+            "targetItemId" : "@I10"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "@mm",
+            "sourceItemId" : "@I8",
+            "targetBoardId" : "@mm",
+            "targetItemId" : "@I9"
+          },
+          {
+            "kind" : "child",
+            "sourceBoardId" : "bbdwcs2222",
+            "sourceItemId" : "@I1",
+            "targetBoardId" : "@mm"
+          }
+        ]
+      },
+      "step" : 10
+    }
+  ]
+}

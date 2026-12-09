@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lienzo</string>
+    <!-- Share target shown in the system share sheet. -->
+    <string name="share_label">Guardar en Lienzo</string>
+    <!-- Share target for .lienzo files ("Compartir" a file with Lienzo). -->
+    <string name="import_label">Importar en Lienzo</string>
+    <string name="imported">Importado «%1$s»</string>
+    <string name="import_failed">No se pudo importar: %1$s</string>
+</resources>

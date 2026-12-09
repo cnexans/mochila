@@ -1,0 +1,433 @@
+{
+ "description": "Stage 1 review fixes: wiki links follow board renames / path changes / card retitles in the same batch (undo restores them, ids + alias when a title cannot be written), resolveWikiTarget and wikiLinkIssues, stored positions of column cards follow the column (derived, no version bump), imported archives keep creation order (several connections, child boards), previewItems / children / rootBoards, image-only asset imports.",
+ "seed": {
+  "boards": [
+   {
+    "id": "bbcasa2222",
+    "title": "Casa"
+   },
+   {
+    "id": "bbruta2222",
+    "title": "Ruta"
+   },
+   {
+    "id": "bbprdct222",
+    "title": "Producto"
+   },
+   {
+    "id": "bbpan22222",
+    "title": "Plan",
+    "parentId": "bbprdct222"
+   },
+   {
+    "id": "bbarchiv22",
+    "title": "Archivo"
+   }
+  ],
+  "items": [
+   {
+    "id": "iimeta2222",
+    "boardId": "bbruta2222",
+    "kind": "note",
+    "x": 0,
+    "y": 0,
+    "z": 1,
+    "content": {
+     "text": "Meta\nQ1 y Q2"
+    }
+   },
+   {
+    "id": "iinta22222",
+    "boardId": "bbcasa2222",
+    "kind": "note",
+    "x": 0,
+    "y": 0,
+    "z": 1,
+    "content": {
+     "text": "Ver [[Ruta]], [[Ruta#Meta|la meta]], [[/Producto/Plan]] y [[bbruta2222]]"
+    }
+   },
+   {
+    "id": "iipancard2",
+    "boardId": "bbprdct222",
+    "kind": "board",
+    "x": 0,
+    "y": 400,
+    "z": 1,
+    "content": {
+     "linkedBoardId": "bbpan22222"
+    }
+   }
+  ]
+ },
+ "steps": [
+  {
+   "do": "wikiLinkIssues",
+   "item": "iinta22222"
+  },
+  {
+   "do": "resolveWikiTarget",
+   "target": "Ruta",
+   "from": "Casa"
+  },
+  {
+   "do": "resolveWikiTarget",
+   "target": "Ruta#Meta",
+   "from": "Casa"
+  },
+  {
+   "do": "resolveWikiTarget",
+   "target": "/Producto/Plan"
+  },
+  {
+   "do": "resolveWikiTarget",
+   "target": "Nada",
+   "from": "Casa"
+  },
+  {
+   "do": "resolveWikiTarget",
+   "target": "Ruta#Nada",
+   "from": "Casa"
+  },
+  {
+   "do": "createBoard",
+   "title": "Gemelo",
+   "parent": "Casa",
+   "as": "g1"
+  },
+  {
+   "do": "createBoard",
+   "title": "Gemelo",
+   "parent": "Producto",
+   "as": "g2"
+  },
+  {
+   "do": "resolveWikiTarget",
+   "target": "Gemelo",
+   "from": "Archivo"
+  },
+  {
+   "do": "resolveWikiTarget",
+   "target": "Gemelo",
+   "from": "Casa"
+  },
+  {
+   "do": "apply",
+   "board": "Archivo",
+   "actor": "user",
+   "plan": {
+    "ops": [
+     {
+      "op": "add",
+      "text": "Hay [[Gemelo]] y [[No existe]] y [[Ruta#Falta]]",
+      "ref": "issues"
+     }
+    ]
+   }
+  },
+  {
+   "do": "wikiLinkIssues",
+   "board": "Archivo"
+  },
+  {
+   "do": "renameBoard",
+   "board": "Ruta",
+   "title": "Hoja de ruta",
+   "nameBatch": "ren"
+  },
+  {
+   "do": "detail",
+   "item": "iinta22222"
+  },
+  {
+   "do": "renameBoard",
+   "board": "Producto",
+   "title": "Plataforma",
+   "actor": "agent:test"
+  },
+  {
+   "do": "detail",
+   "item": "iinta22222"
+  },
+  {
+   "do": "edit",
+   "item": "iimeta2222",
+   "patch": {
+    "text": "Meta 2026\nQ1 y Q2"
+   },
+   "nameBatch": "retitle"
+  },
+  {
+   "do": "detail",
+   "item": "iinta22222"
+  },
+  {
+   "do": "backlinks",
+   "ref": "iimeta2222"
+  },
+  {
+   "do": "undo",
+   "batch": "@retitle",
+   "actor": "user"
+  },
+  {
+   "do": "detail",
+   "item": "iinta22222"
+  },
+  {
+   "do": "renameBoard",
+   "board": "Hoja de ruta",
+   "title": "Gemelo"
+  },
+  {
+   "do": "detail",
+   "item": "iinta22222"
+  },
+  {
+   "do": "renameBoard",
+   "board": "Gemelo",
+   "title": "Ruta]]X"
+  },
+  {
+   "do": "detail",
+   "item": "iinta22222"
+  },
+  {
+   "do": "wikiLinkIssues",
+   "item": "iinta22222"
+  },
+  {
+   "do": "apply",
+   "board": "Casa",
+   "actor": "agent:test",
+   "nameBatch": "cols",
+   "plan": {
+    "ops": [
+     {
+      "op": "add",
+      "kind": "column",
+      "title": "Col",
+      "ref": "col",
+      "at": [
+       1000,
+       0
+      ]
+     },
+     {
+      "op": "add",
+      "text": "uno",
+      "in": "$col",
+      "ref": "uno"
+     },
+     {
+      "op": "add",
+      "text": "dos\ncon dos líneas",
+      "in": "$col",
+      "ref": "dos"
+     },
+     {
+      "op": "add",
+      "text": "tres",
+      "in": "$col",
+      "ref": "tres"
+     }
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "ids": [
+    "@col"
+   ],
+   "target": {
+    "to": [
+     2000,
+     500
+    ]
+   }
+  },
+  {
+   "do": "list",
+   "board": "Casa"
+  },
+  {
+   "do": "edit",
+   "item": "@uno",
+   "patch": {
+    "h": 300
+   }
+  },
+  {
+   "do": "move",
+   "ids": [
+    "@tres"
+   ],
+   "target": {
+    "column": "@col",
+    "index": 0
+   }
+  },
+  {
+   "do": "list",
+   "board": "Casa"
+  },
+  {
+   "do": "move",
+   "ids": [
+    "@dos"
+   ],
+   "target": {
+    "out": true
+   }
+  },
+  {
+   "do": "list",
+   "board": "Casa"
+  },
+  {
+   "do": "undo",
+   "batch": "@cols",
+   "actor": "user"
+  },
+  {
+   "do": "list",
+   "board": "Casa"
+  },
+  {
+   "do": "apply",
+   "board": "Archivo",
+   "actor": "user",
+   "plan": {
+    "ops": [
+     {
+      "op": "add",
+      "text": "a",
+      "ref": "a",
+      "at": [
+       0,
+       300
+      ]
+     },
+     {
+      "op": "add",
+      "text": "b",
+      "ref": "b",
+      "at": [
+       400,
+       300
+      ]
+     },
+     {
+      "op": "add",
+      "text": "c",
+      "ref": "c",
+      "at": [
+       800,
+       300
+      ]
+     },
+     {
+      "op": "add",
+      "text": "d",
+      "ref": "d",
+      "at": [
+       1200,
+       300
+      ]
+     },
+     {
+      "op": "connect",
+      "from": "$a",
+      "to": "$b",
+      "label": "1"
+     },
+     {
+      "op": "connect",
+      "from": "$b",
+      "to": "$c",
+      "label": "2"
+     },
+     {
+      "op": "connect",
+      "from": "$c",
+      "to": "$d",
+      "label": "3"
+     },
+     {
+      "op": "connect",
+      "from": "$d",
+      "to": "$a",
+      "label": "4"
+     },
+     {
+      "op": "connect",
+      "from": "$a",
+      "to": "$c",
+      "label": "5"
+     },
+     {
+      "op": "board_new",
+      "title": "Zeta hija",
+      "ref": "z"
+     },
+     {
+      "op": "board_new",
+      "title": "Alfa hija",
+      "ref": "al"
+     }
+    ]
+   }
+  },
+  {
+   "do": "exportArchive",
+   "board": "Archivo",
+   "withChildren": true,
+   "as": "arc"
+  },
+  {
+   "do": "importArchive",
+   "archive": "arc",
+   "parent": "Casa",
+   "as": "imp"
+  },
+  {
+   "do": "boardSnapshot",
+   "board": "@imp"
+  },
+  {
+   "do": "children",
+   "board": "@imp"
+  },
+  {
+   "do": "rootBoards"
+  },
+  {
+   "do": "previewItems",
+   "board": "@imp",
+   "limit": 3
+  },
+  {
+   "do": "importAsset",
+   "file": "assets/not-image.txt",
+   "requireImage": true
+  },
+  {
+   "do": "importAsset",
+   "file": "assets/not-image.txt",
+   "name": "foto.png",
+   "requireImage": true
+  },
+  {
+   "do": "importAsset",
+   "file": "assets/pixel.png",
+   "requireImage": true
+  },
+  {
+   "do": "importAsset",
+   "file": "assets/not-image.txt"
+  },
+  {
+   "do": "snapshot"
+  }
+ ]
+}

@@ -1,0 +1,462 @@
+{
+ "format": "lienzo",
+ "version": 1,
+ "exportedAt": 0,
+ "root": "bbstrroot2",
+ "boards": [
+  {
+   "id": "bbstrroot2",
+   "title": "Estructura",
+   "permission": "free",
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false
+  },
+  {
+   "id": "bbstrsub22",
+   "title": "Hija",
+   "permission": "free",
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false,
+   "parentId": "bbstrroot2"
+  },
+  {
+   "id": "bbstrsub33",
+   "title": "Otra",
+   "permission": "free",
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false,
+   "parentId": "bbstrroot2"
+  }
+ ],
+ "items": [
+  {
+   "id": "iiselfcol2",
+   "boardId": "bbstrroot2",
+   "kind": "column",
+   "x": 0,
+   "y": 0,
+   "w": 220,
+   "z": 0,
+   "sortIndex": 0,
+   "content": {
+    "title": "Auto"
+   },
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false,
+   "parentItemId": "iiselfcol2"
+  },
+  {
+   "id": "iicyca2222",
+   "boardId": "bbstrroot2",
+   "kind": "column",
+   "x": 300,
+   "y": 0,
+   "w": 220,
+   "z": 0,
+   "sortIndex": 0,
+   "content": {
+    "title": "Ciclo A"
+   },
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false,
+   "parentItemId": "iicycb2222"
+  },
+  {
+   "id": "iicycb2222",
+   "boardId": "bbstrroot2",
+   "kind": "column",
+   "x": 600,
+   "y": 0,
+   "w": 220,
+   "z": 0,
+   "sortIndex": 0,
+   "content": {
+    "title": "Ciclo B"
+   },
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false,
+   "parentItemId": "iicyca2222"
+  },
+  {
+   "id": "iirealcol2",
+   "boardId": "bbstrroot2",
+   "kind": "column",
+   "x": 900,
+   "y": 0,
+   "w": 220,
+   "z": 0,
+   "sortIndex": 0,
+   "content": {
+    "title": "Columna"
+   },
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false
+  },
+  {
+   "id": "iiincol222",
+   "boardId": "bbstrroot2",
+   "kind": "note",
+   "x": 912,
+   "y": 0,
+   "w": 220,
+   "z": 0,
+   "sortIndex": 0,
+   "content": {
+    "text": "En columna"
+   },
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false,
+   "parentItemId": "iirealcol2"
+  },
+  {
+   "id": "iiothercol",
+   "boardId": "bbstrsub22",
+   "kind": "column",
+   "x": 0,
+   "y": 0,
+   "w": 220,
+   "z": 0,
+   "sortIndex": 0,
+   "content": {
+    "title": "Columna hija"
+   },
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false
+  },
+  {
+   "id": "iiwrongcol",
+   "boardId": "bbstrroot2",
+   "kind": "note",
+   "x": 0,
+   "y": 400,
+   "w": 220,
+   "z": 0,
+   "sortIndex": 0,
+   "content": {
+    "text": "Columna de otro tablero"
+   },
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false,
+   "parentItemId": "iiothercol"
+  },
+  {
+   "id": "iihost2222",
+   "boardId": "bbstrroot2",
+   "kind": "note",
+   "x": 0,
+   "y": 600,
+   "w": 220,
+   "z": 0,
+   "sortIndex": 0,
+   "content": {
+    "text": "Anfitriona"
+   },
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false
+  },
+  {
+   "id": "iiguest222",
+   "boardId": "bbstrroot2",
+   "kind": "note",
+   "x": 0,
+   "y": 700,
+   "w": 220,
+   "z": 0,
+   "sortIndex": 0,
+   "content": {
+    "text": "Invitada"
+   },
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false,
+   "parentItemId": "iihost2222"
+  },
+  {
+   "id": "iiselfnote",
+   "boardId": "bbstrroot2",
+   "kind": "note",
+   "x": 0,
+   "y": 800,
+   "w": 220,
+   "z": 0,
+   "sortIndex": 0,
+   "content": {
+    "text": "Sola"
+   },
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false,
+   "parentItemId": "iiselfnote"
+  },
+  {
+   "id": "iiconna222",
+   "boardId": "bbstrroot2",
+   "kind": "note",
+   "x": 1200,
+   "y": 0,
+   "w": 220,
+   "z": 0,
+   "sortIndex": 0,
+   "content": {
+    "text": "Origen"
+   },
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false
+  },
+  {
+   "id": "iiconnb222",
+   "boardId": "bbstrsub22",
+   "kind": "note",
+   "x": 300,
+   "y": 0,
+   "w": 220,
+   "z": 0,
+   "sortIndex": 0,
+   "content": {
+    "text": "Destino en hija"
+   },
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false
+  },
+  {
+   "id": "iiconnc222",
+   "boardId": "bbstrsub22",
+   "kind": "note",
+   "x": 600,
+   "y": 0,
+   "w": 220,
+   "z": 0,
+   "sortIndex": 0,
+   "content": {
+    "text": "Otra en hija"
+   },
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false
+  },
+  {
+   "id": "iicards222",
+   "boardId": "bbstrroot2",
+   "kind": "board",
+   "x": 1500,
+   "y": 0,
+   "w": 220,
+   "z": 0,
+   "sortIndex": 0,
+   "content": {
+    "linkedBoardId": "bbstrsub22"
+   },
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false
+  },
+  {
+   "id": "iicards233",
+   "boardId": "bbstrroot2",
+   "kind": "board",
+   "x": 1800,
+   "y": 0,
+   "w": 220,
+   "z": 0,
+   "sortIndex": 0,
+   "content": {
+    "linkedBoardId": "bbstrsub22"
+   },
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false
+  },
+  {
+   "id": "iicardt222",
+   "boardId": "bbstrroot2",
+   "kind": "board",
+   "x": 2100,
+   "y": 0,
+   "w": 220,
+   "z": 0,
+   "sortIndex": 0,
+   "content": {
+    "linkedBoardId": "bbstrsub33"
+   },
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false
+  },
+  {
+   "id": "iiupward22",
+   "boardId": "bbstrsub22",
+   "kind": "board",
+   "x": 0,
+   "y": 300,
+   "w": 220,
+   "z": 0,
+   "sortIndex": 0,
+   "content": {
+    "linkedBoardId": "bbstrroot2"
+   },
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false
+  },
+  {
+   "id": "iiupwardt2",
+   "boardId": "bbstrsub33",
+   "kind": "board",
+   "x": 0,
+   "y": 0,
+   "w": 220,
+   "z": 0,
+   "sortIndex": 0,
+   "content": {
+    "linkedBoardId": "bbstrsub22"
+   },
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false
+  },
+  {
+   "id": "iirefbad22",
+   "boardId": "bbstrroot2",
+   "kind": "ref",
+   "x": 0,
+   "y": 1000,
+   "w": 220,
+   "z": 0,
+   "sortIndex": 0,
+   "content": {
+    "linkedBoardId": "bbstrsub22",
+    "linkedItemId": "iiconna222"
+   },
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false
+  },
+  {
+   "id": "iirefgood2",
+   "boardId": "bbstrroot2",
+   "kind": "ref",
+   "x": 0,
+   "y": 1100,
+   "w": 220,
+   "z": 0,
+   "sortIndex": 0,
+   "content": {
+    "linkedBoardId": "bbstrsub22",
+    "linkedItemId": "iiconnb222"
+   },
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false
+  }
+ ],
+ "connections": [
+  {
+   "id": "ccacross22",
+   "boardId": "bbstrroot2",
+   "fromId": "iiconna222",
+   "toId": "iiconnb222",
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false,
+   "label": "entre tableros"
+  },
+  {
+   "id": "ccwrongb22",
+   "boardId": "bbstrroot2",
+   "fromId": "iiconnb222",
+   "toId": "iiconnc222",
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false,
+   "label": "tablero equivocado"
+  },
+  {
+   "id": "ccself2222",
+   "boardId": "bbstrroot2",
+   "fromId": "iiconna222",
+   "toId": "iiconna222",
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false,
+   "label": "a sí misma"
+  },
+  {
+   "id": "ccgood2222",
+   "boardId": "bbstrsub22",
+   "fromId": "iiconnb222",
+   "toId": "iiconnc222",
+   "createdAt": 0,
+   "updatedAt": 0,
+   "updatedBy": "user",
+   "version": 1,
+   "deleted": false,
+   "label": "válida"
+  }
+ ],
+ "assets": []
+}

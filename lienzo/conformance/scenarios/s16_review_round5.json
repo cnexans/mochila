@@ -1,0 +1,59 @@
+{
+ "description": "Review round 5 of link previews (recorded HTTP of conformance/http/round5 and round5-later): image candidates tried in order (404, SVG, then image_src) and at most 3 of them; the SSRF guard (a public page never makes the previewer fetch loopback / LAN / link-local / metadata addresses through og:image, twitter:image, image_src, icons, redirects or meta refresh, while a LAN URL the user pasted may use its own LAN images); an unreachable host asked once (no browser retry, no favicon); junk PDF Info titles replaced by the first text line; a ToUnicode bfrange at <FFFFFFFF> (no overflow, no wrap to code 0); de-slugged file titles; YouTube watch-page fallbacks when oEmbed answers 401 or has no title (a consent redirect is ignored); a refresh whose image download fails keeps the stored image, one whose page has no image any more clears it; a preview that lands after the user moved the card does not make undoing the move a conflict (a real later edit still is); a preview whose creation batch was undone and redone lands in the redo batch.",
+ "steps": [
+  {"do": "createBoard", "title": "Ronda 5", "as": "r5"},
+
+  {"do": "previewLink", "url": "https://r5.test/candidatos", "http": "round5"},
+  {"do": "previewLink", "url": "https://r5.test/cuatro", "http": "round5"},
+  {"do": "previewLink", "url": "https://r5.test/ssrf", "http": "round5"},
+  {"do": "previewLink", "url": "https://r5.test/redir-privado", "http": "round5"},
+  {"do": "previewLink", "url": "https://r5.test/refresco-privado", "http": "round5"},
+  {"do": "previewLink", "url": "http://192.168.1.20/panel", "http": "round5"},
+  {"do": "previewLink", "url": "https://caido.r5.test/notas/plan-de-trabajo", "http": "round5"},
+  {"do": "previewLink", "url": "https://r5.test/papers/mapreduce.pdf", "http": "round5"},
+  {"do": "previewLink", "url": "https://r5.test/informe.pdf", "http": "round5"},
+  {"do": "previewLink", "url": "https://r5.test/cmap.pdf", "http": "round5"},
+  {"do": "previewLink", "url": "https://r5.test/fotos/Van_Gogh_-_Starry_Night.jpg", "http": "round5"},
+  {"do": "previewLink", "url": "https://www.youtube.com/watch?v=AAAAAAAAAA1", "http": "round5"},
+  {"do": "previewLink", "url": "https://www.youtube.com/live/jfKfPfyJRdk", "http": "round5"},
+  {"do": "previewLink", "url": "https://youtu.be/BBBBBBBBBB2", "http": "round5"},
+
+  {"do": "addLink", "board": "Ronda 5", "url": "https://r5.test/articulo", "http": "round5", "as": "art", "actor": "user", "x": 0, "y": 0},
+  {"do": "refreshLink", "item": "@art", "http": "round5-later", "actor": "user", "intent": "Actualizar vista previa"},
+  {"do": "addLink", "board": "Ronda 5", "url": "https://r5.test/cambia", "http": "round5", "as": "cam", "actor": "user", "x": 400, "y": 0},
+  {"do": "refreshLink", "item": "@cam", "http": "round5-later", "actor": "user", "intent": "Actualizar vista previa"},
+  {"do": "addLink", "board": "Ronda 5", "url": "https://www.youtube.com/watch?v=AAAAAAAAAA1", "http": "round5", "as": "vid", "actor": "user", "x": 800, "y": 0},
+
+  {"do": "addLink", "board": "Ronda 5", "url": "https://r5.test/candidatos", "as": "movida", "actor": "user", "x": 0, "y": 600, "nameBatch": "crear"},
+  {"do": "move", "ids": ["@movida"], "target": {"by": [100, 50]}, "actor": "user", "nameBatch": "mover"},
+  {"do": "fillLink", "item": "@movida", "http": "round5", "continuing": "@crear", "actor": "user"},
+  {"do": "undo", "batch": "@mover", "actor": "user", "nameBatch": "deshacerMover"},
+  {"do": "detail", "item": "@movida"},
+  {"do": "undo", "batch": "@deshacerMover", "actor": "user", "nameBatch": "rehacerMover"},
+  {"do": "detail", "item": "@movida"},
+  {"do": "undo", "batch": "@rehacerMover", "actor": "user"},
+  {"do": "undo", "batch": "@crear", "actor": "user"},
+  {"do": "detail", "item": "@movida"},
+
+  {"do": "addLink", "board": "Ronda 5", "url": "https://r5.test/cuatro", "as": "editada", "actor": "user", "x": 400, "y": 600, "nameBatch": "crear2"},
+  {"do": "move", "ids": ["@editada"], "target": {"by": [0, 80]}, "actor": "user", "nameBatch": "mover2"},
+  {"do": "fillLink", "item": "@editada", "http": "round5", "continuing": "@crear2", "actor": "user"},
+  {"do": "edit", "item": "@editada", "patch": {"title": "Mi título"}, "actor": "user", "nameBatch": "titulo2"},
+  {"do": "undo", "batch": "@mover2", "actor": "user"},
+  {"do": "undo", "batch": "@titulo2", "actor": "user"},
+  {"do": "undo", "batch": "@mover2", "actor": "user"},
+  {"do": "detail", "item": "@editada"},
+
+  {"do": "addLink", "board": "Ronda 5", "url": "https://r5.test/articulo", "as": "rehecha", "actor": "user", "x": 800, "y": 600, "nameBatch": "crear3"},
+  {"do": "undo", "batch": "@crear3", "actor": "user", "nameBatch": "deshacer3"},
+  {"do": "undo", "batch": "@deshacer3", "actor": "user", "nameBatch": "rehacer3"},
+  {"do": "fillLink", "item": "@rehecha", "http": "round5", "continuing": "@crear3", "actor": "user"},
+  {"do": "batches"},
+  {"do": "undo", "batch": "@rehacer3", "actor": "user"},
+  {"do": "detail", "item": "@rehecha"},
+  {"do": "fillLink", "item": "@art", "http": "round5", "continuing": "@crear3", "actor": "user"},
+
+  {"do": "assets"},
+  {"do": "snapshot"}
+ ]
+}

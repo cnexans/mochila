@@ -1,0 +1,28 @@
+{
+  "description": "Amazon-like bot wall. Default user agent: the request stalls (recorded timeout). Browser user agent: HTTP 200 captcha page (no Open Graph, 'validateCaptcha' / 'automated access' markers). Favicon is an ICO with 48/32/16 px images.",
+  "exchanges": [
+    {
+      "error": "timed out after 8 s",
+      "ua": "default",
+      "url": "https://www.amazon.com/Apple-MacBook-13-inch-256GB-Storage/dp/B08N5WRWNW"
+    },
+    {
+      "body": "002.html",
+      "headers": {
+        "content-type": "text/html"
+      },
+      "status": 200,
+      "ua": "browser",
+      "url": "https://www.amazon.com/Apple-MacBook-13-inch-256GB-Storage/dp/B08N5WRWNW"
+    },
+    {
+      "body": "003.ico",
+      "headers": {
+        "content-type": "image/x-icon"
+      },
+      "status": 200,
+      "ua": "browser",
+      "url": "https://www.amazon.com/favicon.ico"
+    }
+  ]
+}

@@ -1,0 +1,2366 @@
+{
+  "results" : [
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : true,
+        "iconURLs" : [
+          "https://ex.com/favicon.ico"
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : "Título & más"
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+          "https://ex.com/favicon.ico"
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : "Solo Twitter"
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+          "https://ex.com/favicon.ico"
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : "Sólo el título – web"
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+          "https://ex.com/favicon.ico"
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : "Página"
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+          "https://ex.com/favicon.ico"
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : "Título con «marcas»"
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+          "https://ex.com/favicon.ico"
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : "Segundo h1"
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : "OG",
+        "title" : null
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : "Desc",
+        "title" : null
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : "Sólo twitter",
+        "title" : null
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : true,
+        "iconURLs" : [
+          "https://ex.com/favicon.ico"
+        ],
+        "imageURL" : "https://ex.com/img/a.png",
+        "imageURLs" : [
+          "https://ex.com/img/a.png",
+          "https://ex.com/b.png"
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : null
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+          "https://ex.com/favicon.ico"
+        ],
+        "imageURL" : "https://ex.com/p/u.png",
+        "imageURLs" : [
+          "https://ex.com/p/u.png",
+          "https://ex.com/p/s.png"
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : null
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : true,
+        "iconURLs" : [
+          "https://ex.com/favicon.ico"
+        ],
+        "imageURL" : "https://cdn.ex.com/t.jpg",
+        "imageURLs" : [
+          "https://cdn.ex.com/t.jpg"
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : null
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+          "https://ex.com/favicon.ico"
+        ],
+        "imageURL" : "https://ex.com/src.jpg",
+        "imageURLs" : [
+          "https://ex.com/src.jpg",
+          "https://ex.com/m.jpg"
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : null
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+          "https://ex.com/favicon.ico"
+        ],
+        "imageURL" : "https://ex.com/perezoso.jpg",
+        "imageURLs" : [
+          "https://ex.com/perezoso.jpg"
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : null
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+          "https://ex.com/favicon.ico"
+        ],
+        "imageURL" : "https://ex.com/a.jpg",
+        "imageURLs" : [
+          "https://ex.com/a.jpg"
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : null
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+          "https://ex.com/favicon.ico"
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : null
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+          "https://www.ex.com:8443/t180.png",
+          "https://www.ex.com:8443/t120.png",
+          "https://www.ex.com:8443/f32.png",
+          "https://www.ex.com:8443/f16.png",
+          "https://www.ex.com:8443/f.ico",
+          "https://www.ex.com:8443/favicon.ico"
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : null
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+          "http://ex.com/dir/favicon.png",
+          "http://ex.com/favicon.ico"
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : null
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+          "https://www.inkandswitch.com/favicon.ico"
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : "https://www.inkandswitch.com/essay/local-first",
+        "siteName" : null,
+        "summary" : null,
+        "title" : null
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+          "https://ex.com/favicon.ico"
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : "https://ex.com/a/otra.html",
+        "siteName" : null,
+        "summary" : null,
+        "title" : null
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+          "https://ex.com/favicon.ico"
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : null
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+          "https://ex.com/favicon.ico"
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : "https://otro.example/x",
+        "siteName" : null,
+        "summary" : null,
+        "title" : null
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : "iso-8859-15",
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : null
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : "shift_jis",
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : null
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+          "Pérez, Ana",
+          "Li, Wei",
+          "Equipo Lienzo"
+        ],
+        "citationTitle" : "Un artículo",
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : null
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : true,
+        "iconURLs" : [
+
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : "Sitio Web",
+        "summary" : null,
+        "title" : "Mayúsculas"
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : true,
+        "iconURLs" : [
+
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : "Segundo"
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : true,
+        "iconURLs" : [
+          "https://ex.com/favicon.ico"
+        ],
+        "imageURL" : "https://ex.com/por-name.png",
+        "imageURLs" : [
+          "https://ex.com/por-name.png"
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : null
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : "Real"
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : "Sin cierre"
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : "Texto <b>sin</b> etiquetas"
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : true,
+        "iconURLs" : [
+          "https://ex.com/favicon.ico"
+        ],
+        "imageURL" : "https://ex.com/simple.png",
+        "imageURLs" : [
+          "https://ex.com/simple.png"
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : "Sin-comillas"
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : true,
+        "iconURLs" : [
+
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : "Primero"
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : "palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra…",
+        "title" : "Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo Largo…"
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : "Sí"
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : null
+      }
+    },
+    {
+      "fn" : "html.collapse",
+      "out" : "a b c d"
+    },
+    {
+      "fn" : "html.clean",
+      "out" : null
+    },
+    {
+      "fn" : "html.clean",
+      "out" : "abcdef…"
+    },
+    {
+      "fn" : "html.clean",
+      "out" : "😀😀…"
+    },
+    {
+      "fn" : "metadata.decodeEntities",
+      "out" : "  —Ñ€™­&Amp; &amp –€Ÿ &#xD800;&#0;"
+    },
+    {
+      "fn" : "metadata.decodeEntities",
+      "out" : "áéíóúüñ¿¡ªºçàößŒ"
+    },
+    {
+      "fn" : "html.charsetParameter",
+      "out" : "iso-8859-15"
+    },
+    {
+      "fn" : "html.charsetParameter",
+      "out" : "utf-8"
+    },
+    {
+      "fn" : "html.charsetParameter",
+      "out" : null
+    },
+    {
+      "fn" : "html.canonicalCharset",
+      "out" : "utf-8"
+    },
+    {
+      "fn" : "html.canonicalCharset",
+      "out" : "windows-1252"
+    },
+    {
+      "fn" : "html.canonicalCharset",
+      "out" : "windows-1252"
+    },
+    {
+      "fn" : "html.canonicalCharset",
+      "out" : "windows-1252"
+    },
+    {
+      "fn" : "html.canonicalCharset",
+      "out" : "windows-1252"
+    },
+    {
+      "fn" : "html.canonicalCharset",
+      "out" : "iso-8859-15"
+    },
+    {
+      "fn" : "html.canonicalCharset",
+      "out" : "shift_jis"
+    },
+    {
+      "fn" : "html.canonicalCharset",
+      "out" : "shift_jis"
+    },
+    {
+      "fn" : "html.canonicalCharset",
+      "out" : "gb18030"
+    },
+    {
+      "fn" : "html.canonicalCharset",
+      "out" : "gb18030"
+    },
+    {
+      "fn" : "html.canonicalCharset",
+      "out" : "big5"
+    },
+    {
+      "fn" : "html.canonicalCharset",
+      "out" : "euc-kr"
+    },
+    {
+      "fn" : "html.canonicalCharset",
+      "out" : "utf-16le"
+    },
+    {
+      "fn" : "html.canonicalCharset",
+      "out" : "koi8-r"
+    },
+    {
+      "fn" : "html.canonicalCharset",
+      "out" : null
+    },
+    {
+      "fn" : "html.canonicalCharset",
+      "out" : "utf-8"
+    },
+    {
+      "fn" : "html.detectCharset",
+      "out" : "utf-8"
+    },
+    {
+      "fn" : "html.detectCharset",
+      "out" : "utf-16le"
+    },
+    {
+      "fn" : "html.detectCharset",
+      "out" : "iso-8859-15"
+    },
+    {
+      "fn" : "html.detectCharset",
+      "out" : "shift_jis"
+    },
+    {
+      "fn" : "html.detectCharset",
+      "out" : "utf-8"
+    },
+    {
+      "fn" : "html.detectCharset",
+      "out" : "utf-8"
+    },
+    {
+      "fn" : "html.detectCharset",
+      "out" : "utf-8"
+    },
+    {
+      "fn" : "html.detectCharset",
+      "out" : "windows-1252"
+    },
+    {
+      "fn" : "html.detectCharset",
+      "out" : "utf-8"
+    },
+    {
+      "fn" : "html.decode",
+      "out" : "Café “Lienzo” – menú €"
+    },
+    {
+      "fn" : "html.decode",
+      "out" : "Ação 15€ œ"
+    },
+    {
+      "fn" : "html.decode",
+      "out" : "日本語のタイトル"
+    },
+    {
+      "fn" : "html.decode",
+      "out" : "con BOM"
+    },
+    {
+      "fn" : "html.decode",
+      "out" : "Привет"
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : "https://www.inkandswitch.com/essay/local-first/cuneiform.jpg"
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : "https://ex.com/x/a/b.png"
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : "https://cdn.ex.com/i.png"
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : "http://cdn.ex.com/i.png"
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : "https://ex.com/p?q=a%20b&r=%C3%B1"
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : "https://ex.com/a/img/%41%20b%25zz.png"
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : "https://ex.com/a%7Cb%7Bc%7D%5E%60%3C%3E%5C%5C.png"
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : "https://ex.com/x.png"
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : "https://ex.com/a%20b.png"
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : "https://ex.com/A"
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : "https://xn--ida.com/x"
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : "https://www.xn--and-6ma2c.es/ruta"
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : null
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : "https://u%20ser@h:8080/x"
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : null
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : null
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : null
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : null
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : null
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : null
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : "https://ex.com/a/b?q=1"
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : "https://ex.com/a/b?v=2"
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : "https://ex.com/%F0%9F%98%80.png"
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : "https://ex.com/a%2Fb%E2%82"
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : "https://ex.com:8443/a/x.png"
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : "https://[::1]:8080/x"
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : "https://192.168.1.10/img.png"
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : "https://www.inkandswitch.com/essay/local-first"
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : "https://www.inkandswitch.com/local-first/"
+    },
+    {
+      "fn" : "url.resolve",
+      "out" : "http://www.ejemplo.com:8080/Ruta/Mixta?Q=A"
+    },
+    {
+      "fn" : "url.origin",
+      "out" : "https://www.ex.com:8443"
+    },
+    {
+      "fn" : "url.host",
+      "out" : "www.ex.com"
+    },
+    {
+      "fn" : "url.origin",
+      "out" : "http://ex.com"
+    },
+    {
+      "fn" : "url.host",
+      "out" : "ex.com"
+    },
+    {
+      "fn" : "url.origin",
+      "out" : "https://ex.com"
+    },
+    {
+      "fn" : "url.host",
+      "out" : "ex.com"
+    },
+    {
+      "fn" : "url.origin",
+      "out" : null
+    },
+    {
+      "fn" : "url.host",
+      "out" : null
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "Apple MacBook 13 inch 256GB Storage · amazon.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "Local first software · en.wikipedia.org"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "Swift argument parser · github.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "ex.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "ex.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "About · ex.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "ex.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "ex.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "Informe final · ex.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "Búsqueda rápida · ex.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "ex.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "X 1 · ex.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "Mal formado x · ex.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "V2 0 1 · ex.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "Palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra pa… · ex.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "Ñu y z · ejemplo.es"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "A b · www."
+    },
+    {
+      "fn" : "youtube.previewURLs",
+      "out" : {
+        "hq" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+        "maxres" : "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg",
+        "oEmbed" : "https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ"
+      }
+    },
+    {
+      "fn" : "youtube.previewURLs",
+      "out" : {
+        "hq" : "https://i.ytimg.com/vi/0pBIn6zz394/hqdefault.jpg",
+        "maxres" : "https://i.ytimg.com/vi/0pBIn6zz394/maxresdefault.jpg",
+        "oEmbed" : "https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D0pBIn6zz394"
+      }
+    },
+    {
+      "fn" : "arxiv.paperId",
+      "out" : "2306.00001"
+    },
+    {
+      "fn" : "arxiv.isPDF",
+      "out" : false
+    },
+    {
+      "fn" : "arxiv.paperId",
+      "out" : "2306.00001v2"
+    },
+    {
+      "fn" : "arxiv.isPDF",
+      "out" : false
+    },
+    {
+      "fn" : "arxiv.paperId",
+      "out" : "2306.00001"
+    },
+    {
+      "fn" : "arxiv.isPDF",
+      "out" : true
+    },
+    {
+      "fn" : "arxiv.paperId",
+      "out" : "2306.00001v1"
+    },
+    {
+      "fn" : "arxiv.isPDF",
+      "out" : true
+    },
+    {
+      "fn" : "arxiv.paperId",
+      "out" : "hep-th/9901001"
+    },
+    {
+      "fn" : "arxiv.isPDF",
+      "out" : false
+    },
+    {
+      "fn" : "arxiv.paperId",
+      "out" : "math.GT/0309136v1"
+    },
+    {
+      "fn" : "arxiv.isPDF",
+      "out" : false
+    },
+    {
+      "fn" : "arxiv.paperId",
+      "out" : null
+    },
+    {
+      "fn" : "arxiv.isPDF",
+      "out" : false
+    },
+    {
+      "fn" : "arxiv.paperId",
+      "out" : null
+    },
+    {
+      "fn" : "arxiv.isPDF",
+      "out" : false
+    },
+    {
+      "fn" : "arxiv.paperId",
+      "out" : null
+    },
+    {
+      "fn" : "arxiv.isPDF",
+      "out" : false
+    },
+    {
+      "fn" : "arxiv.paperId",
+      "out" : null
+    },
+    {
+      "fn" : "arxiv.isPDF",
+      "out" : false
+    },
+    {
+      "fn" : "arxiv.authorsSummary",
+      "out" : "Julian Moosmann, Marco Giordano, Christian Vogt, Michele Magno"
+    },
+    {
+      "fn" : "arxiv.authorsSummary",
+      "out" : "B A, D C, F E, H G, J I et al."
+    },
+    {
+      "fn" : "arxiv.authorsSummary",
+      "out" : "Equipo, Uno, Dos, Solo"
+    },
+    {
+      "fn" : "arxiv.authorsSummary",
+      "out" : null
+    },
+    {
+      "fn" : "preview.fittedSize",
+      "out" : {
+        "height" : 675,
+        "width" : 1200
+      }
+    },
+    {
+      "fn" : "preview.fittedSize",
+      "out" : null
+    },
+    {
+      "fn" : "preview.fittedSize",
+      "out" : {
+        "height" : 150,
+        "width" : 1200
+      }
+    },
+    {
+      "fn" : "preview.fittedSize",
+      "out" : null
+    },
+    {
+      "fn" : "preview.fittedSize",
+      "out" : {
+        "height" : 1,
+        "width" : 1200
+      }
+    },
+    {
+      "fn" : "preview.fittedSize",
+      "out" : {
+        "height" : 1200,
+        "width" : 1
+      }
+    },
+    {
+      "fn" : "preview.fittedSize",
+      "out" : null
+    },
+    {
+      "fn" : "preview.fittedSize",
+      "out" : null
+    },
+    {
+      "fn" : "preview.constants",
+      "out" : {
+        "accept.html" : "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "accept.image" : "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8,*/*;q=0.5",
+        "accept.json" : "application/json,*/*;q=0.5",
+        "acceptLanguage" : "es-ES,es;q=0.9,en;q=0.8",
+        "asset.maxImagePixels" : 134217728,
+        "botWallMarkers" : [
+          "validatecaptcha",
+          "captcha-delivery.com",
+          "cf-chl-",
+          "challenges.cloudflare.com",
+          "px-captcha",
+          "_incapsula_resource",
+          "are you a robot",
+          "robot check",
+          "verify you are human",
+          "unusual traffic",
+          "automated access",
+          "awswaf",
+          "challenge.js",
+          "not a robot"
+        ],
+        "jpegQuality" : 0.85,
+        "maxHTMLParseBytes" : 1000000,
+        "maxIconAttempts" : 4,
+        "maxImageAttempts" : 3,
+        "maxImageBytes" : 5242880,
+        "maxJSONBytes" : 262144,
+        "maxPageBytes" : 20971520,
+        "maxPixelSize" : 1200,
+        "maxRedirects" : 10,
+        "maxRefreshes" : 3,
+        "maxSourcePixels" : 67108864,
+        "maxSummary" : 1000,
+        "maxTitle" : 300,
+        "minPDFTime" : 3,
+        "pdf.maxCMapEntries" : 65536,
+        "pdf.maxCMapTextBytes" : 2097152,
+        "pdf.maxCMapTotalBytes" : 8388608,
+        "pdf.maxCMapTotalEntries" : 262144,
+        "pdf.maxContentBytes" : 268435456,
+        "pdf.maxFontBytes" : 536870912,
+        "pdf.maxImagePixels" : 67108864,
+        "pdf.maxRenderOperators" : 50000,
+        "pdf.maxResourceDepth" : 8,
+        "pdf.maxResourceVisits" : 4096,
+        "pdf.maxToUnicodeBytes" : 33554432,
+        "pdf.renderOperators" : [
+          "\"",
+          "'",
+          "B",
+          "B*",
+          "Do",
+          "F",
+          "S",
+          "TJ",
+          "Tj",
+          "W",
+          "W*",
+          "b",
+          "b*",
+          "c",
+          "f",
+          "f*",
+          "h",
+          "l",
+          "m",
+          "n",
+          "re",
+          "s",
+          "sh",
+          "v",
+          "y"
+        ],
+        "timeout" : 8,
+        "totalTimeout" : 20,
+        "userAgent.browser" : "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+        "userAgent.default" : "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Lienzo/<version>",
+        "youtube.derivedTitle" : "Video de YouTube · <id>"
+      }
+    },
+    {
+      "fn" : "asset.mimeType",
+      "out" : "image/x-icon"
+    },
+    {
+      "fn" : "asset.imageSize",
+      "out" : {
+        "height" : 16,
+        "width" : 16
+      }
+    },
+    {
+      "fn" : "asset.mimeType",
+      "out" : "image/x-icon"
+    },
+    {
+      "fn" : "asset.imageSize",
+      "out" : {
+        "height" : 48,
+        "width" : 48
+      }
+    },
+    {
+      "fn" : "asset.mimeType",
+      "out" : "image/x-icon"
+    },
+    {
+      "fn" : "asset.mimeType",
+      "out" : "application/octet-stream"
+    },
+    {
+      "fn" : "asset.mimeType",
+      "out" : "image/svg+xml"
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 90
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 90
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 225.20000000000002
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 225.20000000000002
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 90
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 90
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 225.20000000000002
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 90
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 236
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : false
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : false
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : false
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : false
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : false
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : false
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : false
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : false
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : false
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : false
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : false
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : false
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : false
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : false
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateHost",
+      "out" : false
+    },
+    {
+      "fn" : "url.isPrivateURL",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateURL",
+      "out" : false
+    },
+    {
+      "fn" : "url.isPrivateURL",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateURL",
+      "out" : true
+    },
+    {
+      "fn" : "url.isPrivateURL",
+      "out" : false
+    },
+    {
+      "fn" : "url.isPrivateURL",
+      "out" : false
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "Producto B0CHX1W1XY · amazon.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "Producto B08N5WRWNW · amazon.es"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "Producto B08N5WRWNW · smile.amazon.co.uk"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "reuters.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "@nasa · tiktok.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "@nasa · tiktok.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "@ana.garcia · medium.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "Questions 11227809 · stackoverflow.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "@anthropicai · twitter.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "@AnthropicAI · x.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "x.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "instagram.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "bbc.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "Fronalpstock big · upload.wikimedia.org"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "example.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "TheProject · info.cern.ch"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "ex.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "@bad handle · ex.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "Informe Final · ex.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "ex.com"
+    },
+    {
+      "fn" : "url.readableTitle",
+      "out" : "Mi primer post · ex.com"
+    },
+    {
+      "fn" : "url.fileTitle",
+      "out" : "Van Gogh Starry Night Google Art Project"
+    },
+    {
+      "fn" : "url.fileTitle",
+      "out" : "Example"
+    },
+    {
+      "fn" : "url.fileTitle",
+      "out" : "archivo-final.zip"
+    },
+    {
+      "fn" : "url.fileTitle",
+      "out" : "Playa azul"
+    },
+    {
+      "fn" : "url.fileTitle",
+      "out" : "IMG 1234"
+    },
+    {
+      "fn" : "url.fileTitle",
+      "out" : null
+    },
+    {
+      "fn" : "url.fileTitle",
+      "out" : ".png"
+    },
+    {
+      "fn" : "url.fileTitle",
+      "out" : "Datos v2"
+    },
+    {
+      "fn" : "pdf.usableTitle",
+      "out" : "MapReduce: Simplified Data Processing on Large Clusters"
+    },
+    {
+      "fn" : "pdf.usableTitle",
+      "out" : null
+    },
+    {
+      "fn" : "pdf.usableTitle",
+      "out" : null
+    },
+    {
+      "fn" : "pdf.usableTitle",
+      "out" : null
+    },
+    {
+      "fn" : "pdf.usableTitle",
+      "out" : null
+    },
+    {
+      "fn" : "pdf.usableTitle",
+      "out" : null
+    },
+    {
+      "fn" : "pdf.usableTitle",
+      "out" : null
+    },
+    {
+      "fn" : "pdf.usableTitle",
+      "out" : null
+    },
+    {
+      "fn" : "pdf.usableTitle",
+      "out" : null
+    },
+    {
+      "fn" : "pdf.usableTitle",
+      "out" : "Guía de diseño"
+    },
+    {
+      "fn" : "pdf.usableTitle",
+      "out" : "Web 2.0"
+    },
+    {
+      "fn" : "pdf.usableTitle",
+      "out" : "arXiv:1706.03762"
+    },
+    {
+      "fn" : "pdf.usableTitle",
+      "out" : "U.S.A"
+    },
+    {
+      "fn" : "pdf.usableTitle",
+      "out" : null
+    },
+    {
+      "fn" : "pdf.usableTitle",
+      "out" : null
+    },
+    {
+      "fn" : "pdf.usableTitle",
+      "out" : null
+    },
+    {
+      "fn" : "pdf.usableTitle",
+      "out" : "Attention Is All You Need"
+    },
+    {
+      "fn" : "pdf.usableTitle",
+      "out" : null
+    },
+    {
+      "fn" : "pdf.usableTitle",
+      "out" : null
+    },
+    {
+      "fn" : "pdf.text",
+      "out" : {
+        "firstLine" : "AB",
+        "height" : 1200,
+        "renderable" : true,
+        "rendered" : true,
+        "title" : null,
+        "width" : 927
+      }
+    },
+    {
+      "fn" : "pdf.text",
+      "out" : {
+        "firstLine" : "MapReduce: Simplified Data Processing on Large Clusters",
+        "height" : 1200,
+        "renderable" : true,
+        "rendered" : true,
+        "title" : "rfeet.qrk",
+        "width" : 927
+      }
+    },
+    {
+      "fn" : "pdf.text",
+      "out" : {
+        "firstLine" : "Informe trimestral de ventas",
+        "height" : 1200,
+        "renderable" : true,
+        "rendered" : true,
+        "title" : null,
+        "width" : 927
+      }
+    },
+    {
+      "fn" : "pdf.text",
+      "out" : {
+        "firstLine" : "Primera línea del informe",
+        "height" : 1200,
+        "renderable" : true,
+        "rendered" : true,
+        "title" : "Informe anidado",
+        "width" : 927
+      }
+    },
+    {
+      "fn" : "pdf.text",
+      "out" : {
+        "firstLine" : "Primera línea del informe",
+        "height" : 1200,
+        "renderable" : true,
+        "rendered" : true,
+        "title" : "Informe anidado",
+        "width" : 927
+      }
+    },
+    {
+      "fn" : "pdf.text",
+      "out" : null
+    },
+    {
+      "fn" : "pdf.text",
+      "out" : {
+        "firstLine" : "Primera línea del informe",
+        "height" : 1200,
+        "renderable" : true,
+        "rendered" : true,
+        "title" : "Informe anidado",
+        "width" : 927
+      }
+    },
+    {
+      "fn" : "pdf.text",
+      "out" : null
+    },
+    {
+      "fn" : "pdf.text",
+      "out" : {
+        "firstLine" : "Primera línea del informe",
+        "height" : 1200,
+        "renderable" : true,
+        "rendered" : true,
+        "title" : null,
+        "width" : 927
+      }
+    },
+    {
+      "fn" : "pdf.text",
+      "out" : {
+        "firstLine" : "Primera línea del informe",
+        "height" : 1200,
+        "renderable" : true,
+        "rendered" : true,
+        "title" : "Informe anidado",
+        "width" : 927
+      }
+    },
+    {
+      "fn" : "pdf.text",
+      "out" : {
+        "firstLine" : "Hola bomba",
+        "height" : 0,
+        "renderable" : false,
+        "rendered" : false,
+        "title" : null,
+        "width" : 0
+      }
+    },
+    {
+      "fn" : "pdf.text",
+      "out" : {
+        "firstLine" : null,
+        "height" : 0,
+        "renderable" : false,
+        "rendered" : false,
+        "title" : "Informe doble",
+        "width" : 0
+      }
+    },
+    {
+      "fn" : "pdf.text",
+      "out" : {
+        "firstLine" : "Portada",
+        "height" : 0,
+        "renderable" : false,
+        "rendered" : false,
+        "title" : null,
+        "width" : 0
+      }
+    },
+    {
+      "fn" : "pdf.text",
+      "out" : {
+        "firstLine" : "Imagen enorme",
+        "height" : 0,
+        "renderable" : false,
+        "rendered" : false,
+        "title" : null,
+        "width" : 0
+      }
+    },
+    {
+      "fn" : "pdf.text",
+      "out" : {
+        "firstLine" : "UA",
+        "height" : 1200,
+        "renderable" : true,
+        "rendered" : true,
+        "title" : null,
+        "width" : 927
+      }
+    },
+    {
+      "fn" : "pdf.text",
+      "out" : {
+        "firstLine" : "Ñandú",
+        "height" : 1200,
+        "renderable" : true,
+        "rendered" : true,
+        "title" : null,
+        "width" : 927
+      }
+    },
+    {
+      "fn" : "pdf.text",
+      "out" : {
+        "firstLine" : "Sample PDF",
+        "height" : 1200,
+        "renderable" : true,
+        "rendered" : true,
+        "title" : "sample",
+        "width" : 927
+      }
+    },
+    {
+      "fn" : "pdf.usableTitleForURL",
+      "out" : null
+    },
+    {
+      "fn" : "pdf.usableTitleForURL",
+      "out" : null
+    },
+    {
+      "fn" : "pdf.usableTitleForURL",
+      "out" : null
+    },
+    {
+      "fn" : "pdf.usableTitleForURL",
+      "out" : "Informe anual"
+    },
+    {
+      "fn" : "pdf.usableTitleForURL",
+      "out" : "sample"
+    },
+    {
+      "fn" : "pdf.usableTitleForURL",
+      "out" : "sample"
+    },
+    {
+      "fn" : "pdf.usableTitleForURL",
+      "out" : "sample"
+    },
+    {
+      "fn" : "pdf.usableTitleForURL",
+      "out" : null
+    },
+    {
+      "fn" : "pdf.usableTitleForURL",
+      "out" : null
+    },
+    {
+      "fn" : "pdf.usableTitleForURL",
+      "out" : null
+    },
+    {
+      "fn" : "pdf.worstCase",
+      "out" : 1000
+    },
+    {
+      "fn" : "pdf.worstCase",
+      "out" : 1032000
+    },
+    {
+      "fn" : "pdf.worstCase",
+      "out" : 1065024000
+    },
+    {
+      "fn" : "pdf.worstCase",
+      "out" : 16384000
+    },
+    {
+      "fn" : "pdf.worstCase",
+      "out" : 64000
+    },
+    {
+      "fn" : "pdf.worstCase",
+      "out" : null
+    },
+    {
+      "fn" : "pdf.worstCase",
+      "out" : null
+    },
+    {
+      "fn" : "pdf.worstCase",
+      "out" : null
+    },
+    {
+      "fn" : "pdf.worstCase",
+      "out" : 9.223372036854776e+18
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : true,
+        "iconURLs" : [
+          "https://ex.com/favicon.ico"
+        ],
+        "imageURL" : "https://ex.com/a.png",
+        "imageURLs" : [
+          "https://ex.com/a.png",
+          "https://ex.com/b.png",
+          "https://cdn.ex.com/c.png",
+          "https://ex.com/p/d.png"
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : null
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+          "https://ex.com/favicon.ico"
+        ],
+        "imageURL" : "https://ex.com/lazy.jpg",
+        "imageURLs" : [
+          "https://ex.com/lazy.jpg"
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : null
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : true,
+        "iconURLs" : [
+          "https://tienda.test/favicon.ico"
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : "Amazon.com: Auriculares inalámbricos"
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : false,
+        "iconURLs" : [
+
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : "Igual"
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : true,
+        "iconURLs" : [
+
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : "título",
+        "title" : "Título"
+      }
+    },
+    {
+      "fn" : "html.metadata",
+      "out" : {
+        "citationAuthors" : [
+
+        ],
+        "citationTitle" : null,
+        "declaredCharset" : null,
+        "hasOpenGraph" : true,
+        "iconURLs" : [
+
+        ],
+        "imageURL" : null,
+        "imageURLs" : [
+
+        ],
+        "refreshURL" : null,
+        "siteName" : null,
+        "summary" : null,
+        "title" : "Muy largo Muy largo Muy largo Muy largo Muy largo Muy largo Muy largo Muy largo Muy largo Muy largo Muy largo Muy largo Muy largo Muy largo Muy largo Muy largo Muy largo Muy largo Muy largo Muy largo Muy largo Muy largo Muy largo Muy largo Muy largo Muy largo Muy largo Muy largo Muy largo Muy largo…"
+      }
+    },
+    {
+      "fn" : "asset.imageSize",
+      "out" : {
+        "height" : 12000,
+        "width" : 12000
+      }
+    },
+    {
+      "fn" : "pdf.text",
+      "out" : {
+        "firstLine" : "CLIMATE CHANGE 2023",
+        "height" : 1200,
+        "renderable" : true,
+        "rendered" : true,
+        "title" : null,
+        "width" : 927
+      }
+    },
+    {
+      "fn" : "pdf.text",
+      "out" : {
+        "firstLine" : "Hola mundo",
+        "height" : 0,
+        "renderable" : false,
+        "rendered" : false,
+        "title" : null,
+        "width" : 0
+      }
+    },
+    {
+      "fn" : "pdf.text",
+      "out" : {
+        "firstLine" : "Hola trazos",
+        "height" : 0,
+        "renderable" : false,
+        "rendered" : false,
+        "title" : null,
+        "width" : 0
+      }
+    },
+    {
+      "fn" : "pdf.text",
+      "out" : {
+        "firstLine" : "Formulario de trazos",
+        "height" : 0,
+        "renderable" : false,
+        "rendered" : false,
+        "title" : null,
+        "width" : 0
+      }
+    },
+    {
+      "fn" : "pdf.text",
+      "out" : {
+        "firstLine" : "Un dibujo",
+        "height" : 1200,
+        "renderable" : true,
+        "rendered" : true,
+        "title" : null,
+        "width" : 927
+      }
+    }
+  ]
+}

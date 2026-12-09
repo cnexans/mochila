@@ -1,0 +1,41 @@
+{
+  "description": "Two articles: Alan_Turing (og:image URL with &amp; entities, 752×1002 JPEG) and Local-first_software (no og:image and no description: site icon fallback via apple-touch-icon).",
+  "exchanges": [
+    {
+      "body": "001.html",
+      "headers": {
+        "content-type": "text/html; charset=UTF-8"
+      },
+      "status": 200,
+      "ua": "default",
+      "url": "https://en.wikipedia.org/wiki/Alan_Turing"
+    },
+    {
+      "body": "002.jpg",
+      "headers": {
+        "content-type": "image/jpeg"
+      },
+      "status": 200,
+      "ua": "default",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/c/ce/Alan_turing_header.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail_unscaled"
+    },
+    {
+      "body": "003.html",
+      "headers": {
+        "content-type": "text/html; charset=UTF-8"
+      },
+      "status": 200,
+      "ua": "default",
+      "url": "https://en.wikipedia.org/wiki/Local-first_software"
+    },
+    {
+      "body": "004.png",
+      "headers": {
+        "content-type": "image/png"
+      },
+      "status": 200,
+      "ua": "default",
+      "url": "https://en.wikipedia.org/static/apple-touch/wikipedia.png"
+    }
+  ]
+}

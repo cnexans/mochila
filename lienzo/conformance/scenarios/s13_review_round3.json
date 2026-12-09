@@ -1,0 +1,421 @@
+{
+ "description": "Stage 1 review round 3: an agent cannot relax a board permission by undoing or discarding a batch (only the user can), [[wiki links]] follow a board reparented (paths, board card) and cards moved to another board (columns with their cards) and undo restores them, titles compare by Unicode canonical equivalence (NFC = NFD) with Swift lowercasing (no final sigma), CRLF / CR line endings split note titles, outlines and markdown imports, and .lienzo decoding accepts a UTF-8 BOM but rejects fields of the wrong JSON type.",
+ "steps": [
+  {
+   "do": "createBoard",
+   "title": "Conf",
+   "as": "conf"
+  },
+  {
+   "do": "setPermission",
+   "board": "Conf",
+   "permission": "confirm",
+   "nameBatch": "p1"
+  },
+  {
+   "do": "undo",
+   "batch": "@p1",
+   "actor": "agent:test"
+  },
+  {
+   "do": "apply",
+   "board": "Conf",
+   "actor": "agent:test",
+   "nameBatch": "a1",
+   "plan": {
+    "ops": [
+     {
+      "op": "add",
+      "text": "libre",
+      "at": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "do": "createBoard",
+   "title": "Agente",
+   "as": "agente"
+  },
+  {
+   "do": "setPermission",
+   "board": "Agente",
+   "permission": "confirm",
+   "actor": "agent:test",
+   "nameBatch": "a2"
+  },
+  {
+   "do": "undo",
+   "batch": "@a2",
+   "actor": "agent:test"
+  },
+  {
+   "do": "setPermission",
+   "board": "Agente",
+   "permission": "readonly",
+   "actor": "agent:test",
+   "nameBatch": "a3"
+  },
+  {
+   "do": "discard",
+   "batch": "@a3",
+   "actor": "agent:test"
+  },
+  {
+   "do": "discard",
+   "batch": "@a3"
+  },
+  {
+   "do": "undo",
+   "batch": "@a2"
+  },
+  {
+   "do": "boardList"
+  },
+  {
+   "do": "batches",
+   "status": "pending"
+  },
+  {
+   "do": "createBoard",
+   "title": "Producto",
+   "as": "prod"
+  },
+  {
+   "do": "createBoard",
+   "title": "Roadmap",
+   "parent": "Producto",
+   "as": "road"
+  },
+  {
+   "do": "createBoard",
+   "title": "Hitos",
+   "parent": "/Producto/Roadmap",
+   "as": "hitos"
+  },
+  {
+   "do": "createBoard",
+   "title": "Destino",
+   "as": "dest"
+  },
+  {
+   "do": "apply",
+   "board": "Producto",
+   "plan": {
+    "ops": [
+     {
+      "op": "add",
+      "text": "ver [[/Producto/Roadmap]], [[/Producto/Roadmap/Hitos|hitos]] y [[Producto#Roadmap]]",
+      "at": [
+       0,
+       400
+      ],
+      "ref": "n1"
+     },
+     {
+      "op": "add",
+      "text": "Tarjeta uno",
+      "at": [
+       400,
+       400
+      ],
+      "ref": "c1"
+     },
+     {
+      "op": "add",
+      "text": "mira [[Producto#Tarjeta uno]] y [[Producto#Tarjeta uno|alias]]",
+      "at": [
+       800,
+       400
+      ],
+      "ref": "n2"
+     },
+     {
+      "op": "add",
+      "kind": "column",
+      "title": "Lista",
+      "at": [
+       0,
+       800
+      ],
+      "ref": "col"
+     },
+     {
+      "op": "add",
+      "in": "$col",
+      "text": "En columna",
+      "ref": "c2"
+     },
+     {
+      "op": "add",
+      "text": "[[Producto#En columna]] y [[Producto#Lista]]",
+      "at": [
+       400,
+       800
+      ],
+      "ref": "n3"
+     }
+    ]
+   }
+  },
+  {
+   "do": "moveBoard",
+   "board": "Roadmap",
+   "parent": "Destino",
+   "actor": "agent:test",
+   "nameBatch": "m1"
+  },
+  {
+   "do": "detail",
+   "item": "@n1"
+  },
+  {
+   "do": "undo",
+   "batch": "@m1"
+  },
+  {
+   "do": "detail",
+   "item": "@n1"
+  },
+  {
+   "do": "move",
+   "ids": [
+    "@c1"
+   ],
+   "target": {
+    "board": "Destino"
+   },
+   "actor": "agent:test",
+   "nameBatch": "m2"
+  },
+  {
+   "do": "detail",
+   "item": "@n2"
+  },
+  {
+   "do": "move",
+   "ids": [
+    "@col"
+   ],
+   "target": {
+    "board": "Destino"
+   },
+   "actor": "agent:test"
+  },
+  {
+   "do": "detail",
+   "item": "@n3"
+  },
+  {
+   "do": "undo",
+   "batch": "@m2"
+  },
+  {
+   "do": "detail",
+   "item": "@n2"
+  },
+  {
+   "do": "move",
+   "ids": [
+    "@road_card"
+   ],
+   "target": {
+    "board": "Destino"
+   }
+  },
+  {
+   "do": "detail",
+   "item": "@n1"
+  },
+  {
+   "do": "moveBoard",
+   "board": "Roadmap"
+  },
+  {
+   "do": "detail",
+   "item": "@n1"
+  },
+  {
+   "do": "wikiLinkIssues",
+   "item": "@n1"
+  },
+  {
+   "do": "createBoard",
+   "title": "Investigación",
+   "as": "inv"
+  },
+  {
+   "do": "createBoard",
+   "title": "Diseño",
+   "parent": "Investigación"
+  },
+  {
+   "do": "createBoard",
+   "title": "Notas",
+   "as": "notas"
+  },
+  {
+   "do": "apply",
+   "board": "Investigación",
+   "plan": {
+    "ops": [
+     {
+      "op": "add",
+      "text": "Café",
+      "at": [
+       0,
+       400
+      ],
+      "ref": "cafe"
+     }
+    ]
+   }
+  },
+  {
+   "do": "apply",
+   "board": "Notas",
+   "plan": {
+    "ops": [
+     {
+      "op": "add",
+      "text": "[[Investigación]] y [[Investigación#Café]]",
+      "at": [
+       0,
+       0
+      ],
+      "ref": "nfd"
+     }
+    ]
+   }
+  },
+  {
+   "do": "resolveBoard",
+   "ref": "Investigación"
+  },
+  {
+   "do": "resolve",
+   "ref": "/Investigación/Diseño"
+  },
+  {
+   "do": "findCard",
+   "board": "Investigación",
+   "ref": "Café"
+  },
+  {
+   "do": "resolveItem",
+   "ref": "INVESTIGACIÓN#CAFÉ"
+  },
+  {
+   "do": "wikiLinkIssues",
+   "item": "@nfd"
+  },
+  {
+   "do": "backlinks",
+   "ref": "Investigación"
+  },
+  {
+   "do": "renameBoard",
+   "board": "Investigación",
+   "title": "Investigación 2"
+  },
+  {
+   "do": "detail",
+   "item": "@nfd"
+  },
+  {
+   "do": "createBoard",
+   "title": "ΟΔΟΣ"
+  },
+  {
+   "do": "resolveBoard",
+   "ref": "οδος"
+  },
+  {
+   "do": "resolveBoard",
+   "ref": "οδοσ"
+  },
+  {
+   "do": "apply",
+   "board": "Notas",
+   "plan": {
+    "ops": [
+     {
+      "op": "add",
+      "text": "Lista de compras\r\nleche\r\npan",
+      "at": [
+       400,
+       0
+      ],
+      "ref": "crlf"
+     },
+     {
+      "op": "add",
+      "text": "Viejo Mac\rsegunda",
+      "at": [
+       800,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "do": "list",
+   "board": "Notas"
+  },
+  {
+   "do": "findCard",
+   "board": "Notas",
+   "ref": "Lista de compras"
+  },
+  {
+   "do": "markdown",
+   "board": "Notas"
+  },
+  {
+   "do": "importMarkdown",
+   "markdown": "# Plan\r\n\r\n## Fase 1\r\n- tarea a\r\n- tarea b\r\n",
+   "mode": "mindmap",
+   "as": "plan"
+  },
+  {
+   "do": "boardSnapshot",
+   "board": "@plan"
+  },
+  {
+   "do": "createBoard",
+   "title": "a\r\nb"
+  },
+  {
+   "do": "decodeArchive",
+   "text": "﻿{\"format\": \"lienzo\", \"version\": 1, \"exportedAt\": 0, \"root\": \"bbarch2222\", \"boards\": [{\"id\": \"bbarch2222\", \"title\": \"T\", \"permission\": \"free\", \"createdAt\": 0, \"updatedAt\": 0, \"updatedBy\": \"user\", \"version\": 1, \"deleted\": false}], \"items\": [{\"id\": \"iiarch2222\", \"boardId\": \"bbarch2222\", \"kind\": \"note\", \"x\": 0, \"y\": 0, \"w\": 240, \"z\": 1, \"sortIndex\": 0, \"content\": {\"text\": \"x\"}, \"createdAt\": 0, \"updatedAt\": 0, \"updatedBy\": \"user\", \"version\": 1, \"deleted\": false}], \"connections\": [], \"assets\": []}"
+  },
+  {
+   "do": "decodeArchive",
+   "text": "{\"format\": \"lienzo\", \"version\": 1, \"exportedAt\": 0, \"root\": \"bbarch2222\", \"boards\": [{\"id\": \"bbarch2222\", \"title\": \"T\", \"permission\": \"free\", \"createdAt\": 0, \"updatedAt\": 0, \"updatedBy\": \"user\", \"version\": 1, \"deleted\": false}], \"items\": [{\"id\": \"iiarch2222\", \"boardId\": \"bbarch2222\", \"kind\": \"note\", \"x\": 0, \"y\": 0, \"w\": 240, \"z\": 1, \"sortIndex\": 0, \"content\": {\"text\": \"x\"}, \"createdAt\": 0, \"updatedAt\": 0, \"updatedBy\": \"user\", \"version\": 1, \"deleted\": false, \"h\": \"auto\"}], \"connections\": [], \"assets\": []}"
+  },
+  {
+   "do": "decodeArchive",
+   "text": "{\"format\": \"lienzo\", \"version\": 1, \"exportedAt\": 0, \"root\": \"bbarch2222\", \"boards\": [{\"id\": \"bbarch2222\", \"title\": \"T\", \"permission\": \"free\", \"createdAt\": 0, \"updatedAt\": 0, \"updatedBy\": \"user\", \"version\": 1, \"deleted\": false}], \"items\": [{\"id\": \"iiarch2222\", \"boardId\": \"bbarch2222\", \"kind\": \"note\", \"x\": \"5\", \"y\": 0, \"w\": 240, \"z\": 1, \"sortIndex\": 0, \"content\": {\"text\": \"x\"}, \"createdAt\": 0, \"updatedAt\": 0, \"updatedBy\": \"user\", \"version\": 1, \"deleted\": false}], \"connections\": [], \"assets\": []}"
+  },
+  {
+   "do": "decodeArchive",
+   "text": "{\"format\": \"lienzo\", \"version\": 1, \"exportedAt\": 0, \"root\": \"bbarch2222\", \"boards\": [{\"id\": \"bbarch2222\", \"title\": \"T\", \"permission\": \"free\", \"createdAt\": 0, \"updatedAt\": 0, \"updatedBy\": \"user\", \"version\": 1, \"deleted\": false}], \"items\": [{\"id\": \"iiarch2222\", \"boardId\": \"bbarch2222\", \"kind\": \"note\", \"x\": 0, \"y\": 0, \"w\": 240, \"z\": 1.5, \"sortIndex\": 0, \"content\": {\"text\": \"x\"}, \"createdAt\": 0, \"updatedAt\": 0, \"updatedBy\": \"user\", \"version\": 1, \"deleted\": false}], \"connections\": [], \"assets\": []}"
+  },
+  {
+   "do": "decodeArchive",
+   "text": "{\"format\": \"lienzo\", \"version\": 1.7, \"exportedAt\": 0, \"root\": \"bbarch2222\", \"boards\": [{\"id\": \"bbarch2222\", \"title\": \"T\", \"permission\": \"free\", \"createdAt\": 0, \"updatedAt\": 0, \"updatedBy\": \"user\", \"version\": 1, \"deleted\": false}], \"items\": [{\"id\": \"iiarch2222\", \"boardId\": \"bbarch2222\", \"kind\": \"note\", \"x\": 0, \"y\": 0, \"w\": 240, \"z\": 1, \"sortIndex\": 0, \"content\": {\"text\": \"x\"}, \"createdAt\": 0, \"updatedAt\": 0, \"updatedBy\": \"user\", \"version\": 1, \"deleted\": false}], \"connections\": [], \"assets\": []}"
+  },
+  {
+   "do": "decodeArchive",
+   "text": "{\"format\": \"lienzo\", \"version\": 1, \"exportedAt\": 0, \"root\": \"bbarch2222\", \"boards\": [{\"id\": \"bbarch2222\", \"title\": 5, \"permission\": \"free\", \"createdAt\": 0, \"updatedAt\": 0, \"updatedBy\": \"user\", \"version\": 1, \"deleted\": false}], \"items\": [{\"id\": \"iiarch2222\", \"boardId\": \"bbarch2222\", \"kind\": \"note\", \"x\": 0, \"y\": 0, \"w\": 240, \"z\": 1, \"sortIndex\": 0, \"content\": {\"text\": \"x\"}, \"createdAt\": 0, \"updatedAt\": 0, \"updatedBy\": \"user\", \"version\": 1, \"deleted\": false}], \"connections\": [], \"assets\": []}"
+  },
+  {
+   "do": "decodeArchive",
+   "text": "{\"format\": \"lienzo\", \"version\": 1, \"exportedAt\": 0, \"root\": \"bbarch2222\", \"boards\": [{\"id\": \"bbarch2222\", \"title\": \"T\", \"permission\": \"free\", \"createdAt\": 0, \"updatedAt\": 0, \"updatedBy\": \"user\", \"version\": 1, \"deleted\": false}], \"items\": [{\"id\": \"iiarch2222\", \"boardId\": \"bbarch2222\", \"kind\": \"note\", \"x\": 0, \"y\": 0, \"w\": 240, \"z\": 1, \"sortIndex\": 0, \"content\": \"x\", \"createdAt\": 0, \"updatedAt\": 0, \"updatedBy\": \"user\", \"version\": 1, \"deleted\": false}], \"connections\": [], \"assets\": []}"
+  }
+ ]
+}
