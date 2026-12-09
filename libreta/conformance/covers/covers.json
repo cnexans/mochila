@@ -1,0 +1,494 @@
+{
+  "description": "Covers: palettes, cover size from the paper, aspect-fill crop of photos, cover display lists (title label, patterns), and the hash of every design × variant × title shown/hidden.",
+  "cases": [
+    {
+      "fn": "cover.variants",
+      "in": {}
+    },
+    {
+      "fn": "cover.size",
+      "in": {
+        "paper": {
+          "template": "ruled-medium",
+          "color": "white",
+          "size": "a4",
+          "orientation": "portrait",
+          "margin": false
+        },
+        "width": 190
+      }
+    },
+    {
+      "fn": "cover.size",
+      "in": {
+        "paper": {
+          "template": "ruled-medium",
+          "color": "white",
+          "size": "a4",
+          "orientation": "landscape",
+          "margin": false
+        },
+        "width": 190
+      }
+    },
+    {
+      "fn": "cover.size",
+      "in": {
+        "paper": {
+          "template": "ruled-medium",
+          "color": "white",
+          "size": "letter",
+          "orientation": "portrait",
+          "margin": false
+        },
+        "width": 190
+      }
+    },
+    {
+      "fn": "cover.size",
+      "in": {
+        "paper": {
+          "template": "ruled-medium",
+          "color": "white",
+          "size": "a5",
+          "orientation": "portrait",
+          "margin": false
+        },
+        "width": 190
+      }
+    },
+    {
+      "fn": "cover.size",
+      "in": {
+        "paper": {
+          "template": "ruled-medium",
+          "color": "white",
+          "size": "legal",
+          "orientation": "portrait",
+          "margin": false
+        },
+        "width": 190
+      }
+    },
+    {
+      "fn": "cover.size",
+      "in": {
+        "paper": {
+          "template": "ruled-medium",
+          "color": "white",
+          "size": "custom",
+          "orientation": "portrait",
+          "margin": false,
+          "width": 500,
+          "height": 500
+        },
+        "width": 190
+      }
+    },
+    {
+      "fn": "cover.size",
+      "in": {
+        "paper": {
+          "template": "ruled-medium",
+          "color": "white",
+          "size": "a4",
+          "orientation": "portrait",
+          "margin": false
+        },
+        "width": 95
+      }
+    },
+    {
+      "fn": "cover.aspectFillCrop",
+      "in": {
+        "image": {
+          "w": 4000,
+          "h": 3000
+        },
+        "target": {
+          "w": 190,
+          "h": 268.7
+        }
+      }
+    },
+    {
+      "fn": "cover.aspectFillCrop",
+      "in": {
+        "image": {
+          "w": 1000,
+          "h": 3000
+        },
+        "target": {
+          "w": 190,
+          "h": 268.7
+        }
+      }
+    },
+    {
+      "fn": "cover.aspectFillCrop",
+      "in": {
+        "image": {
+          "w": 190,
+          "h": 268.7
+        },
+        "target": {
+          "w": 190,
+          "h": 268.7
+        }
+      }
+    },
+    {
+      "fn": "cover.aspectFillCrop",
+      "in": {
+        "image": {
+          "w": 1,
+          "h": 1
+        },
+        "target": {
+          "w": 100,
+          "h": 50
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "in": {
+        "cover": {
+          "design": "classic-green"
+        },
+        "title": "Física II",
+        "size": {
+          "w": 190,
+          "h": 268.7
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "in": {
+        "cover": {
+          "design": "classic-blue"
+        },
+        "title": "Física II",
+        "size": {
+          "w": 190,
+          "h": 268.7
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "in": {
+        "cover": {
+          "design": "classic-red"
+        },
+        "title": "Física II",
+        "size": {
+          "w": 190,
+          "h": 268.7
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "in": {
+        "cover": {
+          "design": "classic-mustard"
+        },
+        "title": "Física II",
+        "size": {
+          "w": 190,
+          "h": 268.7
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "in": {
+        "cover": {
+          "design": "classic-gray"
+        },
+        "title": "Física II",
+        "size": {
+          "w": 190,
+          "h": 268.7
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "in": {
+        "cover": {
+          "design": "classic-pink"
+        },
+        "title": "Física II",
+        "size": {
+          "w": 190,
+          "h": 268.7
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "in": {
+        "cover": {
+          "design": "leather"
+        },
+        "title": "Física II",
+        "size": {
+          "w": 190,
+          "h": 268.7
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "in": {
+        "cover": {
+          "design": "linen"
+        },
+        "title": "Física II",
+        "size": {
+          "w": 190,
+          "h": 268.7
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "in": {
+        "cover": {
+          "design": "kraft"
+        },
+        "title": "Física II",
+        "size": {
+          "w": 190,
+          "h": 268.7
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "in": {
+        "cover": {
+          "design": "geometric"
+        },
+        "title": "Física II",
+        "size": {
+          "w": 190,
+          "h": 268.7
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "in": {
+        "cover": {
+          "design": "waves"
+        },
+        "title": "Física II",
+        "size": {
+          "w": 190,
+          "h": 268.7
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "in": {
+        "cover": {
+          "design": "dots"
+        },
+        "title": "Física II",
+        "size": {
+          "w": 190,
+          "h": 268.7
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "in": {
+        "cover": {
+          "design": "stripes"
+        },
+        "title": "Física II",
+        "size": {
+          "w": 190,
+          "h": 268.7
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "in": {
+        "cover": {
+          "design": "terrazzo"
+        },
+        "title": "Física II",
+        "size": {
+          "w": 190,
+          "h": 268.7
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "in": {
+        "cover": {
+          "design": "gingham"
+        },
+        "title": "Física II",
+        "size": {
+          "w": 190,
+          "h": 268.7
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "in": {
+        "cover": {
+          "design": "gradient"
+        },
+        "title": "Física II",
+        "size": {
+          "w": 190,
+          "h": 268.7
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "in": {
+        "cover": {
+          "design": "none"
+        },
+        "title": "Apuntes",
+        "size": {
+          "w": 190,
+          "h": 268.7
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "in": {
+        "cover": {
+          "design": "linen",
+          "color": "#123456"
+        },
+        "title": "Color propio",
+        "size": {
+          "w": 190,
+          "h": 268.7
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "in": {
+        "cover": {
+          "design": "leather",
+          "showTitle": false
+        },
+        "title": "Oculto",
+        "size": {
+          "w": 190,
+          "h": 268.7
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "in": {
+        "cover": {
+          "design": "stripes",
+          "color": "#C0392B"
+        },
+        "title": "Un título bastante largo que no cabe en una sola línea de la etiqueta",
+        "size": {
+          "w": 190,
+          "h": 268.7
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "in": {
+        "cover": {
+          "design": "classic-green"
+        },
+        "title": "   ",
+        "size": {
+          "w": 190,
+          "h": 268.7
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "in": {
+        "cover": {
+          "design": "photo",
+          "imageAssetId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "title": "Foto",
+        "size": {
+          "w": 190,
+          "h": 268.7
+        },
+        "imageSize": {
+          "w": 4000,
+          "h": 3000
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "in": {
+        "cover": {
+          "design": "photo",
+          "imageAssetId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "showTitle": false
+        },
+        "title": "Foto",
+        "size": {
+          "w": 190,
+          "h": 268.7
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "in": {
+        "cover": {
+          "design": "terrazzo",
+          "color": "#E8E0D0"
+        },
+        "title": "Grande",
+        "size": {
+          "w": 380,
+          "h": 537.4
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "in": {
+        "cover": {
+          "design": "waves"
+        },
+        "title": "Apaisada",
+        "size": {
+          "w": 190,
+          "h": 134.35
+        }
+      }
+    },
+    {
+      "fn": "cover.renderHash",
+      "in": {}
+    }
+  ]
+}

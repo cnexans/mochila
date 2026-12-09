@@ -1,0 +1,160 @@
+{
+  "results": [
+    {
+      "fn": "stroke.encode",
+      "out": {
+        "base64": "TEJTMQIAAAAAkAOgBoCAQAACAf8AAAg=",
+        "size": 23
+      }
+    },
+    {
+      "fn": "stroke.encode",
+      "out": {
+        "base64": "TEJTMQMAAAABAACAAAAAPFmAAAAQPFmAAAAR",
+        "size": 27
+      }
+    },
+    {
+      "fn": "stroke.encode",
+      "out": {
+        "base64": "TEJTMQIAAAAAAgGAAAAAAgGAAAAB",
+        "size": 21
+      }
+    },
+    {
+      "fn": "stroke.encode",
+      "out": {
+        "base64": "TEJTMQIAAAAAgJL0Af+R9AH//+sF/6PoA4Ck6AMAAAQA",
+        "size": 33
+      }
+    },
+    {
+      "fn": "stroke.encode",
+      "out": {
+        "base64": "TEJTMQAAAAAA",
+        "size": 9
+      }
+    },
+    {
+      "fn": "stroke.encode",
+      "out": {
+        "base64": "TEJTMQIAAAAAAACAAADAhD0AAIAAAAA=",
+        "size": 23
+      }
+    },
+    {
+      "fn": "stroke.encode",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Coordenada de trazo fuera de rango"
+        }
+      }
+    },
+    {
+      "fn": "stroke.quantize",
+      "out": [
+        [12.35, 7.9, 0.12156862745098039, 33.1764705882353, 123.75, 3],
+        [12.3, 7.9, 1, 90, 0, 4]
+      ]
+    },
+    {
+      "fn": "stroke.quantize",
+      "out": [
+        [0, 0.05, null, 0, 0, 1],
+        [0, 0.05, null, 0, 0, 2]
+      ]
+    },
+    {
+      "fn": "stroke.decode",
+      "out": {
+        "points": [
+          [10, 20, 0.5019607843137255, 45.17647058823529, 90, 0],
+          [10.05, 19.95, 1, 0, 0, 8]
+        ],
+        "pressureAbsent": false
+      }
+    },
+    {
+      "fn": "stroke.decode",
+      "out": {
+        "points": [
+          [0.05, 0.05, null, 0, 0, 0]
+        ],
+        "pressureAbsent": true
+      }
+    },
+    {
+      "fn": "stroke.decode",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Trazo dañado: cabecera LBS1 ausente"
+        }
+      }
+    },
+    {
+      "fn": "stroke.decode",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Trazo dañado: indicadores desconocidos"
+        }
+      }
+    },
+    {
+      "fn": "stroke.decode",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Trazo dañado: datos truncados"
+        }
+      }
+    },
+    {
+      "fn": "stroke.decode",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Trazo dañado: bytes sobrantes"
+        }
+      }
+    },
+    {
+      "fn": "stroke.decode",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Trazo dañado: datos truncados"
+        }
+      }
+    },
+    {
+      "fn": "stroke.decode",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Trazo dañado: cabecera LBS1 ausente"
+        }
+      }
+    },
+    {
+      "fn": "stroke.bounds",
+      "out": {
+        "h": 46,
+        "w": 96,
+        "x": 7,
+        "y": 7
+      }
+    },
+    {
+      "fn": "stroke.bounds",
+      "out": {
+        "h": 42,
+        "w": 42,
+        "x": 9,
+        "y": 39
+      }
+    }
+  ]
+}

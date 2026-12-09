@@ -1,0 +1,164 @@
+import LibretaCore
+import UIKit
+import UniformTypeIdentifiers
+
+/// Document pickers, the share sheet, the camera and UIPasteboard on iPad (`PlatformServices`).
+///
+/// UI tests never drive system pickers: with `LIBRETA_UI_TEST_OPEN=<path>[:<path>…]` the next pick returns those
+/// files (filtered by type) and with `LIBRETA_UI_TEST_SAVE_DIR=<dir>` exports and shares are written to
+/// `<dir>/<suggested name>` (docs/APP_NOTES.md "UI tests").
+@MainActor
+final class PadPlatform: NSObject, PlatformServices, UIDocumentPickerDelegate, UIImagePickerControllerDelegate,
+                         UINavigationControllerDelegate, UIAdaptivePresentationControllerDelegate {
+    private var pickContinuation: CheckedContinuation<[URL], Never>?
+    private var cameraContinuation: CheckedContinuation<Data?, Never>?
+
+    /// The view controller to present from (the topmost presented one).
+    var presenter: UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let window = scenes.flatMap(\.windows).first { $0.isKeyWindow } ?? scenes.first?.windows.first
+        var top = window?.rootViewController
+        while let next = top?.presentedViewController, !next.isBeingDismissed { top = next }
+        return top
+    }
+
+    // MARK: Files
+
+    func chooseFiles(_ kinds: [FileKind], multiple: Bool, prompt: String) async -> [URL] {
+        if let urls = UITestFiles.pick(kinds) { return multiple ? urls : Array(urls.prefix(1)) }
+        guard let presenter, pickContinuation == nil else { return [] }
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: kinds.flatMap(\.contentTypes), asCopy: true)
+        picker.allowsMultipleSelection = multiple
+        picker.delegate = self
+        picker.presentationController?.delegate = self
+        return await withCheckedContinuation { cont in
+            pickContinuation = cont
+            presenter.present(picker, animated: true)
+        }
+    }
+
+    nonisolated func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        MainActor.assumeIsolated { finishPick(urls) }
+    }
+
+    nonisolated func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        MainActor.assumeIsolated { finishPick([]) }
+    }
+
+    nonisolated func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        MainActor.assumeIsolated { finishPick([]) }
+    }
+
+    private func finishPick(_ urls: [URL]) {
+        pickContinuation?.resume(returning: urls)
+        pickContinuation = nil
+    }
+
+    /// «Guardar en Archivos» (the export picker). Exports from the editor use `share` instead.
+    func save(_ data: Data, suggestedName: String, kind: FileKind) async -> URL? {
+        if UITestFiles.saveDirectory != nil { return UITestFiles.save(data, suggestedName: suggestedName) }
+        guard let url = Self.temporaryFile(data, name: suggestedName), let presenter, pickContinuation == nil else { return nil }
+        let picker = UIDocumentPickerViewController(forExporting: [url], asCopy: true)
+        picker.delegate = self
+        let urls: [URL] = await withCheckedContinuation { cont in
+            pickContinuation = cont
+            presenter.present(picker, animated: true)
+        }
+        return urls.first
+    }
+
+    /// The share sheet with `data` as a file named `name` (PDF, PNG, JPEG, `.libreta`): AirDrop, Files, Mail…
+    /// Returns false when nothing could be presented. `anchor` is the popover's source rect in window coordinates.
+    @discardableResult
+    func share(_ data: Data, name: String, anchor: CGRect? = nil) -> Bool {
+        if UITestFiles.saveDirectory != nil { return UITestFiles.save(data, suggestedName: name) != nil }
+        guard let url = Self.temporaryFile(data, name: name), let presenter else { return false }
+        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        if let popover = sheet.popoverPresentationController {
+            popover.sourceView = presenter.view
+            let fallback = CGRect(x: presenter.view.bounds.maxX - 120, y: presenter.view.safeAreaInsets.top + 20, width: 1, height: 1)
+            popover.sourceRect = anchor.map { presenter.view.convert($0, from: nil) } ?? fallback
+            popover.permittedArrowDirections = [.up, .down]
+        }
+        sheet.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        presenter.present(sheet, animated: true)
+        return true
+    }
+
+    /// Writes `data` into a fresh temporary folder (the file keeps its name in the share sheet).
+    static func temporaryFile(_ data: Data, name: String) -> URL? {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("share-\(UUID().uuidString)", isDirectory: true)
+        let url = dir.appendingPathComponent(name)
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch {
+            return nil
+        }
+    }
+
+    // MARK: Camera
+
+    static var cameraAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
+
+    /// Takes a photo (JPEG data), nil when cancelled or without a camera.
+    func takePhoto() async -> Data? {
+        guard Self.cameraAvailable, let presenter, cameraContinuation == nil else { return nil }
+        let picker = UIImagePickerController()
+        picker.sourceType = .camera
+        picker.delegate = self
+        return await withCheckedContinuation { cont in
+            cameraContinuation = cont
+            presenter.present(picker, animated: true)
+        }
+    }
+
+    nonisolated func imagePickerController(_ picker: UIImagePickerController,
+                                           didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+        MainActor.assumeIsolated {
+            let image = info[.originalImage] as? UIImage
+            picker.dismiss(animated: true)
+            cameraContinuation?.resume(returning: image?.jpegData(compressionQuality: 0.9))
+            cameraContinuation = nil
+        }
+    }
+
+    nonisolated func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+        MainActor.assumeIsolated {
+            picker.dismiss(animated: true)
+            cameraContinuation?.resume(returning: nil)
+            cameraContinuation = nil
+        }
+    }
+
+    // MARK: Pasteboard
+
+    func writePasteboard(elements: Data?, png: Data?, text: String?) {
+        var item: [String: Any] = [:]
+        if let elements { item[Lasso.pasteboardType] = elements }
+        if let png { item[UTType.png.identifier] = png }
+        if let text { item[UTType.plainText.identifier] = text }
+        UIPasteboard.general.items = item.isEmpty ? [] : [item]
+    }
+
+    func readPasteboard() -> PasteboardContents? {
+        let pb = UIPasteboard.general
+        if pb.contains(pasteboardTypes: [Lasso.pasteboardType]), let d = pb.data(forPasteboardType: Lasso.pasteboardType) {
+            return .elements(d)
+        }
+        if pb.hasImages {
+            if let d = pb.data(forPasteboardType: UTType.png.identifier) { return .image(d) }
+            if let d = pb.data(forPasteboardType: UTType.jpeg.identifier) { return .image(d) }
+            if let image = pb.image, let d = image.pngData() { return .image(d) }
+        }
+        if pb.hasStrings, let s = pb.string, !s.isEmpty { return .text(s) }
+        return nil
+    }
+
+    /// Without reading the pasteboard (reading may show the system's paste prompt).
+    var pasteboardHasContents: Bool {
+        let pb = UIPasteboard.general
+        return pb.contains(pasteboardTypes: [Lasso.pasteboardType]) || pb.hasImages || pb.hasStrings
+    }
+}

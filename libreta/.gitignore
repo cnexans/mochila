@@ -1,0 +1,22 @@
+.build/
+.swiftpm/
+App/Libreta.xcodeproj/
+e2e-artifacts/
+*.xcuserstate
+DerivedData/
+App/.build/
+# Android (Gradle)
+android/.gradle/
+android/.kotlin/
+android/build/
+android/*/build/
+android/local.properties
+android/.idea/
+android/captures/
+*.apk
+*.aab
+App/.build-pad/
+# Python bytecode (android/app/scripts, run by mk/android.mk with -B)
+__pycache__/
+*.pyc
+node_modules/

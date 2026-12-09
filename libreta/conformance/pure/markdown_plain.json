@@ -1,0 +1,28 @@
+{
+  "description": "Markdown -> plain text for the search index (MarkdownPlain): Markdown stripped, TeX kept.",
+  "cases": [
+    {"fn": "markdown.plain", "in": {"text": "# Física *II*\n\n- [x] **Leyes** de _Newton_ y ~~Kepler~~"}},
+    {"fn": "markdown.plain", "in": {"text": "> Cita con [enlace](https://ejemplo.com) y ![foto](a.png) <https://libreta.dev>"}},
+    {"fn": "markdown.plain", "in": {"text": "1. Energía: $E = mc^2$ y snake_case_var\n2) $ no es math $ y $a_1*b_2$"}},
+    {"fn": "markdown.plain", "in": {"text": "Antes\n$$\n\\int_0^1 x^2\\,dx = \\frac{1}{3}\n$$\nDespués $$a*b$$ fin"}},
+    {"fn": "markdown.plain", "in": {"text": "| a | **b** |\n|---|:-:|\n| 1 | 2 |"}},
+    {"fn": "markdown.plain", "in": {"text": "```swift\nlet x = *y* // _z_\n```\n~~~\n# no es título\n~~~"}},
+    {"fn": "markdown.plain", "in": {"text": "Precio \\$5 y \\*literal\\* y `código` y \\q"}},
+    {"fn": "markdown.plain", "in": {"text": "Título ##\n\n\n\nLínea   con    espacios\r\notra\rmás\n***\n___\n- - -"}},
+    {"fn": "markdown.plain", "in": {"text": "#hashtag no es título\n####### siete\n#"}},
+    {"fn": "markdown.plain", "in": {"text": "[a [b] c](u) y [sin cierre y [x](y"}},
+    {"fn": "markdown.plain", "in": {"text": "$$sin cierre y $x$"}},
+    {"fn": "markdown.plain", "in": {"text": ""}},
+    {"fn": "markdown.plain", "in": {"text": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[x](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)](y)"}},
+    {"fn": "markdown.plain", "in": {"text": "a [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[b](c)](c)](c)](c)](c)](c)](c)](c)](c)](c)](c)](c)](c)](c)](c)](c)](c)](c)](c)](c)](c)](c)](c)](c)](c)](c)](c)](c)](c)](c)](c)](c)](c) d"}},
+    {"fn": "markdown.plain", "in": {"text": "![![![![![![![![![![![![![![![![![![![![![![![![![![![![![![![![![![i](u)](u)](u)](u)](u)](u)](u)](u)](u)](u)](u)](u)](u)](u)](u)](u)](u)](u)](u)](u)](u)](u)](u)](u)](u)](u)](u)](u)](u)](u)](u)](u)](u)](u)"}},
+    {"fn": "markdown.plain", "in": {"text": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[sin cierre"}},
+    {"fn": "markdown.plain", "in": {"text": "]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]][[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[ x"}},
+    {"fn": "markdown.plain", "in": {"text": "<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<http://sin.cierre"}},
+    {"fn": "markdown.plain", "in": {"text": "<<https://a.b> <mailto:x@y.z> <a b://c>"}},
+    {"fn": "markdown.plain", "in": {"text": "$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$$\\$ fin"}},
+    {"fn": "markdown.plain", "in": {"text": "$$\\$$$\\$$$\\$$$\\$$$\\$$$\\$$$\\$$$\\$$$\\$$$\\$$$\\$$$\\$$$\\$$$\\$$$\\$$$\\$$$\\$$$\\$$$\\$$$\\$$$\\$$$\\$$$\\$$$\\$$$\\$$$\\$$$\\$$$\\$$$\\$$$\\$ fin"}},
+    {"fn": "markdown.plain", "in": {"text": "texto \ue000-1\ue001 y \ue0007\ue001 y \ue000x"}},
+    {"fn": "markdown.plain", "in": {"text": "[a](b) $x$ [c [d](e) f](g) \\[h](i) \\\\[j](k)"}}
+  ]
+}

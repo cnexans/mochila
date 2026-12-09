@@ -1,0 +1,299 @@
+import Foundation
+import LibretaCore
+import Observation
+
+/// What the library shows (sidebar selection).
+enum LibrarySection: Hashable {
+    case all, favorites, recents, trash
+    case folder(String)
+
+    var title: String {
+        switch self {
+        case .all: return "Todas las libretas"
+        case .favorites: return "Favoritas"
+        case .recents: return "Recientes"
+        case .trash: return "Papelera"
+        case .folder: return "Carpeta"
+        }
+    }
+}
+
+/// What the trash holds (the core's `TrashContents`, copied).
+struct TrashListing: Hashable {
+    var folders: [Folder] = []
+    var notebooks: [Notebook] = []
+    var pages: [Page] = []
+}
+
+/// A folder with its children (sidebar tree).
+struct FolderNode: Identifiable, Hashable {
+    var folder: Folder
+    var children: [FolderNode]
+    var depth: Int
+    var id: String { folder.id }
+}
+
+/// A row of the library's search results.
+struct SearchResult: Identifiable, Hashable {
+    var index: Int
+    var hit: SearchHit
+    /// Height ÷ width of the hit's page (its paper: A4, Carta, landscape, an imported PDF page…), for the thumbnail.
+    var pageAspect: Double = PaperSpec.default.height / PaperSpec.default.width
+    var id: Int { index }
+}
+
+/// Sort order of the grid (docs/SPEC.md: modified, created, name).
+enum LibrarySort: String, CaseIterable, Identifiable {
+    case modified, created, name
+    var id: String { rawValue }
+    var displayName: String {
+        switch self {
+        case .modified: return "Modificación"
+        case .created: return "Creación"
+        case .name: return "Nombre"
+        }
+    }
+    var coreSort: NotebookSort {
+        switch self {
+        case .modified: return .modified
+        case .created: return .created
+        case .name: return .name
+        }
+    }
+    static let defaultsKey = "libreta.library.sort"
+}
+
+/// The library window's state: sidebar tree, the notebooks of the selected section, search, trash, and the library
+/// actions (docs/SPEC.md "UI ▸ Library"). Notebook-level actions are not in the undo log (core decision).
+@MainActor
+@Observable
+final class LibraryModel {
+    let store: LibretaStore
+    var section: LibrarySection = .all { didSet { if section != oldValue { reload() } } }
+    var sort: LibrarySort = .modified {
+        didSet {
+            UserDefaults.standard.set(sort.rawValue, forKey: LibrarySort.defaultsKey)
+            if sort != oldValue { reload() }
+        }
+    }
+    var searchText = "" { didSet { if searchText != oldValue { runSearch() } } }
+    private(set) var searchResults: [SearchResult] = []
+    private(set) var notebooks: [NotebookSummary] = []
+    private(set) var folderTree: [FolderNode] = []
+    private(set) var allFolders: [Folder] = []
+    /// Folders shown as chips above the grid (children of the selected folder; root folders in «Todas»).
+    private(set) var subfolders: [(folder: Folder, count: Int)] = []
+    private(set) var trash = TrashListing()
+    private(set) var trashCount = 0
+    var message: UserMessage?
+    /// Bumped on every reload (cover caches key on it).
+    private(set) var revision = 0
+    @ObservationIgnored private var lastDataVersion: Int?
+
+    init(store: LibretaStore) {
+        self.store = store
+        if let raw = UserDefaults.standard.string(forKey: LibrarySort.defaultsKey), let s = LibrarySort(rawValue: raw) {
+            sort = s
+        }
+        reload()
+    }
+
+    var isSearching: Bool { !searchText.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    var sectionTitle: String {
+        if case .folder(let id) = section { return allFolders.first { $0.id == id }?.title ?? "Carpeta" }
+        return section.title
+    }
+
+    var currentFolderId: String? {
+        if case .folder(let id) = section { return id }
+        return nil
+    }
+
+    // MARK: Loading
+
+    func reload() {
+        do {
+            allFolders = try store.allFolders()
+            folderTree = Self.tree(allFolders, parent: nil, depth: 0)
+            switch section {
+            case .all: notebooks = try store.notebooks(.all, sort: sort.coreSort)
+            case .favorites: notebooks = try store.notebooks(.favorites, sort: sort.coreSort)
+            case .recents: notebooks = try store.notebooks(.recent(limit: 30), sort: sort.coreSort)
+            case .trash: notebooks = []
+            case .folder(let id):
+                if allFolders.contains(where: { $0.id == id }) {
+                    notebooks = try store.notebooks(.folder(id), sort: sort.coreSort)
+                } else {
+                    section = .all
+                    return
+                }
+            }
+            let parent: String? = currentFolderId
+            let showChips: Bool = { if case .folder = section { return true }; return section == .all }()
+            subfolders = showChips ? try allFolders.filter { $0.parentId == parent }.map { f in
+                (f, try store.notebooks(.folder(f.id)).count + allFolders.filter { $0.parentId == f.id }.count)
+            } : []
+            let t = try store.trash()
+            trash = TrashListing(folders: t.folders, notebooks: t.notebooks, pages: t.pages)
+            trashCount = trash.folders.count + trash.notebooks.count + trash.pages.count
+            lastDataVersion = try? store.dataVersion()
+            revision += 1
+            if isSearching { runSearch() }
+        } catch {
+            message = .error(error)
+        }
+    }
+
+    /// Reloads when another process (the CLI, another window) changed the library.
+    func reloadIfChangedExternally() {
+        guard let v = try? store.dataVersion(), v != lastDataVersion else { return }
+        reload()
+    }
+
+    static func tree(_ folders: [Folder], parent: String?, depth: Int) -> [FolderNode] {
+        folders.filter { $0.parentId == parent }.map {
+            FolderNode(folder: $0, children: tree(folders, parent: $0.id, depth: depth + 1), depth: depth)
+        }
+    }
+
+    /// The tree flattened in display order (sidebar rows, «Mover a…» targets).
+    var flatFolders: [FolderNode] {
+        func walk(_ nodes: [FolderNode]) -> [FolderNode] { nodes.flatMap { [$0] + walk($0.children) } }
+        return walk(folderTree)
+    }
+
+    private func runSearch() {
+        let q = searchText.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { searchResults = []; return }
+        let hits = (try? store.search(q, limit: 100)) ?? []
+        var aspects: [String: Double] = [:]
+        searchResults = hits.enumerated().map { i, hit in
+            var r = SearchResult(index: i, hit: hit)
+            if let pageId = hit.pageId {
+                if aspects[pageId] == nil, let page = try? store.page(pageId) {
+                    aspects[pageId] = page.paper.height / max(page.paper.width, 1)
+                }
+                r.pageAspect = aspects[pageId] ?? r.pageAspect
+            }
+            return r
+        }
+    }
+
+    // MARK: Actions
+
+    @discardableResult
+    private func run<T>(_ context: String? = nil, _ body: () throws -> T) -> T? {
+        do {
+            let v = try body()
+            reload()
+            return v
+        } catch {
+            message = .error(error, context: context)
+            reload()
+            return nil
+        }
+    }
+
+    /// Creates a notebook in the selected folder (or `folderId`).
+    @discardableResult
+    func createNotebook(title: String, cover: CoverSpec, paper: PaperSpec, folderId: String? = nil) -> Notebook? {
+        run("No se pudo crear la libreta") {
+            try store.createNotebook(title: title, folderId: folderId ?? currentFolderId, cover: cover, paper: paper)
+        }
+    }
+
+    @discardableResult
+    func createFolder(title: String, parentId: String? = nil) -> Folder? {
+        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return run("No se pudo crear la carpeta") {
+            try store.createFolder(title: t.isEmpty ? Titles.untitledFolder : t, parentId: parentId ?? currentFolderId)
+        }
+    }
+
+    func renameNotebook(_ id: String, to title: String) {
+        run("No se pudo renombrar") { _ = try store.renameNotebook(id, title: title) }
+    }
+
+    func renameFolder(_ id: String, to title: String) {
+        run("No se pudo renombrar") { _ = try store.renameFolder(id, title: title) }
+    }
+
+    func duplicateNotebook(_ id: String) {
+        run("No se pudo duplicar") { _ = try store.duplicateNotebook(id) }
+    }
+
+    func moveNotebook(_ id: String, to folderId: String?) {
+        run("No se pudo mover") { _ = try store.moveNotebook(id, to: folderId) }
+    }
+
+    func moveFolder(_ id: String, to parentId: String?) {
+        run("No se pudo mover") { _ = try store.moveFolder(id, to: parentId) }
+    }
+
+    func setFavorite(_ id: String, _ favorite: Bool) {
+        run { _ = try store.setFavorite(id, favorite) }
+    }
+
+    func setCover(_ id: String, cover: CoverSpec) {
+        run("No se pudo cambiar la portada") { _ = try store.setCover(id, cover: cover) }
+    }
+
+    func trashNotebook(_ id: String) {
+        run("No se pudo mover a la Papelera") { try store.trashNotebook(id) }
+    }
+
+    func trashFolder(_ id: String) {
+        run("No se pudo mover a la Papelera") { try store.trashFolder(id) }
+        if case .folder(let f) = section, !allFolders.contains(where: { $0.id == f }) { section = .all }
+    }
+
+    func restoreNotebook(_ id: String) { run("No se pudo restaurar") { try store.restoreNotebook(id) } }
+    func restoreFolder(_ id: String) { run("No se pudo restaurar") { try store.restoreFolder(id) } }
+    func restorePages(_ ids: [String]) { run("No se pudo restaurar") { try store.restorePages(ids) } }
+    func deleteNotebookForever(_ id: String) { run("No se pudo eliminar") { try store.deleteNotebookForever(id) } }
+    func deleteFolderForever(_ id: String) { run("No se pudo eliminar") { try store.deleteFolderForever(id) } }
+    func deletePagesForever(_ ids: [String]) { run("No se pudo eliminar") { try store.deletePagesForever(ids) } }
+
+    /// «Vaciar Papelera».
+    func emptyTrash() {
+        run("No se pudo vaciar la Papelera") {
+            let t = try store.trash()
+            if !t.pages.isEmpty { try store.deletePagesForever(t.pages.map(\.id)) }
+            for n in t.notebooks { try store.deleteNotebookForever(n.id) }
+            for f in t.folders { try store.deleteFolderForever(f.id) }
+        }
+    }
+
+    // MARK: Import / export
+
+    /// Imports a `.libreta` file as a new notebook in the selected folder.
+    @discardableResult
+    func importLibreta(data: Data) -> Notebook? {
+        run("No se pudo importar la libreta") { try store.importNotebook(data, folderId: currentFolderId).notebook }
+    }
+
+    /// Imports a PDF as a new notebook (title from the PDF or the file name).
+    @discardableResult
+    func importPDF(data: Data, fileName: String) -> Notebook? {
+        run("No se pudo importar el PDF") { try store.importPDF(data, fileName: fileName, folderId: currentFolderId).notebook }
+    }
+
+    func exportLibreta(_ id: String) throws -> Data { try store.exportNotebook(id) }
+
+    func exportPDF(_ id: String) throws -> Data {
+        try PDFExporter.export(store: store, notebookId: id, pageIds: nil, textDrawer: CoreTextBoxDrawer())
+    }
+
+    func notebook(_ id: String) -> Notebook? { try? store.notebook(id) }
+
+    /// Number of live notebooks in a folder (sidebar badges).
+    func notebookCount(folderId: String) -> Int { (try? store.notebooks(.folder(folderId)).count) ?? 0 }
+
+    /// Suggested export file name: the title without characters file systems refuse.
+    static func fileName(_ title: String, ext: String) -> String {
+        let bad = CharacterSet(charactersIn: "/\\:?%*|\"<>")
+        let cleaned = title.components(separatedBy: bad).joined(separator: "-").trimmingCharacters(in: .whitespaces)
+        return (cleaned.isEmpty ? "Libreta" : cleaned) + "." + ext
+    }
+}

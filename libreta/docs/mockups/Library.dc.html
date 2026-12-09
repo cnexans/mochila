@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Libreta · biblioteca en Mac</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.side a{display:flex;align-items:center;gap:8px;height:30px;padding:0 10px;border-radius:7px;color:#1d1d1f;text-decoration:none;font-size:13px}
+.nb{display:flex;flex-direction:column;gap:8px;text-decoration:none;color:#1d1d1f}
+.cv{position:relative;width:140px;height:186px;border-radius:3px 8px 8px 3px;box-shadow:inset 7px 0 0 rgba(0,0,0,.18),0 3px 10px rgba(0,0,0,.18)}
+.tl{position:absolute;left:20px;right:16px;top:30px;padding:8px 6px;background:#F5EFE0;border-radius:3px;text-align:center;font-size:12px;font-weight:600;color:#2a2a2a}
+.nt{font-size:13px;font-weight:500;line-height:17px}
+.nd{font-size:11.5px;color:#5f5c58}
+.fd{display:flex;align-items:center;gap:10px;height:52px;padding:0 14px;border-radius:12px;background:#fff;box-shadow:0 0 0 1px #E4E0D8;text-decoration:none;color:#1d1d1f;font-size:13px;font-weight:500}
+</style>
+</helmet>
+<div style="width:1280px;height:800px;display:flex;background:#FBFAF7;font-family:Inter,system-ui,sans-serif;color:#1d1d1f;overflow:hidden;border-radius:12px;box-shadow:0 0 0 1px #CFCAC1">
+  <nav class="side" aria-label="Biblioteca" style="width:240px;flex-shrink:0;background:#F0EDE7;border-right:1px solid #DDD8CF;padding:16px 10px;box-sizing:border-box;display:flex;flex-direction:column;gap:2px">
+    <div style="display:flex;gap:8px;padding:0 8px 18px" aria-hidden="true"><span style="width:12px;height:12px;border-radius:6px;background:#EC6A5E"></span><span style="width:12px;height:12px;border-radius:6px;background:#F4BF4F"></span><span style="width:12px;height:12px;border-radius:6px;background:#61C554"></span></div>
+    <div style="font-size:11px;font-weight:600;color:#5f5c58;padding:4px 10px">Biblioteca</div>
+    <a href="#">Todas las libretas</a>
+    <a href="#">Favoritas</a>
+    <a href="#">Recientes</a>
+    <div style="font-size:11px;font-weight:600;color:#5f5c58;padding:14px 10px 4px">Carpetas</div>
+    <a href="#" style="background:#2B59C3;color:#fff;font-weight:600">Universidad</a>
+    <a href="#" style="padding-left:28px">Física</a>
+    <a href="#" style="padding-left:28px">Matemática</a>
+    <a href="#">Trabajo</a>
+    <a href="#">Personal</a>
+    <div style="flex:1"></div>
+    <a href="#">Papelera · 3</a>
+    <div style="font-size:11.5px;color:#5f5c58;padding:8px 10px 0;line-height:16px;border-top:1px solid #DDD8CF">Biblioteca local de esta Mac<br>Sin sincronización · se comparte con .libreta</div>
+  </nav>
+  <div style="flex:1;display:flex;flex-direction:column;min-width:0">
+    <div style="height:56px;display:flex;align-items:center;gap:12px;padding:0 24px;border-bottom:1px solid #E4E0D8">
+      <h1 style="margin:0;font-size:18px;font-weight:700;flex:1">Universidad</h1>
+      <label for="q" style="position:absolute;left:-9999px">Buscar</label>
+      <input id="q" placeholder="Buscar en libretas, texto y PDFs" style="width:280px;height:32px;box-sizing:border-box;border:1px solid #D6D1C7;border-radius:8px;padding:0 12px;font:13px Inter,sans-serif;background:#fff">
+      <button style="height:32px;padding:0 12px;border:1px solid #D6D1C7;border-radius:8px;background:#fff;font:500 13px Inter,sans-serif;color:#1d1d1f">Ordenar: Modificación</button>
+      <a href="NewNotebook.dc.html" style="height:32px;display:flex;align-items:center;padding:0 14px;border-radius:8px;background:#2B59C3;color:#fff;font-size:13px;font-weight:600;text-decoration:none">+ Nueva</a>
+    </div>
+    <main style="flex:1;padding:22px 32px;overflow:hidden">
+      <div style="display:flex;gap:12px;margin-bottom:26px">
+        <a href="#" class="fd"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2B59C3" stroke-width="1.8" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"></path></svg>Física · 4</a>
+        <a href="#" class="fd"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2B59C3" stroke-width="1.8" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"></path></svg>Matemática · 6</a>
+        <a href="#" class="fd" style="color:#2B59C3"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"></path><path d="M9 13h6M9 16h4"></path></svg>Importar PDF…</a>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:26px 20px">
+        <a href="Main.dc.html" class="nb"><div class="cv" style="background:#2F4A3A"><div class="tl">Física II</div><div style="position:absolute;right:18px;top:0;bottom:0;width:6px;background:#1E2F25"></div></div><div><div class="nt">Física II — Apuntes</div><div class="nd">Hoy, 10:42 · 24 pág.</div></div></a>
+        <a href="#" class="nb"><div class="cv" style="background-color:#F1EDE4;background-image:repeating-linear-gradient(45deg,#2B59C3 0 6px,transparent 6px 14px)"><div class="tl">Álgebra lineal</div></div><div><div class="nt">Álgebra lineal</div><div class="nd">Ayer · 51 pág.</div></div></a>
+        <a href="MacPdf.dc.html" class="nb"><div class="cv" style="background:#FFFFFF;box-shadow:0 3px 10px rgba(0,0,0,.18),0 0 0 1px #E4E0D8;border-radius:3px"><div style="padding:14px 12px;font-size:9px;line-height:12px;color:#3a3a3c"><b style="font-size:10px">Attention Is All You Need</b><div style="margin-top:6px;height:5px;background:#E4E0D8"></div><div style="margin-top:4px;height:5px;background:#E4E0D8"></div><div style="margin-top:4px;height:5px;width:70%;background:#E4E0D8"></div></div><span style="position:absolute;right:8px;bottom:8px;font-size:10px;font-weight:700;color:#fff;background:#C8352E;border-radius:4px;padding:2px 5px">PDF</span></div><div><div class="nt">Paper — Transformers</div><div class="nd">Lun · 15 pág. · anotado</div></div></a>
+        <a href="#" class="nb"><div class="cv" style="background-color:#CBBFA6;background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.18) 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,rgba(0,0,0,.08) 0 1px,transparent 1px 3px)"><div class="tl">Química</div></div><div><div class="nt">Química orgánica</div><div class="nd">2 dic · 33 pág.</div></div></a>
+        <a href="#" class="nb"><div class="cv" style="background-color:#1F3B4D;background-image:conic-gradient(from 45deg,#E0B25A 0 25%,transparent 0 50%,#5E8C8A 0 75%,transparent 0);background-size:28px 28px"><div class="tl">Cálculo III</div></div><div><div class="nt">Cálculo III</div><div class="nd">28 nov · 62 pág.</div></div></a>
+        <a href="#" class="nb"><div class="cv" style="background:#8E2C2C"><div class="tl">Laboratorio</div><div style="position:absolute;right:18px;top:0;bottom:0;width:6px;background:#5E1C1C"></div></div><div><div class="nt">Bitácora de laboratorio</div><div class="nd">20 nov · 18 pág.</div></div></a>
+        <a href="#" class="nb"><div class="cv" style="background-color:#E8D9C4;background-image:radial-gradient(#B4533C 3.5px,transparent 4px);background-size:18px 18px"><div class="tl">Ideas</div></div><div><div class="nt">Ideas de tesis</div><div class="nd">12 nov · 9 pág.</div></div></a>
+        <a href="#" class="nb"><div class="cv" style="background:#6B3E26;box-shadow:inset 7px 0 0 rgba(0,0,0,.18),inset 0 0 0 7px #6B3E26,inset 0 0 0 8px #C9A27E,0 3px 10px rgba(0,0,0,.18)"><div class="tl">Agenda</div></div><div><div class="nt">Agenda 2027</div><div class="nd">10 nov · 120 pág.</div></div></a>
+        <a href="#" class="nb"><div class="cv" style="background-color:#2E5E6E;background-image:repeating-radial-gradient(circle at 0 100%,transparent 0 10px,rgba(255,255,255,.22) 10px 12px)"><div class="tl">Probabilidad</div></div><div><div class="nt">Probabilidad</div><div class="nd">3 nov · 40 pág.</div></div></a>
+        <a href="#" class="nb"><div class="cv" style="background-color:#B8875A;background-image:radial-gradient(rgba(60,30,10,.18) 1px,transparent 1.5px);background-size:5px 7px"><div class="tl">Borradores</div></div><div><div class="nt">Borradores</div><div class="nd">1 nov · 7 pág.</div></div></a>
+        <a href="#" class="nb"><div class="cv" style="background-color:#ECE6DC;background-image:radial-gradient(circle at 20% 30%,#C8553D 3px,transparent 4px),radial-gradient(circle at 70% 60%,#2F4A3A 4px,transparent 5px),radial-gradient(circle at 40% 80%,#E0B25A 3px,transparent 4px);background-size:40px 40px"><div class="tl">Programación</div></div><div><div class="nt">Programación funcional</div><div class="nd">29 oct · 27 pág.</div></div></a>
+        <a href="#" class="nb"><div class="cv" style="background:#23395B"><div class="tl">Inglés</div><div style="position:absolute;right:18px;top:0;bottom:0;width:6px;background:#15243B"></div></div><div><div class="nt">Inglés técnico</div><div class="nd">15 oct · 22 pág.</div></div></a>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

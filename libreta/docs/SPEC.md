@@ -1,0 +1,528 @@
+# Libreta — stage 1 spec
+
+Status: approved scope (2026-12-08). RFC (Spanish, for the user): https://claude.ai/artifact/EFyACu4mE2emrjZG6CxsCD
+Mockups: https://claude.ai/artifact/QA8GzbW8N6ngR7oADxLTXc (5 artboards: iPad editor, new notebook, Android S Pen on black
+paper, Mac library, Mac PDF with lasso). A local copy of the mockup sources is in `docs/mockups/` (HTML, open in a browser
+for reference; they use a small runtime, read them as markup). Follow their layout, vocabulary and look.
+
+Libreta is an open-source (MIT, © 2026 Carlos Nexans) GoodNotes-style notebook app for macOS 14+, iPadOS 17+ and
+Android 14+ (primary devices: the user's iPad with Apple Pencil and a Samsung Galaxy S26 Ultra with S Pen). Handwriting
+with pressure/tilt, typed text with Markdown and LaTeX, images, annotatable PDFs. UI language: Spanish.
+
+Stage 1: local only. **No sync, no accounts, no network, no AI features** (no MCP/agents/skill, no generative features).
+The one exception, requested by the user on 2026-12-08: **"Escritura a texto"** (handwriting → typed text, like Apple Notes),
+done with on-device platform recognizers only — see its section. Out of scope: iPhone, collaboration, audio recording,
+hyperlinked planners, sticker store, infinite canvas, search inside handwriting that was not converted.
+
+It reuses the ecosystem proven in the sibling repo `/Users/carlos/Projects/lienzo` (read-only reference; copy and adapt
+code, never import from it or modify it): Swift package core + XcodeGen apps (macOS + iPad) + Kotlin/Compose Android with a
+Kotlin port of the core, a shared conformance corpus run by both, Makefile with local e2e targets.
+
+## Architecture
+
+- `Package.swift` (swift-tools-version 5.10, platforms macOS 14 / iOS 17): library `LibretaCore`, executable `libreta`
+  (CLI, swift-argument-parser), tests `LibretaCoreTests`, `LibretaCLITests`.
+- `LibretaCore` uses only Foundation, SQLite3, CoreGraphics, ImageIO, CryptoKit, PDFKit-free CoreGraphics PDF (CGPDFDocument /
+  CGContext PDF), JavaScriptCore (math typesetting). No AppKit/UIKit/SwiftUI.
+- `App/project.yml` (XcodeGen): `Libreta` (macOS, SwiftUI + AppKit), `LibretaPad` (iPadOS, SwiftUI + UIKit), shared code in
+  `App/Shared`, tests `LibretaTests`, `LibretaUITests`, `LibretaPadTests`, `LibretaPadUITests`. Document types: `.libreta`
+  (UTI `dev.libreta.notebook`, mime `application/vnd.libreta+json`) and PDF import.
+- `android/` Gradle (version catalog): `:core` (pure Kotlin/JVM port of LibretaCore + androidx.sqlite / bundled SQLite as in
+  Lienzo), `:app` (Compose Material 3). Intent filters: open/share `.libreta`, PDF, images.
+- `conformance/`: JSON fixtures (input → expected output) run by Swift `ConformanceTests` and Kotlin `:core:test` (+ an
+  on-device run). Every behavior that both cores implement is pinned here first.
+- CLI `libreta` (macOS only, not for agents): `libreta list|show|new|import|export|render|undo-log --json`, used by tests and
+  power users. Exit codes like Lienzo's (0 ok, 2 usage, 3 not found, 4 invalid input, 5 io).
+- Library location: macOS/iPad `Application Support/Libreta`, Android `filesDir/libreta`; `LIBRETA_HOME` overrides (tests always
+  use a temp dir). SQLite WAL, `PRAGMA foreign_keys=ON`, migrations versioned, `integrity_check` in tests.
+
+## Data model
+
+Coordinates: PDF points (1/72 in) of the page's paper, origin top-left, y down. A4 = 595.28 × 841.89, Letter = 612 × 792,
+A5 = 419.53 × 595.28, Legal = 612 × 1008; landscape swaps. Imported PDF pages keep their MediaBox size (rotation applied).
+
+Tables (ids: 16-char base32 random like Lienzo; timestamps ms UTC):
+- `folders(id, parent_id NULL, title, sort_key, created_at, updated_at, deleted_at NULL)`
+- `notebooks(id, folder_id NULL, title, cover_json, default_paper_json, favorite, sort_key, created_at, updated_at,
+  opened_at, deleted_at NULL, last_page_id)`
+- `pages(id, notebook_id, sort_key, paper_json, background_json, bookmarked, created_at, updated_at, deleted_at NULL)`
+- `elements(id, page_id, kind, z_key, data_json, stroke_blob NULL, created_at, updated_at)` — kind ∈ stroke|text|image
+- `assets(id = sha256 hex, mime, byte_size, width, height, page_count, created_at)` + files under `assets/aa/<sha256>`
+- `search_fts` (FTS5: notebook titles, text element plain text, PDF page text) — external content, kept in sync by the writer
+- Sort keys: fractional indexing strings (base-62, like Figma's), so reorder = one row update.
+- Soft delete for notebooks/pages/folders → Papelera, purged after 30 days (on launch), restorable.
+
+`cover_json`: `{design, color, showTitle, imageAssetId?}` — design ∈ the 16 ids below (+ `photo`, `none`).
+`paper_json`: `{template, color, size, orientation, margin: bool, width, height}`.
+`background_json`: `null | {kind:"pdf", assetId, pageIndex} | {kind:"image", assetId}`.
+
+Elements:
+- **stroke**: `data_json {tool, color:"#RRGGBBAA", width, shape?:{kind, params}}`; `stroke_blob` = points. Bounding box columns
+  `min_x,min_y,max_x,max_y` for hit-testing and culling.
+- **text**: `{frame:{x,y,w,h}, markdown, mode:"markdown"|"plain", font:"system"|"serif"|"mono"|"hand", size, color, align,
+  math:[{tex, display, svg, width, height, depth}]}` — `math` caches typeset formulas (see Math).
+- **image**: `{frame, rotation (deg), crop:{x,y,w,h} in image px, assetId}`.
+
+Stroke point encoding (versioned, identical in both cores — conformance): header `LBS1`, u32 count, then per point
+zig-zag varint deltas of x,y in 1/20 pt, pressure u8 (0–255), tilt u8 (0–90° → 0–255), azimuth u8 (0–360°), Δt varint ms.
+Pressure absent (mouse/finger) = 128 and a flag bit.
+
+Undo/redo: per open notebook, unlimited in session, operation-based (`OperationLog` in core: add/remove/transform/recolor/
+restyle elements, page ops, paper change). Every op is persisted immediately (autosave); undo writes the inverse op. A
+gesture = one undo step (a lasso drag = one step).
+
+## Ink (in the core, identical Swift/Kotlin)
+
+Pipeline per stroke: input points → (live) stabilization → smoothing → outline polygon by tool → render. The algorithm is a
+deterministic perfect-freehand-style outline (streamline, thinning by pressure, start/end taper, rounded caps), double
+precision, no platform-specific math beyond IEEE + `sin/cos/atan2/sqrt/hypot`. Conformance compares outlines rounded to
+0.01 pt with tolerance 0.02 pt, over recorded strokes (real Pencil/S Pen samples captured during development + synthetic).
+
+| Tool (`tool`) | Look | Pressure | Tilt / roll |
+| --- | --- | --- | --- |
+| `ballpoint` Bolígrafo | near-constant width, opaque | ±15 % width | — |
+| `fountain` Pluma | variable width, tapered ends | 0.4×–1.6× width | — |
+| `pencil` Lápiz | grain texture (procedural hash noise defined in core), graphite default | opacity 35–100 % | tilt widens up to 3× and lightens (shading) |
+| `marker` Marcador | thick, opaque, round tip | ±10 % width | — |
+| `highlighter` Resaltador | chisel tip, alpha 0.35, drawn below all ink (multiply), optional straight-line mode | — | Pencil Pro barrel roll rotates the chisel |
+
+Widths: 3 presets per tool + slider (0.2–24 pt). Colors: 12-color palette, custom (HSB + hex), recent/favorites; "favorite
+pens" = saved tool+color+width presets shown in the toolbar. Default ink is black, white on Negra paper.
+
+Eraser: `stroke` (removes whole strokes touched), `precise` (splits strokes: the core computes the remaining sub-strokes),
+`highlighter-only`; sizes S/M/L.
+
+**Lasso (key feature, user priority):** selects ANY element of the page — strokes, highlighter, shapes, text boxes (with
+their math), images — in one mixed selection. Modes: free-form lasso (default) and rectangular; tap on a text box or image
+selects it directly (outside the lasso tool too); a type filter in the lasso options (Trazos, Resaltador, Texto, Imágenes;
+all on by default); "Seleccionar todo" on the page. Containment: a stroke is selected when ≥ 50 % of its points are inside
+or its outline crosses the lasso edge; a text box or image when its frame's center is inside or ≥ 50 % of its area is.
+The selection shows a bounding box with scale handles and a rotate handle, live preview while dragging, and a menu:
+Color, Grosor, Copiar, Cortar, Duplicar, Convertir a texto (when it contains handwriting), Captura (copy as PNG),
+Eliminar. Move/scale/rotate keep text crisp (text boxes scale their font size; images their frame; strokes transform
+points and scale width). Drag a selection onto another page (thumbnail or scroll) to move it; copy/paste works across pages
+and notebooks (in-app pasteboard type with full fidelity + PNG for other apps). Every lasso gesture is one undo step.
+Keyboard on Mac/iPad: ⌘A select all, arrows nudge 1 pt (⇧ 10 pt), ⌫ delete, ⌘C/⌘X/⌘V/⌘D. Shapes: draw-and-hold 0.5 s (or the Formas tool) fits line, arrow,
+rectangle, ellipse/circle, triangle, polygon (deterministic geometric fitting with thresholds pinned in conformance — not ML).
+
+Input:
+- iPad: Pencil draws; fingers pan/zoom (palm rejection) once a Pencil touch was seen; setting "Dibujar con el dedo".
+  Coalesced + predicted touches; double-tap / squeeze follows `UIPencilInteraction.preferredTapAction` (switch to eraser /
+  previous tool); hover (UIHoverGestureRecognizer, M2+) shows a tip cursor with tool color/width; two-finger tap = undo,
+  three-finger tap = redo.
+- Android: `TOOL_TYPE_STYLUS` draws, `TOOL_TYPE_ERASER` and stylus with primary button held = eraser, fingers pan/zoom;
+  `MotionEvent` historical points, pressure, tilt (AXIS_TILT), orientation; low-latency front-buffered rendering
+  (`androidx.graphics:graphics-core` `CanvasFrontBufferedRenderer`) + `androidx.input` `MotionEventPredictor`; hover cursor.
+- Mac: mouse/trackpad draw; tablet pressure/tilt from NSEvent (Wacom) when present.
+- Latency: wet ink rendered on the next frame after the input event (120 Hz on ProMotion / S26 Ultra); a probe measures
+  input→present on Mac and iPad simulator, Android via frame metrics (informational in `make perf-ui`).
+
+Rendering: pages render from a display list produced by the core (`PageRenderer.displayList(page)` → paper geometry, PDF
+background ref, strokes as filled paths with paint, text boxes, images, math SVG paths). Each platform draws the display
+list (CoreGraphics / Android Canvas). Tile + cache rasterized pages; strokes already committed are cached per page so live
+inking only draws the wet stroke.
+
+## Escritura a texto (handwriting → typed text, added 2026-12-08, user priority)
+
+Like Apple Notes: what you write with the Pencil / S Pen becomes editable typed text. Two ways in, one result (a normal
+text element, Markdown-capable, editable with keyboard afterwards; one undo step restores the ink):
+1. **Mode "Escritura a texto"** (toolbar tool, icon "A + pen"): write anywhere on the page; after a pause of 0.8 s, or when the
+   pen starts a new line/region, the pending ink is recognized and replaced in place by a text box: baseline and position
+   follow the handwriting, font size ≈ the handwriting's x-height mapped to the nearest size step, snapped to ruled lines
+   when the paper is ruled. While recognizing, the ink stays visible with a subtle shimmer; on failure it stays as ink and a
+   non-blocking message says so. Writing into an existing text box with this mode appends at that point.
+   Gestures in this mode: scratch-out over typed words deletes them; a vertical line between letters splits/joins (best
+   effort, documented).
+2. **Lasso → "Convertir a texto"** on selected handwriting: a small sheet shows the recognized text, editable, with "Reemplazar
+   tinta" (default) or "Mantener tinta y añadir texto debajo"; Aceptar inserts the text box at the selection's top-left.
+Also, inside any text box being edited, the platform's native stylus handwriting works: **Scribble** on iPad (UITextView /
+SwiftUI text input with `UIScribbleInteraction` enabled) and **stylus handwriting** on Android (Compose text fields with
+stylus handwriting enabled, Android 14+, plus Samsung's S Pen to text through the keyboard).
+
+Recognition engines (on-device only, never a cloud API):
+- **Mac and iPad:** Vision `VNRecognizeTextRequest` (`.accurate`, `recognitionLanguages` ["es-ES", "en-US"], language
+  correction on) over the selected strokes rasterized at 3× on white (ink in black, highlighter excluded), line grouping
+  from the core (clusters strokes into lines/words by geometry). Works offline.
+- **Android:** ML Kit **Digital Ink Recognition** (stroke-based, uses the raw points + timestamps; model "es" plus "en"),
+  far better than OCR for handwriting. Its model (~20 MB) is downloaded ONCE after explicit consent: the first use shows
+  "Para convertir escritura en texto, Libreta necesita descargar el modelo de escritura en español (20 MB). Después
+  funciona sin conexión." [Descargar] [Ahora no]. This is the ONLY network access in the whole app (INTERNET permission is
+  therefore present; nothing else may use the network; the model download is the only network code path and is covered
+  by a test). Without the model, the tool explains how to get it; Samsung's S Pen to text in text fields keeps working.
+- The core provides the shared pieces (so behavior matches): grouping of strokes into lines, ordering, the "replace ink
+  with text" operation (one OperationLog step), font-size/baseline/position mapping, scratch-out detection over typed text.
+  Conformance covers grouping and placement; recognition itself is platform-specific.
+- Tests: handwriting fixtures generated from a public-domain single-stroke font (Hershey script) with natural jitter and
+  pressure, for Spanish phrases ("hola mundo", "ecuación de segundo grado", "mañana a las 10"); Mac/iPad tests assert Vision
+  returns the phrase (case/accents insensitive ≥ 90 % character accuracy); Android instrumented tests on the emulator may
+  download the ML Kit model once (allowed network exception for tests) and assert the same; offline behavior tested.
+
+## Paper (templates and colors, geometry from the core)
+
+10 templates × 4 colors × 4 sizes × 2 orientations; changing paper never moves content. Geometry (mm converted to pt):
+
+| template | geometry |
+| --- | --- |
+| `blank` | none |
+| `ruled-narrow` / `ruled-medium` / `ruled-wide` | lines every 6 / 7.1 / 8.7 mm, first line 25 mm from top, last ≥ 12 mm from bottom; optional margin line 25 mm from left |
+| `grid-5` | 5 mm grid, full page, aligned to a centered origin |
+| `grid-10` | 10 mm grid + faint 5 mm subdivision |
+| `dots` | dots every 5 mm, radius 0.35 pt |
+| `cornell` | cue column 63 mm, summary area bottom 50 mm, header 25 mm |
+| `staff` | 10 five-line staves per portrait page (line gap 2 mm), evenly distributed |
+| `isometric` | dots on a triangular lattice, 5 mm spacing |
+
+| color | paper | lines | margin | default ink |
+| --- | --- | --- | --- | --- |
+| `white` | #FFFFFF | #C9D3E0 | #E8A3A0 | #1C1C1E |
+| `organic` (Orgánica: natural ivory, unbleached) | #F5EFE0 | #D9CBB0 | #E3A6A0 | #1C1C1E |
+| `yellow` (legal) | #FFF3C2 | #A9C1DD | #D9534F | #1C1C1E |
+| `black` | #1F1F21 | #4A4A4E | #7A3B3B | #F5F5F5 |
+
+## Covers
+
+16 designs, vector-defined in the core (shapes + palette → display list), each with a color variant set: `classic-*`
+(6 solid hardcovers with spine shading and optional elastic band: green #2F4A3A, blue #23395B, red #8E2C2C, mustard
+#C99A2E, gray #4A4A4F, pink #D99AA5), `linen`, `kraft`, `leather` (stitched border), `geometric`, `waves`, `dots`,
+`stripes`, `terrazzo`, `gingham`, `gradient`; plus `photo` (own image) and `none`. Title label on the cover, toggle.
+Look per the NewNotebook / Library mockups. Patterns must be deterministic (seeded) so both platforms draw the same.
+
+## Text, Markdown, Math
+
+- Text tool: tap to create a text box, type with keyboard (hardware or on-screen). Markdown (CommonMark subset like Lienzo's
+  notes: headings, bold, italic, strike, lists, task lists, quotes, inline/code blocks, tables, links) rendered when not editing;
+  "Texto simple" mode. Fonts bundled (OFL): system, Source Serif 4, JetBrains Mono, Caveat ("Manuscrita"). Size, color, align.
+- Math: `$…$` inline, `$$…$$` display, and a "Fórmula" button inserting a `$$ $$` box. Typeset with **MathJax 3** (Apache-2.0)
+  TeX → SVG (paths, no fonts needed), vendored as one prebuilt JS bundle in `shared/mathjax/` (built once with npm from
+  `mathjax-full` using the liteAdaptor; commit the bundle + its license; record the exact version). Run headless: Swift
+  `JavaScriptCore`, Android `androidx.javascriptengine` (fallback: hidden WebView). The SVG is cached in the element (`math`),
+  so rendering never needs the engine and looks identical everywhere; PDF export draws it as vector paths. Errors: show the
+  TeX source in red with MathJax's message. Conformance: tex → svg goldens (both engines run the same bundle).
+- Search indexes plain text (Markdown stripped, TeX kept).
+
+## Images
+
+Insert from Photos/gallery, Files, camera (iPad/Android), paste, drag & drop. Stored once per sha256, longest side ≤ 4096 px,
+HEIC → JPEG 0.9, PNG keeps alpha. Move/scale/rotate/crop/delete via lasso or direct manipulation. Decode guards: refuse
+> 100 Mpx, > 50 MB.
+
+## PDF
+
+- Import: new notebook from PDF (title = PDF title or file name; cover = first page thumbnail style `photo`) or insert pages into
+  a notebook (after current / at end). Each page = a page whose background is `{pdf, assetId, pageIndex}`; size from the PDF.
+  Limits: 2000 pages, 500 MB; encrypted PDFs → clear Spanish error. Mac/iPad draw backgrounds as vectors (CGPDFPage);
+  Android rasterizes with `PdfRenderer` at the current zoom (tiled, cached). PDF text goes into search (Apple: CGPDF text via
+  core extractor; Kotlin: port of Lienzo's PdfReader text extraction) — same text in both cores (conformance on fixtures).
+- Hardening (reuse Lienzo's lessons): bounded parsing, decompression bombs, CMap caps, operator caps, deadlines.
+- Export: PDF of a page / range / whole notebook with vector strokes, selectable text, vector math; PDF backgrounds embedded
+  as vector on Apple, high-res raster (300 dpi) on Android. PNG/JPEG of a page. Share sheet on all platforms.
+
+## `.libreta` exchange format
+
+One JSON file: `{format:"libreta", version:1, notebook:{…}, pages:[…], elements:[…], assets:[{id, mime, data(base64)}]}`,
+keys sorted, deterministic order (pages by sort_key, elements by z_key, assets by first use), strokes as base64 of the
+point blob. Exporting the same notebook gives byte-identical files on all platforms (conformance + cross-platform tests).
+Import creates a new notebook (new ids, mapping kept stable for elements referencing assets); verifies sha256 of assets;
+rejects malformed input with Spanish errors; size caps like Lienzo's archive import.
+
+## UI (per mockups)
+
+- Library: covers grid (title, date, page count), folders (nested), Favoritas, Recientes, Papelera (restore / delete forever),
+  sort (modified, created, name), search (titles, typed text, PDF text; results with page thumbnails, open at page), "+ Nueva"
+  (libreta, carpeta, importar PDF, importar .libreta), context menu (renombrar, cambiar portada, duplicar, mover, exportar,
+  favorita, eliminar).
+- New notebook sheet: live preview (cover + first page), title, 16 covers + color + photo, template (10), paper color (4),
+  size (A4, Carta, A5, Legal), orientation. Default: classic green cover, ruled-medium, organic, A4 portrait.
+- Editor: top bar (volver, título, "Página n de N", deshacer, rehacer, miniaturas, buscar, añadir página, exportar, más);
+  tool bar (bolígrafo, pluma, lápiz, marcador, resaltador, goma, lazo, escritura a texto, formas, texto, fórmula, imagen) + contextual row
+  (3 widths, favorite colors, palette); vertical continuous scroll (pages stacked, gap 16 pt), zoom 25–800 % (pinch,
+  ⌘+/⌘−/⌘0, fit width/page); page add (template picker), duplicate, delete, reorder, bookmark, change paper (page / selected /
+  all).
+- Thumbnails: sidebar on Mac/iPad, bottom sheet / side rail (large screens) on Android; drag reorder, multi-select.
+- Mac shortcuts: B ballpoint, F fountain, P pencil, M marker, H highlighter, E eraser, L lasso, T text, ⌘Z / ⇧⌘Z, ⌘C/⌘V,
+  ⌫ deletes selection, ⌘F search, ←/→ pages. iPad: same with hardware keyboard.
+- Android: edge-to-edge (handle IME insets correctly — see Lienzo's consumeWindowInsets fix), foldable/large-screen adaptive,
+  S Pen, share target "Libreta" (images, PDF, .libreta).
+- App light/dark theme; paper colors independent of theme. Accessibility labels on all controls (Spanish), Dynamic Type for
+  chrome.
+
+## Acceptance criteria (stage 1)
+
+1. Create a notebook with chosen cover and paper; it appears in the library with that cover (Mac, iPad, Android).
+2. The 5 tools draw with pressure/tilt; after relaunch strokes are identical (point blobs byte-equal).
+3. Stroke outlines, paper geometry, covers, shape fitting, `.libreta` and math SVG match between Swift and Kotlin: conformance 100 %.
+4. Palm rejection: with Pencil/S Pen active, finger touches don't ink; two fingers pan and zoom.
+5. Stroke eraser and precise eraser (splits strokes) work. The lasso (free-form and rectangular, plus tap-select) selects any
+   mix of strokes, highlighter, text boxes, math and images, and moves, scales, rotates, recolors, copies/pastes (also to
+   another page/notebook), duplicates and deletes them; each action undoes/redoes as one step.
+6. Draw-and-hold converts to line, arrow, rectangle, ellipse, triangle (recorded fixtures).
+7. Keyboard text with Markdown rendering; `$…$` and `$$…$$` typeset offline; a TeX error shows its message. **Escritura a
+   texto:** handwriting fixtures convert to the expected Spanish text (≥ 90 % character accuracy) both in the mode and via
+   lasso "Convertir a texto", placed where written, undoable to the ink; Scribble (iPad) / stylus handwriting (Android) works
+   inside text boxes.
+8. Images insert, move, scale, rotate, crop; persist; travel inside `.libreta`.
+9. A 100-page PDF imports in < 10 s on the Mac, is annotated, and exports to PDF with vector annotations and selectable text.
+10. A `.libreta` exported on one platform imports identically on the other two (assets included).
+11. All 320 paper combinations render from core geometry; changing paper of a page or a whole notebook keeps content in place.
+12. Performance: a page with 2000 strokes pans/zooms with p95 frame ≤ 33 ms; a 300-page notebook opens in < 1 s; wet ink on the
+    next frame (informational probe in `make perf-ui`).
+13. Library: folders, move, rename, duplicate, favorites, trash with restore, search over titles, text and PDF text.
+14. Durability: kill -9 while inking never corrupts the DB (`integrity_check` ok) and keeps every committed stroke.
+15. Airplane mode: everything works and the app makes zero network requests (Apple: no network entitlements/ATS exceptions;
+    Android: the only network code path is the consented one-time ML Kit handwriting model download; tests assert nothing
+    else touches the network).
+
+## Tests and Make targets
+
+Same shape as Lienzo: `build`, `test` (swift test), `app`, `app-test`, `ui-build`, `e2e-noui` (core + CLI + conformance +
+durability + perf), `e2e-ui` (macOS XCUITest, takes the GUI), `perf-ui` (informational), `ipad`, `e2e-ipad` (simulator
+`iPad Pro 11-inch (M5)`, finger-drawing mode; Pencil pressure covered by core tests with recorded samples), `android`,
+`e2e-android` (unit + connectedCheck on the headless AVD `libreta_e2e`, emulator port 5584; injected stylus MotionEvents
+with pressure, tilt and button), `conformance`, `install` (app to ~/Applications, CLI to ~/.local/bin), `e2e` = everything
+except GUI-taking targets. Cross-platform `.libreta` round trips between the Swift CLI and the emulator, as in Lienzo.
+GUI-taking test runs hold the lock `/private/tmp/lienzo-ui.lock` (shared with Lienzo: one GUI).
+
+Licenses: MIT for Libreta; `THIRD_PARTY_NOTICES.md` lists MathJax (Apache-2.0), fonts (OFL-1.1), and anything else bundled.
+README in Spanish: what it is, screenshots later, build/install per platform, license.
+
+## Implementation decisions
+
+Decisions taken where the sections above leave room (storage half of the core, 2026-12-08). Both cores follow them;
+`conformance/` pins them. Details and exact APIs: docs/CORE_API.md.
+
+- **Ids**: 16 characters from `abcdefghijkmnpqrstuvwxyz23456789` (32 symbols: no `0 1 l o`), random. Asset ids are
+  the lowercase sha256 hex of the bytes.
+- **Canonical JSON** (every `*_json` column, the operation log, `.libreta`): compact, keys sorted by UTF-16 code
+  units, only `"` `\` and control characters escaped, numbers as ECMAScript `Number.prototype.toString` writes them
+  (integers below 1e21 without a fraction, shortest round-tripping digits otherwise, `-0` → `0`). The reader is strict
+  (no duplicate keys, no lone surrogates, no BOM, no trailing content, depth ≤ 512).
+- **Stroke blob LBS1**: after `LBS1` and the u32 count (little-endian) comes one u8 **flags** byte (bit 0 = pressure
+  absent; other bits must be 0). Coordinates are rounded half away from zero to the 1/20 pt grid; the first point is a
+  delta from (0,0). Pressure u8 = round(p × 255) (128 when absent), tilt u8 = round(t / 90 × 255), azimuth u8 =
+  round(a / 360 × 256) mod 256, Δt in whole ms (non-decreasing). Inputs are clamped; |coordinate| > 1e6 or > 100 000
+  points are refused. Decoding rejects unknown flags, truncation, overlong varints and trailing bytes.
+- **Element bounds** (`min_x…max_y`): strokes = point bounds grown by 1.5 × width; text = frame; image = the rotated
+  frame's axis-aligned box. Bounds are stored and read back bit-identically (`Rect.extentStable`).
+- **Defaults**: text color `#1C1C1EFF`, size 14, font system, align left; new notebook cover `classic-green`
+  `#2F4A3A` with title; paper `ruled-medium` / `organic` / A4 portrait, margin off. Untitled names: «Sin título»,
+  «Carpeta sin título»; duplicates add « (copia)». Titles: control/space runs collapse, trimmed, ≤ 200 code points.
+- **Database**: WAL with `synchronous=FULL` (a committed stroke survives kill -9 and power loss), `foreign_keys=ON`,
+  `BEGIN IMMEDIATE` writes. Migrations by `PRAGMA user_version`; a newer database than the code is refused.
+  Search uses a `search_docs` table (kind notebook/text/pdf) as external content of FTS5 `search_fts`
+  (`unicode61 remove_diacritics 2`), synced by triggers; foreign keys delete docs with their rows. Queries: every
+  term a quoted prefix, all required; trashed items are never returned. Assets live in `assets/<2 hex>/<sha256>`; the
+  file is written (atomically) before its row.
+- **Undo log**: table `operations(seq, notebook_id, session_id, entry op|undo|redo, kind, target_seq, state
+  done|undone|discarded|applied, changes_json, created_at)`; an op stores the before/after row images of every page
+  and element it changed, in the same transaction as the change. Histories are per notebook and per session (a window
+  of the app; the CLI writes as session `cli`), survive relaunches, and are pruned after 30 days. A new op discards the
+  session's undone ops. Notebook-level actions (rename, cover, favorite, move, trash) are not in the undo log.
+- **Trash**: trashing a folder stamps the folder and its live subtree with the same `deleted_at`; restoring restores
+  exactly what carries that stamp; anything restored whose parent is still in the trash goes to the library root.
+  A notebook always keeps at least one live page. Purge (> 30 days, at launch) deletes pages, then notebooks, then
+  folders; delete-forever works only from the trash. Unreferenced assets (no element, background, cover or log entry)
+  are collected at launch.
+- **Paper changes** never move content; pages with a PDF or image background keep their size (template, color and
+  margin still apply).
+- **Name sort**: case- and accent-insensitive key (NFD, marks removed, lowercase), ties by exact title, creation time
+  and id. Every listing breaks ties deterministically so both cores list the same order.
+- **Images**: PNG/JPEG without EXIF rotation and with longest side ≤ 4096 px are stored byte for byte; anything else is
+  re-encoded with the orientation applied, longest side ≤ 4096 px: PNG if it has alpha (or was PNG), else JPEG 0.9.
+- **`.libreta`**: notebook `{id, title, cover, defaultPaper, createdAt, updatedAt}`, page `{id, sortKey, paper,
+  background, bookmarked, createdAt, updatedAt}`, element `{id, pageId, kind, zKey, data, stroke?, createdAt,
+  updatedAt}`, asset `{id, mime, data}` (standard padded base64). Trashed pages are not exported. Import keeps page
+  and element timestamps, gives new ids (or keeps them with `preservingIds`, for restores and conformance), places the
+  notebook last in its folder, and accepts assets missing from the file only if the library already has them.
+  Caps: 1 GiB file, 10 000 pages, 1 000 000 elements, 10 000 assets, 500 MB per asset.
+- **CLI**: besides the listed commands, `search`, `undo`, `redo`, `check` and `version`. `new stroke --random N`
+  (seeded) writes N strokes as one operation, which `scripts/durability.sh` kills mid-write.
+
+Decisions taken for the ink half of the core (2026-12-08). Exact algorithms and constants: the doc comments in
+`Sources/LibretaCore/Ink/` and docs/CORE_API.md "Ink"; pinned by `conformance/ink/`.
+
+- **Outline**: local and history-free (no streamline or smoothing inside the outline), so splitting, erasing and
+  transforming a stroke never changes the remaining ink. One non-zero path per stroke (pieces split at turns ≥ 30°),
+  convex side rounded, concave side straight; the outline never leaves the swept nib. Width factors: ballpoint
+  0.85–1.15, fountain 0.4–1.6, marker 0.9–1.1 (pressure 0.5 when absent). Taper (fountain: 4 × width at the start,
+  6 × at the end) applies only to pressure-less strokes (mouse, finger); with pressure, pressure shapes the ends.
+- **Pencil**: width × (1 + 2 × shade), shade = smoothstep of tilt 45° → 75°; opacity (0.35 + 0.65 × mean pressure) ×
+  (1 − 0.4 × mean shade); grain = two-octave value noise with a splitmix64 lattice, seeded by FNV-1a of the element id,
+  cell 0.75 pt, strength 0.4 + 0.3 × mean shade.
+- **Highlighter**: the chisel is w × 0.3 w, long axis vertical at roll 0; for highlighter strokes the azimuth slot of
+  the stroke blob stores the Pencil Pro barrel roll (0 on devices without roll). Its colors are stored with alpha 0x59
+  (0.35) and drawn with multiply on a layer under all other ink. Straight-line mode keeps the first and last sample.
+- **Stabilization and smoothing**: streamline pull = profile × 2 × strength (≤ 0.9) while drawing, then
+  round(4 × smoothing) passes of a [1 2 1]/4 filter on position, pressure and tilt (endpoints kept). The wet stroke is
+  exactly what is stored.
+- **Eraser**: stroke mode removes strokes within radius + nib reach; precise mode cuts at radius + the nib's extent
+  along the stroke (chisel: |u·A| + |u·B|), interpolating every point attribute at the cut; pieces shorter than 1 pt
+  are dropped; pieces lose a fitted `shape` and keep the original's z position. Each gesture is one undo step
+  (`remove` or `erase`). Sizes S/M/L = radius 3/8/18 pt.
+- **Lasso**: "≥ 50 % of its points" counts samples inside (even-odd rule); "outline crosses the edge" = a centerline
+  segment within the nib reach of a lasso edge. Rotated images use their rotated frame. Transforms: stroke width ×
+  √|det| (clamped to 0.05–500 pt), azimuth (and the highlighter roll) rotate with the ink; text boxes stay upright,
+  their center follows the transform, frame × the axis scales and font size × √|det|; images accumulate rotation.
+  Fitted shapes transform their params (a non-uniformly scaled circle becomes an ellipse). Recolor keeps a
+  highlighter's alpha.
+- **Pasteboard**: type `dev.libreta.elements`, canonical JSON `{"format": "libreta-elements", "version": 1,
+  "elements": [{kind, data, stroke?}]}` (strokes as base64 LBS1, images by asset id; pasting into another library
+  needs the asset to exist there), validated like stored elements; plus PNG for other apps.
+- **Shapes**: thresholds — hold 500 ms within 3 pt after ≥ 8 pt of ink; maximum mean error 8 % of the diagonal;
+  closed when the end gap ≤ 15 % of the stroke length (corrected 2026-12-09: the code always measured the gap
+  against the stroke length, which is what `conformance/ink/shapes.json` pins); lines snap horizontal or vertical within 3°, ellipse axes within 8°,
+  rectangles (4 corners within 90° ± 20°) within 5°; circle when the radii ratio ≥ 0.8. Ellipse vs polygon by mean
+  error, polygons with 5+ corners needing sharp corners or a much lower error. Fitted strokes store clean points plus
+  `shape {kind, params}`.
+- **Fixtures**: until real Pencil/S Pen captures exist, `conformance/ink/` uses synthesized stylus recordings
+  (`InkFixtureSynth.swift`, deterministic); captured strokes are added as new cases, never replacing these.
+
+Decisions taken for the render half of the core (render, paper, covers, math, PDF; 2026-12-08). Exact rules: the doc
+comments in `Sources/LibretaCore/{Render,Paper,Covers,Math,PDF}/` and docs/CORE_API.md; pinned by
+`conformance/{paper,covers,render,math,pdf}/`.
+
+- **Display list**: four layers drawn in order — paper, background (PDF page or image, stretched to the page),
+  highlighter (multiply), content (other ink, text, images in z order). Text boxes stay a `text` item: the core has no
+  text engine; each platform lays out Markdown (CoreText on Apple; the CLI ships a CoreText drawer) and draws the
+  cached math SVG as vector paths. Conformance compares lists in a JSON form rounded to 0.01 pt.
+- **Paper**: line widths rule 0.5 pt, margin 0.75, grid 0.4, grid-10 subdivision 0.25 at half alpha, staff 0.5,
+  Cornell 0.75. Grids and dot lattices are centered on the page. Cornell has only its three dividing lines (no rules,
+  as in the mockup). Staff: 10 staves portrait, 6 landscape, between 20 mm (top) and 15 mm (bottom), 15 mm side
+  margins. Isometric: dots in rows 5·√3/2 mm apart, odd rows shifted 2.5 mm.
+- **Covers**: every vector design but `classic-*` has 4 color variants (the first is the default; any other color is
+  accepted). Elastic band only on `classic-*`, stitching on `leather`. Titles use the cover color on classic and
+  leather covers (darkened while too light to read on the cream label), #2A2A2A elsewhere. `gradient` is 64 bands at
+  160°. Imported PDFs get a `photo` cover from their first page (#3A3A3C, title hidden).
+- **Math**: MathJax 3.2.2 with base, ams and the common extensions (see `shared/mathjax/entry.js`; `noerrors` and
+  `noundefined` left out so errors are reported), `fontCache: 'none'`; macros never leak between formulas (the
+  document is reset after a definition or an error). Metrics: 1 em = the text size; height and depth from the SVG
+  viewBox. A text's `math` holds one entry per distinct formula (failed ones left out); cached SVG is rescaled on size
+  changes without the engine. TeX over 20 000 bytes is refused.
+- **PDF import**: page size = the crop box (falling back to the media box) with `/Rotate` applied, rounded to 0.01 pt
+  and clamped to 1…14 400 pt (what viewers show, instead of the raw MediaBox). Files open if they need no user
+  password (owner-password-only files are accepted). Titles from `/Title` unless junk (empty, «Untitled», «Microsoft
+  Word - …», file names); else the file name without extension. Text extraction: ToUnicode first; simple fonts by
+  `/Encoding` (windows-1252, Mac OS Roman, Adobe standard, `/Differences` glyph names; no encoding → windows-1252 for
+  TrueType, standard otherwise); a new line when the text moves vertically by more than half the font size;
+  whitespace collapsed, control characters dropped, ligatures spelled out; Lienzo's budgets (decompression worst
+  case, CMap caps, operator caps, 30 s per document, 64 Ki characters per page, 8 Mi per document).
+- **PDF export**: one PDF page per page at its size; paper, ink and math as vector paths; PDF backgrounds drawn from
+  the original page (vectors and text kept); text boxes as real (selectable) text. PDF background pages that fail the
+  render budget are left blank. PNG/JPEG (0.9) of a page at a chosen scale, capped at 64 Mpx.
+- **CLI**: `export --pdf [--page N | --pages 1-3,7]`, `export --png|--jpeg [--page N] [--scale S]`, `render <notebook>
+  [--page N | --cover] [-o file] [--json [--items]]`; `import` takes PDFs by content or `.pdf` extension.
+- **Kotlin core** (`android/core`, 2026-12-08): pure Kotlin/JVM, no Android dependency, so the whole corpus runs in
+  JVM unit tests; the app supplies pixel work (image decode/re-encode), the MathJax engine (androidx.javascriptengine)
+  and the PDF first-page thumbnail through small interfaces. PNG/JPEG within the import limits keep their bytes (same
+  asset ids on every platform); other images are re-encoded by the platform codec (bytes not pinned). The JVM tests
+  typeset with the bundle's output cached per formula (keyed by the bundle's sha256), checked against the bundle with
+  Node.js when available. The Kotlin cross-checks run the Swift CLI: archives and whole libraries written by one core
+  read identically in the other.
+- **macOS app** (2026-12-09, docs/APP_NOTES.md): one window that shows the library or one open notebook. Not
+  sandboxed and without entitlements, so the app and the `libreta` CLI share `~/Library/Application Support/Libreta`.
+  Every gesture is one operation of the undo log in session `mac` (stable across relaunches); writes are immediate
+  (autosave = the database); changes from other processes are reloaded every 2 s (SQLite `data_version`). The first
+  zoom fits the page width, capped at 150 %. The canvas virtualizes pages (views only near the visible area) and draws
+  committed content from background renders kept until replaced (no flicker), wet ink as vector layers. New text boxes
+  are 320 pt wide; new images at most half the page, centered. «Formas» draws the chosen shape by dragging (or fits
+  the drawn ink when no shape is chosen). Handwriting conversion uses Vision on device; until the core provides line
+  grouping, placement is the ink's top-left and the font size the nearest step to 0.62 × the ink's line height.
+  Fonts: Source Serif 4, JetBrains Mono and Caveat (OFL) are bundled and registered per process.
+- **Android app** (2026-12-09, docs/ANDROID_NOTES.md "App"): one activity (Compose Material 3, edge-to-edge) that
+  shows the library or one open notebook; the library lives in `filesDir/libreta` (tests point it at a temporary
+  directory). INTERNET is held only for the consented one-time download of the Spanish ML Kit Digital Ink model
+  («Escritura a texto»; English is not downloaded, to keep the consent at one 20 MB model); ML Kit's usage logging
+  transport is unregistered in the manifest, and tests assert nothing else reaches the network. The mode recognizes
+  each line with its strokes in reading order (left to right), places the text with the same geometry as the Apple
+  apps (`HandwritingLayout` ported to the app), and the 0.8 s pause runs between strokes, never while the pen writes.
+  Every gesture is one operation of the undo log in
+  a per-notebook session id kept in the app's preferences (stable across relaunches). The canvas is one custom view:
+  pages stacked 16 pt apart, zoom 25–800 % of the fit-width scale, 512 px tiles rendered off the main thread at
+  half-octave zoom steps (stale tiles stay until replaced); wet ink goes to a front-buffered layer
+  (`CanvasFrontBufferedRenderer`) with `MotionEventPredictor` predictions and all historical samples. Input: a stylus
+  draws with pressure, tilt (`AXIS_TILT`) and azimuth = (270° + `AXIS_ORIENTATION`) mod 360 (0 for highlighters);
+  the side button or the eraser end erase; fingers pan/zoom once a stylus has been seen (before that, or with
+  «Dibujar con el dedo», one finger draws); two-finger tap = undo, three-finger tap = redo; a short pen tap on a text
+  box or image selects it; palms (`TOOL_TYPE_PALM`, canceled pointers, contacts over 20 mm, touches within 2 s of
+  the pen) never open the long-press menu nor undo, and a 200 dp band around the pen is excluded from the Back edge
+  gesture. Rotation keeps the content point under the upper third of the screen. Draw-and-hold is checked every 50 ms
+  while the pen rests. Wet ink is outlined incrementally (settled pieces once, the live tail per sample), drawn with
+  the committed ink's opacity, pencil pressure and grain; the wet highlighter is drawn by the view, multiplied. Text boxes are edited in place
+  (an `EditText` over the page, stylus handwriting enabled); a TeX error shows MathJax's message under the box while
+  typing. New text boxes are 280 pt wide; new images at most 60 % of the page, centered where the view is. MathJax runs
+  in `androidx.javascriptengine` when the device supports evaluation without the transaction limit, else in a hidden
+  WebView loading the bundle from the APK's assets (requests other than app assets answered empty). A rendered TeX
+  error shows its source in red followed by MathJax's message. Page thumbnails: a bottom sheet, or a side rail from
+  840 dp; pages are reordered by long-press dragging a thumbnail (or «Mover antes / después» on the selection).
+  Exports run in the app's scope on their own thread with progress and «Cancelar». PDF export draws strokes, paper and
+  math as vector paths, and keeps PDF backgrounds as vectors (the source page as a Form XObject between the paper and
+  the ink, through the Kotlin core's `PdfComposer`; a raster page only when the source cannot be read).
+- **iPad app** (2026-12-09, docs/APP_NOTES.md "iPad"): SwiftUI shell + a UIKit canvas on the shared models; the
+  core's ink engine draws (no PencilKit). Pencil touches map to stroke points as pressure = `force` ÷
+  `maximumPossibleForce` (clamped 0…1), tilt = 90° − `altitudeAngle`, azimuth = `azimuthAngle(in:)` in degrees 0…360;
+  fingers and the trackpad store no pressure (tilt 0, azimuth 0), like the Mac's mouse. Highlighter strokes store the
+  Apple Pencil Pro barrel roll (`rollAngle`, 0 on other Pencils) in the azimuth slot; the fountain pen's nib is round
+  in the core, so the roll changes nothing else. Only coalesced touches are stored; predicted touches are drawn on the
+  wet layer and dropped. Palm rejection is automatic: fingers draw until a Pencil touch has been seen on this iPad
+  (remembered), unless the system setting «Solo dibujar con el Apple Pencil» is on; «Dibujar con el dedo» overrides it
+  either way. Pencil double tap / squeeze follow the system's preferred action. Every gesture is one operation of the
+  undo log in session `ipad`; the first zoom fits the page width capped at 150 % (as on the Mac). Exports use the share
+  sheet; imports use the document picker, Photos and the camera. The app has no entitlements.
+
+Decisions taken in the first review round of the cores (2026-12-09). They amend the decisions above where they say
+so; both cores follow them and `conformance/` pins them.
+
+- **Ink: sparse samples** (amends "Outline"): before the outline, samples are filled in with a centripetal
+  Catmull–Rom curve where a segment of at least 1 pt turns by more than 8° (more than 2° past 2 pt); turns of 60° or
+  more stay corners. The curve is local (4 samples), so erasing changes at most the segment next to a cut. Highlighter
+  segments whose chisel roll changes by more than 8° are split the same way, so the chisel turns without stair steps.
+- **Ink: taper** (amends "Outline"): the pressure-less taper is a synthetic pressure ramp `0.5 × ease(f)`: the ends
+  thin to the tool's minimum width (fountain 0.4×, the bottom of its 0.4–1.6× range; it used to reach 0.15×). The
+  precise eraser stores those pressures in the pieces it cuts, so a mouse or finger stroke no longer re-tapers at
+  the cut.
+- **Ink: pencil pressure** (amends "Pencil"): the grain alpha is multiplied by `(0.35 + 0.65 p) / (0.35 + 0.65 p̄)`
+  with p the pressure at the nearest point of the centerline (`GrainPressure`, applied by `InkGeometry.grainAlpha`,
+  which every renderer already calls); the paint opacity keeps the mean, which wet layers without grain draw.
+- **Undo across sessions** (amends "Undo log"): an undo or redo first checks that every row its op touched is still as
+  the op left it (or found it). When another session (window, device, CLI) changed one since, nothing is overwritten:
+  `conflict` «Otro cambio impide deshacer» / «Otro cambio impide rehacer», and the op leaves the stack (`discarded`)
+  so the next undo reaches the one before.
+- **Formulas per text box**: at most 500 distinct formulas and 8 MB of SVG are cached in one text box
+  (`Limits.maxFormulasPerText`, `maxMathBytesPerText`; stored elements over either are `invalid`); the rest are shown as
+  TeX, with «Este cuadro tiene más de 500 fórmulas: las demás se muestran como TeX» (`MathTypesetter.formulaNotice`).
+- **Markdown → plain text** is linear in the input: links nest at most 32 deep (deeper brackets stay literal), and
+  math placeholders are restored by one scan (text that already contains the private-use markers is safe).
+- **Paper display list is bounded**: `dots` and `isometric` lattices keep every f-th row and column (f the smallest
+  that leaves ≤ 100 000 dots), and a tile (`RenderOptions.visibleRect`) gets only the lines and dots that reach it.
+  Standard pages are far below the cap and draw as before.
+- **PDF malformations** (amends "PDF import"): both cores follow CoreGraphics. The page count is the page tree's root
+  `/Count` (an integer from 1 to the number of objects); a file with at most 2000 pages one of which cannot be read
+  (a cycle in `Kids`, a kid that is missing or not a page, fewer leaves than `/Count`, a number written with an
+  exponent such as `1e308`) is «El archivo no es un PDF que se pueda abrir»; the cross-reference that `startxref` leads
+  to is trusted, and only when there is none is it rebuilt (then the file needs a `trailer` naming the catalog); a
+  page whose `/Contents` array holds anything but streams has no text. `conformance/pdf/files/malformed-*.pdf`.
+- **`.libreta` streaming**: import and export stream the archive (JSON parsed incrementally, base64 decoded into
+  temporary files under `<library>/tmp`, hashed while decoding), so memory does not grow with the archive (≤ 64 MB of
+  peak RSS for a 60 MB PDF on the CLI; the Android core fits a 256 MB heap). Carried images must already follow the
+  stored-image rules (PNG/JPEG, no EXIF rotation, ≤ 4096 px a side, ≤ 50 MB and 100 Mpx): an archive is never re-encoded
+  on import, and one that breaks a rule is `invalid` «Una imagen del archivo .libreta no es válida…». Android refuses a
+  PDF larger than a third of its heap («… es demasiado grande para la memoria de este dispositivo»).
+- **Durability of assets**: asset files are written to a temporary file, flushed (`F_FULLFSYNC` on Apple, `fsync`
+  elsewhere), renamed into place and the directory flushed, before the row that names them commits; SQLite runs with
+  `fullfsync` and `checkpoint_fullfsync` on Apple. Temporary files older than a day are removed by maintenance.
+
+### Apple apps, 2026-12-09 (review round 1)
+
+- **Escritura a texto**: grouping into lines and words, baseline / x-height estimation, the new-line trigger,
+  placement and the scratch-out / split-join gestures live in the apps for now, as twins with the same thresholds
+  (`App/Shared/Model/HandwritingLayout.swift`, `android/app/.../HandwritingLayout.kt`); moving them into the cores
+  with a conformance corpus is pending. Recognized text is stored as a `plain` text box (what was written
+  shows literally; into an existing Markdown box it is escaped). Thresholds: docs/APP_NOTES.md "Escritura a texto".
+  The box's first baseline sits on the handwriting's baseline, snapped to the nearest rule on ruled paper.
+- **Pen tap**: a stroke of at most 300 ms and 3 screen points of travel over a text box or image selects it instead
+  of inking (any pen; not in «Escritura a texto», where it is the dot of an i).
+- **Palm rejection on iPad**: finger contacts are ignored while the Pencil draws and for 300 ms after it lifts, and
+  contacts with `majorRadius` ≥ 30 pt are never taps.
+- **Automatic ink**: a tool color equal to a paper's default ink (`#1C1C1E`, `#F5F5F5`) means «automático» and follows
+  the paper; the first color button is the paper's default ink.
+- **Permanent deletion**: «Vaciar Papelera» and «Eliminar definitivamente» ask for confirmation (wording as Android's,
+  with the number of items when emptying).

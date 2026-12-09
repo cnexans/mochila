@@ -1,0 +1,690 @@
+import LibretaCore
+import SwiftUI
+
+/// Modal prompts of the library.
+enum LibraryPrompt: Identifiable {
+    case newFolder(parentId: String?)
+    case renameNotebook(id: String, title: String)
+    case renameFolder(id: String, title: String)
+
+    var id: String {
+        switch self {
+        case .newFolder(let p): return "newFolder.\(p ?? "root")"
+        case .renameNotebook(let id, _): return "renameNotebook.\(id)"
+        case .renameFolder(let id, _): return "renameFolder.\(id)"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .newFolder: return "Nueva carpeta"
+        case .renameNotebook: return "Renombrar libreta"
+        case .renameFolder: return "Renombrar carpeta"
+        }
+    }
+
+    var initialText: String {
+        switch self {
+        case .newFolder: return ""
+        case .renameNotebook(_, let t), .renameFolder(_, let t): return t
+        }
+    }
+
+    var confirm: String {
+        if case .newFolder = self { return "Crear" }
+        return "Renombrar"
+    }
+}
+
+/// «Mover a…» target picker.
+struct MoveRequest: Identifiable {
+    enum Item { case notebook(String), folder(String) }
+    var item: Item
+    var id: String {
+        switch item {
+        case .notebook(let id): return "n.\(id)"
+        case .folder(let id): return "f.\(id)"
+        }
+    }
+}
+
+/// The library's sidebar (docs/mockups/Library: Biblioteca, Carpetas, Papelera).
+struct LibrarySidebar: View {
+    @Bindable var library: LibraryModel
+    var onPrompt: (LibraryPrompt) -> Void
+    var onMove: (MoveRequest) -> Void
+
+    var body: some View {
+        List(selection: Binding(get: { library.section }, set: { if let s = $0 { library.section = s } })) {
+            Section("Biblioteca") {
+                row("Todas las libretas", systemImage: "books.vertical", id: AccessibilityID.sidebarAll).tag(LibrarySection.all)
+                row("Favoritas", systemImage: "star", id: AccessibilityID.sidebarFavorites).tag(LibrarySection.favorites)
+                row("Recientes", systemImage: "clock", id: AccessibilityID.sidebarRecents).tag(LibrarySection.recents)
+            }
+            Section("Carpetas") {
+                ForEach(library.flatFolders) { node in
+                    folderRow(node).tag(LibrarySection.folder(node.id))
+                }
+                Button {
+                    onPrompt(.newFolder(parentId: nil))
+                } label: {
+                    Label("Nueva carpeta", systemImage: "folder.badge.plus").foregroundStyle(Theme.accent)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Nueva carpeta")
+            }
+            Section {
+                row(library.trashCount > 0 ? "Papelera · \(library.trashCount)" : "Papelera", systemImage: "trash",
+                    id: AccessibilityID.sidebarTrash)
+                    .tag(LibrarySection.trash)
+            } footer: {
+                Text("Biblioteca local de este dispositivo\nSin sincronización · se comparte con .libreta")
+                    .scaledFont(11.5, relativeTo: .caption)
+                    .foregroundStyle(Theme.secondaryText)
+                    .padding(.top, 6)
+            }
+        }
+        .listStyle(.sidebar)
+        .scrollContentBackground(.hidden)
+        .background(Theme.sidebar)
+        .accessibilityLabel("Biblioteca")
+    }
+
+    private func row(_ title: String, systemImage: String, id: String) -> some View {
+        Label(title, systemImage: systemImage)
+            .accessibilityIdentifier(id)
+            .accessibilityLabel(title)
+    }
+
+    private func folderRow(_ node: FolderNode) -> some View {
+        Label(node.folder.title, systemImage: "folder")
+            .padding(.leading, Double(node.depth) * 16)
+            .accessibilityIdentifier(AccessibilityID.sidebarFolder(node.id))
+            .accessibilityLabel("Carpeta \(node.folder.title)")
+            .dropDestination(for: String.self) { ids, _ in
+                for id in ids where id.hasPrefix("notebook:") {
+                    library.moveNotebook(String(id.dropFirst(9)), to: node.id)
+                }
+                return true
+            }
+            .contextMenu {
+                Button("Renombrar…") { onPrompt(.renameFolder(id: node.id, title: node.folder.title)) }
+                Button("Nueva subcarpeta…") { onPrompt(.newFolder(parentId: node.id)) }
+                Button("Mover a…") { onMove(MoveRequest(item: .folder(node.id))) }
+                Divider()
+                Button("Mover a la Papelera", role: .destructive) { library.trashFolder(node.id) }
+            }
+    }
+}
+
+/// The library's main area: header, folder chips, then the covers grid, the search results or the trash.
+struct LibraryContentView: View {
+    @Bindable var library: LibraryModel
+    let app: AppModel
+    var onNewNotebook: () -> Void
+    var onPrompt: (LibraryPrompt) -> Void
+    var onMove: (MoveRequest) -> Void
+    var onChangeCover: (Notebook) -> Void
+    var onImportPDF: () -> Void
+    var onImportLibreta: () -> Void
+    var onExport: (Notebook, FileKind) -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            Divider().overlay(Theme.border)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if library.isSearching {
+                        SearchResultsView(library: library, app: app)
+                    } else if library.section == .trash {
+                        TrashView(library: library, app: app)
+                    } else {
+                        if !library.subfolders.isEmpty || library.section == .all || library.currentFolderId != nil {
+                            chips.padding(.bottom, 26)
+                        }
+                        grid
+                    }
+                }
+                .padding(.horizontal, 32)
+                .padding(.vertical, 22)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .background(Theme.libraryBackground)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.library)
+    }
+
+    // MARK: Header
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            Text(library.isSearching ? "Resultados" : library.sectionTitle)
+                .scaledFont(18, weight: .bold, relativeTo: .title3)
+                .foregroundStyle(Theme.primaryText)
+                .lineLimit(1)
+                .accessibilityIdentifier(AccessibilityID.libraryTitle)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 12)
+            TextField("Buscar en libretas, texto y PDFs", text: $library.searchText)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 280)
+                .accessibilityLabel("Buscar")
+                .accessibilityIdentifier(AccessibilityID.librarySearch)
+            Menu {
+                Picker("Ordenar por", selection: $library.sort) {
+                    ForEach(LibrarySort.allCases) { Text($0.displayName).tag($0) }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                Text("Ordenar: \(library.sort.displayName)")
+            }
+            .borderlessMenuStyle()
+            .fixedSize()
+            .accessibilityLabel("Ordenar: \(library.sort.displayName)")
+            .accessibilityIdentifier(AccessibilityID.librarySort)
+            Menu {
+                Button("Libreta…", action: onNewNotebook)
+                    .accessibilityIdentifier(AccessibilityID.libraryNewNotebook)
+                Button("Carpeta…") { onPrompt(.newFolder(parentId: library.currentFolderId)) }
+                    .accessibilityIdentifier(AccessibilityID.libraryNewFolder)
+                Divider()
+                Button("Importar PDF…", action: onImportPDF)
+                    .accessibilityIdentifier(AccessibilityID.libraryImportPDF)
+                Button("Importar .libreta…", action: onImportLibreta)
+                    .accessibilityIdentifier(AccessibilityID.libraryImportLibreta)
+            } label: {
+                Text("+ Nueva").fontWeight(.semibold)
+            }
+            .menuStyle(.button)
+            .buttonStyle(.borderedProminent)
+            .tint(Theme.accent)
+            .fixedSize()
+            .accessibilityLabel("Nueva")
+            .accessibilityIdentifier(AccessibilityID.libraryNew)
+        }
+        .padding(.horizontal, 24)
+        .frame(height: 56)
+    }
+
+    // MARK: Folder chips
+
+    private var chips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 12) {
+                ForEach(library.subfolders, id: \.folder.id) { item in
+                    Button {
+                        library.section = .folder(item.folder.id)
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "folder").foregroundStyle(Theme.accent)
+                            Text("\(item.folder.title) · \(item.count)").fontWeight(.medium)
+                        }
+                        .padding(.horizontal, 14)
+                        .frame(height: 52)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Carpeta \(item.folder.title), \(item.count) elementos")
+                    .accessibilityIdentifier(AccessibilityID.folderChip(item.folder.id))
+                    .dropDestination(for: String.self) { ids, _ in
+                        for id in ids where id.hasPrefix("notebook:") { library.moveNotebook(String(id.dropFirst(9)), to: item.folder.id) }
+                        return true
+                    }
+                    .contextMenu {
+                        Button("Renombrar…") { onPrompt(.renameFolder(id: item.folder.id, title: item.folder.title)) }
+                        Button("Mover a…") { onMove(MoveRequest(item: .folder(item.folder.id))) }
+                        Divider()
+                        Button("Mover a la Papelera", role: .destructive) { library.trashFolder(item.folder.id) }
+                    }
+                }
+                Button(action: onImportPDF) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "doc.badge.plus")
+                        Text("Importar PDF…").fontWeight(.medium)
+                    }
+                    .foregroundStyle(Theme.accent)
+                    .padding(.horizontal, 14)
+                    .frame(height: 52)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Importar PDF")
+            }
+        }
+    }
+
+    // MARK: Grid
+
+    private static let coverWidth = 140.0
+
+    private var grid: some View {
+        Group {
+            if library.notebooks.isEmpty {
+                VStack(spacing: 10) {
+                    Image(systemName: "book.closed").scaledFont(40, relativeTo: .title3).foregroundStyle(Theme.secondaryText)
+                    Text(emptyText).foregroundStyle(Theme.secondaryText)
+                    if library.section != .favorites && library.section != .recents {
+                        Button("Nueva libreta", action: onNewNotebook).buttonStyle(.borderedProminent).tint(Theme.accent)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, 80)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier(AccessibilityID.libraryEmpty)
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.coverWidth, maximum: Self.coverWidth + 40), spacing: 20, alignment: .top)],
+                          alignment: .leading, spacing: 26) {
+                    // Every cover sits at the bottom of a slot as tall as the tallest cover, so titles and dates line
+                    // up across a row whatever the paper (A4, Carta, apaisado, PDF…).
+                    let slot = NotebookCell.coverSlotHeight(library.notebooks, width: Self.coverWidth)
+                    ForEach(library.notebooks, id: \.notebook.id) { summary in
+                        NotebookCell(summary: summary, app: app, library: library, coverWidth: Self.coverWidth, coverSlot: slot,
+                                     onPrompt: onPrompt, onMove: onMove, onChangeCover: onChangeCover, onExport: onExport)
+                    }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier(AccessibilityID.libraryGrid)
+            }
+        }
+    }
+
+    private var emptyText: String {
+        switch library.section {
+        case .favorites: return "Todavía no hay libretas favoritas"
+        case .recents: return "Todavía no abriste ninguna libreta"
+        case .folder: return "Esta carpeta está vacía"
+        default: return "Tu biblioteca está vacía"
+        }
+    }
+}
+
+/// One notebook of the grid: cover, title, «fecha · N pág.», context menu.
+struct NotebookCell: View {
+    let summary: NotebookSummary
+    let app: AppModel
+    let library: LibraryModel
+    let coverWidth: Double
+    /// Height of the cover's slot (the tallest cover of the grid): the cover is bottom-aligned in it.
+    var coverSlot: Double = 0
+    var onPrompt: (LibraryPrompt) -> Void
+    var onMove: (MoveRequest) -> Void
+    var onChangeCover: (Notebook) -> Void
+    var onExport: (Notebook, FileKind) -> Void
+
+    private var notebook: Notebook { summary.notebook }
+    private var subtitle: String {
+        var s = LibraryFormat.date(notebook.updatedAt) + " · " + LibraryFormat.pages(summary.pageCount)
+        if case .pdf = summary.firstPage?.background { s += " · PDF" }
+        return s
+    }
+
+    /// The tallest cover among `summaries` at `width` (covers take their first page's proportions).
+    static func coverHeight(_ summary: NotebookSummary, width: Double) -> Double {
+        CoverRenderer.coverSize(for: summary.firstPage?.paper ?? summary.notebook.defaultPaper, width: width).height
+    }
+
+    static func coverSlotHeight(_ summaries: [NotebookSummary], width: Double) -> Double {
+        summaries.map { coverHeight($0, width: width) }.max() ?? 0
+    }
+
+    var body: some View {
+        Button {
+            app.openNotebook(notebook.id)
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                ZStack(alignment: .topTrailing) {
+                    NotebookCoverView(notebook: notebook, firstPage: summary.firstPage, width: coverWidth, service: app.thumbnails)
+                        .accessibilityIdentifier(AccessibilityID.notebookCover(notebook.id))
+                        .accessibilityValue("\(notebook.cover.design.rawValue)|\(notebook.cover.color)|\(notebook.cover.showTitle)")
+                    if notebook.favorite {
+                        Image(systemName: "star.fill")
+                            .scaledFont(11, relativeTo: .caption)
+                            .foregroundStyle(.yellow)
+                            .padding(5)
+                            .background(Circle().fill(.black.opacity(0.35)))
+                            .padding(6)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .frame(width: coverWidth, height: max(coverSlot, Self.coverHeight(summary, width: coverWidth)), alignment: .bottom)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(notebook.title)
+                        .scaledFont(13, weight: .medium, relativeTo: .subheadline)
+                        .foregroundStyle(Theme.primaryText)
+                        .lineLimit(2, reservesSpace: true)
+                    Text(subtitle)
+                        .scaledFont(11.5, relativeTo: .caption)
+                        .foregroundStyle(Theme.secondaryText)
+                        .lineLimit(1)
+                }
+                .frame(width: coverWidth, alignment: .leading)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(notebook.title), \(subtitle)")
+        .accessibilityHint("Abre la libreta")
+        .accessibilityIdentifier(AccessibilityID.notebook(notebook.id))
+        .draggable("notebook:\(notebook.id)")
+        .contextMenu {
+            Button("Abrir") { app.openNotebook(notebook.id) }
+            Divider()
+            Button("Renombrar…") { onPrompt(.renameNotebook(id: notebook.id, title: notebook.title)) }
+            Button("Cambiar portada…") { onChangeCover(notebook) }
+            Button("Duplicar") { library.duplicateNotebook(notebook.id) }
+            Button("Mover a…") { onMove(MoveRequest(item: .notebook(notebook.id))) }
+            Menu("Exportar") {
+                Button("Libreta (.libreta)…") { onExport(notebook, .libreta) }
+                Button("PDF…") { onExport(notebook, .pdf) }
+            }
+            Button(notebook.favorite ? "Quitar de Favoritas" : "Añadir a Favoritas") {
+                library.setFavorite(notebook.id, !notebook.favorite)
+            }
+            Divider()
+            Button("Eliminar", role: .destructive) { library.trashNotebook(notebook.id) }
+        }
+    }
+}
+
+/// Search results: notebooks by title, typed text and PDF text, with page thumbnails; opens at the page.
+struct SearchResultsView: View {
+    let library: LibraryModel
+    let app: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if library.searchResults.isEmpty {
+                Text("Sin resultados para «\(library.searchText)»")
+                    .foregroundStyle(Theme.secondaryText)
+                    .padding(.top, 40)
+            }
+            ForEach(library.searchResults) { result in
+                Button {
+                    app.openNotebook(result.hit.notebookId, pageId: result.hit.pageId)
+                } label: {
+                    HStack(alignment: .top, spacing: 14) {
+                        if let pageId = result.hit.pageId {
+                            PageThumbnailView(pageId: pageId, aspect: result.pageAspect, width: 60, version: "\(library.revision)",
+                                              service: app.thumbnails)
+                                .overlay(Rectangle().stroke(Theme.border))
+                        } else if let nb = library.notebook(result.hit.notebookId) {
+                            NotebookCoverView(notebook: nb, firstPage: nil, width: 60, service: app.thumbnails)
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(result.hit.notebookTitle).scaledFont(13, weight: .semibold, relativeTo: .subheadline)
+                            Text(kindLabel(result.hit)).scaledFont(11.5, relativeTo: .caption).foregroundStyle(Theme.secondaryText)
+                            Text(highlighted(result.hit.snippet)).scaledFont(12.5, relativeTo: .subheadline).lineLimit(3)
+                        }
+                        Spacer()
+                    }
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Theme.card))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("\(result.hit.notebookTitle), \(kindLabel(result.hit)): \(result.hit.snippet)")
+                .accessibilityIdentifier(AccessibilityID.searchHit(result.index))
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.searchResults)
+    }
+
+    private func kindLabel(_ hit: SearchHit) -> String {
+        switch hit.kind {
+        case .notebook: return "Título"
+        case .text: return "Texto · página \(hit.pageNumber ?? 1)"
+        case .pdf: return "PDF · página \(hit.pageNumber ?? 1)"
+        }
+    }
+
+    /// «match» → bold.
+    private func highlighted(_ snippet: String) -> AttributedString {
+        var out = AttributedString()
+        var rest = Substring(snippet)
+        while let open = rest.firstIndex(of: "«") {
+            out += AttributedString(String(rest[..<open]))
+            rest = rest[rest.index(after: open)...]
+            if let close = rest.firstIndex(of: "»") {
+                var m = AttributedString(String(rest[..<close]))
+                m.inlinePresentationIntent = .stronglyEmphasized
+                m.backgroundColor = Color.yellow.opacity(0.35)
+                out += m
+                rest = rest[rest.index(after: close)...]
+            }
+        }
+        out += AttributedString(String(rest))
+        return out
+    }
+}
+
+/// Papelera: restore or delete forever (notebooks, folders, pages).
+struct TrashView: View {
+    let library: LibraryModel
+    let app: AppModel
+    /// The permanent deletion waiting for confirmation.
+    @State private var confirming: TrashConfirmation?
+
+    var body: some View {
+        content
+            .confirmationDialog(confirming?.title ?? "", isPresented: Binding(get: { confirming != nil },
+                                                                              set: { if !$0 { confirming = nil } }),
+                                titleVisibility: .visible, presenting: confirming) { c in
+                Button(c.button, role: .destructive) { perform(c) }
+                    .accessibilityIdentifier(AccessibilityID.trashConfirm)
+                Button("Cancelar", role: .cancel) {}
+            } message: { c in
+                Text(c.message)
+            }
+    }
+
+    private func perform(_ c: TrashConfirmation) {
+        switch c.action {
+        case .empty: library.emptyTrash()
+        case .notebook(let id): library.deleteNotebookForever(id)
+        case .folder(let id): library.deleteFolderForever(id)
+        case .page(let id): library.deletePagesForever([id])
+        }
+        confirming = nil
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                Text("Lo que está en la Papelera se elimina definitivamente a los 30 días.")
+                    .scaledFont(12.5, relativeTo: .subheadline).foregroundStyle(Theme.secondaryText)
+                Spacer()
+                if library.trashCount > 0 {
+                    Button("Vaciar Papelera", role: .destructive) { confirming = .emptyTrash(count: library.trashCount) }
+                        .accessibilityIdentifier(AccessibilityID.trashEmpty)
+                }
+            }
+            if library.trashCount == 0 {
+                Text("La Papelera está vacía").foregroundStyle(Theme.secondaryText).padding(.top, 40)
+            }
+            if !library.trash.notebooks.isEmpty {
+                Text("Libretas").font(.headline)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140, maximum: 180), spacing: 20, alignment: .top)], alignment: .leading, spacing: 22) {
+                    ForEach(library.trash.notebooks) { nb in
+                        VStack(alignment: .leading, spacing: 6) {
+                            NotebookCoverView(notebook: nb, firstPage: nil, width: 140, service: app.thumbnails).opacity(0.8)
+                            Text(nb.title).scaledFont(13, weight: .medium, relativeTo: .subheadline).lineLimit(2)
+                            HStack(spacing: 6) {
+                                Button("Restaurar") { library.restoreNotebook(nb.id) }
+                                    .accessibilityIdentifier(AccessibilityID.trashRestore(nb.id))
+                                Button("Eliminar", role: .destructive) { confirming = .notebook(nb) }
+                                    .accessibilityLabel("Eliminar definitivamente")
+                                    .accessibilityIdentifier(AccessibilityID.trashDelete(nb.id))
+                            }
+                            .controlSize(.small)
+                        }
+                        .frame(width: 140, alignment: .leading)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier(AccessibilityID.trashNotebook(nb.id))
+                    }
+                }
+            }
+            if !library.trash.folders.isEmpty {
+                Text("Carpetas").font(.headline)
+                ForEach(library.trash.folders) { f in
+                    HStack {
+                        Label(f.title, systemImage: "folder")
+                        Spacer()
+                        Button("Restaurar") { library.restoreFolder(f.id) }
+                            .accessibilityIdentifier(AccessibilityID.trashRestore(f.id))
+                        Button("Eliminar definitivamente", role: .destructive) { confirming = .folder(f) }
+                            .accessibilityIdentifier(AccessibilityID.trashDelete(f.id))
+                    }
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Theme.card))
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier(AccessibilityID.trashFolder(f.id))
+                }
+            }
+            if !library.trash.pages.isEmpty {
+                Text("Páginas").font(.headline)
+                ForEach(library.trash.pages) { p in
+                    HStack(spacing: 12) {
+                        PageThumbnailView(pageId: p.id, aspect: p.paper.height / max(p.paper.width, 1), width: 44,
+                                          version: "\(p.updatedAt)", service: app.thumbnails)
+                        Text("Página de «\(library.notebook(p.notebookId)?.title ?? "")»")
+                        Spacer()
+                        Button("Restaurar") { library.restorePages([p.id]) }
+                            .accessibilityIdentifier(AccessibilityID.trashRestore(p.id))
+                        Button("Eliminar definitivamente", role: .destructive) {
+                            confirming = .page(p, notebookTitle: library.notebook(p.notebookId)?.title ?? "")
+                        }
+                            .accessibilityIdentifier(AccessibilityID.trashDelete(p.id))
+                    }
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Theme.card))
+                }
+            }
+        }
+    }
+}
+
+/// A permanent deletion from the Papelera, confirmed first (same wording as Android).
+struct TrashConfirmation: Equatable {
+    enum Action: Equatable {
+        case empty
+        case notebook(String)
+        case folder(String)
+        case page(String)
+    }
+
+    var action: Action
+    var title: String
+    var message: String
+    var button: String
+
+    static func emptyTrash(count: Int) -> TrashConfirmation {
+        let items = count == 1 ? "1 elemento" : "\(count) elementos"
+        return TrashConfirmation(action: .empty, title: "Vaciar Papelera",
+                                 message: "Se eliminará para siempre todo lo que hay en la Papelera (\(items)).",
+                                 button: "Vaciar Papelera")
+    }
+
+    static func notebook(_ nb: Notebook) -> TrashConfirmation {
+        TrashConfirmation(action: .notebook(nb.id), title: "¿Eliminar «\(nb.title)» definitivamente?",
+                          message: "Se eliminará para siempre la libreta con todas sus páginas.", button: "Eliminar definitivamente")
+    }
+
+    static func folder(_ f: Folder) -> TrashConfirmation {
+        TrashConfirmation(action: .folder(f.id), title: "¿Eliminar la carpeta «\(f.title)» definitivamente?",
+                          message: "Se eliminará para siempre la carpeta con todo lo que contiene.", button: "Eliminar definitivamente")
+    }
+
+    static func page(_ p: Page, notebookTitle: String) -> TrashConfirmation {
+        TrashConfirmation(action: .page(p.id), title: "¿Eliminar la página definitivamente?",
+                          message: "Se eliminará para siempre esta página de «\(notebookTitle)».", button: "Eliminar definitivamente")
+    }
+}
+
+/// Text prompt sheet (new folder, rename).
+struct PromptSheet: View {
+    let prompt: LibraryPrompt
+    var onDone: (String?) -> Void
+    @State private var text: String = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(prompt.title).font(.headline)
+            TextField("Nombre", text: $text)
+                .textFieldStyle(.roundedBorder)
+                .focused($focused)
+                .onSubmit { onDone(text) }
+                .accessibilityIdentifier(AccessibilityID.promptField)
+                .accessibilityLabel("Nombre")
+            HStack {
+                Spacer()
+                Button("Cancelar") { onDone(nil) }
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier(AccessibilityID.promptCancel)
+                Button(prompt.confirm) { onDone(text) }
+                    .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier(AccessibilityID.promptConfirm)
+            }
+        }
+        .padding(20)
+        .frame(width: 360)
+        .onAppear { text = prompt.initialText; focused = true }
+    }
+}
+
+/// «Mover a…»: the library root or a folder.
+struct MoveSheet: View {
+    let library: LibraryModel
+    let request: MoveRequest
+    var onDone: () -> Void
+
+    private var excluded: Set<String> {
+        guard case .folder(let id) = request.item else { return [] }
+        // A folder cannot move into itself or its subtree.
+        var out: Set<String> = [id]
+        var changed = true
+        while changed {
+            changed = false
+            for f in library.allFolders where f.parentId.map(out.contains) == true && !out.contains(f.id) {
+                out.insert(f.id); changed = true
+            }
+        }
+        return out
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Mover a…").font(.headline)
+            List {
+                Button { move(to: nil) } label: { Label("Biblioteca (sin carpeta)", systemImage: "books.vertical") }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier(AccessibilityID.moveTarget(nil))
+                ForEach(library.flatFolders.filter { !excluded.contains($0.id) }) { node in
+                    Button { move(to: node.id) } label: {
+                        Label(node.folder.title, systemImage: "folder").padding(.leading, Double(node.depth) * 16)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier(AccessibilityID.moveTarget(node.id))
+                }
+            }
+            .frame(minHeight: 220)
+            HStack { Spacer(); Button("Cancelar", action: onDone).keyboardShortcut(.cancelAction) }
+        }
+        .padding(20)
+        .frame(width: 380, height: 360)
+    }
+
+    private func move(to folderId: String?) {
+        switch request.item {
+        case .notebook(let id): library.moveNotebook(id, to: folderId)
+        case .folder(let id): library.moveFolder(id, to: folderId)
+        }
+        onDone()
+    }
+}

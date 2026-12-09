@@ -1,0 +1,147 @@
+// :app — Libreta for Android (Compose, Material 3). Stage 1: local only — the one network access is the consented
+// one-time download of the handwriting model (docs/SPEC.md "Escritura a texto").
+// The library lives in the app's private storage (filesDir/libreta); notebooks travel as .libreta files, PDFs and
+// images through the system pickers and the share sheet. See docs/SPEC.md and docs/ANDROID_NOTES.md ("App").
+import com.android.build.api.variant.AndroidComponentsExtension
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
+}
+
+android {
+    namespace = "dev.libreta.app"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "dev.libreta.app"
+        // Android 14+ (docs/SPEC.md); the Kotlin core needs API 26+ (docs/ANDROID_NOTES.md).
+        minSdk = 34
+        targetSdk = 35
+        versionCode = 1
+        versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    // The shared conformance corpus also runs on the device (ConformanceOnDeviceTest), and the .libreta written by the
+    // Swift CLI for the cross-platform round trip (`make e2e-android` writes it into build/cli-fixture) ships with the
+    // instrumented tests.
+    sourceSets["androidTest"].assets.srcDir(rootProject.projectDir.resolve("../conformance"))
+    sourceSets["androidTest"].assets.srcDir(layout.buildDirectory.dir("cli-fixture"))
+    // The handwriting fixtures of the Apple tests (Hershey script phrases), read by HandwritingTest.
+    sourceSets["androidTest"].assets.srcDir(layout.buildDirectory.dir("handwriting-fixture"))
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+
+    packaging {
+        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    }
+
+    androidResources {
+        // The MathJax bundle and the fonts are read as they are (no compression: fonts are memory-mapped).
+        noCompress += listOf("ttf", "js")
+    }
+}
+
+// Shared files of the repository packaged as app assets: the MathJax bundle (shared/mathjax, the same file Apple
+// runs in JavaScriptCore) and the OFL fonts (shared/fonts).
+abstract class SharedAssetsTask : DefaultTask() {
+    @get:InputDirectory
+    abstract val mathjax: DirectoryProperty
+
+    @get:InputDirectory
+    abstract val fonts: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        File(out, "mathjax").mkdirs()
+        File(out, "fonts").mkdirs()
+        mathjax.get().asFile.resolve("mathjax-tex-svg.js").copyTo(File(out, "mathjax/mathjax-tex-svg.js"))
+        mathjax.get().asFile.resolve("VERSION").copyTo(File(out, "mathjax/VERSION"))
+        // Licenses travel with what they cover (Apache-2.0 for MathJax, OFL-1.1 for the fonts).
+        mathjax.get().asFile.resolve("LICENSE").copyTo(File(out, "mathjax/LICENSE"))
+        fonts.get().asFile.listFiles { f -> f.name.endsWith(".ttf") || (f.name.startsWith("OFL-") && f.name.endsWith(".txt")) }!!
+            .forEach { it.copyTo(File(out, "fonts/${it.name}")) }
+    }
+}
+
+val handwritingFixture = tasks.register<Copy>("libretaHandwritingFixture") {
+    from(rootProject.layout.projectDirectory.file("../App/LibretaTests/Fixtures/handwriting-hershey.json"))
+    into(layout.buildDirectory.dir("handwriting-fixture/handwriting"))
+}
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("AndroidTestAssets") }.configureEach { dependsOn(handwritingFixture) }
+
+val sharedAssets = tasks.register<SharedAssetsTask>("libretaSharedAssets") {
+    mathjax.set(rootProject.layout.projectDirectory.dir("../shared/mathjax"))
+    fonts.set(rootProject.layout.projectDirectory.dir("../shared/fonts"))
+    outputDir.set(layout.buildDirectory.dir("generated/libreta-assets"))
+}
+
+extensions.getByType(AndroidComponentsExtension::class.java).onVariants { variant ->
+    variant.sources.assets?.addGeneratedSourceDirectory(sharedAssets, SharedAssetsTask::outputDir)
+}
+
+dependencies {
+    implementation(project(":core"))
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material3.adaptive)
+    implementation(libs.androidx.compose.material.icons.extended)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    // Low-latency ink (front-buffered rendering) and motion prediction (docs/SPEC.md "Input").
+    implementation(libs.androidx.graphics.core)
+    implementation(libs.androidx.input.motionprediction)
+    // MathJax runs in an isolated JavaScript sandbox (no network, no DOM).
+    implementation(libs.androidx.javascriptengine)
+    implementation(libs.androidx.concurrent.futures)
+    // «Escritura a texto» (docs/SPEC.md): ML Kit Digital Ink, on device; its model is downloaded once after consent
+    // (the app's only network access). ML Kit's usage logging is cut off: the manifest unregisters the transport
+    // backend (CCT), so its events have nowhere to go and are dropped (NoNetworkTest checks it).
+    implementation(libs.mlkit.digital.ink)
+    debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+
+    testImplementation(libs.junit)
+
+    androidTestImplementation(testFixtures(project(":core")))
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+}

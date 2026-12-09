@@ -1,0 +1,158 @@
+{
+  "results": [
+    {
+      "fn": "sortkey.between",
+      "out": "a0"
+    },
+    {
+      "fn": "sortkey.between",
+      "out": "a1"
+    },
+    {
+      "fn": "sortkey.between",
+      "out": "Zz"
+    },
+    {
+      "fn": "sortkey.between",
+      "out": "a0V"
+    },
+    {
+      "fn": "sortkey.between",
+      "out": "a0l"
+    },
+    {
+      "fn": "sortkey.between",
+      "out": "a0G"
+    },
+    {
+      "fn": "sortkey.between",
+      "out": "ZzV"
+    },
+    {
+      "fn": "sortkey.between",
+      "out": "a0"
+    },
+    {
+      "fn": "sortkey.between",
+      "out": "b00"
+    },
+    {
+      "fn": "sortkey.between",
+      "out": "zzzzzzzzzzzzzzzzzzzzzzzzzzzV"
+    },
+    {
+      "fn": "sortkey.between",
+      "out": "A00000000000000000000000000"
+    },
+    {
+      "fn": "sortkey.between",
+      "out": "Zx"
+    },
+    {
+      "fn": "sortkey.between",
+      "out": "b127"
+    },
+    {
+      "fn": "sortkey.between",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Claves de orden no ordenadas: a1 >= a0"
+        }
+      }
+    },
+    {
+      "fn": "sortkey.between",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Claves de orden no ordenadas: a0 >= a0"
+        }
+      }
+    },
+    {
+      "fn": "sortkey.between",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Clave de orden no válida: a00"
+        }
+      }
+    },
+    {
+      "fn": "sortkey.between",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Clave de orden no válida: a"
+        }
+      }
+    },
+    {
+      "fn": "sortkey.between",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Clave de orden no válida: a0-"
+        }
+      }
+    },
+    {
+      "fn": "sortkey.betweenN",
+      "out": ["a0", "a1", "a2", "a3", "a4"]
+    },
+    {
+      "fn": "sortkey.betweenN",
+      "out": ["a08", "a0G", "a0O", "a0V", "a0d", "a0l", "a0t"]
+    },
+    {
+      "fn": "sortkey.betweenN",
+      "out": ["Zx", "Zy", "Zz"]
+    },
+    {
+      "fn": "sortkey.betweenN",
+      "out": ["a0", "a1", "a2", "a3"]
+    },
+    {
+      "fn": "sortkey.betweenN",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Claves de orden no ordenadas: a0 >= a0"
+        }
+      }
+    },
+    {
+      "fn": "sortkey.valid",
+      "out": true
+    },
+    {
+      "fn": "sortkey.valid",
+      "out": true
+    },
+    {
+      "fn": "sortkey.valid",
+      "out": false
+    },
+    {
+      "fn": "sortkey.valid",
+      "out": false
+    },
+    {
+      "fn": "sortkey.valid",
+      "out": false
+    },
+    {
+      "fn": "id.isValid",
+      "out": true
+    },
+    {
+      "fn": "id.isValid",
+      "out": false
+    },
+    {
+      "fn": "id.isValid",
+      "out": false
+    }
+  ]
+}

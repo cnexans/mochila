@@ -1,0 +1,739 @@
+{
+ "description": ".libreta import: carried images must follow the stored-image rules (PNG/JPEG, no rotation, longest side <= 4096 px, <= 50 MB); asset data is streamed (escapes, malformed base64, truncation).",
+ "steps": [
+  {
+   "do": "importArchive",
+   "json": {
+    "format": "libreta",
+    "version": 1,
+    "notebook": {
+     "id": "nbimg222222222aa",
+     "title": "Imágenes",
+     "cover": {
+      "design": "none",
+      "color": "#000000"
+     },
+     "defaultPaper": {
+      "template": "blank",
+      "color": "white",
+      "size": "a4",
+      "orientation": "portrait"
+     },
+     "createdAt": 0,
+     "updatedAt": 0
+    },
+    "pages": [
+     {
+      "id": "pgimg222222222aa",
+      "sortKey": "a0",
+      "paper": {
+       "template": "blank",
+       "color": "white",
+       "size": "a4",
+       "orientation": "portrait"
+      },
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 0,
+      "updatedAt": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "etimg222222222aa",
+      "pageId": "pgimg222222222aa",
+      "kind": "image",
+      "zKey": "a0",
+      "data": {
+       "assetId": "e6b5dd1634d058bdab32b21b3a25aa00a8af109185cb81082fc730dd3768418b",
+       "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+       },
+       "frame": {
+        "x": 10,
+        "y": 10,
+        "w": 100,
+        "h": 20
+       },
+       "rotation": 0
+      },
+      "createdAt": 0,
+      "updatedAt": 0
+     }
+    ],
+    "assets": [
+     {
+      "id": "e6b5dd1634d058bdab32b21b3a25aa00a8af109185cb81082fc730dd3768418b",
+      "mime": "image/png",
+      "data": "iVBORw0KGgoAAAANSUhEUgAAE4gAAAABCAAAAAAXehtUAAAAHElEQVR42u3BIQEAAAACIKc73RU2IAUAAAAA7gacocSIyR1/LgAAAABJRU5ErkJggg=="
+     }
+    ]
+   },
+   "note": "PNG wider than 4096 px: refused (stored images never are)"
+  },
+  {
+   "do": "importArchive",
+   "json": {
+    "format": "libreta",
+    "version": 1,
+    "notebook": {
+     "id": "nbimg222222222aa",
+     "title": "Imágenes",
+     "cover": {
+      "design": "none",
+      "color": "#000000"
+     },
+     "defaultPaper": {
+      "template": "blank",
+      "color": "white",
+      "size": "a4",
+      "orientation": "portrait"
+     },
+     "createdAt": 0,
+     "updatedAt": 0
+    },
+    "pages": [
+     {
+      "id": "pgimg222222222aa",
+      "sortKey": "a0",
+      "paper": {
+       "template": "blank",
+       "color": "white",
+       "size": "a4",
+       "orientation": "portrait"
+      },
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 0,
+      "updatedAt": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "etimg222222222aa",
+      "pageId": "pgimg222222222aa",
+      "kind": "image",
+      "zKey": "a0",
+      "data": {
+       "assetId": "1f19970f056cd116a5fe3c02422c1ee1ac827136df470b5c89af492620512aa4",
+       "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+       },
+       "frame": {
+        "x": 10,
+        "y": 10,
+        "w": 100,
+        "h": 20
+       },
+       "rotation": 0
+      },
+      "createdAt": 0,
+      "updatedAt": 0
+     }
+    ],
+    "assets": [
+     {
+      "id": "1f19970f056cd116a5fe3c02422c1ee1ac827136df470b5c89af492620512aa4",
+      "mime": "image/gif",
+      "data": "R0lGODlhAQABAAAAADs="
+     }
+    ]
+   },
+   "note": "not PNG/JPEG: refused"
+  },
+  {
+   "do": "importArchive",
+   "json": {
+    "format": "libreta",
+    "version": 1,
+    "notebook": {
+     "id": "nbimg222222222aa",
+     "title": "Imágenes",
+     "cover": {
+      "design": "none",
+      "color": "#000000"
+     },
+     "defaultPaper": {
+      "template": "blank",
+      "color": "white",
+      "size": "a4",
+      "orientation": "portrait"
+     },
+     "createdAt": 0,
+     "updatedAt": 0
+    },
+    "pages": [
+     {
+      "id": "pgimg222222222aa",
+      "sortKey": "a0",
+      "paper": {
+       "template": "blank",
+       "color": "white",
+       "size": "a4",
+       "orientation": "portrait"
+      },
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 0,
+      "updatedAt": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "etimg222222222aa",
+      "pageId": "pgimg222222222aa",
+      "kind": "image",
+      "zKey": "a0",
+      "data": {
+       "assetId": "2b8a69045db9b9857e3ad84188129f317d6cd779519c350478f4b88b3d94ed67",
+       "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+       },
+       "frame": {
+        "x": 10,
+        "y": 10,
+        "w": 100,
+        "h": 20
+       },
+       "rotation": 0
+      },
+      "createdAt": 0,
+      "updatedAt": 0
+     }
+    ],
+    "assets": [
+     {
+      "id": "2b8a69045db9b9857e3ad84188129f317d6cd779519c350478f4b88b3d94ed67",
+      "mime": "image/png",
+      "data": "iVBORw0KGgpub3QgcmVhbGx5IGEgcG5n"
+     }
+    ]
+   },
+   "note": "PNG signature without a readable header"
+  },
+  {
+   "do": "importArchive",
+   "json": {
+    "format": "libreta",
+    "version": 1,
+    "notebook": {
+     "id": "nbimg222222222aa",
+     "title": "Imágenes",
+     "cover": {
+      "design": "none",
+      "color": "#000000"
+     },
+     "defaultPaper": {
+      "template": "blank",
+      "color": "white",
+      "size": "a4",
+      "orientation": "portrait"
+     },
+     "createdAt": 0,
+     "updatedAt": 0
+    },
+    "pages": [
+     {
+      "id": "pgimg222222222aa",
+      "sortKey": "a0",
+      "paper": {
+       "template": "blank",
+       "color": "white",
+       "size": "a4",
+       "orientation": "portrait"
+      },
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 0,
+      "updatedAt": 0
+     }
+    ],
+    "elements": [],
+    "assets": [
+     {
+      "id": "b221d9dbb083a7f33428d7c2a3c3198ae925614d70210e28716ccaa7cd4ddb79",
+      "mime": "text/plain",
+      "data": "aG9sYQ=="
+     }
+    ]
+   },
+   "note": "neither image nor PDF"
+  },
+  {
+   "do": "importArchive",
+   "json": {
+    "format": "libreta",
+    "version": 1,
+    "notebook": {
+     "id": "nbimg222222222aa",
+     "title": "Imágenes",
+     "cover": {
+      "design": "none",
+      "color": "#000000"
+     },
+     "defaultPaper": {
+      "template": "blank",
+      "color": "white",
+      "size": "a4",
+      "orientation": "portrait"
+     },
+     "createdAt": 0,
+     "updatedAt": 0
+    },
+    "pages": [
+     {
+      "id": "pgimg222222222aa",
+      "sortKey": "a0",
+      "paper": {
+       "template": "blank",
+       "color": "white",
+       "size": "a4",
+       "orientation": "portrait"
+      },
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 0,
+      "updatedAt": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "etimg222222222aa",
+      "pageId": "pgimg222222222aa",
+      "kind": "image",
+      "zKey": "a0",
+      "data": {
+       "assetId": "1ad5c05fe23a1c8ea7a72ea5dc407c6a92d2b11a6d88fbb7641bbe8b71964feb",
+       "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+       },
+       "frame": {
+        "x": 10,
+        "y": 10,
+        "w": 100,
+        "h": 20
+       },
+       "rotation": 0
+      },
+      "createdAt": 0,
+      "updatedAt": 0
+     }
+    ],
+    "assets": [
+     {
+      "id": "1ad5c05fe23a1c8ea7a72ea5dc407c6a92d2b11a6d88fbb7641bbe8b71964feb",
+      "mime": "image/png",
+      "data": "iVBORw0KGgoAAAANSUhEUgAAEAAAAAABCAAAAAB7SjSgAAAAG0lEQVR42u3BAQkAAAACoKY3vR+hpgAAAMC9AdBqAHlTTdNMAAAAAElFTkSuQmCC"
+     }
+    ]
+   },
+   "as": "edge",
+   "note": "4096 px exactly: accepted byte for byte"
+  },
+  {
+   "do": "importArchive",
+   "text": "{\"assets\":[{\"data\":\"\\u0069VBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==\",\"id\":\"664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f\",\"mime\":\"image/png\"}],\"elements\":[{\"createdAt\":0,\"data\":{\"assetId\":\"664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f\",\"crop\":{\"h\":1,\"w\":1,\"x\":0,\"y\":0},\"frame\":{\"h\":20,\"w\":100,\"x\":10,\"y\":10},\"rotation\":0},\"id\":\"etesc222222222aa\",\"kind\":\"image\",\"pageId\":\"pgesc222222222aa\",\"updatedAt\":0,\"zKey\":\"a0\"}],\"format\":\"libreta\",\"notebook\":{\"cover\":{\"color\":\"#000000\",\"design\":\"none\"},\"createdAt\":0,\"defaultPaper\":{\"color\":\"white\",\"orientation\":\"portrait\",\"size\":\"a4\",\"template\":\"blank\"},\"id\":\"nbesc222222222aa\",\"title\":\"Imágenes\",\"updatedAt\":0},\"pages\":[{\"background\":null,\"bookmarked\":false,\"createdAt\":0,\"id\":\"pgesc222222222aa\",\"paper\":{\"color\":\"white\",\"orientation\":\"portrait\",\"size\":\"a4\",\"template\":\"blank\"},\"sortKey\":\"a0\",\"updatedAt\":0}],\"version\":1}",
+   "as": "escaped",
+   "note": "JSON escapes inside an asset's base64 are text like any other"
+  },
+  {
+   "do": "importArchive",
+   "json": {
+    "format": "libreta",
+    "version": 1,
+    "notebook": {
+     "id": "nbimg222222222aa",
+     "title": "Imágenes",
+     "cover": {
+      "design": "none",
+      "color": "#000000"
+     },
+     "defaultPaper": {
+      "template": "blank",
+      "color": "white",
+      "size": "a4",
+      "orientation": "portrait"
+     },
+     "createdAt": 0,
+     "updatedAt": 0
+    },
+    "pages": [
+     {
+      "id": "pgimg222222222aa",
+      "sortKey": "a0",
+      "paper": {
+       "template": "blank",
+       "color": "white",
+       "size": "a4",
+       "orientation": "portrait"
+      },
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 0,
+      "updatedAt": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "etimg222222222aa",
+      "pageId": "pgimg222222222aa",
+      "kind": "image",
+      "zKey": "a0",
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+       },
+       "frame": {
+        "x": 10,
+        "y": 10,
+        "w": 100,
+        "h": 20
+       },
+       "rotation": 0
+      },
+      "createdAt": 0,
+      "updatedAt": 0
+     }
+    ],
+    "assets": [
+     {
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png",
+      "data": "iVBO Rw0K"
+     }
+    ]
+   },
+   "note": "not canonical base64"
+  },
+  {
+   "do": "importArchive",
+   "json": {
+    "format": "libreta",
+    "version": 1,
+    "notebook": {
+     "id": "nbimg222222222aa",
+     "title": "Imágenes",
+     "cover": {
+      "design": "none",
+      "color": "#000000"
+     },
+     "defaultPaper": {
+      "template": "blank",
+      "color": "white",
+      "size": "a4",
+      "orientation": "portrait"
+     },
+     "createdAt": 0,
+     "updatedAt": 0
+    },
+    "pages": [
+     {
+      "id": "pgimg222222222aa",
+      "sortKey": "a0",
+      "paper": {
+       "template": "blank",
+       "color": "white",
+       "size": "a4",
+       "orientation": "portrait"
+      },
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 0,
+      "updatedAt": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "etimg222222222aa",
+      "pageId": "pgimg222222222aa",
+      "kind": "image",
+      "zKey": "a0",
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+       },
+       "frame": {
+        "x": 10,
+        "y": 10,
+        "w": 100,
+        "h": 20
+       },
+       "rotation": 0
+      },
+      "createdAt": 0,
+      "updatedAt": 0
+     }
+    ],
+    "assets": [
+     {
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png",
+      "data": 12
+     }
+    ]
+   },
+   "note": "data is not a string"
+  },
+  {
+   "do": "importArchive",
+   "json": {
+    "format": "libreta",
+    "version": 1,
+    "notebook": {
+     "id": "nbimg222222222aa",
+     "title": "Imágenes",
+     "cover": {
+      "design": "none",
+      "color": "#000000"
+     },
+     "defaultPaper": {
+      "template": "blank",
+      "color": "white",
+      "size": "a4",
+      "orientation": "portrait"
+     },
+     "createdAt": 0,
+     "updatedAt": 0
+    },
+    "pages": [
+     {
+      "id": "pgimg222222222aa",
+      "sortKey": "a0",
+      "paper": {
+       "template": "blank",
+       "color": "white",
+       "size": "a4",
+       "orientation": "portrait"
+      },
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 0,
+      "updatedAt": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "etimg222222222aa",
+      "pageId": "pgimg222222222aa",
+      "kind": "image",
+      "zKey": "a0",
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+       },
+       "frame": {
+        "x": 10,
+        "y": 10,
+        "w": 100,
+        "h": 20
+       },
+       "rotation": 0
+      },
+      "createdAt": 0,
+      "updatedAt": 0
+     }
+    ],
+    "assets": [
+     {
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png",
+      "data": ""
+     }
+    ]
+   },
+   "note": "empty data"
+  },
+  {
+   "do": "importArchive",
+   "json": {
+    "format": "libreta",
+    "version": 1,
+    "notebook": {
+     "id": "nbimg222222222aa",
+     "title": "Imágenes",
+     "cover": {
+      "design": "none",
+      "color": "#000000"
+     },
+     "defaultPaper": {
+      "template": "blank",
+      "color": "white",
+      "size": "a4",
+      "orientation": "portrait"
+     },
+     "createdAt": 0,
+     "updatedAt": 0
+    },
+    "pages": [
+     {
+      "id": "pgimg222222222aa",
+      "sortKey": "a0",
+      "paper": {
+       "template": "blank",
+       "color": "white",
+       "size": "a4",
+       "orientation": "portrait"
+      },
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 0,
+      "updatedAt": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "etimg222222222aa",
+      "pageId": "pgimg222222222aa",
+      "kind": "image",
+      "zKey": "a0",
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+       },
+       "frame": {
+        "x": 10,
+        "y": 10,
+        "w": 100,
+        "h": 20
+       },
+       "rotation": 0
+      },
+      "createdAt": 0,
+      "updatedAt": 0
+     }
+    ],
+    "assets": [
+     {
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png",
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJg===="
+     }
+    ]
+   },
+   "note": "too much padding"
+  },
+  {
+   "do": "importArchive",
+   "json": {
+    "format": "libreta",
+    "version": 1,
+    "notebook": {
+     "id": "nbimg222222222aa",
+     "title": "Imágenes",
+     "cover": {
+      "design": "none",
+      "color": "#000000"
+     },
+     "defaultPaper": {
+      "template": "blank",
+      "color": "white",
+      "size": "a4",
+      "orientation": "portrait"
+     },
+     "createdAt": 0,
+     "updatedAt": 0
+    },
+    "pages": [
+     {
+      "id": "pgimg222222222aa",
+      "sortKey": "a0",
+      "paper": {
+       "template": "blank",
+       "color": "white",
+       "size": "a4",
+       "orientation": "portrait"
+      },
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 0,
+      "updatedAt": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "etimg222222222aa",
+      "pageId": "pgimg222222222aa",
+      "kind": "image",
+      "zKey": "a0",
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+       },
+       "frame": {
+        "x": 10,
+        "y": 10,
+        "w": 100,
+        "h": 20
+       },
+       "rotation": 0
+      },
+      "createdAt": 0,
+      "updatedAt": 0
+     }
+    ],
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "mime": "image/png",
+      "id": "xyz"
+     }
+    ]
+   },
+   "note": "asset id is not a sha256"
+  },
+  {
+   "do": "importArchive",
+   "text": "{\"assets\":[{\"data\":\"aG9sYQ==\",\"id\":\"x\",\"mime\":\"y\"}],\"assets\":[]}",
+   "note": "duplicate root key after a decoded asset"
+  },
+  {
+   "do": "importArchive",
+   "text": "{\"assets\":[{\"data\":\"aG9sYQ==",
+   "note": "truncated inside an asset"
+  },
+  {
+   "do": "importArchive",
+   "text": "{\"assets\":[{\"data\":\"aG9s\\uD800YQ==\"}]}",
+   "note": "lone surrogate inside an asset"
+  },
+  {
+   "do": "assets"
+  },
+  {
+   "do": "notebooks",
+   "sort": "name"
+  }
+ ]
+}

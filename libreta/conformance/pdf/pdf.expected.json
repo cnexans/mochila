@@ -1,0 +1,1196 @@
+{
+  "results": [
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 2,
+        "pageSizes": [
+          [595.28, 841.89],
+          [595.28, 841.89]
+        ],
+        "title": "Apuntes de física"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [400, 300]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [595.28, 841.89]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 7,
+        "pageSizes": [
+          [841.89, 595.28],
+          [595.28, 841.89],
+          [792, 612],
+          [540, 720],
+          [419.53, 595.28],
+          [1, 14400],
+          [420.53, 595.28]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 2,
+        "pageSizes": [
+          [300, 300],
+          [300, 300]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El PDF está protegido con contraseña"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 2,
+        "pageSizes": [
+          [300, 400],
+          [300, 400]
+        ],
+        "title": "Hoja de prueba"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El PDF tiene más de 2000 páginas"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 2,
+        "pageSizes": [
+          [300, 400],
+          [300, 400]
+        ],
+        "title": "Hoja de prueba"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 2,
+        "pageSizes": [
+          [612, 792],
+          [300, 400]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 2,
+        "pageSizes": [
+          [612, 792],
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [14400, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [14400, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [14400, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [14400, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [1, 1]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [792, 612]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola\n12 ác😀ñ\nabȀ"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["", "se lee"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El PDF está protegido con contraseña"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["", ""]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["", ""]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Primera\nSegundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ncero\ntamaño"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": [""]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": [""]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": [""]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": [""]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo", "Hola mundo"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo", "Hola mundo"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "out": null
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "out": null
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "out": null
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "out": null
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "out": null
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "out": null
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "out": "Documento sin título"
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "out": null
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "out": "Apuntes"
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "out": "Presentation1"
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "out": "Libro1"
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "out": null
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "out": "Cálculo diferencial"
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "out": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+      "fn": "pdf.usableTitle",
+      "out": null
+    },
+    {
+      "fn": "pdf.notebookTitle",
+      "out": "Apuntes"
+    },
+    {
+      "fn": "pdf.notebookTitle",
+      "out": "Física II"
+    },
+    {
+      "fn": "pdf.notebookTitle",
+      "out": "scan_0001"
+    },
+    {
+      "fn": "pdf.notebookTitle",
+      "out": ".pdf"
+    },
+    {
+      "fn": "pdf.notebookTitle",
+      "out": "clase 3"
+    },
+    {
+      "fn": "pdf.notebookTitle",
+      "out": "Sin título"
+    },
+    {
+      "fn": "pdf.clean",
+      "out": "hola mundo"
+    },
+    {
+      "fn": "pdf.clean",
+      "out": "a b c d e f g"
+    },
+    {
+      "fn": "pdf.clean",
+      "out": "xyz"
+    },
+    {
+      "fn": "pdf.clean",
+      "out": "fin flor ff ffi ffl st st"
+    },
+    {
+      "fn": "pdf.clean",
+      "out": "línea"
+    },
+    {
+      "fn": "pdf.clean",
+      "out": ""
+    },
+    {
+      "fn": "pdf.clean",
+      "out": ""
+    },
+    {
+      "fn": "pdf.glyphText",
+      "out": "a"
+    },
+    {
+      "fn": "pdf.glyphText",
+      "out": "•"
+    },
+    {
+      "fn": "pdf.glyphText",
+      "out": "á"
+    },
+    {
+      "fn": "pdf.glyphText",
+      "out": "fi"
+    },
+    {
+      "fn": "pdf.glyphText",
+      "out": "ffi"
+    },
+    {
+      "fn": "pdf.glyphText",
+      "out": "ñ"
+    },
+    {
+      "fn": "pdf.glyphText",
+      "out": "AB"
+    },
+    {
+      "fn": "pdf.glyphText",
+      "out": "😀"
+    },
+    {
+      "fn": "pdf.glyphText",
+      "out": "é"
+    },
+    {
+      "fn": "pdf.glyphText",
+      "out": "a"
+    },
+    {
+      "fn": "pdf.glyphText",
+      "out": "é"
+    },
+    {
+      "fn": "pdf.glyphText",
+      "out": ""
+    },
+    {
+      "fn": "pdf.glyphText",
+      "out": ""
+    },
+    {
+      "fn": "pdf.glyphText",
+      "out": ""
+    },
+    {
+      "fn": "pdf.glyphText",
+      "out": " "
+    },
+    {
+      "fn": "pdf.glyphText",
+      "out": "€"
+    },
+    {
+      "fn": "pdf.glyphText",
+      "out": "ﬁ"
+    },
+    {
+      "fn": "pdf.glyphText",
+      "out": ""
+    },
+    {
+      "fn": "pdf.glyphText",
+      "out": ""
+    },
+    {
+      "fn": "pdf.decodeSimple",
+      "out": "Hola €‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ ¡¢£¤¥¦§¨©ª«¬­®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿ"
+    },
+    {
+      "fn": "pdf.decodeSimple",
+      "out": "Hola ÄÅÇÉÑÖÜáàâäãåçéèêëíìîïñóòôöõúùûü†°¢£§•¶ß®©™´¨≠ÆØ∞±≤≥¥µ∂∑∏π∫ªºΩæø¿¡¬√ƒ≈∆«»… ÀÃÕŒœ–—“”‘’÷◊ÿŸ⁄€‹›ﬁﬂ‡·‚„‰ÂÊÁËÈÍÎÏÌÓÔÒÚÛÙıˆ˜¯˘˙˚¸˝˛ˇ"
+    },
+    {
+      "fn": "pdf.decodeSimple",
+      "out": "Hola ¡¢£⁄¥ƒ§¤'“«‹›ﬁﬂ–†‡·¶•‚„”»…‰¿`´ˆ˜¯˘˙¨˚¸˝˛ˇ—ÆªŁØŒºæıłøœß"
+    },
+    {
+      "fn": "pdf.decodeSimple",
+      "out": "Hola €‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ ¡¢£¤¥¦§¨©ª«¬­®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿ"
+    },
+    {
+      "fn": "pdf.parseCMap",
+      "out": {
+        "codeBytes": 1,
+        "cut": false,
+        "entries": 5,
+        "text": "Aáéabc"
+      }
+    },
+    {
+      "fn": "pdf.parseCMap",
+      "out": {
+        "codeBytes": 2,
+        "cut": false,
+        "entries": 4,
+        "text": "xy😀ñ"
+      }
+    },
+    {
+      "fn": "pdf.parseCMap",
+      "out": {
+        "codeBytes": 2,
+        "cut": true,
+        "entries": 0,
+        "text": ""
+      }
+    },
+    {
+      "fn": "pdf.parseCMap",
+      "out": {
+        "codeBytes": 1,
+        "cut": false,
+        "entries": 0,
+        "text": ""
+      }
+    },
+    {
+      "fn": "pdf.worstCase",
+      "out": 1000
+    },
+    {
+      "fn": "pdf.worstCase",
+      "out": 1032000
+    },
+    {
+      "fn": "pdf.worstCase",
+      "out": 1065024000
+    },
+    {
+      "fn": "pdf.worstCase",
+      "out": 1048576000
+    },
+    {
+      "fn": "pdf.worstCase",
+      "out": null
+    },
+    {
+      "fn": "pdf.worstCase",
+      "out": null
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Libreta · Android con S Pen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.ib{width:44px;height:44px;border:0;border-radius:22px;background:transparent;color:#E6E1E5;display:flex;align-items:center;justify-content:center;padding:0}
+.t{width:42px;height:44px;border:0;border-radius:14px;background:transparent;color:#CAC4D0;display:flex;align-items:center;justify-content:center;padding:0;flex-shrink:0}
+.hw{font-family:Caveat,cursive;line-height:24px}
+</style>
+</helmet>
+<div style="width:412px;height:915px;display:flex;flex-direction:column;background:#141218;font-family:Roboto,system-ui,sans-serif;color:#E6E1E5;overflow:hidden;border-radius:28px">
+  <div style="padding:36px 4px 4px;display:flex;align-items:center;gap:0">
+    <a href="Library.dc.html" class="ib" aria-label="Volver a la biblioteca" style="text-decoration:none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+    <div style="flex:1;min-width:0"><div style="font-size:18px;font-weight:500">Diario de ideas</div><div style="font-size:12px;color:#CAC4D0">Página 12 de 40</div></div>
+    <button class="ib" aria-label="Deshacer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 14L4 9l5-5"></path><path d="M4 9h10a6 6 0 010 12h-3"></path></svg></button>
+    <button class="ib" aria-label="Rehacer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 14l5-5-5-5"></path><path d="M20 9H10a6 6 0 000 12h3"></path></svg></button>
+    <button class="ib" aria-label="Páginas"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1"></rect><rect x="13" y="4" width="7" height="7" rx="1"></rect><rect x="4" y="13" width="7" height="7" rx="1"></rect><rect x="13" y="13" width="7" height="7" rx="1"></rect></svg></button>
+    <button class="ib" aria-label="Más opciones"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg></button>
+  </div>
+  <main style="flex:1;position:relative;overflow:hidden;background:#0E0D11;display:flex;justify-content:center;padding-top:10px">
+    <div style="position:relative;width:384px;height:543px;flex-shrink:0;background-color:#1F1F21;background-image:radial-gradient(#4A4A4E 1px,transparent 1.4px);background-size:16px 16px;background-position:8px 8px;border-radius:2px">
+      <div style="position:absolute;left:22px;top:30px;width:170px;height:14px;background:#4FC3F7;opacity:.35;border-radius:2px" aria-hidden="true"></div>
+      <div class="hw" style="position:absolute;left:24px;top:12px;font-size:32px;font-weight:600;color:#F5F5F5">App de recetas</div>
+      <div class="hw" style="position:absolute;left:24px;top:62px;width:330px;font-size:22px;color:#E8E8E8">Problema: nadie sabe qué cocinar con<br>lo que hay en la heladera.</div>
+      <svg width="340" height="140" viewBox="0 0 340 140" style="position:absolute;left:20px;top:122px" role="img" aria-label="Boceto a mano: tres pantallas unidas por flechas">
+        <rect x="8" y="10" width="78" height="120" rx="10" fill="none" stroke="#F5F5F5" stroke-width="2"></rect>
+        <rect x="130" y="10" width="78" height="120" rx="10" fill="none" stroke="#F5F5F5" stroke-width="2"></rect>
+        <rect x="252" y="10" width="78" height="120" rx="10" fill="none" stroke="#F5F5F5" stroke-width="2"></rect>
+        <path d="M92 70h32M214 70h32" stroke="#FFD54F" stroke-width="2.2" fill="none" stroke-linecap="round"></path>
+        <path d="M116 63l8 7-8 7M238 63l8 7-8 7" stroke="#FFD54F" stroke-width="2.2" fill="none" stroke-linecap="round"></path>
+        <text x="20" y="74" font-family="Caveat" font-size="18" fill="#E8E8E8">foto</text>
+        <text x="140" y="74" font-family="Caveat" font-size="18" fill="#E8E8E8">ingred.</text>
+        <text x="262" y="74" font-family="Caveat" font-size="18" fill="#E8E8E8">receta</text>
+      </svg>
+      <div style="position:absolute;left:22px;top:282px;width:300px;padding:10px 12px;background:rgba(255,255,255,.06);border:1px solid #3A3A3E;border-radius:8px;font-size:13px;line-height:19px;color:#E6E1E5">
+        <div style="font-size:11px;font-weight:500;color:#A8C7FA;margin-bottom:2px">Texto · Markdown</div>
+        <div style="font-weight:500">Próximos pasos</div>
+        <div>☐ Entrevistar a 5 personas</div>
+        <div>☑ <s style="color:#9E9AA3">Bocetar flujo principal</s></div>
+        <div>Costo estimado: <span style="font-family:serif;font-style:italic">C = n · t · 1,2</span></div>
+      </div>
+      <div class="hw" style="position:absolute;left:24px;top:410px;width:330px;font-size:22px;color:#FF8A80">¡Probar con 3 ingredientes máximo!</div>
+      <svg width="200" height="16" viewBox="0 0 200 16" style="position:absolute;left:24px;top:436px" aria-hidden="true"><path d="M2 10C40 4 90 12 140 6s40 2 56 0" stroke="#FF8A80" stroke-width="2" fill="none" stroke-linecap="round"></path></svg>
+      <div style="position:absolute;left:236px;top:476px;width:16px;height:16px;border-radius:8px;border:2px solid #F5F5F5;background:rgba(245,245,245,.12)" aria-hidden="true"></div>
+      <div style="position:absolute;left:150px;top:500px;font-size:11px;color:#1D1B20;background:#E6E1E5;border-radius:8px;padding:4px 8px">S Pen · botón = goma</div>
+    </div>
+  </main>
+  <div style="background:#211F26;border-radius:24px 24px 0 0;padding:10px 10px 6px">
+    <div style="display:flex;gap:1px;overflow:hidden" role="toolbar" aria-label="Herramientas">
+      <button class="t" aria-label="Bolígrafo" aria-pressed="true" style="background:#4A4458;color:#E8DEF8"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 19l2-6 9-9 4 4-9 9z"></path><path d="M14 6l4 4"></path></svg></button>
+      <button class="t" aria-label="Pluma"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3l5 7-5 11-5-11z"></path><path d="M12 10v5"></path></svg></button>
+      <button class="t" aria-label="Lápiz"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"></path></svg></button>
+      <button class="t" aria-label="Marcador"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 15l8-8 3 3-8 8z"></path><path d="M9 15l-4 5h5l2-2"></path></svg></button>
+      <button class="t" aria-label="Resaltador"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 16l2-6 6-6 4 4-6 6z"></path><path d="M8 16l-3 4h7"></path></svg></button>
+      <button class="t" aria-label="Goma"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 15l9-9 7 7-7 7H9z"></path><path d="M9 20h11"></path></svg></button>
+      <button class="t" aria-label="Lazo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="3 2.5" aria-hidden="true"><ellipse cx="12" cy="10" rx="8" ry="5"></ellipse></svg></button>
+      <button class="t" aria-label="Texto"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 7V4h14v3M12 4v16M9 20h6"></path></svg></button>
+      <button class="t" aria-label="Insertar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;padding:8px 6px 4px">
+      <button class="t" aria-label="Blanco" style="width:36px;height:36px"><span style="width:26px;height:26px;border-radius:13px;background:#F5F5F5;box-shadow:0 0 0 2px #211F26,0 0 0 4px #A8C7FA"></span></button>
+      <button class="t" aria-label="Amarillo" style="width:36px;height:36px"><span style="width:26px;height:26px;border-radius:13px;background:#FFD54F"></span></button>
+      <button class="t" aria-label="Celeste" style="width:36px;height:36px"><span style="width:26px;height:26px;border-radius:13px;background:#4FC3F7"></span></button>
+      <button class="t" aria-label="Coral" style="width:36px;height:36px"><span style="width:26px;height:26px;border-radius:13px;background:#FF8A80"></span></button>
+      <button class="t" aria-label="Más colores" style="width:36px;height:36px"><span style="width:26px;height:26px;border-radius:13px;background:conic-gradient(#FF8A80,#FFD54F,#81C784,#4FC3F7,#B39DDB,#FF8A80)"></span></button>
+      <div style="flex:1"></div>
+      <button class="t" aria-label="Grosor fino" style="width:36px;height:36px"><span style="width:4px;height:4px;border-radius:2px;background:#E6E1E5"></span></button>
+      <button class="t" aria-label="Grosor medio" aria-pressed="true" style="width:36px;height:36px;background:#4A4458"><span style="width:7px;height:7px;border-radius:4px;background:#E6E1E5"></span></button>
+      <button class="t" aria-label="Grosor grueso" style="width:36px;height:36px"><span style="width:11px;height:11px;border-radius:6px;background:#E6E1E5"></span></button>
+    </div>
+    <div style="height:18px"></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":915}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

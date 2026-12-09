@@ -1,0 +1,456 @@
+{
+  "description": "Pages (positions, delete/restore, move, duplicate, paper) and elements (order, bounds, culling, replace, validation).",
+  "steps": [
+    {
+      "do": "createNotebook",
+      "title": "Apuntes",
+      "as": "n"
+    },
+    {
+      "do": "addPage",
+      "notebook": "@n",
+      "as": "p3"
+    },
+    {
+      "do": "addPage",
+      "notebook": "@n",
+      "position": {
+        "after": "@n/1"
+      },
+      "as": "p2"
+    },
+    {
+      "do": "addPage",
+      "notebook": "@n",
+      "position": "start",
+      "as": "p0"
+    },
+    {
+      "do": "addPage",
+      "notebook": "@n",
+      "position": {
+        "before": "@p3"
+      },
+      "paper": {
+        "template": "staff",
+        "color": "white",
+        "size": "letter",
+        "orientation": "portrait"
+      },
+      "as": "p25"
+    },
+    {
+      "do": "pages",
+      "notebook": "@n"
+    },
+    {
+      "do": "deletePages",
+      "pages": [
+        "@n/1",
+        "@n/2",
+        "@n/3",
+        "@n/4",
+        "@n/5"
+      ]
+    },
+    {
+      "do": "deletePages",
+      "pages": [
+        "@p2"
+      ]
+    },
+    {
+      "do": "trash"
+    },
+    {
+      "do": "restorePages",
+      "pages": [
+        "@p2"
+      ]
+    },
+    {
+      "do": "movePages",
+      "pages": [
+        "@p3",
+        "@p0"
+      ],
+      "position": {
+        "after": "@p2"
+      }
+    },
+    {
+      "do": "movePages",
+      "pages": [
+        "@p3"
+      ],
+      "position": {
+        "after": "@p3"
+      }
+    },
+    {
+      "do": "pages",
+      "notebook": "@n"
+    },
+    {
+      "do": "addElements",
+      "page": "@p2",
+      "as": [
+        "s1",
+        "t1"
+      ],
+      "elements": [
+        {
+          "kind": "stroke",
+          "style": {
+            "tool": "ballpoint",
+            "color": "#1C1C1EFF",
+            "width": 2
+          },
+          "points": [
+            [
+              10,
+              10,
+              0.5,
+              0,
+              0,
+              0
+            ],
+            [
+              100,
+              10.03,
+              0.6,
+              0,
+              0,
+              8
+            ]
+          ]
+        },
+        {
+          "kind": "text",
+          "data": {
+            "frame": {
+              "x": 300,
+              "y": 300,
+              "w": 200,
+              "h": 60
+            },
+            "markdown": "**Hola** $x^2$"
+          }
+        }
+      ]
+    },
+    {
+      "do": "elementsIn",
+      "page": "@p2",
+      "rect": {
+        "x": 250,
+        "y": 250,
+        "w": 100,
+        "h": 100
+      }
+    },
+    {
+      "do": "elementsIn",
+      "page": "@p2",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 9,
+        "h": 9
+      }
+    },
+    {
+      "do": "bringToFront",
+      "elements": [
+        "@s1"
+      ]
+    },
+    {
+      "do": "replaceElements",
+      "elements": [
+        "@s1"
+      ],
+      "page": "@p2",
+      "with": [
+        {
+          "kind": "stroke",
+          "style": {
+            "tool": "ballpoint",
+            "color": "#1C1C1EFF",
+            "width": 2
+          },
+          "points": [
+            [
+              10,
+              10
+            ],
+            [
+              40,
+              10
+            ]
+          ]
+        },
+        {
+          "kind": "stroke",
+          "style": {
+            "tool": "ballpoint",
+            "color": "#1C1C1EFF",
+            "width": 2
+          },
+          "points": [
+            [
+              60,
+              10
+            ],
+            [
+              100,
+              10
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "do": "updateElement",
+      "element": "@t1",
+      "page": "@p3",
+      "content": {
+        "kind": "text",
+        "data": {
+          "frame": {
+            "x": 0,
+            "y": 0,
+            "w": 50,
+            "h": 50
+          },
+          "markdown": "movido",
+          "font": "mono",
+          "align": "right"
+        }
+      }
+    },
+    {
+      "do": "elements",
+      "page": "@p2"
+    },
+    {
+      "do": "elements",
+      "page": "@p3"
+    },
+    {
+      "do": "addElements",
+      "page": "@p2",
+      "elements": [
+        {
+          "kind": "image",
+          "data": {
+            "frame": {
+              "x": 0,
+              "y": 0,
+              "w": 10,
+              "h": 10
+            },
+            "assetId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        }
+      ]
+    },
+    {
+      "do": "addElements",
+      "page": "@p2",
+      "elements": [
+        {
+          "kind": "stroke",
+          "style": {
+            "tool": "pencil",
+            "color": "#1C1C1EFF",
+            "width": 1
+          },
+          "points": []
+        }
+      ]
+    },
+    {
+      "do": "addElements",
+      "page": "@p2",
+      "elements": [
+        {
+          "kind": "stroke",
+          "style": {
+            "tool": "pencil",
+            "color": "#1C1C1EFF",
+            "width": 600
+          },
+          "points": [
+            [
+              0,
+              0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "do": "importImage",
+      "file": "assets/pixel.png",
+      "as": "png"
+    },
+    {
+      "do": "addElements",
+      "page": "@p2",
+      "as": [
+        "img"
+      ],
+      "elements": [
+        {
+          "kind": "image",
+          "data": {
+            "frame": {
+              "x": 0,
+              "y": 0,
+              "w": 100,
+              "h": 50
+            },
+            "rotation": 90,
+            "assetId": "@png"
+          }
+        }
+      ]
+    },
+    {
+      "do": "duplicatePage",
+      "page": "@p2",
+      "as": "p2dup"
+    },
+    {
+      "do": "elements",
+      "page": "@p2dup"
+    },
+    {
+      "do": "setPaper",
+      "pages": [
+        "@p2"
+      ],
+      "change": {
+        "template": "grid-5",
+        "color": "black"
+      }
+    },
+    {
+      "do": "storeFile",
+      "file": "assets/two-pages.pdf"
+    },
+    {
+      "do": "insertPages",
+      "notebook": "@n",
+      "position": {
+        "after": "@p2"
+      },
+      "pages": [
+        {
+          "paper": {
+            "template": "blank",
+            "color": "white",
+            "size": "custom",
+            "width": 300,
+            "height": 400
+          },
+          "background": {
+            "kind": "pdf",
+            "assetId": "b9c90e2c02d87e22024939d0cc0e1571a270754a92f9f1842c7dd4e767ca0274",
+            "pageIndex": 0
+          }
+        },
+        {
+          "paper": {
+            "template": "blank",
+            "color": "white",
+            "size": "custom",
+            "width": 300,
+            "height": 400
+          },
+          "background": {
+            "kind": "pdf",
+            "assetId": "b9c90e2c02d87e22024939d0cc0e1571a270754a92f9f1842c7dd4e767ca0274",
+            "pageIndex": 1
+          }
+        }
+      ]
+    },
+    {
+      "do": "insertPages",
+      "notebook": "@n",
+      "pages": [
+        {
+          "paper": {
+            "template": "blank",
+            "color": "white",
+            "size": "custom",
+            "width": 300,
+            "height": 400
+          },
+          "background": {
+            "kind": "pdf",
+            "assetId": "b9c90e2c02d87e22024939d0cc0e1571a270754a92f9f1842c7dd4e767ca0274",
+            "pageIndex": 2
+          }
+        }
+      ]
+    },
+    {
+      "do": "insertPages",
+      "notebook": "@n",
+      "pages": [
+        {
+          "paper": {
+            "template": "blank",
+            "color": "white",
+            "size": "custom",
+            "width": 300,
+            "height": 400
+          },
+          "background": {
+            "kind": "image",
+            "assetId": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          }
+        }
+      ]
+    },
+    {
+      "do": "setPaperAll",
+      "notebook": "@n",
+      "change": {
+        "template": "dots",
+        "size": "letter",
+        "orientation": "landscape"
+      }
+    },
+    {
+      "do": "setBookmarked",
+      "page": "@p3",
+      "value": true
+    },
+    {
+      "do": "pages",
+      "notebook": "@n"
+    },
+    {
+      "do": "deletePages",
+      "pages": [
+        "@p25"
+      ]
+    },
+    {
+      "do": "advanceDays",
+      "days": 31
+    },
+    {
+      "do": "maintenance"
+    },
+    {
+      "do": "pages",
+      "notebook": "@n",
+      "includeDeleted": true
+    }
+  ]
+}
