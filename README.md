@@ -1,12 +1,13 @@
-# Apps de Carlos Nexans
+# Mochila
 
-Monorepo con mis apps nativas para macOS, iPad y Android. Cada una vive en su carpeta, con su propio Makefile,
+Apps de código abierto para estudiantes, nativas para macOS, iPad y Android. El código es libre (MIT); la app lista
+para instalar se paga una sola vez, sin suscripciones, o se apoya con donaciones. Cada una vive en su carpeta, con su propio Makefile,
 especificación, núcleo compartido (Swift y su port a Kotlin) y pruebas end-to-end.
 
 | App | Qué es | Plataformas | Versión |
 | --- | --- | --- | --- |
-| [Lienzo](lienzo/) | Tableros visuales para ideas (notas, enlaces, vídeos, imágenes, flechas), nativo para IA: los agentes leen y editan la misma biblioteca con la CLI `lienzo` o su servidor MCP | macOS, iPad, Android | [0.1.0](https://github.com/cnexans/apps/releases/tag/lienzo-v0.1.0) |
-| [Libreta](libreta/) | Cuadernos digitales al estilo GoodNotes: escritura a mano con Apple Pencil o S Pen, Markdown, LaTeX, PDFs anotables y escritura a texto | macOS, iPad, Android | [0.1.0](https://github.com/cnexans/apps/releases/tag/libreta-v0.1.0) |
+| [Lienzo](lienzo/) | Tableros visuales para ideas (notas, enlaces, vídeos, imágenes, flechas), nativo para IA: los agentes leen y editan la misma biblioteca con la CLI `lienzo` o su servidor MCP | macOS, iPad, Android | [0.1.0](https://github.com/cnexans/mochila/releases/tag/lienzo-v0.1.0) |
+| [Libreta](libreta/) | Cuadernos digitales al estilo GoodNotes: escritura a mano con Apple Pencil o S Pen, Markdown, LaTeX, PDFs anotables y escritura a texto | macOS, iPad, Android | [0.1.0](https://github.com/cnexans/mochila/releases/tag/libreta-v0.1.0) |
 
 Las dos apps guardan todo en local (SQLite), sin cuentas ni servidores. La interfaz está en español; el código y la
 documentación técnica, en inglés.
