@@ -285,7 +285,7 @@ GUI-taking test runs hold the lock `/private/tmp/lienzo-ui.lock` (shared with Li
 Licenses: MIT for Libreta; `THIRD_PARTY_NOTICES.md` lists MathJax (Apache-2.0), fonts (OFL-1.1), and anything else bundled.
 README in Spanish: what it is, screenshots later, build/install per platform, license.
 
-## Stage 2 (planned — do NOT build in stage 1): Google Drive backup on Android
+## Stage 2 (tentative idea — do NOT build now): Google Drive backup on Android
 Decided by the user on 2026-12-10. WhatsApp-style, serverless backup: notebooks (with their pages, ink, PDFs and images) are saved as `.libreta` archives in the user's
 own Google Drive, so a new phone or a reinstall can get them back. This is backup, not sync: no live merging between devices.
 - **Where**: the hidden app folder of the user's Drive (Drive API v3 `appDataFolder`, scope `drive.appdata`). The user

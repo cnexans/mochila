@@ -47,7 +47,7 @@ Android only by exporting/importing `.lienzo` files (share sheet, Files, AirDrop
 backup on Android (below); device sync comes later, using the per-element version model already in the schema. Do not build any sync endpoint, pairing or
 networking for sync in stage 1.
 
-## Stage 2 (planned — do NOT build in stage 1): Google Drive backup on Android
+## Stage 2 (tentative idea — do NOT build now): Google Drive backup on Android
 Decided by the user on 2026-12-10. WhatsApp-style, serverless backup: boards (with their sub-boards, images and files) are saved as `.lienzo` archives in the user's
 own Google Drive, so a new phone or a reinstall can get them back. This is backup, not sync: no live merging between devices.
 - **Where**: the hidden app folder of the user's Drive (Drive API v3 `appDataFolder`, scope `drive.appdata`). The user
