@@ -46,13 +46,21 @@ keys in `project.yml`). `LIBRETA_HOME` overrides the library location (every tes
   External writes (the CLI, another window) are picked up every 2 s through SQLite's `data_version`.
 - `ToolState`: current tool, widths/colors per tool (color `nil` = the paper's default ink, so black paper draws
   white), favorite colors, recent colors, favorite pens, eraser/lasso/shape options, stabilization. Persisted in
-  `UserDefaults` (`libreta.tools.v1`), except with `LIBRETA_UI_TESTING=1`.
+  `UserDefaults` (`libreta.tools.v1`), except with `LIBRETA_UI_TESTING=1`. `snapTextToRules` («Ajustar a los
+  renglones», on by default, a toggle in the text tool's options; optional in the stored JSON so older settings load):
+  on ruled paper `EditorModel.beginNewText` moves a new box so its first baseline (`CoreTextBoxDrawer.
+  firstBaselineOffset`) sits on the first rule at or below the tap, within one rule spacing (`EditorModel.ruledTop`).
+  Only the first baseline: the line height stays the font's (a stored line pitch is open, docs/SPEC.md round 6).
+- Messages: an error the editor reports while it closes (a refused text box: its page was trashed elsewhere) is moved
+  to `AppModel.message` by `closeEditor` / `openNotebook`, so it is shown over the library instead of vanishing.
 - Search results (library, and the editor's search on Mac and iPad) draw the core's `text` with its `matches`
   (UTF-16 ranges) in bold on yellow (`SearchHighlight`); the user's own « » are text, and VoiceOver reads `text`.
   The `snippet` with markers is no longer read.
 - Library views: covers sit at the bottom of a slot as tall as the grid's tallest cover, so titles and dates line up
   whatever the paper; search result thumbnails take their page's proportions; in the Papelera, «Vaciar Papelera» and
-  every «Eliminar definitivamente» ask first (`TrashConfirmation`, Android's wording plus the number of items). The
+  every «Eliminar definitivamente» ask first (`TrashConfirmation`, Android's wording plus the number of items);
+  rows say when they are purged («Se elimina en n días», `LibraryFormat.purge`) and trashed pages read «Página n de
+  «…»» with the number they had (`LibraryModel.trashPageInfo`, as Android's `TrashPages.formerNumber`). The
   header (title, search, «Ordenar», «+ Nueva») is one row when it fits and two in narrow windows (iPad portrait with
   the sidebar, Split View): the search field takes the second row, the title truncates, nothing is clipped.
   On iPad the sidebar shows in both orientations (`NavigationSplitView` with `.all`, balanced style) and the header
@@ -391,8 +399,15 @@ path (trap), and the runner is terminated at the end. Each attempt's output is i
 `e2e-artifacts/LibretaPadUITests-attempt<n>.log`. Rotation: the simulator was seen ignoring
 `XCUIDevice.orientation` (the whole UI stuck in landscape until a reboot), so tests rotate with
 `PadUITestCase.rotate(to:)` (turn the other way first, wait for the window, try twice) and fail with
-`SIMULATOR-ORIENTATION-STUCK` when the window never turns; the target then reboots the simulator and, when that was
-the run's only failure, runs the portrait test again (`e2e-artifacts/LibretaPadUITests-rotation.log`).
+`SIMULATOR-ORIENTATION-STUCK` when the window never turns; the target then reboots the simulator and, when every
+failure of the run carries that marker, runs all the failed tests again on it, with one `-only-testing` per test
+(round 7: the portrait accessibility audit and the portrait library header both got stuck, and the old retry only
+covered a run with a single failure). `App/Scripts/orientation-stuck-tests.sh` reads the failures from the
+xcresult summary and prints those arguments; it refuses (no rerun) when any failure lacks the marker or a failed test
+has no failure entry (a crash), and the watchdog's 124 never leads to a rerun. The rerun has its own deadline
+(300 s + 300 s per test), its own result bundle (`e2e-artifacts/LibretaPadUITests-rotation-<date>.xcresult`, checked
+for skipped tests too) and log (`e2e-artifacts/LibretaPadUITests-rotation.log`). `make make-check` runs the
+script's self-test (`App/Scripts/tests/orientation-stuck-tests-test.sh`).
 
 **CA12 budgets on the iPad** (`PerformancePadUITests`, every `make e2e-ipad`, Debug build on the simulator): a page
 with 2000 strokes is scrolled with one finger and pinch-zoomed (Pencil-only mode) while `PadCanvasView.noteMotion`

@@ -71,6 +71,30 @@ enum LibraryFormat {
 
     static func pages(_ n: Int) -> String { n == 1 ? "1 pág." : "\(n) pág." }
 
+    /// «1 elemento», «n elementos» (folder chips, «Vaciar Papelera»; as Android's).
+    static func items(_ n: Int) -> String { n == 1 ? "1 elemento" : "\(n) elementos" }
+
+    /// When the Papelera purges an item trashed at `deletedAt` (ms): «Se elimina hoy», «mañana», «en n días» — the
+    /// whole days left of the 30, rounded up (Android's `Formatting.purge`).
+    static func purge(deletedAt: Int64?, now: Int64 = Int64(Date().timeIntervalSince1970 * 1000)) -> String? {
+        guard let deletedAt else { return nil }
+        let day: Int64 = 86_400_000
+        let remaining = deletedAt + LibretaStore.trashRetentionDays * day - now + day - 1
+        let left = max(0, Int64((Double(remaining) / Double(day)).rounded(.down)))
+        switch left {
+        case 0: return "Se elimina hoy"
+        case 1: return "Se elimina mañana"
+        default: return "Se elimina en \(left) días"
+        }
+    }
+
+    /// The number a trashed page had in its notebook: 1 + the notebook's live pages and the other trashed pages
+    /// (`trashed`, the same notebook's) whose sort key comes before its own (Android's `TrashPages.formerNumber`).
+    static func formerPageNumber(_ page: Page, live: [Page], trashed: [Page]) -> Int {
+        1 + live.filter { $0.id != page.id && $0.sortKey.utf16.lexicographicallyPrecedes(page.sortKey.utf16) }.count
+            + trashed.filter { $0.id != page.id && $0.sortKey.utf16.lexicographicallyPrecedes(page.sortKey.utf16) }.count
+    }
+
     private static func format(_ date: Date, _ pattern: String) -> String {
         let f = DateFormatter()
         f.locale = locale

@@ -198,6 +198,38 @@ final class PDFTests: LibretaTestCase {
         try assertIntegrity()
     }
 
+    /// Review round 6: a scanned book keeps its OCR text in Form XObjects (Acrobat Paper Capture: the page draws a
+    /// form that draws another, with invisible Identity-H text); its words are found after importing. The real book
+    /// is checked with `LIBRETA_REAL_PDF` (see `test_realPDFFromTheEnvironment`).
+    func test_import_indexesTextInsideFormXObjects() throws {
+        let url = ConformanceTests.root.appendingPathComponent("pdf/files/forms-ocr.pdf")
+        let r = try store.importPDF(Data(contentsOf: url), fileName: "libro.pdf")
+        for word in ["Cauchy-Riemann", "analítica", "flujo", "ecuaciones de"] {
+            let hits = try store.search(word)
+            XCTAssertEqual(hits.map(\.pageId), [r.pages[0].id], word)
+            // The snippet is one line: the matched word is in it, never behind a line break.
+            XCTAssertFalse(hits.first?.text.contains("\n") ?? true, word)
+        }
+    }
+
+    /// Optional check against a real PDF outside the repository: `LIBRETA_REAL_PDF` names it and
+    /// `LIBRETA_REAL_PDF_WORDS` (comma-separated) lists words that must be found after importing it. Prints the time.
+    /// Kotlin twin: `RealPdfTest`.
+    func test_realPDFFromTheEnvironment() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let path = env["LIBRETA_REAL_PDF"], !path.isEmpty, FileManager.default.fileExists(atPath: path) else {
+            throw XCTSkip("LIBRETA_REAL_PDF not set")
+        }
+        let start = Date()
+        let r = try store.importPDF(Data(contentsOf: URL(fileURLWithPath: path)), fileName: URL(fileURLWithPath: path).lastPathComponent)
+        print(String(format: "[real-pdf] %d pages imported in %.2f s", r.pages.count, Date().timeIntervalSince(start)))
+        for word in (env["LIBRETA_REAL_PDF_WORDS"] ?? "").split(separator: ",").map({ $0.trimmingCharacters(in: .whitespaces) }) where !word.isEmpty {
+            let hits = try store.search(word)
+            print("[real-pdf] «\(word)»: \(hits.count) hits; first: \(hits.first.map { "p. \($0.pageNumber ?? 0): \($0.text)" } ?? "-")")
+            XCTAssertFalse(hits.isEmpty, word)
+        }
+    }
+
     func test_import_errorsLeaveNoTrace() throws {
         let before = try store.notebooks().count
         XCTAssertThrowsError(try store.importPDF(PDFFixtures.make("encrypted.pdf"), fileName: "x.pdf"))

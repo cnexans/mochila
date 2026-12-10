@@ -53,7 +53,7 @@ final class AppModel {
 
     func openNotebook(_ id: String, pageId: String? = nil) {
         guard let store, let render else { return }
-        editor?.close()
+        closeAndSurface(editor)
         openStartedAt = CFAbsoluteTimeGetCurrent()
         do {
             let model = try EditorModel(store: store, notebookId: id, tools: tools, render: render, sessionId: sessionId)
@@ -65,9 +65,19 @@ final class AppModel {
     }
 
     func closeEditor() {
-        editor?.close()
+        closeAndSurface(editor)
         editor = nil
         library?.reload()
+    }
+
+    /// Closes `editor` (pending text is committed) and keeps an error it reported on the way out — the store refusing
+    /// the text being typed («La página está en la Papelera» after another window trashed it…) — in the app's banner,
+    /// since the editor's own banner goes away with it.
+    private func closeAndSurface(_ editor: EditorModel?) {
+        guard let editor else { return }
+        let before = editor.message?.id
+        editor.close()
+        if let m = editor.message, m.id != before, m.kind == .error { message = m }
     }
 
     // MARK: Files from outside (Finder, drag onto the Dock icon, share)

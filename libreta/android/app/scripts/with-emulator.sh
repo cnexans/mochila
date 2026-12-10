@@ -5,9 +5,12 @@
 #   with-emulator.sh <emulator> <adb> <avd> <port> <android dir> <artifacts dir> -- <command…>
 #
 # The command runs with ANDROID_SERIAL=emulator-<port>, so Gradle never touches another device or emulator. Refused when
-# that port is already taken (another run, or an emulator the user started). Used by `make e2e-android` and
-# `make perf-android` (mk/android.mk). ANDROID_EMU_GPU picks the emulator's renderer (default swiftshader_indirect, the
-# software renderer; perf-android uses host, the Mac's GPU).
+# that port is already taken (an emulator the user started, or one left behind). Used by `make e2e-android`,
+# `make e2e-android-only` and `make perf-android` (mk/android.mk). ANDROID_EMU_GPU picks the emulator's renderer (default
+# swiftshader_indirect, the software renderer; perf-android uses host, the Mac's GPU).
+#
+# One run at a time (review round 6): the whole run holds /private/tmp/libreta-android.lock (emulator-lock.sh: waits
+# for another run, takes over a lock whose holder is gone, releases it on every exit).
 set -uo pipefail
 
 emulator="$1"; adb="$2"; avd="$3"; port="$4"; android="$5"; artifacts="$6"
@@ -15,6 +18,12 @@ shift 6
 [ "${1:-}" = "--" ] && shift
 serial="emulator-$port"
 scripts="$(cd "$(dirname "$0")" && pwd)"
+
+# One run at a time (emulator-lock.sh): the lock is held from before boot until after shutdown.
+. "$scripts/emulator-lock.sh"
+trap release_emulator_lock EXIT
+trap 'exit 130' INT TERM
+acquire_emulator_lock || exit 1
 
 if "$adb" devices | grep -q "^$serial[[:space:]]"; then
 	echo "$serial is already running: stop it first ($adb -s $serial emu kill)"
@@ -29,6 +38,7 @@ cleanup() {
 	for _ in $(seq 1 30); do kill -0 "$emu" 2>/dev/null || break; sleep 1; done
 	kill "$emu" 2>/dev/null || true
 	rm -f "$log"
+	release_emulator_lock
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM

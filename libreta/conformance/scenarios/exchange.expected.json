@@ -469,8 +469,8 @@
           "notebookTitle": "Física II · apuntes",
           "pageId": "@id10",
           "pageNumber": 1,
-          "snippet": "Leyes de «Newton»\n\nF = ma\nrepasar",
-          "text": "Leyes de Newton\n\nF = ma\nrepasar"
+          "snippet": "Leyes de «Newton» F = ma repasar",
+          "text": "Leyes de Newton F = ma repasar"
         },
         {
           "elementId": "@id3",
@@ -482,8 +482,8 @@
           "notebookTitle": "Física II · apuntes",
           "pageId": "@id2",
           "pageNumber": 1,
-          "snippet": "Leyes de «Newton»\n\nF = ma\nrepasar",
-          "text": "Leyes de Newton\n\nF = ma\nrepasar"
+          "snippet": "Leyes de «Newton» F = ma repasar",
+          "text": "Leyes de Newton F = ma repasar"
         }
       ],
       "step": 7

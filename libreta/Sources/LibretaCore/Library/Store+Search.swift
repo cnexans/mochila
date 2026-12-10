@@ -52,24 +52,33 @@ public struct SearchHit: Hashable, Sendable {
     static let ftsOpen: Unicode.Scalar = "\u{1}"
     static let ftsClose: Unicode.Scalar = "\u{2}"
 
-    /// `text` and `matches` of an FTS5 snippet marked with `ftsOpen` / `ftsClose`.
+    /// `text` and `matches` of an FTS5 snippet marked with `ftsOpen` / `ftsClose`. Line breaks (U+000A–U+000D,
+    /// U+0085, U+2028, U+2029) become one space per run, none after a space or at the start (review round 6): a snippet is one line of context, and a result row that
+    /// shows its first line used to hide a match on a later one (PDF text is one line per text line).
     static func parse(ftsSnippet raw: String) -> (text: String, matches: [Range<Int>]) {
         var text = String.UnicodeScalarView()
         var matches: [Range<Int>] = []
         var pos = 0
         var open: Int?
-        for s in raw.unicodeScalars {
+        for var s in raw.unicodeScalars {
             if s == ftsOpen { open = pos; continue }
             if s == ftsClose {
                 if let o = open, pos > o { matches.append(o..<pos) }
                 open = nil
                 continue
             }
+            if isLineBreak(s.value) {
+                // A run of breaks (or a break after a space) is one space; none at the start.
+                guard let last = text.last, last != " " else { continue }
+                s = " "
+            }
             text.append(s)
             pos += s.utf16.count
         }
         return (String(text), matches)
     }
+
+    static func isLineBreak(_ v: UInt32) -> Bool { (0x0A...0x0D).contains(v) || v == 0x85 || v == 0x2028 || v == 0x2029 }
 
     public var json: JSONValue {
         .object(["kind": .string(kind.rawValue), "notebookId": .string(notebookId), "notebookTitle": .string(notebookTitle),

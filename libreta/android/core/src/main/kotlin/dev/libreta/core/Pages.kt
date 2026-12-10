@@ -376,7 +376,11 @@ data class SearchHit(
         internal const val FTS_OPEN = '\u0001'
         internal const val FTS_CLOSE = '\u0002'
 
-        /** `text` and `matches` of an FTS5 snippet marked with [FTS_OPEN] / [FTS_CLOSE]. */
+        /**
+         * `text` and `matches` of an FTS5 snippet marked with [FTS_OPEN] / [FTS_CLOSE]. Line breaks (U+000A–U+000D,
+         * U+0085, U+2028, U+2029) become one space per run, none after a space or at the start (review round 6, as
+         * Swift): a snippet is one line of context.
+         */
         internal fun parseFtsSnippet(raw: String): Pair<String, List<IntRange>> {
             val text = StringBuilder(raw.length)
             val matches = ArrayList<IntRange>()
@@ -388,6 +392,8 @@ data class SearchHit(
                         if (open >= 0 && text.length > open) matches.add(open until text.length)
                         open = -1
                     }
+                    // A run of breaks (or a break after a space) is one space; none at the start.
+                    '\n', '\u000B', '\u000C', '\r', '\u0085', '\u2028', '\u2029' -> if (text.isNotEmpty() && text.last() != ' ') text.append(' ')
                     else -> text.append(c)
                 }
             }

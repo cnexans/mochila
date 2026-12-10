@@ -23,6 +23,20 @@ struct TrashListing: Hashable {
     var folders: [Folder] = []
     var notebooks: [Notebook] = []
     var pages: [Page] = []
+    /// Per trashed page: its notebook's title and the number the page had there (`LibraryFormat.formerPageNumber`).
+    var pageInfo: [String: (title: String, number: Int)] = [:]
+
+    static func == (a: TrashListing, b: TrashListing) -> Bool {
+        a.folders == b.folders && a.notebooks == b.notebooks && a.pages == b.pages
+    }
+
+    func hash(into h: inout Hasher) { h.combine(folders); h.combine(notebooks); h.combine(pages) }
+
+    /// «Página n de «título»» (or «Página de «título»» when the notebook is gone).
+    func pageName(_ p: Page) -> String {
+        guard let info = pageInfo[p.id] else { return "Página de «»" }
+        return info.number > 0 ? "Página \(info.number) de «\(info.title)»" : "Página de «\(info.title)»"
+    }
 }
 
 /// A folder with its children (sidebar tree).
@@ -135,7 +149,8 @@ final class LibraryModel {
                 (f, try store.notebooks(.folder(f.id)).count + allFolders.filter { $0.parentId == f.id }.count)
             } : []
             let t = try store.trash()
-            trash = TrashListing(folders: t.folders, notebooks: t.notebooks, pages: t.pages)
+            trash = TrashListing(folders: t.folders, notebooks: t.notebooks, pages: t.pages,
+                                 pageInfo: try Self.trashPageInfo(t.pages, store: store))
             trashCount = trash.folders.count + trash.notebooks.count + trash.pages.count
             lastDataVersion = try? store.dataVersion()
             revision += 1
@@ -149,6 +164,17 @@ final class LibraryModel {
     func reloadIfChangedExternally() {
         guard let v = try? store.dataVersion(), v != lastDataVersion else { return }
         reload()
+    }
+
+    /// Titles and former numbers of the trashed pages (one query per notebook with pages in the trash).
+    static func trashPageInfo(_ pages: [Page], store: LibretaStore) throws -> [String: (title: String, number: Int)] {
+        var out: [String: (title: String, number: Int)] = [:]
+        for (notebookId, trashed) in Dictionary(grouping: pages, by: \.notebookId) {
+            let title = try store.notebook(notebookId)?.title ?? ""
+            let live = try store.pages(notebookId: notebookId)
+            for p in trashed { out[p.id] = (title, LibraryFormat.formerPageNumber(p, live: live, trashed: trashed)) }
+        }
+        return out
     }
 
     static func tree(_ folders: [Folder], parent: String?, depth: Int) -> [FolderNode] {

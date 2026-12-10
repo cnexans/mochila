@@ -71,7 +71,8 @@ final class InkPerformanceTests: XCTestCase {
                      Self.build, lassoMs, selected.count, eraseMs, erased, transformMs))
         XCTAssertGreaterThan(selected.count, 100)
         XCTAssertGreaterThan(erased, 10)
-        XCTAssertLessThan(lassoMs, 1000)
+        // Review round 6: ≈ 1140 ms in a debug build before the lasso's band index, ≈ 65 ms after.
+        XCTAssertLessThan(lassoMs, 400)
         XCTAssertLessThan(eraseMs, 1000)
         XCTAssertLessThan(transformMs, 2000)
     }
@@ -120,5 +121,62 @@ final class InkPerformanceTests: XCTestCase {
                 XCTAssertEqual(split.count, 1, e.id)
             }
         }
+    }
+
+    /// The lasso's band index answers exactly as the plain even-odd test, and the edge prefilter keeps every crossing:
+    /// random (self-intersecting) polygons, random samples and strokes, compared with the unindexed algorithm.
+    func test_lassoIndexMatchesTheFullScan() throws {
+        var rng = InkFixtureSynth.Rng(state: 77)
+        for round in 0..<40 {
+            let n = 3 + Int(rng.unit() * 120)
+            let poly = (0..<n).map { _ in Point(600 * rng.unit(), 800 * rng.unit()) }
+            let prepared = Lasso.Prepared(poly)
+            for _ in 0..<400 {
+                let x = -50 + 700 * rng.unit(), y = -50 + 900 * rng.unit()
+                XCTAssertEqual(prepared.contains(x, y), InkMath.pointInPolygon(x, y, poly), "round \(round)")
+            }
+            // Vertices and edge midpoints (the boundary cases).
+            for i in 0..<n {
+                let a = poly[i], b = poly[(i + 1) % n]
+                XCTAssertEqual(prepared.contains(a.x, a.y), InkMath.pointInPolygon(a.x, a.y, poly))
+                let mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2
+                XCTAssertEqual(prepared.contains(mx, my), InkMath.pointInPolygon(mx, my, poly))
+            }
+            for k in 0..<60 {
+                let x0 = 600 * rng.unit(), y0 = 800 * rng.unit()
+                let pts = (0..<(1 + Int(rng.unit() * 30))).map { i in
+                    StrokePoint(x: x0 + Double(i) * 2, y: y0 + 5 * sin(Double(i)), pressure: rng.unit(), tilt: 70 * rng.unit(), time: Double(i))
+                }
+                let tool: InkTool = [.ballpoint, .pencil, .highlighter, .fountain][k % 4]
+                let style = StrokeStyle(tool: tool, color: "#1C1C1EFF", width: 0.5 + 8 * rng.unit())
+                XCTAssertEqual(Lasso.strokeSelected(pts, style: style, polygon: prepared),
+                               Self.fullScanSelected(pts, style: style, polygon: poly), "round \(round) stroke \(k)")
+            }
+        }
+        // Degenerate polygons: no height, a single point repeated.
+        for poly in [[Point(0, 5), Point(10, 5), Point(20, 5)], [Point(3, 3), Point(3, 3), Point(3, 3)]] {
+            let prepared = Lasso.Prepared(poly)
+            for p in [Point(5, 5), Point(3, 3), Point(-1, 5)] {
+                XCTAssertEqual(prepared.contains(p.x, p.y), InkMath.pointInPolygon(p.x, p.y, poly))
+            }
+        }
+    }
+
+    /// The selection rule without any index (what `Lasso.strokeSelected` did before review round 6).
+    static func fullScanSelected(_ pts: [StrokePoint], style: StrokeStyle, polygon: [Point]) -> Bool {
+        guard !pts.isEmpty else { return false }
+        let inside = pts.filter { InkMath.pointInPolygon($0.x, $0.y, polygon) }.count
+        if inside * 2 >= pts.count { return true }
+        func touches(_ a: Point, _ b: Point, _ r: Double) -> Bool {
+            (0..<polygon.count).contains { j in
+                InkMath.segmentSegmentDistanceSquared(a, b, polygon[j], polygon[(j + 1) % polygon.count]) <= r * r
+            }
+        }
+        if pts.count == 1 { return touches(pts[0].point, pts[0].point, InkGeometry.reach(pts[0], style: style)) }
+        for i in 1..<pts.count {
+            let r = max(InkGeometry.reach(pts[i - 1], style: style), InkGeometry.reach(pts[i], style: style))
+            if touches(pts[i - 1].point, pts[i].point, r) { return true }
+        }
+        return false
     }
 }

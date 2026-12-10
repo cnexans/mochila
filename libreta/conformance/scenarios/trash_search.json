@@ -1,5 +1,5 @@
 {
-  "description": "Trash cascade/restore by stamp, purge after 30 days, delete forever, search (titles, text, PDF text, diacritics, trashed excluded). Review round 4: hits carry the snippet as `text` (no markers; the user's own « » stay text) and `matches` (UTF-16 ranges), plus the legacy `snippet`; U+0001/U+0002 never reach the index.",
+  "description": "Trash cascade/restore by stamp, purge after 30 days, delete forever, search (titles, text, PDF text, diacritics, trashed excluded). Review round 4: hits carry the snippet as `text` (no markers; the user's own « » stay text) and `matches` (UTF-16 ranges), plus the legacy `snippet`; U+0001/U+0002 never reach the index. Review round 6: a snippet's line breaks are spaces (PDF text keeps one line per text line, and a row showing the snippet's first line hid the match).",
   "steps": [
     {"do": "createFolder", "title": "F", "as": "f"},
     {"do": "createFolder", "title": "G", "parent": "@f", "as": "g"},
@@ -43,6 +43,11 @@
     {"do": "setPageText", "page": "@q/1", "text": "«Cita» en un PDF con 𝔽 y «comillas» 😀 fin"},
     {"do": "search", "query": "comillas"},
     {"do": "search", "query": "cita\"\u0301"},
-    {"do": "search", "query": "\"\u0301comillas"}
+    {"do": "search", "query": "\"\u0301comillas"},
+    {"do": "createNotebook", "title": "Lineas", "as": "l"},
+    {"do": "setPageText", "page": "@l/1", "text": "uno\ndos\ntres\ncuatro\ncinco\nseis\nsiete\nocho\nnueve\ndiez\nonce\ndoce\ntrece\ncatorce\nquince"},
+    {"do": "search", "query": "nueve"},
+    {"do": "addElements", "page": "@l/1", "elements": [{"kind": "text", "data": {"frame": {"x": 0, "y": 0, "w": 100, "h": 60}, "mode": "plain", "markdown": "Primera línea\r\nsegunda\u2028tercera con resultado"}}]},
+    {"do": "search", "query": "resultado"}
   ]
 }

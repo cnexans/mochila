@@ -448,35 +448,126 @@ object Lasso {
         return null
     }
 
+    /**
+     * The lasso polygon prepared once per selection (Swift `Lasso.Prepared`): its edges' boxes, and the edges grouped in
+     * horizontal bands so the even-odd test of a sample visits only the edges whose vertical extent can span it. Exact:
+     * [contains] answers as [InkMath.pointInPolygon] (same edges toggle, same arithmetic), and a stroke's edge test skips
+     * only edges whose box misses the stroke's box grown by its largest reach. Review round 6: a lasso over 2000 strokes
+     * tested every sample against all 200 edges.
+     */
     internal class Prepared(val points: List<Point>) {
         private val edgeBounds: List<Rect> = points.indices.map { j ->
             val a = points[j]
             val b = points[(j + 1) % points.size]
             Rect.fromExtents(a.x, a.y, b.x, b.y)
         }
+        private val y0: Double
+        private val y1: Double
+        private val bandHeight: Double
+        /** Band b holds the edges i (from vertex i to the previous one, `pointInPolygon`'s order) overlapping it. */
+        private val bands: Array<IntArray>
 
-        fun touchesEdge(a: Point, b: Point, r: Double): Boolean {
+        init {
+            val n = points.size
+            var lo = Double.POSITIVE_INFINITY
+            var hi = Double.NEGATIVE_INFINITY
+            for (p in points) {
+                lo = swiftMin(lo, p.y)
+                hi = swiftMax(hi, p.y)
+            }
+            y0 = lo
+            y1 = hi
+            val count = maxOf(1, minOf(256, n / 2))
+            val h = (hi - lo) / count
+            if (n == 0 || !(h > 0) || !h.isFinite()) {
+                bandHeight = 0.0
+                bands = emptyArray()
+            } else {
+                bandHeight = h
+                val lists = Array(count) { ArrayList<Int>() }
+                for (i in 0 until n) {
+                    val a = points[i]
+                    val b = points[(i + n - 1) % n]
+                    val first = band(swiftMin(a.y, b.y), lo, h, count) ?: 0
+                    val last = band(swiftMax(a.y, b.y), lo, h, count) ?: (count - 1)
+                    for (k in first..maxOf(first, last)) lists[k].add(i)
+                }
+                bands = Array(count) { lists[it].toIntArray() }
+            }
+        }
+
+        /** `InkMath.pointInPolygon(px, py, points)`, visiting only the edges of py's band. */
+        fun contains(px: Double, py: Double): Boolean {
+            if (bands.isEmpty()) return InkMath.pointInPolygon(px, py, points)
+            // Outside [y0, y1) no edge has one end above py and the other not.
+            if (!(py >= y0 && py < y1)) return false
+            val k = band(py, y0, bandHeight, bands.size) ?: return InkMath.pointInPolygon(px, py, points)
+            val n = points.size
+            var inside = false
+            for (i in bands[k]) {
+                val a = points[i]
+                val b = points[(i + n - 1) % n]
+                if ((a.y > py) != (b.y > py)) {
+                    val xCross = (b.x - a.x) * (py - a.y) / (b.y - a.y) + a.x
+                    if (px < xCross) inside = !inside
+                }
+            }
+            return inside
+        }
+
+        /** Indices of the edges whose box meets [box] (ascending). */
+        fun edgesMeeting(box: Rect): IntArray {
+            val out = ArrayList<Int>()
+            for (j in points.indices) if (edgeBounds[j].intersects(box)) out.add(j)
+            return out.toIntArray()
+        }
+
+        /** True when the segment a–b comes within [r] of one of the lasso edges [candidates] (all edges when null). */
+        fun touchesEdge(a: Point, b: Point, r: Double, candidates: IntArray? = null): Boolean {
             val sb = Rect.fromExtents(a.x, a.y, b.x, b.y).outsetBy(r)
             val r2 = r * r
-            for (j in points.indices) {
+            val js = candidates ?: IntArray(points.size) { it }
+            for (j in js) {
                 if (!edgeBounds[j].intersects(sb)) continue
                 if (InkMath.segmentSegmentDistanceSquared(a, b, points[j], points[(j + 1) % points.size]) <= r2) return true
             }
             return false
+        }
+
+        private companion object {
+            /** Band of a y (clamped to the bands), null when it cannot be computed (non-finite). */
+            fun band(y: Double, y0: Double, h: Double, count: Int): Int? {
+                val f = floor((y - y0) / h)
+                if (!f.isFinite()) return null
+                return swiftMax(0.0, swiftMin((count - 1).toDouble(), f)).toInt()
+            }
         }
     }
 
     internal fun strokeSelected(pts: List<StrokePoint>, style: StrokeStyle, polygon: Prepared): Boolean {
         if (pts.isEmpty()) return false
         var inside = 0
-        for (p in pts) if (InkMath.pointInPolygon(p.x, p.y, polygon.points)) inside++
+        for (p in pts) if (polygon.contains(p.x, p.y)) inside++
         if (inside * 2 >= pts.size) return true
-        if (pts.size == 1) return polygon.touchesEdge(pts[0].point, pts[0].point, InkGeometry.reach(pts[0], style))
-        var prevReach = InkGeometry.reach(pts[0], style)
+        // Ink crossing the lasso edge: only edges near the stroke (its samples' box grown by the largest reach).
+        val reaches = DoubleArray(pts.size) { InkGeometry.reach(pts[it], style) }
+        var minX = pts[0].x
+        var minY = pts[0].y
+        var maxX = pts[0].x
+        var maxY = pts[0].y
+        var maxReach = reaches[0]
+        for (i in pts.indices) {
+            val p = pts[i]
+            minX = swiftMin(minX, p.x); maxX = swiftMax(maxX, p.x)
+            minY = swiftMin(minY, p.y); maxY = swiftMax(maxY, p.y)
+            maxReach = swiftMax(maxReach, reaches[i])
+        }
+        // The margin past the reach absorbs the rounding of the boxes' x + w (extra edges are tested exactly anyway).
+        val near = polygon.edgesMeeting(Rect.fromExtents(minX, minY, maxX, maxY).outsetBy(maxReach * 1.01 + 1e-3))
+        if (near.isEmpty()) return false
+        if (pts.size == 1) return polygon.touchesEdge(pts[0].point, pts[0].point, reaches[0], near)
         for (i in 1 until pts.size) {
-            val rb = InkGeometry.reach(pts[i], style)
-            if (polygon.touchesEdge(pts[i - 1].point, pts[i].point, swiftMax(prevReach, rb))) return true
-            prevReach = rb
+            if (polygon.touchesEdge(pts[i - 1].point, pts[i].point, swiftMax(reaches[i - 1], reaches[i]), near)) return true
         }
         return false
     }

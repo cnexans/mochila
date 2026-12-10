@@ -2,6 +2,10 @@
 #
 #   make android         build the Android app (debug APK) and run its JVM unit tests
 #   make e2e-android     unit + instrumented tests on the headless AVD libreta_e2e (port 5584), .libreta round trip
+#   make e2e-android-only ANDROID_TEST_CLASS=dev.libreta.app.TextTest[#method]
+#                        some instrumented tests alone on the same AVD (no CLI fixture, no round trip)
+#   make android-real-pdf REAL_PDF=/path/book.pdf REAL_PDF_WORDS="Cauchy-Riemann,analítica"
+#                        a real PDF imported by the app on the AVD and searched (opt-in; the file is removed after)
 #   make perf-android    CA12 on the emulator (host GPU), informative: pan/zoom frame times (2000 strokes), wet ink, 300-page open
 #   make android-core    the Kotlin core alone: compile + JVM tests (corpus, cross-checks skipped without the CLI)
 #   make conformance-kotlin  the conformance corpus through the Kotlin core, cross-checked with the Swift CLI
@@ -9,7 +13,7 @@
 # Gradle runs with Android Studio's JDK and the user's SDK (override JAVA_HOME / ANDROID_HOME); every test library
 # is temporary (LIBRETA_HOME = mktemp -d, and the tests make their own).
 
-.PHONY: android e2e-android perf-android android-core conformance-kotlin
+.PHONY: android e2e-android e2e-android-only android-real-pdf perf-android android-core conformance-kotlin
 
 E2E_EXTRA += e2e-android
 CONFORMANCE_EXTRA += conformance-kotlin
@@ -37,7 +41,8 @@ conformance-kotlin:
 #   1. the Swift CLI writes a notebook (every pen, Markdown + math, an image, two papers) to a throwaway library and
 #      exports it into android/app/build/cli-fixture (packaged as an androidTest asset: CA10, Mac -> Android);
 #   2. :core and :app JVM tests, debug + androidTest APKs;
-#   3. the AVD libreta_e2e boots headless as emulator-5584 (refused if that port is already taken) and is prepared
+#   3. the AVD libreta_e2e boots headless as emulator-5584 once no other run holds the emulator lock
+#      (/private/tmp/libreta-android.lock, app/scripts/emulator-lock.sh; refused if the port is taken anyway) and is prepared
 #      (app/scripts/prepare-emulator.sh: animations and system dialogs off, portrait, awake, then waits until the cold
 #      boot has settled); connectedCheck runs with ANDROID_SERIAL pinned to it, so no other device or emulator is ever
 #      touched; the results, the tests' additional output (diagnostics of failed tests) and the device log are kept in
@@ -64,13 +69,11 @@ ANDROID_WITH_EMULATOR = "$(ANDROID_DIR)/app/scripts/with-emulator.sh" $(ANDROID_
 
 android:
 	cd android && $(ANDROID_ENV) ./gradlew --console=plain :app:assembleDebug :app:testDebugUnitTest
+	@"$(ANDROID_DIR)/app/scripts/test-emulator-lock.sh" >/dev/null || "$(ANDROID_DIR)/app/scripts/test-emulator-lock.sh"
 	@echo "android: OK (APK: android/app/build/outputs/apk/debug/app-debug.apk)"
 
 e2e-android:
 	@test -x $(ANDROID_EMULATOR) || { echo "Android emulator not found (ANDROID_HOME / $(ANDROID_SDK))"; exit 1; }
-	@if $(ANDROID_ADB) devices | grep -q "^$(ANDROID_SERIAL_E2E)[[:space:]]"; then \
-		echo "$(ANDROID_SERIAL_E2E) is already running: stop it first ($(ANDROID_ADB) -s $(ANDROID_SERIAL_E2E) emu kill)"; exit 1; \
-	fi
 	$(SWIFT) build --product libreta
 	@cli="$$($(SWIFT) build --show-bin-path)/libreta"; \
 	LIBRETA_CLI="$$cli" "$(ANDROID_DIR)/app/scripts/make-cli-fixture.sh" "$(ANDROID_FIXTURE)" >/dev/null && \
@@ -91,6 +94,39 @@ e2e-android:
 	$(ANDROID_ROUNDTRIP) "$$roundtrip" "$$cli" && \
 	$(ANDROID_ROUNDTRIP) --same "$(ANDROID_FIXTURE)" "$$roundtrip"
 	@echo "e2e-android: OK (unit + instrumented tests on $(ANDROID_AVD), .libreta round trip with the Swift CLI)"
+
+# Some instrumented tests alone (while fixing one): same AVD, same lock, same evidence; ANDROID_TEST_CLASS is passed to
+# the runner's `class` argument (a class, Class#method, or a comma-separated list). CrossPlatformTest needs the CLI
+# fixture that e2e-android makes first.
+ANDROID_TEST_CLASS ?=
+
+e2e-android-only:
+	@test -x $(ANDROID_EMULATOR) || { echo "Android emulator not found (ANDROID_HOME / $(ANDROID_SDK))"; exit 1; }
+	@test -n "$(ANDROID_TEST_CLASS)" || { echo "usage: make e2e-android-only ANDROID_TEST_CLASS=dev.libreta.app.TextTest"; exit 2; }
+	cd android && $(ANDROID_ENV) ./gradlew --console=plain -q :app:assembleDebug :app:assembleDebugAndroidTest
+	@cd "$(ANDROID_DIR)" && $(ANDROID_ENV) $(ANDROID_WITH_EMULATOR) -- ./gradlew --console=plain :app:connectedDebugAndroidTest \
+		-Pandroid.testInstrumentationRunnerArguments.class="$(ANDROID_TEST_CLASS)"
+
+# A real PDF (never in the repository) imported through the app on the same AVD (RealPdfOnDeviceTest): pushed to
+# /data/local/tmp, imported, its words searched, the import timed (REAL_PDF_BUDGET seconds), then removed from the device.
+REAL_PDF ?=
+REAL_PDF_WORDS ?=
+REAL_PDF_BUDGET ?= 60
+
+android-real-pdf:
+	@test -x $(ANDROID_EMULATOR) || { echo "Android emulator not found (ANDROID_HOME / $(ANDROID_SDK))"; exit 1; }
+	@test -f "$(REAL_PDF)" || { echo "usage: make android-real-pdf REAL_PDF=/path/book.pdf REAL_PDF_WORDS=\"palabra,otra\""; exit 2; }
+	cd android && $(ANDROID_ENV) ./gradlew --console=plain -q :app:assembleDebug :app:assembleDebugAndroidTest
+	@cd "$(ANDROID_DIR)" && $(ANDROID_ENV) $(ANDROID_WITH_EMULATOR) -- sh -c '\
+		$(ANDROID_ADB) -s "$$ANDROID_SERIAL" push "$$1" /data/local/tmp/libreta-real.pdf >/dev/null || exit 1; \
+		./gradlew --console=plain :app:connectedDebugAndroidTest \
+			-Pandroid.testInstrumentationRunnerArguments.class=dev.libreta.app.RealPdfOnDeviceTest \
+			-Pandroid.testInstrumentationRunnerArguments.libreta.realPdf=/data/local/tmp/libreta-real.pdf \
+			"-Pandroid.testInstrumentationRunnerArguments.libreta.realPdfWords=$$2" \
+			-Pandroid.testInstrumentationRunnerArguments.libreta.realPdfBudget="$$3"; \
+		status=$$?; $(ANDROID_ADB) -s "$$ANDROID_SERIAL" shell rm -f /data/local/tmp/libreta-real.pdf; \
+		$(ANDROID_ADB) -s "$$ANDROID_SERIAL" logcat -d -s LibretaRealPdf:I | grep LibretaRealPdf; exit $$status' \
+		_ "$(REAL_PDF)" "$(REAL_PDF_WORDS)" "$(REAL_PDF_BUDGET)"
 
 # CA12 on Android (informational, never fails on a budget): PerfTest alone on the same headless AVD, with the
 # instrumentation argument libreta.perf=1 (e2e-android skips it). Results: logcat tag LibretaPerf and

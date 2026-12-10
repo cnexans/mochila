@@ -627,6 +627,117 @@
         }
       ],
       "step": 42
+    },
+    {
+      "do": "createNotebook",
+      "out": {
+        "cover": {
+          "color": "#2F4A3A",
+          "design": "classic-green",
+          "showTitle": true
+        },
+        "createdAt": "@t",
+        "defaultPaper": {
+          "color": "organic",
+          "height": 841.89,
+          "margin": false,
+          "orientation": "portrait",
+          "size": "a4",
+          "template": "ruled-medium",
+          "width": 595.28
+        },
+        "deletedAt": null,
+        "favorite": false,
+        "folderId": null,
+        "id": "@l",
+        "lastPageId": null,
+        "openedAt": null,
+        "sortKey": "a2",
+        "title": "Lineas",
+        "updatedAt": "@t"
+      },
+      "step": 43
+    },
+    {
+      "do": "setPageText",
+      "out": null,
+      "step": 44
+    },
+    {
+      "do": "search",
+      "out": [
+        {
+          "elementId": null,
+          "kind": "pdf",
+          "matches": [
+            [42, 47]
+          ],
+          "notebookId": "@l",
+          "notebookTitle": "Lineas",
+          "pageId": "@id6",
+          "pageNumber": 1,
+          "snippet": "uno dos tres cuatro cinco seis siete ocho «nueve» diez once doce…",
+          "text": "uno dos tres cuatro cinco seis siete ocho nueve diez once doce…"
+        }
+      ],
+      "step": 45
+    },
+    {
+      "do": "addElements",
+      "out": {
+        "elements": [
+          {
+            "bounds": {
+              "h": 60,
+              "w": 100,
+              "x": 0,
+              "y": 0
+            },
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#1C1C1EFF",
+              "font": "system",
+              "frame": {
+                "h": 60,
+                "w": 100,
+                "x": 0,
+                "y": 0
+              },
+              "markdown": "Primera línea\r\nsegunda tercera con resultado",
+              "math": [],
+              "mode": "plain",
+              "size": 14
+            },
+            "id": "@id7",
+            "kind": "text",
+            "pageId": "@id6",
+            "updatedAt": "@t",
+            "zKey": "a0"
+          }
+        ],
+        "op": null
+      },
+      "step": 46
+    },
+    {
+      "do": "search",
+      "out": [
+        {
+          "elementId": "@id7",
+          "kind": "text",
+          "matches": [
+            [34, 43]
+          ],
+          "notebookId": "@l",
+          "notebookTitle": "Lineas",
+          "pageId": "@id6",
+          "pageNumber": 1,
+          "snippet": "Primera línea segunda tercera con «resultado»",
+          "text": "Primera línea segunda tercera con resultado"
+        }
+      ],
+      "step": 47
     }
   ]
 }

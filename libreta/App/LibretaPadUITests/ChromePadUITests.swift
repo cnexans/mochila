@@ -124,8 +124,19 @@ final class ChromePadUITests: PadUITestCase {
         let b = try store.createNotebook(title: "Borrador", paper: .default)
         try store.trashNotebook(a.id)
         try store.trashNotebook(b.id)
+        // Round 6: a trashed page says which page it was (as Android).
+        let c = try store.createNotebook(title: "Cálculo", paper: .default)
+        _ = try store.addPage(notebookId: c.id)
+        _ = try store.addPage(notebookId: c.id)
+        let second = try store.pages(notebookId: c.id)[1]
+        try store.deletePages([second.id])
         launch()
         tap(AccessibilityID.sidebarTrash)
+        let pageName = element(AccessibilityID.trashPageName(second.id))
+        XCTAssertTrue(pageName.waitForExistence(timeout: uiTimeout), "no trashed page row")
+        XCTAssertEqual(axText(pageName), "Página 2 de «Cálculo»")
+        tap(AccessibilityID.trashRestore(second.id))
+        XCTAssertTrue(waitUntil { ((try? self.store.page(second.id)) ?? nil)?.deletedAt == nil }, "not restored")
 
         func confirmButton(_ title: String) -> XCUIElement {
             let byId = app.buttons.matching(identifier: AccessibilityID.trashConfirm).firstMatch

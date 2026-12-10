@@ -547,8 +547,14 @@ class EditorModel(
     fun restyleText(id: String, pageId: String, change: (TextData) -> TextData) {
         val e = loadedElements(pageId).firstOrNull { it.id == id } ?: return
         val t = (e.content as? ElementContent.Text)?.data ?: return
+        val paper = page(pageId)?.paper
         run("Texto", {
             var d = MathTypesetter.refreshIfNeeded(change(t))
+            // A first baseline on a ruled line stays on it (review round 6, `RuledText`).
+            if (paper != null) {
+                val top = RuledText.restyledTop(paper, t.frame.y, TextBoxPainter.firstBaselineOffset(t), TextBoxPainter.firstBaselineOffset(d))
+                d = d.copy(frame = d.frame.copy(y = top))
+            }
             d = d.copy(frame = d.frame.copy(h = TextBoxPainter.contentHeight(d)))
             log.updateElements(listOf(e.copy(content = ElementContent.Text(d))), OperationKind.RESTYLE)
         }) { reloadElements(pageId) }

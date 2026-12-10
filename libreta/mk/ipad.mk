@@ -14,9 +14,10 @@
 #                        A skipped UI test fails the target; the UI phase waits for and holds the shared GUI lock.
 #                        Every xcodebuild run has deadlines (App/Scripts/xcodebuild-watchdog.sh): a test runner
 #                        that never starts is stopped and diagnosed, the UI phase is retried once on a rebooted
-#                        simulator, and the lock is always released. A simulator that ignores rotation (the
-#                        portrait test fails with SIMULATOR-ORIENTATION-STUCK) is rebooted and, when that was the
-#                        only failure, the portrait test runs again on it.
+#                        simulator, and the lock is always released. A simulator that ignores rotation (portrait
+#                        tests fail with SIMULATOR-ORIENTATION-STUCK) is rebooted and, when every failure of the run
+#                        carries that marker, all the failed tests run again on it
+#                        (App/Scripts/orientation-stuck-tests.sh picks them from the xcresult).
 #
 # Everything runs in throwaway libraries under /private/tmp (shared with the simulator); the user's library is never
 # opened. Simulator only: nothing is installed on physical devices. The UI tests run inside the simulator (they do not
@@ -40,6 +41,7 @@ IPAD_UI_TIMEOUTS := -test-timeouts-enabled YES -default-test-execution-time-allo
 # within *_DEADLINE (App/Scripts/xcodebuild-watchdog.sh), so a runner that never starts cannot hold the GUI lock.
 IPAD_WATCHDOG       := $(ROOT)/App/Scripts/xcodebuild-watchdog.sh
 IPAD_SIMCTL         := $(ROOT)/App/Scripts/ipad-simulator.sh
+IPAD_STUCK          := $(ROOT)/App/Scripts/orientation-stuck-tests.sh
 IPAD_LOGIC_START    ?= 600
 IPAD_LOGIC_DEADLINE ?= 1500
 IPAD_UI_START       ?= 300
@@ -104,38 +106,45 @@ e2e-ipad: project
 		fi; \
 		break; \
 	done; \
-	if [ $$status -ne 0 ] && [ -n "$$result" ] && grep -q "SIMULATOR-ORIENTATION-STUCK" "$$log"; then \
-		failed="$$(xcrun xcresulttool get test-results summary --path "$$result" \
-			| sed -n 's/^  "failedTests" : \([0-9]*\).*/\1/p')"; \
-		echo "== the simulator ignored a rotation (SIMULATOR-ORIENTATION-STUCK, $$failed failed test(s)): rebooting it"; \
-		if [ "$$failed" = "1" ]; then \
-			echo "   and running the portrait test again"; \
+	results="$$result"; \
+	if [ $$status -ne 0 ] && [ $$status -ne 124 ] && [ -n "$$result" ] && grep -q "SIMULATOR-ORIENTATION-STUCK" "$$log"; then \
+		stuck="$$("$(IPAD_STUCK)" "$$result")" || stuck=""; \
+		if [ -n "$$stuck" ]; then \
+			count="$$(grep -c . <<<"$$stuck")"; \
+			echo "== the simulator ignored a rotation (SIMULATOR-ORIENTATION-STUCK) in every failed test: rebooting it"; \
+			echo "   and running the $$count failed test(s) again:"; \
+			sed 's/^-only-testing:/   /' <<<"$$stuck"; \
+			rerun="$(ARTIFACTS)/LibretaPadUITests-rotation-$$(date +%Y%m%d-%H%M%S).xcresult"; \
+			results="$$result $$rerun"; \
 			"$(IPAD_SIMCTL)" reboot "$(IPAD_SIM)" && \
-			"$(IPAD_WATCHDOG)" --start $(IPAD_UI_START) --total 600 --runner LibretaPadUITests-Runner \
-				--log "$(ARTIFACTS)/LibretaPadUITests-rotation.log" -- \
-				$(IPAD_XCODEBUILD) $(IPAD_UI_TIMEOUTS) \
-				-only-testing:LibretaPadUITests/ChromePadUITests/test_libraryHeaderFitsInPortrait test-without-building \
+			TEST_RUNNER_LIBRETA_CA10_DIR="$$dir" TEST_RUNNER_LIBRETA_PERF_SUMMARY="$(IPAD_PERF_SUMMARY)" \
+				"$(IPAD_WATCHDOG)" --start $(IPAD_UI_START) --total $$(( $(IPAD_UI_START) + 300 * count )) \
+				--runner LibretaPadUITests-Runner --log "$(ARTIFACTS)/LibretaPadUITests-rotation.log" -- \
+				$(IPAD_XCODEBUILD) -resultBundlePath "$$rerun" $(IPAD_UI_TIMEOUTS) $$stuck test-without-building \
 				&& status=0; \
 		else \
+			echo "== the simulator ignored a rotation, but not every failure is a stuck rotation: rebooting it, no rerun"; \
 			"$(IPAD_SIMCTL)" reboot "$(IPAD_SIM)" || true; \
 		fi; \
 	fi; \
 	xcrun simctl terminate "$$("$(IPAD_SIMCTL)" udid "$(IPAD_SIM)")" dev.libreta.LibretaPadUITests.xctrunner > /dev/null 2>&1 || true; \
 	rmdir "$(IPAD_UI_LOCK)" 2>/dev/null || true; \
 	trap 'rm -rf "$${dir:?}"' EXIT; \
-	echo "iPad UI test results: $$result"; \
+	echo "iPad UI test results: $$results"; \
 	if [ -s "$(IPAD_PERF_SUMMARY)" ]; then \
 		echo "== CA12 on the iPad simulator ($(CONFIGURATION) build; budgets checked by PerformancePadUITests)"; \
 		sed 's/^/   /' "$(IPAD_PERF_SUMMARY)"; \
 	fi; \
 	if [ $$status -eq 0 ]; then \
-		skipped="$$(xcrun xcresulttool get test-results summary --path "$$result" \
-			| sed -n 's/^  "skippedTests" : \([0-9]*\).*/\1/p')"; \
-		if [ -z "$$skipped" ]; then \
-			echo "e2e-ipad: cannot read the skipped-test count from $$result" >&2; status=2; \
-		elif [ "$$skipped" -ne 0 ]; then \
-			echo "e2e-ipad: $$skipped UI test(s) skipped; every CA test must run" >&2; status=2; \
-		fi; \
+		for r in $$results; do \
+			skipped="$$(xcrun xcresulttool get test-results summary --path "$$r" \
+				| sed -n 's/^  "skippedTests" : \([0-9]*\).*/\1/p')"; \
+			if [ -z "$$skipped" ]; then \
+				echo "e2e-ipad: cannot read the skipped-test count from $$r" >&2; status=2; \
+			elif [ "$$skipped" -ne 0 ]; then \
+				echo "e2e-ipad: $$skipped UI test(s) skipped in $$r; every CA test must run" >&2; status=2; \
+			fi; \
+		done; \
 	fi; \
 	exit $$status
 	@echo "e2e-ipad: OK"

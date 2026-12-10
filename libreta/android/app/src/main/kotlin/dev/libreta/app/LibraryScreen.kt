@@ -488,7 +488,7 @@ private fun SearchResults(vm: AppViewModel, hits: List<SearchHit>) {
         items(hits) { hit ->
             Row(
                 Modifier.fillMaxWidth().clickable { vm.openNotebook(hit.notebookId, hit.pageId) }.padding(horizontal = 16.dp, vertical = 10.dp)
-                    .semantics { contentDescription = "Resultado en «${hit.notebookTitle}»" + (hit.pageNumber?.let { ", página $it" } ?: "") },
+                    .semantics { contentDescription = searchResultDescription(hit) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val page by androidx.compose.runtime.produceState<dev.libreta.core.Page?>(null, hit.pageId) {
@@ -499,7 +499,7 @@ private fun SearchResults(vm: AppViewModel, hits: List<SearchHit>) {
                 else Icon(Icons.Outlined.AutoStories, null, Modifier.size(48.dp))
                 Column(Modifier.padding(start = 12.dp).weight(1f)) {
                     Text(hit.notebookTitle + (hit.pageNumber?.let { " · página $it" } ?: ""), style = MaterialTheme.typography.titleSmall)
-                    Snippet(hit.snippet)
+                    Snippet(hit)
                 }
             }
         }

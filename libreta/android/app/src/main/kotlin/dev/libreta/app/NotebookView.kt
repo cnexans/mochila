@@ -1540,9 +1540,11 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
         val ink = dev.libreta.core.PaperPalette.colors(page.paper.color).defaultInk.hexRGB + "FF"
         val w = min(280.0, page.paper.width - at.x - 12).coerceAtLeast(80.0)
         val x = at.x.coerceIn(0.0, max(0.0, page.paper.width - w))
-        // The box starts on the page, as x already did: y within 0 … height − the box's height.
+        // The box starts on the page, as x already did: y within 0 … height − the box's height. On ruled paper its
+        // first baseline goes on the rule of the line tapped (review round 6, `RuledText`; «Ajustar a los renglones»).
         val h = 24.0
-        val y = (at.y - 10).coerceIn(0.0, max(0.0, page.paper.height - h))
+        val probe = TextData.of(Rect(x, 0.0, w, h), "x", color = ink)
+        val y = RuledText.newBoxTop(page.paper, at.y, TextBoxPainter.firstBaselineOffset(probe), h, Tools.state.value.snapTextToRules)
         val data = TextData.of(Rect(x, y, w, h), markdown, color = ink)
         model.beginText(TextSession(null, pageId, data, caret))
     }
@@ -1578,6 +1580,10 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
                 tag = session
                 setBackgroundResource(0)
                 setPadding(0, 0, 0, 0)
+                // Lines where the painter puts them (StaticLayout without font padding or fallback line spacing), so
+                // the text does not move when the editing ends — on ruled paper it sits on the rule while typing.
+                includeFontPadding = false
+                isFallbackLineSpacing = false
                 gravity = Gravity.TOP or Gravity.START
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
                 imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI

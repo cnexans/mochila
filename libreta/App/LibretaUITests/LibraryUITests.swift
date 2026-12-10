@@ -116,8 +116,19 @@ final class LibraryUITests: LibretaUITestCase {
         let b = try library.makeNotebook("Borrador")
         try library.store.trashNotebook(a.id)
         try library.store.trashNotebook(b.id)
+        // Round 6: a trashed page says which page it was and when it goes (as Android).
+        let c = try library.makeNotebook("Cálculo", pages: 3)
+        let second = try library.store.pages(notebookId: c.id)[1]
+        try library.store.deletePages([second.id])
         launch()
         click(AccessibilityID.sidebarTrash)
+        let pageName = element(AccessibilityID.trashPageName(second.id))
+        XCTAssertTrue(pageName.waitForExistence(timeout: uiTimeout), "no trashed page row")
+        XCTAssertEqual(axText(pageName), "Página 2 de «Cálculo»")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "value == %@ OR label == %@", "Se elimina en 30 días",
+                                                             "Se elimina en 30 días")).firstMatch.exists, "no purge date")
+        click(AccessibilityID.trashRestore(second.id))
+        XCTAssertTrue(waitUntil { ((try? self.library.store.page(second.id)) ?? nil)?.deletedAt == nil }, "not restored")
 
         func dialogButton(_ title: String) -> XCUIElement {
             let sheet = app.sheets.buttons[title]

@@ -154,6 +154,9 @@ final class ToolState {
     var shapeKind: ShapeKind? { didSet { save() } }
     /// 0…1 (0.5 = the tool's own profile).
     var stabilization = 0.5 { didSet { save() } }
+    /// «Ajustar a los renglones»: on ruled paper a new text box's first baseline sits on a rule
+    /// (`EditorModel.ruledTop`).
+    var snapTextToRules = true { didSet { save() } }
 
     private let defaults: UserDefaults?
     private var loading = false
@@ -279,6 +282,8 @@ final class ToolState {
         var highlighterStraight: Bool
         var shapeKind: String?
         var stabilization: Double
+        /// Optional: settings saved before it existed decode with the default (on).
+        var snapTextToRules: Bool?
     }
 
     private func save() {
@@ -286,7 +291,8 @@ final class ToolState {
         let s = Stored(tool: tool, widths: widths, colors: colors, favoriteColors: favoriteColors, recentColors: recentColors,
                        favoritePens: favoritePens, eraserMode: eraserMode.rawValue, eraserSize: eraserSize.rawValue,
                        lassoMode: lassoMode, lassoFilter: lassoFilter.rawValue, highlighterStraight: highlighterStraight,
-                       shapeKind: shapeKind?.rawValue, stabilization: stabilization)
+                       shapeKind: shapeKind?.rawValue, stabilization: stabilization,
+                       snapTextToRules: snapTextToRules)
         if let data = try? JSONEncoder().encode(s) { defaults.set(data, forKey: Self.defaultsKey) }
     }
 
@@ -308,5 +314,6 @@ final class ToolState {
         highlighterStraight = s.highlighterStraight
         shapeKind = s.shapeKind.flatMap(ShapeKind.init(rawValue:))
         stabilization = s.stabilization
+        snapTextToRules = s.snapTextToRules ?? true
     }
 }

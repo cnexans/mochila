@@ -625,8 +625,15 @@ private fun ContextRow(model: EditorModel, tools: ToolSettings, paper: PaperColo
                 }
                 TextButton({ model.selectAll(filter = tools.lassoFilter) }) { Text("Seleccionar todo") }
             }
-            tools.tool == EditorTool.TEXT -> Text("Tocá la página para escribir. Markdown y fórmulas con \$…\$.",
-                style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(8.dp))
+            tools.tool == EditorTool.TEXT -> {
+                // On by default, as on Mac and iPad: new boxes on ruled paper write on the rule of the line tapped.
+                FilterChip(tools.snapTextToRules, { Tools.update { it.copy(snapTextToRules = !it.snapTextToRules) } }, { Text("Ajustar a los renglones") },
+                    modifier = Modifier.testTag("text.snapToRules").semantics {
+                        stateDescription = if (tools.snapTextToRules) "Activado" else "Desactivado"
+                    })
+                Text("Tocá la página para escribir. Markdown y fórmulas con \$…\$.",
+                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(8.dp))
+            }
         }
     }
     }

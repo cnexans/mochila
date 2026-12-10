@@ -534,7 +534,7 @@ fun SearchDialog(model: EditorModel, onDismiss: () -> Unit) {
                             onDismiss()
                         }.padding(vertical = 8.dp)) {
                             Text("Página ${hit.pageNumber ?: "?"}", style = MaterialTheme.typography.titleSmall)
-                            Snippet(hit.snippet)
+                            Snippet(hit)
                         }
                     }
                     if (query.isNotBlank() && hits.isEmpty()) item { Text("Sin resultados", Modifier.padding(8.dp)) }

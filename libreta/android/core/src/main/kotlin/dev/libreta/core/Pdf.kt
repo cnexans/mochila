@@ -335,14 +335,28 @@ object PdfTextExtractor {
     internal const val MAX_OPERANDS = 4_096
 
     internal fun pageText(doc: PdfDocument, page: PdfObj.Dict, state: DocumentState): String {
-        if (!PdfBudget.pageFits(doc, page).first) return ""
+        val contentBytes = PdfBudget.textContentBytes(doc, page) ?: return ""
         val c = PageCollector(state)
-        val fonts = doc.dict(doc.dict(doc.inherited(page, "Resources"))?.get("Font"))
-        val lx = PdfLexer(contents(doc, page), contentStream = true)
+        c.formBudget = PdfBudget.MAX_CONTENT_BYTES - contentBytes
+        val bytes = contents(doc, page)
+        c.decodedRoom = PdfBudget.MAX_CONTENT_TEXT_BYTES - bytes.size
+        scan(doc, bytes, doc.dict(doc.inherited(page, "Resources")), c)
+        c.newline()
+        return c.text
+    }
+
+    /**
+     * Reads one content stream (the page's, or a Form XObject's with [resources] its own or its parent's) into [c].
+     * Returns false when the page's reading stopped (an operator, character or time cap).
+     */
+    private fun scan(doc: PdfDocument, bytes: ByteArray, resources: PdfObj.Dict?, c: PageCollector): Boolean {
+        val fonts = doc.dict(resources?.get("Font"))
+        val lx = PdfLexer(bytes, contentStream = true)
         // CoreGraphics' operand stack (CGPDFScanner, probed 2026-12-10, conformance pdf/mutants.json): operands stay
         // on it until an operator pops them (leftovers carry over to later operators, across BT/ET, and unknown
         // operators or stray delimiters change nothing). Popping a number that is not one leaves it there; popping a
-        // string, name or array takes the top object even when it is something else. Bounded (oldest dropped).
+        // string, name or array takes the top object even when it is something else. Bounded (oldest dropped). Each
+        // content stream (a form's too) has its own stack, as each CGPDFScanner.
         val stack = ArrayDeque<PdfObj>()
         fun popNumber(): Double? {
             val top = stack.lastOrNull() as? PdfObj.Num ?: return null
@@ -362,69 +376,104 @@ object PdfTextExtractor {
             }
             when (o.name) {
                 "Tf" -> {
-                    if (!c.step()) break@scan
+                    if (!c.step()) return false
                     val size = popNumber() ?: 0.0
                     c.fontSize = if (size.isFinite()) Math.abs(size) else 0.0
                     (popObject() as? PdfObj.Name)?.let { c.setFont(doc, fonts, it.name) }
                 }
                 "Tj" -> {
-                    if (!c.step()) break@scan
+                    if (!c.step()) return false
                     c.placeObject(0.0, 1.0)
-                    c.show(popObject())
+                    (popObject() as? PdfObj.Str)?.let { c.show(it.bytes) }
                 }
-                "'", "\"" -> {
-                    if (!c.step()) break@scan
+                "'" -> {
+                    if (!c.step()) return false
                     c.objectStart = false
-                    c.newline(); c.lineY = null; c.show(popObject())
+                    c.newline(); c.lineY = null; c.unknownPosition()
+                    (popObject() as? PdfObj.Str)?.let { c.show(it.bytes) }
+                }
+                "\"" -> {
+                    if (!c.step()) return false
+                    c.objectStart = false
+                    c.newline(); c.lineY = null; c.unknownPosition()
+                    val str = popObject() as? PdfObj.Str ?: continue@scan
+                    // aw ac string ": the spacings are set before the string is shown.
+                    popNumber()?.let { if (it.isFinite()) c.charSpacing = it }
+                    popNumber()?.let { if (it.isFinite()) c.wordSpacing = it }
+                    c.show(str.bytes)
                 }
                 "BT" -> {
-                    if (!c.step()) break@scan
+                    if (!c.step()) return false
                     // An empty object in between (BT … ET BT) keeps the line of the one before.
                     if (!c.objectStart) c.previousY = c.lineY
                     c.objectStart = true
                     c.lineY = 0.0
                     c.scaleY = 1.0
+                    c.setMatrix(1.0, 0.0, 0.0, 0.0)
                 }
                 "TJ" -> {
-                    if (!c.step()) break@scan
+                    if (!c.step()) return false
                     c.placeObject(0.0, 1.0)
                     (popObject() as? PdfObj.Arr)?.let { array ->
                         for (item in array.items) {
                             when (item) {
-                                is PdfObj.Str -> c.current.append(c.decode(item.bytes))
-                                is PdfObj.Num -> if (item.value < -200) c.current.append(' ')
+                                is PdfObj.Str -> c.show(item.bytes)
+                                is PdfObj.Num -> {
+                                    if (item.value < -200) c.current.append(' ')
+                                    c.adjust(item.value)
+                                }
                                 else -> {}
                             }
                         }
                     }
                 }
                 "Td", "TD" -> {
-                    if (!c.step()) break@scan
+                    if (!c.step()) return false
                     val ty = popNumber()
                     if (ty != null && ty.isFinite()) {
-                        if (!c.placeObject(ty, 1.0) && Math.abs(ty) > c.tolerance(1.0)) c.newline()
+                        val tx = popNumber()?.takeIf { it.isFinite() }
+                        // After BT the matrix is the identity: the object's first line is at y = ty.
+                        val judged = c.placeObject(ty, 1.0)
+                        if (!judged && Math.abs(ty) > c.tolerance(1.0)) c.newline()
                         c.lineY = c.lineY?.let { it + ty * c.scaleY }
+                        c.moveLine(tx, ty)
+                        if (!judged) c.moved()
                     }
                 }
                 "T*" -> {
-                    if (!c.step()) break@scan
+                    if (!c.step()) return false
                     c.objectStart = false
                     c.newline()
                     c.lineY = null
+                    c.unknownPosition()
                 }
                 "Tm" -> {
-                    if (!c.step()) break@scan
+                    if (!c.step()) return false
                     val f = popNumber()
                     val e = f?.let { popNumber() }
                     val d = e?.let { popNumber() }
                     val cc = d?.let { popNumber() }
                     if (f != null && e != null && d != null && cc != null && f.isFinite() && d.isFinite() && cc.isFinite()) {
+                        val b = popNumber()
+                        val a = b?.let { popNumber() }
                         val scale = Math.sqrt(cc * cc + d * d)
                         val y = c.lineY
-                        if (!c.placeObject(f, scale) && (y == null || Math.abs(y - f) > c.tolerance(scale))) c.newline()
+                        val judged = c.placeObject(f, scale)
+                        if (!judged && (y == null || Math.abs(y - f) > c.tolerance(scale))) c.newline()
                         c.lineY = f
                         c.scaleY = d
+                        if (a != null && b != null) c.setMatrix(a, b, cc, e) else c.unknownPosition()
+                        if (!judged) c.moved()
                     }
+                }
+                "Tc" -> popNumber()?.let { if (it.isFinite()) c.charSpacing = it }
+                "Tw" -> popNumber()?.let { if (it.isFinite()) c.wordSpacing = it }
+                "Tz" -> popNumber()?.let { if (it.isFinite()) c.horizontalScale = it / 100 }
+                "q" -> c.save()
+                "Q" -> c.restore()
+                "Do" -> {
+                    if (!c.step()) return false
+                    (popObject() as? PdfObj.Name)?.let { if (!drawForm(doc, it.name, resources, c)) return false }
                 }
                 // An inline image's dictionary never reaches the operand stack.
                 "BI" -> inlineImageBase = stack.size
@@ -435,8 +484,37 @@ object PdfTextExtractor {
                 }
             }
         }
-        c.newline()
-        return c.text
+        return true
+    }
+
+    /**
+     * `Do` of a Form XObject (Swift `PageCollector.drawForm`): read as its own block of lines with its `/Resources`
+     * (else [resources]); other XObjects, forms already being read, nesting past [PdfBudget.MAX_RESOURCE_DEPTH] and
+     * forms whose worst case does not fit what is left of the page's [PdfBudget.MAX_CONTENT_BYTES] are skipped. The
+     * font, spacings and text position are restored after. Returns false when the page's reading stopped inside it.
+     */
+    private fun drawForm(doc: PdfDocument, name: String, resources: PdfObj.Dict?, c: PageCollector): Boolean {
+        if (c.activeForms.size >= PdfBudget.MAX_RESOURCE_DEPTH) return true
+        val form = doc.resolve(doc.dict(resources?.get("XObject"))?.get(name)) as? PdfObj.Stream ?: return true
+        if ((doc.resolve(form.dict["Subtype"]) as? PdfObj.Name)?.name != "Form" || form in c.activeForms) return true
+        val worst = PdfBudget.worstCase(doc, form) ?: return true
+        if (worst > c.formBudget) return true
+        c.formBudget -= worst
+        val formResources = doc.dict(form.dict["Resources"]) ?: resources
+        val bytes = if (c.decodedRoom > 0) doc.streamBytes(form, PdfBudget.MAX_CONTENT_BYTES, c.decodedRoom) else ByteArray(0)
+        val saved = c.snapshot()
+        c.enterBlock()
+        c.activeForms.add(form)
+        val going = if (bytes != null) {
+            c.decodedRoom -= bytes.size
+            scan(doc, bytes, formResources, c)
+        } else {
+            true
+        }
+        c.activeForms.remove(form)
+        c.restoreSnapshot(saved)
+        c.enterBlock()
+        return going
     }
 
     /** The page's content streams decoded and joined (at most [PdfBudget.MAX_CONTENT_TEXT_BYTES]). */
@@ -480,21 +558,90 @@ object PdfTextExtractor {
         /** `lineY` when that `BT` was read: the line a new text object may continue. */
         var previousY: Double? = null
 
+        // Horizontal position (Swift `PageCollector`, review round 6): known only for unrotated text and fonts with widths.
+        var lineX: Double? = null
+        var textX: Double? = null
+        var endX: Double? = null
+        var tmA = 1.0
+        var tmB = 0.0
+        var tmC = 0.0
+        var charSpacing = 0.0
+        var wordSpacing = 0.0
+        var horizontalScale = 1.0
+        private val savedStates = ArrayList<DoubleArray>()
+
+        /** What decides the separator before the next text shown (Swift `Pending`). */
+        enum class Pending { OBJECT, MOVE }
+        var pending: Pending? = null
+
+        // Form XObjects.
+        var formBudget = 0L
+        var decodedRoom = 0
+        val activeForms: MutableSet<PdfObj.Stream> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap())
+
         /**
          * The first placement of a text object at `y` (Swift `placeObject`): true when judged against the line before
-         * its `BT` (a new line, or the line continued after a space); false otherwise (the usual rules apply).
+         * its `BT` (a new line, or the line continued: the separator is decided when text is shown); false otherwise.
          */
         fun placeObject(y: Double, scale: Double): Boolean {
             if (!objectStart) return false
             objectStart = false
             val prev = previousY ?: return false
-            if (Math.abs(y - prev) > tolerance(scale)) {
-                newline()
-            } else if (current.isNotEmpty()) {
-                val last = current.codePointBefore(current.length)
-                if (!isSpace(last)) current.append(' ')
-            }
+            if (Math.abs(y - prev) > tolerance(scale)) newline() else pending = Pending.OBJECT
             return true
+        }
+
+        fun moved() {
+            if (pending == null) pending = Pending.MOVE
+        }
+
+        /** Swift `resolveGap`: a space when the runs are apart (gap > 0.15 em or < −0.5 em), see there. */
+        fun resolveGap() {
+            val kind = pending ?: return
+            pending = null
+            if (current.isEmpty()) return
+            if (isSpace(current.codePointBefore(current.length))) return
+            val end = endX
+            val start = textX
+            val apart = if (end != null && start != null) {
+                val em = fontSize * Math.abs(tmA)
+                val gap = start - end
+                gap > 0.15 * em || gap < -0.5 * em
+            } else {
+                kind == Pending.OBJECT
+            }
+            if (apart) current.append(' ')
+        }
+
+        fun setMatrix(a: Double, b: Double, c: Double, e: Double) {
+            tmA = a; tmB = b; tmC = c
+            lineX = if (a.isFinite() && b == 0.0 && c.isFinite() && e.isFinite()) e else null
+            textX = lineX
+        }
+
+        fun unknownPosition() {
+            lineX = null
+            textX = null
+        }
+
+        fun moveLine(tx: Double?, ty: Double) {
+            val x = lineX
+            lineX = if (x != null && tx != null) (x + tx * tmA + ty * tmC).takeIf { it.isFinite() } else null
+            textX = lineX
+        }
+
+        fun adjust(n: Double) {
+            val x = textX ?: return
+            textX = (x - n / 1000 * fontSize * horizontalScale * tmA).takeIf { it.isFinite() }
+        }
+
+        fun save() {
+            if (savedStates.size < 64) savedStates.add(doubleArrayOf(charSpacing, wordSpacing, horizontalScale))
+        }
+
+        fun restore() {
+            val s = savedStates.removeLastOrNull() ?: return
+            charSpacing = s[0]; wordSpacing = s[1]; horizontalScale = s[2]
         }
 
         val text: String
@@ -516,6 +663,7 @@ object PdfTextExtractor {
         fun newline() {
             val raw = current.toString()
             current = StringBuilder()
+            pending = null
             if (full) return
             val line = clean(raw)
             if (line.isEmpty()) return
@@ -524,9 +672,15 @@ object PdfTextExtractor {
             if (characters > MAX_PAGE_CHARACTERS) full = true
         }
 
-        fun show(o: PdfObj?) {
-            val s = o as? PdfObj.Str ?: return
-            current.append(decode(s.bytes))
+        /** Text shown with the current font: the separator owed first, then the text, and the pen moved past it. */
+        fun show(bytes: ByteArray) {
+            resolveGap()
+            val d = decoder ?: FontDecoder.SIMPLE
+            current.append(d.decode(bytes))
+            val x = textX
+            val w = if (x != null) d.advance(bytes, fontSize, charSpacing, wordSpacing) else null
+            textX = if (x != null && w != null) (x + w * horizontalScale * tmA).takeIf { it.isFinite() } else null
+            endX = textX
         }
 
         fun setFont(doc: PdfDocument, fonts: PdfObj.Dict?, name: String) {
@@ -538,7 +692,24 @@ object PdfTextExtractor {
             decoder = d
         }
 
-        fun decode(bytes: ByteArray): String = (decoder ?: FontDecoder.SIMPLE).decode(bytes)
+        class Snapshot(val decoder: FontDecoder?, val fontSize: Double, val states: Int, val spacing: DoubleArray)
+
+        fun snapshot() = Snapshot(decoder, fontSize, savedStates.size, doubleArrayOf(charSpacing, wordSpacing, horizontalScale))
+
+        fun restoreSnapshot(s: Snapshot) {
+            decoder = s.decoder
+            fontSize = s.fontSize
+            while (savedStates.size > s.states) savedStates.removeAt(savedStates.size - 1)
+            charSpacing = s.spacing[0]; wordSpacing = s.spacing[1]; horizontalScale = s.spacing[2]
+        }
+
+        /** A form starts and ends a block: a new line, no known line or position, no text object open. */
+        fun enterBlock() {
+            newline()
+            lineY = null; previousY = null; objectStart = false
+            lineX = null; textX = null; endX = null
+            scaleY = 1.0; tmA = 1.0; tmB = 0.0; tmC = 0.0
+        }
     }
 
     // MARK: Cleaning
@@ -705,6 +876,72 @@ object PdfTextExtractor {
         "yacute" to "ý", "ydieresis" to "ÿ", "yen" to "¥", "z" to "z", "zcaron" to "ž", "zero" to "0",
     )
 
+    /** Advance widths of a font's codes (Swift `PDFTextExtractor.GlyphWidths`, same rules and caps). */
+    internal class GlyphWidths private constructor(val codeBytes: Int, private val table: Map<Long, Double>, private val defaultWidth: Double) {
+        fun width(code: Long): Double = table[code] ?: defaultWidth
+
+        companion object {
+            const val MAX_ENTRIES = 65_536
+            const val MAX_ITEMS = 65_536
+            private const val MAX_CODE = 0xFFFF_FFFFL
+
+            /** An integer object (CoreGraphics' `GetInteger` refuses reals). */
+            private fun integer(o: PdfObj?): Long? {
+                val n = o as? PdfObj.Num ?: return null
+                if (n.real || n.value != Math.floor(n.value)) return null
+                return n.value.toLong()
+            }
+
+            private fun number(o: PdfObj?): Double? = (o as? PdfObj.Num)?.value?.takeIf { it.isFinite() }
+
+            fun read(doc: PdfDocument, font: PdfObj.Dict, subtype: String?): GlyphWidths? {
+                if (subtype == "Type3") return null
+                if (subtype == "Type0") {
+                    if ((doc.resolve(font["Encoding"]) as? PdfObj.Name)?.name != "Identity-H") return null
+                    val descendants = doc.resolve(font["DescendantFonts"]) as? PdfObj.Arr ?: return null
+                    val cid = doc.dict(descendants.items.firstOrNull()) ?: return null
+                    val dw = number(doc.resolve(cid["DW"])) ?: 1000.0
+                    val table = HashMap<Long, Double>()
+                    val w = doc.resolve(cid["W"]) as? PdfObj.Arr ?: return GlyphWidths(2, table, dw)
+                    val count = minOf(w.items.size, MAX_ITEMS)
+                    var i = 0
+                    parsing@ while (i < count) {
+                        val first = integer(doc.resolve(w.items[i]))?.takeIf { it in 0..MAX_CODE } ?: break
+                        val list = if (i + 1 < count) doc.resolve(w.items[i + 1]) as? PdfObj.Arr else null
+                        if (list != null) {
+                            for (k in list.items.indices) {
+                                if (table.size >= MAX_ENTRIES || first + k > MAX_CODE) break@parsing
+                                number(doc.resolve(list.items[k]))?.let { table[first + k] = it }
+                            }
+                            i += 2
+                            continue
+                        }
+                        if (i + 2 >= count) break
+                        val last = integer(doc.resolve(w.items[i + 1]))?.takeIf { it >= first && it <= MAX_CODE } ?: break
+                        val v = number(doc.resolve(w.items[i + 2])) ?: break
+                        if (last - first >= MAX_ENTRIES - table.size) break
+                        for (code in first..last) table[code] = v
+                        i += 3
+                    }
+                    return GlyphWidths(2, table, dw)
+                }
+                val firstChar = integer(doc.resolve(font["FirstChar"])) ?: return null
+                val widths = doc.resolve(font["Widths"]) as? PdfObj.Arr ?: return null
+                val missing = doc.dict(font["FontDescriptor"])?.let { number(doc.resolve(it["MissingWidth"])) } ?: 0.0
+                val table = HashMap<Long, Double>()
+                // Codes are bytes: a /FirstChar outside 0…255 leaves every code at the missing width.
+                if (firstChar in 0..255) {
+                    for (k in 0 until minOf(widths.items.size, 256)) {
+                        val code = firstChar + k
+                        if (code !in 0..255) continue
+                        number(doc.resolve(widths.items[k]))?.let { table[code] = it }
+                    }
+                }
+                return GlyphWidths(1, table, missing)
+            }
+        }
+    }
+
     /** Maps the codes of one font to text (LibretaCore `PDFTextExtractor.FontDecoder`). */
     class FontDecoder internal constructor() {
         private val map = HashMap<Long, String>()
@@ -716,6 +953,8 @@ object PdfTextExtractor {
             private set
         internal var base = SimpleEncoding.WIN_ANSI
         private val differences = HashMap<Int, String>()
+        /** Advance widths (null when the font does not say them in a way read here). */
+        internal var widths: GlyphWidths? = null
 
         companion object {
             val SIMPLE = FontDecoder()
@@ -741,6 +980,7 @@ object PdfTextExtractor {
                     d.undecodable = true
                 }
                 if (!d.hasMap && !isComposite) d.readEncoding(doc, font, subtype)
+                d.widths = GlyphWidths.read(doc, font, subtype)
                 return d
             }
 
@@ -919,6 +1159,22 @@ object PdfTextExtractor {
             }
             cut = stopped
             return entries
+        }
+
+        /** Swift `FontDecoder.advance`: Σ (w ÷ 1000 × size + Tc, + Tw for a one-byte code 32); null without widths. */
+        fun advance(bytes: ByteArray, size: Double, charSpacing: Double, wordSpacing: Double): Double? {
+            val w = widths ?: return null
+            var total = 0.0
+            var i = 0
+            val n = w.codeBytes
+            while (i + n <= bytes.size) {
+                var code = 0L
+                for (k in i until i + n) code = (code shl 8) or (bytes[k].toLong() and 0xFF)
+                total += w.width(code) / 1000 * size + charSpacing
+                if (n == 1 && code == 32L) total += wordSpacing
+                i += n
+            }
+            return total
         }
 
         fun decode(bytes: ByteArray): String {

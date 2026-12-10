@@ -4,7 +4,7 @@ import CoreGraphics
 /// Text of PDF pages for search (docs/SPEC.md "PDF"). CoreGraphics reads the file (`CGPDFScanner`); the Kotlin core
 /// ports the same rules over its own parser (Lienzo's PdfReader) so both give the same text (conformance/pdf/).
 ///
-/// Per page (content streams of the page itself; Form XObjects are not entered):
+/// Per page (content streams of the page and of the Form XObjects it draws, see `PageCollector.drawForm`):
 /// - Strings of `Tj`, `TJ`, `'` and `"` are decoded with the current font (`Tf`, looked up in the page's resources,
 ///   inherited from the page tree): its `ToUnicode` CMap when it has one within `PDFBudget` (codes 1 byte for simple
 ///   fonts, the codespace width for composite ones, 2 by default; unmapped codes dropped); a simple font without one
@@ -22,6 +22,15 @@ import CoreGraphics
 ///   line after a space (unless the line already ends in one). PDFs that write each word (Quartz) or each style run
 ///   (CoreGraphics, so Libreta's own exports) as its own `BT … ET` at an absolute `Tm` keep their lines whole.
 ///   Without a known previous y (the page's first object, or after `T*`, `'`, `"`) the rules above apply.
+/// - Word gaps (review round 6): whether a text object continuing the line, or a `Td`/`TD`/`Tm` move along the line
+///   inside an object, starts a new word is decided when its text is shown (`resolveGap`): with the horizontal
+///   position known (unrotated matrices, fonts whose advance widths are read, `GlyphWidths`; advances follow `Tc`,
+///   `Tw`, `Tz`, saved by `q` and restored by `Q`, and `TJ` adjustments) a gap over 0.15 em or under −0.5 em is a
+///   space and anything closer joins the word (Quartz draws ligatures and kerned runs as objects of their own);
+///   unknown, a new object is a space and a move is nothing (the rules before). Nothing is added after a space.
+/// - Form XObjects (review round 6; scanned books keep their OCR text layer in them): `Do` of a form reads its content
+///   with these rules as its own block of lines (`drawForm`), with its `/Resources`, else those of the content that
+///   draws it. Text is read whatever its rendering mode (OCR layers are invisible, `3 Tr`).
 /// - Lines are cleaned (`clean`: whitespace runs → one space, control characters dropped, trimmed); empty lines are
 ///   dropped; the page text is its lines joined by `\n`, cut at `maxPageCharacters` Unicode scalars.
 /// - A page whose content streams' worst case exceeds `PDFBudget.maxContentBytes` gives "". At most
@@ -76,10 +85,13 @@ public enum PDFTextExtractor {
     }
 
     static func pageText(_ page: CGPDFPage, state: DocumentState) -> String {
-        guard PDFBudget.pageFits(page).text else { return "" }
+        guard let contentBytes = PDFBudget.textContentBytes(page) else { return "" }
         let collector = PageCollector(state: state)
+        collector.formBudget = PDFBudget.maxContentBytes - contentBytes
+        collector.resources = page.dictionary.flatMap { PDFBudget.inheritedResources($0) }
         guard let table = CGPDFOperatorTableCreate() else { return "" }
         defer { CGPDFOperatorTableRelease(table) }
+        collector.table = table
         func me(_ info: UnsafeMutableRawPointer?) -> PageCollector? {
             info.map { Unmanaged<PageCollector>.fromOpaque($0).takeUnretainedValue() }
         }
@@ -99,12 +111,19 @@ public enum PDFTextExtractor {
         CGPDFOperatorTableSetCallback(table, "'") { scanner, info in
             guard let c = me(info), c.step(scanner) else { return }
             c.objectStart = false
-            c.newline(); c.lineY = nil; c.show(scanner)
+            c.newline(); c.lineY = nil; c.unknownPosition(); c.show(scanner)
         }
         CGPDFOperatorTableSetCallback(table, "\"") { scanner, info in
             guard let c = me(info), c.step(scanner) else { return }
             c.objectStart = false
-            c.newline(); c.lineY = nil; c.show(scanner)
+            c.newline(); c.lineY = nil; c.unknownPosition()
+            var str: CGPDFStringRef?
+            guard CGPDFScannerPopString(scanner, &str), let str else { return }
+            // aw ac string ": the spacings are set before the string is shown.
+            var ac: CGPDFReal = 0, aw: CGPDFReal = 0
+            if CGPDFScannerPopNumber(scanner, &ac), ac.isFinite { c.charSpacing = ac }
+            if CGPDFScannerPopNumber(scanner, &aw), aw.isFinite { c.wordSpacing = aw }
+            c.show(str)
         }
         CGPDFOperatorTableSetCallback(table, "BT") { scanner, info in
             guard let c = me(info), c.step(scanner) else { return }
@@ -113,6 +132,7 @@ public enum PDFTextExtractor {
             c.objectStart = true
             c.lineY = 0
             c.scaleY = 1
+            c.setMatrix(a: 1, b: 0, c: 0, e: 0)
         }
         CGPDFOperatorTableSetCallback(table, "TJ") { scanner, info in
             guard let c = me(info), c.step(scanner) else { return }
@@ -123,20 +143,25 @@ public enum PDFTextExtractor {
                 var str: CGPDFStringRef?
                 var num: CGPDFReal = 0
                 if CGPDFArrayGetString(array, i, &str), let str {
-                    c.current += c.decode(str)
-                } else if CGPDFArrayGetNumber(array, i, &num), num < -200 {
-                    c.current += " "
+                    c.show(str)
+                } else if CGPDFArrayGetNumber(array, i, &num) {
+                    if num < -200 { c.current += " " }
+                    c.adjust(num)
                 }
             }
         }
         for op in ["Td", "TD"] {
             CGPDFOperatorTableSetCallback(table, op) { scanner, info in
                 guard let c = me(info), c.step(scanner) else { return }
-                var ty: CGPDFReal = 0
+                var ty: CGPDFReal = 0, tx: CGPDFReal = 0
                 guard CGPDFScannerPopNumber(scanner, &ty), ty.isFinite else { return }
+                let hasX = CGPDFScannerPopNumber(scanner, &tx) && tx.isFinite
                 // After BT the matrix is the identity: the object's first line is at y = ty.
-                if !c.placeObject(y: ty, scale: 1), abs(ty) > c.tolerance(scale: 1) { c.newline() }
+                let judged = c.placeObject(y: ty, scale: 1)
+                if !judged, abs(ty) > c.tolerance(scale: 1) { c.newline() }
                 c.lineY = c.lineY.map { $0 + ty * c.scaleY }
+                c.moveLine(tx: hasX ? tx : nil, ty: ty)
+                if !judged { c.moved() }
             }
         }
         CGPDFOperatorTableSetCallback(table, "T*") { scanner, info in
@@ -144,16 +169,44 @@ public enum PDFTextExtractor {
             c.objectStart = false
             c.newline()
             c.lineY = nil
+            c.unknownPosition()
         }
         CGPDFOperatorTableSetCallback(table, "Tm") { scanner, info in
             guard let c = me(info), c.step(scanner) else { return }
-            var f: CGPDFReal = 0, e: CGPDFReal = 0, d: CGPDFReal = 0, cc: CGPDFReal = 0
+            var f: CGPDFReal = 0, e: CGPDFReal = 0, d: CGPDFReal = 0, cc: CGPDFReal = 0, b: CGPDFReal = 0, a: CGPDFReal = 0
             guard CGPDFScannerPopNumber(scanner, &f), CGPDFScannerPopNumber(scanner, &e), CGPDFScannerPopNumber(scanner, &d),
                   CGPDFScannerPopNumber(scanner, &cc), f.isFinite, d.isFinite, cc.isFinite else { return }
+            let hasAB = CGPDFScannerPopNumber(scanner, &b) && CGPDFScannerPopNumber(scanner, &a)
             let scale = (cc * cc + d * d).squareRoot()
-            if !c.placeObject(y: f, scale: scale), c.lineY.map({ abs($0 - f) > c.tolerance(scale: scale) }) ?? true { c.newline() }
+            let judged = c.placeObject(y: f, scale: scale)
+            if !judged, c.lineY.map({ abs($0 - f) > c.tolerance(scale: scale) }) ?? true { c.newline() }
             c.lineY = f
             c.scaleY = d
+            if hasAB { c.setMatrix(a: a, b: b, c: cc, e: e) } else { c.unknownPosition() }
+            if !judged { c.moved() }
+        }
+        CGPDFOperatorTableSetCallback(table, "Tc") { scanner, info in
+            guard let c = me(info) else { return }
+            var v: CGPDFReal = 0
+            if CGPDFScannerPopNumber(scanner, &v), v.isFinite { c.charSpacing = v }
+        }
+        CGPDFOperatorTableSetCallback(table, "Tw") { scanner, info in
+            guard let c = me(info) else { return }
+            var v: CGPDFReal = 0
+            if CGPDFScannerPopNumber(scanner, &v), v.isFinite { c.wordSpacing = v }
+        }
+        CGPDFOperatorTableSetCallback(table, "Tz") { scanner, info in
+            guard let c = me(info) else { return }
+            var v: CGPDFReal = 0
+            if CGPDFScannerPopNumber(scanner, &v), v.isFinite { c.horizontalScale = v / 100 }
+        }
+        CGPDFOperatorTableSetCallback(table, "q") { _, info in me(info)?.save() }
+        CGPDFOperatorTableSetCallback(table, "Q") { _, info in me(info)?.restore() }
+        CGPDFOperatorTableSetCallback(table, "Do") { scanner, info in
+            guard let c = me(info), c.step(scanner) else { return }
+            var name: UnsafePointer<CChar>?
+            guard CGPDFScannerPopName(scanner, &name), let name else { return }
+            c.drawForm(name, scanner: scanner)
         }
         let stream = CGPDFContentStreamCreateWithPage(page)
         defer { CGPDFContentStreamRelease(stream) }
@@ -182,19 +235,108 @@ public enum PDFTextExtractor {
         /// `lineY` when that `BT` was read: the line a new text object may continue.
         var previousY: CGFloat?
 
+        // Horizontal position (review round 6), in the space of the text matrices: known only for unrotated text
+        // (b = 0) and fonts whose widths are known.
+        /// x of the text line matrix (BT: 0; Tm: e; Td/TD: + tx·a + ty·c; T*, ', ": unknown).
+        var lineX: CGFloat?
+        /// x where the next glyph goes (the line's x plus the advances shown since), nil when unknown.
+        var textX: CGFloat?
+        /// x where the last text shown ended, nil when unknown.
+        var endX: CGFloat?
+        /// a, b, c of the current text matrix.
+        var tmA: CGFloat = 1, tmB: CGFloat = 0, tmC: CGFloat = 0
+        /// `Tc`, `Tw`, `Tz` ÷ 100 (graphics state: saved by `q`, restored by `Q`).
+        var charSpacing: CGFloat = 0, wordSpacing: CGFloat = 0, horizontalScale: CGFloat = 1
+        var savedStates: [(CGFloat, CGFloat, CGFloat)] = []
+        /// What decides the separator before the next text shown: a text object continuing the line (a space unless
+        /// the glyphs touch), or a move inside an object along the line (nothing unless there is a gap).
+        enum Pending { case object, move }
+        var pending: Pending?
+
+        // Form XObjects (review round 6).
+        var table: CGPDFOperatorTableRef?
+        /// Resources of the content being read (a form without its own uses these).
+        var resources: CGPDFDictionaryRef?
+        /// Worst-case bytes the forms of this page may still decode (`PDFBudget.maxContentBytes` minus the page's own).
+        var formBudget = 0
+        var activeForms = Set<OpaquePointer>()
+
         /// The first placement of a text object at `y` (scale of the new matrix): true when it was judged against
-        /// the line before its `BT` (a new line, or the same line continued after a space); false when it is not
-        /// the first placement or there was no known line (the usual rules then apply).
+        /// the line before its `BT` (a new line, or the same line continued: the separator is decided when text is
+        /// shown, `resolveGap`); false when it is not the first placement or there was no known line (the usual
+        /// rules then apply).
         func placeObject(y: CGFloat, scale: CGFloat) -> Bool {
             guard objectStart else { return false }
             objectStart = false
             guard let previousY else { return false }
             if abs(y - previousY) > tolerance(scale: scale) {
                 newline()
-            } else if let last = current.unicodeScalars.last, !PDFTextExtractor.isSpace(last.value) {
-                current += " "
+            } else {
+                pending = .object
             }
             return true
+        }
+
+        /// A move inside a text object that kept the line (Td/TD/Tm).
+        func moved() {
+            if pending == nil { pending = .move }
+        }
+
+        /// Separator owed before the text about to be shown. With both ends known, the glyphs are apart when the gap
+        /// from where the last text ended to where this starts is over 0.15 em or under −0.5 em (em = font size × the
+        /// matrix's horizontal scale): then a space, else nothing (a ligature or a kerned run drawn as its own object
+        /// joins its word). With an end unknown: a space for a new object on the line, nothing for a move.
+        func resolveGap() {
+            guard let kind = pending else { return }
+            pending = nil
+            guard let last = current.unicodeScalars.last, !PDFTextExtractor.isSpace(last.value) else { return }
+            let apart: Bool
+            if let end = endX, let start = textX {
+                let em = fontSize * abs(tmA)
+                let gap = start - end
+                apart = gap > 0.15 * em || gap < -0.5 * em
+            } else {
+                apart = kind == .object
+            }
+            if apart { current += " " }
+        }
+
+        func setMatrix(a: CGFloat, b: CGFloat, c: CGFloat, e: CGFloat) {
+            tmA = a; tmB = b; tmC = c
+            lineX = a.isFinite && b == 0 && c.isFinite && e.isFinite ? e : nil
+            textX = lineX
+        }
+
+        /// After T*, ', " (the leading is not tracked) or a matrix that could not be read.
+        func unknownPosition() {
+            lineX = nil
+            textX = nil
+        }
+
+        func moveLine(tx: CGFloat?, ty: CGFloat) {
+            if let x = lineX, let tx {
+                let nx = x + tx * tmA + ty * tmC
+                lineX = nx.isFinite ? nx : nil
+            } else {
+                lineX = nil
+            }
+            textX = lineX
+        }
+
+        /// A `TJ` number: moves the pen back by n/1000 em (horizontally scaled).
+        func adjust(_ n: CGFloat) {
+            guard let x = textX else { return }
+            let nx = x - n / 1000 * fontSize * horizontalScale * tmA
+            textX = nx.isFinite ? nx : nil
+        }
+
+        func save() {
+            if savedStates.count < 64 { savedStates.append((charSpacing, wordSpacing, horizontalScale)) }
+        }
+
+        func restore() {
+            guard let s = savedStates.popLast() else { return }
+            (charSpacing, wordSpacing, horizontalScale) = s
         }
 
         /// Vertical moves up to half the font size (× the matrix's vertical scale `scale`) stay on the line:
@@ -226,7 +368,7 @@ public enum PDFTextExtractor {
         }
 
         func newline() {
-            defer { current = "" }
+            defer { current = ""; pending = nil }
             guard !full else { return }
             let line = PDFTextExtractor.clean(current)
             guard !line.isEmpty else { return }
@@ -239,7 +381,25 @@ public enum PDFTextExtractor {
         func show(_ scanner: CGPDFScannerRef) {
             var str: CGPDFStringRef?
             guard CGPDFScannerPopString(scanner, &str), let str else { return }
-            current += decode(str)
+            show(str)
+        }
+
+        func show(_ str: CGPDFStringRef) {
+            resolveGap()
+            append(bytes(str))
+        }
+
+        /// Text of a string shown with the current font, and the pen moved past it.
+        func append(_ bytes: [UInt8]) {
+            let d = decoder ?? FontDecoder.simple
+            current += d.decode(bytes)
+            if let x = textX, let w = d.advance(bytes, size: fontSize, charSpacing: charSpacing, wordSpacing: wordSpacing) {
+                let nx = x + w * horizontalScale * tmA
+                textX = nx.isFinite ? nx : nil
+            } else {
+                textX = nil
+            }
+            endX = textX
         }
 
         func setFont(_ name: UnsafePointer<CChar>, scanner: CGPDFScannerRef) {
@@ -253,10 +413,52 @@ public enum PDFTextExtractor {
             decoder = d
         }
 
-        func decode(_ str: CGPDFStringRef) -> String {
-            guard let ptr = CGPDFStringGetBytePtr(str) else { return "" }
-            let bytes = Array(UnsafeBufferPointer(start: ptr, count: CGPDFStringGetLength(str)))
-            return (decoder ?? FontDecoder.simple).decode(bytes)
+        func bytes(_ str: CGPDFStringRef) -> [UInt8] {
+            guard let ptr = CGPDFStringGetBytePtr(str) else { return [] }
+            return Array(UnsafeBufferPointer(start: ptr, count: CGPDFStringGetLength(str)))
+        }
+
+        /// `Do` of a Form XObject (review round 6: scanned books keep their OCR text layer in one): its content is read
+        /// with the same rules, as its own block of lines, with its `/Resources` (else those of the content that
+        /// draws it). Skipped: other XObjects, forms already being read (cycles), nesting past
+        /// `PDFBudget.maxResourceDepth`, and forms whose worst-case size does not fit what is left of the page's
+        /// `PDFBudget.maxContentBytes` (each drawing counts). The font, spacings and text position are restored after.
+        func drawForm(_ name: UnsafePointer<CChar>, scanner: CGPDFScannerRef) {
+            guard let table, activeForms.count < PDFBudget.maxResourceDepth else { return }
+            let content = CGPDFScannerGetContentStream(scanner)
+            var stream: CGPDFStreamRef?
+            guard let object = CGPDFContentStreamGetResource(content, "XObject", name),
+                  CGPDFObjectGetValue(object, .stream, &stream), let stream,
+                  let dict = CGPDFStreamGetDictionary(stream) else { return }
+            var subtype: UnsafePointer<CChar>?
+            guard CGPDFDictionaryGetName(dict, "Subtype", &subtype), let subtype, strcmp(subtype, "Form") == 0,
+                  !activeForms.contains(stream.rawValue),
+                  let worst = PDFBudget.worstCase(stream), worst <= formBudget else { return }
+            formBudget -= worst
+            var own: CGPDFDictionaryRef?
+            let formResources = CGPDFDictionaryGetDictionary(dict, "Resources", &own) ? own : resources
+            let formContent = CGPDFContentStreamCreateWithStream(stream, formResources ?? dict, content)
+            defer { CGPDFContentStreamRelease(formContent) }
+            let sub = CGPDFScannerCreate(formContent, table, Unmanaged.passUnretained(self).toOpaque())
+            defer { CGPDFScannerRelease(sub) }
+            let saved = (decoder, fontSize, resources, savedStates.count, charSpacing, wordSpacing, horizontalScale)
+            enterBlock()
+            activeForms.insert(stream.rawValue)
+            resources = formResources
+            CGPDFScannerScan(sub)
+            activeForms.remove(stream.rawValue)
+            (decoder, fontSize, resources) = (saved.0, saved.1, saved.2)
+            savedStates.removeLast(max(0, savedStates.count - saved.3))
+            (charSpacing, wordSpacing, horizontalScale) = (saved.4, saved.5, saved.6)
+            enterBlock()
+        }
+
+        /// A form starts and ends a block: a new line, no known line or position, no text object open.
+        func enterBlock() {
+            newline()
+            lineY = nil; previousY = nil; objectStart = false
+            lineX = nil; textX = nil; endX = nil
+            scaleY = 1; tmA = 1; tmB = 0; tmC = 0
         }
     }
 
@@ -449,6 +651,83 @@ public enum PDFTextExtractor {
     ]
 
 
+    /// Advance widths of a font's codes in glyph space (1/1000 em), for the gaps between text runs (review round 6).
+    /// Simple fonts (not Type 3): `/Widths` from `/FirstChar` (at most 256), codes outside it `/MissingWidth` of the
+    /// descriptor (0 by default); without `/Widths` (or an integer `/FirstChar`) the widths are unknown. Type 0 fonts
+    /// with `/Encoding /Identity-H`: 2-byte codes are CIDs; the first descendant's `/W` (`c [w …]` and `c₁ c₂ w`, at
+    /// most `maxEntries` codes and `maxItems` items read) and `/DW` (1000 by default); other CMaps are unknown.
+    struct GlyphWidths: Equatable {
+        static let maxEntries = 65_536
+        static let maxItems = 65_536
+        var codeBytes = 1
+        var table: [UInt32: CGFloat] = [:]
+        var defaultWidth: CGFloat = 0
+
+        func width(_ code: UInt32) -> CGFloat { table[code] ?? defaultWidth }
+
+        static func number(_ array: CGPDFArrayRef, _ i: Int) -> CGFloat? {
+            var v: CGPDFReal = 0
+            return CGPDFArrayGetNumber(array, i, &v) && v.isFinite ? v : nil
+        }
+
+        init?(font: CGPDFDictionaryRef, subtype: String?) {
+            if subtype == "Type3" { return nil }
+            if subtype == "Type0" {
+                var encoding: UnsafePointer<CChar>?
+                var descendants: CGPDFArrayRef?
+                var cid: CGPDFDictionaryRef?
+                guard CGPDFDictionaryGetName(font, "Encoding", &encoding), let encoding, strcmp(encoding, "Identity-H") == 0,
+                      CGPDFDictionaryGetArray(font, "DescendantFonts", &descendants), let descendants,
+                      CGPDFArrayGetDictionary(descendants, 0, &cid), let cid else { return nil }
+                codeBytes = 2
+                var dw: CGPDFReal = 0
+                defaultWidth = CGPDFDictionaryGetNumber(cid, "DW", &dw) && dw.isFinite ? dw : 1000
+                var w: CGPDFArrayRef?
+                guard CGPDFDictionaryGetArray(cid, "W", &w), let w else { return }
+                let count = min(CGPDFArrayGetCount(w), Self.maxItems)
+                var i = 0
+                parsing: while i < count {
+                    var first: CGPDFInteger = 0
+                    guard CGPDFArrayGetInteger(w, i, &first), first >= 0, first <= Int(UInt32.max) else { break }
+                    var list: CGPDFArrayRef?
+                    if i + 1 < count, CGPDFArrayGetArray(w, i + 1, &list), let list {
+                        let n = CGPDFArrayGetCount(list)
+                        for k in 0..<n {
+                            guard table.count < Self.maxEntries, first + k <= Int(UInt32.max) else { break parsing }
+                            if let v = Self.number(list, k) { table[UInt32(first + k)] = v }
+                        }
+                        i += 2
+                        continue
+                    }
+                    var last: CGPDFInteger = 0
+                    guard i + 2 < count, CGPDFArrayGetInteger(w, i + 1, &last), last >= first, last <= Int(UInt32.max),
+                          let v = Self.number(w, i + 2) else { break }
+                    guard last - first < Self.maxEntries - table.count else { break }
+                    for c in first...last { table[UInt32(c)] = v }
+                    i += 3
+                }
+                return
+            }
+            var firstChar: CGPDFInteger = 0
+            var widths: CGPDFArrayRef?
+            guard CGPDFDictionaryGetInteger(font, "FirstChar", &firstChar),
+                  CGPDFDictionaryGetArray(font, "Widths", &widths), let widths else { return nil }
+            var descriptor: CGPDFDictionaryRef?
+            var missing: CGPDFReal = 0
+            if CGPDFDictionaryGetDictionary(font, "FontDescriptor", &descriptor), let descriptor,
+               CGPDFDictionaryGetNumber(descriptor, "MissingWidth", &missing), missing.isFinite {
+                defaultWidth = missing
+            }
+            // Codes are bytes: a /FirstChar outside 0…255 leaves every code at the missing width.
+            guard (0...255).contains(firstChar) else { return }
+            for k in 0..<min(CGPDFArrayGetCount(widths), 256) {
+                let code = firstChar + k
+                guard (0...255).contains(code) else { continue }
+                if let v = Self.number(widths, k) { table[UInt32(code)] = v }
+            }
+        }
+    }
+
     // MARK: Fonts
 
     /// Maps the codes of one font to text (Lienzo's `PDFTextCollector.FontDecoder`, same rules in Kotlin).
@@ -463,6 +742,8 @@ public enum PDFTextExtractor {
         /// Simple fonts without ToUnicode: the base encoding and the `/Differences` overrides (code → text).
         var base: SimpleEncoding = .winAnsi
         var differences: [UInt8: String] = [:]
+        /// Advance widths (nil when the font does not say them in a way read here).
+        var widths: GlyphWidths?
 
         static let simple = FontDecoder()
 
@@ -491,6 +772,24 @@ public enum PDFTextExtractor {
                 undecodable = true
             }
             if !hasMap && !isComposite { readEncoding(font, subtype: subtypeName) }
+            widths = GlyphWidths(font: font, subtype: subtypeName)
+        }
+
+        /// Advance of `bytes` in text space before horizontal scaling: Σ (w ÷ 1000 × size + Tc, + Tw for a one-byte
+        /// code 32), with the codes as `widths` reads them. nil without widths.
+        func advance(_ bytes: [UInt8], size: CGFloat, charSpacing: CGFloat, wordSpacing: CGFloat) -> CGFloat? {
+            guard let widths else { return nil }
+            var total: CGFloat = 0
+            var i = 0
+            let n = widths.codeBytes
+            while i + n <= bytes.count {
+                var code: UInt32 = 0
+                for k in 0..<n { code = code << 8 | UInt32(bytes[i + k]) }
+                total += widths.width(code) / 1000 * size + charSpacing
+                if n == 1 && code == 32 { total += wordSpacing }
+                i += n
+            }
+            return total
         }
 
         /// `/Encoding` of a simple font (`SimpleEncoding`): absent → the subtype's default; a name; or a dictionary

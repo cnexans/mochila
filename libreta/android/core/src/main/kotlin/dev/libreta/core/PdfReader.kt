@@ -1172,6 +1172,16 @@ object PdfBudget {
         return worstCase(n.toLong(), filters)
     }
 
+    /**
+     * Worst-case decoded size of a page's content streams when its text may be read (`pageFits(…).first`), else null
+     * (Swift `PDFBudget.textContentBytes`): the text extractor reads Form XObjects within what is left.
+     */
+    internal fun textContentBytes(doc: PdfDocument, page: PdfObj.Dict): Long? {
+        val walk = ResourceWalk(doc)
+        walk.contents(page)
+        return if (walk.ok && walk.content <= MAX_CONTENT_BYTES) walk.content else null
+    }
+
     /** Whether page 1 may be read for text and rendered (see the object documentation). */
     internal fun pageFits(doc: PdfDocument, page: PdfObj.Dict): Pair<Boolean, Boolean> {
         val walk = ResourceWalk(doc)

@@ -309,7 +309,7 @@ struct LibraryContentView: View {
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Carpeta \(item.folder.title), \(item.count) elementos")
+                    .accessibilityLabel("Carpeta \(item.folder.title), \(LibraryFormat.items(item.count))")
                     .accessibilityIdentifier(AccessibilityID.folderChip(item.folder.id))
                     .dropDestination(for: String.self) { ids, _ in
                         for id in ids where id.hasPrefix("notebook:") { library.moveNotebook(String(id.dropFirst(9)), to: item.folder.id) }
@@ -577,6 +577,9 @@ struct TrashView: View {
                         VStack(alignment: .leading, spacing: 6) {
                             NotebookCoverView(notebook: nb, firstPage: nil, width: 140, service: app.thumbnails).opacity(0.8)
                             Text(nb.title).scaledFont(13, weight: .medium, relativeTo: .subheadline).lineLimit(2)
+                            if let purge = LibraryFormat.purge(deletedAt: nb.deletedAt) {
+                                Text(purge).scaledFont(11.5, relativeTo: .caption).foregroundStyle(Theme.secondaryText)
+                            }
                             HStack(spacing: 6) {
                                 Button("Restaurar") { library.restoreNotebook(nb.id) }
                                     .accessibilityIdentifier(AccessibilityID.trashRestore(nb.id))
@@ -597,6 +600,9 @@ struct TrashView: View {
                 ForEach(library.trash.folders) { f in
                     HStack {
                         Label(f.title, systemImage: "folder")
+                        if let purge = LibraryFormat.purge(deletedAt: f.deletedAt) {
+                            Text(purge).scaledFont(11.5, relativeTo: .caption).foregroundStyle(Theme.secondaryText)
+                        }
                         Spacer()
                         Button("Restaurar") { library.restoreFolder(f.id) }
                             .accessibilityIdentifier(AccessibilityID.trashRestore(f.id))
@@ -615,12 +621,19 @@ struct TrashView: View {
                     HStack(spacing: 12) {
                         PageThumbnailView(pageId: p.id, aspect: p.paper.height / max(p.paper.width, 1), width: 44,
                                           version: "\(p.updatedAt)", service: app.thumbnails)
-                        Text("Página de «\(library.notebook(p.notebookId)?.title ?? "")»")
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(library.trash.pageName(p))
+                                .accessibilityIdentifier(AccessibilityID.trashPageName(p.id))
+                            if let purge = LibraryFormat.purge(deletedAt: p.deletedAt) {
+                                Text(purge).scaledFont(11.5, relativeTo: .caption).foregroundStyle(Theme.secondaryText)
+                            }
+                        }
                         Spacer()
                         Button("Restaurar") { library.restorePages([p.id]) }
                             .accessibilityIdentifier(AccessibilityID.trashRestore(p.id))
                         Button("Eliminar definitivamente", role: .destructive) {
-                            confirming = .page(p, notebookTitle: library.notebook(p.notebookId)?.title ?? "")
+                            confirming = .page(p, notebookTitle: library.trash.pageInfo[p.id]?.title
+                                                   ?? library.notebook(p.notebookId)?.title ?? "")
                         }
                             .accessibilityIdentifier(AccessibilityID.trashDelete(p.id))
                     }
@@ -647,7 +660,7 @@ struct TrashConfirmation: Equatable {
     var button: String
 
     static func emptyTrash(count: Int) -> TrashConfirmation {
-        let items = count == 1 ? "1 elemento" : "\(count) elementos"
+        let items = LibraryFormat.items(count)
         return TrashConfirmation(action: .empty, title: "Vaciar Papelera",
                                  message: "Se eliminará para siempre todo lo que hay en la Papelera (\(items)).",
                                  button: "Vaciar Papelera")

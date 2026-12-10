@@ -110,6 +110,12 @@ imports sort keys over 4096 characters (refused) and adds pages beside a 4096-ch
 larga»); `trash_search.json` searches for a quote followed by a combining mark; `handwriting.json` (scenario) converts
 to a text of zero-width spaces (blank, refused).
 
+Sixth review round (2026-12-10): `trash_search.json` searches PDF text with one word per line and a text box with
+`\r\n` / U+2028: a hit's `text` has no line breaks (one space per run), so the match is on the snippet's only line.
+`pdf/pdf.json` adds `forms-*.pdf` (text inside Form XObjects: an OCR layer two forms deep with an Identity-H font and
+invisible text, own vs inherited resources, cycles, nesting, the content budget) and `text-gaps-*.pdf` (runs on one
+line joined or separated by the fonts' advance widths), written by `pdf/make-forms-text-pdfs.py`.
+
 Third review round (2026-12-09): `exchange_math.json` (written by `make-exchange-math.py`, committed): math SVGs
 over the reader's budget (600 levels deep, 100 001 elements) are dropped on `.libreta` import and on `addElements`;
 5000 unmatched close tags are read in linear time and kept.

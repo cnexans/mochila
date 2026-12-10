@@ -137,6 +137,8 @@ logging is cut off (its CCT transport backend is unregistered in the manifest, s
 | --- | --- |
 | `make android` | `:app:assembleDebug` + `:app:testDebugUnitTest` (APK in `android/app/build/outputs/apk/debug/`) |
 | `make e2e-android` | CLI fixture, JVM tests, then the instrumented tests on the headless AVD `libreta_e2e` (emulator-5584), then the `.libreta` round trip with the Swift CLI |
+| `make e2e-android-only ANDROID_TEST_CLASS=dev.libreta.app.TextTest` | some instrumented tests alone (a class, `Class#method` or a comma-separated list) on the same AVD, lock and evidence; no CLI fixture or round trip |
+| `make android-real-pdf REAL_PDF=/path/book.pdf REAL_PDF_WORDS="Cauchy-Riemann,analítica"` | opt-in: a real PDF (never in the repository) pushed to the AVD, imported through the app (`RealPdfOnDeviceTest`), its words searched and the import timed (`REAL_PDF_BUDGET`, 60 s), then removed from the device |
 | `make perf-android` | CA12 on the same AVD booted with the Mac's GPU (`-gpu host`; `ANDROID_PERF_GPU=swiftshader_indirect` for the software renderer), informational: `PerfTest` alone (frame times of pan/zoom over 2000 strokes and of wet ink, 300-page open); prints `perf-android.json` |
 
 ### Files (`app/src/main/kotlin/dev/libreta/app/`)
@@ -146,7 +148,7 @@ logging is cut off (its CCT transport backend is unregistered in the manifest, s
 | `LibretaApplication.kt`, `LibraryConfig.kt` | installs the core seams (image codec, PDF thumbnails, fonts, MathJax); the one store per process, its single store thread (`Libraries.dispatcher`), `LibraryConfig.overrideRoot` for tests |
 | `MainActivity.kt` | edge-to-edge activity (system bar icons set again on a theme change); the pen's orientation read before the view tree (`PenOrientation`); system pickers (documents, photo picker, camera, «Guardar en Archivos»), share sheet (FileProvider), VIEW/SEND intents (`.libreta`, PDF, images) |
 | `AppViewModel.kt` | library state (filters, folders, trash, search), imports/exports, the open notebook |
-| `LibraryScreen.kt`, `NewNotebookSheet.kt`, `Common.kt`, `Theme.kt` | library (drawer, covers grid, folders, search — open while it holds a query, also after coming back from a hit —, sort, «Nueva», menus; the Papelera in sections with covers, page thumbnails, former page numbers and «Se elimina en n días», every permanent deletion confirmed with the Apple apps' wording; Back closes the drawer, the search, then goes up a folder), new notebook / cover sheet («Línea de margen» on ruled paper; `PaperSwatch`, the legible template previews), shared dialogs, light/dark theme |
+| `LibraryScreen.kt`, `NewNotebookSheet.kt`, `Common.kt`, `Theme.kt` | library (drawer, covers grid, folders, search — open while it holds a query, also after coming back from a hit; result rows draw the hit's `text` with its `matches` bold on yellow, `SearchHighlight`, as the Apple apps —, sort, «Nueva», menus; the Papelera in sections with covers, page thumbnails, former page numbers and «Se elimina en n días», every permanent deletion confirmed with the Apple apps' wording; Back closes the drawer, the search, then goes up a folder), new notebook / cover sheet («Línea de margen» on ruled paper; `PaperSwatch`, the legible template previews), shared dialogs, light/dark theme |
 | `EditorScreen.kt`, `EditorDialogs.kt` | top bar (page label with « · PDF» for notebooks with PDF pages, «Renombrar libreta…» in ⋯), tool bar + contextual row (widths, favorite colors, palette, favorite pens, eraser / lasso options), selection menu (kept inside the canvas, wrapping), pages sheet/rail («Todas / Marcadas»), color picker, add page, paper, export, search, crop, text style, insert PDF |
 | `EditorModel.kt` | one open notebook: element cache, undo log, selection, text session, every editing action (each one operation), the «Escritura a texto» edits (replace ink with text, insert into a box, scratch-out / split / join); an undo / redo refused because another session changed the same rows shows the core's message as it is («Otro cambio impide deshacer») and reloads the pages |
 | `NotebookView.kt` | the canvas: layout, zoom, tiles, overlays, front-buffered wet ink, pen/finger/hover/mouse input, palm rejection, gesture-navigation exclusion, in-place text editing (TeX errors and the core's formula-limit notice under the box; the notice also under the selection menu of a selected box) |
@@ -158,6 +160,7 @@ logging is cut off (its CCT transport backend is unregistered in the manifest, s
 | `RenderService.kt`, `DisplayListPainter.kt`, `TextBoxPainter.kt`, `Fonts.kt` | tile/preview/thumbnail/cover rendering on 2 background threads (page versions are process-wide, so the caches, which outlive an editor, never hand a reopened notebook its older tiles); one `PageInk` per page shares outlines and Android paths between its versions (see "Rendering a heavy page"); core display lists → `Canvas` (items outside the clip skipped; highlighter layer with its fills' blend: multiply, normal on dark paper; pencil grain computed only where the stroke covers); Markdown + math text boxes (`StaticLayout`, rules of the Apple drawer; a formula takes its run's size) |
 | `MathSupport.kt` | MathJax in `androidx.javascriptengine` (fallback: hidden WebView, network blocked) |
 | `PdfPages.kt`, `AndroidImageCodec.kt`, `Exports.kt` | `PdfRenderer` (visible region only on screen), image codec, `.libreta`/PDF/PNG/JPEG export on their own thread (cancellable, with progress), PDF export in vectors |
+| `RuledText.kt` | typed text on ruled paper (review round 6): a new box's first baseline on the rule of the line it was started in, kept on its rule when the box is restyled |
 | `Tools.kt`, `Formatting.kt` | tool settings (persisted; in memory under tests), palette; Spanish dates and messages |
 
 Build: `shared/mathjax/` and `shared/fonts/` are copied into the APK's assets by the `libretaSharedAssets` task
@@ -253,6 +256,14 @@ stays text. A source the core cannot read falls back to a raster page.
   (x and y clamped). While a box is edited it stays, with its TeX note, 16 dp above the canvas's bottom (the keyboard's
   text bar): near the end of the last page the canvas may scroll past it by what that needs, and goes back when the
   editing ends.
+- Text on ruled paper (review round 6, `RuledText`): a box started with «Texto», «Nuevo texto aquí» or «Fórmula» on a
+  ruled template puts its first baseline on the rule of the line it was started in (the first rule at or below the
+  point, when at most one spacing away; above the first line's band and below the last rule it starts 10 pt above
+  the point, as on other papers; «Ajustar a los renglones» in the text tool's row, on by default, turns it off); a box
+  whose first baseline sits on a rule (±0.5 pt) keeps it there when its size,
+  font or mode changes («Estilo del texto»). The `EditText` lays its lines out as the painter does (no font padding,
+  no fallback line spacing), so the text sits on the rule while typing and does not move when the editing ends.
+  Later lines keep the font's own line height.
 - Mouse/trackpad: wheel scrolls, Ctrl + wheel zooms.
 
 ### Tests
@@ -263,6 +274,7 @@ fixtures: lines, words, baseline/x-height, placement, ruled snapping, gestures, 
 (no network API outside the model download), `WordingTest` (Apple glossary, vos), `RoundThreeLayoutTest` (swatch rings,
 how many colors the pens' row shows, the selection menu's placement, folder counts and « · PDF», template previews on
 black paper), `RoundFourLayoutTest` (where Back goes from a folder, the paper swatch geometry and colors),
+`RoundSixLayoutTest` (`RuledText` on every template, `SearchHighlight` runs over UTF-16 ranges, TeX error message runs),
 `RoundFiveLayoutTest` (`PageInk`: a new version outlines only new or changed strokes and equals the core's display
 list, erased strokes are let go, a superseded build stops; «1 elemento»; «Se elimina en n días»; former page numbers;
 the Papelera's confirmation wording).
@@ -287,6 +299,8 @@ orientation, side button, eraser tool type, hover; fingers and two-finger pinche
 | `RoundThreeTest` | review round 3: the selection menu at the right edge stays in the canvas and «Eliminar» works; every paper color whole (and «Negra» chosen) in «Cambiar papel» and «Añadir página» at 360 dp, «Pentagrama» not cut; «Insertar», the three widths, ☆ and «Descargar modelo» in view at 360 dp, the selection menu wrapping there; the pages sheet showing whole thumbnails; «Marcadas»; «Renombrar libreta…»; palms (`TOOL_TYPE_PALM`, 40 mm, canceled) never scroll while a finger does; a front-buffered stroke draws the view at most 3 times; `**bold**` inside a heading stays bold |
 | `RoundFourTest` | review round 4: a highlight on «Negra» reads yellow in tiles and thumbnails (and the wet highlighter's blend); the pages sheet of 1-, 2- and 3-page notebooks on a 448 dp phone with thumbnails held back; the pen-orientation recorder; system bar icons after `cmd uimode night yes/no`; dots / isometric / grid previews differ from «Lisa»; the rail's chips on one line; strokes starting off the paper store nothing; palms never draw with «Dibujar con el dedo»; labeled radio rows; a typed box stored on `ON_STOP` |
 | `RoundFiveTest` | review round 5: ten quick strokes on a 2000-stroke page (1000 ballpoint, 800 pencil, 200 highlighter) keep the Java heap under 70 % of the limit and outline only the new strokes, also while the page is still rendering for the first time; a cold open draws the paper's rules in its first frame (bar while the ink renders); «Texto» taps under the last page start nothing; the Papelera asks before deleting forever and shows covers, thumbnails, page numbers and days left; the search field keeps its query after opening a hit; «1 elemento». `RoundFourTest` also checks a selected (and dragged) highlight and day ink on «Negra»; `TextTest` a TeX note under a box at the bottom of the last page and a heading-sized formula |
+| `RoundSixTest` | review round 6: a «Texto» box on ruled paper writes on the rule of the line tapped while typing and once stored, and keeps it when restyled (a blank page unchanged); search rows show `text` with the matches bold (the user's « » as typed); a TeX error's message upright at the run's size, the TeX it quotes in monospace |
+| `RealPdfOnDeviceTest` | opt-in (`make android-real-pdf`, skipped otherwise): a real PDF imported through the app, timed and searched (2026-12-10: the user's 446-page scanned book, OCR text in Form XObjects, 10.2 s on the emulator; «Cauchy-Riemann» 31 hits, «analítica» 50) |
 | `PerfTest` | CA12, informational, only with `make perf-android` (skipped otherwise): frame times panning and zooming a 2000-stroke page and while the pen writes, opening a 300-page notebook |
 
 **A cold emulator** (review round 2: 21 of 45 injected-input tests once timed out on a first cold run, then passed):
@@ -302,7 +316,17 @@ and input state otherwise. A failing test leaves a screenshot and `dumpsys windo
 test output (`DiagnosticsOnFailure`), and `app/scripts/save-test-artifacts.sh` keeps each run's JUnit results,
 additional output and device log in `e2e-artifacts/android/<UTC time>/` (last 5 runs), pass or fail. Booting,
 preparing, keeping the evidence and shutting down live in `app/scripts/with-emulator.sh` (also used by
-`make perf-android`).
+`make e2e-android-only`, `make android-real-pdf` and `make perf-android`).
+
+**One emulator run at a time** (review round 6): several agents or terminals may want `emulator-5584`, so
+`with-emulator.sh` holds the lock directory `/private/tmp/libreta-android.lock` (`app/scripts/emulator-lock.sh`) from
+before the boot until after the shutdown. Its `owner` file is the holder's pid and start time; another run waits
+(printing who holds it, up to `LIBRETA_ANDROID_LOCK_WAIT` seconds, 90 minutes by default), a lock whose holder is gone
+— a dead pid, or a pid that now belongs to a process started at another time — is taken over, and one without an
+owner file is stale after 30 s. `make e2e-android` no longer refuses up front when the port is taken: it waits for
+the lock, then refuses only if an emulator not started by a run holds the port. `app/scripts/test-emulator-lock.sh`
+(run by `make android`) tests waiting, takeover, giving up and release with a throwaway lock. Anything that talks to
+the AVD by hand should go through these targets (or `with-emulator.sh`) rather than booting it directly.
 
 `make e2e-android` then imports `android-export.libreta` and `android-roundtrip.libreta` (pulled from the additional
 test output) with the Swift CLI into a temporary library and re-exports them: they must be unchanged, and the round

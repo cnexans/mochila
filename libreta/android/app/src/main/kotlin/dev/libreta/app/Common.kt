@@ -187,24 +187,60 @@ fun FolderPickerDialog(title: String, folders: List<Folder>, excluded: String?, 
     )
 }
 
-/** Search snippets mark matches with « »: shown in bold. */
-@Composable
-fun Snippet(text: String, modifier: Modifier = Modifier) {
-    val annotated = androidx.compose.ui.text.buildAnnotatedString {
-        var i = 0
-        while (i < text.length) {
-            val open = text.indexOf('«', i)
-            if (open < 0) { append(text.substring(i)); break }
-            append(text.substring(i, open))
-            val close = text.indexOf('»', open + 1)
-            if (close < 0) { append(text.substring(open)); break }
-            pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
-            append(text.substring(open + 1, close))
-            pop()
-            i = close + 1
+/**
+ * A search hit's context with its matched terms highlighted (docs/SPEC.md «Search hits carry ranges», as the Apple apps'
+ * `SearchHighlight`): the core's `text` holds the words as written (the user's own « » included) and `matches` the
+ * UTF-16 ranges of the terms, so nothing in the text is ever taken for a marker.
+ */
+object SearchHighlight {
+    /**
+     * `text` split into runs, `true` for matched ones. Ranges out of bounds, empty, overlapping an earlier one or cutting
+     * a surrogate pair are skipped (the text is still shown whole).
+     */
+    fun runs(text: String, matches: List<IntRange>): List<Pair<String, Boolean>> {
+        val out = ArrayList<Pair<String, Boolean>>()
+        var cursor = 0
+        fun splitsPair(i: Int) = i in 1 until text.length && Character.isLowSurrogate(text[i]) && Character.isHighSurrogate(text[i - 1])
+        for (m in matches.sortedBy { it.first }) {
+            val start = m.first
+            val end = m.last + 1
+            if (start < 0 || end > text.length || end <= start || start < cursor || splitsPair(start) || splitsPair(end)) continue
+            if (cursor < start) out += text.substring(cursor, start) to false
+            out += text.substring(start, end) to true
+            cursor = end
         }
+        if (cursor < text.length) out += text.substring(cursor) to false
+        return out
     }
-    Text(annotated, modifier, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+
+    /** Matched runs bold on a soft yellow, the rest plain. */
+    fun annotated(text: String, matches: List<IntRange>): androidx.compose.ui.text.AnnotatedString =
+        androidx.compose.ui.text.buildAnnotatedString {
+            for ((piece, matched) in runs(text, matches)) {
+                if (!matched) { append(piece); continue }
+                pushStyle(androidx.compose.ui.text.SpanStyle(
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    background = androidx.compose.ui.graphics.Color(0xFFFFCC00).copy(alpha = 0.35f),
+                ))
+                append(piece)
+                pop()
+            }
+        }
+}
+
+/** What TalkBack reads for a library search result: where it is, then the hit's `text` (as VoiceOver reads it). */
+fun searchResultDescription(hit: dev.libreta.core.SearchHit): String =
+    "Resultado en «${hit.notebookTitle}»" + (hit.pageNumber?.let { ", página $it" } ?: "") +
+        (hit.text.takeIf { it.isNotBlank() && hit.kind != dev.libreta.core.SearchHit.Kind.NOTEBOOK }?.let { ": $it" } ?: "")
+
+/** A search hit's `text` with its `matches` highlighted (never the legacy « » `snippet`). */
+@Composable
+fun Snippet(hit: dev.libreta.core.SearchHit, modifier: Modifier = Modifier) {
+    Text(
+        SearchHighlight.annotated(hit.text, hit.matches), modifier.testTag("search.snippet"),
+        style = MaterialTheme.typography.bodySmall, maxLines = 2,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+    )
 }
 
 

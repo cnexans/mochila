@@ -289,6 +289,9 @@ struct TextStyleControls: View {
         HStack(spacing: 10) {
             Text(target == nil ? ToolHints.text : "Texto seleccionado")
                 .scaledFont(12, relativeTo: .subheadline).foregroundStyle(Theme.secondaryText)
+            if target == nil {
+                SnapToRulesToggle(tools: tools)
+            }
             if let t = target {
                 Picker("Letra", selection: Binding(get: { t.data.font }, set: { f in editor.restyleText(t.id, pageId: t.pageId) { $0.font = f } })) {
                     Text("Sistema").tag(TextFont.system)
@@ -315,6 +318,23 @@ struct TextStyleControls: View {
                     .help("Desactivado: «Texto simple»")
             }
         }
+    }
+}
+
+/// «Ajustar a los renglones» (text tool options): new text boxes on ruled paper put their first baseline on the rule
+/// under the click or tap (`EditorModel.ruledTop`).
+struct SnapToRulesToggle: View {
+    @Bindable var tools: ToolState
+
+    var body: some View {
+        Toggle(isOn: $tools.snapTextToRules) {
+            Label("Ajustar a los renglones", systemImage: "text.line.first.and.arrowtriangle.forward")
+        }
+        .toggleStyle(.button)
+        .accessibilityLabel("Ajustar a los renglones")
+        .accessibilityHint("En papel rayado, el texto nuevo se apoya en el renglón")
+        .accessibilityIdentifier(AccessibilityID.textSnapToRules)
+        .help("En papel rayado, el texto nuevo se apoya en el renglón")
     }
 }
 

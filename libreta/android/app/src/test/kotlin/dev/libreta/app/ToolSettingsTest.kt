@@ -22,6 +22,7 @@ class ToolSettingsTest {
             favoritePens = listOf(PenPreset(EditorTool.FOUNTAIN, "#1F2A44", 1.2)),
             eraserMode = EraserMode.PRECISE, eraserSize = EraserSize.L, lassoMode = LassoMode.RECTANGLE,
             lassoFilter = LassoFilter.of(listOf("strokes", "text")), highlighterStraight = true, fingerDrawing = false, stylusSeen = true,
+            snapTextToRules = false,
         )
         val back = ToolSettings.fromJson(JsonValue.parse(s.json.toString().toByteArray()))
         assertEquals(s.copy(lassoFilter = back.lassoFilter), back)
@@ -31,6 +32,8 @@ class ToolSettingsTest {
     @Test
     fun garbageGivesTheDefaults() {
         assertEquals(ToolSettings(), ToolSettings.fromJson(JsonValue.parse("[1,2]".toByteArray())))
+        // Settings saved before «Ajustar a los renglones» existed snap (on by default).
+        assertTrue(ToolSettings.fromJson(JsonValue.parse("{\"tool\":\"text\"}".toByteArray())).snapTextToRules)
     }
 
     @Test

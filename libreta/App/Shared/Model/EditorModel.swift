@@ -594,9 +594,26 @@ final class EditorModel {
         let w = min(Self.defaultTextWidth, page.paper.width - x - 16)
         let ink = PaperPalette.colors(for: page.paper.color).defaultInk.hexRGB + "FF"
         let frame = Rect(x: x, y: min(max(point.y, 8), page.paper.height - 30), w: max(w, 60), h: 22)
-        let data = TextData(frame: frame, markdown: markdown, color: ink)
+        var data = TextData(frame: frame, markdown: markdown, color: ink)
+        if tools.snapTextToRules { data.frame.y = Self.ruledTop(data, tapY: point.y, paper: page.paper) }
         textSession = TextEditSession(elementId: nil, pageId: pageId, data: data, caret: caret)
         contentChanged(pageId)
+    }
+
+    /// Ruled paper («Ajustar a los renglones», on by default): the top of a new box so that its first baseline sits
+    /// on the rule under the tap — the first rule of the paper's layout (`PaperGeometry.layout`, the rules drawn and
+    /// the ones converted handwriting snaps to) at or below `tapY`, at most one rule spacing below it. Above the
+    /// first rule, below the last one, on other templates, or when the box would leave the page, the top stays.
+    static func ruledTop(_ data: TextData, tapY: Double, paper: PaperSpec) -> Double {
+        guard let mm = PaperGeometry.ruleSpacing(paper.template) else { return data.frame.y }
+        let spacing = mm * PaperGeometry.pointsPerMillimeter
+        let rules = PaperGeometry.layout(for: paper).lines.filter { $0.role == .rule }.map(\.from.y)
+        guard let baseline = rules.filter({ $0 >= tapY - 1e-6 && $0 <= tapY + spacing + 1e-6 }).min() else {
+            return data.frame.y
+        }
+        let top = baseline - CoreTextBoxDrawer.firstBaselineOffset(data)
+        guard top >= 0, top <= paper.height - 30 else { return data.frame.y }
+        return top
     }
 
     /// «Fórmula»: a new box with `$$ $$`, the caret between the delimiters.

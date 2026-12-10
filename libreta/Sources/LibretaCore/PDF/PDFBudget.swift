@@ -120,6 +120,15 @@ public enum PDFBudget {
         return (true, walk.fits)
     }
 
+    /// Worst-case decoded size of a page's content streams together when its text may be read (`pageFits(_:).text`),
+    /// else nil. The text extractor reads Form XObjects within what is left of `maxContentBytes`.
+    static func textContentBytes(_ page: CGPDFPage) -> Int? {
+        guard let dict = page.dictionary else { return 0 }
+        var walk = ResourceWalk()
+        walk.contents(of: dict)
+        return walk.ok && walk.content <= maxContentBytes ? walk.content : nil
+    }
+
     /// `/Resources` of a page, else of its nearest ancestor (`/Parent` chain, at most 64 levels).
     static func inheritedResources(_ page: CGPDFDictionaryRef) -> CGPDFDictionaryRef? {
         var node: CGPDFDictionaryRef? = page

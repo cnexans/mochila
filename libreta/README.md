@@ -21,7 +21,7 @@ Todo es local: sin cuentas, sin sincronización y sin IA.
 | Tinta (`LibretaCore/Ink`): bolígrafo, pluma, lápiz, marcador, resaltador; estabilización, borrador preciso, lazo, reconocimiento de formas | listo |
 | Render (lista de dibujo + CoreGraphics), 10 papeles × 4 colores × 4 tamaños, 16 portadas con variantes, fórmulas LaTeX (MathJax 3), importar PDF (con texto buscable) y exportar a PDF vectorial, PNG y JPEG | listo |
 | Núcleo Kotlin (`android/core`): el mismo núcleo portado a Kotlin/JVM, verificado con el mismo corpus de conformidad y contra la CLI de Swift | listo |
-| App de macOS: biblioteca (carpetas, favoritas, recientes, papelera, búsqueda), hoja de nueva libreta, editor con scroll continuo, zoom 25–800 %, miniaturas, todas las herramientas de la barra, lazo, texto con Markdown y fórmulas, imágenes, PDF, `.libreta`, escritura a texto (Vision, sin red: líneas en su renglón, escribir dentro de un texto, tachar para borrar, barra para separar o unir palabras), tema claro/oscuro | lista |
+| App de macOS: biblioteca (carpetas, favoritas, recientes, papelera, búsqueda —también en PDFs escaneados con OCR—), hoja de nueva libreta, editor con scroll continuo, zoom 25–800 %, miniaturas, todas las herramientas de la barra, lazo, texto con Markdown y fórmulas (apoyado en el renglón en papel rayado), imágenes, PDF, `.libreta`, escritura a texto (Vision, sin red: líneas en su renglón, escribir dentro de un texto, tachar para borrar, barra para separar o unir palabras), tema claro/oscuro | lista |
 | App de Android: biblioteca (carpetas, favoritas, recientes, papelera, búsqueda), nueva libreta, editor con scroll continuo y zoom 25–800 %, tinta de baja latencia con S Pen (presión, inclinación, botón y goma), rechazo de palma, lazo, formas, texto con Markdown y fórmulas, escritura a texto (ML Kit en el dispositivo), imágenes (galería, cámara, compartir), PDF (exportado en vectores), `.libreta`, miniaturas que se reordenan arrastrando, tema claro/oscuro | lista |
 | App de iPad: la biblioteca y la hoja de nueva libreta de macOS, editor con tinta propia (sin PencilKit) a 120 Hz con toques combinados y predichos, rechazo de palma, doble toque y apretón del Pencil, cursor en hover, giro del Pencil Pro, escritura a texto (Vision, sin red), texto de la interfaz que sigue el tamaño de letra del sistema, atajos de teclado, arrastrar y soltar, Fotos/Archivos/cámara, compartir PDF/PNG/`.libreta`, Split View | lista |
 
@@ -54,7 +54,8 @@ Todas las pruebas usan bibliotecas temporales (`LIBRETA_HOME=$(mktemp -d)`): nun
 Las pruebas con interfaz (`e2e-ui`, `perf-ui`, `e2e-ipad`) necesitan el acceso a las herramientas de desarrollo
 (`sudo DevToolsSecurity -enable`, una vez): sin él, macOS pide una contraseña y las pruebas se quedarían esperando,
 así que no arrancan y lo dicen. Cada corrida tiene plazos: si el ejecutor de pruebas no arranca, se detiene con un
-diagnóstico en lugar de quedarse colgado.
+diagnóstico en lugar de quedarse colgado. Si el simulador del iPad deja de rotar (las pruebas en vertical fallan con
+`SIMULATOR-ORIENTATION-STUCK`), `make e2e-ipad` lo reinicia y vuelve a correr todas las pruebas que fallaron por eso.
 
 ## Instalar
 

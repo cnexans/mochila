@@ -10,7 +10,8 @@ import LibretaCore
 /// Markdown (the subset of docs/SPEC.md): headings, bold, italic, strike, inline code and fenced code blocks, bullet,
 /// ordered and task lists, quotes, tables (cells separated by tabs), links (their text), thematic breaks. Formulas are
 /// drawn from the element's `math` cache as vector paths (`MathSVG.items`), inline ones on the baseline, display ones
-/// centered on their own line; a formula missing from the cache (a TeX error) is written as its source in red.
+/// centered on their own line; a formula missing from the cache (a TeX error) is written as its source in red followed
+/// by MathJax's message (upright, the TeX it quotes in monospace), as in the apps.
 struct CoreTextBoxDrawer: TextBoxDrawing {
     static let mathKey = NSAttributedString.Key("dev.libreta.math")
     /// `~~strike~~` runs: CoreText has no strikethrough attribute, so the line is stroked after the text
@@ -170,6 +171,50 @@ struct CoreTextBoxDrawer: TextBoxDrawing {
         var hang: Double = 0
     }
 
+    /// Seconds a box may spend asking MathJax for the messages of formulas that are not cached (memoized ones cost
+    /// nothing), so a box full of broken formulas never stalls a render (as the apps).
+    static let errorLookupBudget = 0.25
+
+    /// A TeX error message split into prose and the TeX it quotes (`true`): control sequences (`\foo`, `\\`, `\{`),
+    /// drawn in the source's monospace so a backslash never looks like a bar (the apps' rule).
+    static func errorMessageRuns(_ message: String) -> [(String, Bool)] {
+        var out: [(String, Bool)] = []
+        var prose = ""
+        var i = message.startIndex
+        while i < message.endIndex {
+            guard message[i] == "\\" else { prose.append(message[i]); i = message.index(after: i); continue }
+            var j = message.index(after: i)
+            if j < message.endIndex {
+                if message[j].isASCII && message[j].isLetter {
+                    while j < message.endIndex, message[j].isASCII, message[j].isLetter { j = message.index(after: j) }
+                } else {
+                    j = message.index(after: j)
+                }
+            }
+            if !prose.isEmpty { out.append((prose, false)); prose = "" }
+            out.append((String(message[i..<j]), true))
+            i = j
+        }
+        if !prose.isEmpty { out.append((prose, false)) }
+        return out
+    }
+
+    /// MathJax's message for a formula that is not in the box's cache (memoized by the engine; at most `budget`
+    /// seconds of engine time per box). Nil when it typesets now or MathJax is unavailable.
+    static func mathErrorMessage(tex: String, display: Bool, size: Double, budget: inout Double) -> String? {
+        guard budget > 0, let engine = try? MathTypesetter.shared() else { return nil }
+        let start = DispatchTime.now().uptimeNanoseconds
+        defer { budget -= Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9 }
+        do {
+            _ = try engine.typeset(tex: tex, display: display, fontSize: size)
+            return nil
+        } catch let e as MathError {
+            return e.message
+        } catch {
+            return nil
+        }
+    }
+
     static func plain(_ data: TextData) -> Built {
         let color = RGBAColor(hex: data.color) ?? .black
         let style = Style(font: data.font, size: data.size, color: color, alignment: alignment(data.align))
@@ -197,12 +242,28 @@ struct CoreTextBoxDrawer: TextBoxDrawing {
         }
         source += String(text[cursor...])
 
+        // A formula missing from the cache is a TeX error (or one past the 500 a box caches, shown as TeX without a
+        // message): its source in red, then MathJax's message in red, upright, with the TeX it quotes («\foo») in the
+        // source's monospace, as the apps draw it (review round 6).
+        var distinct = Set<String>()
+        var budget = Self.errorLookupBudget
         func appendMath(_ tex: String, display: Bool, style: Style) {
+            distinct.insert((display ? "D" : "I") + tex)
             guard let m = data.math.first(where: { $0.tex == tex && $0.display == display }) else {
                 var err = style
                 err.color = RGBAColor(hex: "#D0312D")!
                 err.mono = true
+                err.strike = false
                 out.append(NSAttributedString(string: display ? "$$\(tex)$$" : "$\(tex)$", attributes: attributes(err)))
+                if distinct.count <= Limits.maxFormulasPerText,
+                   let message = Self.mathErrorMessage(tex: tex, display: display, size: data.size, budget: &budget) {
+                    err.italic = false
+                    err.emphasis = false
+                    for (piece, quoted) in Self.errorMessageRuns(" (\(message))") {
+                        err.mono = quoted
+                        out.append(NSAttributedString(string: piece, attributes: attributes(err)))
+                    }
+                }
                 return
             }
             let index = math.count

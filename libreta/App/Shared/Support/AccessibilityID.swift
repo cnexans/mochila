@@ -24,6 +24,7 @@ enum AccessibilityID {
     static let searchResults = "search.results"
     static func trashNotebook(_ id: String) -> String { "trash.notebook.\(id)" }
     static func trashFolder(_ id: String) -> String { "trash.folder.\(id)" }
+    static func trashPageName(_ id: String) -> String { "trash.page.\(id)" }
     static func trashRestore(_ id: String) -> String { "trash.restore.\(id)" }
     static func trashDelete(_ id: String) -> String { "trash.delete.\(id)" }
 
@@ -91,6 +92,7 @@ enum AccessibilityID {
     static func lassoMode(_ mode: String) -> String { "lasso.mode.\(mode)" }
     static func lassoFilter(_ name: String) -> String { "lasso.filter.\(name)" }
     static let highlighterStraight = "highlighter.straight"
+    static let textSnapToRules = "tool.text.snapToRules"
     static func shapeKind(_ kind: String) -> String { "shape.\(kind)" }
 
     // Selection menu

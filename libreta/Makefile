@@ -7,7 +7,7 @@
 #   make e2e-perf        300-page notebook and 2000-stroke page: CLI budgets + core timings (scripts/perf.sh)
 #   make e2e-noui        test + conformance + durability + perf (safe to run while you work)
 #   make e2e             everything except the GUI-taking targets (e2e-ui, perf-ui)
-#   make make-check      self-check of these rules (help prints cleanly; builds and runs nothing)
+#   make make-check      self-check of these rules and their scripts (help, targets, script self-tests; builds nothing)
 #   make install         libreta CLI to ~/.local/bin and Libreta.app (Release) to ~/Applications
 #   make clean           remove build products and e2e artifacts
 #
@@ -77,11 +77,14 @@ make-check:
 		$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) -n "$$t" > /dev/null 2>&1 || \
 			{ echo "make-check: target '$$t' is missing or broken" >&2; exit 1; }; \
 	done
-	@for s in scripts/durability.sh scripts/perf.sh; do \
+	@for s in scripts/durability.sh scripts/perf.sh App/Scripts/*.sh App/Scripts/tests/*.sh; do \
 		[ -x "$$s" ] || { echo "make-check: $$s is not executable" >&2; exit 1; }; \
 		bash -n "$$s" || { echo "make-check: $$s has a syntax error" >&2; exit 1; }; \
 	done
-	@echo "make-check: OK (help, targets, scripts)"
+	@for t in App/Scripts/tests/*-test.sh; do \
+		"$$t" > /dev/null || { echo "make-check: $$t failed" >&2; exit 1; }; \
+	done
+	@echo "make-check: OK (help, targets, scripts, script self-tests)"
 
 install-cli:
 	$(SWIFT) build -c release --product libreta

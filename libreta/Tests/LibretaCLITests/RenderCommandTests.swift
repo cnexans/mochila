@@ -69,6 +69,53 @@ final class RenderCommandTests: CLITestCase {
         fails(["export", "Física II", "--png", "--page", "9", "-o", png.path], code: "not_found", exit: 3)
     }
 
+    /// Review round 6: without --pdf/--png/--jpeg/--format, `-o`'s extension picks the format (it used to write the
+    /// .libreta JSON into a file named .pdf); a format that contradicts the extension is refused.
+    func test_export_formatFromTheOutputExtension() throws {
+        makeNotebook()
+        let pdf = scratch.appendingPathComponent("libro.PDF")
+        ok("export", "Física II", "-o", pdf.path)
+        XCTAssertEqual(try Data(contentsOf: pdf).prefix(5), Data("%PDF-".utf8))
+        XCTAssertEqual(try PDFImporter.inspect(Data(contentsOf: pdf)).pageCount, 3)
+        let png = scratch.appendingPathComponent("p.png")
+        ok("export", "Física II", "--page", "2", "--scale", "0.5", "-o", png.path)
+        XCTAssertEqual(try Data(contentsOf: png).prefix(4), Data([0x89, 0x50, 0x4E, 0x47]))
+        for name in ["p.jpg", "p.jpeg"] {
+            let jpg = scratch.appendingPathComponent(name)
+            ok("export", "Física II", "--scale", "0.5", "-o", jpg.path)
+            XCTAssertEqual(try Data(contentsOf: jpg).prefix(2), Data([0xFF, 0xD8]), name)
+        }
+        let archive = scratch.appendingPathComponent("copia.libreta")
+        ok("export", "Física II", "-o", archive.path)
+        XCTAssertEqual(try JSONValue.parse(Data(contentsOf: archive))["format"]?.stringValue, "libreta")
+        // Other or no extensions keep the default (.libreta).
+        let other = scratch.appendingPathComponent("copia.json")
+        ok("export", "Física II", "-o", other.path)
+        XCTAssertEqual(try JSONValue.parse(Data(contentsOf: other))["format"]?.stringValue, "libreta")
+        // Contradictions are refused and write nothing.
+        let wrong = scratch.appendingPathComponent("x.pdf")
+        let e = fails(["export", "Física II", "--png", "-o", wrong.path], code: "invalid", exit: 4)
+        XCTAssertEqual(e["message"]?.stringValue, "El formato png no coincide con la extensión de \(wrong.path)")
+        fails(["export", "Física II", "--format", "libreta", "-o", wrong.path], code: "invalid", exit: 4)
+        fails(["export", "Física II", "--format", "jpg", "-o", wrong.path], code: "invalid", exit: 4)
+        fails(["export", "Física II", "--format", "docx", "-o", wrong.path], code: "invalid", exit: 4)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: wrong.path))
+        ok("export", "Física II", "--format", "jpg", "--scale", "0.5", "-o", scratch.appendingPathComponent("q.JPEG").path)
+    }
+
+    /// Review round 6: a formula that does not typeset is drawn as its TeX in red followed by MathJax's message, as in
+    /// the apps (the CLI showed only the source); the message is real text in an exported PDF.
+    func test_exportPDF_texErrorShowsMathJaxMessage() throws {
+        ok("new", "notebook", "Errores")
+        ok("new", "text", "Errores", "Mal: $\\foo{x}$ fin", "--page", "1", "--at", "40,40", "--width", "400", "--height", "80")
+        let out = scratch.appendingPathComponent("e.pdf")
+        ok("export", "Errores", "--pdf", "-o", out.path)
+        let layer = PDFDocument(data: try Data(contentsOf: out))?.page(at: 0)?.string ?? ""
+        XCTAssertTrue(layer.contains("$\\foo{x}$"), layer.debugDescription)
+        XCTAssertTrue(layer.contains("(Undefined control sequence \\foo)"), layer.debugDescription)
+        XCTAssertTrue(layer.contains("fin"), layer.debugDescription)
+    }
+
     func test_importPDF_andErrors() throws {
         let r = ok("import", conformance.appendingPathComponent("pdf/files/latin.pdf").path)
         XCTAssertEqual(r["notebook"]?["title"]?.stringValue, "Apuntes de física")

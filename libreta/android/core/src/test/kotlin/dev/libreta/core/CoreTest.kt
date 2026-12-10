@@ -114,6 +114,17 @@ class CoreTest {
         assertEquals(1, hits.single().pageNumber)
     }
 
+    /** Swift `PDFTests.test_import_indexesTextInsideFormXObjects` (review round 6: OCR text inside Form XObjects). */
+    @Test
+    fun pdfImportIndexesTextInsideFormXObjects() {
+        val r = store.importPdf(File(root, "pdf/files/forms-ocr.pdf").readBytes(), "libro.pdf")
+        for (word in listOf("Cauchy-Riemann", "analítica", "flujo", "ecuaciones de")) {
+            val hits = store.search(word)
+            assertEquals(word, listOf(r.pages[0].id), hits.map { it.pageId })
+            assertTrue(word, !hits.first().text.contains('\n'))
+        }
+    }
+
     @Test
     fun pdfCoverComesFromTheThumbnailRenderer() {
         val calls = ArrayList<Int>()

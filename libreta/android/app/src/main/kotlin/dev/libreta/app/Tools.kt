@@ -127,6 +127,8 @@ data class ToolSettings(
     /** «Dibujar con el dedo»: null = automatic (fingers draw until a stylus is seen). */
     val fingerDrawing: Boolean? = null,
     val stylusSeen: Boolean = false,
+    /** «Ajustar a los renglones» («Texto»): new boxes on ruled paper write on the rule of the line tapped (`RuledText`). */
+    val snapTextToRules: Boolean = true,
 ) {
     val fingerDraws: Boolean get() = fingerDrawing ?: !stylusSeen
 
@@ -151,6 +153,7 @@ data class ToolSettings(
             "lassoFilter" to JsonValue.Arr(lassoFilter.names.map { it.json }), "highlighterStraight" to highlighterStraight.json,
             "shapeKind" to (shapeKind?.raw?.json ?: JsonValue.Null),
             "fingerDrawing" to (fingerDrawing?.json ?: JsonValue.Null), "stylusSeen" to stylusSeen.json,
+            "snapTextToRules" to snapTextToRules.json,
         )
 
     companion object {
@@ -175,6 +178,7 @@ data class ToolSettings(
                 shapeKind = v["shapeKind"]?.stringValue?.let { ShapeKind.of(it) }?.takeIf { it in ExplicitShapes.kinds },
                 fingerDrawing = v["fingerDrawing"]?.boolValue,
                 stylusSeen = v["stylusSeen"]?.boolValue ?: false,
+                snapTextToRules = v["snapTextToRules"]?.boolValue ?: true,
             )
         }.getOrDefault(ToolSettings())
     }

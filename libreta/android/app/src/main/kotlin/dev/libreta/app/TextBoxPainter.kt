@@ -167,6 +167,30 @@ object TextBoxPainter {
         else -> Layout.Alignment.ALIGN_NORMAL
     }
 
+    /**
+     * A TeX error message split into prose and the TeX it quotes (`true`): a backslash with the ASCII letters after it
+     * («\frac»), or with the one character after it («\{»). The Apple drawers' `errorMessageRuns`.
+     */
+    fun errorMessageRuns(message: String): List<Pair<String, Boolean>> {
+        val out = ArrayList<Pair<String, Boolean>>()
+        val prose = StringBuilder()
+        var i = 0
+        fun asciiLetter(c: Char) = c in 'a'..'z' || c in 'A'..'Z'
+        while (i < message.length) {
+            if (message[i] != '\\') { prose.append(message[i]); i++; continue }
+            var j = i + 1
+            if (j < message.length) {
+                if (asciiLetter(message[j])) { while (j < message.length && asciiLetter(message[j])) j++ }
+                else j += if (Character.isHighSurrogate(message[j]) && j + 1 < message.length) 2 else 1
+            }
+            if (prose.isNotEmpty()) { out += prose.toString() to false; prose.clear() }
+            out += message.substring(i, j) to true
+            i = j
+        }
+        if (prose.isNotEmpty()) out += prose.toString() to false
+        return out
+    }
+
     // MARK: Building the styled text
 
     private data class Style(
@@ -183,7 +207,7 @@ object TextBoxPainter {
     )
 
     /** Font, size and style of a run (the paint's own values are replaced, so runs never inherit by accident). */
-    private class RunStyle(private val typeface: Typeface, private val sizePx: Float) : MetricAffectingSpan() {
+    internal class RunStyle(val typeface: Typeface, val sizePx: Float) : MetricAffectingSpan() {
         override fun updateMeasureState(p: TextPaint) = apply(p)
         override fun updateDrawState(p: TextPaint) = apply(p)
         private fun apply(p: TextPaint) {
@@ -273,10 +297,15 @@ object TextBoxPainter {
             val m = data.math.firstOrNull { it.tex == tex && it.display == display }
             if (m == null) {
                 // A TeX error (docs/SPEC.md "Math"): the source in red with MathJax's message.
-                append(out, if (display) "$$$tex$$" else "$$tex$", style.copy(color = errorColor, mono = true))
+                append(out, if (display) "$$$tex$$" else "$$tex$", style.copy(color = errorColor, mono = true, strike = false))
                 val message = MathErrors.message(tex, display)
                 if (message == null) missingMessage[0] = !MathErrors.known(tex, display)
-                else append(out, " ($message)", style.copy(color = errorColor, mono = false, size = style.size * 0.8, bold = false, italic = true))
+                else {
+                    // MathJax's message in red, upright, with the TeX it quotes («\foo») in the source's monospace, as
+                    // the Apple drawer (review round 6: in italic sans the backslash read as a bar, «|foo»).
+                    val prose = style.copy(color = errorColor, italic = false, strike = false)
+                    for ((piece, quoted) in errorMessageRuns(" ($message)")) append(out, piece, prose.copy(mono = quoted))
+                }
                 return
             }
             // The cache is typeset at the box's size: a formula takes its run's size (a formula in a heading is

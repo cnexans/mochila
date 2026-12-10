@@ -120,26 +120,83 @@ public enum Lasso {
         return nil
     }
 
-    /// The lasso polygon with its edges' bounding boxes (prepared once per selection).
+    /// The lasso polygon prepared once per selection: its edges' bounding boxes, and the edges grouped in horizontal
+    /// bands so the even-odd test of a sample only visits the edges whose vertical extent can span it. Both are
+    /// exact: `contains` gives `InkMath.pointInPolygon`'s answer (the same edges toggle, the same arithmetic), and a
+    /// stroke's edge test only skips edges whose box misses the stroke's own box grown by its largest reach.
+    /// Review round 6: a lasso over 2000 strokes tested every sample against all 200 edges (≈ 1.1 s in a debug build).
     struct Prepared {
         let points: [Point]
         let edgeBounds: [Rect]
+        /// Band b holds the edges i (from `points[i]` to the previous vertex, `pointInPolygon`'s order) whose
+        /// vertical extent overlaps [y0 + b·h, y0 + (b+1)·h]; empty when the polygon has no height.
+        let bands: [[Int]]
+        let y0: Double, y1: Double, bandHeight: Double
+
         init(_ points: [Point]) {
             self.points = points
+            let n = points.count
             var eb: [Rect] = []
-            eb.reserveCapacity(points.count)
-            for j in 0..<points.count {
-                let a = points[j], b = points[(j + 1) % points.count]
+            eb.reserveCapacity(n)
+            for j in 0..<n {
+                let a = points[j], b = points[(j + 1) % n]
                 eb.append(Rect(minX: a.x, minY: a.y, maxX: b.x, maxY: b.y))
             }
             edgeBounds = eb
+            var lo = Double.infinity, hi = -Double.infinity
+            for p in points { lo = min(lo, p.y); hi = max(hi, p.y) }
+            y0 = lo; y1 = hi
+            let count = max(1, min(256, n / 2))
+            let h = (hi - lo) / Double(count)
+            guard n > 0, h > 0, h.isFinite else { bands = []; bandHeight = 0; return }
+            bandHeight = h
+            var bs = [[Int]](repeating: [], count: count)
+            for i in 0..<n {
+                let a = points[i], b = points[(i + n - 1) % n]
+                let first = Self.band(min(a.y, b.y), y0: lo, h: h, count: count) ?? 0
+                let last = Self.band(max(a.y, b.y), y0: lo, h: h, count: count) ?? (count - 1)
+                for k in first...max(first, last) { bs[k].append(i) }
+            }
+            bands = bs
         }
 
-        /// True when the segment a–b comes within `r` of a lasso edge.
-        func touchesEdge(_ a: Point, _ b: Point, _ r: Double) -> Bool {
+        /// Band of a y (clamped to the bands), nil when it cannot be computed (non-finite).
+        static func band(_ y: Double, y0: Double, h: Double, count: Int) -> Int? {
+            let f = ((y - y0) / h).rounded(.down)
+            guard f.isFinite else { return nil }
+            return Int(max(0, min(Double(count - 1), f)))
+        }
+
+        /// `InkMath.pointInPolygon(px, py, points)`, visiting only the edges of py's band.
+        func contains(_ px: Double, _ py: Double) -> Bool {
+            if bands.isEmpty { return InkMath.pointInPolygon(px, py, points) }
+            // Outside [y0, y1) no edge has one end above py and the other not.
+            guard py >= y0, py < y1 else { return false }
+            guard let k = Self.band(py, y0: y0, h: bandHeight, count: bands.count) else { return InkMath.pointInPolygon(px, py, points) }
+            let n = points.count
+            var inside = false
+            for i in bands[k] {
+                let a = points[i], b = points[(i + n - 1) % n]
+                if (a.y > py) != (b.y > py) {
+                    let xCross = (b.x - a.x) * (py - a.y) / (b.y - a.y) + a.x
+                    if px < xCross { inside.toggle() }
+                }
+            }
+            return inside
+        }
+
+        /// Indices of the edges whose box meets `box` (ascending).
+        func edges(meeting box: Rect) -> [Int] {
+            var out: [Int] = []
+            for j in 0..<points.count where edgeBounds[j].intersects(box) { out.append(j) }
+            return out
+        }
+
+        /// True when the segment a–b comes within `r` of one of the lasso edges `candidates` (all edges when nil).
+        func touchesEdge(_ a: Point, _ b: Point, _ r: Double, candidates: [Int]? = nil) -> Bool {
             let sb = Rect(minX: a.x, minY: a.y, maxX: b.x, maxY: b.y).outsetBy(r)
             let r2 = r * r
-            for j in 0..<points.count where edgeBounds[j].intersects(sb) {
+            for j in candidates ?? Array(0..<points.count) where edgeBounds[j].intersects(sb) {
                 if InkMath.segmentSegmentDistanceSquared(a, b, points[j], points[(j + 1) % points.count]) <= r2 { return true }
             }
             return false
@@ -149,15 +206,21 @@ public enum Lasso {
     static func strokeSelected(_ pts: [StrokePoint], style: StrokeStyle, polygon: Prepared) -> Bool {
         guard !pts.isEmpty else { return false }
         var inside = 0
-        for p in pts where InkMath.pointInPolygon(p.x, p.y, polygon.points) { inside += 1 }
+        for p in pts where polygon.contains(p.x, p.y) { inside += 1 }
         if inside * 2 >= pts.count { return true }
-        // Ink crossing the lasso edge.
-        if pts.count == 1 { return polygon.touchesEdge(pts[0].point, pts[0].point, InkGeometry.reach(pts[0], style: style)) }
-        var prevReach = InkGeometry.reach(pts[0], style: style)
+        // Ink crossing the lasso edge: only edges near the stroke (its samples' box grown by the largest reach).
+        let reaches = pts.map { InkGeometry.reach($0, style: style) }
+        var minX = pts[0].x, minY = pts[0].y, maxX = pts[0].x, maxY = pts[0].y, maxReach = reaches[0]
+        for (p, r) in zip(pts, reaches) {
+            minX = min(minX, p.x); maxX = max(maxX, p.x); minY = min(minY, p.y); maxY = max(maxY, p.y)
+            maxReach = max(maxReach, r)
+        }
+        // The margin past the reach absorbs the rounding of the boxes' x + w (extra edges are tested exactly anyway).
+        let near = polygon.edges(meeting: Rect(minX: minX, minY: minY, maxX: maxX, maxY: maxY).outsetBy(maxReach * 1.01 + 1e-3))
+        guard !near.isEmpty else { return false }
+        if pts.count == 1 { return polygon.touchesEdge(pts[0].point, pts[0].point, reaches[0], candidates: near) }
         for i in 1..<pts.count {
-            let rb = InkGeometry.reach(pts[i], style: style)
-            if polygon.touchesEdge(pts[i - 1].point, pts[i].point, max(prevReach, rb)) { return true }
-            prevReach = rb
+            if polygon.touchesEdge(pts[i - 1].point, pts[i].point, max(reaches[i - 1], reaches[i]), candidates: near) { return true }
         }
         return false
     }

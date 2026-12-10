@@ -42,7 +42,8 @@ struct ExportCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "export", abstract: "Export a notebook as .libreta, PDF (pages or a range) or a page as PNG/JPEG.",
         discussion: """
-        Formats: --format libreta|pdf|png|jpeg, or the shortcuts --pdf, --png, --jpeg.
+        Formats: --format libreta|pdf|png|jpeg, or the shortcuts --pdf, --png, --jpeg; without them, the extension of
+        -o (.libreta, .pdf, .png, .jpg/.jpeg), else libreta. A format that contradicts -o's extension is an error.
         PDF: every live page, or --page N, or --pages 2-5,8. PNG/JPEG: one page (--page, default 1) at --scale px per pt.
         """)
 
@@ -58,12 +59,36 @@ struct ExportCommand: ParsableCommand {
     @Option(help: "pdf: page numbers and ranges, e.g. 1-3,7.") var pages: String?
     @Option(help: "png/jpeg: pixels per point.") var scale: Double = 2
 
+    /// The format an output file's extension names (`.pdf`, `.png`, `.jpg`/`.jpeg`, `.libreta`; any case), nil for
+    /// stdout, no extension or another one.
+    static func format(ofOutput path: String?) -> String? {
+        guard let path, path != "-" else { return nil }
+        switch URL(fileURLWithPath: path).pathExtension.lowercased() {
+        case "pdf": return "pdf"
+        case "png": return "png"
+        case "jpg", "jpeg": return "jpeg"
+        case "libreta": return "libreta"
+        default: return nil
+        }
+    }
+
     func run() throws {
         let shortcuts = [(pdf, "pdf"), (png, "png"), (jpeg, "jpeg")].filter(\.0).map(\.1)
         if shortcuts.count > 1 || (!shortcuts.isEmpty && format != nil && format != shortcuts.first) {
             throw ValidationError("Elige un solo formato")
         }
-        let format = shortcuts.first ?? format ?? "libreta"
+        // Without a format the output's extension chooses it (review round 6: `-o libro.pdf` wrote .libreta JSON
+        // into a file named .pdf); a format that contradicts the extension is refused.
+        let requested = shortcuts.first ?? format.map { $0 == "jpg" ? "jpeg" : $0 }
+        let inferred = Self.format(ofOutput: output)
+        if let requested, !["libreta", "pdf", "png", "jpeg"].contains(requested) {
+            throw LibretaError(.invalid, "Formato no válido: \(requested) (libreta, pdf, png, jpeg)")
+        }
+        if let requested, let inferred, requested != inferred {
+            throw LibretaError(.invalid, "El formato \(requested) no coincide con la extensión de \(output ?? "")",
+                               hint: "Usa -o con la extensión .\(requested) o --format \(inferred)")
+        }
+        let format = requested ?? inferred ?? "libreta"
         let ctx = CLIContext(common)
         let store = try ctx.openStore()
         let n = try store.resolveNotebook(notebook, includeTrash: true)

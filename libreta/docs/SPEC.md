@@ -759,6 +759,41 @@ so; both cores follow them and `conformance/` pins them.
   that letter, like an accent: it joins the line and does not count for its metrics. «TL» is one line (it was three).
 - **CLI undo/redo print Spanish names**: «Deshecho: añadir página (#n)» instead of the raw kind `page.add`.
 
+### Cores, 2026-12-10 (review round 6)
+
+- **PDF text inside Form XObjects** (amends "PDF import · Text extraction"; found by the user with a scanned book whose
+  Acrobat Paper Capture OCR layer is invisible Identity-H text two forms deep, so search found nothing): `Do` of a
+  Form XObject reads its content with the same rules, as its own block of lines, with the form's `/Resources` (else
+  those of the content that draws it; CoreGraphics itself looks nothing up in the parent). Other XObjects are skipped,
+  and so are forms already being read (cycles), nesting past 8 (`PDFBudget.maxResourceDepth`) and forms whose
+  worst-case size does not fit what is left of the page's 256 MiB content budget (each drawing counts). Font, `Tc`,
+  `Tw`, `Tz` and position are restored after a form. Text is read whatever its rendering mode. The 446-page book
+  imports in ≈ 1.9 s (CLI, debug) / 1.5 s (Kotlin, JVM) and both cores give identical text for all its pages.
+  `conformance/pdf/files/forms-*.pdf`.
+- **Word gaps by advance widths** (amends round 5's «PDF text objects continue lines»): whether a text object that
+  continues the line, or a `Td`/`TD`/`Tm` move along the line inside one, starts a new word is decided when its text is
+  shown. When the horizontal position is known — unrotated text matrix (b = 0) and a font whose widths are read:
+  simple fonts' `/Widths` from `/FirstChar` (`/MissingWidth` else), Type 0 Identity-H `/W` and `/DW`; advances
+  follow `Tc`, `Tw` (one-byte code 32), `Tz` (saved by `q`, restored by `Q`) and `TJ` adjustments — a gap over
+  0.15 em or under −0.5 em (em = font size × the matrix's a) is a space, anything closer joins the word. Unknown
+  (no widths, Type 3, other CMaps, rotated text, after `T*`/`'`/`"`): a new object is a space and a move nothing, as
+  before. Quartz's ligature objects («ﬂ», «ﬃ», «ﬁ» drawn apart at absolute positions) no longer split «flujo» into «fl
+  ujo». The content-stream operators now pop all their operands (`Td` tx, `Tm` a b, `"` aw ac; `Tc`, `Tw`, `Tz` one
+  number) in both cores. `conformance/pdf/files/text-gaps-*.pdf`.
+- **Search hits are one line** (amends round 4's «Search hits carry ranges»): a hit's `text` has every run of line
+  breaks (U+000A–U+000D, U+0085, U+2028, U+2029) as one space (none after a space or at the start), offsets of
+  `matches` in that text; a result row that showed the snippet's first line hid matches on later lines (PDF text is
+  one line per text line). `conformance/scenarios/trash_search.json`.
+- **Lasso over busy pages**: the polygon's edges are grouped in horizontal bands and a stroke's crossing test only
+  visits the edges near the stroke's box; the selection is exactly the plain scan's (tests compare both on random
+  self-intersecting polygons). Over 2000 strokes × 40 points the lasso went from ≈ 1140 ms to ≈ 66 ms in a debug
+  build (Kotlin ≈ 5 ms on the JVM).
+- **CLI**: `export` without `--pdf`/`--png`/`--jpeg`/`--format` takes the format from `-o`'s extension (`.pdf`,
+  `.png`, `.jpg`/`.jpeg`, `.libreta`, any case; another or none → `.libreta`), and a format that contradicts the
+  extension is `invalid` («El formato png no coincide con la extensión de x.pdf») and writes nothing. The CLI's
+  CoreText drawer shows a TeX error as the apps do: the source in red followed by MathJax's message, upright, the TeX
+  it quotes in monospace.
+
 ### Android app, 2026-12-10 (review round 3)
 
 - **Palms never navigate**: besides never opening the long-press menu or undoing, palm contacts (`TOOL_TYPE_PALM`,
@@ -832,6 +867,34 @@ so; both cores follow them and `conformance/` pins them.
   días». Mac and iPad still lack the page number (open, App side).
 - **Library search** is shown while it holds a query: coming back from a hit shows the field with the query (Back or ×
   clears it). Folder labels say «1 elemento» (Mac/iPad still say «1 elementos»: open, App side).
+
+### Android app, 2026-12-10 (review round 6)
+
+- **Typed text on ruled paper** (the user's finding «text boxes on ruled paper don't snap their baselines to the
+  ruled lines»; follows «The box's first baseline sits on the handwriting's baseline, snapped to the nearest rule»):
+  a box started with «Texto», «Nuevo texto aquí» or «Fórmula» on a ruled template puts its first baseline on the rule
+  of the line it was started in — the first rule at or below the point, when it is at most one rule spacing away;
+  above the first line's band (the header) and below the last rule the box starts 10 pt above the point, as on other
+  papers. «Ajustar a los renglones» in the text tool's row (on by default, kept with the tool settings) turns it off,
+  as on Mac and iPad. A box whose first baseline sits on a rule (±0.5 pt) keeps it there when its size, font or mode
+  changes.
+  Later lines keep the font's line height (forcing them onto the rules would need the paper in the text layout and
+  would differ from the Apple drawer); lasso moves do not snap. The text field used for editing lays out its lines
+  as the painter does (no font padding), so the text sits on the rule while typing. Same rule as the Apple apps'
+  round 6 (which also snap pasted text; Android pastes only elements, which keep their place).
+- **Search rows read `text` + `matches`** (follows the Apple apps' round 5): the library's results and the editor's
+  search draw `text` with the matched UTF-16 ranges bold on a soft yellow (`SearchHighlight`, the same run rules:
+  ranges out of bounds, empty, overlapping or cutting a surrogate pair are skipped); TalkBack reads the result's place
+  and then its `text`. The legacy « » `snippet` is no longer read by any app.
+- **TeX error message upright** (follows the Apple drawers' round 5): after the red source, MathJax's message is red,
+  upright, at the run's size (it was italic at 0.8×), and the TeX it quotes («\foo») is in the source's monospace.
+- **One emulator run at a time**: every Android instrumented run (`e2e-android`, `e2e-android-only`,
+  `android-real-pdf`, `perf-android`) holds `/private/tmp/libreta-android.lock` from boot to shutdown; others wait,
+  and a lock whose holder process is gone is taken over (docs/ANDROID_NOTES.md "Tests").
+- **The scanned book on the device**: `make android-real-pdf` imports a real PDF through the app on the test AVD
+  and searches it (opt-in; the file never enters the repository). With the cores' Form XObject fix, the user's
+  446-page, 54 MB book imports through the app on the emulator (ART, software renderer) in ≈ 10.2 s, and
+  «Cauchy-Riemann» (31 hits) and «analítica» (50) are found.
 
 ### Apple apps, 2026-12-09 (review round 3)
 
@@ -923,3 +986,27 @@ so; both cores follow them and `conformance/` pins them.
 - **iPad UI tests and rotation**: a simulator that ignores rotation fails the portrait test with
   `SIMULATOR-ORIENTATION-STUCK`; `make e2e-ipad` then reboots it and, when that was the only failure, runs that test
   again.
+
+### Apple apps, 2026-12-10 (review round 6)
+
+- **Typed text on ruled paper** (finding: text boxes did not sit on the ruling): a new text box (tap or click with
+  «Texto», «Fórmula», pasted text) on a `ruled-*` page puts its first baseline on the rule under the tap — the first
+  rule of the paper's layout (`PaperGeometry.layout`, the rules that are drawn and that converted handwriting snaps
+  to) at or below the tap, at most one rule spacing below it; above the first rule, below the last one, or when the
+  box would leave the page, the box starts where tapped. «Ajustar a los renglones» in the text tool's options (on by
+  default, kept with the tool settings) turns it off. Only the first baseline is aligned: the following lines keep
+  the font's line height. **Open:** aligning the line height to the rule spacing needs a line pitch stored in the
+  text element (a new optional `TextData` field drawn by every drawer: the apps', the CLI's and Android's
+  `TextBoxPainter`, pinned in conformance), a data-model change for the cores; Android's twin of the baseline rule
+  is outside the Apple apps.
+- **Papelera rows** (follows Android's round 5): pages read «Página n de «…»» (n = 1 + the notebook's live and
+  trashed pages whose sort key comes first, `LibraryFormat.formerPageNumber`), and every row says «Se elimina en n
+  días» / «mañana» / «hoy» (the whole days left of the 30, rounded up, as Android's `Formatting.purge`).
+- **Plurals**: «1 elemento» (folder chips' VoiceOver label, «Vaciar Papelera»), `LibraryFormat.items`.
+- **Store refusals of typed text**: a text box the store refuses (its page was trashed by another window or the
+  CLI meanwhile, a sort key past the cap…) says «No se pudo guardar el texto: <the core's message>» in the editor;
+  when the refusal happens as the editor closes (back to the library, opening another notebook), the message moves
+  to the app's banner instead of leaving with the editor.
+- **Scanned PDFs** (the user's book, OCR inside Form XObjects): the apps import through the core, so its words are
+  found by the library and editor searches; `Round6Tests.testOCRTextInsideFormXObjectsIsSearchable` imports
+  `conformance/pdf/files/forms-ocr.pdf` through `LibraryModel.importFile`.

@@ -209,7 +209,8 @@ targetSeq, state (done|undone|discarded|applied), changes, createdAt}`, `json(in
 `search(_ query:, limit:) -> [SearchHit {kind (notebook|text|pdf), notebookId, notebookTitle, pageId?, pageNumber?,
 elementId?, text, matches: [Range<Int>], snippet}]` over live notebook titles, text elements (`MarkdownPlain`) and PDF
 page text; terms are prefix-matched, all must match, accents and case ignored. `text` is the snippet as shown (no
-markers: the user's own « » are text) and `matches` the matched terms in it as UTF-16 ranges; draw those. `snippet`
+markers: the user's own « » are text; one line: line breaks become one space per run, review round 6) and
+`matches` the matched terms in it as UTF-16 ranges; draw those. `snippet`
 is the legacy form with the matches between « » (ambiguous when the text has guillemets). JSON: `text`, `matches`
 (`[[from, to]]`), `snippet`. FTS5 marks matches with U+0001/U+0002, which are removed from every indexed text. `LibretaStore.ftsQuery(_:)`
 (terms split at whitespace, `"` removed by Unicode scalar — a quote followed by a combining mark is one Character —,
@@ -388,7 +389,11 @@ to 0.01, compared with tolerance 0.02; see conformance/README.md).
 - `select(polygon:elements:filter:) throws -> [String]` (z order): a stroke when ≥ 50 % of its samples are inside
   (even-odd) or its ink crosses the lasso edge (a centerline segment within `reach` of an edge); a text box / image
   when its (rotated) frame's center is inside or ≥ 50 % of its area is (lasso clipped to the frame). < 3 vertices →
-  nothing. `rectangle(from:to:)` (rectangular lasso), `selectAll(_:filter:)` («Seleccionar todo»),
+  nothing. The polygon is prepared once per selection (`Lasso.Prepared`, review round 6): its edges grouped in
+  horizontal bands, so a sample's even-odd test visits only the edges that can span its y, and a stroke's crossing
+  test only the edges whose box meets the stroke's box grown by its largest reach; both give exactly the plain scan's
+  answer (`test_lassoIndexMatchesTheFullScan`, Kotlin `LassoIndexTest`).
+  `rectangle(from:to:)` (rectangular lasso), `selectAll(_:filter:)` («Seleccionar todo»),
   `tapTarget(point:elements:tolerance:includeStrokes:filter:)` (topmost text box / image, optionally any element),
   `selectionBounds(_:)`.
 - `gestureTransform(pivot:sx:sy:degrees:dx:dy:)`, `rotationDegrees(_:)` (atan2(b, a)), `axisScales(_:)` (sx = hypot(a,
@@ -484,7 +489,7 @@ Digital Ink on Android). Pinned by `conformance/handwriting/handwriting.json` (H
 | operation | time |
 | --- | --- |
 | outline of a 2000-point stroke (any tool; budget 2 ms) | 0.07 ms (highlighter 0.08 ms) |
-| lasso (200-vertex polygon) over a page of 2000 strokes × 40 points | 5.4 ms |
+| lasso (200-vertex polygon) over a page of 2000 strokes × 40 points | 5.4 ms before round 6's band index (debug: 1140 → 66 ms) |
 | precise eraser swipe (60 samples, radius 8) over the same page | 6.1 ms |
 | precise eraser scrub (600 samples, radius 8, 779 strokes cut) over 2000 strokes × 40 points | see `test_preciseEraserScrub…` (debug 0.2 s; was 15 s) |
 | transform of a 572-element selection | 1.2 ms |
@@ -604,7 +609,12 @@ same list. Coordinates are y-down points, the page's top-left at (0, 0).
   simple encodings — windows-1252, Mac OS Roman, Adobe standard, `/Differences` glyph names —, line breaks relative to
   the font size; a text object (`BT`) that starts on the line before it continues that line after a space, so PDFs
   that write each word (Quartz) or style run (CoreGraphics, Libreta's exports) as its own object keep whole lines,
-  review round 5; budgets per page and document), `clean(_:)`, `cp1252(_:)`. The rules are in the file's doc comment
+  review round 5; whether such an object, or a move inside one, starts a new word is decided by the fonts' advance
+  widths when they are known — `/Widths`, Identity-H `/W` — with `Tc`, `Tw`, `Tz` and `TJ` adjustments: a gap over
+  0.15 em is a space, touching runs such as Quartz's ligature objects join their word, review round 6; Form XObjects
+  are read as their own blocks of lines, with their own resources or their parent's, cycles skipped, at most 8 deep,
+  within the page's content budget — scanned books keep their OCR layer in them, review round 6; budgets per page and
+  document), `clean(_:)`, `cp1252(_:)`. The rules are in the file's doc comment
   and pinned by `conformance/pdf/`; the Kotlin core ports them over its own parser, which follows CoreGraphics on
   damaged files (generations, cross-reference entries, the content stream's operand stack: SPEC «Implementation
   decisions», cores round 4) and is checked against CoreGraphics' verdict on a seeded mutation fuzz
@@ -680,7 +690,10 @@ pages: 1-based numbers. Errors: `{"error":{code,message,hint?}}` on stderr; exit
 found, 4 invalid, 5 io, 6 conflict. Writes that change pages or elements go through the operation log as session
 `cli` (`new stroke --random N` is one operation; `new stroke` without `--color` uses the paper's default ink, or
 #F4C842 for the highlighter, stored as the apps store it). `new text` typesets its formulas (`MathTypesetter.refreshIfNeeded`).
-`import` takes a `.libreta` or a PDF (by content or `.pdf` extension). `export --pdf [--page N | --pages 1-3,7]`,
+`import` takes a `.libreta` or a PDF (by content or `.pdf` extension). `export` without `--pdf`/`--png`/`--jpeg`/`--format`
+takes the format from `-o`'s extension (`.pdf`, `.png`, `.jpg`/`.jpeg`, `.libreta`; else `.libreta`), and refuses a
+format that contradicts it (`invalid`, review round 6). `export --pdf [--page N | --pages 1-3,7]`,
 `export --png|--jpeg [--page N] [--scale S]` and `render <notebook> [--page N | --cover] [-o file.png] [--json
 [--items]]` draw through the CoreText text drawer (`Sources/libreta/Render/CoreTextBoxDrawer.swift`; formula
-placeholders U+FFFC are never drawn as text, so exported PDFs carry the words only — the apps' copy does the same).
+placeholders U+FFFC are never drawn as text, so exported PDFs carry the words only — the apps' copy does the same;
+a formula that does not typeset is its TeX in red followed by MathJax's message, upright, as in the apps, round 6).

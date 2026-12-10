@@ -2649,6 +2649,30 @@
     },
     {
       "fn": "pdf.pageTexts",
+      "out": ["Las ecuaciones de Cauchy-Riemann\nUna función analítica define\nel flujo"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["antes é\npropia A\nsegunda A\nheredada é\nheredada é\ndespués é"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["inicio\nforma A\nforma B\nnivel 1\nnivel 2\nnivel 3\nnivel 4\nnivel 5\nnivel 6\nnivel 7\nnivel 8\nfin"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["grande\nchica"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Función analítica; el flujo apartejunto atrás\ndespacio\notrapalabra\na bc\nka yakismo\nuno dos tres\ncuatro\ngi\nro\nsin anchos"]
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["definición\nCauchy- Riemann"]
+    },
+    {
+      "fn": "pdf.pageTexts",
       "out": ["Ley de Gauss\nEl flujo eléctrico a través de una superficie\ncerrada es proporcional a la carga encerrada."]
     }
   ]

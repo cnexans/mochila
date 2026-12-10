@@ -105,7 +105,8 @@ class PadUITestCase: XCTestCase {
 
     /// Marker of a simulator whose interface does not follow `XCUIDevice.orientation` (seen in review round 5: the
     /// whole UI, status bar included, stayed in landscape until the simulator was rebooted). `make e2e-ipad` reboots
-    /// the simulator and runs the test again when a failure carries it (mk/ipad.mk).
+    /// the simulator and, when every failure of the run carries it, runs all the failed tests again
+    /// (mk/ipad.mk, App/Scripts/orientation-stuck-tests.sh).
     static let orientationStuckMarker = "SIMULATOR-ORIENTATION-STUCK"
 
     /// Rotates the running app's window to `orientation` and waits until it has rotated. A request equal to the
