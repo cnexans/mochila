@@ -43,9 +43,35 @@ Base spec: docs/SPEC.md (data model, kinds, addressing, `.lienzo` format, accept
 
 ## No device sync in stage 1 (decided)
 There is NO sync between devices in stage 1: each device has its own independent local library. Content moves between Mac, iPad and
-Android only by exporting/importing `.lienzo` files (share sheet, Files, AirDrop, Quick Share). Device sync arrives in stage 2 with the
-backup server (Supabase), using the per-element version model already in the schema. Do not build any sync endpoint, pairing or
+Android only by exporting/importing `.lienzo` files (share sheet, Files, AirDrop, Quick Share). Stage 2 adds a serverless Google Drive
+backup on Android (below); device sync comes later, using the per-element version model already in the schema. Do not build any sync endpoint, pairing or
 networking for sync in stage 1.
+
+## Stage 2 (planned — do NOT build in stage 1): Google Drive backup on Android
+Decided by the user on 2026-12-10. WhatsApp-style, serverless backup: boards (with their sub-boards, images and files) are saved as `.lienzo` archives in the user's
+own Google Drive, so a new phone or a reinstall can get them back. This is backup, not sync: no live merging between devices.
+- **Where**: the hidden app folder of the user's Drive (Drive API v3 `appDataFolder`, scope `drive.appdata`). The user
+  doesn't see or edit the files there, they don't count as normal documents, and only Lienzo can read them. No server of
+  ours is involved; the data never leaves the user's Google account.
+- **Sign-in**: «Respaldar en Google Drive» in Settings → Google account chooser (Credential Manager +
+  `AuthorizationClient`, scope `drive.appdata` only). Needs a Google Cloud project with an Android OAuth client (package
+  name + signing certificate SHA-1); a public release may need Google's OAuth app verification.
+- **What**: one `.lienzo` per board (the existing deterministic export, assets included) plus `manifest.json`
+  (id, title, sha256, size, updated_at, device name, app version). Only boards whose sha256 changed are uploaded.
+  Deleted boards stay in the backup for 30 days (like the trash), then are removed.
+- **When**: no fixed schedule. A one-time background upload is queued (WorkManager, network constraint) a few minutes
+  after changes stop and when the app goes to the background; plus «Respaldar ahora». Options: «Solo con Wi-Fi» (default
+  on), «Incluir PDFs e imágenes» (default on). Shows the last backup time, size and account; failures show a quiet notice,
+  never a blocking dialog.
+- **Restore**: offered on first launch when a backup exists for the signed-in account, and in Settings → «Restaurar
+  desde Google Drive»: lists backups by device and date, restores all or chosen boards through the normal `.lienzo`
+  import (same ids → existing boards are replaced only after confirmation).
+- **Privacy**: the app gains the INTERNET permission only for this; nothing else uses the network. «Desactivar respaldo»
+  signs out and offers to delete the Drive copy. Optional later: password-encrypted backups (as WhatsApp's).
+- **Apple (Mac, iPad)**: not in this stage (user decision). iCloud needs a paid Apple Developer account; until then
+  Apple devices keep using manual `.lienzo` export/import.
+- **Tests**: a fake Drive (in-memory implementation of the same interface) for unit and instrumented tests; no test
+  ever talks to a real Google account.
 
 ## Mobile acceptance criteria (added to stage 1)
 13. iPad: create, move, connect and edit cards with touch, Pencil and hardware keyboard; `[[` links and ref navigation work.

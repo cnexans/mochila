@@ -285,6 +285,32 @@ GUI-taking test runs hold the lock `/private/tmp/lienzo-ui.lock` (shared with Li
 Licenses: MIT for Libreta; `THIRD_PARTY_NOTICES.md` lists MathJax (Apache-2.0), fonts (OFL-1.1), and anything else bundled.
 README in Spanish: what it is, screenshots later, build/install per platform, license.
 
+## Stage 2 (planned — do NOT build in stage 1): Google Drive backup on Android
+Decided by the user on 2026-12-10. WhatsApp-style, serverless backup: notebooks (with their pages, ink, PDFs and images) are saved as `.libreta` archives in the user's
+own Google Drive, so a new phone or a reinstall can get them back. This is backup, not sync: no live merging between devices.
+- **Where**: the hidden app folder of the user's Drive (Drive API v3 `appDataFolder`, scope `drive.appdata`). The user
+  doesn't see or edit the files there, they don't count as normal documents, and only Libreta can read them. No server of
+  ours is involved; the data never leaves the user's Google account.
+- **Sign-in**: «Respaldar en Google Drive» in Settings → Google account chooser (Credential Manager +
+  `AuthorizationClient`, scope `drive.appdata` only). Needs a Google Cloud project with an Android OAuth client (package
+  name + signing certificate SHA-1); a public release may need Google's OAuth app verification.
+- **What**: one `.libreta` per notebook (the existing deterministic export, assets included) plus `manifest.json`
+  (id, title, sha256, size, updated_at, device name, app version). Only notebooks whose sha256 changed are uploaded.
+  Deleted notebooks stay in the backup for 30 days (like the trash), then are removed.
+- **When**: no fixed schedule. A one-time background upload is queued (WorkManager, network constraint) a few minutes
+  after changes stop and when the app goes to the background; plus «Respaldar ahora». Options: «Solo con Wi-Fi» (default
+  on), «Incluir PDFs e imágenes» (default on). Shows the last backup time, size and account; failures show a quiet notice,
+  never a blocking dialog.
+- **Restore**: offered on first launch when a backup exists for the signed-in account, and in Settings → «Restaurar
+  desde Google Drive»: lists backups by device and date, restores all or chosen notebooks through the normal `.libreta`
+  import (same ids → existing notebooks are replaced only after confirmation).
+- **Privacy**: the app gains the INTERNET permission only for this; nothing else uses the network. «Desactivar respaldo»
+  signs out and offers to delete the Drive copy. Optional later: password-encrypted backups (as WhatsApp's).
+- **Apple (Mac, iPad)**: not in this stage (user decision). iCloud needs a paid Apple Developer account; until then
+  Apple devices keep using manual `.libreta` export/import.
+- **Tests**: a fake Drive (in-memory implementation of the same interface) for unit and instrumented tests; no test
+  ever talks to a real Google account.
+
 ## Implementation decisions
 
 Decisions taken where the sections above leave room (storage half of the core, 2026-12-08). Both cores follow them;
@@ -649,6 +675,55 @@ so; both cores follow them and `conformance/` pins them.
   (`apps/libreta`, `apps/lienzo`): the sibling repo named at the top is now `/Users/carlos/Projects/apps/lienzo`.
   Paths inside this repo stay relative to `libreta/`, and Lienzo is still only a read-only reference.
 
+### Cores, 2026-12-10 (review round 4)
+
+- **`.libreta` import memory does not grow with strokes** (amends "`.libreta` exchange format"): the streaming parser
+  spools `elements` to a temporary JSON-lines file instead of holding them; import validates them reading one at a
+  time and inserts them in a second pass. SQLite runs with `PRAGMA cache_spill=2000` (Apple's default lets ~20 000
+  dirty pages pile up in one transaction). A 200 000-stroke archive (≈ 95 MB) imports at ≈ 55 MB peak RSS in the CLI
+  and inside a 256 MB JVM heap in Kotlin (was ≈ 540 MB).
+- **JSON keys and BOM** (amends the strict JSON rules): object keys that are canonically equivalent (NFC-equal) are
+  duplicates, in both cores; a U+FEFF at the start of a string value is kept (only a BOM before the document is
+  refused). Pinned by `conformance/pure/json.json`.
+- **Undo never empties a notebook** (amends "Undo"): an undo or redo whose changes would leave a notebook with no
+  live page (e.g. undoing «add page» after another session deleted the other pages) is refused as a conflict («Otro
+  cambio impide deshacer/rehacer») and discarded. `conformance/scenarios/undo_sessions.json`.
+- **Images scale along their own axes** (amends "Lasso"): a lasso scale of a rotated image scales its frame by (sx, sy)
+  at 0°/180°, (sy, sx) at ±90°, and uniformly (√|det|) at other angles unless the transform is uniform; it never
+  stretches along the wrong axis. `conformance/ink/lasso.json`.
+- **Render budget per stroke** (amends "Ink"): the outline's fill cost is estimated as max(Σ|Δx|, Σ|Δy|)² / area of its
+  control polygon; above 200 000 the outline is built from every k-th merged sample (k = max(2, ⌈√(cost / budget)⌉),
+  doubled until it fits). Real handwriting never reaches it; adversarial scribbles that took 1–90 s to fill now take
+  well under a second. `InkGeometry.budgetedOutline`, `conformance/ink/budget.json`.
+- **Exact lengths in ink geometry**: densify, tapering and the outline builder use `sqrt(dx² + dy²)` instead of
+  `hypot`, whose last bit differs between Darwin and the JVM (it flipped a merge in a fast highlighter stroke).
+- **Pencil grain survives copies** (amends "Pencil"): a stroke's grain seed is its element id's FNV-1a unless its data
+  carries `"grain"` (16 lowercase hex digits); eraser pieces, lasso duplicates, pastes, duplicated pages and imported
+  notebooks give a pencil copy the original's seed, so it looks the same.
+- **Name sort**: the collation key folds final sigma ς to σ; ties compare titles by UTF-16 code units (NFC and NFD
+  spellings no longer compare equal in Swift only). `conformance/pure/models.json`.
+- **Search hits carry ranges** (amends "Search"): a hit has `text` (the snippet without markers) and `matches`
+  (UTF-16 ranges of the matched terms); `snippet` with « » stays for compatibility but is ambiguous when the text has
+  guillemets, so apps draw `text` with `matches` highlighted. FTS5 marks with U+0001/U+0002, which never reach the
+  index. The CLI prints the text (matches in bold on a terminal). The apps' result rows (App/…/LibraryViews,
+  EditorScreen, PadEditorScreen; Android `Snippet`) still read `snippet`: they switch to `text` + `matches` in their
+  next round.
+- **Cover title labels** (amends "Covers"): the label's font shrinks from 13 to 10 px (0.5 px steps) until the title
+  wraps at spaces into at most two lines with no word wider than a line (0.55 em per scalar); only then do platforms
+  ellipsize. `conformance/covers/covers.json`.
+- **CLI**: `new stroke` without `--width` takes the tool's middle preset (`InkGeometry.widthPresets(for:)[1]`: a
+  highlighter is 12 pt); `new text` prints «Aviso: la fórmula $…$ no se pudo componer: <MathJax's message>» on stderr
+  for each formula left as TeX and still exits 0; the CLI's CoreText drawer follows the apps' Markdown rules (nested
+  weights, strike line at half the x-height, formulas sized like their run).
+- **Kotlin PDF reader follows CoreGraphics on damaged files** (probed 2026-12-10; `conformance/pdf/files/malformed-
+  {gen,xref,box,fuzz}-*.pdf`, `content-stack-*.pdf`): references must name the cross-reference entry's generation for
+  objects not read yet; bad entries (not `offset gen n|f`, generation > 65535) rebuild the table, which only takes
+  `n g obj` standing on its own; repeated keys keep the last; non-name keys, stray delimiters, unterminated containers
+  and bad hex digits make an object unreadable; crop boxes are not clipped to the media box and malformed boxes are
+  skipped for an ancestor's; content streams use CoreGraphics' operand stack (leftovers carry over, an operator inside
+  an array drops it through the next `]`). A seeded mutation fuzz (`conformance/pdf/mutants.json`, 420 mutants) pins
+  CoreGraphics' verdict for both cores, and the Kotlin tests run 2400 more mutants for robustness.
+
 ### Android app, 2026-12-10 (review round 3)
 
 - **Palms never navigate**: besides never opening the long-press menu or undoing, palm contacts (`TOOL_TYPE_PALM`,
@@ -669,6 +744,36 @@ so; both cores follow them and `conformance/` pins them.
 - **CA12 on Android** (amends round 2's «measured on the emulator's software renderer»): `make perf-android` boots the
   test AVD with the Mac's GPU (`-gpu host`); there pan/zoom over 2000 strokes measure p95 ≈ 17.5 ms and the 300-page
   open ≈ 0.46 s, within budget. It stays informational (never fails), and a physical S26 Ultra has not been measured.
+
+### Android app, 2026-12-10 (review round 4)
+
+- **Highlighter blend on screen** (follows the cores' round-3 «Highlighter on dark paper»): the painter composites
+  the highlighter layer with its fills' blend (`PageRenderer.highlighterBlend`: normal on dark paper without a
+  background, multiply elsewhere) in tiles, previews, thumbnails, PNG and PDF export, and the wet highlighter uses the
+  same blend; it used to multiply the layer always, so highlights on «Negra» were a dark olive band.
+- **Pen orientation**: the activity reads `AXIS_ORIENTATION` of stylus pointers as the window receives it and hands
+  it to the canvas for that event only (`PenOrientation`); on Android 15 the event that reaches a view inside Compose's
+  `AndroidView` reads 0, so every stroke stored azimuth 270°. The formula is unchanged.
+- **Ink starts on the paper**: a pen (or drawing finger) that lands outside every page, more than 12 dp from the
+  paper, stores nothing (a finger pans instead); a stroke that starts on the page and leaves it is kept. Palms
+  (`TOOL_TYPE_PALM`, canceled, over 20 mm) never draw, also with «Dibujar con el dedo».
+- **Typed text is saved when the app stops** (`ON_STOP`: Home, Recents, another app on top), as the iPad does when its
+  scene stops being active; `fontScale` is a handled configuration change (no recreation with a box open).
+- **Back in the library** closes, in this order, the drawer, the search (cleared), the current folder (to its parent;
+  a top folder, Favoritas, Recientes and Papelera to «Todas»); only then does it leave the app. Opening the search
+  focuses its field and shows the keyboard.
+- **System bars follow a theme change** made while the app runs (`uiMode` is handled without recreating the activity).
+- **Paper swatches** (amends round 3's Android previews): every template preview follows the Apple apps' rule
+  («Paper swatches»: the top-left third of the page except «Lisa» and «Cornell», lines ≥ 0.75 dp, dots ≥ 0.8 dp,
+  lines a quarter further from the paper's color); the new-notebook sheet's large preview keeps the whole page with
+  the same minimums. Previews on black paper are still drawn on white.
+- **Handwriting model offline**: after «Descargar», without internet nothing is requested; the row says «Sin conexión:
+  el modelo se descargará cuando haya internet.» with «Reintentar» and «Cancelar», and the download starts by itself
+  when a network with internet appears (unless cancelled). A download that has not finished after 2 minutes, or
+  fails, says «No se pudo descargar el modelo de escritura…» with the same two buttons; ink stays ink meanwhile.
+- **Small fixes**: thumbnails reserve their page's shape before they are drawn (the pages sheet of a 1–3 page
+  notebook opened at the empty thumbnails' height); the rail's «Todas / Marcadas» chips wrap as whole chips; radio
+  choices («Aplicar a», «Después de esta página / Al final») are one selectable row with their label.
 
 ### Apple apps, 2026-12-09 (review round 3)
 
