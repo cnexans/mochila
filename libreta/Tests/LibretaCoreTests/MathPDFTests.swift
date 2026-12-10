@@ -91,6 +91,74 @@ final class MathTests: LibretaTestCase {
         }
     }
 
+    /// Review round 3: close tags that match nothing used to rescan the whole open stack (O(N²): 85 000 of them took
+    /// minutes); hostile SVGs over the budget are not drawn and are dropped when stored.
+    func test_svgParsing_isLinearAndBudgeted() throws {
+        let vb = "<svg viewBox=\"0 0 10 10\">"
+        let unmatched = vb + String(repeating: "<g>", count: 500) + String(repeating: "</h>", count: 150_000)
+            + "<path d=\"M0 0L1 1\"/>" + String(repeating: "</g>", count: 500) + "</svg>"
+        var start = Date()
+        XCTAssertTrue(MathSVG.withinBudget(unmatched))
+        XCTAssertEqual(MathSVG.parse(unmatched)?.shapes.count, 1)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 3, "unmatched close tags must parse in linear time")
+        // Entities without a `;` nearby are scanned once (they used to search the rest of the text each time).
+        start = Date()
+        let amps = vb + "<text>" + String(repeating: "&", count: 300_000) + "</text></svg>"
+        XCTAssertEqual(MathSVG.parse(amps)?.shapes.count, 1)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 3)
+        XCTAssertEqual(XMLScanner.decodeEntities("a&amp;b&#x41;&#66;&lt;&nope;&&#x0000000041;&#xD800;"), "a&bAB<&nope;&&#x0000000041;&#xD800;")
+        // Over budget: depth, elements, path commands.
+        let deep = vb + String(repeating: "<g>", count: MathSVG.maxDepth + 1) + "</svg>"
+        let many = vb + String(repeating: "<g/>", count: MathSVG.maxElements + 1) + "</svg>"
+        let long = vb + "<path d=\"M0 0" + String(repeating: "L1 1", count: MathSVG.maxPathCommands) + "\"/></svg>"
+        for svg in [deep, many, long] {
+            XCTAssertFalse(MathSVG.withinBudget(svg))
+            XCTAssertNil(MathSVG.parse(svg))
+            XCTAssertTrue(MathSVG.items(MathCache(tex: "", display: false, svg: svg, width: 10, height: 10, depth: 0),
+                                        origin: .zero, color: .black).isEmpty)
+        }
+        XCTAssertTrue(MathSVG.withinBudget(vb + String(repeating: "<g>", count: MathSVG.maxDepth - 1) + "</svg>"), "the root svg counts")
+        XCTAssertTrue(MathSVG.withinBudget("<svg/>"), "no viewBox: draws nothing but is not over budget")
+        // Storing drops over-budget formulas and keeps the others.
+        let page = try firstPage(try makeNotebook())
+        let ok = try typesetter().typeset(tex: "x", display: false)
+        var bad = ok
+        bad.tex = "y"
+        bad.svg = deep
+        let data = TextData(frame: Rect(x: 0, y: 0, w: 100, h: 40), markdown: "$x$ $y$", math: [ok, bad])
+        let stored = try store.addElement(.text(data), pageId: page.id)
+        guard case .text(let t) = stored.content else { return XCTFail() }
+        XCTAssertEqual(t.math.map(\.tex), ["x"])
+    }
+
+    /// Review round 3: MathJax had no time budget (20 KB of `\ce{}` took ~50 s in JavaScriptCore). A formula over
+    /// the limit is «Fórmula demasiado compleja», the engine keeps working, results are memoized, and a refresh
+    /// stops typesetting new formulas once its own budget is spent.
+    func test_typeset_timeBudgetAndMemo() throws {
+        let t = try MathTypesetter()
+        t.timeLimit = 0.3
+        let slow = "\\ce{" + Array(repeating: "H2O", count: 1500).joined(separator: " + ") + "}"
+        var start = Date()
+        XCTAssertThrowsError(try t.typeset(tex: slow, display: false)) {
+            XCTAssertEqual(($0 as? MathError)?.message, MathTypesetter.tooComplex)
+        }
+        XCTAssertLessThan(Date().timeIntervalSince(start), 2.5, "the watchdog stops MathJax")
+        // Memoized: asking again does not run MathJax.
+        start = Date()
+        XCTAssertThrowsError(try t.typeset(tex: slow, display: false))
+        XCTAssertLessThan(Date().timeIntervalSince(start), 0.1)
+        // The engine still works (reloaded after being stopped), errors are memoized too.
+        XCTAssertNoThrow(try t.typeset(tex: "\\frac{a}{b}", display: false))
+        XCTAssertThrowsError(try t.typeset(tex: "\\nope", display: false))
+        start = Date()
+        for _ in 0..<200 { _ = try? t.typeset(tex: "\\nope", display: false) }
+        XCTAssertLessThan(Date().timeIntervalSince(start), 0.2)
+        // A refresh with its budget spent leaves new formulas out (shown as TeX) but keeps memoized ones.
+        let text = TextData(frame: Rect(x: 0, y: 0, w: 100, h: 40), markdown: "$\\frac{a}{b}$ $q^2$")
+        XCTAssertEqual(t.refresh(text, timeLimit: 0).math.map(\.tex), ["\\frac{a}{b}"])
+        XCTAssertEqual(t.refresh(text).math.map(\.tex), ["\\frac{a}{b}", "q^2"])
+    }
+
     func test_missingBundleIsAnIOError() {
         XCTAssertThrowsError(try MathTypesetter(bundleURL: URL(fileURLWithPath: "/nonexistent/mathjax.js"))) {
             XCTAssertEqual(($0 as? LibretaError)?.code, .io)

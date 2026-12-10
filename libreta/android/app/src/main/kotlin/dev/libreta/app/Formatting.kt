@@ -33,6 +33,10 @@ object Formatting {
 
     fun pages(n: Int) = if (n == 1) "1 pág." else "$n pág."
 
+    /** A notebook card's subtitle, as on Mac and iPad: date · pages, plus « · PDF» when it starts with a PDF page. */
+    fun notebookSubtitle(updatedAt: Long, pageCount: Int, pdf: Boolean, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()) =
+        date(updatedAt, now, zone) + " · " + pages(pageCount) + if (pdf) " · PDF" else ""
+
     /** «0,8 pt» */
     fun points(v: Double): String {
         val s = if (v == Math.floor(v)) v.toLong().toString() else String.format(es, "%.1f", v)

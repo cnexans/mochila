@@ -97,16 +97,7 @@ struct LibraryScreen: View {
     /// Imports without opening (the new notebooks appear in the grid).
     private func importFiles(_ urls: [URL]) {
         var imported = 0
-        for url in urls {
-            guard let data = try? Data(contentsOf: url) else {
-                library.message = .error(LibretaError(.io, "No se puede leer \(url.lastPathComponent)"))
-                continue
-            }
-            let nb = url.pathExtension.lowercased() == "pdf"
-                ? library.importPDF(data: data, fileName: url.lastPathComponent)
-                : library.importLibreta(data: data)
-            if nb != nil { imported += 1 }
-        }
+        for url in urls where library.importFile(url) != nil { imported += 1 }
         if imported > 0, library.message == nil {
             library.message = .notice(imported == 1 ? "Libreta importada" : "\(imported) libretas importadas")
         }
@@ -115,8 +106,14 @@ struct LibraryScreen: View {
     private func export(_ nb: Notebook, _ kind: FileKind) {
         Task { @MainActor in
             do {
-                let data = kind == .pdf ? try library.exportPDF(nb.id) : try library.exportLibreta(nb.id)
-                if let url = await app.platform?.save(data, suggestedName: LibraryModel.fileName(nb.title, ext: kind.fileExtension), kind: kind) {
+                let name = LibraryModel.fileName(nb.title, ext: kind.fileExtension)
+                let saved: URL?
+                if kind == .pdf {
+                    saved = await app.platform?.save(try library.exportPDF(nb.id), suggestedName: name, kind: kind)
+                } else {
+                    saved = try await app.platform?.saveFile(suggestedName: name, kind: kind) { try library.exportLibreta(nb.id, to: $0) }
+                }
+                if let url = saved {
                     library.message = .notice("Exportado: \(url.lastPathComponent)")
                 }
             } catch {

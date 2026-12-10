@@ -174,10 +174,11 @@ final class RenderService: @unchecked Sendable {
 
     /// Paper-only preview (new-notebook sheet, paper pickers): synchronous, small.
     static func paperPreview(_ paper: PaperSpec, width: Double, scale: Double) -> CGImage? {
-        var list = PaperGeometry.displayList(for: paper)
-        list.size = paper.pageSize
+        let swatch = PaperSwatchGeometry(paper: paper, width: width, scale: scale)
+        let list = DisplayList(size: paper.pageSize, background: PaperPalette.colors(for: paper.color).paper,
+                               layers: [.paper: swatch.items])
         let renderer = CGDisplayListRenderer(assets: nil, textDrawer: nil)
-        return PageRasterizer.render(list, scale: scale * width / paper.width, renderer: renderer)
+        return PageRasterizer.render(list, rect: swatch.region, scale: scale * swatch.zoom, renderer: renderer)
     }
 
     /// Cover preview without a library (new-notebook sheet): synchronous.
@@ -194,5 +195,61 @@ final class RenderService: @unchecked Sendable {
         }
         let renderer = CGDisplayListRenderer(assets: OneImage(photo), textDrawer: CoreTextBoxDrawer())
         return PageRasterizer.render(list, scale: scale, renderer: renderer, opaque: false)
+    }
+}
+
+/// What a paper swatch (template pickers, the new-notebook preview) shows. The page's own geometry from the core,
+/// but legible at swatch size: the real 0.25–0.75 pt rules and 0.35 pt dots fall under a pixel at 50–190 pt wide, so
+/// «Lisa», «Cuadros 5», «Punteada» and «Isométrica» looked alike. As in the NewNotebook mockup:
+/// - small swatches show the top-left of the page at `minZoom` (about a third of the page width; rules every 6–9 pt,
+///   grids and dots every 4 pt), except «Lisa» and «Cornell», whose layout is the whole page;
+/// - lines are at least `minLine` on screen (and a pixel), dots at least `minDot` in radius, in a slightly stronger
+///   line color (`emphasized`).
+struct PaperSwatchGeometry {
+    static let minZoom = 0.3
+    static let minLine = 0.75
+    static let minDot = 0.8
+
+    let zoom: Double
+    /// The part of the page shown (page points; the swatch has the page's proportions).
+    let region: Rect
+    let items: [DisplayItem]
+
+    init(paper: PaperSpec, width: Double, scale: Double) {
+        let fit = width / max(paper.width, 1)
+        let wholePage = paper.template == .blank || paper.template == .cornell
+        zoom = wholePage ? fit : max(fit, Self.minZoom)
+        region = Rect(x: 0, y: 0, w: min(paper.width, width / zoom), h: min(paper.height, width / zoom * paper.height / max(paper.width, 1)))
+        let line = max(Self.minLine, 1 / max(scale, 1)) / zoom
+        let dot = Self.minDot / zoom
+        let layout = PaperGeometry.layout(for: paper, visibleRect: region)
+        let colors = PaperPalette.colors(for: paper.color)
+        var order: [PaperLineRole] = []
+        var paths: [PaperLineRole: [PathCommand]] = [:]
+        for l in layout.lines {
+            if paths[l.role] == nil { order.append(l.role); paths[l.role] = [] }
+            paths[l.role]!.append(.move(l.from))
+            paths[l.role]!.append(.line(l.to))
+        }
+        var items: [DisplayItem] = order.map { role in
+            let color = Self.emphasized(PaperGeometry.lineColor(for: role, colors: colors), on: colors.paper)
+            let width = max(PaperGeometry.lineWidth(for: role), line)
+            return .stroke(VectorPath(commands: paths[role]!), LineStyle(color: color, width: width))
+        }
+        if !layout.dots.isEmpty {
+            var cmds: [PathCommand] = []
+            for d in layout.dots { PaperGeometry.appendCircle(&cmds, center: d.center, radius: max(d.radius, dot)) }
+            items.append(.fill(VectorPath(commands: cmds), Paint(color: Self.emphasized(colors.lines, on: colors.paper))))
+        }
+        self.items = items
+    }
+
+    /// The line color moved a fifth further from the paper (darker on light paper, lighter on «Negra»), alpha kept.
+    static func emphasized(_ c: RGBAColor, on paper: RGBAColor) -> RGBAColor {
+        func push(_ v: UInt8, _ p: UInt8) -> UInt8 {
+            let d = Double(v) - Double(p)
+            return UInt8(max(0, min(255, (Double(v) + d * 0.25).rounded())))
+        }
+        return RGBAColor(r: push(c.r, paper.r), g: push(c.g, paper.g), b: push(c.b, paper.b), a: c.a)
     }
 }

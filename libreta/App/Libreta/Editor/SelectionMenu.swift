@@ -81,7 +81,7 @@ struct SelectionMenuView: View {
 
     /// The selected box's TeX error, under the menu (the box shows the formula's source instead).
     @ViewBuilder private var mathError: some View {
-        if let error = model.selectionMathError {
+        if let error = model.selectionTextNotice {
             Text(error)
                 .font(.caption)
                 .foregroundStyle(Theme.danger)

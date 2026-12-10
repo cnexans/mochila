@@ -75,7 +75,11 @@ final class InkSparseTests: XCTestCase {
         let light = InkGeometry.grainAlpha(x: 3, y: 0, texture: g)
         let middle = InkGeometry.grainAlpha(x: 50, y: 0, texture: g)
         XCTAssertLessThan(light, 0.6)
-        XCTAssertEqual(middle, 1, accuracy: 0.02) // the mean pressure is the paint's opacity
+        // Review round 3: the paint's opacity is the stroke's largest local opacity (the hardest end), factors ≤ 1.
+        let largest = 0.35 + 0.65 * 0.95
+        XCTAssertEqual(o.paint.opacity, largest, accuracy: 1e-9)
+        XCTAssertEqual(middle, (0.35 + 0.65 * 0.5) / largest, accuracy: 0.02)
+        XCTAssertEqual(InkGeometry.grainAlpha(x: 100, y: 0, texture: g), 1, accuracy: 0.02)
         XCTAssertLessThan(light, middle)
         // Without pressure nothing changes: no field, the mean opacity.
         let flat = InkGeometry.outline(points: pts.map { var q = $0; q.pressure = nil; return q },

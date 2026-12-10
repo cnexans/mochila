@@ -191,6 +191,25 @@ final class EditorPadUITests: PadUITestCase {
         XCTAssertFalse(axText(error).isEmpty)
         finishTyping()
         waitForElements(nb.id, count: 3)
+
+        // Round 3: a box typed near the bottom of the fitted page (where text usually goes) stays above the keyboard
+        // bar with its TeX error, and the zoom and hint chips step aside while typing.
+        fitPage()
+        selectTool("text")
+        pagePoint(1, 100, 680).tap()
+        XCTAssertTrue(editor.waitForExistence(timeout: uiTimeout), "no text editor near the bottom")
+        _ = waitUntil(timeout: 5) { (editor.value(forKey: "hasKeyboardFocus") as? Bool) == true }
+        editor.typeText("# Hola **mundo** $\\frac{a}{b}$ y $\\frac{1}{$ mal")
+        XCTAssertTrue(error.waitForExistence(timeout: uiTimeout), "no TeX error near the bottom")
+        let done = element(AccessibilityID.textDone)
+        XCTAssertTrue(waitUntil {
+            done.exists && error.frame.maxY <= done.frame.minY + 1 && editor.frame.maxY <= done.frame.minY + 1
+        }, "the box (\(editor.frame)) or its TeX error (\(error.frame)) is under the keyboard bar (\(done.frame))")
+        XCTAssertFalse(element(AccessibilityID.zoomLabel).exists, "the zoom chip sits on the box while typing")
+        XCTAssertFalse(element(AccessibilityID.inputHint).exists, "the hint chip sits on the box while typing")
+        finishTyping()
+        waitForElements(nb.id, count: 4)
+        XCTAssertTrue(element(AccessibilityID.zoomLabel).waitForExistence(timeout: uiTimeout), "the chips come back")
     }
 
     // MARK: CA8

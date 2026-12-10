@@ -61,6 +61,9 @@ class ConformanceTest {
     fun inkCorpus() = runCaseDirectory("ink", Conformance.INK_TOLERANCE, keepNames = true)
 
     @Test
+    fun handwriting() = runCaseDirectory("handwriting", Conformance.INK_TOLERANCE, keepNames = true)
+
+    @Test
     fun paper() = runCaseDirectory("paper", null, keepNames = false)
 
     @Test
@@ -77,7 +80,7 @@ class ConformanceTest {
 
     @Test
     fun everyCorpusDirectoryIsRun() {
-        val known = setOf("pure", "ink", "scenarios", "archives", "assets") + RenderConformance.directories
+        val known = setOf("pure", "ink", "handwriting", "scenarios", "archives", "assets") + RenderConformance.directories
         val dirs = root.listFiles()!!.filter { it.isDirectory }.map { it.name }.toSet()
         assertEquals("conformance directories without a Kotlin runner", emptySet<String>(), dirs - known)
     }

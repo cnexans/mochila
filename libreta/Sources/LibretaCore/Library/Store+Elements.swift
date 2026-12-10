@@ -36,9 +36,10 @@ extension LibretaStore {
     // MARK: Writing
 
     /// Validates content before it is stored: stroke blobs decode and are not empty, referenced assets exist,
-    /// geometry is finite and in range.
+    /// geometry is finite and in range; cached formulas over the SVG parsing budget are dropped.
     func validated(_ content: ElementContent) throws -> (ElementContent, Rect) {
         let checked = try ElementContent(kind: content.kind, data: content.dataJSON, strokeBlob: content.strokeBlob)
+            .droppingOverBudgetMath()
         if let a = checked.assetId {
             guard let found = try asset(a) else { throw LibretaError(.invalid, "La imagen no está en la biblioteca (\(a.prefix(12)))") }
             guard found.mime.hasPrefix("image/") else { throw LibretaError(.invalid, "El recurso \(a.prefix(12)) no es una imagen") }

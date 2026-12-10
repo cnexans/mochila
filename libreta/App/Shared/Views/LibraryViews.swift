@@ -91,7 +91,10 @@ struct LibrarySidebar: View {
     }
 
     private func row(_ title: String, systemImage: String, id: String) -> some View {
+        // One element per row: the Label would hand the identifier to both its icon and its text.
         Label(title, systemImage: systemImage)
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier(id)
             .accessibilityLabel(title)
     }
@@ -99,6 +102,8 @@ struct LibrarySidebar: View {
     private func folderRow(_ node: FolderNode) -> some View {
         Label(node.folder.title, systemImage: "folder")
             .padding(.leading, Double(node.depth) * 16)
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier(AccessibilityID.sidebarFolder(node.id))
             .accessibilityLabel("Carpeta \(node.folder.title)")
             .dropDestination(for: String.self) { ids, _ in
@@ -118,6 +123,12 @@ struct LibrarySidebar: View {
 }
 
 /// The library's main area: header, folder chips, then the covers grid, the search results or the trash.
+/// The sidebar's state and its show / hide action (iPad library header).
+struct SidebarToggle {
+    var shown: Bool
+    var toggle: () -> Void
+}
+
 struct LibraryContentView: View {
     @Bindable var library: LibraryModel
     let app: AppModel
@@ -128,6 +139,8 @@ struct LibraryContentView: View {
     var onImportPDF: () -> Void
     var onImportLibreta: () -> Void
     var onExport: (Notebook, FileKind) -> Void
+    /// iPad: the library hides the navigation bar, so the header carries the sidebar's show / hide button.
+    var sidebar: SidebarToggle? = nil
 
     var body: some View {
         VStack(spacing: 0) {
@@ -158,54 +171,103 @@ struct LibraryContentView: View {
 
     // MARK: Header
 
+    /// One row when it fits (title · search · sort · «+ Nueva», as in the mockup); in narrow windows (iPad portrait
+    /// with the sidebar, Split View) the search field goes to a second full-width row, so nothing is clipped.
     private var header: some View {
-        HStack(spacing: 12) {
-            Text(library.isSearching ? "Resultados" : library.sectionTitle)
-                .scaledFont(18, weight: .bold, relativeTo: .title3)
-                .foregroundStyle(Theme.primaryText)
-                .lineLimit(1)
-                .accessibilityIdentifier(AccessibilityID.libraryTitle)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 12)
-            TextField("Buscar en libretas, texto y PDFs", text: $library.searchText)
-                .textFieldStyle(.roundedBorder)
-                .frame(width: 280)
-                .accessibilityLabel("Buscar")
-                .accessibilityIdentifier(AccessibilityID.librarySearch)
-            Menu {
-                Picker("Ordenar por", selection: $library.sort) {
-                    ForEach(LibrarySort.allCases) { Text($0.displayName).tag($0) }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                sidebarButton
+                title
+                Spacer(minLength: 12)
+                search.frame(width: 280)
+                sortMenu
+                newMenu
+            }
+            .frame(height: 56)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 12) {
+                    sidebarButton
+                    title
+                    Spacer(minLength: 8)
+                    sortMenu
+                    newMenu
                 }
-                .pickerStyle(.inline)
-            } label: {
-                Text("Ordenar: \(library.sort.displayName)")
+                search.frame(maxWidth: .infinity)
             }
-            .borderlessMenuStyle()
-            .fixedSize()
-            .accessibilityLabel("Ordenar: \(library.sort.displayName)")
-            .accessibilityIdentifier(AccessibilityID.librarySort)
-            Menu {
-                Button("Libreta…", action: onNewNotebook)
-                    .accessibilityIdentifier(AccessibilityID.libraryNewNotebook)
-                Button("Carpeta…") { onPrompt(.newFolder(parentId: library.currentFolderId)) }
-                    .accessibilityIdentifier(AccessibilityID.libraryNewFolder)
-                Divider()
-                Button("Importar PDF…", action: onImportPDF)
-                    .accessibilityIdentifier(AccessibilityID.libraryImportPDF)
-                Button("Importar .libreta…", action: onImportLibreta)
-                    .accessibilityIdentifier(AccessibilityID.libraryImportLibreta)
-            } label: {
-                Text("+ Nueva").fontWeight(.semibold)
-            }
-            .menuStyle(.button)
-            .buttonStyle(.borderedProminent)
-            .tint(Theme.accent)
-            .fixedSize()
-            .accessibilityLabel("Nueva")
-            .accessibilityIdentifier(AccessibilityID.libraryNew)
+            .padding(.vertical, 10)
         }
         .padding(.horizontal, 24)
-        .frame(height: 56)
+        .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder private var sidebarButton: some View {
+        if let sidebar {
+            Button(action: sidebar.toggle) {
+                Image(systemName: "sidebar.left")
+                    .scaledFont(17, relativeTo: .body)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Theme.primaryText)
+            .accessibilityLabel(sidebar.shown ? "Ocultar barra lateral" : "Mostrar barra lateral")
+            .accessibilityIdentifier(AccessibilityID.librarySidebarToggle)
+        }
+    }
+
+    private var title: some View {
+        Text(library.isSearching ? "Resultados" : library.sectionTitle)
+            .scaledFont(18, weight: .bold, relativeTo: .title3)
+            .foregroundStyle(Theme.primaryText)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .layoutPriority(-1)
+            .accessibilityIdentifier(AccessibilityID.libraryTitle)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var search: some View {
+        TextField("Buscar en libretas, texto y PDFs", text: $library.searchText)
+            .textFieldStyle(.roundedBorder)
+            .accessibilityLabel("Buscar")
+            .accessibilityIdentifier(AccessibilityID.librarySearch)
+    }
+
+    private var sortMenu: some View {
+        Menu {
+            Picker("Ordenar por", selection: $library.sort) {
+                ForEach(LibrarySort.allCases) { Text($0.displayName).tag($0) }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Text("Ordenar: \(library.sort.displayName)")
+        }
+        .borderlessMenuStyle()
+        .fixedSize()
+        .accessibilityLabel("Ordenar: \(library.sort.displayName)")
+        .accessibilityIdentifier(AccessibilityID.librarySort)
+    }
+
+    private var newMenu: some View {
+        Menu {
+            Button("Libreta…", action: onNewNotebook)
+                .accessibilityIdentifier(AccessibilityID.libraryNewNotebook)
+            Button("Carpeta…") { onPrompt(.newFolder(parentId: library.currentFolderId)) }
+                .accessibilityIdentifier(AccessibilityID.libraryNewFolder)
+            Divider()
+            Button("Importar PDF…", action: onImportPDF)
+                .accessibilityIdentifier(AccessibilityID.libraryImportPDF)
+            Button("Importar .libreta…", action: onImportLibreta)
+                .accessibilityIdentifier(AccessibilityID.libraryImportLibreta)
+        } label: {
+            Text("+ Nueva").fontWeight(.semibold)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.borderedProminent)
+        .tint(Theme.accent)
+        .fixedSize()
+        .accessibilityLabel("Nueva")
+        .accessibilityIdentifier(AccessibilityID.libraryNew)
     }
 
     // MARK: Folder chips
@@ -339,7 +401,7 @@ struct NotebookCell: View {
                 ZStack(alignment: .topTrailing) {
                     NotebookCoverView(notebook: notebook, firstPage: summary.firstPage, width: coverWidth, service: app.thumbnails)
                         .accessibilityIdentifier(AccessibilityID.notebookCover(notebook.id))
-                        .accessibilityValue("\(notebook.cover.design.rawValue)|\(notebook.cover.color)|\(notebook.cover.showTitle)")
+                        .accessibilityValue(Text(verbatim: "\(notebook.cover.design.rawValue)|\(notebook.cover.color)|\(notebook.cover.showTitle)"))
                     if notebook.favorite {
                         Image(systemName: "star.fill")
                             .scaledFont(11, relativeTo: .caption)

@@ -17,9 +17,13 @@ App/
   LibretaPad/            iPad only: app entry, library screen, editor screen, UIKit canvas + Pencil input, pickers, share sheet
   LibretaPadTests/       iPad logic tests (no UI): Pencil sample replay into the ink engine, palm rejection, Pencil actions,
                          shortcuts, CA10 with the Mac CLI, no-network guard; Fixtures/ (recorded Pencil streams), Scripts/
-  LibretaPadUITests/     iPad XCUITest suite on the simulator (CA1, CA2, CA4, CA5, CA7, CA8, CA10, CA11)
-  LibretaTests/          logic tests (no UI; models, undo, tools, layout, geometry, rendering, no-network guard)
-  LibretaUITests/        XCUITest acceptance suite (CA1, CA2, CA5, CA7, CA8, CA9, CA11, CA13) + perf measurement
+  LibretaPadUITests/     iPad XCUITest suite on the simulator (CA1, CA2, CA4, CA5, CA7, CA8, CA10, CA11, CA12 budgets)
+  LibretaTests/          logic tests (no UI; models, undo, tools, layout, geometry, rendering, handwriting, core
+                         adoption, no-network guard)
+  LibretaUITests/        XCUITest acceptance suite (CA1, CA2, CA5, CA6, CA7, CA8, CA9, CA11, CA13, Recientes and sort,
+                         thumbnails multi-selection and drag reorder, Papelera) + perf measurement
+  Scripts/               xcodebuild-watchdog.sh (deadlines for test runs), ipad-simulator.sh (prepare / reboot the
+                         simulator)
 shared/fonts/            OFL fonts bundled by the apps (Source Serif 4, JetBrains Mono, Caveat)
 shared/mathjax/          MathJax bundle (copied into the app bundle; typesetting runs in JavaScriptCore, offline)
 ```
@@ -45,7 +49,24 @@ keys in `project.yml`). `LIBRETA_HOME` overrides the library location (every tes
   `UserDefaults` (`libreta.tools.v1`), except with `LIBRETA_UI_TESTING=1`.
 - Library views: covers sit at the bottom of a slot as tall as the grid's tallest cover, so titles and dates line up
   whatever the paper; search result thumbnails take their page's proportions; in the Papelera, «Vaciar Papelera» and
-  every «Eliminar definitivamente» ask first (`TrashConfirmation`, Android's wording plus the number of items).
+  every «Eliminar definitivamente» ask first (`TrashConfirmation`, Android's wording plus the number of items). The
+  header (title, search, «Ordenar», «+ Nueva») is one row when it fits and two in narrow windows (iPad portrait with
+  the sidebar, Split View): the search field takes the second row, the title truncates, nothing is clipped.
+  On iPad the sidebar shows in both orientations (`NavigationSplitView` with `.all`, balanced style) and the header
+  starts with a sidebar button («Ocultar / Mostrar barra lateral»): the library hides the navigation bar, so with the
+  default `.automatic` portrait collapsed the sidebar with no way back to folders, Recientes or the Papelera. Each
+  sidebar row is one accessibility element (a `Label` would give its identifier to both icon and text).
+- New-notebook sheet: preview 260 pt, covers at least 360 pt, paper 390 pt (the Mac sheet is at least their sum,
+  1012 pt): the four cover columns keep a gap and their names shrink instead of wrapping; «Foto propia…» has its own
+  row and is never compressed (round 3: in the default window it was a 10 pt sliver). Paper swatches
+  (`PaperSwatchGeometry`) are the core's geometry made legible at 50–190 pt: small swatches show the top-left third
+  of the page (all of it for «Lisa» and «Cornell»), lines at least 0.75 pt and a pixel, dots at least 0.8 pt, in a
+  slightly stronger line color, as in the mockup.
+- Files: `LibraryModel.importFile(_:)` is the one door for files from outside (open panels, Finder / Files, «Abrir
+  en…», drag & drop): a PDF (by extension or its `%PDF-` header) becomes a notebook, anything else is read as a
+  streamed `.libreta` (`importNotebook(fileURL:)`). `.libreta` exports are streamed into the destination file
+  (`exportNotebook(_:to:)`; `PlatformServices.saveFile`, iPad `shareFile`), so a notebook with a large PDF is never
+  held in memory whole.
 
 ## Canvas (macOS)
 
@@ -84,26 +105,47 @@ Copiar, Cortar, Duplicar, Editar (text), Recortar / Girar (image), Convertir a t
 selected box's TeX error when a formula does not typeset. A pen tap (≤ 300 ms, ≤ 3 screen points of travel) on a
 text box or image selects it with any pen (`PenTap`; in «Escritura a texto» a tap stays ink: the dot of an i).
 
+«Cambiar papel» (and the new-notebook sheet) has «Línea de margen»: a vertical line 25 mm from the left edge, on
+ruled papers only (`PaperChoice`; other templates store it off). For one page or the selected pages only what
+differs from the page's paper is applied; for the whole notebook every choice.
+
 The tool options' first color is «automático»: the paper's default ink (white on «Negra»); a paper's default ink
 stored as a color means automatic too, so black ink never lands on black paper. Swatches have an outline visible in
 dark mode.
 
 Text: the text tool (or a double click on a box) places an `NSTextView` over the page holding the Markdown source;
-formulas are checked while typing (MathJax's message under the box), Esc / ⌘↩ / a click outside commits. The box is
-then typeset (`MathTypesetter.refreshIfNeeded`) and sized to its text (`CoreTextBoxDrawer.fittedHeight`); a formula
-that does not typeset leaves a notice «Error en la fórmula $…$: …» (and stays in the selection menu). The editor's
+formulas are checked while typing (MathJax's message under the box, `EditorModel.editingNotes`), Esc / ⌘↩ / a click
+outside commits. The box is then typeset (`MathTypesetter.refreshIfNeeded`) and sized to its text
+(`CoreTextBoxDrawer.fittedHeight`); a formula that does not typeset leaves a notice «Error en la fórmula $…$: …» (and
+stays in the selection menu, `selectionTextNotice`). A box with more than 500 distinct formulas says «Este cuadro
+tiene más de 500 fórmulas: las demás se muestran como TeX» (`MathTypesetter.formulaNotice`) in the same three places. The editor's
 background is the paper's color (`TextEditorChrome`), never a fixed white. Math runs are drawn as glyph paths and
 their U+FFFC placeholders are never drawn as text, so exported PDFs have no stray characters in their text layer.
+Markdown weights nest: a heading (or a quote's italic) is the block's style and `**` / `*` are flags of their own, so
+`# Hola **mundo**` stays bold throughout; a formula follows its run's size (cached math rescaled with
+`MathSVG.rescaled`, so `# $x^2$` is heading-sized). `~~tachado~~` is a real line through the letters at half the
+x-height, the font's underline thickness, the run's color (`CoreTextBoxDrawer.strikeSegments`; CoreText has no
+strikethrough attribute), the same in the canvas, thumbnails and exported PDFs, like Android's `StrikethroughSpan`.
+
+Banners: errors (triangle, stay until closed), notices (checkmark, confirmations such as «Exportado» or «Captura
+copiada», 4 s) and warnings (`UserMessage.Kind.warning`: exclamation mark, amber, 4 s) for what failed without
+blocking: a TeX error after editing, «No se pudo reconocer la escritura: queda como tinta», «No se reconoció texto en
+la selección» and the undo conflicts.
 
 Images: «Imagen» (file panel), paste, or drag & drop (also PDFs: their pages are inserted; `.libreta`: imported).
+«Más ▸ Insertar PDF» asks where first, as Android does: «Después de esta página…» or «Al final…»
+(`EditorModel.PDFInsertion`, then the file panel); a dropped PDF goes after the current page. A file that cannot be
+read says «No se pudo leer «nombre.pdf»» in the error banner (`insertPDF(fileURL:atEnd:)`).
 New images are centered, at most half the page, selected. Crop (per-edge sheet) and rotate are in the selection menu.
 
 ## Escritura a texto (Mac and iPad)
 
-Shared code in `Shared/Model`: `HandwritingSession` (the mode), `HandwritingLayout` (grouping, placement, gestures),
-`EditorModel+Handwriting` (the edits); recognition by `HandwritingRecognizer`: Vision `VNRecognizeTextRequest`
-(`.accurate`, es-ES + en-US, language correction) over each line's strokes rasterized at 3×, black on white,
-highlighter excluded. Nothing leaves the device.
+Shared code in `Shared/Model`: `HandwritingSession` (the mode) and `EditorModel+Handwriting` (the edits); the
+geometry (grouping, placement, text frame, insertion point, gestures, character accuracy) is the core's
+`HandwritingLayout` (docs/CORE_API.md "Handwriting", the same as Android's, pinned by `conformance/handwriting/`), and
+each edit is one core operation (`OperationLog.replaceInkWithText`, `insertHandwriting`). Recognition by
+`HandwritingRecognizer`: Vision `VNRecognizeTextRequest` (`.accurate`, es-ES + en-US, language correction) over each
+line's strokes rasterized at 3×, black on white, highlighter excluded. Nothing leaves the device.
 
 - **Lines and words**: strokes overlapping vertically form a line; small strokes (accents, dots, under 45 % of the
   median stroke) join the nearest line; words split at gaps wider than 0.6 × the x-height. Each line's baseline and
@@ -113,23 +155,38 @@ highlighter excluded. Nothing leaves the device.
   tool changes. While recognizing, a shimmer sweeps over the ink.
 - **Placement**: a plain-text box (`mode: plain`: a recognized `*` or `#` stays literal) at the left edge of the ink,
   its first baseline on the handwriting's baseline — on ruled paper on the nearest rule —, size from the x-height
-  (`fontSize(xHeight:)`, snapped to 10…48 pt steps), width at least the ink's. One undo step restores the ink. When
+  (`fontSize(xHeight:)`, snapped to 10…48 pt steps), width at least the ink's (`HandwritingLayout.textFrame` with the
+  text measured by CoreText); the box takes the ink's place in the z order. One undo step restores the ink. When
   nothing is recognized the ink stays and a notice says so.
-- **Into a text box**: writing that starts over a text box is inserted there, at the nearest character boundary
-  (spaces added around it; escaped as Markdown in a Markdown box).
+- **Into a text box**: writing that starts over a text box (its frame grown by 4 pt) is inserted there, at the
+  character boundary closest to where the pen went down (`insertionIndex`; spaces added around it, escaped as
+  Markdown in a Markdown box: `inserting`).
 - **Gestures over typed text** (only with nothing pending, so handwriting is never taken for one): a scratch-out
   (a zigzag with at least four passes over most of its width, path ≥ 3.5 × its width) deletes the characters under
   it; a vertical bar between two letters splits the word, over a space joins the words. One undo step each.
 - Lasso → «Convertir a texto» opens a sheet with the editable result and «Mantener la tinta y añadir el texto
-  debajo».
+  debajo». After converting, the new text box takes the converted strokes' place in the selection (with «Mantener»,
+  it is the selection); a selection never keeps ids of elements that are gone (`EditorModel.reloadElements` prunes
+  it), so no ghost box or menu stays on deleted ink.
+- Block capitals: Vision's first pass reads nothing, or is unsure, on short printed words («HI», «EL»). A line
+  read with less than 0.9 confidence is tried again (`HandwritingRecognizer.Pass.retries`: no language correction,
+  any text height, ink at least 8–12 % of the line's height thick, the line in a white image 3–10 × as wide as tall)
+  and the surest reading is kept; cursive handwriting reads at 1.0 the first time, so it costs nothing there.
+  Fixtures: `PrintedCapitals` in HandwritingTests (straight finger strokes, 20 and 40 pt). Known limit, in the core:
+  `HandwritingLayout.lines` puts a T's flat top bar on a line of its own, so words with a printed T («LT») still
+  read wrong.
 - Tests: `LibretaTests/HandwritingTests.swift` (compiled into the Mac and the iPad logic tests) uses
-  `Fixtures/handwriting-hershey.json`: «hola mundo», «ecuación de segundo grado», «mañana a las 10» written with the
-  Hershey Script single-stroke font plus jitter and pressure (`Scripts/make-handwriting-fixture.py`); Vision must
-  read each with ≥ 90 % character accuracy (case and accents ignored), and the mode is checked end to end.
+  `Fixtures/handwriting-hershey.json` and the shared corpus `conformance/handwriting/files/hershey.json` (what
+  Android gives ML Kit): «hola mundo», «ecuación de segundo grado», «mañana a las 10» written with the Hershey Script
+  single-stroke font plus jitter and pressure; Vision must read each with ≥ 90 % character accuracy (the core's
+  `characterAccuracy`: case and accents ignored), the core must group each into one line, and the mode is checked
+  end to end (placement, shimmer, writing into a box, gestures, one undo step).
 
 ## Keyboard (macOS)
 
-B F P M H (pens), E (goma), L (lazo), T (texto); ⌘Z / ⇧⌘Z (routed to the text view while typing); ⌘C ⌘X ⌘V ⌘D;
+The page takes the keyboard as soon as a notebook opens and after a tool is picked in the bar
+(`CanvasDocumentView.claimKeyboardFocus`; never from a text field or text box being typed in), so the shortcuts work
+without clicking the page first. B F P M H (pens), E (goma), L (lazo), T (texto); ⌘Z / ⇧⌘Z (routed to the text view while typing); ⌘C ⌘X ⌘V ⌘D;
 ⌫ deletes the selection; Esc deselects; arrows nudge the selection (⇧: 10 pt) or, with nothing selected, ←/→ change
 page; ⌘↑/⌘↓ pages; ⌘+ ⌘− ⌘0 (100 %) ⌘9 (fit width); ⌘F search in the notebook; ⌘N new notebook; ⇧⌘N folder; ⌘O
 import; ⌥⌘N add page; ⌥⌘T thumbnails; ⇧⌘E export PDF; ⌘[ back to the library.
@@ -153,6 +210,14 @@ copied to `/private/tmp/libreta-e2e-cli/`. The app is driven with environment va
 Results: the database is checked through the runner's own `LibretaStore`, and CA2 compares the stroke blobs printed
 by the CLI (`libreta show --json`) before and after a relaunch. Failures leave a screenshot, the accessibility tree and
 a database copy in `e2e-artifacts/ui/`.
+
+Deadlines and preflight (`e2e-ui`, `perf-ui`, `e2e-ipad`): the targets refuse to start when developer tools access
+is disabled (`DevToolsSecurity -status`): the runner is attached to a debugger, and without that access macOS shows a
+«Developer Tools Access» password dialog that blocks the run and covers the window under test (round 1 lost its UI
+runs to it). Every `xcodebuild … test` runs under `App/Scripts/xcodebuild-watchdog.sh`: no «Test Case … started»
+within `UI_START` (300 s) or a run longer than `UI_DEADLINE` (Mac 2700 s, iPad `IPAD_UI_DEADLINE` 2400 s) stops the
+whole process group and prints a diagnosis (runner suspended — state T, waiting for a debugger —, a pending
+SecurityAgent dialog, DevToolsSecurity's status). Output also goes to `e2e-artifacts/LibretaUITests.log`.
 
 ## Performance
 
@@ -206,7 +271,7 @@ grain, page edge and «Escritura a texto» session). The first zoom fits the wid
   con el dedo» (Más) overrides the automatic choice; while fingers draw, two fingers pan and zoom. Two-finger tap =
   undo, three-finger tap = redo. While the Pencil draws and for 300 ms after it lifts (`PalmGuard`), finger contacts
   are ignored: no tap-select, edit menu, undo / redo, scroll or zoom, and a stroke is never cancelled by them;
-  palm-sized contacts (`majorRadius` ≥ 30 pt) never count. In Pencil-only mode a finger tap selects a text box or image (or ends typing), a
+  palm-sized contacts (`majorRadius` ≥ 40 pt) never count. In Pencil-only mode a finger tap selects a text box or image (or ends typing), a
   double tap edits a text box (or zooms), a long press opens the edit menu (Copiar, Cortar, Duplicar, Convertir a
   texto, Eliminar, Pegar, Seleccionar todo, Nuevo texto aquí).
 - **Apple Pencil**: double tap and squeeze (`UIPencilInteraction`) follow the system's preferred action: switch to the
@@ -215,15 +280,26 @@ grain, page edge and «Escritura a texto» session). The first zoom fits the wid
   «Pencil en hover · bolígrafo 1,4».
 - **Text boxes**: a `UITextView` over the page in the scroll view's coordinates (font scaled by the zoom, so it stays
   sharp); Scribble writes into it with the Pencil; a TeX error shows MathJax's message under the box while typing;
-  «Listo» on the keyboard bar, Esc / ⌘↩ or a tap outside ends editing. The view scrolls to keep the box above the
-  on-screen keyboard.
+  «Listo» on the keyboard bar, Esc / ⌘↩ or a tap outside ends editing. The canvas runs under the keyboard
+  (`ignoresSafeArea(.keyboard)`) and handles it alone: the keyboard's end frame (with the «Listo» bar) becomes the
+  scroll view's bottom inset, and the whole box — its TeX error note included — is kept 16 pt above the bar, also as
+  it grows while typing (`PadTextBoxEditor.onGrow`, `PadCanvasView.ensureTextEditorVisible`). The zoom and hint chips
+  hide while a box is typed in.
+- **Scribble (CA7)**: UITextView's own; nothing in the app adds a Scribble interaction (which could refuse it) and
+  the canvas's recognizers ignore touches that start on the box (`PadPageViewTests.testTextBoxKeepsScribble`). The
+  simulator has no Pencil, so Scribble itself is checked by hand: see "Manual checks".
 - **Hardware keyboard** (`CanvasKey`): B F P M H E L T tools, ⌘Z / ⇧⌘Z, ⌘C ⌘X ⌘V ⌘D ⌘A, ⌫, Esc, arrows nudge 1 pt
   (⇧ 10 pt) or change page (← →) with nothing selected, ⌘↑ / ⌘↓ pages, ⌘+ ⌘− ⌘0 ⌘9 zoom, ⌘F search, ⌥⌘N add page,
   ⌥⌘T thumbnails, ⌘[ back. All of them are off while a text box is typed in.
 - **Chrome and Dynamic Type**: the toolbar, library and sheets use `scaledFont` (sizes follow the text size); the
   editor's bar grows with it (title on up to two lines, capped at accessibility 2) and the input hint is a chip of
   at most 420 pt that wraps.
-- **Thumbnails**: «Todas / Marcadas» above them (Mac too); pages can be dropped after the last page.
+- **Thumbnails**: «Todas / Marcadas» above them (Mac too; on the iPad's 128 pt rail «Marcadas» is the bookmark icon,
+  labeled «Marcadas», since the word was cut to «Marca…»); pages can be dropped after the last page.
+- **Wording**: the hints name the iPad's input («Tocá la página para escribir», «Escribí con el Apple Pencil…»;
+  the Mac says «Hacé clic…» and «el mouse, el trackpad o una tableta»: `ToolHints`). Instructions use the voseo of
+  the rest of the app and of Android; accessibility hints describe what a control does in the third person («Abre la
+  libreta», «Ajusta la página al ancho»), as VoiceOver's own hints do.
 - **Drag & drop and paste**: images (inserted where dropped), PDFs (inserted after the current page), `.libreta`
   files (imported) and Libreta elements (`dev.libreta.elements`); the pasteboard carries elements + PNG.
 
@@ -248,8 +324,24 @@ grain, page edge and «Escritura a texto» session). The first zoom fits the wid
    CA1 (new notebook with cover and paper), CA2 (the five pens, blobs equal after relaunch), CA4 (Pencil-only mode:
    a finger drag scrolls and does not ink, pinch zooms, «Dibujar con el dedo» inks, two-/three-finger taps
    undo/redo), CA5, CA7 (keyboard text, formula typeset on commit, TeX error shown), CA8, CA10 (the CLI's file imported
-   through the library and exported from the editor, both identical), CA11, the editor's chrome at an accessibility
-   text size, and the Papelera's confirmations. A skipped UI test fails the target.
+   through the library and exported from the editor, both identical), CA11, CA12 (`PerformancePadUITests`, below), the
+   editor's chrome at an accessibility text size, the library header in portrait, and the Papelera's confirmations.
+   A skipped UI test fails the target.
+
+Reliability of the UI phase: before taking the lock the target checks developer tools access (see "UI tests");
+with the lock, `App/Scripts/ipad-simulator.sh prepare` boots the simulator, terminates the app and the runner of an
+earlier run, and reboots the simulator when a runner process is left over (round 1 found runners left suspended in
+state T, waiting for a debugger). The run goes through the watchdog (first test within 300 s, whole phase within
+2400 s); when no test started, the simulator is rebooted and the phase retried once. The lock is released on every
+path (trap), and the runner is terminated at the end. Each attempt's output is in
+`e2e-artifacts/LibretaPadUITests-attempt<n>.log`.
+
+**CA12 budgets on the iPad** (`PerformancePadUITests`, every `make e2e-ipad`, Debug build on the simulator): a page
+with 2000 strokes is scrolled with one finger and pinch-zoomed (Pencil-only mode) while `PadCanvasView.noteMotion`
+records the time between frames until 0.3 s after the canvas stops (`LIBRETA_PERF_LOG`); p95 must be ≤ 33 ms. A
+300-page notebook is opened three times from its cover (tap → first page drawn, measured in the app,
+`pageDidRender`); every opening must take < 1 s. The numbers are printed at the end of the target and kept in
+`e2e-artifacts/ipad-perf.txt`. Wet-ink latency stays informative (the simulator has no Pencil).
 
 Each UI test has its own library in `/private/tmp/libreta-pad-uitests.XXXXXX` (the simulator shares the Mac's file
 system), read and seeded by the runner with LibretaCore. Besides the Mac's variables, the app reads
@@ -259,18 +351,30 @@ and the accessibility tree). Simulator caveats: XCUITest's pinch-out barely zoom
 taps are placed on a page element, and touches must stay inside the canvas (a drag near the bottom edge opens the app
 switcher), so tests fit the page first.
 
-## Core changes of 2026-12-09 the apps should adopt
+## Manual checks (no automation possible)
 
-The cores changed in the first review round (docs/SPEC.md, last block of "Implementation decisions"); these need app
-work (out of the core's scope):
+On the user's devices before a release, since neither the simulator nor CI has a Pencil:
+- iPad, Apple Pencil: in a text box being typed in, write a word with the Pencil (Scribble) — it is inserted at the
+  caret; scratch it out — it is deleted. The Pencil starting on the box never draws ink on the page.
+- iPad, «Escritura a texto» with the Pencil: «hola mundo» in cursive and «HOLA» in block capitals become text.
+- Mac with a tablet (if any): pressure changes the bolígrafo's width.
 
-- `.libreta`: `LibraryModel` / `EditorModel` still read and write archives as `Data`. Use
-  `importNotebook(fileURL:)` and `exportNotebook(_:to:)`, which stream (constant memory for large PDFs).
-- Tiles: `PageScene` calls `PaperGeometry.items(for:)` without `visibleRect`; pass the tile rect
-  (`RenderOptions.visibleRect` already does it inside `PageRenderer`) so a tile only gets its lines and dots.
-- Undo/redo can now throw `conflict` «Otro cambio impide deshacer» / «Otro cambio impide rehacer» when another
-  window, device or the CLI changed the same rows; show the message (the op is dropped from the stack).
-- Text boxes with more than 500 distinct formulas: show `MathTypesetter.formulaNotice(markdown:)` under the box; the
-  extra formulas are drawn as TeX.
-- Pencil: the grain now carries the local pressure (`GrainTexture.pressure`, applied by `InkGeometry.grainAlpha`); wet
-  layers that draw `paint.opacity` without grain keep the mean, as before.
+## Core APIs the apps use (adopted in review round 2)
+
+The core changes of the review rounds (docs/SPEC.md "Implementation decisions") that needed app work, all in
+`App/Shared` (so on the Mac and the iPad), with regression tests in `LibretaTests/CoreAdoptionTests.swift` (compiled
+into both logic-test bundles):
+
+- `.libreta` is streamed both ways: `importNotebook(fileURL:)` (`LibraryModel.importFile`) and
+  `exportNotebook(_:to:)` (`LibraryModel.exportLibreta(_:to:)`, `EditorModel.exportLibreta(to:)`); the `Data`
+  variants are no longer used by the apps.
+- Tiles: `PageScene` passes the tile rect to `PaperGeometry.items(for:visibleRect:)`, so a detail tile at high zoom
+  only gets the rules and dots that reach it.
+- Undo / redo conflicts with another window, device or the CLI: «Otro cambio impide deshacer» / «Otro cambio impide
+  rehacer» is shown as a notice, the other change is reloaded at once, and the next undo reaches the op before
+  («No hay nada que deshacer» stays silent).
+- Text boxes with more than 500 distinct formulas: `MathTypesetter.formulaNotice` under the box while typing, after
+  editing and in the selection menu; TeX errors are only looked for in the first 500 formulas (the rest show as TeX).
+- «Escritura a texto»: the core's `HandwritingLayout` and operations (the app's twin was removed).
+- Pencil grain with local pressure (`GrainTexture.pressure`) is applied by `InkGeometry.grainAlpha`, which the
+  renderers already call; wet layers without grain keep the mean opacity, as before.

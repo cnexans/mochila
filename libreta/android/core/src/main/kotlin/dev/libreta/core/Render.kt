@@ -180,16 +180,36 @@ object PageRenderer {
         }
         val highlighter = ArrayList<DisplayItem>()
         val content = ArrayList<DisplayItem>()
+        val blend = highlighterBlend(page)
         for (e in elements) {
             if (e.id in options.excludedElementIds) continue
             val v = options.visibleRect
             if (v != null && !e.bounds.intersects(v)) continue
             val (items, hl) = items(e, outline)
-            if (hl) highlighter += items else content += items
+            val onPaper = items.map { onPage(it, page.paper.color, if (hl) blend else null) }
+            if (hl) highlighter += onPaper else content += onPaper
         }
         if (highlighter.isNotEmpty()) layers[DisplayLayer.HIGHLIGHTER] = highlighter
         if (content.isNotEmpty()) layers[DisplayLayer.CONTENT] = content
         return DisplayList(size, colors.paper, layers)
+    }
+
+    /** LibretaCore `highlighterBlend`: multiply, but normal on dark paper («Negra») without a background (review round 3). */
+    fun highlighterBlend(page: Page): BlendMode =
+        if (page.background == PageBackground.None && PaperPalette.isDark(page.paper.color)) BlendMode.NORMAL else BlendMode.MULTIPLY
+
+    /** LibretaCore `onPage`: «automatic» ink and text colors resolved for [paper]; highlighter fills given [highlighterBlend]. */
+    fun onPage(item: DisplayItem, paper: PaperColor, highlighterBlend: BlendMode? = null): DisplayItem = when (item) {
+        is DisplayItem.Fill -> DisplayItem.Fill(
+            item.path,
+            item.paint.copy(color = PaperPalette.resolved(item.paint.color, paper), blend = highlighterBlend ?: item.paint.blend),
+        )
+        is DisplayItem.Text -> {
+            val c = RGBAColor.parse(item.item.data.color)
+            val r = c?.let { PaperPalette.resolved(it, paper) }
+            if (c != null && r != c) DisplayItem.Text(item.item.copy(data = item.item.data.copy(color = r!!.hex))) else item
+        }
+        else -> item
     }
 
     fun items(element: Element): Pair<List<DisplayItem>, Boolean> =
@@ -225,6 +245,21 @@ object PaperPalette {
         PaperColor.ORGANIC -> PaperColors(c("#F5EFE0"), c("#D9CBB0"), c("#E3A6A0"), c("#1C1C1E"))
         PaperColor.YELLOW -> PaperColors(c("#FFF3C2"), c("#A9C1DD"), c("#D9534F"), c("#1C1C1E"))
         PaperColor.BLACK -> PaperColors(c("#1F1F21"), c("#4A4A4E"), c("#7A3B3B"), c("#F5F5F5"))
+    }
+
+    /** The default inks of all papers: a stored color with one of these RGB values is «automático». */
+    val automaticInks: List<RGBAColor> = listOf(RGBAColor(0x1C, 0x1C, 0x1E), RGBAColor(0xF5, 0xF5, 0xF5))
+
+    /** LibretaCore `PaperPalette.resolved`: a paper's default ink (any alpha) becomes [paper]'s default ink, alpha kept. */
+    fun resolved(color: RGBAColor, paper: PaperColor): RGBAColor {
+        if (automaticInks.none { it.r == color.r && it.g == color.g && it.b == color.b }) return color
+        return colors(paper).defaultInk.copy(a = color.a)
+    }
+
+    /** LibretaCore `PaperPalette.isDark`: relative luminance of the paper's 8-bit sRGB values below half. */
+    fun isDark(paper: PaperColor): Boolean {
+        val c = colors(paper).paper
+        return (0.2126 * c.r.toDouble() + 0.7152 * c.g.toDouble() + 0.0722 * c.b.toDouble()) / 255 < 0.5
     }
 }
 

@@ -84,4 +84,11 @@ final class LibraryChromeTests: XCTestCase {
         m.thumbnailsBookmarkedOnly = false
         XCTAssertEqual(m.thumbnailPages.count, 4)
     }
+
+    /// Round 3: the hints are worded per platform (the iPad's say «Tocá» and name the Apple Pencil).
+    func testMacHintsSpeakOfClicksAndTheMouse() {
+        XCTAssertTrue(ToolHints.text.hasPrefix("Hacé clic en la página"))
+        XCTAssertTrue(ToolHints.handwriting.contains("mouse"))
+        XCTAssertFalse(ToolHints.handwriting.contains("lápiz"), "«Lápiz» is a tool's name")
+    }
 }

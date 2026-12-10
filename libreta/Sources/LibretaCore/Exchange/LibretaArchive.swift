@@ -298,8 +298,10 @@ extension LibretaStore {
             guard var mutable = ej.objectValue else { throw r.fail("", "no es un objeto") }
             mutable["id"] = .string(newId)
             mutable["pageId"] = .string(page)
-            let e = try Element(json: .object(mutable))
+            var e = try Element(json: .object(mutable))
             guard SortKey.isValid(e.zKey) else { throw r.fail("zKey", "no válida") }
+            // Hostile cached formulas (over the SVG parsing budget) are dropped: typeset again or shown as TeX.
+            e.content = e.content.droppingOverBudgetMath()
             elements.append(e)
         }
 

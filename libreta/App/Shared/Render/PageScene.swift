@@ -36,7 +36,8 @@ enum PageScene {
         let colors = PaperPalette.colors(for: page.paper.color)
         let size = page.paper.pageSize
         var list = DisplayList(size: size, background: colors.paper)
-        if includePaper { list.layers[.paper] = PaperGeometry.items(for: page.paper) }
+        // A tile (`visibleRect`) only gets the rules and dots that reach it (the core's tile culling).
+        if includePaper { list.layers[.paper] = PaperGeometry.items(for: page.paper, visibleRect: visibleRect) }
         let r = Rect(x: 0, y: 0, w: size.width, h: size.height)
         switch page.background {
         case .none: break

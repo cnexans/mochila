@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,6 +36,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -108,6 +110,19 @@ fun PaperPreview(render: RenderService, paper: PaperSpec, widthPx: Int, modifier
     }
 }
 
+/** A template choice: the margin line stays only on ruled paper (it is stored off for the others). */
+fun PaperSpec.choosingTemplate(t: PaperTemplate): PaperSpec = with(template = t, margin = margin && PaperGeometry.ruleSpacing(t) != null)
+
+/** «Línea de margen» (docs/SPEC.md "Paper": the optional margin line 25 mm from the left), for ruled paper only. */
+@Composable
+fun MarginToggle(paper: PaperSpec, modifier: Modifier = Modifier, onChange: (PaperSpec) -> Unit) {
+    if (PaperGeometry.ruleSpacing(paper.template) == null) return
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.clickable { onChange(paper.with(margin = !paper.margin)) }) {
+        Checkbox(paper.margin, { onChange(paper.with(margin = it)) })
+        Text("Línea de margen")
+    }
+}
+
 /**
  * «Nueva libreta» (NewNotebook mockup): live preview (cover + first page), title, 16 covers + color + own photo,
  * template (10), paper color (4), size and orientation. Defaults: classic green, ruled-medium, organic, A4 portrait.
@@ -124,44 +139,7 @@ fun NewNotebookSheet(
     var paper by remember { mutableStateOf(editing?.defaultPaper ?: PaperSpec.default) }
     val px = with(LocalDensity.current) { 1.dp.roundToPx() }
 
-    Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = { Text(if (editing != null) "Cambiar portada" else "Nueva libreta") },
-                    navigationIcon = { TextButton(onDismiss) { Text("Cancelar") } },
-                    actions = {
-                        TextButton({ onCreate(title, cover, paper) }, Modifier.testTag("newNotebook.create")) {
-                            Text(if (editing != null) "Aplicar" else "Crear")
-                        }
-                    },
-                )
-            },
-            modifier = Modifier.imePadding(),
-        ) { padding ->
-            Column(
-                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp).testTag("newNotebook"),
-            ) {
-                // Preview: the cover and the first page.
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)) {
-                    CoverImage(
-                        vm.render, cover, title.ifBlank { "Sin título" }, paper, 140 * px, null,
-                        Modifier.width(120.dp), description = "Vista previa de la portada",
-                    )
-                    if (editing == null) PaperPreview(vm.render, paper, 140 * px, Modifier.width(120.dp).clip(RoundedCornerShape(4.dp)))
-                }
-                Spacer(Modifier.height(16.dp))
-                if (editing == null) {
-                    OutlinedTextField(
-                        title, { title = it }, label = { Text("Título") }, singleLine = true,
-                        modifier = Modifier.fillMaxWidth().testTag("newNotebook.title"),
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { cover = cover.copy(showTitle = !cover.showTitle) }) {
-                    Checkbox(cover.showTitle, { cover = cover.copy(showTitle = it) })
-                    Text("Mostrar el título en la portada")
-                }
-
+    val choices: @Composable () -> Unit = {
                 Section("Portada · 16 diseños")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     for (d in CoverDesign.vectorDesigns) {
@@ -220,14 +198,14 @@ fun NewNotebookSheet(
                             val selected = paper.template == t
                             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(64.dp)) {
                                 PaperPreview(
-                                    vm.render, PaperSpec.standard(t, paper.color, PaperSize.A5), 64 * px,
+                                    vm.render, PaperSpec.standard(t, templatePreviewColor(paper.color), PaperSize.A5), 64 * px,
                                     Modifier.width(56.dp)
                                         .border(BorderStroke(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else Color(0x22000000)))
-                                        .clickable { paper = paper.with(template = t) }
+                                        .clickable { paper = paper.choosingTemplate(t) }
                                         .semantics { contentDescription = templateName(t); role = Role.RadioButton; this.selected = selected }
                                         .testTag("template:" + t.raw),
                                 )
-                                Text(t.displayName, style = MaterialTheme.typography.labelSmall, maxLines = 2, textAlign = TextAlign.Center,
+                                Text(t.displayName, style = templateLabelStyle(), maxLines = 2, textAlign = TextAlign.Center,
                                     overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
                             }
                         }
@@ -250,6 +228,8 @@ fun NewNotebookSheet(
                         }
                     }
 
+                    MarginToggle(paper, Modifier.padding(top = 8.dp).testTag("newNotebook.margin")) { paper = it }
+
                     Section("Tamaño")
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                         PaperSize.standard.forEachIndexed { i, s ->
@@ -268,6 +248,66 @@ fun NewNotebookSheet(
                     }
                 }
                 Spacer(Modifier.height(32.dp))
+    }
+
+    Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text(if (editing != null) "Cambiar portada" else "Nueva libreta") },
+                    navigationIcon = { TextButton(onDismiss) { Text("Cancelar") } },
+                    actions = {
+                        TextButton({ onCreate(title, cover, paper) }, Modifier.testTag("newNotebook.create")) {
+                            Text(if (editing != null) "Aplicar" else "Crear")
+                        }
+                    },
+                )
+            },
+            modifier = Modifier.imePadding(),
+        ) { padding ->
+            // Phones: one scrolling column. Foldables and tablets (600 dp and wider): the preview, title and title
+            // toggle stay in a pane on the left while the choices scroll on the right (as the iPad sheet).
+            val twoPane = widthClass() != WidthClass.COMPACT
+            val previewWidth = if (twoPane) 180 else 120
+            val summary: @Composable () -> Unit = {
+                // Preview: the cover and the first page.
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)) {
+                    CoverImage(
+                        vm.render, cover, title.ifBlank { "Sin título" }, paper, (previewWidth + 20) * px, null,
+                        Modifier.width(previewWidth.dp), description = "Vista previa de la portada",
+                    )
+                    if (editing == null) PaperPreview(vm.render, paper, (previewWidth + 20) * px, Modifier.width(previewWidth.dp).clip(RoundedCornerShape(4.dp)))
+                }
+                Spacer(Modifier.height(16.dp))
+                if (editing == null) {
+                    OutlinedTextField(
+                        title, { title = it }, label = { Text("Título") }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("newNotebook.title"),
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { cover = cover.copy(showTitle = !cover.showTitle) }) {
+                    Checkbox(cover.showTitle, { cover = cover.copy(showTitle = it) })
+                    Text("Mostrar el título en la portada")
+                }
+            }
+            if (twoPane) {
+                Row(Modifier.fillMaxSize().padding(padding)) {
+                    Column(
+                        Modifier.width(if (widthClass() == WidthClass.EXPANDED) 440.dp else 300.dp).fillMaxHeight()
+                            .verticalScroll(rememberScrollState()).padding(24.dp).testTag("newNotebook.summary"),
+                    ) { summary() }
+                    VerticalDivider()
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp).testTag("newNotebook"),
+                    ) { choices() }
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp).testTag("newNotebook"),
+                ) {
+                    summary()
+                    choices()
+                }
             }
         }
     }

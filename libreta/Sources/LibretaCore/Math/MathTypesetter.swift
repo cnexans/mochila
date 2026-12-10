@@ -26,15 +26,43 @@ public struct MathSpan: Hashable, Sendable {
 
 /// MathJax in JavaScriptCore. Loading the bundle takes a few hundred milliseconds: create one per app and reuse it
 /// (`shared()`). Calls are serialized by a lock, so one instance may be used from several threads.
+///
+/// Budgets (hostile or absurd input must not freeze the apps): one formula may run `formulaTimeLimit` seconds
+/// (JavaScriptCore's execution time limit stops it; a formula that took longer, or whose SVG exceeds
+/// `MathSVG`'s parsing budget, is the error «Fórmula demasiado compleja»), and one `refresh` typesets new formulas
+/// for at most `refreshTimeLimit` seconds (the rest are shown as TeX until a later refresh). Results, errors
+/// included, are memoized per (tex, display), so asking again for the same formula never runs MathJax twice.
 public final class MathTypesetter {
     /// File name of the vendored bundle.
     public static let bundleFileName = "mathjax-tex-svg.js"
     /// Formulas longer than this (UTF-8 bytes) are refused without running MathJax.
     public static let maxTeXBytes = 20_000
+    /// Seconds one formula may take in MathJax.
+    public static let formulaTimeLimit: Double = 3
+    /// Seconds one `refresh` may spend typesetting formulas that are not cached.
+    public static let refreshTimeLimit: Double = 8
+    /// The error of a formula over `formulaTimeLimit` or the SVG parsing budget.
+    public static let tooComplex = "Fórmula demasiado compleja"
+    /// Memoized results: at most this many formulas and this many bytes of SVG.
+    static let memoEntries = 2_000
+    static let memoBytes = 32_000_000
 
-    private let context: JSContext
-    private let typesetFunction: JSValue
+    private let source: String
+    private let sourceURL: URL
+    private var context: JSContext
+    private var typesetFunction: JSValue
+    /// Set when the engine was stopped by the time limit (its document may be mid-conversion): reload before reuse.
+    private var needsReload = false
     private let lock = NSLock()
+    /// Seconds one formula may run (tests lower it).
+    var timeLimit: Double = MathTypesetter.formulaTimeLimit {
+        didSet { Self.setTimeLimit(context, timeLimit) }
+    }
+    private enum Memo { case svg(String), error(String) }
+    private var memo: [String: Memo] = [:]
+    private var memoOrder: [String] = []
+    private var memoOrderStart = 0
+    private var memoSize = 0
     /// MathJax version of the bundle ("3.2.2").
     public let version: String
 
@@ -50,7 +78,19 @@ public final class MathTypesetter {
         do { source = try String(contentsOf: url, encoding: .utf8) } catch {
             throw LibretaError(.io, "No se puede leer MathJax: \(url.path)")
         }
+        let (ctx, fn, version) = try Self.load(source, url: url, timeLimit: Self.formulaTimeLimit)
+        self.source = source
+        sourceURL = url
+        context = ctx
+        typesetFunction = fn
+        self.version = version
+    }
+
+    private static func load(_ source: String, url: URL, timeLimit: Double) throws -> (JSContext, JSValue, String) {
         guard let ctx = JSContext() else { throw LibretaError(.io, "No se puede iniciar JavaScriptCore") }
+        // The limit is installed before any code is compiled, so every function checks it. Loading gets its own,
+        // generous budget.
+        setTimeLimit(ctx, 60)
         var failure: String?
         ctx.exceptionHandler = { _, value in failure = value?.toString() ?? "error" }
         ctx.evaluateScript("var console = {log: function(){}, warn: function(){}, error: function(){}, info: function(){}, debug: function(){}};")
@@ -60,9 +100,20 @@ public final class MathTypesetter {
             throw LibretaError(.io, "MathJax no se pudo cargar: \(failure ?? "falta LibretaMath")")
         }
         ctx.exceptionHandler = { _, _ in }
-        context = ctx
-        typesetFunction = fn
-        version = api.objectForKeyedSubscript("version")?.toString() ?? ""
+        setTimeLimit(ctx, timeLimit)
+        return (ctx, fn, api.objectForKeyedSubscript("version")?.toString() ?? "")
+    }
+
+    private typealias SetTimeLimit = @convention(c) (JSContextGroupRef?, Double, UnsafeRawPointer?, UnsafeMutableRawPointer?) -> Void
+    /// `JSContextGroupSetExecutionTimeLimit` (exported by JavaScriptCore on macOS and iOS, declared in its private
+    /// headers); nil if a system ever lacks it, and then only the after-the-fact check applies.
+    private static let setTimeLimitFunction: SetTimeLimit? = {
+        guard let handle = dlopen(nil, RTLD_NOW), let sym = dlsym(handle, "JSContextGroupSetExecutionTimeLimit") else { return nil }
+        return unsafeBitCast(sym, to: SetTimeLimit.self)
+    }()
+
+    private static func setTimeLimit(_ ctx: JSContext, _ seconds: Double) {
+        setTimeLimitFunction?(JSContextGetGroup(ctx.jsGlobalContextRef), seconds, nil, nil)
     }
 
     static func locateBundle() -> URL? {
@@ -98,23 +149,92 @@ public final class MathTypesetter {
     }
 
     /// TeX → SVG with metrics in points at `fontSize` (1 em = fontSize pt; `MathSVG.metrics`). Throws `MathError`
-    /// for TeX errors (MathJax's message) and for empty or too long formulas.
+    /// for TeX errors (MathJax's message), for empty or too long formulas and for formulas over the budgets
+    /// (`tooComplex`). Memoized per (tex, display).
     public func typeset(tex: String, display: Bool, fontSize: Double = 14) throws -> MathCache {
+        try typeset(tex: tex, display: display, fontSize: fontSize, runEngine: true)!
+    }
+
+    /// `typeset`, or nil without running MathJax when the formula is not memoized and `runEngine` is false.
+    private func typeset(tex: String, display: Bool, fontSize: Double, runEngine: Bool) throws -> MathCache? {
         let trimmed = tex.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw MathError(tex: tex, message: "Fórmula vacía") }
         guard tex.utf8.count <= Self.maxTeXBytes else { throw MathError(tex: tex, message: "Fórmula demasiado larga") }
-        let raw: String = {
-            lock.lock()
+        let key = (display ? "D" : "I") + tex
+        let result: Memo
+        lock.lock()
+        if let m = memo[key] {
+            result = m
+            lock.unlock()
+        } else {
+            guard runEngine else { lock.unlock(); return nil }
             defer { lock.unlock() }
-            return typesetFunction.call(withArguments: [tex, display])?.toString() ?? ""
-        }()
-        guard let json = try? JSONValue.parse(raw) else { throw MathError(tex: tex, message: "MathJax no respondió") }
-        if let message = json["error"]?.stringValue { throw MathError(tex: tex, message: message) }
-        guard let svg = json["svg"]?.stringValue, svg.utf8.count <= Limits.maxMathSVGBytes,
-              let m = MathSVG.metrics(svg: svg, fontSize: fontSize) else {
-            throw MathError(tex: tex, message: "MathJax devolvió un SVG no válido")
+            guard let r = run(tex: tex, display: display) else { throw MathError(tex: tex, message: "MathJax no respondió") }
+            result = r
+            remember(key, r)
         }
-        return MathCache(tex: tex, display: display, svg: svg, width: m.width, height: m.height, depth: m.depth)
+        switch result {
+        case .error(let message):
+            throw MathError(tex: tex, message: message)
+        case .svg(let svg):
+            guard let m = MathSVG.metrics(svg: svg, fontSize: fontSize) else {
+                throw MathError(tex: tex, message: "MathJax devolvió un SVG no válido")
+            }
+            return MathCache(tex: tex, display: display, svg: svg, width: m.width, height: m.height, depth: m.depth)
+        }
+    }
+
+    /// Runs MathJax (lock held). Nil when the engine gave no answer for another reason than the budget (not
+    /// memoized: it may work next time).
+    private func run(tex: String, display: Bool) -> Memo? {
+        if needsReload, let (ctx, fn, _) = try? Self.load(source, url: sourceURL, timeLimit: timeLimit) {
+            context = ctx
+            typesetFunction = fn
+            needsReload = false
+        }
+        var terminated = false
+        context.exceptionHandler = { _, value in
+            if value?.toString()?.contains("terminated") == true { terminated = true }
+        }
+        defer { context.exceptionHandler = { _, _ in } }
+        let start = DispatchTime.now().uptimeNanoseconds
+        let value = typesetFunction.call(withArguments: [tex, display])
+        let elapsed = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9
+        if terminated || elapsed > timeLimit {
+            if terminated { needsReload = true }
+            return .error(Self.tooComplex)
+        }
+        guard let raw = value?.toString(), value?.isUndefined == false, let json = try? JSONValue.parse(raw) else { return nil }
+        if let message = json["error"]?.stringValue { return .error(message) }
+        guard let svg = json["svg"]?.stringValue, svg.utf8.count <= Limits.maxMathSVGBytes,
+              MathSVG.rootViewBox(svg) != nil else {
+            return .error("MathJax devolvió un SVG no válido")
+        }
+        guard MathSVG.withinBudget(svg) else { return .error(Self.tooComplex) }
+        return .svg(svg)
+    }
+
+    /// Adds a memo entry (lock held), evicting the oldest past `memoEntries` / `memoBytes`.
+    private func remember(_ key: String, _ value: Memo) {
+        let size: Int
+        switch value {
+        case .svg(let svg): size = svg.utf8.count + key.utf8.count
+        case .error(let m): size = m.utf8.count + key.utf8.count
+        }
+        memo[key] = value
+        memoOrder.append(key)
+        memoSize += size
+        while memoOrder.count - memoOrderStart > Self.memoEntries || memoSize > Self.memoBytes {
+            let old = memoOrder[memoOrderStart]
+            memoOrderStart += 1
+            if let v = memo.removeValue(forKey: old) {
+                switch v {
+                case .svg(let svg): memoSize -= svg.utf8.count + old.utf8.count
+                case .error(let m): memoSize -= m.utf8.count + old.utf8.count
+                }
+            }
+        }
+        if memoOrderStart > 4_096 { memoOrder.removeFirst(memoOrderStart); memoOrderStart = 0 }
     }
 
     /// Shown by the apps under a text box with more than `Limits.maxFormulasPerText` distinct formulas.
@@ -136,8 +256,9 @@ public final class MathTypesetter {
     /// from the SVG, no engine), new ones typeset; failed and empty formulas get no entry (the renderer shows them as
     /// errors). Only the first `Limits.maxFormulasPerText` distinct formulas are looked at, and entries stop once
     /// their SVG would pass `Limits.maxMathBytesPerText`: the rest are shown as TeX (`formulaNotice`). Plain-mode
-    /// text has no formulas.
-    public func refresh(_ text: TextData) -> TextData {
+    /// text has no formulas. Once `timeLimit` seconds have gone into typesetting, formulas that are neither cached
+    /// nor memoized are left out (shown as TeX; a later refresh goes on with them).
+    public func refresh(_ text: TextData, timeLimit: Double = MathTypesetter.refreshTimeLimit) -> TextData {
         var out = text
         guard text.mode == .markdown else { out.math = []; return out }
         var cached: [String: MathCache] = [:]
@@ -145,6 +266,7 @@ public final class MathTypesetter {
         var seen = Set<String>()
         var math: [MathCache] = []
         var bytes = 0
+        let start = DispatchTime.now().uptimeNanoseconds
         for span in Self.spans(in: text.markdown) {
             let key = (span.display ? "D" : "I") + span.tex
             guard seen.insert(key).inserted else { continue }
@@ -153,7 +275,8 @@ public final class MathTypesetter {
             if let c = cached[key], let rescaled = MathSVG.rescaled(c, fontSize: text.size) {
                 entry = rescaled
             } else {
-                entry = try? typeset(tex: span.tex, display: span.display, fontSize: text.size)
+                let spent = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9
+                entry = try? typeset(tex: span.tex, display: span.display, fontSize: text.size, runEngine: spent < timeLimit)
             }
             guard let m = entry else { continue }
             bytes += m.svg.utf8.count

@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /**
@@ -48,21 +49,25 @@ fun HandwritingConsentDialog(model: EditorModel, onDismiss: () -> Unit) {
     )
 }
 
-/** The contextual row of «Escritura a texto»: how it works, or how to get the model. */
+/**
+ * The contextual row of «Escritura a texto»: how it works, or how to get the model. The hint wraps (up to three lines)
+ * beside the button, so «Descargar modelo» is always on screen, also on a phone.
+ */
 @Composable
-fun HandwritingRow(onDialog: (EditorDialog) -> Unit) {
+fun HandwritingRow(onDialog: (EditorDialog) -> Unit, modifier: Modifier = Modifier) {
     val state by HandwritingModel.state.collectAsState()
     val style = MaterialTheme.typography.bodySmall
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("handwriting.row")) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier.testTag("handwriting.row")) {
         when {
-            HandwritingModel.ready -> Text("Escribí con el lápiz: tras una pausa, la escritura se convierte en texto.", style = style, modifier = Modifier.padding(8.dp))
+            HandwritingModel.ready -> Text("Escribí con el lápiz: tras una pausa, la escritura se convierte en texto.", style = style,
+                maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
             state == HandwritingModel.State.DOWNLOADING -> {
-                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                Text("Descargando el modelo de escritura…", style = style)
+                CircularProgressIndicator(Modifier.padding(start = 8.dp).size(18.dp), strokeWidth = 2.dp)
+                Text("Descargando el modelo de escritura…", style = style, modifier = Modifier.weight(1f))
             }
             else -> {
                 Text("Hace falta el modelo de escritura en español (20 MB, una sola vez); mientras tanto, la escritura queda como tinta.",
-                    style = style, modifier = Modifier.padding(start = 8.dp))
+                    style = style, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp).testTag("handwriting.hint"))
                 TextButton({ onDialog(EditorDialog.HandwritingConsent) }, Modifier.testTag("handwriting.getModel")) { Text("Descargar modelo") }
             }
         }

@@ -265,9 +265,58 @@ final class EditorModelTests: XCTestCase {
         XCTAssertEqual(m.pages.count, 1, "inserting a PDF is one undo step")
         let png = try m.exportPageImage(m.pages[0].id, format: .png)
         XCTAssertTrue(png.starts(with: [0x89, 0x50, 0x4E, 0x47]))
-        let libreta = try m.exportLibreta()
+        let libreta = try m.exportLibretaData()
         let imported = try lib.store.importNotebook(libreta)
         XCTAssertEqual(try lib.store.pages(notebookId: imported.notebook.id).count, 1)
+    }
+
+    /// Round 3: «Insertar PDF» offers «Después de esta página» and «Al final» (as Android), and a file that cannot be
+    /// read says so instead of doing nothing.
+    func testInsertPDFAfterThePageOrAtTheEndAndUnreadableFiles() throws {
+        let m = try lib.editor(pages: 3)
+        let pdf = try m.exportPDF(pageIds: [m.pages[0].id])
+        let url = lib.root.appendingPathComponent("uno.pdf")
+        try pdf.write(to: url)
+        let original = m.pages.map(\.id)
+        m.goToPage(0, animated: false)
+        m.insertPDF(fileURL: url, atEnd: false)
+        XCTAssertEqual(m.pages.count, 4)
+        XCTAssertEqual(m.pages[0].id, original[0])
+        XCTAssertTrue(m.pages[1].background != nil, "after the current page")
+        XCTAssertEqual(Array(m.pages[2...].map(\.id)), Array(original[1...]))
+        m.goToPage(0, animated: false)
+        m.insertPDF(fileURL: url, atEnd: true)
+        XCTAssertEqual(m.pages.count, 5)
+        XCTAssertTrue(m.pages[4].background != nil, "at the end")
+        XCTAssertEqual(EditorModel.PDFInsertion.allCases.map(\.title), ["Después de esta página…", "Al final…"])
+        m.message = nil
+        m.insertPDF(fileURL: lib.root.appendingPathComponent("no-existe.pdf"), atEnd: false)
+        XCTAssertEqual(m.message?.kind, .error)
+        XCTAssertEqual(m.message?.text, "No se pudo leer «no-existe.pdf»")
+        XCTAssertEqual(m.pages.count, 5)
+    }
+
+    /// «Línea de margen» (new notebook and «Cambiar papel»): ruled papers only; a page change sends only what differs.
+    func testMarginLineChoice() throws {
+        let m = try lib.editor()
+        let page = m.pages[0]
+        XCTAssertFalse(page.paper.margin)
+        let on = PaperChoice.change(from: page.paper, template: page.paper.template, color: page.paper.color, size: page.paper.size,
+                                    orientation: page.paper.orientation, margin: true, scope: .page)
+        XCTAssertEqual(on, PaperChange(margin: true))
+        m.setPaper(on, scope: .page, pageId: page.id)
+        XCTAssertTrue(try XCTUnwrap(m.page(page.id)).paper.margin)
+        XCTAssertTrue(PaperGeometry.layout(for: try XCTUnwrap(m.page(page.id)).paper).lines.contains { $0.role == .margin })
+        let grid = PaperChoice.change(from: try XCTUnwrap(m.page(page.id)).paper, template: .grid5, color: page.paper.color,
+                                      size: page.paper.size, orientation: page.paper.orientation, margin: true, scope: .page)
+        XCTAssertEqual(grid, PaperChange(template: .grid5, margin: false), "no margin line on a grid")
+        XCTAssertEqual(PaperChoice.change(from: page.paper, template: .ruledWide, color: .white, size: .a4, orientation: .portrait,
+                                          margin: false, scope: .all).margin, false, "the whole notebook gets every choice")
+        var draft = NotebookDraft()
+        draft.margin = true
+        XCTAssertTrue(draft.paper.margin, "ruled-medium by default: the margin applies")
+        draft.template = .dots
+        XCTAssertFalse(draft.paper.margin)
     }
 
     func testSearchFindsTextOnPages() throws {

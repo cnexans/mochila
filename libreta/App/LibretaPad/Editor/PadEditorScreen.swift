@@ -36,6 +36,9 @@ struct PadEditorScreen: View {
                 }
                 canvas
             }
+            // The canvas handles the on-screen keyboard itself (bottom inset + keeping the typed box above the
+            // «Listo» bar, `PadCanvasView.keyboardChanged`); SwiftUI shrinking it as well left the box under the bar.
+            .ignoresSafeArea(.keyboard, edges: .bottom)
         }
         .background(Theme.desk)
         .overlay(alignment: .bottom) { PadBannerView(message: $model.message).padding(.bottom, 64) }
@@ -76,18 +79,23 @@ struct PadEditorScreen: View {
             PadToolPaletteAnchor(tools: model.tools, state: state, paper: model.currentPage?.paper.color ?? .organic)
         }
         .overlay(alignment: .bottomTrailing) {
-            chip(ZoomSteps.label(model.zoom))
-                .monospacedDigit()
-                .accessibilityLabel("Zoom \(ZoomSteps.label(model.zoom))")
-                .accessibilityIdentifier(AccessibilityID.zoomLabel)
-                .onTapGesture { state.canvas?.fitWidth() }
-                .accessibilityAddTraits(.isButton)
-                .accessibilityHint("Ajusta la página al ancho")
+            // While a box is typed in, the chips step aside (they sat on the box's first line, over the keyboard).
+            if model.textSession == nil {
+                chip(ZoomSteps.label(model.zoom))
+                    .monospacedDigit()
+                    .accessibilityLabel("Zoom \(ZoomSteps.label(model.zoom))")
+                    .accessibilityIdentifier(AccessibilityID.zoomLabel)
+                    .onTapGesture { state.canvas?.fitWidth() }
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityHint("Ajusta la página al ancho")
+            }
         }
         .overlay(alignment: .bottomLeading) {
-            chip(settings.hint)
-                .foregroundStyle(Theme.secondaryText)
-                .accessibilityIdentifier(AccessibilityID.inputHint)
+            if model.textSession == nil {
+                chip(settings.hint)
+                    .foregroundStyle(Theme.secondaryText)
+                    .accessibilityIdentifier(AccessibilityID.inputHint)
+            }
         }
         .clipped()
     }
@@ -221,8 +229,12 @@ struct PadEditorScreen: View {
             Divider()
             Button("Cambiar papel…") { model.paperSheetPageId = model.currentPage?.id }
                 .accessibilityIdentifier(PadAccessibilityID.changePaper)
-            Button("Insertar PDF…") { insertPDF() }
-                .accessibilityIdentifier(PadAccessibilityID.insertPDF)
+            Menu("Insertar PDF") {
+                ForEach(EditorModel.PDFInsertion.allCases, id: \.self) { place in
+                    Button(place.title) { insertPDF(atEnd: place == .atEnd) }
+                }
+            }
+            .accessibilityIdentifier(PadAccessibilityID.insertPDF)
             if let p = model.currentPage {
                 Button("Duplicar página") { model.duplicatePage(p.id) }
                 Button(p.bookmarked ? "Quitar marcador" : "Añadir marcador") { model.toggleBookmark(p.id) }
@@ -334,13 +346,10 @@ struct PadEditorScreen: View {
         state.canvas?.toolChanged()
     }
 
-    private func insertPDF() {
+    private func insertPDF(atEnd: Bool) {
         Task { @MainActor in
             guard let url = await app.platform?.chooseFiles([.pdf], multiple: false, prompt: "Insertar").first else { return }
-            let access = url.startAccessingSecurityScopedResource()
-            defer { if access { url.stopAccessingSecurityScopedResource() } }
-            guard let data = try? Data(contentsOf: url) else { return }
-            model.insertPDF(data: data, atEnd: false)
+            model.insertPDF(fileURL: url, atEnd: atEnd)
         }
     }
 
@@ -358,7 +367,13 @@ struct PadEditorScreen: View {
                 data = try model.exportPageImage(p.id, format: kind == .png ? .png : .jpeg)
                 name += " — página \(model.currentPageIndex + 1)"
             default:
-                data = try model.exportLibreta()
+                // `.libreta` is streamed into the shared file.
+                let file = LibraryModel.fileName(name, ext: kind.fileExtension)
+                if try (app.platform as? PadPlatform)?.shareFile(name: file, write: { try model.exportLibreta(to: $0) }) == true,
+                   UITestFiles.saveDirectory != nil {
+                    model.message = .notice("Exportado: \(file)")
+                }
+                return
             }
             let file = LibraryModel.fileName(name, ext: kind.fileExtension)
             if (app.platform as? PadPlatform)?.share(data, name: file) == true, UITestFiles.saveDirectory != nil {
@@ -481,8 +496,9 @@ struct PadBannerView: View {
     var body: some View {
         if let m = message {
             HStack(spacing: 10) {
-                Image(systemName: m.kind == .error ? "exclamationmark.triangle.fill" : "checkmark.circle")
-                    .foregroundStyle(m.kind == .error ? Theme.danger : Theme.accent)
+                Image(systemName: m.kind.symbol)
+                    .foregroundStyle(m.kind == .error ? Theme.danger : m.kind == .warning ? Theme.warning : Theme.accent)
+                    .accessibilityLabel(m.kind == .notice ? "Hecho" : m.kind == .warning ? "Aviso" : "Error")
                 VStack(alignment: .leading, spacing: 2) {
                     Text(m.text).font(.subheadline)
                     if let hint = m.hint { Text(hint).font(.caption).foregroundStyle(Theme.secondaryText) }
@@ -494,9 +510,10 @@ struct PadBannerView: View {
             .padding(.horizontal, 14).padding(.vertical, 8)
             .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card).shadow(color: .black.opacity(0.2), radius: 8, y: 3))
             .accessibilityElement(children: .combine)
-            .accessibilityIdentifier(m.kind == .error ? AccessibilityID.errorBanner : AccessibilityID.noticeBanner)
+            .accessibilityIdentifier(m.kind == .error ? AccessibilityID.errorBanner
+                                     : m.kind == .warning ? AccessibilityID.warningBanner : AccessibilityID.noticeBanner)
             .task(id: m.id) {
-                guard m.kind == .notice else { return }
+                guard m.kind.autoDismisses else { return }
                 try? await Task.sleep(for: .seconds(4))
                 if message?.id == m.id { message = nil }
             }

@@ -8,7 +8,13 @@ struct ThumbnailFilter: View {
     var body: some View {
         Picker("Páginas", selection: $model.thumbnailsBookmarkedOnly) {
             Text("Todas").tag(false)
+            #if os(iOS)
+            // The iPad's 128 pt rail cut «Marcadas» to «Marca…» at the default text size: the bookmark the
+            // thumbnails show, labeled «Marcadas» for VoiceOver.
+            Label("Marcadas", systemImage: "bookmark.fill").labelStyle(.iconOnly).tag(true)
+            #else
             Text("Marcadas").tag(true)
+            #endif
         }
         .pickerStyle(.segmented)
         .labelsHidden()

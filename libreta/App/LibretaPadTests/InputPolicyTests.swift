@@ -23,6 +23,7 @@ final class InputPolicyTests: XCTestCase {
         var g = PalmGuard()
         XCTAssertTrue(g.acceptsFinger(at: 10, majorRadius: 8), "no Pencil: a finger tap counts")
         XCTAssertFalse(g.acceptsFinger(at: 10, majorRadius: 45), "a palm-sized contact never counts")
+        XCTAssertTrue(g.acceptsFinger(at: 10, majorRadius: 32.67), "a fingertip pressed flat (the simulator's touches) counts")
         g.pencilBegan()
         XCTAssertTrue(g.pencilBusy(at: 11))
         XCTAssertFalse(g.acceptsFinger(at: 11, majorRadius: 8), "while the Pencil draws: no tap-select, menu or undo")
@@ -143,5 +144,15 @@ final class InputPolicyTests: XCTestCase {
         }
         XCTAssertNil(key("q", .command), "system shortcuts are left alone")
         XCTAssertNil(key("j"))
+    }
+
+    /// Round 3: the iPad showed the Mac's wording («Hacé clic», «el lápiz o el mouse»).
+    func testHintsAreWordedForTouchAndThePencil() {
+        for hint in [ToolHints.text, ToolHints.handwriting] {
+            XCTAssertFalse(hint.localizedCaseInsensitiveContains("clic"), hint)
+            XCTAssertFalse(hint.localizedCaseInsensitiveContains("mouse"), hint)
+        }
+        XCTAssertTrue(ToolHints.text.hasPrefix("Tocá la página"))
+        XCTAssertTrue(ToolHints.handwriting.contains("Apple Pencil"))
     }
 }

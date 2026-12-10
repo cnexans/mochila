@@ -8,6 +8,7 @@ enum AccessibilityID {
     static let libraryGrid = "library.grid"
     static let libraryEmpty = "library.empty"
     static let libraryTitle = "library.title"
+    static let librarySidebarToggle = "library.sidebarToggle"
     static let librarySearch = "library.search"
     static let librarySort = "library.sort"
     static let libraryNew = "library.new"
@@ -65,6 +66,7 @@ enum AccessibilityID {
     static let editorSearch = "editor.search"
     static let editorAddPage = "editor.addPage"
     static let editorExport = "editor.export"
+    static let editorInsertPDF = "editor.insertPDF"
     static let editorMore = "editor.more"
     static let canvas = "canvas"
     static func page(_ number: Int) -> String { "page.\(number)" }
@@ -106,6 +108,7 @@ enum AccessibilityID {
     static func paperTemplate(_ template: String) -> String { "paper.template.\(template)" }
     static func paperColorOption(_ color: String) -> String { "paper.color.\(color)" }
     static let paperApply = "paper.apply"
+    static let paperMargin = "paper.margin"
 
     // Crop sheet
     static let cropSheet = "crop.sheet"
@@ -115,5 +118,6 @@ enum AccessibilityID {
     // Errors / notices
     static let errorBanner = "error.banner"
     static let noticeBanner = "notice.banner"
+    static let warningBanner = "warning.banner"
     static let progressBanner = "progress.banner"
 }

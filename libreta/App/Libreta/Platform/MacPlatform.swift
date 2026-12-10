@@ -46,6 +46,23 @@ final class MacPlatform: PlatformServices {
         }
     }
 
+    func saveFile(suggestedName: String, kind: FileKind, write: (URL) throws -> Void) async throws -> URL? {
+        if UITestFiles.saveDirectory != nil { return try UITestFiles.saveFile(suggestedName: suggestedName, write: write) }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = kind.contentTypes.prefix(1).map { $0 }
+        panel.nameFieldStringValue = suggestedName
+        panel.canCreateDirectories = true
+        let response: NSApplication.ModalResponse
+        if let window = NSApp.keyWindow ?? NSApp.mainWindow {
+            response = await panel.beginSheetModal(for: window)
+        } else {
+            response = panel.runModal()
+        }
+        guard response == .OK, let url = panel.url else { return nil }
+        try write(url)
+        return url
+    }
+
     func writePasteboard(elements: Data?, png: Data?, text: String?) {
         let pb = NSPasteboard.general
         pb.clearContents()

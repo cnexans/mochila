@@ -158,11 +158,15 @@ struct PaperSheet: View {
     @State private var color: PaperColor = .organic
     @State private var size: PaperSize = .a4
     @State private var orientation: PaperOrientation = .portrait
+    @State private var margin = false
     @State private var scope: PaperScope = .page
     @State private var loaded = false
 
     private var original: PaperSpec { model.page(pageId)?.paper ?? model.notebook.defaultPaper }
-    private var preview: PaperSpec { PaperSpec(template: template, color: color, size: size, orientation: orientation) }
+    private var preview: PaperSpec {
+        PaperSpec(template: template, color: color, size: size, orientation: orientation,
+                  margin: margin && PaperChoice.allowsMargin(template))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -217,6 +221,10 @@ struct PaperSheet: View {
                         .pickerStyle(.segmented)
                         .frame(width: 200)
                     }
+                    Toggle("Línea de margen", isOn: $margin)
+                        .disabled(!PaperChoice.allowsMargin(template))
+                        .help("Línea vertical a 25 mm del borde izquierdo (papel rayado)")
+                        .accessibilityIdentifier(AccessibilityID.paperMargin)
                 }
             }
             Picker("Aplicar a", selection: $scope) {
@@ -241,7 +249,7 @@ struct PaperSheet: View {
             guard !loaded else { return }
             loaded = true
             let p = original
-            template = p.template; color = p.color; size = p.size; orientation = p.orientation
+            template = p.template; color = p.color; size = p.size; orientation = p.orientation; margin = p.margin
             if model.selectedPageIds.count > 1 { scope = .selected }
         }
     }
@@ -251,11 +259,9 @@ struct PaperSheet: View {
     }
 
     private func apply() {
-        let p = original
-        let change = PaperChange(template: template != p.template ? template : nil, color: color != p.color ? color : nil,
-                                 size: size != p.size ? size : nil, orientation: orientation != p.orientation ? orientation : nil)
-        let effective = scope == .all ? PaperChange(template: template, color: color, size: size, orientation: orientation) : change
-        if effective != PaperChange() { model.setPaper(effective, scope: scope, pageId: pageId) }
+        let change = PaperChoice.change(from: original, template: template, color: color, size: size,
+                                        orientation: orientation, margin: margin, scope: scope)
+        if change != PaperChange() { model.setPaper(change, scope: scope, pageId: pageId) }
         dismiss()
     }
 }

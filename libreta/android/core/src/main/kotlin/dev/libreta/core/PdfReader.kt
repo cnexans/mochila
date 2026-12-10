@@ -177,11 +177,15 @@ internal class PdfLexer(
                     if (refs && word.all { it in '0'..'9' }) {
                         // `num gen R`
                         val second = peekWord(pos)
-                        if (second != null && second.first.all { it in '0'..'9' }) {
+                        // The generation may carry a sign (`8 -0 R`, `8 +0 R`): CoreGraphics resolves those.
+                        val gen = second?.first?.removePrefix("-")?.removePrefix("+")
+                        if (second != null && !gen.isNullOrEmpty() && gen.all { it in '0'..'9' } &&
+                            (second.first.length - gen.length) <= 1
+                        ) {
                             val third = peekWord(second.second)
                             if (third != null && third.first == "R") {
                                 pos = third.second
-                                return PdfObj.Ref(word.toIntOrNull() ?: 0, second.first.toIntOrNull() ?: 0)
+                                return PdfObj.Ref(word.toIntOrNull() ?: 0, gen.toIntOrNull() ?: 0)
                             }
                         }
                     }
@@ -382,6 +386,8 @@ internal class PdfDocument private constructor(val data: ByteArray) {
             if (!head.contains("%PDF-")) return Opened.Unreadable
             val doc = PdfDocument(data)
             val readable = doc.readXref()
+            // CoreGraphics refuses a cross-reference whose trailer has no integer `/Size` (a rebuilt one needs none).
+            if (readable && (doc.trailer["Size"] as? PdfObj.Num)?.real != false) return Opened.Unreadable
             if (!doc.setUpEncryption()) return Opened.Locked
             if (!readable) {
                 doc.reconstruct()
@@ -615,8 +621,10 @@ internal class PdfDocument private constructor(val data: ByteArray) {
     private fun setUpEncryption(): Boolean {
         crypt = null
         val enc = trailer["Encrypt"] ?: return true
+        // CoreGraphics ignores an /Encrypt that is not a well-formed standard security handler (review round 3).
+        val dict = dict(enc) ?: return true
+        if (!PdfDecryptor.wellFormed(dict)) return true
         encryptRef = (enc as? PdfObj.Ref)?.num
-        val dict = dict(enc) ?: return false
         val id = ((trailer["ID"] as? PdfObj.Arr)?.items?.firstOrNull() as? PdfObj.Str)?.bytes ?: ByteArray(0)
         crypt = PdfDecryptor.create(dict, id) ?: return false
         // Objects read before the key was known were cached undecrypted.
@@ -635,19 +643,44 @@ internal class PdfDocument private constructor(val data: ByteArray) {
 
     /**
      * The page tree's root `/Count`: CoreGraphics' page count. Null when it is not an integer of at least 1 or exceeds
-     * the number of objects in the cross-reference (a page is at least one object), as CoreGraphics refuses those.
+     * the number of objects, as CoreGraphics refuses those. CoreGraphics' number of objects is the larger of the
+     * trailer's `/Size` − 1 and the highest object number of the cross-reference, free entries included (probed
+     * 2026-12-09: conformance/pdf/files/malformed-dupleaf-*.pdf, where one leaf is repeated up to `/Count`).
      */
     fun pageCount(): Int? {
         val n = resolve(dict(catalog()?.get("Pages"))?.get("Count")) as? PdfObj.Num ?: return null
         if (n.real || !n.value.isFinite() || n.value < 1) return null
-        val objects = xref.values.count { it !is Entry.At || it.offset >= 0 }
+        val size = (resolve(trailer["Size"]) as? PdfObj.Num)?.takeIf { !it.real && it.value.isFinite() }?.value ?: 0.0
+        val objects = maxOf(size - 1, (xref.keys.maxOrNull() ?: 0).toDouble())
         if (n.value > objects) return null
         return n.value.toInt()
     }
 
+    /** What a dictionary of the page tree is to CoreGraphics. */
+    private enum class TreeKind { PAGE, NODE, INVALID }
+
     /**
-     * The first `count` leaves of the page tree, depth-first in `Kids` order (a leaf is a node with `/Type /Page`, or
-     * one with neither `Kids` nor a `Type`; the same leaf may appear twice). Null, as CoreGraphics cannot give one of
+     * CoreGraphics' reading of a page-tree dictionary (probed 2026-12-09, conformance malformed-leaf-*): `/Type /Pages`
+     * is a node when its `Kids` is an array; `/Type /Page` is a page when its `/Parent` is a dictionary (its `Kids`, if
+     * any, are ignored); any other dictionary (no `/Type`, `/Font`, `/XObject`…) is a node when it has a `Kids` array,
+     * else a page when its `/Parent` is a dictionary. Everything else cannot be a page.
+     */
+    private fun treeKind(node: PdfObj.Dict): TreeKind {
+        val type = (resolve(node["Type"]) as? PdfObj.Name)?.name
+        val kids = resolve(node["Kids"]) is PdfObj.Arr
+        val parent = (resolve(node["Parent"]) as? PdfObj.Dict) != null
+        return when {
+            type == "Pages" -> if (kids) TreeKind.NODE else TreeKind.INVALID
+            type == "Page" -> if (parent) TreeKind.PAGE else TreeKind.INVALID
+            kids -> TreeKind.NODE
+            parent -> TreeKind.PAGE
+            else -> TreeKind.INVALID
+        }
+    }
+
+    /**
+     * The first `count` leaves of the page tree, depth-first in `Kids` order (pages as [treeKind] reads them; the
+     * same leaf may appear twice). Null, as CoreGraphics cannot give one of
      * those pages, when a kid before them is not a dictionary, is not a page or a node, is one of its own ancestors,
      * is nested deeper than 64 levels, or the tree has fewer leaves (or needs more than 100 000 visits to find them).
      */
@@ -659,13 +692,13 @@ internal class PdfDocument private constructor(val data: ByteArray) {
         fun walk(node: PdfObj.Dict, depth: Int): Boolean {
             if (++visits > 100_000 || depth > 64 || !path.add(node)) return false
             try {
-                val type = (resolve(node["Type"]) as? PdfObj.Name)?.name
-                val kids = resolve(node["Kids"]) as? PdfObj.Arr
-                when {
-                    type == "Page" || (kids == null && type == null) -> { out.add(node); return true }
-                    kids == null -> return false
+                when (treeKind(node)) {
+                    TreeKind.PAGE -> { out.add(node); return true }
+                    TreeKind.INVALID -> return false
+                    TreeKind.NODE -> {}
                 }
-                for (k in kids!!.items) {
+                val kids = resolve(node["Kids"]) as PdfObj.Arr
+                for (k in kids.items) {
                     if (out.size >= count) return true
                     val child = dict(k) ?: return false
                     if (!walk(child, depth + 1)) return false
@@ -686,9 +719,12 @@ internal class PdfDocument private constructor(val data: ByteArray) {
         val seen = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<PdfObj.Dict, Boolean>())
         fun walk(node: PdfObj.Dict, depth: Int) {
             if (out.size >= limit || depth > 64 || !seen.add(node)) return
-            val type = (resolve(node["Type"]) as? PdfObj.Name)?.name
+            when (treeKind(node)) {
+                TreeKind.PAGE -> { out.add(node); return }
+                TreeKind.INVALID -> return
+                TreeKind.NODE -> {}
+            }
             val kids = resolve(node["Kids"]) as? PdfObj.Arr
-            if (type == "Page" || (kids == null && type != "Pages")) { out.add(node); return }
             for (k in kids?.items ?: emptyList()) {
                 if (out.size >= limit) return
                 val child = dict(k) ?: continue
@@ -705,9 +741,12 @@ internal class PdfDocument private constructor(val data: ByteArray) {
         val seen = HashSet<PdfObj.Dict>()
         fun walk(node: PdfObj.Dict, depth: Int): PdfObj.Dict? {
             if (depth > 64 || !seen.add(node)) return null
-            val type = (node["Type"] as? PdfObj.Name)?.name
+            when (treeKind(node)) {
+                TreeKind.PAGE -> return node
+                TreeKind.INVALID -> return null
+                TreeKind.NODE -> {}
+            }
             val kids = resolve(node["Kids"]) as? PdfObj.Arr
-            if (type == "Page" || (kids == null && type != "Pages")) return node
             for (k in kids?.items ?: emptyList()) {
                 val child = dict(k) ?: continue
                 walk(child, depth + 1)?.let { return it }
@@ -799,27 +838,37 @@ internal object PdfFilters {
     }
 
     private fun inflate(data: ByteArray, out: Out) {
-        val buf = ByteArray(65_536)
         for (nowrap in listOf(false, true)) {
-            out.buf.reset()
-            out.over = false
-            val inf = Inflater(nowrap)
-            try {
-                inf.setInput(data)
-                while (!inf.finished()) {
-                    val n = inf.inflate(buf)
-                    if (n == 0) {
-                        if (inf.needsInput() || inf.needsDictionary()) break
-                    }
-                    if (!out.write(buf, 0, n)) return
-                }
-                if (out.buf.size() > 0 || inf.finished()) return
-            } catch (_: Exception) {
-                // A damaged stream keeps what was inflated before the error.
-                if (out.buf.size() > 0) return
-            } finally {
-                inf.end()
+            when (inflateOnce(data, out, nowrap, 65_536)) {
+                true -> return
+                // Damaged: the bytes inflated in the failing call are lost with a large window, so inflate again
+                // byte by byte and keep everything inflated before the error, as CoreGraphics does (review round 3).
+                null -> { inflateOnce(data, out, nowrap, 1); if (out.buf.size() > 0) return }
+                false -> {}
             }
+        }
+    }
+
+    /** True: done (or over the limit); false: nothing inflated; null: damaged (out holds what came before the error). */
+    private fun inflateOnce(data: ByteArray, out: Out, nowrap: Boolean, window: Int): Boolean? {
+        out.buf.reset()
+        out.over = false
+        val buf = ByteArray(window)
+        val inf = Inflater(nowrap)
+        try {
+            inf.setInput(data)
+            while (!inf.finished()) {
+                val n = inf.inflate(buf)
+                if (n == 0) {
+                    if (inf.needsInput() || inf.needsDictionary()) break
+                }
+                if (!out.write(buf, 0, n)) return true
+            }
+            return if (out.buf.size() > 0 || inf.finished()) true else false
+        } catch (_: Exception) {
+            return null
+        } finally {
+            inf.end()
         }
     }
 
@@ -1188,6 +1237,24 @@ internal class PdfDecryptor private constructor(
             0x28, 0xBF, 0x4E, 0x5E, 0x4E, 0x75, 0x8A, 0x41, 0x64, 0x00, 0x4E, 0x56, 0xFF, 0xFA, 0x01, 0x08,
             0x2E, 0x2E, 0x00, 0xB6, 0xD0, 0x68, 0x3E, 0x80, 0x2F, 0x0C, 0xA9, 0xFE, 0x64, 0x53, 0x69, 0x7A,
         ).map { it.toByte() }.toByteArray()
+
+        /**
+         * What CoreGraphics takes for an encrypted file (probed 2026-12-09, conformance malformed-encrypt-*): `/Filter
+         * /Standard`, integer `/V` 1, 2, 4 or 5, `/R` 2…6 and `/P`, string `/O` and `/U` of 32 bytes (48 from R 5), and
+         * from R 5 a `/UE`. Anything else is read as an unencrypted file.
+         */
+        fun wellFormed(enc: PdfObj.Dict): Boolean {
+            fun int(key: String): Int? = (enc[key] as? PdfObj.Num)?.takeIf { !it.real && it.value.isFinite() }?.value?.toInt()
+            if ((enc["Filter"] as? PdfObj.Name)?.name != "Standard") return false
+            val v = int("V") ?: return false
+            val r = int("R") ?: return false
+            if (v !in setOf(1, 2, 4, 5) || r !in 2..6 || int("P") == null) return false
+            val size = if (r >= 5) 48 else 32
+            val o = (enc["O"] as? PdfObj.Str)?.bytes ?: return false
+            val u = (enc["U"] as? PdfObj.Str)?.bytes ?: return false
+            if (o.size != size || u.size != size) return false
+            return r < 5 || enc["UE"] is PdfObj.Str
+        }
 
         fun create(enc: PdfObj.Dict, id: ByteArray): PdfDecryptor? = runCatching {
             if ((enc["Filter"] as? PdfObj.Name)?.name != "Standard") return null

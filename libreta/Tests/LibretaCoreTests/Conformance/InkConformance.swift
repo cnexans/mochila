@@ -79,6 +79,29 @@ enum InkConformance {
             let pieces = Eraser.split(points: try StoragePure.points(input["points"]), style: try StrokeStyle(json: input["style"]),
                                       path: try pointList(input["path"]), radius: input["radius"]?.doubleValue ?? 0)
             return .array(pieces.map(pointsJSON))
+        case "eraser.pieceAlpha":
+            // Drawn alpha (paint opacity × grain alpha, seed 0) at each probe, for the whole stroke and for the piece
+            // whose samples come nearest the probe after a precise erase: the pieces must draw what the stroke drew.
+            let style = try StrokeStyle(json: input["style"])
+            let pts = try StoragePure.points(input["points"])
+            let pieces = Eraser.split(points: pts, style: style, path: try pointList(input["path"]), radius: input["radius"]?.doubleValue ?? 0)
+            func alpha(_ o: InkOutline, _ p: Point) -> Double {
+                o.paint.opacity * (o.paint.grain.map { InkGeometry.grainAlpha(x: p.x, y: p.y, texture: $0) } ?? 1)
+            }
+            let whole = InkGeometry.outline(points: pts, style: style, seed: 0)
+            let outlines = pieces.map { InkGeometry.outline(points: $0, style: style, seed: 0) }
+            return .array(try (input["probes"]?.arrayValue ?? []).map { v in
+                let p = try point(v)
+                var best = -1, bestD = Double.infinity
+                for (i, piece) in pieces.enumerated() {
+                    for q in piece {
+                        let d = (q.x - p.x) * (q.x - p.x) + (q.y - p.y) * (q.y - p.y)
+                        if d < bestD { bestD = d; best = i }
+                    }
+                }
+                return .object(["whole": .number(round4(alpha(whole, p))), "piece": .int(best),
+                                "pieceAlpha": best >= 0 ? .number(round4(alpha(outlines[best], p))) : .null])
+            })
         case "lasso.select":
             let filter = input["filter"]?.arrayValue.map { LassoFilter(names: $0.compactMap(\.stringValue)) } ?? .all
             return .array(try Lasso.select(polygon: try pointList(input["polygon"]), elements: try elements(input["elements"]),

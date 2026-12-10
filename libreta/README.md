@@ -43,12 +43,18 @@ make app          # app de macOS (XcodeGen + xcodebuild)
 make app-test     # pruebas lógicas de la app (sin interfaz)
 make e2e-ui       # pruebas XCUITest de la app: toman el mouse y el teclado, no toques la Mac mientras corren
 make perf-ui      # rendimiento de la app (compilación Release; informativo, también toma la interfaz)
+make ipad         # app de iPad para el simulador
+make e2e-ipad     # pruebas de iPad en el simulador: lógica, XCUITest y presupuestos de rendimiento (CA12)
 make android      # app de Android (APK de depuración) + sus pruebas unitarias
 make e2e-android  # pruebas en el emulador libreta_e2e (sin ventana) + ida y vuelta de .libreta con la CLI
 make help         # todos los objetivos
 ```
 
 Todas las pruebas usan bibliotecas temporales (`LIBRETA_HOME=$(mktemp -d)`): nunca abren tu biblioteca real.
+Las pruebas con interfaz (`e2e-ui`, `perf-ui`, `e2e-ipad`) necesitan el acceso a las herramientas de desarrollo
+(`sudo DevToolsSecurity -enable`, una vez): sin él, macOS pide una contraseña y las pruebas se quedarían esperando,
+así que no arrancan y lo dicen. Cada corrida tiene plazos: si el ejecutor de pruebas no arranca, se detiene con un
+diagnóstico en lugar de quedarse colgado.
 
 ## Instalar
 

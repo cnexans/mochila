@@ -38,6 +38,7 @@ guesses a location: `LibraryLocation.resolve` takes `$LIBRETA_HOME` or the direc
 | `Assets.kt` | `Assets/` (sniffing, sha256 ids, image import, garbage collection) |
 | `Exchange.kt` | `Exchange/LibretaArchive.swift` (`.libreta`, byte-identical export) |
 | `Ink.kt`, `InkTools.kt` | `Ink/` (outlines, smoothing, stabilizer; eraser, lasso, shape fitting) |
+| `Handwriting.kt` | `Handwriting/HandwritingLayout.swift` («Escritura a texto» geometry, `replaceInkWithText`, `insertHandwriting`) |
 | `Render.kt`, `Covers.kt` | `Render/`, `Paper/`, `Covers/` (display lists, paper geometry, covers) |
 | `Math.kt` | `Math/` (spans, typesetter over a `MathEngine`, SVG → vector paths) |
 | `PdfReader.kt`, `Pdf.kt` | `PDF/` (parser adapted from Lienzo; import, page sizes, text extraction) |
@@ -80,8 +81,10 @@ under `<library>/tmp` while hashing it; `exportNotebook(id, file)` / `exportNote
 the archive in memory. `ArchiveStreamTest.largeArchiveFitsA256MbHeap` round-trips a 60 MB PDF in a child JVM with
 `-Xmx256m`. PDFs are still parsed whole (`PdfDocument` needs random access): one larger than a third of the heap
 (`MemoryBudget.maxInMemoryBytes`) is refused with a Spanish `invalid` instead of running out of memory, and an
-`OutOfMemoryError` while parsing becomes the same error. The app still calls the `ByteArray` forms
-(`AppViewModel`, exports); moving it to the `File`/stream forms is app work.
+`OutOfMemoryError` while parsing becomes the same error. The app uses the stream forms (review round 2, `Documents.kt`):
+a `.libreta` from another app streams from its content URI into `importNotebook(input)`, a PDF is copied to a
+temporary file and imported with `importPdf(file)` (or inserted through `MemoryBudget.loadWhole`), and «Guardar en
+Archivos» streams `exportNotebook(id, out)` into the chosen document.
 
 ## Keeping the cores identical
 
@@ -129,6 +132,7 @@ logging is cut off (its CCT transport backend is unregistered in the manifest, s
 | --- | --- |
 | `make android` | `:app:assembleDebug` + `:app:testDebugUnitTest` (APK in `android/app/build/outputs/apk/debug/`) |
 | `make e2e-android` | CLI fixture, JVM tests, then the instrumented tests on the headless AVD `libreta_e2e` (emulator-5584), then the `.libreta` round trip with the Swift CLI |
+| `make perf-android` | CA12 on the same AVD booted with the Mac's GPU (`-gpu host`; `ANDROID_PERF_GPU=swiftshader_indirect` for the software renderer), informational: `PerfTest` alone (frame times of pan/zoom over 2000 strokes and of wet ink, 300-page open); prints `perf-android.json` |
 
 ### Files (`app/src/main/kotlin/dev/libreta/app/`)
 
@@ -137,12 +141,14 @@ logging is cut off (its CCT transport backend is unregistered in the manifest, s
 | `LibretaApplication.kt`, `LibraryConfig.kt` | installs the core seams (image codec, PDF thumbnails, fonts, MathJax); the one store per process, its single store thread (`Libraries.dispatcher`), `LibraryConfig.overrideRoot` for tests |
 | `MainActivity.kt` | edge-to-edge activity; system pickers (documents, photo picker, camera, «Guardar en Archivos»), share sheet (FileProvider), VIEW/SEND intents (`.libreta`, PDF, images) |
 | `AppViewModel.kt` | library state (filters, folders, trash, search), imports/exports, the open notebook |
-| `LibraryScreen.kt`, `NewNotebookSheet.kt`, `Common.kt`, `Theme.kt` | library (drawer, covers grid, folders, search, sort, «Nueva», menus, trash), new notebook / cover sheet, shared dialogs, light/dark theme |
-| `EditorScreen.kt`, `EditorDialogs.kt` | top bar, tool bar + contextual row (widths, favorite colors, palette, favorite pens, eraser / lasso options), selection menu, pages sheet/rail, color picker, add page, paper, export, search, crop, text style, insert PDF |
-| `EditorModel.kt` | one open notebook: element cache, undo log, selection, text session, every editing action (each one operation), the «Escritura a texto» edits (replace ink with text, insert into a box, scratch-out / split / join) |
-| `NotebookView.kt` | the canvas: layout, zoom, tiles, overlays, front-buffered wet ink, pen/finger/hover/mouse input, palm rejection, gesture-navigation exclusion, in-place text editing |
+| `LibraryScreen.kt`, `NewNotebookSheet.kt`, `Common.kt`, `Theme.kt` | library (drawer, covers grid, folders, search, sort, «Nueva», menus, trash), new notebook / cover sheet («Línea de margen» on ruled paper), shared dialogs, light/dark theme |
+| `EditorScreen.kt`, `EditorDialogs.kt` | top bar (page label with « · PDF» for notebooks with PDF pages, «Renombrar libreta…» in ⋯), tool bar + contextual row (widths, favorite colors, palette, favorite pens, eraser / lasso options), selection menu (kept inside the canvas, wrapping), pages sheet/rail («Todas / Marcadas»), color picker, add page, paper, export, search, crop, text style, insert PDF |
+| `EditorModel.kt` | one open notebook: element cache, undo log, selection, text session, every editing action (each one operation), the «Escritura a texto» edits (replace ink with text, insert into a box, scratch-out / split / join); an undo / redo refused because another session changed the same rows shows the core's message as it is («Otro cambio impide deshacer») and reloads the pages |
+| `NotebookView.kt` | the canvas: layout, zoom, tiles, overlays, front-buffered wet ink, pen/finger/hover/mouse input, palm rejection, gesture-navigation exclusion, in-place text editing (TeX errors and the core's formula-limit notice under the box; the notice also under the selection menu of a selected box) |
 | `WetInk.kt` | wet ink built incrementally (settled pieces outlined once, only the live tail per sample; dirty-rect front-buffer redraws); looks like the committed ink (opacity layer, pencil pressure + grain, highlighter multiplied in the view) |
-| `HandwritingLayout.kt`, `Handwriting.kt`, `HandwritingUi.kt` | «Escritura a texto»: the port of the Apple apps' `HandwritingLayout` (lines, words, baseline/x-height, placement, new-region trigger, gestures over typed text); ML Kit Digital Ink (Spanish model, consented download) and the mode's session (0.8 s pause, shimmer); consent dialog, contextual row, lasso «Convertir a texto» sheet |
+| `Handwriting.kt`, `HandwritingUi.kt` | «Escritura a texto»: ML Kit Digital Ink (Spanish model, consented download) and the mode's session (0.8 s pause, shimmer); consent dialog, contextual row, lasso «Convertir a texto» sheet. The geometry (lines, words, baseline/x-height, placement and frame, new-region trigger, insertion point, gestures over typed text) and the one-step edits are the core's since review round 2: `dev.libreta.core.HandwritingLayout` and `OperationLog.replaceInkWithText` / `insertHandwriting` (`core/.../Handwriting.kt`, pinned by `conformance/handwriting/`); the app only measures the text (`TextBoxPainter`) and recognizes |
+| `Documents.kt` | documents from other apps read without holding them in memory: PDF or `.libreta` told by content, `.libreta` streamed into the core, PDFs through a temporary file in the cache (removed after the import; leftovers older than a day at launch) |
+| `Adaptive.kt` | window width classes (compact < 600 dp, medium < 840 dp, expanded) and what each gets (see "Layouts" below) |
 | `AppIcons.kt` | the toolbar icons of the mockups, from the same SVG paths as the Apple apps' `AppIcon` |
 | `RenderService.kt`, `DisplayListPainter.kt`, `TextBoxPainter.kt`, `Fonts.kt` | tile/preview/thumbnail/cover rendering on 2 background threads (page versions are process-wide, so the caches, which outlive an editor, never hand a reopened notebook its older tiles); core display lists → `Canvas` (highlighter layer in multiply, pencil grain); Markdown + math text boxes (`StaticLayout`, rules of the Apple drawer) |
 | `MathSupport.kt` | MathJax in `androidx.javascriptengine` (fallback: hidden WebView, network blocked) |
@@ -151,6 +157,36 @@ logging is cut off (its CCT transport backend is unregistered in the manifest, s
 
 Build: `shared/mathjax/` and `shared/fonts/` are copied into the APK's assets by the `libretaSharedAssets` task
 (generated source directory), so there is a single copy of each in the repository.
+
+### Layouts
+
+Three widths (`Adaptive.kt`, Material 3 window size classes; tested by `RoundTwoTest` with `wm size`):
+
+| Width | Library | Editor | New notebook |
+| --- | --- | --- | --- |
+| compact (< 600 dp, phones) | modal drawer, covers ≥ 150 dp | search / add page / export in «Más opciones»; thumbnails in a bottom sheet (opened fully expanded); tools (40 dp buttons) above their contextual row | one scrolling column |
+| medium (600–839 dp: unfolded foldables, tablets in portrait) | modal drawer, covers ≥ 172 dp, more spacing | those actions in the top bar; the thumbnails button shows a side rail | two panes: preview, title and title toggle on the left, choices on the right |
+| expanded (≥ 840 dp, tablets) | permanent sidebar, covers ≥ 196 dp | the rail shown by default; from 1100 dp the tools and their contextual row share one bar | two wider panes |
+
+Rows that may not fit (review round 3; checked at 360 dp, the narrowest phone width considered, by `RoundThreeTest`):
+
+- The tools scroll with a fade at the edge that hides some; «Insertar» (Fórmula, Imagen, Cámara, Páginas de un PDF)
+  stays pinned at the end of the row, outside the scrolling part, as in the mockup.
+- The pens' contextual row shows as many favorite colors as leave room for the palette button, the three widths and ☆
+  «Guardar como pluma favorita» (`ContextRowFit`: 3 at 360 dp, 5 at 448 dp, at most 7; the rest are in «Más colores»);
+  what still does not fit (shape chips, «Línea recta», favorite pens) scrolls, with the same fade.
+- «Escritura a texto» without the model: the hint wraps (up to three lines) beside «Descargar modelo», which never
+  scrolls away.
+- The lasso selection's menu is measured and kept 8 dp inside the canvas (moved left at the right edge, below the
+  selection when there is no room above, clamped at the bottom); its actions wrap to a second row when the canvas is
+  narrower than the menu (`SelectionMenuPlacement`).
+- «Añadir página» / «Cambiar papel»: paper colors are the new-notebook sheet's circular swatches with names, sizes and
+  orientations are chips, all wrapping; template names take two lines (hyphenated in Spanish) under 68 dp cells.
+  Template previews on black paper are drawn on white (thin dark rules vanish at thumbnail size and the ten looked
+  alike), in both places.
+- Color swatches get a 1 dp ring in onSurfaceVariant when their contrast with the toolbar is under 1.6 (`SwatchRing`:
+  black and ink blue on the dark toolbar, white on the light one). The rail's four page actions are equal 38 dp
+  buttons (48 dp ones did not fit its 168 dp and the last was squeezed).
 
 ### Export
 
@@ -174,20 +210,31 @@ stays text. A source the core cannot read falls back to a raster page.
   palm is ignored), and the stroke ends when the pen lifts even if the palm stays.
 - Palm rejection: contacts reported as palms (`TOOL_TYPE_PALM`, `FLAG_CANCELED`, or a contact over 20 mm) and touches
   within 2 s of pen use never open the long-press menu and never undo/redo; two/three-finger taps right after the pen
-  are ignored too.
+  are ignored too. Palms never pan, zoom or fling either (review round 3): a pointer once seen as a palm is left out of
+  the gesture's focus and span (with only palms down nothing moves; when the set of counted pointers changes the
+  focus starts again, so nothing jumps), a gesture a palm took part in does not fling, and a contact the system
+  cancels as a palm (`ACTION_CANCEL` with `FLAG_CANCELED`) puts the page back where the gesture found it.
 - Gesture navigation: a 200 dp band (the system maximum) around where the pen hovers or writes is excluded from the
   Back edge swipe on both sides, and a Back that the system still sends during or just after a pen stroke is ignored.
 - Rotation and resizing keep the content point under the upper third of the screen where it was (same page, same
   place).
 - Wet ink: see `WetInk.kt` above; a highlighter's wet stroke is drawn by the view (multiplied like the committed one),
-  the other pens go through the front buffer.
+  the other pens go through the front buffer. While a front-buffered stroke is written the view itself is not
+  invalidated (review round 3: it used to redraw the pages, tiles and overlays on every pen sample, ~40 draws per
+  stroke on the emulator, competing with input on the main thread); it draws again when the stroke ends, snaps to a
+  shape or something else changes.
+- Drawing: the page preview is drawn under a page only where its tiles are missing; once the visible tiles (current
+  or stale) cover it, nothing is drawn twice (no full-screen overdraw on every pan or zoom frame).
 - Mouse/trackpad: wheel scrolls, Ctrl + wheel zooms.
 
 ### Tests
 
-JVM (`app/src/test`): `FormattingTest`, `ToolSettingsTest`, `HandwritingLayoutTest` (the Apple tests' Hershey
+JVM (`app/src/test`): `FormattingTest`, `ToolSettingsTest`, `DocumentsTest` (PDF sniffing, bounded streaming copy),
+`AdaptiveTest` (width classes), `HandwritingLayoutTest` (through the core's `HandwritingLayout`: the Apple tests' Hershey
 fixtures: lines, words, baseline/x-height, placement, ruled snapping, gestures, escaping, accuracy), `NetworkSourceTest`
-(no network API outside the model download), `WordingTest` (Apple glossary, vos).
+(no network API outside the model download), `WordingTest` (Apple glossary, vos), `RoundThreeLayoutTest` (swatch rings,
+how many colors the pens' row shows, the selection menu's placement, folder counts and « · PDF», template previews on
+black paper).
 
 Instrumented (`app/src/androidTest`, on `libreta_e2e`), each against a throwaway library (`TestLibrary`): the pen is
 real injected `MotionEvent`s (`Stylus.kt`: `UiAutomation.injectInputEvent`, stylus source, pressure, tilt,
@@ -204,7 +251,25 @@ orientation, side button, eraser tool type, hover; fingers and two-finger pinche
 | `PaperTest` | CA11 (the 320 paper combinations render from core geometry; paper change of a page / the notebook keeps content in place) |
 | `CrossPlatformTest` | CA10 (the CLI's `.libreta` opened as a `content://` document imports identically and is exported back; a notebook made on the device is exported through the share sheet), PDF and PNG export |
 | `NoNetworkTest` | CA15 (INTERNET only for the model download; no transport backend for ML Kit's logging; a whole session — ink, text with math, exports, PDF import, the handwriting tool without consent — makes zero bytes of traffic) |
-| `ConformanceOnDeviceTest` | CA3 on the device: the whole corpus with Android's ICU/SQLite/codecs and MathJax in the device's JavaScript engine (byte-equal SVG) |
+| `ConformanceOnDeviceTest` | CA3 on the device: the whole corpus (every directory of `conformance/`, handwriting included; a build-time list makes a new directory fail until it runs here) with Android's ICU/SQLite/codecs and MathJax in the device's JavaScript engine (byte-equal SVG) |
+| `RoundTwoTest` | review round 2: a 24 MB `.libreta` from another app imports as a stream (heap growth well under the file size), PDFs through temporary files (import and «Insertar PDF»), undo over another session's change says «Otro cambio impide deshacer», the formula-limit notice (selected and while editing), tablet-landscape and foldable layouts |
+| `RoundThreeTest` | review round 3: the selection menu at the right edge stays in the canvas and «Eliminar» works; every paper color whole (and «Negra» chosen) in «Cambiar papel» and «Añadir página» at 360 dp, «Pentagrama» not cut; «Insertar», the three widths, ☆ and «Descargar modelo» in view at 360 dp, the selection menu wrapping there; the pages sheet showing whole thumbnails; «Marcadas»; «Renombrar libreta…»; palms (`TOOL_TYPE_PALM`, 40 mm, canceled) never scroll while a finger does; a front-buffered stroke draws the view at most 3 times; `**bold**` inside a heading stays bold |
+| `PerfTest` | CA12, informational, only with `make perf-android` (skipped otherwise): frame times panning and zooming a 2000-stroke page and while the pen writes, opening a 300-page notebook |
+
+**A cold emulator** (review round 2: 21 of 45 injected-input tests once timed out on a first cold run, then passed):
+the run is made deterministic at three levels. `app/scripts/prepare-emulator.sh` (run by `make e2e-android` after
+boot) waits for the boot animation and the package manager, turns animations and the system's «not responding»
+dialogs off (`hide_error_dialogs`), resets rotation and any `wm size`/`density` override left by an interrupted run,
+keeps the screen awake and unlocked, closes the shade and system dialogs, and waits (≤ 120 s) for a focused window
+and a 1-minute load under the core count. Every editor test then proves that injected events reach the app's window
+before injecting anything (`DeviceState.ensureInputReaches`: a mouse hover, which neither inks nor counts as pen or
+palm, seen by the window's callback); when they do not, it saves the evidence, clears the usual culprits (system
+dialogs, shade, keyguard, a foreign focused window gets Back) and probes again, and fails at once with the window
+and input state otherwise. A failing test leaves a screenshot and `dumpsys window/input/activity` in the additional
+test output (`DiagnosticsOnFailure`), and `app/scripts/save-test-artifacts.sh` keeps each run's JUnit results,
+additional output and device log in `e2e-artifacts/android/<UTC time>/` (last 5 runs), pass or fail. Booting,
+preparing, keeping the evidence and shutting down live in `app/scripts/with-emulator.sh` (also used by
+`make perf-android`).
 
 `make e2e-android` then imports `android-export.libreta` and `android-roundtrip.libreta` (pulled from the additional
 test output) with the Swift CLI into a temporary library and re-exports them: they must be unchanged, and the round
@@ -214,6 +279,17 @@ trip must equal the CLI's original (`app/scripts/check-libreta-roundtrip.py`, id
 
 - «Escritura a texto» recognizes Spanish only (the SPEC also names English; one model keeps the consented download at
   20 MB).
-- Core changes of 2026-12-09 the app does not use yet: the streaming `.libreta` import (exports already stream),
-  `MathTypesetter.formulaNotice` under text boxes with more than 500 formulas, and showing the undo `conflict` message
-  («Otro cambio impide deshacer») when another device or window changed the same ink.
+- Thumbnails do not scroll the list by themselves while a page is dragged near its edge (drop it on a visible
+  thumbnail, or use «Mover antes / después»).
+- No physical S Pen device has been measured (the agents may not touch the user's devices). On the emulator with the
+  Mac's GPU (`make perf-android`, 2026-12-10, review round 3) CA12 holds: pan over a 2000-stroke page p50 17.0 ms /
+  p95 17.5 ms, zoom p50 16.9 / p95 17.3 ms (budget p95 ≤ 33 ms; frames are capped by the emulator's 60 Hz display),
+  300-page open 459 ms (< 1 s); window frames while the pen writes p95 17.4 ms (the wet ink itself goes through the
+  front buffer, outside these frames: input → ink latency is not measured on Android yet). On the software renderer
+  (`ANDROID_PERF_GPU=swiftshader_indirect`, what e2e-android runs on) pan p95 is 173 ms and zoom 186 ms (250 / 201 ms
+  before the preview overdraw was removed): SwiftShader fills every pixel on the CPU, which says little about a phone.
+  To check on the S26 Ultra by hand: install the debug APK, open a 2000-stroke page (`PerfTest` builds one) and read
+  `adb shell dumpsys gfxinfo dev.libreta.app` after panning and zooming.
+- The Apple and CLI text drawers (`App/Shared/Render/CoreTextBoxDrawer.swift`, `Sources/libreta/Render/
+  CoreTextBoxDrawer.swift`) still toggle bold and italic (`**b**` inside a heading turns bold off there); Android
+  fixed it in review round 3 (emphasis adds to the paragraph's style), the Apple side is the App agent's.

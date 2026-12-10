@@ -55,7 +55,12 @@ object Exports {
         return File(dir, name)
     }
 
-    fun libreta(store: LibretaStore, notebookId: String): ByteArray = store.exportNotebook(notebookId)
+    /** `.libreta` streamed to `out` (buffered; `out` is flushed, not closed). */
+    fun libreta(store: LibretaStore, notebookId: String, out: java.io.OutputStream) {
+        val buffered = java.io.BufferedOutputStream(out, 1 shl 20)
+        store.exportNotebook(notebookId, buffered)
+        buffered.flush()
+    }
 
     /** `.libreta` streamed to a file (memory does not grow with the notebook's assets). */
     fun libreta(store: LibretaStore, notebookId: String, file: File) = store.exportNotebook(notebookId, file)

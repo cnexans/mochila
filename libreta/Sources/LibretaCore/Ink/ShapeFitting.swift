@@ -68,9 +68,10 @@ public struct FittedShape: Hashable, Sendable {
 /// 2. Closed when the gap between the ends ≤ `closeGap` × stroke length (and at least 4 samples).
 /// 3. Open strokes: a **line** when the samples stay close to the chord (see `ShapeThresholds.maxRelativeError`);
 ///    lines within 3° of horizontal/vertical snap. Otherwise an **arrow** when the Ramer–Douglas–Peucker
-///    simplification (ε = max(1, 0.05 × D)) is a straight shaft followed by exactly two barbs: barb ends farther
-///    than 0.15 × shaft from the tip, every other vertex within 0.35 × the longest barb of the tip, barb lengths in
-///    [0.08, 0.7] × shaft, each at 10°–75° from the shaft (cosines in [0.2588, 0.9848]) on opposite sides. The
+///    simplification (ε = max(1, 0.05 × D)) is a straight shaft followed by exactly two barbs: the two vertices
+///    after the tip farthest from it (review round 3: barbs are classified relative to the head, so short heads
+///    convert), every other vertex closer to the tip than 0.15 × shaft and within 0.35 × the longest barb, barb
+///    lengths in [0.08, 0.7] × shaft, each at 10°–75° from the shaft (cosines in [0.2588, 0.9848]) on opposite sides. The
 ///    clean arrow has a symmetric head at ±30° with the mean barb length.
 /// 4. Closed strokes are fitted twice:
 ///    - ellipse: principal axes of the length-weighted segment midpoints (`0.5 × atan2(2Sxy, Sxx − Syy)`), center
@@ -167,16 +168,22 @@ public enum ShapeFitter {
             let d = InkMath.segmentDistanceSquared(p.x, p.y, start.x, start.y, tip.x, tip.y).squareRoot()
             if d > e * shaft { return nil }
         }
-        var barbs: [Point] = []
-        var near: [Point] = []
-        for k in 2..<idx.count {
-            let v = pts[idx[k]]
-            if v.distance(to: tip) >= 0.15 * shaft { barbs.append(v) } else { near.append(v) }
+        // Barbs: the two vertices after the tip farthest from it (in stroke order; ties keep the earlier vertex).
+        // Every other vertex stays near the tip: within 15 % of the shaft and 35 % of the longest barb.
+        let after = (2..<idx.count).map { pts[idx[$0]] }
+        guard after.count >= 2 else { return nil }
+        let ranked = after.indices.sorted {
+            let a = after[$0].distance(to: tip), b = after[$1].distance(to: tip)
+            return a != b ? a > b : $0 < $1
         }
-        guard barbs.count == 2 else { return nil }
+        let pair = ranked.prefix(2).sorted()
+        let barbs = [after[pair[0]], after[pair[1]]]
         let l1 = barbs[0].distance(to: tip), l2 = barbs[1].distance(to: tip)
         let longest = max(l1, l2)
-        for v in near where v.distance(to: tip) > 0.35 * longest { return nil }
+        for k in ranked.dropFirst(2) {
+            let d = after[k].distance(to: tip)
+            if d >= 0.15 * shaft || d > 0.35 * longest { return nil }
+        }
         for l in [l1, l2] where l < 0.08 * shaft || l > 0.7 * shaft { return nil }
         let bx = (start.x - tip.x) / shaft, by = (start.y - tip.y) / shaft
         var sides: [Double] = []
@@ -200,6 +207,12 @@ public enum ShapeFitter {
         let limit = e / 2
         let ellOK = ellipse.map { $0.error <= limit } ?? false
         let polyOK = polygon.map { $0.error <= limit } ?? false
+        // A rectangle with rounded corners: its polygon has extra corners (or none fits) but its straight sides
+        // still run along four perpendicular directions (`roundedRectangle`).
+        if polygon.map({ $0.corners.count > 4 }) ?? true, let rr = roundedRectangle(pts), rr.error <= limit,
+           !(ellOK && ellipse!.error <= rr.error) {
+            return (.rectangle, .object(["points": .array(rr.corners.map { .array([.number($0.x), .number($0.y)]) })]))
+        }
         if let el = ellipse, ellOK {
             var takeEllipse = true
             if let pg = polygon, polyOK {
@@ -225,23 +238,8 @@ public enum ShapeFitter {
     /// resampled at 128 points by arc length, tangents over ±2 samples). Hand-drawn polygons turn at their corners
     /// (≈ 0.9); ellipses turn everywhere.
     static func cornerSharpness(_ pts: [Point], corners: [Point]) -> Double {
-        let n = pts.count
-        var cum = [Double](repeating: 0, count: n + 1)
-        for i in 0..<n { cum[i + 1] = cum[i] + pts[i].distance(to: pts[(i + 1) % n]) }
-        let total = cum[n]
-        guard total > 0 else { return 0 }
         let m = 128
-        var res: [Point] = []
-        res.reserveCapacity(m)
-        var seg = 0
-        for k in 0..<m {
-            let s = total * Double(k) / Double(m)
-            while seg < n - 1 && cum[seg + 1] < s { seg += 1 }
-            let l = cum[seg + 1] - cum[seg]
-            let f = l > 0 ? (s - cum[seg]) / l : 0
-            let a = pts[seg], b = pts[(seg + 1) % n]
-            res.append(Point(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f))
-        }
+        guard let res = resampledClosed(pts, count: m) else { return 0 }
         var turn = [Double](repeating: 0, count: m)
         var sum = 0.0
         for k in 0..<m {
@@ -264,6 +262,116 @@ public enum ShapeFitter {
         var inside = 0.0
         for k in 0..<m where near[k] { inside += turn[k] }
         return inside / sum
+    }
+
+    /// The closed stroke resampled at `count` points evenly spaced by arc length, from the first sample (nil when it
+    /// has no length).
+    static func resampledClosed(_ pts: [Point], count m: Int) -> [Point]? {
+        let n = pts.count
+        guard n >= 2 else { return nil }
+        var cum = [Double](repeating: 0, count: n + 1)
+        for i in 0..<n { cum[i + 1] = cum[i] + pts[i].distance(to: pts[(i + 1) % n]) }
+        let total = cum[n]
+        guard total > 0 else { return nil }
+        var res: [Point] = []
+        res.reserveCapacity(m)
+        var seg = 0
+        for k in 0..<m {
+            let s = total * Double(k) / Double(m)
+            while seg < n - 1 && cum[seg + 1] < s { seg += 1 }
+            let l = cum[seg + 1] - cum[seg]
+            let f = l > 0 ? (s - cum[seg]) / l : 0
+            let a = pts[seg], b = pts[(seg + 1) % n]
+            res.append(Point(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f))
+        }
+        return res
+    }
+
+    /// A rectangle drawn with rounded corners (2026-12-09, review round 2): the closed stroke resampled at 128
+    /// points; the sides' orientation θ = ¼ atan2 of the length-weighted sums of sin 4φ / cos 4φ over the segment
+    /// directions φ (perpendicular sides add up, arcs and the slanted edges of other polygons cancel), which must
+    /// carry ≥ 25 % of the length. In the frame rotated by θ, each of the four sides is the mean offset of the
+    /// segments running within 15° of it on its side of the center; each side needs ≥ 3 such segments spanning
+    /// ≥ 25 % of its length (a house, a hexagon or a stadium fail). The corners go in drawing order from the one
+    /// nearest the first sample, cleaned by `rectangle` (snapping within 5°); error = mean distance of the samples
+    /// to that rectangle / its diagonal.
+    static func roundedRectangle(_ pts: [Point]) -> (corners: [Point], error: Double)? {
+        let m = 128
+        guard let res = resampledClosed(pts, count: m) else { return nil }
+        var sc = 0.0, ss = 0.0, total = 0.0
+        var dirs: [(ux: Double, uy: Double, l: Double)] = []
+        for k in 0..<m {
+            let a = res[k], b = res[(k + 1) % m]
+            let l = a.distance(to: b)
+            guard l > 0 else { dirs.append((1, 0, 0)); continue }
+            let ux = (b.x - a.x) / l, uy = (b.y - a.y) / l
+            let c2 = ux * ux - uy * uy, s2 = 2 * ux * uy
+            sc += l * (c2 * c2 - s2 * s2); ss += l * (2 * s2 * c2)
+            total += l
+            dirs.append((ux, uy, l))
+        }
+        guard total > 0, hypot(sc, ss) >= 0.25 * total else { return nil }
+        let theta = 0.25 * atan2(ss, sc)
+        let ex = cos(theta), ey = sin(theta)
+        var mx = 0.0, my = 0.0
+        for p in res { mx += p.x; my += p.y }
+        mx /= Double(m); my /= Double(m)
+        // Sides: 0 = +u, 1 = +v, 2 = −u, 3 = −v (offsets along the normal; spans along the side).
+        var sum = [Double](repeating: 0, count: 4), count = [Int](repeating: 0, count: 4)
+        var lo = [Double](repeating: .infinity, count: 4), hi = [Double](repeating: -.infinity, count: 4)
+        let cos15 = 0.9659258262890683
+        for k in 0..<m where dirs[k].l > 0 {
+            let a = res[k], b = res[(k + 1) % m]
+            let px = (a.x + b.x) / 2 - mx, py = (a.y + b.y) / 2 - my
+            let u = px * ex + py * ey, v = -px * ey + py * ex
+            let du = dirs[k].ux * ex + dirs[k].uy * ey
+            let side: Int
+            let along: Double
+            if abs(du) >= cos15 {
+                side = v >= 0 ? 1 : 3; along = u              // runs along u: a ±v side
+                sum[side] += v
+            } else if abs(du) <= 0.25881904510252074 {        // sin 15°: runs along v: a ±u side
+                side = u >= 0 ? 0 : 2; along = v
+                sum[side] += u
+            } else {
+                continue
+            }
+            count[side] += 1
+            lo[side] = min(lo[side], along); hi[side] = max(hi[side], along)
+        }
+        guard count.allSatisfy({ $0 >= 3 }) else { return nil }
+        let uPlus = sum[0] / Double(count[0]), vPlus = sum[1] / Double(count[1])
+        let uMinus = sum[2] / Double(count[2]), vMinus = sum[3] / Double(count[3])
+        let width = uPlus - uMinus, height = vPlus - vMinus
+        guard width > 0, height > 0,
+              hi[1] - lo[1] >= 0.25 * width, hi[3] - lo[3] >= 0.25 * width,
+              hi[0] - lo[0] >= 0.25 * height, hi[2] - lo[2] >= 0.25 * height else { return nil }
+        // Corners counter-clockwise in the rotated frame (+u+v, −u+v, −u−v, +u−v), then in drawing order.
+        let frame: [(Double, Double)] = [(uPlus, vPlus), (uMinus, vPlus), (uMinus, vMinus), (uPlus, vMinus)]
+        var corners = frame.map { Point(mx + $0.0 * ex - $0.1 * ey, my + $0.0 * ey + $0.1 * ex) }
+        var area = 0.0
+        for k in 0..<m {
+            let a = res[k], b = res[(k + 1) % m]
+            area += a.x * b.y - b.x * a.y
+        }
+        // The frame's corners turn positively (y down: clockwise on screen); a stroke drawn the other way reverses.
+        if area < 0 { corners.reverse() }
+        var first = 0
+        for j in 1..<4 where corners[j].distance(to: pts[0]) < corners[first].distance(to: pts[0]) { first = j }
+        corners = Array(corners[first...] + corners[..<first])
+        guard let rect = rectangle(corners), let pb = Rect.bounding(rect) else { return nil }
+        let pdiag = hypot(pb.w, pb.h)
+        guard pdiag > 0 else { return nil }
+        var err = 0.0
+        for p in pts {
+            var best = Double.infinity
+            for j in 0..<4 {
+                let a = rect[j], b = rect[(j + 1) % 4]
+                best = min(best, InkMath.segmentDistanceSquared(p.x, p.y, a.x, a.y, b.x, b.y))
+            }
+            err += best.squareRoot()
+        }
+        return (rect, err / Double(pts.count) / pdiag)
     }
 
     static func fitEllipse(_ pts: [Point]) -> EllipseFit? {

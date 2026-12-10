@@ -29,7 +29,11 @@ abstract class EditorTestBase {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @get:Rule
-    val chain: RuleChain = RuleChain.outerRule(library).around(compose)
+    val testName = org.junit.rules.TestName()
+
+    /** Innermost: a failing test's screenshot and window/input state are saved while its activity is still up. */
+    @get:Rule
+    val chain: RuleChain = RuleChain.outerRule(library).around(compose).around(DiagnosticsOnFailure())
 
     val vm: AppViewModel get() = compose.activity.vm
     val model: EditorModel get() = vm.editor.value ?: error("no editor")
@@ -37,8 +41,8 @@ abstract class EditorTestBase {
 
     fun openEditor(pageId: String? = null): NotebookView {
         compose.runOnUiThread { vm.openNotebook(notebookId, pageId) }
-        try {
-            return eventually(what = "the editor") {
+        val view = try {
+            eventually(what = "the editor") {
                 view()?.takeIf { v ->
                     var ok = false
                     ui { ok = v.width > 0 && v.model.state.value.pages.isNotEmpty() && v.model.scene(v.model.state.value.pages[0].id) != null }
@@ -52,6 +56,10 @@ abstract class EditorTestBase {
                     "pages=${vm.editor.value?.state?.value?.pages?.size}", e,
             )
         }
+        // Injected pen and finger events must reach this window (DeviceState: on a cold emulator another window can
+        // be in the way); proven with a harmless probe before the test injects anything.
+        DeviceState.ensureInputReaches(compose.activity, view, ::ui, javaClass.simpleName + "." + testName.methodName)
+        return view
     }
 
     fun view(): NotebookView? {

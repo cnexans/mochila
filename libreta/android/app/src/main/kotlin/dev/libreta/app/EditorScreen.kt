@@ -1,5 +1,6 @@
 package dev.libreta.app
 
+import dev.libreta.core.HandwritingLayout
 import android.graphics.PointF
 import android.graphics.RectF
 import androidx.activity.compose.BackHandler
@@ -15,6 +16,8 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -28,6 +31,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -94,6 +98,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush as GBrush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -119,6 +125,7 @@ import dev.libreta.core.EraserSize
 import dev.libreta.core.InkGeometry
 import dev.libreta.core.InkTool
 import dev.libreta.core.LassoFilter
+import dev.libreta.core.PageBackground
 import dev.libreta.core.PaperColor
 import dev.libreta.core.Point
 import kotlinx.coroutines.launch
@@ -139,6 +146,7 @@ sealed class EditorDialog {
     object InsertPdf : EditorDialog()
     object HandwritingConsent : EditorDialog()
     data class Convert(val pageId: String, val strokeIds: List<String>) : EditorDialog()
+    object Rename : EditorDialog()
 }
 
 /**
@@ -153,9 +161,11 @@ fun EditorScreen(vm: AppViewModel, model: EditorModel, host: AppHost, snackbar: 
     val tools by Tools.state.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val wide = LocalConfiguration.current.screenWidthDp >= 840
+    // Foldables and tablets (Adaptive.kt): the actions in the top bar and a thumbnails rail (shown by default on tablets).
+    val size = widthClass()
+    val wide = size != WidthClass.COMPACT
     var dialog by remember { mutableStateOf<EditorDialog?>(null) }
-    var railVisible by remember { mutableStateOf(wide) }
+    var railVisible by remember(size) { mutableStateOf(size == WidthClass.EXPANDED) }
     var selectionFrame by remember { mutableStateOf<RectF?>(null) }
     var selectionDragging by remember { mutableStateOf(false) }
     var zoomLabel by remember { mutableStateOf<String?>(null) }
@@ -237,7 +247,7 @@ fun EditorScreen(vm: AppViewModel, model: EditorModel, host: AppHost, snackbar: 
                 title = {
                     Column {
                         Text(state.notebook.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                        Text(state.pageLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Text(state.pageLabel + if (state.pages.any { it.background is PageBackground.Pdf }) " · PDF" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.testTag("editor.pageLabel"))
                     }
                 },
@@ -306,7 +316,9 @@ fun EditorScreen(vm: AppViewModel, model: EditorModel, host: AppHost, snackbar: 
 
     when (val d = dialog) {
         EditorDialog.Pages -> {
-            val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+            // Fully expanded at once: half expanded, the thumbnails sat behind the navigation bar (the panel is at most
+            // 560 dp tall anyway).
+            val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
             ModalBottomSheet({ dialog = null }, sheetState = sheet) {
                 PagesPanel(model, rail = false, onPick = { model.goToPage(it); dialog = null }, onDialog = { dialog = it })
             }
@@ -326,6 +338,10 @@ fun EditorScreen(vm: AppViewModel, model: EditorModel, host: AppHost, snackbar: 
         EditorDialog.InsertPdf -> InsertPdfDialog(vm, model, host, { dialog = null })
         EditorDialog.HandwritingConsent -> HandwritingConsentDialog(model, { dialog = null })
         is EditorDialog.Convert -> ConvertDialog(model, d.pageId, d.strokeIds, { dialog = null })
+        EditorDialog.Rename -> TextInputDialog("Renombrar libreta", state.notebook.title, "Renombrar", label = "Título", onDismiss = { dialog = null }) {
+            dialog = null
+            model.renameNotebook(it) { vm.refresh() }
+        }
         null -> {}
     }
 }
@@ -366,6 +382,7 @@ private fun MoreMenu(model: EditorModel, view: NotebookView, wide: Boolean, tool
                 DropdownMenuItem({ Text("Añadir página") }, { open = false; onDialog(EditorDialog.AddPage) }, modifier = Modifier.testTag("more.addPage"))
                 DropdownMenuItem({ Text("Exportar") }, { open = false; onDialog(EditorDialog.Export) }, modifier = Modifier.testTag("more.export"))
             }
+            DropdownMenuItem({ Text("Renombrar libreta…") }, { open = false; onDialog(EditorDialog.Rename) }, modifier = Modifier.testTag("more.rename"))
             DropdownMenuItem({ Text("Pegar") }, { open = false; view.visibleCenter()?.let { (p, pt) -> model.paste(p, pt) } },
                 enabled = ElementClipboard.data != null, modifier = Modifier.testTag("more.paste"))
             DropdownMenuItem({ Text("Seleccionar todo") }, { open = false; model.selectAll() }, modifier = Modifier.testTag("more.selectAll"))
@@ -397,14 +414,25 @@ private fun ToolBar(model: EditorModel, view: NotebookView, tools: ToolSettings,
     val paper = state.currentPage?.paper?.color ?: PaperColor.WHITE
     var insert by remember { mutableStateOf(false) }
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
-        Column(Modifier.navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp)) {
-            Row(Modifier.horizontalScroll(rememberScrollState()).semantics { contentDescription = "Herramientas" }, verticalAlignment = Alignment.CenterVertically) {
-                for (t in EditorTool.values()) {
-                    val selected = tools.tool == t
-                    ToolButton(toolIcon(t), t.displayName, selected, Modifier.testTag("tool:" + t.raw), tint = penTint(t, tools, paper)) { Tools.select(t) }
+        // Very wide windows (tablets in landscape): tools and contextual row side by side, so more of the page shows.
+        val oneRow = widthDp() >= WidthClass.ONE_ROW_TOOLBAR_DP
+        // Phones: smaller tool buttons; the tools scroll (with a fade at the edge that hides some) while «Insertar»
+        // stays pinned at the end, always visible, as in the mockup.
+        val compact = widthDp() < 600
+        val toolRow: @Composable (Modifier) -> Unit = { mod ->
+            Row(mod, verticalAlignment = Alignment.CenterVertically) {
+                val scroll = rememberScrollState()
+                Row(
+                    Modifier.weight(1f, fill = false).fadingEdges(scroll).horizontalScroll(scroll).semantics { contentDescription = "Herramientas" }.testTag("tools.row"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    for (t in EditorTool.values()) {
+                        val selected = tools.tool == t
+                        ToolButton(toolIcon(t), t.displayName, selected, Modifier.testTag("tool:" + t.raw), tint = penTint(t, tools, paper), compact = compact) { Tools.select(t) }
+                    }
                 }
                 Box {
-                    ToolButton(Icons.Outlined.Add, "Insertar", false, Modifier.testTag("tool:insert")) { insert = true }
+                    ToolButton(Icons.Outlined.Add, "Insertar", false, Modifier.testTag("tool:insert"), compact = compact) { insert = true }
                     DropdownMenu(insert, { insert = false }) {
                         DropdownMenuItem({ Text("Fórmula") }, {
                             insert = false
@@ -414,7 +442,7 @@ private fun ToolBar(model: EditorModel, view: NotebookView, tools: ToolSettings,
                         DropdownMenuItem({ Text("Imagen") }, {
                             insert = false
                             host.pickImage { uri -> insertImage(model, view, host, uri) }
-                        }, leadingIcon = { Icon(AppIcons.image, null) })
+                        }, leadingIcon = { Icon(AppIcons.image, null) }, modifier = Modifier.testTag("insert.image"))
                         DropdownMenuItem({ Text("Cámara") }, {
                             insert = false
                             host.takePhoto { uri -> insertImage(model, view, host, uri) }
@@ -424,7 +452,21 @@ private fun ToolBar(model: EditorModel, view: NotebookView, tools: ToolSettings,
                     }
                 }
             }
-            ContextRow(model, tools, paper, onDialog)
+        }
+        if (oneRow) {
+            Row(
+                Modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                toolRow(Modifier.weight(1f, fill = false))
+                VerticalDivider(Modifier.height(32.dp))
+                ContextRow(model, tools, paper, onDialog, Modifier.weight(1f, fill = false))
+            }
+        } else {
+            Column(Modifier.navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp)) {
+                toolRow(Modifier.fillMaxWidth())
+                ContextRow(model, tools, paper, onDialog)
+            }
         }
     }
 }
@@ -464,26 +506,43 @@ private fun penTint(t: EditorTool, tools: ToolSettings, paper: PaperColor): Colo
 }
 
 @Composable
-private fun ToolButton(icon: ImageVector, label: String, selected: Boolean, modifier: Modifier = Modifier, tint: Color? = null, onClick: () -> Unit) {
+private fun ToolButton(
+    icon: ImageVector, label: String, selected: Boolean, modifier: Modifier = Modifier, tint: Color? = null, compact: Boolean = false,
+    onClick: () -> Unit,
+) {
     val bg = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+    val side = if (compact) 40.dp else 44.dp
     IconButton(
         onClick,
-        modifier.size(width = 44.dp, height = 44.dp).clip(RoundedCornerShape(14.dp)).background(bg)
+        modifier.size(width = side, height = side).clip(RoundedCornerShape(14.dp)).background(bg)
             .semantics { contentDescription = label; role = Role.Button; this.selected = selected; if (selected) stateDescription = "Seleccionada" },
     ) {
         Icon(icon, null, tint = tint ?: if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
+/**
+ * The tool's contextual row. Pens: as many favorite colors as leave room for the palette, the three widths and ☆
+ * (at least two; the rest are in «Más colores»), so those never scroll out of sight on a phone; whatever does not fit
+ * scrolls, with a fade at the edge that hides some. «Escritura a texto» has a wrapping hint and its button instead.
+ */
 @Composable
-private fun ContextRow(model: EditorModel, tools: ToolSettings, paper: PaperColor, onDialog: (EditorDialog) -> Unit) {
+private fun ContextRow(model: EditorModel, tools: ToolSettings, paper: PaperColor, onDialog: (EditorDialog) -> Unit, modifier: Modifier = Modifier.fillMaxWidth()) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+    if (tools.tool == EditorTool.HANDWRITING) {
+        HandwritingRow(onDialog, Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp).testTag("contextRow"))
+        return@BoxWithConstraints
+    }
+    val gap = if (maxWidth < 600.dp) 4.dp else 6.dp
+    val swatches = ContextRowFit.swatches(maxWidth.value, gap.value)
+    val scroll = rememberScrollState()
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 6.dp, bottom = 2.dp).testTag("contextRow"),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+        Modifier.fadingEdges(scroll).horizontalScroll(scroll).padding(top = 6.dp, bottom = 2.dp).testTag("contextRow"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap),
     ) {
         val ink = tools.tool.inkTool
         when {
-            tools.tool == EditorTool.HANDWRITING -> HandwritingRow(onDialog)
+            tools.tool == EditorTool.HANDWRITING -> {}
             ink != null -> {
                 if (tools.tool == EditorTool.SHAPES) {
                     // The shape drawn by dragging, or «Ajustar al trazo» (the ink is fitted), as on Mac and iPad.
@@ -496,7 +555,7 @@ private fun ContextRow(model: EditorModel, tools: ToolSettings, paper: PaperColo
                     VerticalDivider(Modifier.height(24.dp))
                 }
                 val current = tools.color(ink, paper)
-                val favorites = (listOf(PaperColorsDefaultInk(paper)) + tools.favoriteColors).distinct().take(7)
+                val favorites = (listOf(PaperColorsDefaultInk(paper)) + tools.favoriteColors).distinct().take(swatches)
                 for (hex in favorites) {
                     Swatch(hex, InkPalette.name(hex), hex.equals(current, true)) { Tools.setColor(ink, hex) }
                 }
@@ -523,6 +582,7 @@ private fun ContextRow(model: EditorModel, tools: ToolSettings, paper: PaperColo
                         Box(Modifier.size((4 + 4 * i).dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface))
                     }
                 }
+                IconButton({ Tools.saveFavoritePen(paper) }, Modifier.size(36.dp).testTag("pen.saveFavorite")) { Icon(Icons.Outlined.StarBorder, "Guardar como pluma favorita") }
                 if (ink == InkTool.HIGHLIGHTER) {
                     FilterChip(tools.highlighterStraight, { Tools.update { it.copy(highlighterStraight = !it.highlighterStraight) } }, { Text("Línea recta") })
                 }
@@ -532,7 +592,6 @@ private fun ContextRow(model: EditorModel, tools: ToolSettings, paper: PaperColo
                         leadingIcon = { Box(Modifier.size(12.dp).clip(CircleShape).background(Color(android.graphics.Color.parseColor(pen.color)))) },
                         modifier = Modifier.semantics { contentDescription = "Pluma favorita: " + pen.label })
                 }
-                IconButton({ Tools.saveFavoritePen(paper) }, Modifier.size(36.dp)) { Icon(Icons.Outlined.StarBorder, "Guardar como pluma favorita") }
             }
             tools.tool == EditorTool.ERASER -> {
                 for (m in EraserMode.values()) {
@@ -561,12 +620,54 @@ private fun ContextRow(model: EditorModel, tools: ToolSettings, paper: PaperColo
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(8.dp))
         }
     }
+    }
 }
+
+/** How many favorite colors the pens' contextual row shows in `widthDp`: the rest of the row always fits. */
+object ContextRowFit {
+    /** Swatch, palette, width and ☆ buttons are 36 dp; 8 dp before the widths; `gapDp` between items. */
+    fun swatches(widthDp: Float, gapDp: Float): Int {
+        // N swatches + palette + spacer + 3 widths + ☆ = N + 6 items, N + 5 gaps.
+        val fixed = 36f + 8f + 3 * 36f + 36f + 5 * gapDp
+        val n = ((widthDp - fixed - 2f) / (36f + gapDp)).toInt()
+        return n.coerceIn(2, 7)
+    }
+}
+
+/** A fade at the edges of a horizontally scrolling row where more content hides (the row scrolls). */
+fun Modifier.fadingEdges(state: androidx.compose.foundation.ScrollState, width: androidx.compose.ui.unit.Dp = 20.dp): Modifier = this
+    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val w = width.toPx().coerceAtMost(size.width / 2)
+        if (state.canScrollBackward) drawRect(
+            GBrush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = w),
+            size = androidx.compose.ui.geometry.Size(w, size.height), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+        )
+        if (state.canScrollForward) drawRect(
+            GBrush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - w, endX = size.width),
+            topLeft = androidx.compose.ui.geometry.Offset(size.width - w, 0f),
+            size = androidx.compose.ui.geometry.Size(w, size.height), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+        )
+    }
 
 private fun PaperColorsDefaultInk(paper: PaperColor) = dev.libreta.core.PaperPalette.colors(paper).defaultInk.hexRGB
 
+/**
+ * A color button. Unselected, it has a faint ring, or a clear 1 dp ring in onSurfaceVariant when its color is close
+ * to what it sits on (black or ink blue on the dark toolbar, white on the light one), so it never disappears.
+ */
 @Composable
-fun Swatch(hex: String, name: String, selected: Boolean, size: androidx.compose.ui.unit.Dp = 36.dp, onClick: () -> Unit) {
+fun Swatch(
+    hex: String, name: String, selected: Boolean, size: androidx.compose.ui.unit.Dp = 36.dp,
+    background: Color = MaterialTheme.colorScheme.surfaceContainer, onClick: () -> Unit,
+) {
+    val argb = android.graphics.Color.parseColor(hex)
+    val ring = when {
+        selected -> MaterialTheme.colorScheme.primary
+        SwatchRing.needsRing(argb, background.toArgb()) -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> Color(0x33000000)
+    }
     Box(
         Modifier.size(size).clickableNoIndication(onClick).semantics {
             contentDescription = name; role = Role.RadioButton; this.selected = selected
@@ -574,8 +675,8 @@ fun Swatch(hex: String, name: String, selected: Boolean, size: androidx.compose.
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(size - 10.dp).clip(CircleShape).background(Color(android.graphics.Color.parseColor(hex)))
-                .border(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else Color(0x33000000), CircleShape),
+            Modifier.size(size - 10.dp).clip(CircleShape).background(Color(argb))
+                .border(if (selected) 2.dp else 1.dp, ring, CircleShape),
         )
     }
 }
@@ -603,21 +704,35 @@ private fun TextBar(model: EditorModel, view: NotebookView, onDialog: (EditorDia
     @Suppress("UNUSED_EXPRESSION") model
 }
 
-/** The lasso selection's menu, floating above (or below) the selection. */
+/**
+ * The lasso selection's menu, floating above (or below) the selection and always inside the canvas: it is measured, at
+ * most as wide as the canvas (its actions wrap to a second row when they do not fit), and placed at the selection's
+ * left edge, moved left when it would cross the right edge (so «Eliminar» never ends up off-screen).
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SelectionMenu(model: EditorModel, view: NotebookView, frame: RectF, host: AppHost, onDialog: (EditorDialog) -> Unit) {
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val els = model.selectedElements()
     val single = els.singleOrNull()
-    val menuH = with(density) { 52.dp.toPx() }
-    val y = if (frame.top - menuH - 40 * density.density > 0) frame.top - menuH - 36 * density.density else frame.bottom + 8 * density.density
-    val x = (frame.left).coerceAtLeast(0f)
     Surface(
         shape = RoundedCornerShape(16.dp), shadowElevation = 6.dp, tonalElevation = 3.dp,
-        modifier = Modifier.offset { IntOffset(x.roundToInt(), y.roundToInt()) }.wrapContentSize().testTag("selection.menu"),
+        modifier = Modifier
+            .layout { m, c ->
+                val margin = (8 * density.density).roundToInt()
+                val maxW = maxOf(0, c.maxWidth - 2 * margin)
+                val p = m.measure(c.copy(minWidth = 0, minHeight = 0, maxWidth = maxW))
+                val gap = 36 * density.density
+                val above = frame.top - p.height - gap
+                val y = if (above > 4 * density.density) above else frame.bottom + 8 * density.density
+                val pos = SelectionMenuPlacement.place(frame.left, y, p.width, p.height, c.maxWidth, c.maxHeight, margin)
+                layout(c.maxWidth, c.maxHeight) { p.place(pos.first, pos.second) }
+            }
+            .testTag("selection.menu"),
     ) {
-        Row(Modifier.padding(horizontal = 4.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+      Column {
+        FlowRow(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.Center) {
             @Composable
             fun action(icon: ImageVector, label: String, tag: String, onClick: () -> Unit) {
                 IconButton(onClick, Modifier.testTag("selection.$tag")) { Icon(icon, label) }
@@ -654,6 +769,44 @@ private fun SelectionMenu(model: EditorModel, view: NotebookView, frame: RectF, 
             }
             action(Icons.Outlined.Delete, "Eliminar", "delete") { model.deleteSelection() }
         }
+        // A selected text box with more formulas than it caches (the rest show as TeX): the core's notice.
+        val markdown = (single?.content as? ElementContent.Text)?.data?.markdown
+        val notice = remember(markdown) { markdown?.let { dev.libreta.core.MathTypesetter.formulaNotice(it) } }
+        if (notice != null) {
+            Text(
+                notice, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp).widthIn(max = 320.dp).testTag("selection.formulaNotice"),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+      }
+    }
+}
+
+/** Whether a swatch needs a visible ring: its contrast with the background (WCAG ratio) is under 1.6. */
+object SwatchRing {
+    private fun channel(c: Int): Double {
+        val v = c / 255.0
+        return if (v <= 0.03928) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4)
+    }
+
+    fun luminance(argb: Int): Double =
+        0.2126 * channel((argb shr 16) and 0xFF) + 0.7152 * channel((argb shr 8) and 0xFF) + 0.0722 * channel(argb and 0xFF)
+
+    fun contrast(a: Int, b: Int): Double {
+        val la = luminance(a)
+        val lb = luminance(b)
+        return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
+    }
+
+    fun needsRing(color: Int, background: Int): Boolean = contrast(color, background) < 1.6
+}
+
+/** Where a floating menu goes inside its container (pixels): wanted position, kept `margin` inside every edge. */
+object SelectionMenuPlacement {
+    fun place(x: Float, y: Float, width: Int, height: Int, containerWidth: Int, containerHeight: Int, margin: Int): Pair<Int, Int> {
+        val px = x.roundToInt().coerceAtMost(containerWidth - margin - width).coerceAtLeast(margin)
+        val py = y.roundToInt().coerceAtMost(containerHeight - margin - height).coerceAtLeast(margin)
+        return px to py
     }
 }
 

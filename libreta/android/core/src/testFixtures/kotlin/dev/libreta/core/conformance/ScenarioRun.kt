@@ -3,8 +3,9 @@ package dev.libreta.core.conformance
 import dev.libreta.core.AssetInspector
 import dev.libreta.core.CanonicalJson
 import dev.libreta.core.CoverSpec
-import dev.libreta.core.ElementContent
 import dev.libreta.core.Element
+import dev.libreta.core.ElementContent
+import dev.libreta.core.HandwritingLayout
 import dev.libreta.core.IdGenerator
 import dev.libreta.core.ImageData
 import dev.libreta.core.JsonReader
@@ -38,6 +39,7 @@ import dev.libreta.core.exportNotebook
 import dev.libreta.core.folders
 import dev.libreta.core.importImage
 import dev.libreta.core.importNotebook
+import dev.libreta.core.insertHandwriting
 import dev.libreta.core.insertPages
 import dev.libreta.core.json
 import dev.libreta.core.jsonObj
@@ -52,6 +54,7 @@ import dev.libreta.core.removeElements
 import dev.libreta.core.renameFolder
 import dev.libreta.core.renameNotebook
 import dev.libreta.core.replaceElements
+import dev.libreta.core.replaceInkWithText
 import dev.libreta.core.requireElement
 import dev.libreta.core.requireNotebook
 import dev.libreta.core.requirePage
@@ -328,6 +331,23 @@ class ScenarioRun(home: File, private val root: File) : AutoCloseable {
                 op(rec, "elements" to JsonValue.Arr(els.map(::elementJson)))
             }
             "bringToFront" -> { store.bringToFront(refs(s["elements"])); JsonValue.Null }
+            // «Escritura a texto» (one operation each, through the session's log)
+            "replaceInkWithText" -> {
+                val e = log(s).replaceInkWithText(
+                    refs(s["strokes"]), TextData.fromJson(s["data"]), ref(s["page"]), s["keepInk"]?.boolValue ?: false,
+                )
+                label(s, e.id)
+                jsonObj("element" to elementJson(e))
+            }
+            "insertHandwriting" -> {
+                var e = store.requireElement(ref(s["element"]))
+                val c = e.content
+                if (c is ElementContent.Text) {
+                    val markdown = HandwritingLayout.inserting(s["text"]?.stringValue ?: "", c.data.markdown, c.data.mode, s["index"]?.intValue)
+                    e = e.copy(content = ElementContent.Text(c.data.copy(markdown = markdown)))
+                }
+                jsonObj("element" to elementJson(log(s).insertHandwriting(refs(s["strokes"]), e)))
+            }
             "elements" -> JsonValue.Arr(store.elements(ref(s["page"])).map(::elementJson))
             "elementsIn" -> {
                 val r = JsonReader(s["rect"], "rect")

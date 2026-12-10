@@ -25,13 +25,33 @@ data class MathSpan(val tex: String, val display: Boolean, val range: IntRange) 
 /** Runs the bundle's `LibretaMath.typeset(tex, display)`; returns its raw JSON string (`{"svg"}` or `{"error"}`). */
 fun interface MathEngine {
     fun typeset(tex: String, display: Boolean): String
+
+    /**
+     * [typeset] stopped after [timeoutMs] milliseconds: engines that can interrupt MathJax (terminate the isolate and
+     * start a new one) override it and throw [MathTimeoutException]; the default runs to the end, and the core then
+     * treats a call over the limit as «Fórmula demasiado compleja».
+     */
+    fun typeset(tex: String, display: Boolean, timeoutMs: Long): String = typeset(tex, display)
 }
 
-/** TeX → cached SVG with metrics (LibretaCore `MathTypesetter`), over an installed [MathEngine]. */
+/** Thrown by a [MathEngine] that stopped MathJax at the time limit. */
+class MathTimeoutException : Exception("MathJax time limit")
+
+/**
+ * TeX → cached SVG with metrics (LibretaCore `MathTypesetter`), over an installed [MathEngine]. Same budgets: one
+ * formula may take [FORMULA_TIME_LIMIT_MS] (over it, or over the SVG parsing budget, it is [TOO_COMPLEX]), one
+ * [refresh] typesets new formulas for at most [REFRESH_TIME_LIMIT_MS], and results (errors included) are memoized
+ * per (tex, display).
+ */
 class MathTypesetter(private val engine: MathEngine) {
     companion object {
         const val BUNDLE_FILE_NAME = "mathjax-tex-svg.js"
         const val MAX_TEX_BYTES = 20_000
+        const val FORMULA_TIME_LIMIT_MS = 3_000L
+        const val REFRESH_TIME_LIMIT_MS = 8_000L
+        const val TOO_COMPLEX = "Fórmula demasiado compleja"
+        private const val MEMO_ENTRIES = 2_000
+        private const val MEMO_BYTES = 32_000_000L
 
         /** Shown by the apps under a text box with more than [Limits.MAX_FORMULAS_PER_TEXT] distinct formulas. */
         const val TOO_MANY_FORMULAS = "Este cuadro tiene más de 500 fórmulas: las demás se muestran como TeX"
@@ -109,36 +129,89 @@ class MathTypesetter(private val engine: MathEngine) {
 
     private val lock = Any()
 
-    fun typeset(tex: String, display: Boolean, fontSize: Double = 14.0): MathCache {
+    /** Milliseconds one formula may run (tests lower it). */
+    @Volatile
+    var timeLimitMs: Long = FORMULA_TIME_LIMIT_MS
+
+    /** Memo: `svg:` + SVG or `err:` + message, oldest first. */
+    private val memo = LinkedHashMap<String, String>(64, 0.75f, false)
+    private var memoBytes = 0L
+
+    fun typeset(tex: String, display: Boolean, fontSize: Double = 14.0): MathCache = typeset(tex, display, fontSize, true)!!
+
+    private fun typeset(tex: String, display: Boolean, fontSize: Double, runEngine: Boolean): MathCache? {
         val trimmed = Unicode.trimSpacesAndNewlines(tex)
         if (trimmed.isEmpty()) throw MathError(tex, "Fórmula vacía")
         if (utf8Length(tex) > MAX_TEX_BYTES) throw MathError(tex, "Fórmula demasiado larga")
-        val raw = synchronized(lock) { runCatching { engine.typeset(tex, display) }.getOrDefault("") }
-        val json = runCatching { JsonValue.parse(raw) }.getOrNull() ?: throw MathError(tex, "MathJax no respondió")
-        json["error"]?.stringValue?.let { throw MathError(tex, it) }
-        val svg = json["svg"]?.stringValue
-        val m = svg?.takeIf { utf8Length(it) <= Limits.MAX_MATH_SVG_BYTES }?.let { MathSvg.metrics(it, fontSize) }
-            ?: throw MathError(tex, "MathJax devolvió un SVG no válido")
+        val key = (if (display) "D" else "I") + tex
+        val result = synchronized(lock) {
+            memo[key] ?: run {
+                if (!runEngine) return null
+                val r = run(tex, display) ?: throw MathError(tex, "MathJax no respondió")
+                remember(key, r)
+                r
+            }
+        }
+        if (result.startsWith("err:")) throw MathError(tex, result.substring(4))
+        val svg = result.substring(4)
+        val m = MathSvg.metrics(svg, fontSize) ?: throw MathError(tex, "MathJax devolvió un SVG no válido")
         return MathCache(tex, display, svg, m.width, m.height, m.depth)
+    }
+
+    /** Runs the engine (lock held): `svg:…` / `err:…`, or null when it gave no answer (not memoized). */
+    private fun run(tex: String, display: Boolean): String? {
+        val limit = timeLimitMs
+        val start = System.nanoTime()
+        val raw = try {
+            engine.typeset(tex, display, limit)
+        } catch (_: MathTimeoutException) {
+            return "err:$TOO_COMPLEX"
+        } catch (_: Exception) {
+            ""
+        }
+        if ((System.nanoTime() - start) / 1_000_000 > limit) return "err:$TOO_COMPLEX"
+        val json = runCatching { JsonValue.parse(raw) }.getOrNull() ?: return null
+        json["error"]?.stringValue?.let { return "err:$it" }
+        val svg = json["svg"]?.stringValue
+        if (svg == null || utf8Length(svg) > Limits.MAX_MATH_SVG_BYTES || MathSvg.rootViewBox(svg) == null) {
+            return "err:MathJax devolvió un SVG no válido"
+        }
+        if (!MathSvg.withinBudget(svg)) return "err:$TOO_COMPLEX"
+        return "svg:$svg"
+    }
+
+    private fun remember(key: String, value: String) {
+        memo[key] = value
+        memoBytes += utf8Length(value) + utf8Length(key)
+        val it = memo.entries.iterator()
+        while ((memo.size > MEMO_ENTRIES || memoBytes > MEMO_BYTES) && it.hasNext()) {
+            val e = it.next()
+            memoBytes -= utf8Length(e.value) + utf8Length(e.key)
+            it.remove()
+        }
     }
 
     /**
      * The text's `math` refreshed (LibretaCore `refresh`): the first [Limits.MAX_FORMULAS_PER_TEXT] distinct formulas,
-     * entries stopping once their SVG would pass [Limits.MAX_MATH_BYTES_PER_TEXT]; the rest are shown as TeX.
+     * entries stopping once their SVG would pass [Limits.MAX_MATH_BYTES_PER_TEXT]; the rest are shown as TeX. Once
+     * [timeLimitMs] went into typesetting, formulas neither cached nor memoized are left out (a later refresh goes on).
      */
-    fun refresh(text: TextData): TextData {
+    fun refresh(text: TextData, timeLimitMs: Long = REFRESH_TIME_LIMIT_MS): TextData {
         if (text.mode != TextMode.MARKDOWN) return text.copy(math = emptyList())
         val cached = HashMap<String, MathCache>()
         for (m in text.math) cached.putIfAbsent((if (m.display) "D" else "I") + m.tex, m)
         val seen = HashSet<String>()
         val math = ArrayList<MathCache>()
         var bytes = 0L
+        val start = System.nanoTime()
         for (span in spans(text.markdown)) {
             val key = (if (span.display) "D" else "I") + span.tex
             if (!seen.add(key)) continue
             if (seen.size > Limits.MAX_FORMULAS_PER_TEXT) break
             val m = cached[key]?.let { MathSvg.rescaled(it, text.size) }
-                ?: runCatching { typeset(span.tex, span.display, text.size) }.getOrNull()
+                ?: runCatching {
+                    typeset(span.tex, span.display, text.size, (System.nanoTime() - start) / 1_000_000 < timeLimitMs)
+                }.getOrNull()
                 ?: continue
             bytes += utf8Length(m.svg)
             if (bytes > Limits.MAX_MATH_BYTES_PER_TEXT) break
@@ -182,6 +255,12 @@ object MathSvg {
         class Fill(val path: VectorPath, val fill: String?) : Shape()
         class Stroke(val path: VectorPath, val stroke: String?, val width: Double) : Shape()
         class Text(val text: String, val baseline: Point, val size: Double, val fill: String?) : Shape()
+
+        val commandCount: Int get() = when (this) {
+            is Fill -> path.commands.size
+            is Stroke -> path.commands.size
+            is Text -> 1
+        }
 
         fun item(t: AffineTransform, color: RGBAColor, scale: Double): DisplayItem = when (this) {
             is Fill -> DisplayItem.Fill(transformed(path, t), Paint(color(fill, color)))
@@ -284,19 +363,48 @@ object MathSvg {
         return Rect(n[0], n[1], n[2], n[3])
     }
 
-    internal fun parse(svg: String): Document? {
+    /** Parsing budget of one SVG (LibretaCore `MathSVG.maxDepth` …): over it, nothing is drawn and the entry is dropped when stored. */
+    const val MAX_DEPTH = 512
+    const val MAX_ELEMENTS = 100_000
+    const val MAX_PATH_COMMANDS = 1_000_000
+
+    private class OverBudget : Exception() {
+        override fun fillInStackTrace(): Throwable = this
+    }
+
+    /** False when [svg] exceeds the parsing budget; an SVG without a root viewBox is within it (it draws nothing). */
+    fun withinBudget(svg: String): Boolean = try {
+        parseChecked(svg)
+        true
+    } catch (_: OverBudget) {
+        false
+    }
+
+    internal fun parse(svg: String): Document? = try {
+        parseChecked(svg)
+    } catch (_: OverBudget) {
+        null
+    }
+
+    /** Null without a root viewBox; throws [OverBudget]. Linear in the SVG's size. */
+    private fun parseChecked(svg: String): Document? {
         val scanner = XmlScanner(svg)
         val stack = ArrayList<Pair<String, Style>>()
+        // Open elements per name: a close tag matching nothing open is ignored in O(1); one that matches pops what it closes.
+        val openCount = HashMap<String, Int>()
         val shapes = ArrayList<Shape>()
         var root: Rect? = null
         var textStart: Pair<Style, Map<String, String>>? = null
         val textContent = StringBuilder()
+        var elements = 0
+        var commands = 0
         while (true) {
             val token = scanner.next() ?: break
             when (token) {
                 is XmlScanner.Token.Open -> {
                     val name = token.name
                     val attrs = token.attrs
+                    if (++elements > MAX_ELEMENTS) throw OverBudget()
                     val style = stack.lastOrNull()?.second?.copy() ?: Style()
                     if (name == "svg") {
                         val vb = attrs["viewBox"]?.let(::parseViewBox)
@@ -317,9 +425,16 @@ object MathSvg {
                         textStart = style to attrs
                         textContent.setLength(0)
                     } else {
-                        shapes += shapesOf(name, attrs, style)
+                        val added = shapesOf(name, attrs, style)
+                        for (shape in added) commands += shape.commandCount
+                        if (commands > MAX_PATH_COMMANDS) throw OverBudget()
+                        shapes += added
                     }
-                    if (!token.selfClosing) stack.add(name to style) else if (name == "text") textStart = null
+                    if (!token.selfClosing) {
+                        if (stack.size >= MAX_DEPTH) throw OverBudget()
+                        stack.add(name to style)
+                        openCount[name] = (openCount[name] ?: 0) + 1
+                    } else if (name == "text") textStart = null
                 }
                 is XmlScanner.Token.Close -> {
                     val t = textStart
@@ -334,8 +449,13 @@ object MathSvg {
                         }
                         textStart = null
                     }
-                    val i = stack.indexOfLast { it.first == token.name }
-                    if (i >= 0) while (stack.size > i) stack.removeAt(stack.size - 1)
+                    if ((openCount[token.name] ?: 0) > 0) {
+                        while (stack.isNotEmpty()) {
+                            val top = stack.removeAt(stack.size - 1)
+                            openCount[top.first] = (openCount[top.first] ?: 1) - 1
+                            if (top.first == token.name) break
+                        }
+                    }
                 }
                 is XmlScanner.Token.Text -> if (textStart != null) textContent.append(token.text)
             }
@@ -737,17 +857,16 @@ internal class XmlScanner(text: String) {
         return null
     }
 
+    /** ASCII prefix at the cursor (no allocation). */
     private fun hasPrefix(p: String): Boolean {
-        val u = p.toByteArray(Charsets.UTF_8)
-        if (i + u.size > s.size) return false
-        for (k in u.indices) if (s[i + k] != u[k]) return false
+        if (i + p.length > s.size) return false
+        for (k in p.indices) if (s[i + k].toInt() != p[k].code) return false
         return true
     }
 
     private fun skipPast(p: String) {
-        val u = p.toByteArray(Charsets.UTF_8)
         while (i < s.size) {
-            if (hasPrefix(p)) { i += u.size; return }
+            if (hasPrefix(p)) { i += p.length; return }
             i++
         }
     }
@@ -767,38 +886,40 @@ internal class XmlScanner(text: String) {
     }
 
     companion object {
+        /** LibretaCore `XMLScanner.decodeEntities`: names are at most 10 characters, so `;` is looked for only that far (linear). */
         fun decodeEntities(t: String): String {
             if (!t.contains('&')) return t
-            val out = StringBuilder()
-            var rest = t
-            while (true) {
-                val amp = rest.indexOf('&')
-                if (amp < 0) break
-                out.append(rest, 0, amp)
-                val after = rest.substring(amp + 1)
-                val semi = after.indexOf(';')
-                if (semi < 0 || after.codePointCount(0, semi) > 10) {
-                    out.append('&'); rest = after; continue
+            val out = StringBuilder(t.length)
+            var i = 0
+            while (i < t.length) {
+                val c = t[i]
+                if (c != '&') { out.append(c); i++; continue }
+                var semi = -1
+                var j = i + 1
+                while (j < t.length && j <= i + 11) {
+                    if (t[j] == ';') { semi = j; break }
+                    j++
                 }
-                val name = after.substring(0, semi)
-                val replacement: String? = when (name) {
-                    "amp" -> "&"
-                    "lt" -> "<"
-                    "gt" -> ">"
-                    "quot" -> "\""
-                    "apos" -> "'"
-                    else -> {
-                        val v = when {
-                            name.startsWith("#x") || name.startsWith("#X") -> parseUnsigned(name.substring(2), 16)
-                            name.startsWith("#") -> parseUnsigned(name.substring(1), 10)
-                            else -> null
-                        }
-                        if (v != null && v <= 0x10FFFF && v !in 0xD800..0xDFFF) String(Character.toChars(v.toInt())) else null
-                    }
-                }
-                if (replacement != null) { out.append(replacement); rest = after.substring(semi + 1) } else { out.append('&'); rest = after }
+                val replacement = if (semi >= 0) entity(t.substring(i + 1, semi)) else null
+                if (replacement != null) { out.append(replacement); i = semi + 1 } else { out.append('&'); i++ }
             }
-            return out.append(rest).toString()
+            return out.toString()
+        }
+
+        private fun entity(name: String): String? = when (name) {
+            "amp" -> "&"
+            "lt" -> "<"
+            "gt" -> ">"
+            "quot" -> "\""
+            "apos" -> "'"
+            else -> {
+                val v = when {
+                    name.startsWith("#x") || name.startsWith("#X") -> parseUnsigned(name.substring(2), 16)
+                    name.startsWith("#") -> parseUnsigned(name.substring(1), 10)
+                    else -> null
+                }
+                if (v != null && v <= 0x10FFFF && v !in 0xD800..0xDFFF) String(Character.toChars(v.toInt())) else null
+            }
         }
 
         /** Swift `UInt32(_:radix:)`: optional `+`, digits only, ≤ 0xFFFFFFFF. */

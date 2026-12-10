@@ -10,6 +10,14 @@ final class LibraryUITests: LibretaUITestCase {
         XCTAssertTrue(menuItem("Libreta…").waitForExistence(timeout: uiTimeout))
         menuItem("Libreta…").click()
         XCTAssertTrue(element(AccessibilityID.newNotebookSheet).waitForExistence(timeout: uiTimeout), "the sheet did not open")
+        // Round 3: in the default window «Foto propia…» was squeezed to a 10 pt sliver and the cover tiles touched.
+        let photo = element(AccessibilityID.newNotebookPhoto)
+        XCTAssertGreaterThanOrEqual(photo.frame.width, 44, "«Foto propia…» is a usable button (\(photo.frame))")
+        let geometric = element(AccessibilityID.cover("geometric")).frame
+        let waves = element(AccessibilityID.cover("waves")).frame
+        if abs(geometric.midY - waves.midY) < 4 {
+            XCTAssertGreaterThanOrEqual(abs(waves.minX - geometric.maxX), 6, "cover tiles have a gap (\(geometric), \(waves))")
+        }
         let title = element(AccessibilityID.newNotebookTitle)
         title.click()
         title.typeText("Química orgánica")
@@ -137,5 +145,46 @@ final class LibraryUITests: LibretaUITestCase {
             .firstMatch.exists, "the dialog says how many items")
         empty.click()
         XCTAssertTrue(waitUntil { ((try? self.library.store.notebook(b.id)) ?? nil) == nil }, "the trash was not emptied")
+    }
+
+    /// «Recientes» lists the notebooks opened, latest first; «Ordenar» orders the grid by modification, creation or
+    /// name (accent-insensitive).
+    func test_recentsAndSortOptions() throws {
+        let b = try library.makeNotebook("Botánica")
+        Thread.sleep(forTimeInterval: 0.02)
+        let a = try library.makeNotebook("álgebra")
+        Thread.sleep(forTimeInterval: 0.02)
+        let c = try library.makeNotebook("Cálculo")
+        try library.store.markOpened(c.id)
+        Thread.sleep(forTimeInterval: 0.02)
+        try library.store.markOpened(b.id)
+        launch()
+
+        /// The visible notebooks in reading order (rows, then left to right).
+        func order() -> [String] {
+            [a, b, c].map(\.id).compactMap { id -> (String, CGRect)? in
+                let e = element(AccessibilityID.notebook(id))
+                return e.exists ? (id, e.frame) : nil
+            }
+            .sorted { abs($0.1.minY - $1.1.minY) > 20 ? $0.1.minY < $1.1.minY : $0.1.minX < $1.1.minX }
+            .map(\.0)
+        }
+        func sort(by title: String) {
+            click(AccessibilityID.librarySort)
+            let item = menuItem(title)
+            XCTAssertTrue(item.waitForExistence(timeout: uiTimeout), "no «\(title)» in the sort menu")
+            item.click()
+        }
+        XCTAssertTrue(element(AccessibilityID.notebook(c.id)).waitForExistence(timeout: uiTimeout))
+        sort(by: "Nombre")
+        XCTAssertTrue(waitUntil { order() == [a.id, b.id, c.id] }, "by name: \(order())")
+        sort(by: "Creación")
+        XCTAssertTrue(waitUntil { order() == [c.id, a.id, b.id] }, "by creation: \(order())")
+        sort(by: "Modificación")
+        XCTAssertTrue(waitUntil { order() == [c.id, a.id, b.id] }, "by modification (opening is not a change): \(order())")
+
+        click(AccessibilityID.sidebarRecents)
+        XCTAssertTrue(waitUntil { order() == [b.id, c.id] }, "Recientes: \(order())")
+        XCTAssertFalse(element(AccessibilityID.notebook(a.id)).exists, "never opened: not in Recientes")
     }
 }

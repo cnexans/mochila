@@ -121,6 +121,9 @@ targets:
           - "App/LibretaApp.swift"
           - "Resources/**"
       - path: Shared
+      # The shared Hershey handwriting corpus (conformance/handwriting/), read by Vision in HandwritingTests.
+      - path: ../conformance/handwriting/files/hershey.json
+        buildPhase: resources
     dependencies:
       - package: LibretaPackage
         product: LibretaCore
@@ -250,9 +253,12 @@ targets:
       - path: LibretaPadTests
         excludes:
           - "Scripts/**"
-      # «Escritura a texto» tests and fixtures shared with the macOS logic tests.
+      # «Escritura a texto» tests and fixtures, and the core-adoption tests, shared with the macOS logic tests.
       - path: LibretaTests/HandwritingTests.swift
+      - path: LibretaTests/CoreAdoptionTests.swift
       - path: LibretaTests/Fixtures/handwriting-hershey.json
+        buildPhase: resources
+      - path: ../conformance/handwriting/files/hershey.json
         buildPhase: resources
       - path: LibretaPad
         excludes:
@@ -288,6 +294,7 @@ targets:
     sources:
       - path: LibretaPadUITests
       - path: Shared/Support/AccessibilityID.swift
+      - path: Shared/Support/PerfLog.swift
       - path: LibretaPad/Support/PadAccessibilityID.swift
       - path: LibretaPadTests/Support/ArchiveCanonical.swift
     dependencies:

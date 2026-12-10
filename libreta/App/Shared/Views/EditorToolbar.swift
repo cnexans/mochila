@@ -74,7 +74,7 @@ struct ContextualToolRow: View {
             case .lasso: lassoOptions
             case .text: textOptions
             case .handwriting:
-                Text("Escribí con el lápiz o el mouse: tras una pausa, la escritura se convierte en texto.")
+                Text(ToolHints.handwriting)
                     .scaledFont(12, relativeTo: .subheadline).foregroundStyle(Theme.secondaryText)
                 separator
                 widths
@@ -287,7 +287,7 @@ struct TextStyleControls: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text(target == nil ? "Hacé clic en la página para escribir · Markdown y $fórmulas$" : "Texto seleccionado")
+            Text(target == nil ? ToolHints.text : "Texto seleccionado")
                 .scaledFont(12, relativeTo: .subheadline).foregroundStyle(Theme.secondaryText)
             if let t = target {
                 Picker("Letra", selection: Binding(get: { t.data.font }, set: { f in editor.restyleText(t.id, pageId: t.pageId) { $0.font = f } })) {
@@ -441,4 +441,18 @@ struct PaletteView: View {
               let c = srgb.components, c.count >= 3 else { return nil }
         return String(format: "#%02X%02X%02X", Int((c[0] * 255).rounded()), Int((c[1] * 255).rounded()), Int((c[2] * 255).rounded()))
     }
+}
+
+/// Instructions shown in the tools' contextual row, worded per platform (a click on the Mac, a touch and the Apple
+/// Pencil on the iPad; «lápiz» is also the name of the Lápiz tool, so the device is named). Like Android's, they use
+/// the voseo of the rest of the app («Tocá», «Escribí»); accessibility hints describe what a control does, in the
+/// third person («Abre la libreta»), as VoiceOver's own hints do.
+enum ToolHints {
+    #if os(iOS)
+    static let text = "Tocá la página para escribir · Markdown y $fórmulas$"
+    static let handwriting = "Escribí con el Apple Pencil: tras una pausa, la escritura se convierte en texto."
+    #else
+    static let text = "Hacé clic en la página para escribir · Markdown y $fórmulas$"
+    static let handwriting = "Escribí con el mouse, el trackpad o una tableta: tras una pausa, la escritura se convierte en texto."
+    #endif
 }

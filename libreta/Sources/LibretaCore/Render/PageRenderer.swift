@@ -29,9 +29,12 @@ public enum PageRenderer {
     /// - paper layer: `PaperGeometry.items(for:visibleRect:)` (when `includePaper`; only what touches `visibleRect`).
     /// - background layer: a PDF background as `pdfPage` covering the page, an image background as `image` stretched
     ///   to the page (when `includeBackground`).
-    /// - highlighter layer: the outlines of highlighter strokes (`InkOutline.layer == .highlighter`), z order.
+    /// - highlighter layer: the outlines of highlighter strokes (`InkOutline.layer == .highlighter`), z order, with
+    ///   the page's `highlighterBlend` (multiply; normal on «Negra» paper without a background).
     /// - content layer, z order: other strokes (one `fill` per outline path with the outline's paint), images
     ///   (`image` with frame, rotation, crop), text boxes (`text`).
+    /// - stroke and text colors equal to a paper's default ink are «automático» and drawn with this paper's
+    ///   (`PaperPalette.resolved`; the text item's `data.color` is the resolved color).
     ///
     /// Elements in `excludedElementIds`, or whose bounds miss `visibleRect`, are left out. A stroke whose blob cannot
     /// be decoded is left out (the rest of the page still draws).
@@ -56,15 +59,44 @@ public enum PageRenderer {
         }
         var highlighter: [DisplayItem] = []
         var content: [DisplayItem] = []
+        let blend = highlighterBlend(page: page)
         for e in elements {
             if options.excludedElementIds.contains(e.id) { continue }
             if let v = options.visibleRect, !e.bounds.intersects(v) { continue }
             let items = Self.items(for: e, outline: outline)
-            if items.highlighter { highlighter += items.items } else { content += items.items }
+            let onPaper = items.items.map { onPage($0, paper: page.paper.color, highlighterBlend: items.highlighter ? blend : nil) }
+            if items.highlighter { highlighter += onPaper } else { content += onPaper }
         }
         if !highlighter.isEmpty { list.layers[.highlighter] = highlighter }
         if !content.isEmpty { list.layers[.content] = content }
         return list
+    }
+
+    /// Blend of the highlighter layer on a page (review round 3): multiply, except on dark paper («Negra») without a
+    /// PDF or image background, where multiplying would make every highlight near-black and invisible: there the
+    /// highlighter draws normally at its stored alpha (0.35), still under all other ink.
+    public static func highlighterBlend(page: Page) -> BlendMode {
+        guard case .none = page.background, PaperPalette.isDark(page.paper.color) else { return .multiply }
+        return .normal
+    }
+
+    /// An element's display item as drawn on a page of `paper`: «automatic» ink and text colors resolved
+    /// (`PaperPalette.resolved`), and highlighter fills given the page's highlighter blend.
+    public static func onPage(_ item: DisplayItem, paper: PaperColor, highlighterBlend: BlendMode? = nil) -> DisplayItem {
+        switch item {
+        case .fill(let path, var paint):
+            paint.color = PaperPalette.resolved(paint.color, on: paper)
+            if let b = highlighterBlend { paint.blend = b }
+            return .fill(path, paint)
+        case .text(var t):
+            if let c = RGBAColor(hex: t.data.color) {
+                let r = PaperPalette.resolved(c, on: paper)
+                if r != c { t.data.color = r.hex }
+            }
+            return .text(t)
+        default:
+            return item
+        }
     }
 
     /// Display items of one element (`highlighter`: they belong to the highlighter layer).

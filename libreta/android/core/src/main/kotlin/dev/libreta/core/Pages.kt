@@ -243,7 +243,7 @@ fun LibretaStore.elements(pageId: String, intersecting: Rect): List<Element> = d
 fun LibretaStore.elementCount(pageId: String): Int = db.scalarInt("SELECT COUNT(*) FROM elements WHERE page_id = ?", pageId)
 
 internal fun LibretaStore.validated(content: ElementContent): Pair<ElementContent, Rect> {
-    val checked = ElementContent.of(content.kind, content.dataJson, content.strokeBlob)
+    val checked = ElementContent.of(content.kind, content.dataJson, content.strokeBlob).droppingOverBudgetMath()
     checked.assetId?.let { a ->
         val found = asset(a) ?: invalid("La imagen no está en la biblioteca (${a.take(12)})")
         if (!found.mime.startsWith("image/")) invalid("El recurso ${a.take(12)} no es una imagen")

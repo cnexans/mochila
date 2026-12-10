@@ -217,8 +217,15 @@ enum class BlendMode(val raw: String) { NORMAL("normal"), MULTIPLY("multiply") }
 /** Procedural grain (LibretaCore `GrainTexture`); `pressure` = the pencil's local pressure, applied by `grainAlpha`. */
 data class GrainTexture(val seed: Long, val scale: Double, val strength: Double, val pressure: GrainPressure? = null)
 
-/** A factor along a stroke's centerline looked up at a page point (LibretaCore `GrainPressure`; same rules). */
-class GrainPressure(val xs: DoubleArray, val ys: DoubleArray, val factors: DoubleArray, reach: Double) {
+/** A factor (and optional shade) along a stroke's centerline looked up at a page point (LibretaCore `GrainPressure`; same rules). */
+class GrainPressure(
+    val xs: DoubleArray,
+    val ys: DoubleArray,
+    val factors: DoubleArray,
+    reach: Double,
+    /** Pencil shade per sample, or null when the grain strength is uniform. */
+    val shades: DoubleArray? = null,
+) {
     val reach: Double = if (reach.isFinite()) swiftMax(reach, 0.0) else 0.0
     private val minX: Double
     private val minY: Double
@@ -262,13 +269,18 @@ class GrainPressure(val xs: DoubleArray, val ys: DoubleArray, val factors: Doubl
         }
     }
 
-    fun factor(x: Double, y: Double): Double {
-        if (cols <= 0 || !x.isFinite() || !y.isFinite()) return 1.0
+    fun factor(x: Double, y: Double): Double = sample(x, y).first
+
+    /** The factor and, with [shades], the shade at a page point (shade null where no segment is near). */
+    fun sample(x: Double, y: Double): Pair<Double, Double?> {
+        if (cols <= 0 || !x.isFinite() || !y.isFinite()) return 1.0 to null
         val col = Math.floor((x - minX) / cell)
         val row = Math.floor((y - minY) / cell)
-        if (col < 0 || row < 0 || col >= cols.toDouble() || row >= rows.toDouble()) return 1.0
+        if (col < 0 || row < 0 || col >= cols.toDouble() || row >= rows.toDouble()) return 1.0 to null
         var best = Double.POSITIVE_INFINITY
         var value = 1.0
+        var shade: Double? = null
+        val sh = shades
         for (s in buckets[row.toInt() * cols + col.toInt()]) {
             val e = minOf(s + 1, xs.size - 1)
             val ax = xs[s]
@@ -281,14 +293,19 @@ class GrainPressure(val xs: DoubleArray, val ys: DoubleArray, val factors: Doubl
             val px = ax + dx * t - x
             val py = ay + dy * t - y
             val d = px * px + py * py
-            if (d < best) { best = d; value = factors[s] + (factors[e] - factors[s]) * t }
+            if (d < best) {
+                best = d
+                value = factors[s] + (factors[e] - factors[s]) * t
+                if (sh != null) shade = sh[s] + (sh[e] - sh[s]) * t
+            }
         }
-        return value
+        return value to shade
     }
 
     override fun equals(other: Any?): Boolean = other === this || (
         other is GrainPressure && other.xs.contentEquals(xs) && other.ys.contentEquals(ys) &&
-            other.factors.contentEquals(factors) && other.reach == reach
+            other.factors.contentEquals(factors) && other.reach == reach &&
+            (other.shades?.contentEquals(shades ?: DoubleArray(0)) ?: (shades == null))
         )
 
     override fun hashCode(): Int = (xs.size * 31 + (xs.firstOrNull()?.hashCode() ?: 0)) * 31 + (factors.firstOrNull()?.hashCode() ?: 0)

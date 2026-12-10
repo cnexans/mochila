@@ -11,7 +11,7 @@ import Foundation
 /// asset files when they are missing.
 ///
 /// Pure functions dispatch by name prefix to `StoragePure` (this file's owner), `InkConformance` and
-/// `RenderConformance` (one file per part of the core, so parts never edit the same file).
+/// `RenderConformance`, `HandwritingConformance` (one file per part of the core, so parts never edit the same file).
 final class ConformanceTests: XCTestCase {
     static let root = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -54,6 +54,7 @@ final class ConformanceTests: XCTestCase {
         if let v = try StoragePure.run(fn, input, root: root) { return v }
         if let v = try InkConformance.run(fn, input, root: root) { return v }
         if let v = try RenderConformance.run(fn, input, root: root) { return v }
+        if let v = try HandwritingConformance.run(fn, input, root: root) { return v }
         throw LibretaError(.invalid, "conformance: unknown fn \(fn)")
     }
 

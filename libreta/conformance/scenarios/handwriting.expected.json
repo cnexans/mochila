@@ -1,0 +1,1375 @@
+{
+  "steps": [
+    {
+      "do": "createNotebook",
+      "out": {
+        "cover": {
+          "color": "#2F4A3A",
+          "design": "classic-green",
+          "showTitle": true
+        },
+        "createdAt": "@t",
+        "defaultPaper": {
+          "color": "organic",
+          "height": 841.89,
+          "margin": false,
+          "orientation": "portrait",
+          "size": "a4",
+          "template": "ruled-medium",
+          "width": 595.28
+        },
+        "deletedAt": null,
+        "favorite": false,
+        "folderId": null,
+        "id": "@n",
+        "lastPageId": null,
+        "openedAt": null,
+        "sortKey": "a0",
+        "title": "Escritura",
+        "updatedAt": "@t"
+      },
+      "step": 0
+    },
+    {
+      "do": "addPage",
+      "out": {
+        "op": null,
+        "page": {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p2",
+          "notebookId": "@n",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a1",
+          "updatedAt": "@t"
+        }
+      },
+      "step": 1
+    },
+    {
+      "do": "addElements",
+      "out": {
+        "elements": [
+          {
+            "bounds": {
+              "h": 36,
+              "w": 176,
+              "x": 42,
+              "y": 132
+            },
+            "createdAt": "@t",
+            "data": {
+              "color": "#FFD60A59",
+              "tool": "highlighter",
+              "width": 12
+            },
+            "id": "@under",
+            "kind": "stroke",
+            "pageId": "@id1",
+            "stroke": "TEJTMQIAAAAB4BLwLoAAAADgKwCAAAAA",
+            "updatedAt": "@t",
+            "zKey": "a0"
+          },
+          {
+            "bounds": {
+              "h": 14.199999999999989,
+              "w": 20.200000000000003,
+              "x": 69.9,
+              "y": 147.9
+            },
+            "createdAt": "@t",
+            "data": {
+              "color": "#1C1C1EFF",
+              "tool": "ballpoint",
+              "width": 1.4
+            },
+            "id": "@h1",
+            "kind": "stroke",
+            "pageId": "@id1",
+            "stroke": "TEJTMQMAAAAAwBaAMoAAAADAAo8DmXGOCMACkAOAcY4I",
+            "updatedAt": "@t",
+            "zKey": "a1"
+          },
+          {
+            "bounds": {
+              "h": 14.199999999999989,
+              "w": 20.200000000000003,
+              "x": 93.9,
+              "y": 147.9
+            },
+            "createdAt": "@t",
+            "data": {
+              "color": "#1C1C1EFF",
+              "tool": "ballpoint",
+              "width": 1.4
+            },
+            "id": "@h2",
+            "kind": "stroke",
+            "pageId": "@id1",
+            "stroke": "TEJTMQMAAAAAgB6AMoAAAADAAo8DmXGOCMACkAOAcY4I",
+            "updatedAt": "@t",
+            "zKey": "a2"
+          },
+          {
+            "bounds": {
+              "h": 6,
+              "w": 146,
+              "x": 57,
+              "y": 297
+            },
+            "createdAt": "@t",
+            "data": {
+              "color": "#1C1C1EFF",
+              "tool": "pencil",
+              "width": 2
+            },
+            "id": "@over",
+            "kind": "stroke",
+            "pageId": "@id1",
+            "stroke": "TEJTMQIAAAAA4BLgXYAAAADgKwCAAAAe",
+            "updatedAt": "@t",
+            "zKey": "a3"
+          },
+          {
+            "bounds": {
+              "h": 20,
+              "w": 200,
+              "x": 72,
+              "y": 400
+            },
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#1C1C1EFF",
+              "font": "system",
+              "frame": {
+                "h": 20,
+                "w": 200,
+                "x": 72,
+                "y": 400
+              },
+              "markdown": "uno dos",
+              "math": [],
+              "mode": "plain",
+              "size": 14
+            },
+            "id": "@box",
+            "kind": "text",
+            "pageId": "@id1",
+            "updatedAt": "@t",
+            "zKey": "a4"
+          }
+        ],
+        "op": {
+          "changeCount": 5,
+          "createdAt": "@t",
+          "elements": 5,
+          "entry": "op",
+          "kind": "add",
+          "notebookId": "@n",
+          "pages": 0,
+          "seq": 1,
+          "sessionId": "s",
+          "state": "done",
+          "targetSeq": null
+        }
+      },
+      "step": 2
+    },
+    {
+      "do": "replaceInkWithText",
+      "out": {
+        "element": {
+          "bounds": {
+            "h": 23.80000000000001,
+            "w": 90,
+            "x": 72,
+            "y": 144.8
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#1C1C1EFF",
+            "font": "system",
+            "frame": {
+              "h": 23.8,
+              "w": 90,
+              "x": 72,
+              "y": 144.8
+            },
+            "markdown": "hola",
+            "math": [],
+            "mode": "plain",
+            "size": 17
+          },
+          "id": "@t",
+          "kind": "text",
+          "pageId": "@id1",
+          "updatedAt": "@t",
+          "zKey": "a2V"
+        }
+      },
+      "step": 3
+    },
+    {
+      "do": "elements",
+      "out": [
+        {
+          "bounds": {
+            "h": 36,
+            "w": 176,
+            "x": 42,
+            "y": 132
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#FFD60A59",
+            "tool": "highlighter",
+            "width": 12
+          },
+          "id": "@under",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQIAAAAB4BLwLoAAAADgKwCAAAAA",
+          "updatedAt": "@t",
+          "zKey": "a0"
+        },
+        {
+          "bounds": {
+            "h": 23.80000000000001,
+            "w": 90,
+            "x": 72,
+            "y": 144.8
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#1C1C1EFF",
+            "font": "system",
+            "frame": {
+              "h": 23.8,
+              "w": 90,
+              "x": 72,
+              "y": 144.8
+            },
+            "markdown": "hola",
+            "math": [],
+            "mode": "plain",
+            "size": 17
+          },
+          "id": "@t",
+          "kind": "text",
+          "pageId": "@id1",
+          "updatedAt": "@t",
+          "zKey": "a2V"
+        },
+        {
+          "bounds": {
+            "h": 6,
+            "w": 146,
+            "x": 57,
+            "y": 297
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#1C1C1EFF",
+            "tool": "pencil",
+            "width": 2
+          },
+          "id": "@over",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQIAAAAA4BLgXYAAAADgKwCAAAAe",
+          "updatedAt": "@t",
+          "zKey": "a3"
+        },
+        {
+          "bounds": {
+            "h": 20,
+            "w": 200,
+            "x": 72,
+            "y": 400
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#1C1C1EFF",
+            "font": "system",
+            "frame": {
+              "h": 20,
+              "w": 200,
+              "x": 72,
+              "y": 400
+            },
+            "markdown": "uno dos",
+            "math": [],
+            "mode": "plain",
+            "size": 14
+          },
+          "id": "@box",
+          "kind": "text",
+          "pageId": "@id1",
+          "updatedAt": "@t",
+          "zKey": "a4"
+        }
+      ],
+      "step": 4
+    },
+    {
+      "do": "undo",
+      "out": {
+        "changeCount": 3,
+        "createdAt": "@t",
+        "elements": 3,
+        "entry": "undo",
+        "kind": "edit-text",
+        "notebookId": "@n",
+        "pages": 0,
+        "seq": 3,
+        "sessionId": "s",
+        "state": "applied",
+        "targetSeq": 2
+      },
+      "step": 5
+    },
+    {
+      "do": "elements",
+      "out": [
+        {
+          "bounds": {
+            "h": 36,
+            "w": 176,
+            "x": 42,
+            "y": 132
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#FFD60A59",
+            "tool": "highlighter",
+            "width": 12
+          },
+          "id": "@under",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQIAAAAB4BLwLoAAAADgKwCAAAAA",
+          "updatedAt": "@t",
+          "zKey": "a0"
+        },
+        {
+          "bounds": {
+            "h": 14.199999999999989,
+            "w": 20.200000000000003,
+            "x": 69.9,
+            "y": 147.9
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#1C1C1EFF",
+            "tool": "ballpoint",
+            "width": 1.4
+          },
+          "id": "@h1",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQMAAAAAwBaAMoAAAADAAo8DmXGOCMACkAOAcY4I",
+          "updatedAt": "@t",
+          "zKey": "a1"
+        },
+        {
+          "bounds": {
+            "h": 14.199999999999989,
+            "w": 20.200000000000003,
+            "x": 93.9,
+            "y": 147.9
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#1C1C1EFF",
+            "tool": "ballpoint",
+            "width": 1.4
+          },
+          "id": "@h2",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQMAAAAAgB6AMoAAAADAAo8DmXGOCMACkAOAcY4I",
+          "updatedAt": "@t",
+          "zKey": "a2"
+        },
+        {
+          "bounds": {
+            "h": 6,
+            "w": 146,
+            "x": 57,
+            "y": 297
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#1C1C1EFF",
+            "tool": "pencil",
+            "width": 2
+          },
+          "id": "@over",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQIAAAAA4BLgXYAAAADgKwCAAAAe",
+          "updatedAt": "@t",
+          "zKey": "a3"
+        },
+        {
+          "bounds": {
+            "h": 20,
+            "w": 200,
+            "x": 72,
+            "y": 400
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#1C1C1EFF",
+            "font": "system",
+            "frame": {
+              "h": 20,
+              "w": 200,
+              "x": 72,
+              "y": 400
+            },
+            "markdown": "uno dos",
+            "math": [],
+            "mode": "plain",
+            "size": 14
+          },
+          "id": "@box",
+          "kind": "text",
+          "pageId": "@id1",
+          "updatedAt": "@t",
+          "zKey": "a4"
+        }
+      ],
+      "step": 6
+    },
+    {
+      "do": "redo",
+      "out": {
+        "changeCount": 3,
+        "createdAt": "@t",
+        "elements": 3,
+        "entry": "redo",
+        "kind": "edit-text",
+        "notebookId": "@n",
+        "pages": 0,
+        "seq": 4,
+        "sessionId": "s",
+        "state": "applied",
+        "targetSeq": 2
+      },
+      "step": 7
+    },
+    {
+      "do": "elements",
+      "out": [
+        {
+          "bounds": {
+            "h": 36,
+            "w": 176,
+            "x": 42,
+            "y": 132
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#FFD60A59",
+            "tool": "highlighter",
+            "width": 12
+          },
+          "id": "@under",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQIAAAAB4BLwLoAAAADgKwCAAAAA",
+          "updatedAt": "@t",
+          "zKey": "a0"
+        },
+        {
+          "bounds": {
+            "h": 23.80000000000001,
+            "w": 90,
+            "x": 72,
+            "y": 144.8
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#1C1C1EFF",
+            "font": "system",
+            "frame": {
+              "h": 23.8,
+              "w": 90,
+              "x": 72,
+              "y": 144.8
+            },
+            "markdown": "hola",
+            "math": [],
+            "mode": "plain",
+            "size": 17
+          },
+          "id": "@t",
+          "kind": "text",
+          "pageId": "@id1",
+          "updatedAt": "@t",
+          "zKey": "a2V"
+        },
+        {
+          "bounds": {
+            "h": 6,
+            "w": 146,
+            "x": 57,
+            "y": 297
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#1C1C1EFF",
+            "tool": "pencil",
+            "width": 2
+          },
+          "id": "@over",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQIAAAAA4BLgXYAAAADgKwCAAAAe",
+          "updatedAt": "@t",
+          "zKey": "a3"
+        },
+        {
+          "bounds": {
+            "h": 20,
+            "w": 200,
+            "x": 72,
+            "y": 400
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#1C1C1EFF",
+            "font": "system",
+            "frame": {
+              "h": 20,
+              "w": 200,
+              "x": 72,
+              "y": 400
+            },
+            "markdown": "uno dos",
+            "math": [],
+            "mode": "plain",
+            "size": 14
+          },
+          "id": "@box",
+          "kind": "text",
+          "pageId": "@id1",
+          "updatedAt": "@t",
+          "zKey": "a4"
+        }
+      ],
+      "step": 8
+    },
+    {
+      "do": "undo",
+      "out": {
+        "changeCount": 3,
+        "createdAt": "@t",
+        "elements": 3,
+        "entry": "undo",
+        "kind": "edit-text",
+        "notebookId": "@n",
+        "pages": 0,
+        "seq": 5,
+        "sessionId": "s",
+        "state": "applied",
+        "targetSeq": 2
+      },
+      "step": 9
+    },
+    {
+      "do": "replaceInkWithText",
+      "out": {
+        "element": {
+          "bounds": {
+            "h": 23.80000000000001,
+            "w": 90,
+            "x": 72,
+            "y": 172
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#1C1C1EFF",
+            "font": "system",
+            "frame": {
+              "h": 23.8,
+              "w": 90,
+              "x": 72,
+              "y": 172
+            },
+            "markdown": "hola",
+            "math": [],
+            "mode": "plain",
+            "size": 17
+          },
+          "id": "@kept",
+          "kind": "text",
+          "pageId": "@id1",
+          "updatedAt": "@t",
+          "zKey": "a5"
+        }
+      },
+      "step": 10
+    },
+    {
+      "do": "elements",
+      "out": [
+        {
+          "bounds": {
+            "h": 36,
+            "w": 176,
+            "x": 42,
+            "y": 132
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#FFD60A59",
+            "tool": "highlighter",
+            "width": 12
+          },
+          "id": "@under",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQIAAAAB4BLwLoAAAADgKwCAAAAA",
+          "updatedAt": "@t",
+          "zKey": "a0"
+        },
+        {
+          "bounds": {
+            "h": 14.199999999999989,
+            "w": 20.200000000000003,
+            "x": 69.9,
+            "y": 147.9
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#1C1C1EFF",
+            "tool": "ballpoint",
+            "width": 1.4
+          },
+          "id": "@h1",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQMAAAAAwBaAMoAAAADAAo8DmXGOCMACkAOAcY4I",
+          "updatedAt": "@t",
+          "zKey": "a1"
+        },
+        {
+          "bounds": {
+            "h": 14.199999999999989,
+            "w": 20.200000000000003,
+            "x": 93.9,
+            "y": 147.9
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#1C1C1EFF",
+            "tool": "ballpoint",
+            "width": 1.4
+          },
+          "id": "@h2",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQMAAAAAgB6AMoAAAADAAo8DmXGOCMACkAOAcY4I",
+          "updatedAt": "@t",
+          "zKey": "a2"
+        },
+        {
+          "bounds": {
+            "h": 6,
+            "w": 146,
+            "x": 57,
+            "y": 297
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#1C1C1EFF",
+            "tool": "pencil",
+            "width": 2
+          },
+          "id": "@over",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQIAAAAA4BLgXYAAAADgKwCAAAAe",
+          "updatedAt": "@t",
+          "zKey": "a3"
+        },
+        {
+          "bounds": {
+            "h": 20,
+            "w": 200,
+            "x": 72,
+            "y": 400
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#1C1C1EFF",
+            "font": "system",
+            "frame": {
+              "h": 20,
+              "w": 200,
+              "x": 72,
+              "y": 400
+            },
+            "markdown": "uno dos",
+            "math": [],
+            "mode": "plain",
+            "size": 14
+          },
+          "id": "@box",
+          "kind": "text",
+          "pageId": "@id1",
+          "updatedAt": "@t",
+          "zKey": "a4"
+        },
+        {
+          "bounds": {
+            "h": 23.80000000000001,
+            "w": 90,
+            "x": 72,
+            "y": 172
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#1C1C1EFF",
+            "font": "system",
+            "frame": {
+              "h": 23.8,
+              "w": 90,
+              "x": 72,
+              "y": 172
+            },
+            "markdown": "hola",
+            "math": [],
+            "mode": "plain",
+            "size": 17
+          },
+          "id": "@kept",
+          "kind": "text",
+          "pageId": "@id1",
+          "updatedAt": "@t",
+          "zKey": "a5"
+        }
+      ],
+      "step": 11
+    },
+    {
+      "do": "undo",
+      "out": {
+        "changeCount": 1,
+        "createdAt": "@t",
+        "elements": 1,
+        "entry": "undo",
+        "kind": "edit-text",
+        "notebookId": "@n",
+        "pages": 0,
+        "seq": 7,
+        "sessionId": "s",
+        "state": "applied",
+        "targetSeq": 6
+      },
+      "step": 12
+    },
+    {
+      "do": "insertHandwriting",
+      "out": {
+        "element": {
+          "bounds": {
+            "h": 20,
+            "w": 200,
+            "x": 72,
+            "y": 400
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#1C1C1EFF",
+            "font": "system",
+            "frame": {
+              "h": 20,
+              "w": 200,
+              "x": 72,
+              "y": 400
+            },
+            "markdown": "uno y dos",
+            "math": [],
+            "mode": "plain",
+            "size": 14
+          },
+          "id": "@box",
+          "kind": "text",
+          "pageId": "@id1",
+          "updatedAt": "@t",
+          "zKey": "a4"
+        }
+      },
+      "step": 13
+    },
+    {
+      "do": "elements",
+      "out": [
+        {
+          "bounds": {
+            "h": 36,
+            "w": 176,
+            "x": 42,
+            "y": 132
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#FFD60A59",
+            "tool": "highlighter",
+            "width": 12
+          },
+          "id": "@under",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQIAAAAB4BLwLoAAAADgKwCAAAAA",
+          "updatedAt": "@t",
+          "zKey": "a0"
+        },
+        {
+          "bounds": {
+            "h": 14.199999999999989,
+            "w": 20.200000000000003,
+            "x": 69.9,
+            "y": 147.9
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#1C1C1EFF",
+            "tool": "ballpoint",
+            "width": 1.4
+          },
+          "id": "@h1",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQMAAAAAwBaAMoAAAADAAo8DmXGOCMACkAOAcY4I",
+          "updatedAt": "@t",
+          "zKey": "a1"
+        },
+        {
+          "bounds": {
+            "h": 6,
+            "w": 146,
+            "x": 57,
+            "y": 297
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#1C1C1EFF",
+            "tool": "pencil",
+            "width": 2
+          },
+          "id": "@over",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQIAAAAA4BLgXYAAAADgKwCAAAAe",
+          "updatedAt": "@t",
+          "zKey": "a3"
+        },
+        {
+          "bounds": {
+            "h": 20,
+            "w": 200,
+            "x": 72,
+            "y": 400
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#1C1C1EFF",
+            "font": "system",
+            "frame": {
+              "h": 20,
+              "w": 200,
+              "x": 72,
+              "y": 400
+            },
+            "markdown": "uno y dos",
+            "math": [],
+            "mode": "plain",
+            "size": 14
+          },
+          "id": "@box",
+          "kind": "text",
+          "pageId": "@id1",
+          "updatedAt": "@t",
+          "zKey": "a4"
+        }
+      ],
+      "step": 14
+    },
+    {
+      "do": "undo",
+      "out": {
+        "changeCount": 2,
+        "createdAt": "@t",
+        "elements": 2,
+        "entry": "undo",
+        "kind": "edit-text",
+        "notebookId": "@n",
+        "pages": 0,
+        "seq": 9,
+        "sessionId": "s",
+        "state": "applied",
+        "targetSeq": 8
+      },
+      "step": 15
+    },
+    {
+      "do": "elements",
+      "out": [
+        {
+          "bounds": {
+            "h": 36,
+            "w": 176,
+            "x": 42,
+            "y": 132
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#FFD60A59",
+            "tool": "highlighter",
+            "width": 12
+          },
+          "id": "@under",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQIAAAAB4BLwLoAAAADgKwCAAAAA",
+          "updatedAt": "@t",
+          "zKey": "a0"
+        },
+        {
+          "bounds": {
+            "h": 14.199999999999989,
+            "w": 20.200000000000003,
+            "x": 69.9,
+            "y": 147.9
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#1C1C1EFF",
+            "tool": "ballpoint",
+            "width": 1.4
+          },
+          "id": "@h1",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQMAAAAAwBaAMoAAAADAAo8DmXGOCMACkAOAcY4I",
+          "updatedAt": "@t",
+          "zKey": "a1"
+        },
+        {
+          "bounds": {
+            "h": 14.199999999999989,
+            "w": 20.200000000000003,
+            "x": 93.9,
+            "y": 147.9
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#1C1C1EFF",
+            "tool": "ballpoint",
+            "width": 1.4
+          },
+          "id": "@h2",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQMAAAAAgB6AMoAAAADAAo8DmXGOCMACkAOAcY4I",
+          "updatedAt": "@t",
+          "zKey": "a2"
+        },
+        {
+          "bounds": {
+            "h": 6,
+            "w": 146,
+            "x": 57,
+            "y": 297
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#1C1C1EFF",
+            "tool": "pencil",
+            "width": 2
+          },
+          "id": "@over",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQIAAAAA4BLgXYAAAADgKwCAAAAe",
+          "updatedAt": "@t",
+          "zKey": "a3"
+        },
+        {
+          "bounds": {
+            "h": 20,
+            "w": 200,
+            "x": 72,
+            "y": 400
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#1C1C1EFF",
+            "font": "system",
+            "frame": {
+              "h": 20,
+              "w": 200,
+              "x": 72,
+              "y": 400
+            },
+            "markdown": "uno dos",
+            "math": [],
+            "mode": "plain",
+            "size": 14
+          },
+          "id": "@box",
+          "kind": "text",
+          "pageId": "@id1",
+          "updatedAt": "@t",
+          "zKey": "a4"
+        }
+      ],
+      "step": 16
+    },
+    {
+      "do": "replaceInkWithText",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "No hay escritura que convertir"
+        }
+      },
+      "step": 17
+    },
+    {
+      "do": "replaceInkWithText",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Hay trazos repetidos"
+        }
+      },
+      "step": 18
+    },
+    {
+      "do": "replaceInkWithText",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "No se reconoció ningún texto"
+        }
+      },
+      "step": 19
+    },
+    {
+      "do": "replaceInkWithText",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Solo se puede convertir la escritura de esta página"
+        }
+      },
+      "step": 20
+    },
+    {
+      "do": "replaceInkWithText",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Solo se puede convertir la escritura de esta página"
+        }
+      },
+      "step": 21
+    },
+    {
+      "do": "replaceInkWithText",
+      "out": {
+        "error": {
+          "code": "not_found",
+          "message": "No se encontró el elemento: nosuchelementxyz"
+        }
+      },
+      "step": 22
+    },
+    {
+      "do": "insertHandwriting",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "La escritura solo se puede añadir a un cuadro de texto"
+        }
+      },
+      "step": 23
+    },
+    {
+      "do": "insertHandwriting",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "No hay escritura que convertir"
+        }
+      },
+      "step": 24
+    },
+    {
+      "do": "elements",
+      "out": [
+        {
+          "bounds": {
+            "h": 36,
+            "w": 176,
+            "x": 42,
+            "y": 132
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#FFD60A59",
+            "tool": "highlighter",
+            "width": 12
+          },
+          "id": "@under",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQIAAAAB4BLwLoAAAADgKwCAAAAA",
+          "updatedAt": "@t",
+          "zKey": "a0"
+        },
+        {
+          "bounds": {
+            "h": 14.199999999999989,
+            "w": 20.200000000000003,
+            "x": 69.9,
+            "y": 147.9
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#1C1C1EFF",
+            "tool": "ballpoint",
+            "width": 1.4
+          },
+          "id": "@h1",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQMAAAAAwBaAMoAAAADAAo8DmXGOCMACkAOAcY4I",
+          "updatedAt": "@t",
+          "zKey": "a1"
+        },
+        {
+          "bounds": {
+            "h": 14.199999999999989,
+            "w": 20.200000000000003,
+            "x": 93.9,
+            "y": 147.9
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#1C1C1EFF",
+            "tool": "ballpoint",
+            "width": 1.4
+          },
+          "id": "@h2",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQMAAAAAgB6AMoAAAADAAo8DmXGOCMACkAOAcY4I",
+          "updatedAt": "@t",
+          "zKey": "a2"
+        },
+        {
+          "bounds": {
+            "h": 6,
+            "w": 146,
+            "x": 57,
+            "y": 297
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#1C1C1EFF",
+            "tool": "pencil",
+            "width": 2
+          },
+          "id": "@over",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQIAAAAA4BLgXYAAAADgKwCAAAAe",
+          "updatedAt": "@t",
+          "zKey": "a3"
+        },
+        {
+          "bounds": {
+            "h": 20,
+            "w": 200,
+            "x": 72,
+            "y": 400
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#1C1C1EFF",
+            "font": "system",
+            "frame": {
+              "h": 20,
+              "w": 200,
+              "x": 72,
+              "y": 400
+            },
+            "markdown": "uno dos",
+            "math": [],
+            "mode": "plain",
+            "size": 14
+          },
+          "id": "@box",
+          "kind": "text",
+          "pageId": "@id1",
+          "updatedAt": "@t",
+          "zKey": "a4"
+        }
+      ],
+      "step": 25
+    },
+    {
+      "do": "undoLog",
+      "out": [
+        {
+          "changeCount": 2,
+          "createdAt": "@t",
+          "elements": 2,
+          "entry": "undo",
+          "kind": "edit-text",
+          "notebookId": "@n",
+          "pages": 0,
+          "seq": 9,
+          "sessionId": "s",
+          "state": "applied",
+          "targetSeq": 8
+        },
+        {
+          "changeCount": 2,
+          "createdAt": "@t",
+          "elements": 2,
+          "entry": "op",
+          "kind": "edit-text",
+          "notebookId": "@n",
+          "pages": 0,
+          "seq": 8,
+          "sessionId": "s",
+          "state": "undone",
+          "targetSeq": null
+        },
+        {
+          "changeCount": 1,
+          "createdAt": "@t",
+          "elements": 1,
+          "entry": "undo",
+          "kind": "edit-text",
+          "notebookId": "@n",
+          "pages": 0,
+          "seq": 7,
+          "sessionId": "s",
+          "state": "applied",
+          "targetSeq": 6
+        },
+        {
+          "changeCount": 1,
+          "createdAt": "@t",
+          "elements": 1,
+          "entry": "op",
+          "kind": "edit-text",
+          "notebookId": "@n",
+          "pages": 0,
+          "seq": 6,
+          "sessionId": "s",
+          "state": "discarded",
+          "targetSeq": null
+        },
+        {
+          "changeCount": 3,
+          "createdAt": "@t",
+          "elements": 3,
+          "entry": "undo",
+          "kind": "edit-text",
+          "notebookId": "@n",
+          "pages": 0,
+          "seq": 5,
+          "sessionId": "s",
+          "state": "applied",
+          "targetSeq": 2
+        },
+        {
+          "changeCount": 3,
+          "createdAt": "@t",
+          "elements": 3,
+          "entry": "redo",
+          "kind": "edit-text",
+          "notebookId": "@n",
+          "pages": 0,
+          "seq": 4,
+          "sessionId": "s",
+          "state": "applied",
+          "targetSeq": 2
+        },
+        {
+          "changeCount": 3,
+          "createdAt": "@t",
+          "elements": 3,
+          "entry": "undo",
+          "kind": "edit-text",
+          "notebookId": "@n",
+          "pages": 0,
+          "seq": 3,
+          "sessionId": "s",
+          "state": "applied",
+          "targetSeq": 2
+        },
+        {
+          "changeCount": 3,
+          "createdAt": "@t",
+          "elements": 3,
+          "entry": "op",
+          "kind": "edit-text",
+          "notebookId": "@n",
+          "pages": 0,
+          "seq": 2,
+          "sessionId": "s",
+          "state": "discarded",
+          "targetSeq": null
+        },
+        {
+          "changeCount": 5,
+          "createdAt": "@t",
+          "elements": 5,
+          "entry": "op",
+          "kind": "add",
+          "notebookId": "@n",
+          "pages": 0,
+          "seq": 1,
+          "sessionId": "s",
+          "state": "done",
+          "targetSeq": null
+        }
+      ],
+      "step": 26
+    }
+  ]
+}

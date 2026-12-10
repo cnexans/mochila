@@ -279,7 +279,9 @@ object InkGeometry {
         var paint = paint(style, finite, seed)
         val grain = paint.grain
         if (tool == InkTool.PENCIL && grain != null) {
-            pencilPressure(dense, style)?.let { paint = paint.copy(grain = grain.copy(pressure = it)) }
+            pencilPressure(dense, style)?.let { (field, opacity) ->
+                paint = paint.copy(opacity = opacity, grain = grain.copy(pressure = field))
+            }
         }
         return InkOutline(
             listOf(path), paint,
@@ -406,26 +408,50 @@ object InkGeometry {
         return out
     }
 
-    /** The pencil's local pressure as a grain factor field (null when no sample has a pressure). */
-    internal fun pencilPressure(dense: List<StrokePoint>, style: StrokeStyle): GrainPressure? {
-        if (dense.none { it.pressure != null }) return null
-        val ps = DoubleArray(dense.size)
-        var sum = 0.0
+    /**
+     * The pencil's local pressure and shade as a grain field, with the outline's opacity (LibretaCore
+     * `pencilPressure`): each sample draws `o = (0.35 + 0.65 p)(1 − 0.4 s)`; the opacity is the highest o, the factor
+     * o / that opacity and the shade gives the grain strength there. Null when no sample has a pressure and the shade
+     * is uniform.
+     */
+    internal fun pencilPressure(dense: List<StrokePoint>, style: StrokeStyle): Pair<GrainPressure, Double>? {
+        val hasPressure = dense.any { it.pressure != null }
+        val shades = DoubleArray(dense.size) { pencilShade(dense[it].tilt) }
+        val uniformShade = shades.all { it == shades.firstOrNull() }
+        if (dense.isEmpty() || (!hasPressure && uniformShade)) return null
+        val local = DoubleArray(dense.size)
         var reach = 0.0
+        var top = 0.0
         val prof = profile(InkTool.PENCIL)
         for ((i, p) in dense.withIndex()) {
             var pr = 0.5
             val v = p.pressure
             if (v != null && v.isFinite()) pr = InkMath.clamp(v, 0.0, 1.0)
-            ps[i] = pr
-            sum += pr
+            val o = (0.35 + 0.65 * pr) * (1 - 0.4 * shades[i])
+            local[i] = o
+            top = swiftMax(top, o)
             reach = swiftMax(reach, roundRadius(p, style.width, InkTool.PENCIL, prof))
         }
-        val mean = 0.35 + 0.65 * (sum / dense.size.toDouble())
-        return GrainPressure(
+        val field = GrainPressure(
             DoubleArray(dense.size) { dense[it].x }, DoubleArray(dense.size) { dense[it].y },
-            DoubleArray(dense.size) { (0.35 + 0.65 * ps[it]) / mean }, reach,
+            DoubleArray(dense.size) { local[it] / top }, reach, if (uniformShade) null else shades,
         )
+        return field to top
+    }
+
+    /** Mean pressure (0.5 without one) and mean shade of a pencil stroke's samples (LibretaCore `pencilMeans`). */
+    internal fun pencilMeans(points: List<StrokePoint>): Pair<Double, Double> {
+        var sumP = 0.0
+        var sumS = 0.0
+        for (p in points) {
+            var pr = 0.5
+            val v = p.pressure
+            if (v != null && v.isFinite()) pr = InkMath.clamp(v, 0.0, 1.0)
+            sumP += pr
+            sumS += pencilShade(p.tilt)
+        }
+        val n = maxOf(points.size, 1).toDouble()
+        return (if (points.isEmpty()) 0.5 else sumP / n) to sumS / n
     }
 
     /** Outline of a stored stroke element (null for text/images). Throws when the blob is damaged. */
@@ -468,18 +494,7 @@ object InkGeometry {
         InkTool.BALLPOINT, InkTool.FOUNTAIN, InkTool.MARKER -> Paint(style.rgba, 1.0, BlendMode.NORMAL)
         InkTool.HIGHLIGHTER -> Paint(style.rgba, 1.0, BlendMode.MULTIPLY)
         InkTool.PENCIL -> {
-            var sumP = 0.0
-            var sumS = 0.0
-            for (p in points) {
-                var pr = 0.5
-                val v = p.pressure
-                if (v != null && v.isFinite()) pr = InkMath.clamp(v, 0.0, 1.0)
-                sumP += pr
-                sumS += pencilShade(p.tilt)
-            }
-            val n = maxOf(points.size, 1).toDouble()
-            val meanP = if (points.isEmpty()) 0.5 else sumP / n
-            val meanS = sumS / n
+            val (meanP, meanS) = pencilMeans(points)
             val opacity = (0.35 + 0.65 * meanP) * (1 - 0.4 * meanS)
             Paint(style.rgba, opacity, BlendMode.NORMAL, GrainTexture(seed, PENCIL_GRAIN_SCALE, 0.4 + 0.3 * meanS))
         }
@@ -497,15 +512,17 @@ object InkGeometry {
 
     fun grainAlpha(x: Double, y: Double, texture: GrainTexture): Double {
         if (!x.isFinite() || !y.isFinite()) return 1.0
+        val local = texture.pressure?.sample(x, y)
+        val strength = local?.second?.let { 0.4 + 0.3 * it } ?: texture.strength
         var alpha = 1.0
-        if (texture.strength > 0 && texture.scale > 0 && texture.scale.isFinite()) {
+        if (strength > 0 && texture.scale > 0 && texture.scale.isFinite()) {
             val n1 = valueNoise(x / texture.scale, y / texture.scale, texture.seed)
             val s2 = texture.scale * 0.5
             val n2 = valueNoise(x / s2, y / s2, texture.seed xor -0x61c8864680b583ebL)
             val n = 0.65 * n1 + 0.35 * n2
-            alpha = InkMath.clamp(1 - InkMath.clamp(texture.strength, 0.0, 1.0) * n, 0.0, 1.0)
+            alpha = InkMath.clamp(1 - InkMath.clamp(strength, 0.0, 1.0) * n, 0.0, 1.0)
         }
-        texture.pressure?.let { alpha = InkMath.clamp(alpha * it.factor(x, y), 0.0, 1.0) }
+        if (local != null) alpha = InkMath.clamp(alpha * local.first, 0.0, 1.0)
         return alpha
     }
 

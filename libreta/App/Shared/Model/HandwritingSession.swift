@@ -99,7 +99,7 @@ final class HandwritingSession {
             let still = ids.filter(alive.contains)
             guard !still.isEmpty else { return }
             guard let result, !result.text.isEmpty else {
-                model.message = .notice("No se pudo reconocer la escritura: queda como tinta")
+                model.message = .warning("No se pudo reconocer la escritura: queda como tinta")
                 return
             }
             if let target, model.element(target.textId, pageId: pageId) != nil {

@@ -49,8 +49,8 @@ android {
     // instrumented tests.
     sourceSets["androidTest"].assets.srcDir(rootProject.projectDir.resolve("../conformance"))
     sourceSets["androidTest"].assets.srcDir(layout.buildDirectory.dir("cli-fixture"))
-    // The handwriting fixtures of the Apple tests (Hershey script phrases), read by HandwritingTest.
-    sourceSets["androidTest"].assets.srcDir(layout.buildDirectory.dir("handwriting-fixture"))
+    // The list of corpus directories, so ConformanceOnDeviceTest notices one it does not run.
+    sourceSets["androidTest"].assets.srcDir(layout.buildDirectory.dir("conformance-index"))
 
     testOptions {
         unitTests.isReturnDefaultValues = true
@@ -93,11 +93,17 @@ abstract class SharedAssetsTask : DefaultTask() {
     }
 }
 
-val handwritingFixture = tasks.register<Copy>("libretaHandwritingFixture") {
-    from(rootProject.layout.projectDirectory.file("../App/LibretaTests/Fixtures/handwriting-hershey.json"))
-    into(layout.buildDirectory.dir("handwriting-fixture/handwriting"))
+val conformanceIndex = tasks.register("libretaConformanceIndex") {
+    val corpus = rootProject.layout.projectDirectory.dir("../conformance").asFile
+    val out = layout.buildDirectory.file("conformance-index/conformance-dirs.txt")
+    inputs.property("dirs", corpus.listFiles { f -> f.isDirectory }.orEmpty().map { it.name }.sorted().joinToString("\n"))
+    outputs.file(out)
+    doLast {
+        val names = corpus.listFiles { f -> f.isDirectory }.orEmpty().map { it.name }.sorted()
+        out.get().asFile.apply { parentFile.mkdirs() }.writeText(names.joinToString("\n", postfix = "\n"))
+    }
 }
-tasks.matching { it.name.startsWith("merge") && it.name.endsWith("AndroidTestAssets") }.configureEach { dependsOn(handwritingFixture) }
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("AndroidTestAssets") }.configureEach { dependsOn(conformanceIndex) }
 
 val sharedAssets = tasks.register<SharedAssetsTask>("libretaSharedAssets") {
     mathjax.set(rootProject.layout.projectDirectory.dir("../shared/mathjax"))

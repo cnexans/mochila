@@ -87,6 +87,13 @@ class PadUITestCase: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(es)", "-AppleLocale", "es_ES"]
         if let contentSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", contentSize] }
         app.launch()
+        // The simulator rotates asynchronously: wait for the window to take the requested orientation, so a test
+        // never starts in the previous test's (in portrait the library's sidebar is collapsed).
+        let landscape = XCUIDevice.shared.orientation.isLandscape
+        _ = waitUntil(timeout: 10) {
+            let f = self.app.windows.firstMatch.frame
+            return f.width > 0 && (f.width > f.height) == landscape
+        }
         if notebook != nil {
             XCTAssertTrue(page(1).waitForExistence(timeout: 30), "the notebook did not open")
         } else {

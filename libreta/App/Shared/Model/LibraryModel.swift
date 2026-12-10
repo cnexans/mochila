@@ -267,10 +267,40 @@ final class LibraryModel {
 
     // MARK: Import / export
 
-    /// Imports a `.libreta` file as a new notebook in the selected folder.
+    /// Imports a `.libreta` file as a new notebook in the selected folder. The archive is streamed from the file
+    /// (`importNotebook(fileURL:)`): memory does not grow with the assets it carries.
     @discardableResult
-    func importLibreta(data: Data) -> Notebook? {
-        run("No se pudo importar la libreta") { try store.importNotebook(data, folderId: currentFolderId).notebook }
+    func importLibreta(fileURL: URL) -> Notebook? {
+        run("No se pudo importar la libreta") { try store.importNotebook(fileURL: fileURL, folderId: currentFolderId).notebook }
+    }
+
+    /// Imports a file from outside (open panel, Finder, Files, drag & drop): a PDF (by extension or by its
+    /// `%PDF-` header) becomes a new notebook, anything else is read as a streamed `.libreta`. Errors go to
+    /// `message`; returns the new notebook.
+    @discardableResult
+    func importFile(_ url: URL) -> Notebook? {
+        let accessing = url.startAccessingSecurityScopedResource()
+        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+        guard FileManager.default.isReadableFile(atPath: url.path) else {
+            message = .error(LibretaError(.io, "No se puede leer \(url.lastPathComponent)"))
+            return nil
+        }
+        if url.pathExtension.lowercased() == "pdf" || Self.hasPDFHeader(url) {
+            guard let data = try? Data(contentsOf: url) else {
+                message = .error(LibretaError(.io, "No se puede leer \(url.lastPathComponent)"))
+                return nil
+            }
+            return importPDF(data: data, fileName: url.lastPathComponent)
+        }
+        return importLibreta(fileURL: url)
+    }
+
+    /// True when the first KiB of the file holds `%PDF-` (PDFs may start with junk before the header).
+    static func hasPDFHeader(_ url: URL) -> Bool {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? handle.close() }
+        let head = (try? handle.read(upToCount: 1024)) ?? Data()
+        return head.range(of: Data("%PDF-".utf8)) != nil
     }
 
     /// Imports a PDF as a new notebook (title from the PDF or the file name).
@@ -279,7 +309,9 @@ final class LibraryModel {
         run("No se pudo importar el PDF") { try store.importPDF(data, fileName: fileName, folderId: currentFolderId).notebook }
     }
 
-    func exportLibreta(_ id: String) throws -> Data { try store.exportNotebook(id) }
+    /// Writes the notebook's `.libreta` to `url`, streamed (`exportNotebook(_:to:)`: replaced atomically, memory
+    /// does not grow with the assets).
+    func exportLibreta(_ id: String, to url: URL) throws { try store.exportNotebook(id, to: url) }
 
     func exportPDF(_ id: String) throws -> Data {
         try PDFExporter.export(store: store, notebookId: id, pageIds: nil, textDrawer: CoreTextBoxDrawer())

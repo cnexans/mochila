@@ -259,7 +259,7 @@ collects unreferenced assets).
 ## Ink, Render, Paper, Covers, Math, PDF (the other parts of the core)
 
 Each part adds its conformance functions in its own runner file (`Tests/LibretaCoreTests/Conformance/InkConformance.swift`,
-`RenderConformance.swift`).
+`RenderConformance.swift`, `HandwritingConformance.swift`).
 
 ### Ink — `Ink/` (implemented)
 
@@ -281,14 +281,16 @@ to 0.01, compared with tolerance 0.02; see conformance/README.md).
 | --- | --- | --- | --- | --- |
 | ballpoint | 0.8 · 1.4 · 2.2 | 0.85 + 0.30 p | — | opaque |
 | fountain | 1.0 · 1.8 · 2.8 | 0.40 + 1.20 p | start 4, end 6 | opaque |
-| pencil | 1.0 · 1.6 · 2.6 | 1 + 2 × shade(tilt) | — | opacity (0.35 + 0.65 p̄)(1 − 0.4 s̄), grain × local pressure |
+| pencil | 1.0 · 1.6 · 2.6 | 1 + 2 × shade(tilt) | — | opacity max over samples of (0.35 + 0.65 p)(1 − 0.4 s), grain × local factor |
 | marker | 3 · 5 · 8 | 0.90 + 0.20 p | — | opaque |
 | highlighter | 8 · 12 · 18 | chisel w × 0.3 w | — | stored color (alpha 0x59), multiply |
 
   `shade(tilt)` = smoothstep((tilt − 45°) / 30°); p̄, s̄ = means over the stroke. Grain: `GrainTexture{seed,
-  scale 0.75, strength 0.4 + 0.3 s̄, pressure}`; for pencil strokes with pressure, `pressure` is a `GrainPressure`
-  field of `(0.35 + 0.65 p) / (0.35 + 0.65 p̄)` along the (densified) centerline, so the grain alpha follows the
-  pressure along the stroke while `opacity` (what wet layers without grain draw) keeps the mean.
+  scale 0.75, strength 0.4 + 0.3 s̄, pressure}`; for pencil strokes whose pressure or shade varies (review round 3),
+  `pressure` is a `GrainPressure` field along the (densified) centerline of o/max(o), o = (0.35 + 0.65 p)(1 − 0.4 s),
+  with the local shades when they are not uniform, and `opacity` is max(o): the grain alpha follows pressure and tilt
+  along the stroke (so erasing a piece never changes how the rest looks), factors stay ≤ 1. `paint(for:points:seed:)`
+  (wet layers without the field) keeps the means.
 - `taperedPressures(_:style:) -> [StrokePoint]`: a pressure-less stroke of a tool with taper (fountain) as synthetic
   pressures `0.5 × ease(f)` (`ease(t) = t(2 − t)`, f = distance from that end / (taper × width), tapers scaled to fit
   short strokes): the ends thin to the tool's minimum width (0.4×) like a stylus stroke. The outline applies it first;
@@ -316,9 +318,9 @@ to 0.01, compared with tolerance 0.02; see conformance/README.md).
   or chisel half length: used by hit-testing, stroke eraser and lasso crossing), `paint(for:points:seed:)`.
 - `grainAlpha(x:y:texture:) -> Double` (0…1, alpha multiplier at a page point): two octaves of bilinear value noise
   (cells `scale` and `scale/2`, weights 0.65/0.35) over splitmix64 lattice hashes, times the texture's `pressure`
-  factor when there is one (clamped to 0…1); renderers sample it per device pixel inside the outline (or bake a tile per
-  stroke), so they get the local pressure with no change. `GrainPressure(xs:ys:factors:reach:)`, `factor(x:y:)`: the
-  factor of the nearest point of the nearest centerline segment (interpolated; lowest index wins ties) among segments
+  factor when there is one (clamped to 0…1; the strength is 0.4 + 0.3 × the local shade when the field has shades); renderers sample it per device pixel inside the outline (or bake a tile per
+  stroke), so they get the local pressure with no change. `GrainPressure(xs:ys:factors:reach:shades:)`,
+  `sample(x:y:) -> (factor, shade?)`, `factor(x:y:)`: the factor (and shade) of the nearest point of the nearest centerline segment (interpolated; lowest index wins ties) among segments
   whose box grown by `reach` holds the point, 1 elsewhere; segments are bucketed in a grid of cells of side
   `max(4, 2 × reach)` (doubled until ≤ 256 a side).
 - `hitTest(_:point:tolerance:) throws -> Bool`: strokes within tolerance + reach of the centerline; text frames grown
@@ -383,13 +385,62 @@ to 0.01, compared with tolerance 0.02; see conformance/README.md).
   arrow `{x1,y1,x2,y2,head}`, rectangle/triangle/polygon `{points:[[x,y]…]}`, ellipse/circle
   `{cx,cy,rx,ry,rotation}`. Clean points keep the drawn stroke's mean pressure and tilt, first azimuth, and times
   spread from its first to last sample. Algorithm and every threshold: doc comment of `ShapeFitter` (chord test for
-  lines with 3° snapping; RDP for arrows and polygons; PCA + extents for ellipses, 8° axis snapping, circle when the
+  lines with 3° snapping; RDP for arrows and polygons (arrow barbs: the two simplified vertices after the tip farthest
+  from it, every other one within 15 % of the shaft and 35 % of the longest barb, review round 3); PCA + extents for ellipses, 8° axis snapping, circle when the
   radii ratio ≥ 0.8; rectangles when 4 corners are within 90° ± 20°, 5° snapping; ellipse vs polygon by error, with
-  corner sharpness for 5–8 corners).
+  corner sharpness for 5–8 corners). Rectangles drawn with rounded corners (`roundedRectangle`, review round 2):
+  when the polygon has more than 4 corners or none fits, the sides' orientation from the length-weighted 4φ sums
+  of the segment directions (≥ 25 % coherent), each side the mean offset of the segments within 15° of it (≥ 3,
+  spanning ≥ 25 % of the side), cleaned by the rectangle rule; taken when its error ≤ e/2 and below the ellipse's.
+  Squircles (radius ≈ 40 % of a square's side), stadiums, hexagons, octagons, houses and L shapes stay polygons
+  (`conformance/ink/shapes_rounded.json`).
 - `ShapeFitter.points(for:params:)` (Formas tool; ellipses: 24–240 samples), `holdDetected(_:now:thresholds:)`
   (draw-and-hold trigger: still within `holdRadius` for `holdMs` after ≥ `minSize` of ink),
   `transformed(_:by:)` (shape params under a lasso transform; a non-uniformly scaled circle becomes an ellipse).
 - Robustness: `ShapeFitterTests.test_robustness_overVariations` (96 random hand-drawn variations; 94 recognized).
+
+#### Handwriting — `Handwriting/HandwritingLayout.swift` («Escritura a texto», review round 2)
+
+The shared, pure geometry of handwriting → text (recognition itself is the platform's: Vision on Apple, ML Kit
+Digital Ink on Android). Pinned by `conformance/handwriting/handwriting.json` (Hershey fixtures in
+`conformance/handwriting/files/hershey.json`) and `conformance/scenarios/handwriting.json`.
+
+- `HandwritingLayout.lines(_ elements) -> [Line]` `{strokeIds, words, bounds, baseline, xHeight}`: ink strokes
+  (highlighter, text and images ignored) grouped into lines (vertical extents overlapping by half of the shorter one,
+  merged transitively), top to bottom (baseline, then left edge, then first id); inside a line left to right (ties by
+  id), words split at gaps > 0.6 × x-height. Small strokes (largest side < 0.45 × the median stroke's: accents, i
+  dots, t bars) join the closest line body (horizontal distance weighted 4×) and do not count for its metrics. The
+  input order never changes the result.
+- `metrics(_ points) -> (baseline, xHeight)`: the densest horizontal band of the ink (resampled every 0.5 pt of arc
+  length, 0.5 pt rows smoothed over 5, rows ≥ 35 % of the peak); ink ≤ 3 pt tall: its bottom and height. Bounded:
+  at most 200 000 samples and 100 000 rows (coarser beyond; never for handwriting).
+- `fontSize(xHeight:)` (steps 10 12 14 17 20 24 28 34 40 48, x-height = 0.53 × size, the smaller on a tie),
+  `snappedBaseline(_:paper:)` (ruled papers: the nearest rule within one spacing), `placement(_ lines, paper:)
+  -> Placement?` `{x, baseline, size}` (leftmost ink, first line's snapped baseline, size of the median x-height) and
+  `placement(_:paper:inkBounds:)` (without lines: the ink's bottom-left at 14 pt).
+- `convertedText(_ text, placement:, paper:) -> TextData` («Texto simple», the placement's size, the paper's
+  default ink) and `textFrame(_ placement, inkBounds:, paper:, textWidth:, firstBaselineOffset:, keepInk:) -> Rect`
+  (the platform measures the text: x kept within 0 … width − 60; width = text + 4, ≥ the ink's and 60, ≤ the rest of
+  the page − 4; y puts the first baseline on the placement's baseline, or 6 pt under the ink with `keepInk`, kept
+  within 0 … height − 1.4 × size; height 1.4 × size, which the platform then fits).
+- `startsNewRegion(pending:baseline:xHeight:at:)`: below baseline + 1.6 x-heights, above the ink by 2.5, or 8 to
+  the side (x-height at least 2).
+- Gestures: `gesture(_ points) -> Gesture?` (`.scratchOut(Rect)`: ≥ 4 swings over ≥ 60 % of the width, width ≥ 8,
+  path ≥ 3.5 × width, height ≤ 0.8 × width; `.verticalBar(x:minY:maxY:)`: height ≥ 8, width ≤ 0.25 × height, path ≤
+  1.3 × diagonal), `reversalSpans(_:hysteresis:)`, and over laid-out characters `CharBox {range (UTF-16), rect,
+  isSpace}`: `scratchingOut(_:text:boxes:)` (words ≥ half inside, with one space), `splittingOrJoining(x:minY:maxY:
+  text:boxes:)` (over a space: join; between letters: split; nil for bars > 3 lines tall).
+- Writing into a box: `insertionIndex(at:boxes:)` (closest boundary on the closest line), `inserting(_ text, into:
+  mode:at:)` (spaces around unless next to a gap; Markdown boxes get `escapingMarkdown`), `escapingMarkdown(_:)`
+  (inline markers everywhere, block markers at line starts; UTF-16, lines split at U+000A).
+- `characterAccuracy(_:expected:)` (CA7's measure: 1 − edit distance / expected length, case, accents and ASCII
+  whitespace runs ignored).
+- Operations (one undo step each, kind `edit-text`): `OperationLog.replaceInkWithText(_ strokeIds, text:, pageId:,
+  keepInk:) -> Element` (the text takes the ink's place in the z order, on top with `keepInk`) and
+  `insertHandwriting(_ strokeIds, into textElement) -> Element` (removes the ink, stores the box). `invalid`: «No hay
+  escritura que convertir» (no ids), «Hay trazos repetidos», «Solo se puede convertir la escritura de esta página»
+  (not a stroke of that page), «No se reconoció ningún texto» (blank text), «La escritura solo se puede añadir a un
+  cuadro de texto».
 
 #### Performance (release build, Apple M-series, `swift test -c release -Xswiftc -enable-testing --filter InkPerformanceTests`)
 
@@ -409,14 +460,18 @@ same list. Coordinates are y-down points, the page's top-left at (0, 0).
 - `DisplayItem`: `fill(VectorPath, Paint)`, `stroke(VectorPath, LineStyle)`, `pdfPage(assetId:pageIndex:rect:)`,
   `image(assetId:frame:rotation:crop:)`, `text(TextBoxItem)`, `label(text:frame:size:color:weight:)`,
   `clipped(VectorPath, [DisplayItem])`.
-- `DisplayLayer` (paper, background, highlighter, content) — drawn in that order; the highlighter layer multiplies.
+- `DisplayLayer` (paper, background, highlighter, content) — drawn in that order. Highlighter outlines carry
+  `PageRenderer.highlighterBlend(page:)`: normal on dark paper (`PaperPalette.isDark`) without a background, else
+  multiply (review round 3); wet highlighter layers in the apps use the same.
 - `DisplayList {size, background: RGBAColor, layers: [DisplayLayer: [DisplayItem]]; items}` (absent layer = empty).
 - `RenderOptions {includePaper, includeBackground, excludedElementIds, visibleRect}`, `.default`.
 - `PageRenderer.displayList(page:elements:options:)`, `displayList(store:pageId:options:)`: background = paper
   color; paper layer = `PaperGeometry.items`; background layer = the PDF page or the image stretched to the page;
   elements in z order (outside `visibleRect` and excluded ids skipped): strokes → `InkGeometry.outline` (highlighter
   outlines to the highlighter layer, a damaged blob is skipped), text → `.text`, images → `.image`.
-  `PageRenderer.items(for: Element) -> (items, highlighter)`.
+  `PageRenderer.items(for: Element) -> (items, highlighter)`; `onPage(_ items, paper:highlighterBlend:)` resolves
+  «automático» ink (stroke fills and text colors #1C1C1E / #F5F5F5, any alpha) to the paper's `defaultInk` and sets
+  the highlighter blend — `displayList` applies it, so the same stroke reads on day and night paper.
 - `DisplayListTransform.apply(_ AffineTransform, to: DisplayItem | DisplayList, size:)`: paths, frames, line widths,
   dashes, text frames and sizes (math rescaled) scaled.
 - `DisplayListJSON` (conformance form): `round2` (0.01, half away from zero, of the IEEE product v·100; −0 → 0),
@@ -433,7 +488,9 @@ same list. Coordinates are y-down points, the page's top-left at (0, 0).
 
 ### Paper — `Paper/PaperGeometry.swift` (implemented)
 
-- `PaperColors {paper, lines, margin, defaultInk}`; `PaperPalette.colors(for: PaperColor)` (SPEC table).
+- `PaperColors {paper, lines, margin, defaultInk}`; `PaperPalette.colors(for: PaperColor)` (SPEC table),
+  `automaticInks`, `resolved(_ RGBAColor, on: PaperColor)` (automatic ink → the paper's default ink, alpha kept),
+  `isDark(_:)` (paper luminance < 0.5).
 - `PaperLineRole` (rule, margin, grid, gridMinor, staff, cornell), `PaperLine {from, to, role}`,
   `PaperDot {center, radius}`, `PaperLayout {size, lines, dots}`.
 - `PaperGeometry.layout(for: PaperSpec, visibleRect: Rect? = nil)`, `items(for:visibleRect:)` (one stroke per role,
@@ -468,8 +525,11 @@ same list. Coordinates are y-down points, the page's top-left at (0, 0).
 - `MathTypesetter(bundleURL:) throws` (loads `shared/mathjax/mathjax-tex-svg.js` — MathJax 3.2.2 TeX → SVG,
   `fontCache: 'none'` — into a JavaScriptCore context; lookup: `$LIBRETA_MATHJAX`, the app bundle, next to the
   executable, `../share/libreta/`, the source tree; `io` error when missing), `shared()`, `version`,
-  `typeset(tex:display:fontSize:) throws -> MathCache` (thread-safe; ~1–5 ms warm, budget 50 ms),
-  `refresh(_ TextData) -> TextData` (one entry per distinct (tex, display) in order; cached SVG reused and rescaled;
+  `typeset(tex:display:fontSize:) throws -> MathCache` (thread-safe; ~1–5 ms warm, budget 50 ms; a formula
+  over `formulaTimeLimit` (3 s, JavaScriptCore watchdog; the context is reloaded after) or whose SVG is over the
+  `MathSVG` budget fails with `tooComplex` «Fórmula demasiado compleja»; results and errors are memoized, 2000
+  entries / 32 MB), `refresh(_ TextData, timeLimit: refreshTimeLimit = 8 s) -> TextData` (past the time limit no
+  new formula is typeset, cached and memoized ones still are; one entry per distinct (tex, display) in order; cached SVG reused and rescaled;
   failed formulas left out; only the first `Limits.maxFormulasPerText` distinct formulas, and entries stop before the
   SVG passes `Limits.maxMathBytesPerText`: the rest are drawn as TeX), `static formulaNotice(markdown:) -> String?`
   (`tooManyFormulas` «Este cuadro tiene más de 500 fórmulas: las demás se muestran como TeX», for the apps to show under
@@ -478,7 +538,11 @@ same list. Coordinates are y-down points, the page's top-left at (0, 0).
 - `MathSVG.metrics(svg:fontSize:)` (viewBox in 1/1000 em: width = w/1000·size, height = −y/1000·size,
   depth = (h + y)/1000·size), `rescaled(_:fontSize:)`, `items(_ MathCache, origin:color:)` (vector fills/strokes;
   `<text>` → `.label`; `currentColor` = the text color). The SVG reader (`SVGPathParser`, `SVGNumbers`, a small XML
-  scanner) never throws: anything it cannot read is skipped. Pinned by `conformance/math/`.
+  scanner) never throws: anything it cannot read is skipped. It is linear in the input and budgeted
+  (`maxDepth` 512, `maxElements` 100 000, `maxPathCommands` 1 000 000): `withinBudget(_ svg)`; entries over budget
+  are dropped by store validation and archive import (review round 3, conformance `scenarios/exchange_math`).
+  Kotlin: `MathEngine.typeset(tex, display, timeoutMs)` (default ignores the timeout; the sandbox engine should stop
+  the isolate), `MathTimeoutException`, `MathTypesetter.FORMULA_TIME_LIMIT_MS` / `REFRESH_TIME_LIMIT_MS`. Pinned by `conformance/math/`.
 
 ### PDF — `PDF/` (implemented)
 
@@ -486,7 +550,9 @@ same list. Coordinates are y-down points, the page's top-left at (0, 0).
   `PDFImportResult {notebook, pages, asset}`.
 - `PDFImporter.open(_ Data) throws -> CGPDFDocument` (needs `%PDF-` in the first 1024 bytes; tries the empty
   password, so owner-password-only files open; with at most 2000 pages every page must be readable, else `notAPDF`:
-  the malformed-file policy both cores share, pinned by `conformance/pdf/files/malformed-*.pdf`), `inspect(_ Data) / inspect(document:)` (page size = crop box with
+  the malformed-file policy both cores share, pinned by `conformance/pdf/files/malformed-*.pdf`; the Kotlin reader
+  follows CoreGraphics on which page-tree kids are pages, `-0` generations, damaged Flate data (kept up to the damage)
+  and ill-formed `/Encrypt` entries (ignored), review round 3), `inspect(_ Data) / inspect(document:)` (page size = crop box with
   `/Rotate`, rounded to 0.01, clamped to 1…14400), `usableTitle(_:)`, `notebookTitle(info:fileName:)`,
   `thumbnail(document:pageIndex:maxPixels:)` (JPEG, only pages within `PDFBudget.canRender`). Errors are `invalid`
   with Spanish messages (`notAPDF`, `encrypted`, `tooLarge`, `tooManyPages`, `noPages`).
@@ -529,7 +595,9 @@ map and the porting rules). Differences in shape, not behavior:
   `androidx.javascriptengine`), `PdfImporter.thumbnailRenderer: PdfThumbnailRenderer` (photo cover of imported PDFs).
 - PDF: `PdfImporter`, `PdfTextExtractor`, `PdfBudget` over `PdfDocument` (Lienzo's parser) instead of CoreGraphics;
   `store.importPdf(data | file: File, fileName, folderId)`, `store.insertPdfPages(data, notebookId, position)`.
-  `PdfDocument` follows CoreGraphics on malformed files: page count = root `/Count` (integer, 1 … number of objects),
+  `PdfDocument` follows CoreGraphics on malformed files: page count = root `/Count` (integer, 1 … number of objects,
+  which is the larger of the trailer's `/Size` − 1 and the highest object number of the cross-reference, free entries
+  included), a cross-reference reached by `startxref` needs an integer trailer `/Size`,
   every page readable, no xref rebuild when `startxref` leads to a readable table, rebuild only from a `trailer` (or
   xref stream) naming the catalog, an exponent token (`1e5`) makes its object unreadable, a `/Contents` array with
   a non-stream part gives no text.
@@ -539,6 +607,10 @@ map and the porting rules). Differences in shape, not behavior:
   one becomes that error instead of a crash.
   `PdfRenderBudget.canRender(data | file, pageIndex)` is `PDFBudget.canRender(_:)`: the app checks it before handing a
   page to `PdfRenderer` (a page that fails is drawn blank, as on Apple).
+- Handwriting: `HandwritingLayout` (same functions; `metrics` returns a `Pair(baseline, xHeight)`, `CharBox(start,
+  end, rect, isSpace)` with UTF-16 offsets, `Gesture.ScratchOut` / `Gesture.VerticalBar`), and the extension
+  functions `OperationLog.replaceInkWithText(strokeIds, text, pageId, keepInk)` / `insertHandwriting(strokeIds,
+  textElement)`.
 - Not in `:core`: PDF / PNG / JPEG export and on-screen drawing (`PDFExporter`, `PageImageExporter`,
   `CGDisplayListRenderer` are CoreGraphics on Apple). The Android app draws the same display lists on a `Canvas` and
   writes PDFs with `android.graphics.pdf.PdfDocument`.
@@ -560,7 +632,9 @@ undo | redo | check | version`, each with `--json` (one canonical JSON document 
 (default `$LIBRETA_HOME`, else the app's library). Notebook references: id, unique id prefix (≥ 4) or exact title;
 pages: 1-based numbers. Errors: `{"error":{code,message,hint?}}` on stderr; exit 0 ok, 1 database, 2 usage, 3 not
 found, 4 invalid, 5 io, 6 conflict. Writes that change pages or elements go through the operation log as session
-`cli` (`new stroke --random N` is one operation). `new text` typesets its formulas (`MathTypesetter.refreshIfNeeded`).
+`cli` (`new stroke --random N` is one operation; `new stroke` without `--color` uses the paper's default ink, or
+#F4C842 for the highlighter, stored as the apps store it). `new text` typesets its formulas (`MathTypesetter.refreshIfNeeded`).
 `import` takes a `.libreta` or a PDF (by content or `.pdf` extension). `export --pdf [--page N | --pages 1-3,7]`,
 `export --png|--jpeg [--page N] [--scale S]` and `render <notebook> [--page N | --cover] [-o file.png] [--json
-[--items]]` draw through the CoreText text drawer (`Sources/libreta/Render/CoreTextBoxDrawer.swift`).
+[--items]]` draw through the CoreText text drawer (`Sources/libreta/Render/CoreTextBoxDrawer.swift`; formula
+placeholders U+FFFC are never drawn as text, so exported PDFs carry the words only — the apps' copy does the same).

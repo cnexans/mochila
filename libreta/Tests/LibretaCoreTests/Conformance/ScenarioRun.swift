@@ -221,6 +221,20 @@ final class ScenarioRun {
             let (els, rec) = try maybeLogged(s, notebook: { try notebookOf(page: pid) }, kind: .erase) { try store.replaceElements(ids, with: contents, pageId: pid) }
             return .object(["elements": .array(els.map(elementJSON)), "op": rec ?? .null])
         case "bringToFront": try store.bringToFront(try refs(s["elements"])); return .null
+        // «Escritura a texto» (one operation each, through the session's log)
+        case "replaceInkWithText":
+            let e = try log(s).replaceInkWithText(try refs(s["strokes"]), text: try TextData(json: s["data"]),
+                                                  pageId: try ref(s["page"]), keepInk: s["keepInk"]?.boolValue ?? false)
+            label(s, e.id)
+            return .object(["element": elementJSON(e)])
+        case "insertHandwriting":
+            var e = try store.requireElement(try ref(s["element"]))
+            if case .text(var data) = e.content {
+                data.markdown = HandwritingLayout.inserting(s["text"]?.stringValue ?? "", into: data.markdown, mode: data.mode,
+                                                            at: s["index"]?.intValue)
+                e.content = .text(data)
+            }
+            return .object(["element": elementJSON(try log(s).insertHandwriting(try refs(s["strokes"]), into: e))])
         case "elements": return .array(try store.elements(pageId: try ref(s["page"])).map(elementJSON))
         case "elementsIn":
             let r = try JSONReader(s["rect"], "rect")

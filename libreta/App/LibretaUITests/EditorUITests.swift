@@ -3,7 +3,7 @@ import LibretaCore
 import PDFKit
 import XCTest
 
-/// Editor acceptance criteria (docs/SPEC.md CA2, CA5, CA7, CA8, CA9, CA11).
+/// Editor acceptance criteria (docs/SPEC.md CA2, CA5, CA6, CA7, CA8, CA9, CA11) and the thumbnails sidebar.
 final class EditorUITests: LibretaUITestCase {
     private func openSeeded(_ title: String = "Apuntes", pages: Int = 1, paper: PaperSpec = .default,
                             seed: (Notebook) throws -> Void = { _ in }) throws -> Notebook {
@@ -19,6 +19,14 @@ final class EditorUITests: LibretaUITestCase {
     func test_CA2_fiveToolsDrawAndStrokesSurviveRelaunch() throws {
         let cli = try LibretaCLI(home: library.home)
         let nb = try openSeeded()
+        // Round 3: right after the notebook opens (before any click on the page) the shortcuts already work, and
+        // still do after a tool was picked in the bar.
+        XCTAssertTrue(page(1).waitForExistence(timeout: 20))
+        app.typeKey("h", modifierFlags: [])
+        XCTAssertTrue(waitUntil { self.element(AccessibilityID.tool("highlighter")).isSelected }, "H right after opening")
+        selectTool("pencil")
+        app.typeKey("m", modifierFlags: [])
+        XCTAssertTrue(waitUntil { self.element(AccessibilityID.tool("marker")).isSelected }, "M after a click in the tool bar")
         let tools = ["ballpoint", "fountain", "pencil", "marker", "highlighter"]
         for (i, tool) in tools.enumerated() {
             selectTool(tool)
@@ -223,6 +231,64 @@ final class EditorUITests: LibretaUITestCase {
         XCTAssertEqual(doc.pageCount, 100)
         XCTAssertTrue(doc.page(at: 0)?.string?.contains("fotosíntesis") == true, "the PDF text stays selectable")
         XCTAssertEqual(PDFInspection.imageXObjects(in: exported, page: 1), 0, "annotations are vectors, not images")
+    }
+
+    /// CA6: draw a stroke and keep the pen still for 0.5 s at its end: it becomes a clean fitted shape (here a
+    /// line, snapped horizontal within 3°), stored with its `shape` and kept by one undo step.
+    func test_CA6_drawAndHoldSnapsToAShape() throws {
+        let nb = try openSeeded()
+        selectTool("ballpoint")
+        let start = pagePoint(1, 100, 300)
+        let end = pagePoint(1, 420, 310)
+        // Press, drag (wobbly mouse path, 1.8° off horizontal), then hold still 1 s before releasing.
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .default, thenHoldForDuration: 1.0)
+        let stored = waitForElements(nb.id, count: 1)
+        guard case .stroke(let style, let blob) = try XCTUnwrap(stored.first).content else { return XCTFail("not a stroke") }
+        XCTAssertEqual(style.shape?.kind, ShapeKind.line.rawValue, "draw-and-hold did not snap to a line")
+        let pts = try StrokeBlob.decode(blob).points
+        let first = try XCTUnwrap(pts.first), last = try XCTUnwrap(pts.last)
+        XCTAssertEqual(first.y, last.y, accuracy: 0.05, "a near-horizontal line snaps horizontal")
+        XCTAssertGreaterThan(last.x - first.x, 250)
+
+        // Without the hold the same drag stays freehand ink.
+        drag(from: (100, 400), to: (420, 410))
+        let both = waitForElements(nb.id, count: 2)
+        guard case .stroke(let free, _) = both[1].content else { return XCTFail("not a stroke") }
+        XCTAssertNil(free.shape, "a drag without the hold is not snapped")
+    }
+
+    /// Thumbnails sidebar: ⌘-click selects several pages, the context menu acts on all of them (one undo step), and
+    /// dragging a thumbnail onto another moves that page before it.
+    func test_thumbnailsMultiSelectionAndDragReorder() throws {
+        let nb = try openSeeded(pages: 4) { nb in
+            // Page k carries k strokes, so pages can be told apart after moving.
+            for page in 1...4 {
+                for k in 0..<page { try self.library.addStroke(nb.id, page: page, from: (60, 80 + Double(k) * 40), to: (300, 90 + Double(k) * 40)) }
+            }
+        }
+        func strokeCounts() -> [Int] {
+            ((try? library.pages(nb.id)) ?? []).map { ((try? library.store.elements(pageId: $0.id)) ?? []).count }
+        }
+        XCTAssertTrue(element(AccessibilityID.thumbnail(4)).waitForExistence(timeout: uiTimeout), "thumbnails not shown")
+        XCUIElement.perform(withKeyModifiers: .command) {
+            element(AccessibilityID.thumbnail(2)).click()
+            element(AccessibilityID.thumbnail(3)).click()
+        }
+        XCTAssertTrue(waitUntil { self.element(AccessibilityID.thumbnail(3)).label.contains("seleccionada") },
+                      "⌘-click did not select: \(element(AccessibilityID.thumbnail(3)).label)")
+        element(AccessibilityID.thumbnail(3)).rightClick()
+        let delete = menuItem("Eliminar 3 páginas")
+        XCTAssertTrue(delete.waitForExistence(timeout: uiTimeout), "the menu does not act on the selected pages")
+        delete.click()
+        XCTAssertTrue(waitUntil { strokeCounts() == [4] }, "pages left: \(strokeCounts())")
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(waitUntil { strokeCounts() == [1, 2, 3, 4] }, "one undo restores the pages: \(strokeCounts())")
+
+        // Drag page 3 onto page 1: it goes first.
+        let from = element(AccessibilityID.thumbnail(3)), to = element(AccessibilityID.thumbnail(1))
+        XCTAssertTrue(waitUntil { from.isHittable && to.isHittable })
+        from.press(forDuration: 0.6, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.4)
+        XCTAssertTrue(waitUntil { strokeCounts() == [3, 1, 2, 4] }, "drag reorder: \(strokeCounts())")
     }
 
     /// CA11: changing the paper of a page and of the whole notebook keeps the content in place.

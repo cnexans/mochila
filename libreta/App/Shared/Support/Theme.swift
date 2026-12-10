@@ -22,6 +22,8 @@ enum Theme {
     static let segmentBackground = dynamic(light: 0xEEEBE5, dark: 0x2C2C2E)
     static let card = dynamic(light: 0xFFFFFF, dark: 0x2C2C2E)
     static let danger = dynamic(light: 0xB3261E, dark: 0xFF6B60)
+    /// Non-blocking failures (TeX error, handwriting not recognized): amber, never the accent's «done».
+    static let warning = dynamic(light: 0xB25E00, dark: 0xFFB340)
     static let floating = dynamic(light: 0xFBFAF7, dark: 0x2C2C2E, alpha: 0.95)
     static let selectionBlue = Color(red: 0x2B / 255, green: 0x59 / 255, blue: 0xC3 / 255)
 

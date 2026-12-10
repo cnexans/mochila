@@ -108,13 +108,12 @@ final class TextBoxEditor: NSView, NSTextViewDelegate {
     }
 
     private func checkErrors() {
-        let errors = EditorModel.mathErrors(in: textView.string, fontSize: session.data.size)
-        if errors.isEmpty {
-            errorLabel.isHidden = true
-        } else {
-            errorLabel.stringValue = errors.map { "$\($0.tex)$: \($0.message)" }.joined(separator: "\n")
+        if let notes = EditorModel.editingNotes(textView.string, fontSize: session.data.size) {
+            errorLabel.stringValue = notes.text
             errorLabel.isHidden = false
-            errorLabel.setAccessibilityLabel("Error en la fórmula: " + errors.map(\.message).joined(separator: ", "))
+            errorLabel.setAccessibilityLabel(notes.accessibility)
+        } else {
+            errorLabel.isHidden = true
         }
         layoutBox()
     }

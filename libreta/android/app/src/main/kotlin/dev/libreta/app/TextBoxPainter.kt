@@ -1,5 +1,6 @@
 package dev.libreta.app
 
+import dev.libreta.core.HandwritingLayout
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -372,10 +373,20 @@ object TextBoxPainter {
         }
     }
 
-    /** Inline Markdown: `\x` escapes, code spans, `**`/`__` bold, `*`/`_` italic, `~~` strike, links and images (their text), inline formulas. */
+    /**
+     * Inline Markdown: `\x` escapes, code spans, `**`/`__` bold, `*`/`_` italic, `~~` strike, links and images (their
+     * text), inline formulas. Emphasis opens and closes on top of the paragraph's style (bold = the paragraph's bold or
+     * an open `**`), so `**b**` inside a heading or a bold run stays bold, as in CommonMark.
+     */
     private fun appendInline(text: String, base: Style, out: SpannableStringBuilder, math: (String, Boolean, Style) -> Unit) {
         val spans = MathTypesetter.spans(text).filter { !it.display }
         var style = base
+        var strong = false
+        var emphasis = false
+        var struck = false
+        fun restyle() {
+            style = base.copy(bold = base.bold || strong, italic = base.italic || emphasis, strike = base.strike || struck)
+        }
         val buffer = StringBuilder()
         fun flush() {
             if (buffer.isEmpty()) return
@@ -407,10 +418,10 @@ object TextBoxPainter {
                     continue
                 }
             }
-            if ((c == '*' || c == '_') && at(i + 1) == c) { flush(); style = style.copy(bold = !style.bold); i += 2; continue }
-            if (c == '~' && at(i + 1) == '~') { flush(); style = style.copy(strike = !style.strike); i += 2; continue }
+            if ((c == '*' || c == '_') && at(i + 1) == c) { flush(); strong = !strong; restyle(); i += 2; continue }
+            if (c == '~' && at(i + 1) == '~') { flush(); struck = !struck; restyle(); i += 2; continue }
             if (c == '*' || (c == '_' && isBoundary(at(i - 1)) != isBoundary(at(i + 1)))) {
-                flush(); style = style.copy(italic = !style.italic); i += 1; continue
+                flush(); emphasis = !emphasis; restyle(); i += 1; continue
             }
             if (c == '!' && at(i + 1) == '[') { i += 1; continue }
             if (c == '[') {

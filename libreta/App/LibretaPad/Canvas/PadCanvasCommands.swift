@@ -271,7 +271,7 @@ extension PadCanvasView: UIEditMenuInteractionDelegate {
                 items.append(UIAction(title: "Convertir a texto") { [weak self] _ in self?.model.convertSelectionToText() })
             }
             items.append(UIAction(title: "Eliminar", attributes: .destructive) { [weak self] _ in self?.model.deleteSelection() })
-            if let error = model.selectionMathError {
+            if let error = model.selectionTextNotice {
                 // The box shows the formula's TeX source: the menu says what is wrong with it.
                 items.append(UIAction(title: error, attributes: .disabled) { _ in })
             }

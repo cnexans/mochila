@@ -273,6 +273,30 @@ final class CanvasDocumentView: NSView {
         didInitialScroll = false
         initialScrollFinished = false
         pagesDidChange()
+        claimKeyboardFocus()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        claimKeyboardFocus()
+    }
+
+    /// Makes the canvas the first responder as soon as a notebook is shown, so the tool shortcuts (B F P M H E L T,
+    /// ← →, ⌫) work before the page was ever clicked (round 3: pressing H right after opening did nothing). Never
+    /// takes the keyboard from a text field or text view that is still on screen (title, search, a text box).
+    func claimKeyboardFocus() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let window = self.window, Self.mayTakeFocus(from: window.firstResponder, in: window) else { return }
+            window.makeFirstResponder(self)
+        }
+    }
+
+    /// True when `responder` holds no typing: nothing, the window, a view that is not text, or a text view that
+    /// left the window (the library's search field after the notebook replaced it).
+    static func mayTakeFocus(from responder: NSResponder?, in window: NSWindow) -> Bool {
+        guard let responder, responder !== window else { return true }
+        guard let text = responder as? NSText else { return true }
+        return text.window !== window || text.superview == nil
     }
 
     // MARK: Layout and visible pages
@@ -1092,7 +1116,7 @@ extension CanvasDocumentView: NSMenuItemValidation {
             for url in urls {
                 switch url.pathExtension.lowercased() {
                 case "pdf":
-                    if let data = try? Data(contentsOf: url) { model.insertPDF(data: data, atEnd: false) }
+                    model.insertPDF(fileURL: url, atEnd: false)
                 case "libreta":
                     app.open(urls: [url])
                 default:

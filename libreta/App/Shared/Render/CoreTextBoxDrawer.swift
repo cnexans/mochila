@@ -14,6 +14,9 @@ import LibretaCore
 /// centered on their own line; a formula missing from the cache (a TeX error) is written as its source in red.
 struct CoreTextBoxDrawer: TextBoxDrawing {
     static let mathKey = NSAttributedString.Key("dev.libreta.math")
+    /// `~~strike~~` runs: CoreText has no strikethrough attribute, so the line is stroked after the text
+    /// (`drawStrikes`), as Android's `StrikethroughSpan` does.
+    static let strikeKey = NSAttributedString.Key("dev.libreta.strike")
 
     func draw(_ item: TextBoxItem, in ctx: CGContext, renderer: CGDisplayListRenderer) {
         let data = item.data
@@ -44,6 +47,7 @@ struct CoreTextBoxDrawer: TextBoxDrawing {
                     CTRunDraw(run, ctx, CFRange(location: 0, length: 0))
                 }
             }
+            Self.drawStrikes(line, origin: origin, in: ctx)
         }
         ctx.restoreGState()
         // Formulas: placed where CoreText left room for them (run delegates).
@@ -59,6 +63,48 @@ struct CoreTextBoxDrawer: TextBoxDrawing {
                 renderer.draw(MathSVG.items(math, origin: top, color: built.color), in: ctx)
             }
         }
+    }
+
+    /// A strike line in text space (y up).
+    struct StrikeSegment {
+        var y: CGFloat
+        var x0: CGFloat
+        var x1: CGFloat
+        var thickness: CGFloat
+        var color: CGColor
+    }
+
+    /// Strikes through the `strikeKey` runs of a laid-out line (text space: y up, `origin` = the line's baseline).
+    static func drawStrikes(_ line: CTLine, origin: CGPoint, in ctx: CGContext) {
+        for seg in strikeSegments(line, origin: origin) {
+            ctx.saveGState()
+            ctx.setStrokeColor(seg.color)
+            ctx.setLineWidth(seg.thickness)
+            ctx.setLineCap(.butt)
+            ctx.move(to: CGPoint(x: seg.x0, y: seg.y))
+            ctx.addLine(to: CGPoint(x: seg.x1, y: seg.y))
+            ctx.strokePath()
+            ctx.restoreGState()
+        }
+    }
+
+    /// The strike lines of a laid-out line: at half the run font's x-height above the baseline, the font's underline
+    /// thickness (at least 5 % of its size), the run's color, across the run's typographic width.
+    static func strikeSegments(_ line: CTLine, origin: CGPoint) -> [StrikeSegment] {
+        var out: [StrikeSegment] = []
+        for run in CTLineGetGlyphRuns(line) as! [CTRun] {
+            let attrs = CTRunGetAttributes(run) as NSDictionary
+            guard attrs[strikeKey] != nil, attrs[mathKey] == nil, CTRunGetGlyphCount(run) > 0 else { continue }
+            let font = attrs[kCTFontAttributeName as String] as! CTFont
+            let color = attrs[kCTForegroundColorAttributeName as String] as! CGColor
+            var first = CGPoint.zero
+            CTRunGetPositions(run, CFRange(location: 0, length: 1), &first)
+            let width = CGFloat(CTRunGetTypographicBounds(run, CFRange(location: 0, length: 0), nil, nil, nil))
+            out.append(StrikeSegment(y: origin.y + CTFontGetXHeight(font) / 2, x0: origin.x + first.x,
+                                     x1: origin.x + first.x + width,
+                                     thickness: max(CTFontGetUnderlineThickness(font), CTFontGetSize(font) * 0.05), color: color))
+        }
+        return out
     }
 
     /// Height the text of `data` needs at its frame width (what `draw` uses when it exceeds `frame.h`).
@@ -185,8 +231,13 @@ struct CoreTextBoxDrawer: TextBoxDrawing {
     struct Style {
         var font: TextFont
         var size: Double
+        /// Bold / italic of the block (a heading is bold, a quote italic).
         var bold = false
         var italic = false
+        /// Inline `**strong**` and `*emphasis*`, nested flags of their own: the font is bold when the block or the
+        /// inline markup says so (a `**` inside a heading never turns the heading's weight off).
+        var strong = false
+        var emphasis = false
         var mono = false
         var strike = false
         var color: RGBAColor
@@ -231,9 +282,11 @@ struct CoreTextBoxDrawer: TextBoxDrawing {
                 out.append(NSAttributedString(string: display ? "$$\(tex)$$" : "$\(tex)$", attributes: attributes(err)))
                 return
             }
+            // The cache is typeset at the box's size: a formula in a heading (or a code block) follows its run's size.
+            let sized = style.size == data.size ? m : (MathSVG.rescaled(m, fontSize: style.size) ?? m)
             let index = math.count
-            math.append(m)
-            out.append(mathRun(m, index: index, style: style))
+            math.append(sized)
+            out.append(mathRun(sized, index: index, style: style))
         }
 
         var inFence = false
@@ -351,13 +404,13 @@ struct CoreTextBoxDrawer: TextBoxDrawing {
                 continue
             }
             if (c == star || c == under), at(i + 1) == c {
-                flush(); style.bold.toggle(); i += 2; continue
+                flush(); style.strong.toggle(); i += 2; continue
             }
             if c == tilde, at(i + 1) == tilde {
                 flush(); style.strike.toggle(); i += 2; continue
             }
             if c == star || (c == under && isBoundary(at(i - 1)) != isBoundary(at(i + 1))) {
-                flush(); style.italic.toggle(); i += 1; continue
+                flush(); style.emphasis.toggle(); i += 1; continue
             }
             if c == 0x21, at(i + 1) == 0x5B { i += 1; continue } // "![alt](…)" → alt
             if c == 0x5B, let close = chars[(i + 1)...].firstIndex(of: 0x5D), at(close + 1) == 0x28,
@@ -439,15 +492,13 @@ struct CoreTextBoxDrawer: TextBoxDrawing {
 
     static func attributes(_ s: Style) -> [NSAttributedString.Key: Any] {
         var a: [NSAttributedString.Key: Any] = [
-            NSAttributedString.Key(kCTFontAttributeName as String): font(s.mono ? .mono : s.font, size: s.size, bold: s.bold, italic: s.italic),
+            NSAttributedString.Key(kCTFontAttributeName as String): font(s.mono ? .mono : s.font, size: s.size,
+                                                                         bold: s.bold || s.strong, italic: s.italic || s.emphasis),
             NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGDisplayListRenderer.cgColor(s.color),
             NSAttributedString.Key(kCTParagraphStyleAttributeName as String): paragraph(alignment: s.alignment, indent: s.indent,
                                                                                         firstLine: s.indent - s.hang),
         ]
-        if s.strike {
-            // CoreText has no strikethrough attribute: underline is the closest built-in decoration.
-            a[NSAttributedString.Key(kCTUnderlineStyleAttributeName as String)] = CTUnderlineStyle.single.rawValue
-        }
+        if s.strike { a[strikeKey] = true }
         return a
     }
 

@@ -157,6 +157,47 @@ object Stylus {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     }
 
+    /**
+     * A palm dragged across the screen (one pointer): tool type `toolType` (5 = `TOOL_TYPE_PALM`, as some touch
+     * controllers report it) and a contact `touchMajor` pixels across.
+     */
+    fun palmDrag(from: PointF, to: PointF, toolType: Int, touchMajor: Float, steps: Int = 16) {
+        val down = SystemClock.uptimeMillis()
+        val src = InputDevice.SOURCE_TOUCHSCREEN
+        fun ev(action: Int, p: PointF): MotionEvent {
+            val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; this.toolType = toolType })
+            val coords = arrayOf(MotionEvent.PointerCoords().apply {
+                x = p.x; y = p.y; pressure = 1f; size = 0.5f; this.touchMajor = touchMajor; touchMinor = touchMajor * 0.7f
+            })
+            return MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, 1, props, coords, 0, 0, 1f, 1f, 0, 0, src, 0)
+        }
+        inject(ev(MotionEvent.ACTION_DOWN, from))
+        for (k in 1..steps) {
+            Thread.sleep(12)
+            inject(ev(MotionEvent.ACTION_MOVE, PointF(from.x + (to.x - from.x) * k / steps, from.y + (to.y - from.y) * k / steps)))
+        }
+        Thread.sleep(12)
+        inject(ev(MotionEvent.ACTION_UP, to))
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+    }
+
+    /** The pen down and moving through `samples` without lifting (`up` lifts it). */
+    fun penDownAndMove(samples: List<Sample>, stepMs: Long = 8): Long {
+        val down = SystemClock.uptimeMillis()
+        inject(event(MotionEvent.ACTION_DOWN, down, listOf(0 to samples.first()), MotionEvent.TOOL_TYPE_STYLUS, false, STYLUS_SOURCE))
+        for (s in samples.drop(1)) {
+            Thread.sleep(stepMs)
+            inject(event(MotionEvent.ACTION_MOVE, down, listOf(0 to s), MotionEvent.TOOL_TYPE_STYLUS, false, STYLUS_SOURCE))
+        }
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        return down
+    }
+
+    fun penUp(down: Long, at: Sample) {
+        inject(event(MotionEvent.ACTION_UP, down, listOf(0 to at.copy(pressure = 0f)), MotionEvent.TOOL_TYPE_STYLUS, false, STYLUS_SOURCE))
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+    }
+
     /** A finger tap (no movement). */
     fun fingerTap(p: PointF) = fingerHold(p, 60)
 

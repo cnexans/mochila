@@ -122,7 +122,8 @@ struct NewStroke: ParsableCommand {
     @Argument(help: "Notebook id, id prefix or title.") var notebook: String
     @Option(help: "Page number (default: last page).") var page: Int?
     @Option(help: "Tool: ballpoint, fountain, pencil, marker, highlighter.") var tool: String = "ballpoint"
-    @Option(help: "Color #RRGGBB or #RRGGBBAA.") var color: String = "#1C1C1EFF"
+    @Option(help: "Color #RRGGBB or #RRGGBBAA (default: the page paper's default ink; highlighters #F4C842). Highlighters are stored with alpha 0.35.")
+    var color: String?
     @Option(help: "Width in points.") var width: Double = 1.4
     @Option(help: "Points of one stroke.") var points: String?
     @Option(help: "Add this many random strokes.") var random: Int?
@@ -134,8 +135,11 @@ struct NewStroke: ParsableCommand {
         let n = try store.resolveNotebook(notebook)
         let p = try store.resolvePage(notebook: n, number: page)
         guard let t = InkTool(rawValue: tool) else { throw LibretaError(.invalid, "Herramienta no válida: \(tool)") }
-        guard RGBAColor.isValid(color) else { throw LibretaError(.invalid, "Color no válido: \(color)") }
-        let style = StrokeStyle(tool: t, color: color, width: width)
+        // Like the apps' «automático»: the paper's default ink (white on «Negra»), the highlighter's yellow; stored as
+        // the apps store a picked color (`InkGeometry.storedColor`: highlighters at alpha 0.35).
+        let picked = color ?? (t == .highlighter ? Self.highlighterDefault : PaperPalette.colors(for: p.paper.color).defaultInk.hex)
+        guard let rgba = RGBAColor(hex: picked) else { throw LibretaError(.invalid, "Color no válido: \(picked)") }
+        let style = StrokeStyle(tool: t, color: InkGeometry.storedColor(rgba, for: t), width: width)
         var strokes: [[StrokePoint]] = []
         if let points { strokes.append(try Self.parsePoints(points)) }
         if let random {
@@ -152,6 +156,9 @@ struct NewStroke: ParsableCommand {
                                 "operation": record.map { .int64($0.seq) } ?? .null]),
                  text: "\(elements.count) trazo(s) añadidos en la página \(number)")
     }
+
+    /// The highlighter's automatic color (the apps' «Amarillo resaltador»).
+    static let highlighterDefault = "#F4C842"
 
     static func parsePoints(_ s: String) throws -> [StrokePoint] {
         let pts = try s.split(separator: ";").map { chunk -> StrokePoint in

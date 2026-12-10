@@ -420,6 +420,10 @@ data class TextData(
     /** Text indexed for search. */
     val searchText: String get() = if (mode == TextMode.PLAIN) markdown else MarkdownPlain.plainText(markdown)
 
+    /** Cached formulas over the SVG parsing budget left out (LibretaCore `droppingOverBudgetMath`); applied when stored or imported. */
+    fun droppingOverBudgetMath(): TextData =
+        if (math.all { MathSvg.withinBudget(it.svg) }) this else copy(math = math.filter { MathSvg.withinBudget(it.svg) })
+
     companion object {
         fun of(
             frame: Rect, markdown: String, mode: TextMode = TextMode.MARKDOWN, font: TextFont = TextFont.SYSTEM,
@@ -512,6 +516,9 @@ sealed class ElementContent {
 
     val strokeBlob: ByteArray? get() = (this as? Stroke)?.blob
     val assetId: String? get() = (this as? Image)?.data?.assetId
+
+    /** Over-budget cached formulas dropped ([TextData.droppingOverBudgetMath]); other content unchanged. */
+    fun droppingOverBudgetMath(): ElementContent = if (this is Text) Text(data.droppingOverBudgetMath()) else this
 
     /** Decoded points of a stroke (null for text and images). */
     fun strokePoints(): List<StrokePoint>? = (this as? Stroke)?.let { StrokeBlob.decode(it.blob).points }

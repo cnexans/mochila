@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 import XCTest
 @testable import LibretaCore
 
@@ -120,6 +121,15 @@ enum RenderConformance {
                                       maxEntries: input["maxEntries"]?.intValue ?? PDFBudget.maxCMapEntries)
             let codes = (input["decode"]?.arrayValue ?? []).compactMap { $0.intValue }.map { UInt8(truncatingIfNeeded: $0) }
             return .object(["entries": .int(entries), "codeBytes": .int(d.codeBytes), "cut": .bool(d.cut), "text": .string(d.decode(codes))])
+        case "pdf.canRender":
+            // Whether a renderer may draw the page (`PDFBudget.canRender`); false when the importer refuses the file or the
+            // page does not exist.
+            let data = try pdfFile(input, root: root)
+            // Only files the importer opens get drawn (the Kotlin core's `canRender` opens them the same way).
+            guard (try? PDFImporter.inspect(data)) != nil, let provider = CGDataProvider(data: data as CFData), let doc = CGPDFDocument(provider),
+                  let index = input["page"]?.intValue, index >= 0, index < doc.numberOfPages,
+                  let page = doc.page(at: index + 1) else { return .bool(false) }
+            return .bool(PDFBudget.canRender(page))
         case "pdf.worstCase":
             let filters = (input["filters"]?.arrayValue ?? []).compactMap(\.stringValue)
             return PDFBudget.worstCase(length: input["length"]?.intValue, filters: filters).map { JSONValue.int($0) } ?? .null
@@ -242,7 +252,8 @@ enum RenderConformance {
             guard case .stroke(let style, _) = e.content else { return nil }
             return InkOutline(paths: [VectorPath.polygon([Point(e.bounds.minX, e.bounds.minY), Point(e.bounds.maxX, e.bounds.minY),
                                                           Point(e.bounds.maxX, e.bounds.maxY), Point(e.bounds.minX, e.bounds.maxY)])],
-                              paint: Paint(color: style.rgba), layer: style.tool == .highlighter ? .highlighter : .ink, bounds: e.bounds)
+                              paint: Paint(color: style.rgba, blend: style.tool == .highlighter ? .multiply : .normal),
+                              layer: style.tool == .highlighter ? .highlighter : .ink, bounds: e.bounds)
         }
         return raw ? .raw(list) : .json(DisplayListJSON.list(list))
     }

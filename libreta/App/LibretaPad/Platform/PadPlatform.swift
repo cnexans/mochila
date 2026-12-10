@@ -67,12 +67,44 @@ final class PadPlatform: NSObject, PlatformServices, UIDocumentPickerDelegate, U
         return urls.first
     }
 
-    /// The share sheet with `data` as a file named `name` (PDF, PNG, JPEG, `.libreta`): AirDrop, Files, Mail…
+    /// «Guardar en Archivos» of a file that `write` writes (streamed `.libreta`): written to a temporary file first,
+    /// then exported with the picker.
+    func saveFile(suggestedName: String, kind: FileKind, write: (URL) throws -> Void) async throws -> URL? {
+        if UITestFiles.saveDirectory != nil { return try UITestFiles.saveFile(suggestedName: suggestedName, write: write) }
+        guard let presenter, pickContinuation == nil else { return nil }
+        let url = try Self.temporaryFile(name: suggestedName, write: write)
+        let picker = UIDocumentPickerViewController(forExporting: [url], asCopy: true)
+        picker.delegate = self
+        let urls: [URL] = await withCheckedContinuation { cont in
+            pickContinuation = cont
+            presenter.present(picker, animated: true)
+        }
+        try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+        return urls.first
+    }
+
+    /// The share sheet with `data` as a file named `name` (PDF, PNG, JPEG): AirDrop, Files, Mail…
     /// Returns false when nothing could be presented. `anchor` is the popover's source rect in window coordinates.
     @discardableResult
     func share(_ data: Data, name: String, anchor: CGRect? = nil) -> Bool {
         if UITestFiles.saveDirectory != nil { return UITestFiles.save(data, suggestedName: name) != nil }
-        guard let url = Self.temporaryFile(data, name: name), let presenter else { return false }
+        guard let url = Self.temporaryFile(data, name: name) else { return false }
+        return present(shareSheetFor: url, anchor: anchor)
+    }
+
+    /// The share sheet with a file named `name` that `write` writes (streamed `.libreta`: never whole in memory).
+    /// Errors of `write` are thrown; false when nothing could be presented.
+    @discardableResult
+    func shareFile(name: String, anchor: CGRect? = nil, write: (URL) throws -> Void) throws -> Bool {
+        if UITestFiles.saveDirectory != nil { return try UITestFiles.saveFile(suggestedName: name, write: write) != nil }
+        return present(shareSheetFor: try Self.temporaryFile(name: name, write: write), anchor: anchor)
+    }
+
+    private func present(shareSheetFor url: URL, anchor: CGRect?) -> Bool {
+        guard let presenter else {
+            try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+            return false
+        }
         let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
         if let popover = sheet.popoverPresentationController {
             popover.sourceView = presenter.view
@@ -87,14 +119,20 @@ final class PadPlatform: NSObject, PlatformServices, UIDocumentPickerDelegate, U
 
     /// Writes `data` into a fresh temporary folder (the file keeps its name in the share sheet).
     static func temporaryFile(_ data: Data, name: String) -> URL? {
+        try? temporaryFile(name: name) { try data.write(to: $0, options: .atomic) }
+    }
+
+    /// A file named `name` in a fresh temporary folder, written by `write` (the folder is removed on failure).
+    static func temporaryFile(name: String, write: (URL) throws -> Void) throws -> URL {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("share-\(UUID().uuidString)", isDirectory: true)
         let url = dir.appendingPathComponent(name)
         do {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            try data.write(to: url, options: .atomic)
+            try write(url)
             return url
         } catch {
-            return nil
+            try? FileManager.default.removeItem(at: dir)
+            throw error
         }
     }
 

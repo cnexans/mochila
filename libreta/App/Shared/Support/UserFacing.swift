@@ -3,7 +3,23 @@ import LibretaCore
 
 /// A message shown to the user (Spanish). Core errors already carry Spanish messages; other errors get a generic one.
 struct UserMessage: Identifiable, Equatable {
-    enum Kind { case error, notice }
+    /// `error`: stays until closed. `notice`: a confirmation («Exportado», «Captura copiada»), goes away after 4 s.
+    /// `warning`: something did not work but nothing is blocked (a TeX error, handwriting not recognized, an undo
+    /// another change prevents); goes away like a notice, never with a success icon.
+    enum Kind {
+        case error, notice, warning
+
+        /// SF Symbol of the banner.
+        var symbol: String {
+            switch self {
+            case .error: return "exclamationmark.triangle.fill"
+            case .warning: return "exclamationmark.circle"
+            case .notice: return "checkmark.circle"
+            }
+        }
+
+        var autoDismisses: Bool { self != .error }
+    }
     let id = UUID()
     var kind: Kind
     var text: String
@@ -24,6 +40,8 @@ struct UserMessage: Identifiable, Equatable {
     }
 
     static func notice(_ text: String) -> UserMessage { UserMessage(kind: .notice, text: text) }
+
+    static func warning(_ text: String) -> UserMessage { UserMessage(kind: .warning, text: text) }
 
     static func == (a: UserMessage, b: UserMessage) -> Bool { a.id == b.id }
 }

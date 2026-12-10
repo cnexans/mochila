@@ -24,16 +24,29 @@ struct CoreTextBoxDrawer: TextBoxDrawing {
         let height = max(data.frame.h, ceil(fit.height) + 2)
         let path = CGPath(rect: CGRect(x: 0, y: 0, width: data.frame.w, height: height), transform: nil)
         let frame = CTFramesetterCreateFrame(framesetter, CFRange(location: 0, length: 0), path, nil)
+        let lines = CTFrameGetLines(frame) as! [CTLine]
+        var origins = [CGPoint](repeating: .zero, count: lines.count)
+        CTFrameGetLineOrigins(frame, CFRange(location: 0, length: 0), &origins)
         ctx.saveGState()
         ctx.translateBy(x: data.frame.x, y: data.frame.y + height)
         ctx.scaleBy(x: 1, y: -1)
         ctx.textMatrix = .identity
-        CTFrameDraw(frame, ctx)
+        // Line by line; the placeholder runs of formulas (U+FFFC) are not drawn, so a PDF's text layer carries the
+        // words only (copying text from an exported PDF never pastes object-replacement characters). Same as the
+        // apps' copy (App/Shared/Render/CoreTextBoxDrawer.swift).
+        for (line, origin) in zip(lines, origins) {
+            ctx.textPosition = origin
+            let runs = CTLineGetGlyphRuns(line) as! [CTRun]
+            if runs.allSatisfy({ (CTRunGetAttributes($0) as NSDictionary)[Self.mathKey] == nil }) {
+                CTLineDraw(line, ctx)
+            } else {
+                for run in runs where (CTRunGetAttributes(run) as NSDictionary)[Self.mathKey] == nil {
+                    CTRunDraw(run, ctx, CFRange(location: 0, length: 0))
+                }
+            }
+        }
         ctx.restoreGState()
         // Formulas: placed where CoreText left room for them (run delegates).
-        let lines = CTFrameGetLines(frame) as! [CTLine]
-        var origins = [CGPoint](repeating: .zero, count: lines.count)
-        CTFrameGetLineOrigins(frame, CFRange(location: 0, length: 0), &origins)
         for (line, origin) in zip(lines, origins) {
             for run in CTLineGetGlyphRuns(line) as! [CTRun] {
                 let attrs = CTRunGetAttributes(run) as NSDictionary

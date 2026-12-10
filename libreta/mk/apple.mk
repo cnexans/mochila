@@ -7,9 +7,12 @@
 #   make perf-ui         Release build: pan/zoom frame times, 300-page open, wet ink latency (informative; GUI too)
 #
 # Every run uses temporary libraries (LIBRETA_HOME = mktemp -d, or /private/tmp/libreta-e2e-* for the UI tests);
-# UI test runs always pass the test timeouts (UI_TIMEOUTS) so a stuck app cannot hold the mouse forever.
+# UI test runs always pass the test timeouts (UI_TIMEOUTS) so a stuck app cannot hold the mouse forever, and run
+# under deadlines (App/Scripts/xcodebuild-watchdog.sh: the first test must start within UI_START seconds, the run
+# end within UI_DEADLINE) so a runner that never starts cannot hold the GUI lock. Both refuse to start when
+# developer tools access is disabled (a password dialog would block them).
 
-.PHONY: app app-test ui-build e2e-ui perf-ui project install-app e2e-ui-check
+.PHONY: app app-test ui-build e2e-ui perf-ui project install-app e2e-ui-check devtools-check
 
 XCODEBUILD    ?= xcodebuild
 XCODEGEN      ?= xcodegen
@@ -31,6 +34,10 @@ PERF_CONFIGURATION ?= Release
 UI_TIMEOUTS   := -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
                  -maximum-test-execution-time-allowance 420
 APPS_DIR      ?= $(HOME)/Applications
+UI_WATCHDOG   := $(ROOT)/App/Scripts/xcodebuild-watchdog.sh
+UI_START      ?= 300
+UI_DEADLINE   ?= 2700
+PERF_DEADLINE ?= 1200
 
 # Recursive (=) so that perf-ui's target-specific CONFIGURATION reaches its ui-build prerequisite.
 APP_FLAGS = -project $(APP_PROJECT) -scheme $(APP_SCHEME) -configuration $(CONFIGURATION) \
@@ -55,7 +62,7 @@ app-test: project
 ui-build: project
 	$(XCODEBUILD) $(APP_FLAGS) build-for-testing
 
-e2e-ui: e2e-ui-check ui-build
+e2e-ui: devtools-check e2e-ui-check ui-build
 	@echo ""
 	@echo "  WARNING: the XCUITest suite takes control of the mouse and keyboard."
 	@echo "  Do not touch the computer until it finishes. Press Ctrl-C within 5 s to cancel."
@@ -68,6 +75,8 @@ e2e-ui: e2e-ui-check ui-build
 	@status=0; \
 	result="$(ARTIFACTS)/LibretaUITests-$$(date +%Y%m%d-%H%M%S).xcresult"; \
 	TEST_RUNNER_LIBRETA_CLI="$(UI_CLI_DIR)/libreta" TEST_RUNNER_LIBRETA_E2E_ARTIFACTS="$(UI_STAGING)" \
+		"$(UI_WATCHDOG)" --start $(UI_START) --total $(UI_DEADLINE) --runner LibretaUITests-Runner \
+		--log "$(ARTIFACTS)/LibretaUITests.log" -- \
 		$(XCODEBUILD) $(APP_FLAGS) -resultBundlePath "$$result" \
 		$(UI_TIMEOUTS) $(addprefix -only-testing:,$(UI_TESTS)) -skip-testing:$(PERF_UI_TESTS) \
 		test-without-building || status=$$?; \
@@ -75,6 +84,13 @@ e2e-ui: e2e-ui-check ui-build
 	echo "UI test results: $$result"; \
 	if [ $$status -ne 0 ]; then echo "UI tests failed: screenshots and library copies in $(ARTIFACTS)/ui"; fi; \
 	exit $$status
+
+# A UI test runner is attached to a debugger: without developer tools access macOS shows a password dialog that
+# blocks the run (and covers the window under test). Refuse to start instead.
+devtools-check:
+	@DevToolsSecurity -status 2>&1 | grep -q enabled || { \
+		echo "BLOCKED: developer tools access is disabled (DevToolsSecurity -status), so UI tests would wait on a" >&2; \
+		echo "  password dialog. Run 'sudo DevToolsSecurity -enable' once, then retry." >&2; exit 3; }
 
 # e2e-ui never runs the measurement class (it would only slow the suite down).
 e2e-ui-check:
@@ -87,7 +103,7 @@ e2e-ui-check:
 # Informative: prints the numbers (docs/APP_NOTES.md "Performance") and exits 0 whatever they are; only a build
 # error fails it. Like e2e-ui it does not take the GUI lock itself.
 perf-ui: CONFIGURATION = $(PERF_CONFIGURATION)
-perf-ui: ui-build
+perf-ui: devtools-check ui-build
 	@echo ""
 	@echo "  WARNING: the measurement takes control of the mouse and keyboard (about 2 minutes)."
 	@echo ""
@@ -101,8 +117,10 @@ perf-ui: ui-build
 	result="$(ARTIFACTS)/LibretaPerfUITests-$$(date +%Y%m%d-%H%M%S).xcresult"; \
 	TEST_RUNNER_LIBRETA_CLI="$(UI_CLI_DIR)/libreta" TEST_RUNNER_LIBRETA_E2E_ARTIFACTS="$(UI_STAGING)" \
 	TEST_RUNNER_LIBRETA_PERF_SUMMARY="$(PERF_DIR)/summary.txt" \
+		"$(UI_WATCHDOG)" --start $(UI_START) --total $(PERF_DEADLINE) --runner LibretaUITests-Runner \
+		--log "$(PERF_DIR)/xcodebuild.log" -- \
 		$(XCODEBUILD) $(APP_FLAGS) -resultBundlePath "$$result" $(UI_TIMEOUTS) \
-		-only-testing:$(PERF_UI_TESTS) test-without-building > "$(PERF_DIR)/xcodebuild.log" 2>&1 || status=$$?; \
+		-only-testing:$(PERF_UI_TESTS) test-without-building > /dev/null || status=$$?; \
 	echo ""; \
 	echo "== perf-ui ($(CONFIGURATION) build; budgets: pan/zoom p95 frame <= 33 ms, 300-page open <= 1000 ms)"; \
 	if [ -s "$(PERF_DIR)/summary.txt" ]; then sed 's/^/   /' "$(PERF_DIR)/summary.txt"; else echo "   no measurement was recorded"; fi; \

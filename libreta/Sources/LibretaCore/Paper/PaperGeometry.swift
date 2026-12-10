@@ -28,6 +28,27 @@ public enum PaperPalette {
         case .black: return PaperColors(paper: c("#1F1F21"), lines: c("#4A4A4E"), margin: c("#7A3B3B"), defaultInk: c("#F5F5F5"))
         }
     }
+
+    /// The default inks of all papers (#1C1C1E, #F5F5F5): a stored color with one of these RGB values means
+    /// «automático» and draws with the page's default ink.
+    public static let automaticInks: [RGBAColor] = [RGBAColor(r: 0x1C, g: 0x1C, b: 0x1E), RGBAColor(r: 0xF5, g: 0xF5, b: 0xF5)]
+
+    /// The color a stored stroke or text color draws with on `paper` (review round 3): a paper's default ink (any
+    /// alpha) is «automático» and becomes this paper's default ink, alpha kept, so changing a page between light and
+    /// «Negra» paper never hides the notes; every other color is drawn as stored.
+    public static func resolved(_ color: RGBAColor, on paper: PaperColor) -> RGBAColor {
+        guard automaticInks.contains(where: { $0.r == color.r && $0.g == color.g && $0.b == color.b }) else { return color }
+        var out = colors(for: paper).defaultInk
+        out.a = color.a
+        return out
+    }
+
+    /// True for papers whose color is dark (relative luminance of the 8-bit sRGB values, 0.2126 R + 0.7152 G +
+    /// 0.0722 B, below half): «Negra».
+    public static func isDark(_ paper: PaperColor) -> Bool {
+        let c = colors(for: paper).paper
+        return (0.2126 * Double(c.r) + 0.7152 * Double(c.g) + 0.0722 * Double(c.b)) / 255 < 0.5
+    }
 }
 
 /// Role of a paper line: decides its width and color (`PaperGeometry.lineWidth(for:)`, `lineColor`).

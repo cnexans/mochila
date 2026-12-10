@@ -73,10 +73,13 @@ struct PadLibraryScreen: View {
     @State private var coverTarget: Notebook?
     @State private var prompt: LibraryPrompt?
     @State private var move: MoveRequest?
+    /// Shown in both orientations (balanced style), hidden only with the header's button or a swipe; starting from
+    /// `.automatic` portrait collapsed it with no way back, the navigation bar (and its toggle) being hidden.
+    @State private var columns: NavigationSplitViewVisibility = .all
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             LibrarySidebar(library: library, onPrompt: { prompt = $0 }, onMove: { move = $0 })
                 .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 320)
         } detail: {
@@ -87,10 +90,14 @@ struct PadLibraryScreen: View {
                                onChangeCover: { coverTarget = $0 },
                                onImportPDF: { importFiles([.pdf]) },
                                onImportLibreta: { importFiles([.libreta]) },
-                               onExport: export)
+                               onExport: export,
+                               sidebar: SidebarToggle(shown: columns != .detailOnly) {
+                                   withAnimation { columns = columns == .detailOnly ? .all : .detailOnly }
+                               })
                 .background(Theme.desk)
                 .toolbar(.hidden, for: .navigationBar)
         }
+        .navigationSplitViewStyle(.balanced)
         .overlay(alignment: .bottom) { PadBannerView(message: $library.message).padding(.bottom, 24) }
         .fullScreenCover(isPresented: $newNotebookShown) {
             NewNotebookView(draft: NotebookDraft(), store: app.store, platform: app.platform) {
@@ -137,18 +144,7 @@ struct PadLibraryScreen: View {
             guard let platform = app.platform else { return }
             let urls = await platform.chooseFiles(kinds, multiple: true, prompt: "Importar")
             var imported = 0
-            for url in urls {
-                let access = url.startAccessingSecurityScopedResource()
-                defer { if access { url.stopAccessingSecurityScopedResource() } }
-                guard let data = try? Data(contentsOf: url) else {
-                    library.message = .error(LibretaError(.io, "No se puede leer \(url.lastPathComponent)"))
-                    continue
-                }
-                let nb = url.pathExtension.lowercased() == "pdf"
-                    ? library.importPDF(data: data, fileName: url.lastPathComponent)
-                    : library.importLibreta(data: data)
-                if nb != nil { imported += 1 }
-            }
+            for url in urls where library.importFile(url) != nil { imported += 1 }
             if imported > 0, library.message == nil {
                 library.message = .notice(imported == 1 ? "Libreta importada" : "\(imported) libretas importadas")
             }
@@ -157,9 +153,12 @@ struct PadLibraryScreen: View {
 
     private func export(_ nb: Notebook, _ kind: FileKind) {
         do {
-            let data = kind == .pdf ? try library.exportPDF(nb.id) : try library.exportLibreta(nb.id)
             let name = LibraryModel.fileName(nb.title, ext: kind.fileExtension)
-            if (app.platform as? PadPlatform)?.share(data, name: name) == true, UITestFiles.saveDirectory != nil {
+            let pad = app.platform as? PadPlatform
+            let shared = kind == .pdf
+                ? pad?.share(try library.exportPDF(nb.id), name: name)
+                : try pad?.shareFile(name: name) { try library.exportLibreta(nb.id, to: $0) }
+            if shared == true, UITestFiles.saveDirectory != nil {
                 library.message = .notice("Exportado: \(name)")
             }
         } catch {

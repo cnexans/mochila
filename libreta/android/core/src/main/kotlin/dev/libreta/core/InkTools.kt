@@ -640,17 +640,24 @@ object ShapeFitter {
             val d = sqrt(InkMath.segmentDistanceSquared(p.x, p.y, start.x, start.y, tip.x, tip.y))
             if (d > e * shaft) return null
         }
-        val barbs = ArrayList<Point>()
-        val near = ArrayList<Point>()
-        for (k in 2 until idx.size) {
-            val v = pts[idx[k]]
-            if (v.distance(tip) >= 0.15 * shaft) barbs.add(v) else near.add(v)
+        // Barbs: the two vertices after the tip farthest from it, in stroke order (review round 3); every other
+        // vertex stays closer to the tip than 0.15 × shaft and within 0.35 × the longest barb.
+        val after = (2 until idx.size).map { pts[idx[it]] }
+        if (after.size < 2) return null
+        val ranked = after.indices.sortedWith { a, b ->
+            val da = after[a].distance(tip)
+            val db = after[b].distance(tip)
+            if (da != db) db.compareTo(da) else a.compareTo(b)
         }
-        if (barbs.size != 2) return null
+        val pair = ranked.take(2).sorted()
+        val barbs = listOf(after[pair[0]], after[pair[1]])
         val l1 = barbs[0].distance(tip)
         val l2 = barbs[1].distance(tip)
         val longest = swiftMax(l1, l2)
-        for (v in near) if (v.distance(tip) > 0.35 * longest) return null
+        for (k in ranked.drop(2)) {
+            val d = after[k].distance(tip)
+            if (d >= 0.15 * shaft || d > 0.35 * longest) return null
+        }
         for (l in listOf(l1, l2)) if (l < 0.08 * shaft || l > 0.7 * shaft) return null
         val bx = (start.x - tip.x) / shaft
         val by = (start.y - tip.y) / shaft
@@ -676,6 +683,13 @@ object ShapeFitter {
         val limit = e / 2
         val ellOK = ellipse?.let { it.error <= limit } ?: false
         val polyOK = polygon?.let { it.error <= limit } ?: false
+        // A rectangle with rounded corners (LibretaCore `roundedRectangle`).
+        if (polygon == null || polygon.corners.size > 4) {
+            val rr = roundedRectangle(pts)
+            if (rr != null && rr.second <= limit && !(ellOK && ellipse!!.error <= rr.second)) {
+                return ShapeKind.RECTANGLE to jsonObj("points" to JsonValue.Arr(rr.first.map { JsonValue.Arr(listOf(it.x.json, it.y.json)) }))
+            }
+        }
         if (ellipse != null && ellOK) {
             var takeEllipse = true
             if (polygon != null && polyOK) {
@@ -692,13 +706,14 @@ object ShapeFitter {
         return null
     }
 
-    internal fun cornerSharpness(pts: List<Point>, corners: List<Point>): Double {
+    /** The closed stroke resampled at `m` points evenly spaced by arc length (LibretaCore `resampledClosed`). */
+    internal fun resampledClosed(pts: List<Point>, m: Int): List<Point>? {
         val n = pts.size
+        if (n < 2) return null
         val cum = DoubleArray(n + 1)
         for (i in 0 until n) cum[i + 1] = cum[i] + pts[i].distance(pts[(i + 1) % n])
         val total = cum[n]
-        if (!(total > 0)) return 0.0
-        val m = 128
+        if (!(total > 0)) return null
         val res = ArrayList<Point>(m)
         var seg = 0
         for (k in 0 until m) {
@@ -710,6 +725,114 @@ object ShapeFitter {
             val b = pts[(seg + 1) % n]
             res.add(Point(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f))
         }
+        return res
+    }
+
+    /** A rectangle drawn with rounded corners: corners in drawing order and the fit error (LibretaCore `roundedRectangle`). */
+    internal fun roundedRectangle(pts: List<Point>): Pair<List<Point>, Double>? {
+        val m = 128
+        val res = resampledClosed(pts, m) ?: return null
+        var sc = 0.0
+        var ss = 0.0
+        var total = 0.0
+        val dux = DoubleArray(m)
+        val duy = DoubleArray(m)
+        val dl = DoubleArray(m)
+        for (k in 0 until m) {
+            val a = res[k]
+            val b = res[(k + 1) % m]
+            val l = a.distance(b)
+            if (!(l > 0)) { dux[k] = 1.0; duy[k] = 0.0; dl[k] = 0.0; continue }
+            val ux = (b.x - a.x) / l
+            val uy = (b.y - a.y) / l
+            val c2 = ux * ux - uy * uy
+            val s2 = 2 * ux * uy
+            sc += l * (c2 * c2 - s2 * s2)
+            ss += l * (2 * s2 * c2)
+            total += l
+            dux[k] = ux; duy[k] = uy; dl[k] = l
+        }
+        if (!(total > 0) || hypot(sc, ss) < 0.25 * total) return null
+        val theta = 0.25 * atan2(ss, sc)
+        val ex = cos(theta)
+        val ey = sin(theta)
+        var mx = 0.0
+        var my = 0.0
+        for (p in res) { mx += p.x; my += p.y }
+        mx /= m.toDouble()
+        my /= m.toDouble()
+        val sum = DoubleArray(4)
+        val count = IntArray(4)
+        val lo = DoubleArray(4) { Double.POSITIVE_INFINITY }
+        val hi = DoubleArray(4) { Double.NEGATIVE_INFINITY }
+        val cos15 = 0.9659258262890683
+        for (k in 0 until m) {
+            if (!(dl[k] > 0)) continue
+            val a = res[k]
+            val b = res[(k + 1) % m]
+            val px = (a.x + b.x) / 2 - mx
+            val py = (a.y + b.y) / 2 - my
+            val u = px * ex + py * ey
+            val v = -px * ey + py * ex
+            val du = dux[k] * ex + duy[k] * ey
+            val side: Int
+            val along: Double
+            if (abs(du) >= cos15) {
+                side = if (v >= 0) 1 else 3; along = u
+                sum[side] += v
+            } else if (abs(du) <= 0.25881904510252074) {
+                side = if (u >= 0) 0 else 2; along = v
+                sum[side] += u
+            } else {
+                continue
+            }
+            count[side]++
+            lo[side] = swiftMin(lo[side], along)
+            hi[side] = swiftMax(hi[side], along)
+        }
+        if (count.any { it < 3 }) return null
+        val uPlus = sum[0] / count[0]
+        val vPlus = sum[1] / count[1]
+        val uMinus = sum[2] / count[2]
+        val vMinus = sum[3] / count[3]
+        val width = uPlus - uMinus
+        val height = vPlus - vMinus
+        if (!(width > 0 && height > 0) ||
+            hi[1] - lo[1] < 0.25 * width || hi[3] - lo[3] < 0.25 * width ||
+            hi[0] - lo[0] < 0.25 * height || hi[2] - lo[2] < 0.25 * height
+        ) return null
+        val frame = listOf(uPlus to vPlus, uMinus to vPlus, uMinus to vMinus, uPlus to vMinus)
+        var corners = frame.map { (fu, fv) -> Point(mx + fu * ex - fv * ey, my + fu * ey + fv * ex) }
+        var area = 0.0
+        for (k in 0 until m) {
+            val a = res[k]
+            val b = res[(k + 1) % m]
+            area += a.x * b.y - b.x * a.y
+        }
+        if (area < 0) corners = corners.reversed()
+        var first = 0
+        for (j in 1 until 4) if (corners[j].distance(pts[0]) < corners[first].distance(pts[0])) first = j
+        corners = corners.subList(first, 4) + corners.subList(0, first)
+        val rect = rectangle(corners) ?: return null
+        val pb = Rect.bounding(rect) ?: return null
+        val pdiag = hypot(pb.w, pb.h)
+        if (!(pdiag > 0)) return null
+        var err = 0.0
+        for (p in pts) {
+            var best = Double.POSITIVE_INFINITY
+            for (j in 0 until 4) {
+                val a = rect[j]
+                val b = rect[(j + 1) % 4]
+                best = swiftMin(best, InkMath.segmentDistanceSquared(p.x, p.y, a.x, a.y, b.x, b.y))
+            }
+            err += sqrt(best)
+        }
+        return rect to err / pts.size.toDouble() / pdiag
+    }
+
+    internal fun cornerSharpness(pts: List<Point>, corners: List<Point>): Double {
+        val m = 128
+        val res = resampledClosed(pts, m) ?: return 0.0
         val turn = DoubleArray(m)
         var sum = 0.0
         for (k in 0 until m) {

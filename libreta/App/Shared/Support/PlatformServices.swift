@@ -48,6 +48,9 @@ protocol PlatformServices: AnyObject {
     func chooseFiles(_ kinds: [FileKind], multiple: Bool, prompt: String) async -> [URL]
     /// Saves `data`; returns where (nil when cancelled).
     func save(_ data: Data, suggestedName: String, kind: FileKind) async -> URL?
+    /// Saves a file that `write` writes at the chosen place (streamed exports such as `.libreta`, which never hold
+    /// the whole file in memory); returns where (nil when cancelled). Errors of `write` are thrown.
+    func saveFile(suggestedName: String, kind: FileKind, write: (URL) throws -> Void) async throws -> URL?
     func writePasteboard(elements: Data?, png: Data?, text: String?)
     func readPasteboard() -> PasteboardContents?
 }
@@ -74,9 +77,15 @@ enum UITestFiles {
     }
 
     static func save(_ data: Data, suggestedName: String) -> URL? {
+        try? saveFile(suggestedName: suggestedName) { try data.write(to: $0, options: .atomic) }
+    }
+
+    /// `<save dir>/<suggestedName>` written by `write` (nil without a save directory).
+    static func saveFile(suggestedName: String, write: (URL) throws -> Void) throws -> URL? {
         guard let dir = saveDirectory else { return nil }
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let url = dir.appendingPathComponent(suggestedName)
-        do { try data.write(to: url, options: .atomic); return url } catch { return nil }
+        try write(url)
+        return url
     }
 }

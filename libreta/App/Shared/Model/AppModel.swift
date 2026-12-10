@@ -75,17 +75,7 @@ final class AppModel {
         guard let library else { pendingOpenURLs += urls; return }
         var last: Notebook?
         for url in urls {
-            let accessing = url.startAccessingSecurityScopedResource()
-            defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-            guard let data = try? Data(contentsOf: url) else {
-                message = .error(LibretaError(.io, "No se puede leer \(url.lastPathComponent)"))
-                continue
-            }
-            if url.pathExtension.lowercased() == "pdf" || data.prefix(1024).range(of: Data("%PDF-".utf8)) != nil {
-                last = library.importPDF(data: data, fileName: url.lastPathComponent) ?? last
-            } else {
-                last = library.importLibreta(data: data) ?? last
-            }
+            last = library.importFile(url) ?? last
             if let m = library.message { message = m; library.message = nil }
         }
         if let last { openNotebook(last.id) }

@@ -14,7 +14,8 @@ import kotlin.math.abs
  * the same functions and the same expected outputs as the Swift runner (Tests/LibretaCoreTests/Conformance). Expected
  * files are recorded by the Swift runner only; this one never writes them.
  *
- * Pure functions dispatch by name to [StoragePure], [InkConformance] and [RenderConformance]; scenarios run through
+ * Pure functions dispatch by name to [StoragePure], [InkConformance], [RenderConformance] and
+ * [HandwritingConformance]; scenarios run through
  * [ScenarioRun].
  */
 object Conformance {
@@ -34,6 +35,7 @@ object Conformance {
         StoragePure.run(fn, input, root)
             ?: InkConformance.run(fn, input, root)
             ?: RenderConformance.run(fn, input, root)
+            ?: HandwritingConformance.run(fn, input, root)
             ?: throw LibretaException.invalid("conformance: unknown fn $fn")
 
     fun errorJson(e: LibretaException): JsonValue = e.jsonObject

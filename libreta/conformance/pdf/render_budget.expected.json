@@ -1,0 +1,423 @@
+{
+  "results": [
+    {
+      "fn": "pdf.canRender",
+      "out": true
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": false
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": false
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": true
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": false
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": true
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": true
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": false
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": false
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": false
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": true
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": false
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": false
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": false
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 3,
+        "pageSizes": [
+          [300, 400],
+          [300, 400],
+          [300, 400]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": true
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 4,
+        "pageSizes": [
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": true
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": false
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": false
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 6,
+        "pageSizes": [
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": true
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 7,
+        "pageSizes": [
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": true
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 8,
+        "pageSizes": [
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": true
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": false
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": false
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 8,
+        "pageSizes": [
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": true
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": false
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 11,
+        "pageSizes": [
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": true
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 4,
+        "pageSizes": [
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": true
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": false
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 8,
+        "pageSizes": [
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400],
+          [300, 400]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": true
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": false
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": false
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": false
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": false
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [300, 400]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": true
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [300, 400]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": true
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 3,
+        "pageSizes": [
+          [300, 400],
+          [300, 400],
+          [300, 400]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": true
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.canRender",
+      "out": false
+    }
+  ]
+}

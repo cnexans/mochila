@@ -526,3 +526,177 @@ so; both cores follow them and `conformance/` pins them.
   the paper; the first color button is the paper's default ink.
 - **Permanent deletion**: «Vaciar Papelera» and «Eliminar definitivamente» ask for confirmation (wording as Android's,
   with the number of items when emptying).
+
+### Cores, 2026-12-09 (review round 2)
+
+- **Escritura a texto in the cores**: the geometry listed as pending above now lives in both cores,
+  `HandwritingLayout` (`Sources/LibretaCore/Handwriting/HandwritingLayout.swift`, `android/core/.../Handwriting.kt`),
+  pinned by `conformance/handwriting/` (Hershey Script fixtures) and `conformance/scenarios/handwriting.json`, with
+  the apps' thresholds unchanged; the apps' twins are to be replaced by calls to the core. Recognition stays on the
+  platform (Vision, ML Kit Digital Ink). Additions decided here:
+  - Small marks (accents, i dots, t bars) join the closest line by the bounds of its body strokes only, and lines
+    are ordered by (baseline, left edge, first id), so the input order of the strokes never changes the result.
+  - Baseline / x-height estimation is bounded (≤ 200 000 arc-length samples and 100 000 rows; coarser beyond, which
+    real handwriting never reaches), so hostile ink cannot stall the pen.
+  - The text box frame (`textFrame`): x within 0 … width − 60, width = measured text + 4 (at least the ink's width
+    and 60, at most what is left of the page − 4), first baseline on the handwriting's (snapped) baseline, or 6 pt
+    under the ink when the ink is kept; kept on the page; height 1.4 × size before the platform fits it.
+  - Converting is one undo step (`OperationLog.replaceInkWithText`, kind `edit-text`): the text box takes the ink's
+    place in the z order (`replaceElements`), or goes on top when the ink is kept. Writing into an existing box
+    (`insertHandwriting`) removes the ink and stores the box in one step. Invalid input (no strokes, repeated ids, a
+    stroke of another page or a non-stroke, blank text) changes nothing and says why in Spanish.
+- **Rounded rectangles** (amends "Ink → shapes"): a closed stroke whose sides are straight but whose corners are
+  rounded is recognized as a rectangle (sharp corners where the straight sides meet) when the rectangle fits within
+  half the relative error limit and better than an ellipse; squircles, stadiums and other polygons are unchanged.
+  Pinned by `conformance/ink/shapes_rounded.json`.
+- **Text of exported PDFs (CLI)**: the CLI's CoreText drawer skips formula placeholders (U+FFFC) like the apps', so a
+  box with formulas exports only its words as selectable text.
+- **Malformed PDFs, page count**: CoreGraphics' "number of objects" (the cap on `/Count`) is the larger of the
+  trailer's `/Size` − 1 and the highest object number of the cross-reference, free entries included; a
+  cross-reference reached by `startxref` whose trailer has no integer `/Size` cannot be opened. The Kotlin core
+  follows (it counted in-use objects, refusing trees that repeat one leaf and that CoreGraphics opens). Pinned with
+  `pdf.canRender` (the render budget, now in the shared corpus) by `conformance/pdf/render_budget.json`.
+
+### Apple apps, 2026-12-09 (review round 2)
+
+- **Escritura a texto through the core**: the apps' `HandwritingLayout` twin is gone; Mac and iPad call the core's
+  geometry and its one-step operations, so the converted text box takes the ink's place in the z order (it used to
+  go on top). The ink bounds given to `placement` / `textFrame` are the strokes' element bounds (points grown by the
+  pen), and the text is measured by CoreText (`naturalWidth`, first-baseline offset at the final width).
+- **Files**: `.libreta` imports and exports are streamed (file in, file out) everywhere in the Apple apps; a file
+  from outside is a PDF when its extension or its first KiB (`%PDF-`) says so, else it is read as `.libreta`. On iPad
+  the share sheet gets a temporary file the core wrote.
+- **Undo conflicts** are shown as a non-blocking notice with the core's wording, and the other session's change is
+  reloaded at once; an empty undo / redo stack stays silent.
+- **More than 500 formulas**: the core's notice shows wherever a TeX error would (under the box while typing, after
+  editing, in the selection menu), before any TeX error.
+- **Library header**: one row as in the mockup when it fits; otherwise the search field moves to a second,
+  full-width row (iPad portrait with the sidebar, Split View).
+- **CA12 on iPad**: `make e2e-ipad` checks the budgets on the simulator's Debug build: pan/zoom p95 frame ≤ 33 ms on
+  a 2000-stroke page, every opening of a 300-page notebook < 1 s (measured in the app); wet-ink latency stays
+  informative (no Pencil in the simulator).
+- **GUI test runs**: `e2e-ui`, `perf-ui` and `e2e-ipad` refuse to start without developer tools access
+  (`DevToolsSecurity`), and every test run has deadlines (first test within 300 s; the iPad UI phase within 40 min,
+  retried once on a rebooted simulator when no test started), so a runner that never starts cannot hold the shared
+  GUI lock.
+- **Margin line**: the new-notebook sheet and «Cambiar papel» have «Línea de margen» (off by default, as decided
+  for the storage half), enabled for the ruled templates only; choosing another template stores it off.
+- **Palm size on iPad** (amends round 1's «Palm rejection on iPad»): a contact is a palm from `majorRadius` 40 pt
+  (it was 30 pt, which also rejected fingertips pressed flat: the simulator's synthesized finger reports 32.7 pt,
+  so CA4's two-finger undo never fired).
+- **iPad library sidebar**: shown in both orientations, with a show / hide button at the start of the library header
+  (the library has no navigation bar, so no system toggle; in portrait the sidebar used to collapse unreachable).
+
+### Android app, 2026-12-09 (review round 2)
+
+- **Escritura a texto through the core**: the app's `HandwritingLayout` copy is gone; Android calls the core's
+  geometry (`dev.libreta.core.HandwritingLayout`: lines, placement, `textFrame`, `insertionIndex`, `inserting`) and its
+  one-step operations (`OperationLog.replaceInkWithText`, `insertHandwriting`), as Mac and iPad do. The ink bounds
+  are the strokes' element bounds; the text is measured by the app (`TextBoxPainter`).
+- **Files**: a document from another app is a PDF when its first KiB holds `%PDF-`, else it is read as `.libreta`.
+  A `.libreta` streams from its content URI into the core; a PDF (import or «Insertar PDF») is copied to a
+  temporary file in the app's cache first, so the core can refuse one too large for the heap before reading it; the
+  copy is deleted afterwards (leftovers older than a day at launch). «Guardar en Archivos» streams the export into
+  the chosen document.
+- **Undo conflicts** show the core's message as it is (no «Deshacer:» prefix) and reload the pages at once.
+- **More than 500 formulas**: the core's notice shows under the box being edited (before any TeX error) and under the
+  selection menu of a selected box; a rendered box draws the remaining formulas as TeX without an extra caption.
+- **Layouts** (docs/ANDROID_NOTES.md "Layouts"): Material 3 width classes — compact < 600 dp, medium 600–839 dp
+  (actions in the top bar, thumbnails rail on demand, two-pane new-notebook sheet, larger covers), expanded ≥ 840 dp
+  (permanent library sidebar, rail shown); from 1100 dp the tools and their contextual row share one bar.
+- **Margin line**: as on Mac and iPad, «Línea de margen» in the new-notebook sheet, «Cambiar papel» and «Añadir
+  página», for ruled templates only; choosing another template stores it off.
+- **CA12 on Android** is informational (`make perf-android`): frame times of pan/zoom over a 2000-stroke page and of
+  wet ink, and the 300-page open, measured on the emulator's software renderer; it never fails on a budget.
+- **Instrumented tests on a cold emulator**: the test AVD is prepared after boot (animations and the system's «not
+  responding» dialogs off, portrait, no `wm size` override, awake, quiet), and every editor test proves that
+  injected input reaches the app's window before injecting (a mouse-hover probe), recovering or failing at once with
+  the window and input state; each run's results, diagnostics and device log are kept in `e2e-artifacts/android/`.
+
+### Cores, 2026-12-09 (review round 3)
+
+- **Math budgets** (amends "Math"): the SVG reader is linear in its input (close tags matched through per-name
+  counts, entities decoded in one pass) and refuses SVGs deeper than 512, with more than 100 000 elements or more than
+  1 000 000 path commands. Such math entries are dropped when a text is stored or a `.libreta` archive is imported, so
+  the formula is drawn as TeX; pinned by `conformance/scenarios/exchange_math.json`. MathJax in JavaScriptCore is
+  quadratic in the size of its output, so each formula has a 3 s budget (a JavaScriptCore watchdog; the context is
+  reloaded afterwards) and a text refresh stops typesetting new formulas after 8 s (cached ones are still used);
+  over the budget the formula fails with «Fórmula demasiado compleja» and is drawn as TeX. Results and errors are
+  memoized (2000 entries, 32 MB). The Kotlin `MathEngine` gets a time limit per formula with the same message.
+- **Arrow heads** (amends "Ink → shapes"): the barbs are the two simplified vertices after the tip that lie farthest
+  from it; the head is accepted when every other vertex is within 15 % of the shaft and 35 % of the longest barb.
+  Heads of 10–25 % of the shaft are recognized (they were not below ~15 %). Pinned by `conformance/ink/shapes_arrows.json`.
+- **Pencil pressure and tilt** (amends "Pencil" and the round-1 pencil pressure decision): the grain field carries,
+  per centerline sample, o = (0.35 + 0.65 p)(1 − 0.4 s) relative to the stroke's largest o, plus the local shade when
+  it varies; the stored paint opacity is that largest o, and the grain strength is 0.4 + 0.3 × local shade. So a piece
+  left by the eraser looks exactly as it did inside the whole stroke (`eraser.pieceAlpha`,
+  `conformance/ink/eraser_shade.json`). Wet layers without the field keep the means.
+- **Highlighter on dark paper** (amends "Highlighter" and "Display list"): multiply over a dark paper hides the
+  highlight, so on dark paper (luminance < 0.5) without a PDF or image background the highlighter layer draws with
+  normal blending; elsewhere it stays multiply (`PageRenderer.highlighterBlend`, `conformance/render/render.json`).
+- **Automatic ink at render time** (amends «Automatic ink»): the display list resolves stroke and text colors equal to
+  either paper's default ink (#1C1C1E / #F5F5F5, any alpha) to the page's default ink, so ink written on day paper
+  stays readable when the page turns to night paper and back.
+- **CLI `new stroke`**: without `--color` the stroke takes the paper's default ink (highlighter: #F4C842), and colors
+  are stored as the apps store them (highlighter alpha 0x59).
+- **Kotlin PDF reader follows CoreGraphics on more malformations** (probed with CoreGraphics, pinned by
+  `conformance/pdf/files/malformed-{leaf,ref,flate,encrypt}-*.pdf`): a `/Type /Page` is a page only with a dictionary
+  `/Parent` (its `Kids` ignored); `/Type /Pages` needs a `Kids` array; any other dictionary is a node with a `Kids`
+  array, else a page with a dictionary `/Parent`. Generations may carry a sign (`8 -0 R`). Damaged Flate data keeps
+  what was inflated before the damage. An `/Encrypt` that is not a well-formed standard handler (`/Filter /Standard`,
+  integer V 1/2/4/5, R 2–6 and P, 32-byte O and U, 48 from R 5, plus UE) is ignored and the file opens unencrypted.
+- **Repository layout**: Libreta and Lienzo are meant to live as siblings in one monorepo of the user's apps
+  (`apps/libreta`, `apps/lienzo`): the sibling repo named at the top is now `/Users/carlos/Projects/apps/lienzo`.
+  Paths inside this repo stay relative to `libreta/`, and Lienzo is still only a read-only reference.
+
+### Android app, 2026-12-10 (review round 3)
+
+- **Palms never navigate**: besides never opening the long-press menu or undoing, palm contacts (`TOOL_TYPE_PALM`,
+  `FLAG_CANCELED`, contacts over 20 mm) never pan, zoom or fling; a contact the system cancels as a palm restores the
+  viewport the gesture started from.
+- **Live inking draws only the wet stroke**: while a front-buffered stroke is written the canvas view is not redrawn
+  (it was redrawn per pen sample); the page preview is drawn only under missing tiles.
+- **Phones (compact width, checked at 360 dp)**: «Insertar» is pinned at the end of the tool row (the tools scroll,
+  with an edge fade); the pens' contextual row shows as many favorite colors as leave the palette, the three widths
+  and ☆ in view (2 to 7); the selection menu stays inside the canvas and wraps; the paper dialogs wrap their choices
+  (paper colors as named circular swatches); the pages sheet opens fully expanded. Template previews on black paper
+  are drawn on white. Low-contrast color swatches get a 1 dp onSurfaceVariant ring.
+- **Library and editor parity with Mac/iPad**: folder chips count notebooks plus subfolders («elementos»); notebook
+  cards end in « · PDF» when the first page is a PDF page, and the editor's page label when any page is; the pages
+  panel has «Todas / Marcadas»; the ⋯ menu has «Renombrar libreta…» (not in the undo log, a notebook-level action).
+- **Markdown emphasis** adds to the paragraph's style instead of toggling it (`**b**` in a heading stays bold), as in
+  CommonMark; the Apple and CLI drawers are to follow (docs/ANDROID_NOTES.md "Not yet").
+- **CA12 on Android** (amends round 2's «measured on the emulator's software renderer»): `make perf-android` boots the
+  test AVD with the Mac's GPU (`-gpu host`); there pan/zoom over 2000 strokes measure p95 ≈ 17.5 ms and the 300-page
+  open ≈ 0.46 s, within budget. It stays informational (never fails), and a physical S26 Ultra has not been measured.
+
+### Apple apps, 2026-12-09 (review round 3)
+
+- **Selection after «Convertir a texto»**: the new text box takes the converted strokes' place in the selection
+  (with «Mantener tinta» it is the selection); a selection never keeps ids of elements that no longer exist (pruned
+  whenever a page's elements are reloaded), so its box and menu never act on deleted ink.
+- **Markdown weights nest**: a heading's bold and a quote's italic belong to the block; `**` and `*` are flags of
+  their own (`# a **b**` is bold throughout, as CommonMark renders it). A formula takes its run's size (the cached
+  SVG rescaled, so a formula in a heading is heading-sized). `~~strike~~` is drawn as a line through the letters
+  (half the x-height above the baseline, the font's underline thickness, the run's color), as Android's
+  `StrikethroughSpan`; it used to be an underline. The CLI's copy of the drawer (`Sources/libreta/Render/`) still
+  has to follow (open: outside the apps).
+- **Banners**: besides errors and confirmations, a *warning* (exclamation mark, goes away like a notice) for what
+  failed without blocking: TeX errors after editing, handwriting not recognized, undo conflicts.
+- **«Insertar PDF»** asks «Después de esta página…» / «Al final…» first (as Android); an unreadable file is reported.
+- **Vision retries** (amends "Recognition engines" for Mac and iPad, still on device): a line read with less than
+  0.9 confidence (or not at all) is read again without language correction, with thicker ink and more white around
+  it, and the surest reading wins; short words in block capitals were left as ink.
+- **Euro in exported PDFs** (CA9, open: CoreGraphics): when an imported PDF uses a non-embedded standard font
+  (Helvetica with WinAnsiEncoding), CoreGraphics re-embeds it with MacRomanEncoding and puts € at 0xDB, which the
+  PDF standard (and pdftotext) reads as ¤: the exported text layer says «5 ¤» where the page shows «5 €». Every other
+  character survives (accents, ‰, dashes, curly quotes; `RenderingTests.testExportedPDFBackgroundKeepsItsText`). An
+  invisible text layer from the core's extractor would duplicate every word for selection and search, so it is not
+  added; revisit if Apple fixes the mapping or if PDF backgrounds are ever written by the core (`PdfComposer`).
+- **iPad keyboard**: the canvas runs under the on-screen keyboard and keeps the text box being typed, with its TeX
+  error note, 16 pt above the keyboard's «Listo» bar; the zoom and hint chips hide while typing.
+- **Paper swatches** (template pickers, previews) are the core's geometry drawn legibly: small ones show the top-left
+  third of the page (whole page for «Lisa» and «Cornell»), with lines ≥ 0.75 pt and dots ≥ 0.8 pt on screen.
+- **Wording**: hints are worded per platform (Mac «Hacé clic…», iPad «Tocá…», «Escribí con el Apple Pencil…»);
+  instructions use voseo, as Android; accessibility hints describe the result in the third person («Abre la
+  libreta»), VoiceOver's convention.

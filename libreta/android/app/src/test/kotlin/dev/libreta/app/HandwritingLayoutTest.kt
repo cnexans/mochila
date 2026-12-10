@@ -1,5 +1,6 @@
 package dev.libreta.app
 
+import dev.libreta.core.HandwritingLayout
 import dev.libreta.core.Element
 import dev.libreta.core.ElementContent
 import dev.libreta.core.InkTool
@@ -23,19 +24,20 @@ import org.junit.Test
 import java.io.File
 
 /**
- * «Escritura a texto» geometry on Android (HandwritingLayout, the port of the Apple apps' file): the same Hershey
- * fixtures and expectations as App/LibretaTests/HandwritingTests.swift, so both platforms group lines and place the
- * converted text alike.
+ * «Escritura a texto» geometry as the Android app uses it: since review round 2 the app calls the core's
+ * `dev.libreta.core.HandwritingLayout` (pinned by conformance/handwriting/) instead of its own copy. These are the
+ * app-level expectations of App/LibretaTests/HandwritingTests.swift over the same Hershey fixtures, so both
+ * platforms keep grouping lines and placing the converted text alike.
  */
 class HandwritingLayoutTest {
     data class Phrase(val text: String, val xHeight: Double, val baseline: Double, val left: Double, val strokes: List<List<StrokePoint>>)
 
     companion object {
-        /** The shared fixture file (App/LibretaTests/Fixtures/handwriting-hershey.json), read in place. */
+        /** The shared fixture file (conformance/handwriting/files/hershey.json), read in place. */
         fun phrases(): List<Phrase> {
             var dir: File? = File(System.getProperty("user.dir")).absoluteFile
-            while (dir != null && !File(dir, "App/LibretaTests/Fixtures/handwriting-hershey.json").isFile) dir = dir.parentFile
-            val file = File(dir!!, "App/LibretaTests/Fixtures/handwriting-hershey.json")
+            while (dir != null && !File(dir, "conformance/handwriting/files/hershey.json").isFile) dir = dir.parentFile
+            val file = File(dir!!, "conformance/handwriting/files/hershey.json")
             val json = JsonValue.parse(file.readBytes())
             return json["phrases"]!!.arrayValue!!.map { p ->
                 Phrase(

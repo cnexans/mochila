@@ -19,6 +19,8 @@ final class PadTextBoxEditor: UIView, UITextViewDelegate {
     private var pageOrigin: CGPoint = .zero
     private var zoom: Double = 1
     private static let pad = 4.0
+    /// Called when the box's height changes (a new line, the TeX error note): the canvas keeps it above the keyboard.
+    var onGrow: (() -> Void)?
 
     var text: String { textView.text ?? "" }
 
@@ -104,8 +106,10 @@ final class PadTextBoxEditor: UIView, UITextViewDelegate {
             errorLabel.frame = CGRect(x: pad, y: total, width: width, height: size.height)
             total += size.height + pad
         }
+        let old = frame
         frame = CGRect(x: pageOrigin.x + CGFloat(data.frame.x) * z - pad, y: pageOrigin.y + CGFloat(data.frame.y) * z - pad,
                        width: width + 2 * pad, height: total)
+        if abs(old.height - frame.height) > 0.5 { onGrow?() }
     }
 
     func textViewDidChange(_ textView: UITextView) {
@@ -118,14 +122,13 @@ final class PadTextBoxEditor: UIView, UITextViewDelegate {
     }
 
     private func checkErrors() {
-        let errors = EditorModel.mathErrors(in: text, fontSize: session.data.size)
-        if errors.isEmpty {
+        if let notes = EditorModel.editingNotes(text, fontSize: session.data.size) {
+            errorLabel.text = notes.text
+            errorLabel.accessibilityLabel = notes.accessibility
+            errorLabel.isHidden = false
+        } else {
             errorLabel.isHidden = true
             errorLabel.text = nil
-        } else {
-            errorLabel.text = errors.map { "$\($0.tex)$: \($0.message)" }.joined(separator: "\n")
-            errorLabel.accessibilityLabel = "Error en la fórmula: " + errors.map(\.message).joined(separator: ", ")
-            errorLabel.isHidden = false
         }
         relayout()
     }

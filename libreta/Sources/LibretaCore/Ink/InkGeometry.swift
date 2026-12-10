@@ -203,7 +203,10 @@ public enum InkGeometry {
         builder.build()
         let path = VectorPath(commands: builder.commands, fillRule: .nonZero)
         var paint = paint(for: style, points: finite, seed: seed)
-        if tool == .pencil, paint.grain != nil, let field = pencilPressure(dense, style: style) { paint.grain?.pressure = field }
+        if tool == .pencil, paint.grain != nil, let local = pencilPressure(dense, style: style) {
+            paint.grain?.pressure = local.field
+            paint.opacity = local.opacity
+        }
         return InkOutline(paths: [path], paint: paint,
                           layer: tool == .highlighter ? .highlighter : .ink, bounds: builder.bounds.rect ?? .zero)
     }
@@ -334,24 +337,34 @@ public enum InkGeometry {
         return out
     }
 
-    /// The pencil's local pressure (nil when no sample has one): `(0.35 + 0.65 × p) / (0.35 + 0.65 × mean p)` at
-    /// each (densified) sample, so the grain alpha follows the pressure along the stroke while the paint keeps the
-    /// mean (`GrainPressure`, applied by `grainAlpha`).
-    static func pencilPressure(_ dense: [StrokePoint], style: StrokeStyle) -> GrainPressure? {
-        guard dense.contains(where: { $0.pressure != nil }) else { return nil }
-        var ps: [Double] = []
-        ps.reserveCapacity(dense.count)
-        var sum = 0.0
-        var reach = 0.0
-        for p in dense {
+    /// The pencil's local pressure and shade (nil when no sample has a pressure and the shade is uniform), with the
+    /// opacity the outline's paint takes. Each (densified) sample draws its own opacity `o = (0.35 + 0.65 × p) ×
+    /// (1 − 0.4 × s)` (p its pressure, 0.5 when absent; s its shade): the paint's opacity is the highest o, the field's
+    /// factor at each sample is o / that opacity (≤ 1, so `grainAlpha` never clips it) and its shade gives the grain
+    /// strength `0.4 + 0.3 × s` there. Every point thus draws with its own pressure and tilt, and the pieces left by
+    /// the precise eraser draw exactly what they drew before (review round 3: the shade used to be the stroke's mean
+    /// and the factors were relative to the mean, clipped at 1, so erasing re-shaded the remaining ink).
+    static func pencilPressure(_ dense: [StrokePoint], style: StrokeStyle) -> (field: GrainPressure, opacity: Double)? {
+        let hasPressure = dense.contains(where: { $0.pressure != nil })
+        var shades: [Double] = []
+        shades.reserveCapacity(dense.count)
+        for p in dense { shades.append(pencilShade(tilt: p.tilt)) }
+        let uniformShade = shades.allSatisfy { $0 == shades.first }
+        guard !dense.isEmpty, hasPressure || !uniformShade else { return nil }
+        var local: [Double] = []
+        local.reserveCapacity(dense.count)
+        var reach = 0.0, top = 0.0
+        for (i, p) in dense.enumerated() {
             var pr = 0.5
             if let v = p.pressure, v.isFinite { pr = InkMath.clamp(v, 0, 1) }
-            ps.append(pr)
-            sum += pr
+            let o = (0.35 + 0.65 * pr) * (1 - 0.4 * shades[i])
+            local.append(o)
+            top = max(top, o)
             reach = max(reach, roundRadius(p, width: style.width, tool: .pencil, profile: profile(for: .pencil)))
         }
-        let mean = 0.35 + 0.65 * (sum / Double(dense.count))
-        return GrainPressure(xs: dense.map(\.x), ys: dense.map(\.y), factors: ps.map { (0.35 + 0.65 * $0) / mean }, reach: reach)
+        let field = GrainPressure(xs: dense.map(\.x), ys: dense.map(\.y), factors: local.map { $0 / top },
+                                  shades: uniformShade ? nil : shades, reach: reach)
+        return (field, top)
     }
 
     /// Outline of a stored stroke element (nil for text/images). Throws when the blob is damaged.
@@ -392,7 +405,8 @@ public enum InkGeometry {
     // MARK: Paint
 
     /// Paint of a stroke: ink tools opaque in the stroke color; pencil with opacity `(0.35 + 0.65 × mean pressure)
-    /// × (1 − 0.4 × mean shade)` and grain `{seed, scale: pencilGrainScale, strength: 0.4 + 0.3 × mean shade}`;
+    /// × (1 − 0.4 × mean shade)` and grain `{seed, scale: pencilGrainScale, strength: 0.4 + 0.3 × mean shade}`
+    /// (an outline with a local field takes the field's opacity instead, `pencilPressure`);
     /// highlighter in its stored color (alpha included) with multiply blend.
     public static func paint(for style: StrokeStyle, points: [StrokePoint], seed: UInt64) -> Paint {
         switch style.tool {
@@ -401,20 +415,24 @@ public enum InkGeometry {
         case .highlighter:
             return Paint(color: style.rgba, opacity: 1, blend: .multiply)
         case .pencil:
-            var sumP = 0.0, sumS = 0.0
-            for p in points {
-                var pr = 0.5
-                if let v = p.pressure, v.isFinite { pr = InkMath.clamp(v, 0, 1) }
-                sumP += pr
-                sumS += pencilShade(tilt: p.tilt)
-            }
-            let n = Double(max(points.count, 1))
-            let meanP = points.isEmpty ? 0.5 : sumP / n
-            let meanS = sumS / n
+            let (meanP, meanS) = pencilMeans(points)
             let opacity = (0.35 + 0.65 * meanP) * (1 - 0.4 * meanS)
             return Paint(color: style.rgba, opacity: opacity, blend: .normal,
                          grain: GrainTexture(seed: seed, scale: pencilGrainScale, strength: 0.4 + 0.3 * meanS))
         }
+    }
+
+    /// Mean pressure (0.5 for samples without one; 0.5 for no samples) and mean shade of a pencil stroke's samples.
+    static func pencilMeans(_ points: [StrokePoint]) -> (pressure: Double, shade: Double) {
+        var sumP = 0.0, sumS = 0.0
+        for p in points {
+            var pr = 0.5
+            if let v = p.pressure, v.isFinite { pr = InkMath.clamp(v, 0, 1) }
+            sumP += pr
+            sumS += pencilShade(tilt: p.tilt)
+        }
+        let n = Double(max(points.count, 1))
+        return (points.isEmpty ? 0.5 : sumP / n, sumS / n)
     }
 
     /// Deterministic 64-bit seed of an element id (FNV-1a over its UTF-8 bytes), used for pencil grain.
@@ -433,19 +451,21 @@ public enum InkGeometry {
     /// y / (scale × 0.5), seed ^ 0x9E3779B97F4A7C15)), 0, 1)`, where `noise` is bilinear value noise with smoothstep
     /// fade over lattice values `hash(ix, iy, seed)` (splitmix64 finalizer of `seed + ix × 0x9E3779B97F4A7C15 ^
     /// iy × 0xC2B2AE3D27D4EB4F`, top 53 bits / 2^53). Lattice coordinates are clamped to ±1e15.
-    /// With a `pressure` field (pencil strokes with pressure), the result is multiplied by its local factor and
-    /// clamped to 0…1 again.
+    /// With a `pressure` field (pencil strokes with pressure or varying tilt), `strength` is `0.4 + 0.3 × shade` of
+    /// the field where it has a shade, and the result is multiplied by its local factor and clamped to 0…1 again.
     public static func grainAlpha(x: Double, y: Double, texture: GrainTexture) -> Double {
         guard x.isFinite, y.isFinite else { return 1 }
+        let local = texture.pressure?.sample(x: x, y: y)
+        let strength = local?.shade.map { 0.4 + 0.3 * $0 } ?? texture.strength
         var alpha = 1.0
-        if texture.strength > 0, texture.scale > 0, texture.scale.isFinite {
+        if strength > 0, texture.scale > 0, texture.scale.isFinite {
             let n1 = valueNoise(x / texture.scale, y / texture.scale, texture.seed)
             let s2 = texture.scale * 0.5
             let n2 = valueNoise(x / s2, y / s2, texture.seed ^ 0x9E3779B97F4A7C15)
             let n = 0.65 * n1 + 0.35 * n2
-            alpha = InkMath.clamp(1 - InkMath.clamp(texture.strength, 0, 1) * n, 0, 1)
+            alpha = InkMath.clamp(1 - InkMath.clamp(strength, 0, 1) * n, 0, 1)
         }
-        if let field = texture.pressure { alpha = InkMath.clamp(alpha * field.factor(x: x, y: y), 0, 1) }
+        if let local { alpha = InkMath.clamp(alpha * local.factor, 0, 1) }
         return alpha
     }
 

@@ -2,11 +2,13 @@ package dev.libreta.app
 
 import android.content.Context
 import android.graphics.Bitmap
+import dev.libreta.core.renameNotebook
 import dev.libreta.core.AffineTransform
 import dev.libreta.core.EraseResult
 import dev.libreta.core.Eraser
 import dev.libreta.core.Element
 import dev.libreta.core.ElementContent
+import dev.libreta.core.HandwritingLayout
 import dev.libreta.core.ImageData
 import dev.libreta.core.Lasso
 import dev.libreta.core.LassoFilter
@@ -28,6 +30,8 @@ import dev.libreta.core.elements
 import dev.libreta.core.removeElements
 import dev.libreta.core.addElements
 import dev.libreta.core.importImage
+import dev.libreta.core.insertHandwriting
+import dev.libreta.core.replaceInkWithText
 import dev.libreta.core.insertPdfPages
 import dev.libreta.core.markOpened
 import dev.libreta.core.pages
@@ -146,6 +150,16 @@ class EditorModel(
     suspend fun idle() {
         withContext(Libraries.dispatcher) {}
         withContext(Dispatchers.Main) {}
+    }
+
+    /** «Renombrar libreta…» (⋯ menu, as on Mac and iPad); not in the undo log (a notebook-level action). */
+    fun renameNotebook(title: String, then: () -> Unit = {}) {
+        scope.launch(Dispatchers.Main) {
+            val result = withContext(Libraries.dispatcher) { runCatching { store.renameNotebook(notebookId, title) } }
+            result.onSuccess { _state.value = _state.value.copy(notebook = it) }
+                .onFailure { message(Formatting.error(it, "No se pudo renombrar")) }
+            then()
+        }
     }
 
     fun message(text: String) {
@@ -274,8 +288,28 @@ class EditorModel(
 
     // MARK: Undo
 
-    fun undo() = run("Deshacer", { log.undo() }) { afterHistory() }
-    fun redo() = run("Rehacer", { log.redo() }) { afterHistory() }
+    fun undo() = history(redo = false)
+    fun redo() = history(redo = true)
+
+    /**
+     * Undo / redo one step. When another session (window, device) changed the same rows since, the core refuses
+     * (`conflict`, docs/SPEC.md "Undo across sessions"): its message is shown as it is («Otro cambio impide
+     * deshacer»), the op has left the stack, and the pages are read again so the canvas shows the other change.
+     */
+    private fun history(redo: Boolean) {
+        scope.launch(Dispatchers.Main) {
+            val r = withContext(Libraries.dispatcher) { runCatching { if (redo) log.redo() else log.undo() } }
+            r.onSuccess { afterHistory() }.onFailure { e ->
+                if (isHistoryConflict(e)) {
+                    _messages.tryEmit(e.message ?: OperationLog.UNDO_CONFLICT)
+                    afterHistory()
+                } else {
+                    _messages.tryEmit(Formatting.error(e, if (redo) "Rehacer" else "Deshacer"))
+                }
+            }
+            refreshUndo()
+        }
+    }
 
     private fun afterHistory() {
         _state.value = _state.value.copy(selection = null)
@@ -523,29 +557,23 @@ class EditorModel(
         val page = page(pageId)
         val bounds = strokes.map { it.bounds }.reduceOrNull { a, b -> a.union(b) }
         if (page == null || bounds == null || text.isEmpty()) { done(null); return }
+        // The geometry is the core's (LibretaCore `HandwritingLayout`, pinned by conformance/handwriting/); only the
+        // text measurements are the platform's.
         val lines = knownLines ?: HandwritingLayout.lines(strokes)
-        val place = HandwritingLayout.placement(lines, page.paper) ?: HandwritingLayout.Placement(bounds.minX, bounds.maxY, 14.0)
-        val ink = dev.libreta.core.PaperPalette.colors(page.paper.color).defaultInk.hexRGB + "FF"
-        var data = TextData.of(Rect(place.x, 0.0, 120.0, place.size * 1.4), text, dev.libreta.core.TextMode.PLAIN, size = place.size, color = ink)
-        val natural = TextBoxPainter.naturalWidth(data) + 4
-        val x = min(max(0.0, place.x), max(0.0, page.paper.width - 60))
-        val w = min(maxOf(natural, bounds.w, 60.0), max(60.0, page.paper.width - x - 4))
-        data = data.copy(frame = Rect(x, 0.0, w, data.frame.h))
-        var y = if (keepInk) bounds.maxY + 6 else place.baseline - TextBoxPainter.firstBaselineOffset(data)
-        y = min(max(0.0, y), max(0.0, page.paper.height - data.size * 1.4))
-        data = data.copy(frame = Rect(x, y, w, data.frame.h))
-        data = data.copy(frame = Rect(x, y, w, TextBoxPainter.contentHeight(data)))
+        val place = HandwritingLayout.placement(lines, page.paper, bounds)
+        var data = HandwritingLayout.convertedText(text, place, page.paper)
+        val frame = HandwritingLayout.textFrame(
+            place, bounds, page.paper, TextBoxPainter.naturalWidth(data), TextBoxPainter.firstBaselineOffset(data), keepInk,
+        )
+        data = data.copy(frame = frame)
+        data = data.copy(frame = frame.copy(h = TextBoxPainter.contentHeight(data)))
         val ids = strokes.map { it.id }
         run("No se pudo convertir la escritura", {
-            log.perform(OperationKind.EDIT_TEXT) {
-                if (!keepInk) store.removeElements(ids)
-                store.addElements(listOf(ElementContent.Text(data)), pageId)
-            }.value
+            log.replaceInkWithText(ids, data, pageId, keepInk)
         }) { added ->
             reloadElements(pageId) {
-                val id = added.firstOrNull()?.id
-                if (keepInk && id != null) select(pageId, listOf(id))
-                done(id)
+                if (keepInk) select(pageId, listOf(added.id))
+                done(added.id)
             }
         }
     }
@@ -558,19 +586,10 @@ class EditorModel(
         val e = loadedElements(pageId).firstOrNull { it.id == into } ?: return
         val data = (e.content as? ElementContent.Text)?.data ?: return
         if (text.isEmpty()) return
-        val src = data.markdown
-        val at = (index ?: src.length).coerceIn(0, src.length)
-        var piece = if (data.mode == dev.libreta.core.TextMode.PLAIN) text else HandwritingLayout.escapingMarkdown(text)
-        fun gap(c: Char?) = c == null || c == ' ' || c == '\n'
-        if (!gap(src.getOrNull(at - 1))) piece = " $piece"
-        if (!gap(src.getOrNull(at))) piece += " "
         run("No se pudo añadir el texto", {
-            var d = MathTypesetter.refreshIfNeeded(data.copy(markdown = src.substring(0, at) + piece + src.substring(at)))
+            var d = MathTypesetter.refreshIfNeeded(data.copy(markdown = HandwritingLayout.inserting(text, data.markdown, data.mode, index)))
             d = d.copy(frame = d.frame.copy(h = TextBoxPainter.contentHeight(d)))
-            log.perform(OperationKind.EDIT_TEXT) {
-                store.removeElements(strokeIds)
-                store.updateElements(listOf(e.copy(content = ElementContent.Text(d))))
-            }
+            log.insertHandwriting(strokeIds, e.copy(content = ElementContent.Text(d)))
         }) { reloadElements(pageId) }
     }
 
@@ -601,13 +620,7 @@ class EditorModel(
         for (e in loadedElements(pageId).reversed()) {
             val data = (e.content as? ElementContent.Text)?.data ?: continue
             if (!data.frame.outsetBy(4.0).contains(point)) continue
-            val boxes = TextBoxPainter.characterBoxes(data)?.takeIf { it.isNotEmpty() } ?: return e.id to null
-            val line = boxes.minBy { kotlin.math.abs(it.rect.y + it.rect.h / 2 - point.y) }
-            val onLine = boxes.filter { kotlin.math.abs((it.rect.y + it.rect.h / 2) - (line.rect.y + line.rect.h / 2)) < 0.5 }
-            var best = onLine.last().end
-            var distance = kotlin.math.abs(onLine.last().rect.maxX - point.x)
-            for (c in onLine) if (kotlin.math.abs(c.rect.minX - point.x) < distance) { best = c.start; distance = kotlin.math.abs(c.rect.minX - point.x) }
-            return e.id to best
+            return e.id to TextBoxPainter.characterBoxes(data)?.let { HandwritingLayout.insertionIndex(point, it) }
         }
         return null
     }
@@ -728,10 +741,21 @@ class EditorModel(
         _state.value = _state.value.copy(selectedPages = emptySet())
     }
 
-    fun insertPdf(bytes: ByteArray, atEnd: Boolean) {
+    /**
+     * Inserts the pages of a PDF file after the current page or at the end. A PDF too large for this device's heap is
+     * refused before it is read (`MemoryBudget`, the core's Spanish message). `deleteAfter`: the file is temporary.
+     */
+    fun insertPdf(file: java.io.File, atEnd: Boolean, deleteAfter: Boolean = false) {
         val current = _state.value.currentPage?.id
         run("No se pudo insertar el PDF", {
-            store.insertPdfPages(bytes, notebookId, if (atEnd || current == null) PagePosition.End else PagePosition.After(current))
+            try {
+                if (file.length() > dev.libreta.core.PdfLimits.MAX_BYTES) throw dev.libreta.core.LibretaException.invalid(dev.libreta.core.PdfImporter.TOO_LARGE)
+                dev.libreta.core.MemoryBudget.loadWhole(file, "El PDF") { bytes ->
+                    store.insertPdfPages(bytes, notebookId, if (atEnd || current == null) PagePosition.End else PagePosition.After(current))
+                }
+            } finally {
+                if (deleteAfter) file.delete()
+            }
         }) { added -> reloadPages { added.firstOrNull()?.let { pageIndex(it.id) }?.takeIf { it >= 0 }?.let(::goToPage) } }
     }
 
@@ -749,3 +773,8 @@ class EditorModel(
         Exports.renderElements(render, page, els, s.bounds, scale)
     }
 }
+
+/** The core's refusal to undo / redo over another session's change (shown as it is, without a «Deshacer:» prefix). */
+internal fun isHistoryConflict(e: Throwable): Boolean =
+    e is dev.libreta.core.LibretaException && e.code == dev.libreta.core.LibretaErrorCode.CONFLICT &&
+        (e.message == OperationLog.UNDO_CONFLICT || e.message == OperationLog.REDO_CONFLICT)

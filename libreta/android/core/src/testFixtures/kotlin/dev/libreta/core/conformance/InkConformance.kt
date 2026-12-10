@@ -128,6 +128,32 @@ object InkConformance {
                 input["radius"]?.doubleValue ?: 0.0,
             ).map(::pointsJson),
         )
+        "eraser.pieceAlpha" -> {
+            val style = StrokeStyle.fromJson(input["style"])
+            val pts = StoragePure.points(input["points"])
+            val pieces = Eraser.split(pts, style, pointList(input["path"]), input["radius"]?.doubleValue ?: 0.0)
+            fun alpha(o: InkOutline, p: Point): Double =
+                o.paint.opacity * (o.paint.grain?.let { InkGeometry.grainAlpha(p.x, p.y, it) } ?: 1.0)
+            val whole = InkGeometry.outline(pts, style, 0L)
+            val outlines = pieces.map { InkGeometry.outline(it, style, 0L) }
+            JsonValue.Arr(
+                (input["probes"]?.arrayValue ?: emptyList()).map { v ->
+                    val p = point(v)
+                    var best = -1
+                    var bestD = Double.POSITIVE_INFINITY
+                    for ((i, piece) in pieces.withIndex()) {
+                        for (q in piece) {
+                            val d = (q.x - p.x) * (q.x - p.x) + (q.y - p.y) * (q.y - p.y)
+                            if (d < bestD) { bestD = d; best = i }
+                        }
+                    }
+                    jsonObj(
+                        "whole" to round4(alpha(whole, p)).json, "piece" to best.json,
+                        "pieceAlpha" to if (best >= 0) round4(alpha(outlines[best], p)).json else JsonValue.Null,
+                    )
+                },
+            )
+        }
         "lasso.select" -> {
             val filter = input["filter"]?.arrayValue?.let { a -> LassoFilter.of(a.mapNotNull { it.stringValue }) } ?: LassoFilter.ALL
             JsonValue.Arr(Lasso.select(pointList(input["polygon"]), elements(input["elements"]), filter).map { it.json })

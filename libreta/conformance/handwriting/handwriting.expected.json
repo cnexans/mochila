@@ -1,0 +1,1459 @@
+{
+  "results": [
+    {
+      "fn": "handwriting.lines",
+      "name": "lines: «hola mundo» alone",
+      "out": [
+        {
+          "baseline": 159.85,
+          "bounds": {
+            "h": 22.5,
+            "w": 151.65,
+            "x": 72.85,
+            "y": 138.35
+          },
+          "strokeIds": [
+            "p0s00",
+            "p0s08",
+            "p0s01",
+            "p0s02",
+            "p0s03",
+            "p0s09",
+            "p0s10",
+            "p0s04",
+            "p0s11",
+            "p0s05",
+            "p0s12",
+            "p0s06",
+            "p0s13",
+            "p0s07"
+          ],
+          "words": [
+            ["p0s00", "p0s08", "p0s01", "p0s02"],
+            ["p0s03", "p0s09", "p0s10", "p0s04", "p0s11", "p0s05", "p0s12", "p0s06", "p0s13", "p0s07"]
+          ],
+          "xHeight": 9
+        }
+      ]
+    },
+    {
+      "fn": "handwriting.lines",
+      "name": "lines: «ecuación de segundo grado» alone",
+      "out": [
+        {
+          "baseline": 260.3,
+          "bounds": {
+            "h": 29.85,
+            "w": 299.15,
+            "x": 61.1,
+            "y": 241.3
+          },
+          "strokeIds": [
+            "p1s00",
+            "p1s01",
+            "p1s20",
+            "p1s02",
+            "p1s03",
+            "p1s21",
+            "p1s04",
+            "p1s05",
+            "p1s22",
+            "p1s23",
+            "p1s06",
+            "p1s24",
+            "p1s07",
+            "p1s08",
+            "p1s25",
+            "p1s09",
+            "p1s10",
+            "p1s26",
+            "p1s11",
+            "p1s27",
+            "p1s12",
+            "p1s28",
+            "p1s13",
+            "p1s29",
+            "p1s14",
+            "p1s15",
+            "p1s30",
+            "p1s16",
+            "p1s17",
+            "p1s18",
+            "p1s31",
+            "p1s19"
+          ],
+          "words": [
+            ["p1s00", "p1s01", "p1s20", "p1s02", "p1s03", "p1s21", "p1s04", "p1s05", "p1s22", "p1s23"],
+            ["p1s06", "p1s24", "p1s07"],
+            ["p1s08", "p1s25", "p1s09", "p1s10", "p1s26", "p1s11", "p1s27", "p1s12", "p1s28", "p1s13", "p1s29", "p1s14"],
+            ["p1s15", "p1s30", "p1s16", "p1s17", "p1s18", "p1s31", "p1s19"]
+          ],
+          "xHeight": 8
+        }
+      ]
+    },
+    {
+      "fn": "handwriting.lines",
+      "name": "lines: «mañana a las 10» alone",
+      "out": [
+        {
+          "baseline": 359.85,
+          "bounds": {
+            "h": 23.95,
+            "w": 246.75,
+            "x": 81.3,
+            "y": 336.85
+          },
+          "strokeIds": [
+            "p2s00",
+            "p2s09",
+            "p2s10",
+            "p2s01",
+            "p2s12",
+            "p2s13",
+            "p2s11",
+            "p2s02",
+            "p2s14",
+            "p2s03",
+            "p2s04",
+            "p2s05",
+            "p2s06",
+            "p2s15",
+            "p2s18",
+            "p2s17",
+            "p2s07",
+            "p2s16",
+            "p2s08",
+            "p2s19",
+            "p2s20"
+          ],
+          "words": [
+            ["p2s00", "p2s09", "p2s10", "p2s01", "p2s12", "p2s13", "p2s11", "p2s02", "p2s14", "p2s03"],
+            ["p2s04"],
+            ["p2s05", "p2s06", "p2s15"],
+            ["p2s18", "p2s17", "p2s07", "p2s16"],
+            ["p2s08", "p2s19", "p2s20"]
+          ],
+          "xHeight": 9
+        }
+      ]
+    },
+    {
+      "fn": "handwriting.lines",
+      "name": "lines: two phrases, the lower written first",
+      "out": [
+        {
+          "baseline": 159.85,
+          "bounds": {
+            "h": 22.5,
+            "w": 151.65,
+            "x": 72.85,
+            "y": 138.35
+          },
+          "strokeIds": [
+            "h00",
+            "h08",
+            "h01",
+            "h02",
+            "h03",
+            "h09",
+            "h10",
+            "h04",
+            "h11",
+            "h05",
+            "h12",
+            "h06",
+            "h13",
+            "h07"
+          ],
+          "words": [
+            ["h00", "h08", "h01", "h02"],
+            ["h03", "h09", "h10", "h04", "h11", "h05", "h12", "h06", "h13", "h07"]
+          ],
+          "xHeight": 9
+        },
+        {
+          "baseline": 220.3,
+          "bounds": {
+            "h": 29.85,
+            "w": 299.15,
+            "x": 61.1,
+            "y": 201.3
+          },
+          "strokeIds": [
+            "e00",
+            "e01",
+            "e20",
+            "e02",
+            "e03",
+            "e21",
+            "e04",
+            "e05",
+            "e22",
+            "e23",
+            "e06",
+            "e24",
+            "e07",
+            "e08",
+            "e25",
+            "e09",
+            "e10",
+            "e26",
+            "e11",
+            "e27",
+            "e12",
+            "e28",
+            "e13",
+            "e29",
+            "e14",
+            "e15",
+            "e30",
+            "e16",
+            "e17",
+            "e18",
+            "e31",
+            "e19"
+          ],
+          "words": [
+            ["e00", "e01", "e20", "e02", "e03", "e21", "e04", "e05", "e22", "e23"],
+            ["e06", "e24", "e07"],
+            ["e08", "e25", "e09", "e10", "e26", "e11", "e27", "e12", "e28", "e13", "e29", "e14"],
+            ["e15", "e30", "e16", "e17", "e18", "e31", "e19"]
+          ],
+          "xHeight": 8
+        }
+      ]
+    },
+    {
+      "fn": "handwriting.lines",
+      "name": "lines: three phrases, close together",
+      "out": [
+        {
+          "baseline": 159.85,
+          "bounds": {
+            "h": 22.5,
+            "w": 151.65,
+            "x": 72.85,
+            "y": 138.35
+          },
+          "strokeIds": [
+            "h00",
+            "h08",
+            "h01",
+            "h02",
+            "h03",
+            "h09",
+            "h10",
+            "h04",
+            "h11",
+            "h05",
+            "h12",
+            "h06",
+            "h13",
+            "h07"
+          ],
+          "words": [
+            ["h00", "h08", "h01", "h02"],
+            ["h03", "h09", "h10", "h04", "h11", "h05", "h12", "h06", "h13", "h07"]
+          ],
+          "xHeight": 9
+        },
+        {
+          "baseline": 199.8,
+          "bounds": {
+            "h": 29.85,
+            "w": 299.15,
+            "x": 61.1,
+            "y": 171.3
+          },
+          "strokeIds": [
+            "e00",
+            "e01",
+            "m00",
+            "m09",
+            "e20",
+            "m10",
+            "e02",
+            "e03",
+            "m01",
+            "e21",
+            "e04",
+            "e05",
+            "m12",
+            "m13",
+            "m11",
+            "e22",
+            "e23",
+            "m02",
+            "e06",
+            "m14",
+            "e24",
+            "e07",
+            "m03",
+            "e08",
+            "e25",
+            "e09",
+            "m04",
+            "e10",
+            "e26",
+            "e11",
+            "e27",
+            "m05",
+            "e12",
+            "e28",
+            "m06",
+            "e13",
+            "e29",
+            "m15",
+            "e14",
+            "m18",
+            "m17",
+            "m07",
+            "e15",
+            "e30",
+            "m16",
+            "e16",
+            "m08",
+            "m19",
+            "m20",
+            "e17",
+            "e18",
+            "e31",
+            "e19"
+          ],
+          "words": [
+            [
+              "e00",
+              "e01",
+              "m00",
+              "m09",
+              "e20",
+              "m10",
+              "e02",
+              "e03",
+              "m01",
+              "e21",
+              "e04",
+              "e05",
+              "m12",
+              "m13",
+              "m11",
+              "e22",
+              "e23",
+              "m02",
+              "e06",
+              "m14",
+              "e24",
+              "e07",
+              "m03",
+              "e08",
+              "e25",
+              "e09",
+              "m04",
+              "e10",
+              "e26",
+              "e11",
+              "e27",
+              "m05",
+              "e12",
+              "e28",
+              "m06",
+              "e13",
+              "e29",
+              "m15",
+              "e14",
+              "m18",
+              "m17",
+              "m07",
+              "e15",
+              "e30",
+              "m16",
+              "e16",
+              "m08",
+              "m19",
+              "m20",
+              "e17",
+              "e18",
+              "e31",
+              "e19"
+            ]
+          ],
+          "xHeight": 17.5
+        }
+      ]
+    },
+    {
+      "fn": "handwriting.lines",
+      "name": "lines: two phrases side by side on one line",
+      "out": [
+        {
+          "baseline": 159.85,
+          "bounds": {
+            "h": 22.5,
+            "w": 301.65,
+            "x": 72.85,
+            "y": 138.35
+          },
+          "strokeIds": [
+            "a00",
+            "a08",
+            "a01",
+            "a02",
+            "a03",
+            "a09",
+            "a10",
+            "a04",
+            "a11",
+            "a05",
+            "a12",
+            "a06",
+            "a13",
+            "a07",
+            "b00",
+            "b08",
+            "b01",
+            "b02",
+            "b03",
+            "b09",
+            "b10",
+            "b04",
+            "b11",
+            "b05",
+            "b12",
+            "b06",
+            "b13",
+            "b07"
+          ],
+          "words": [
+            ["a00", "a08", "a01", "a02"],
+            [
+              "a03",
+              "a09",
+              "a10",
+              "a04",
+              "a11",
+              "a05",
+              "a12",
+              "a06",
+              "a13",
+              "a07",
+              "b00",
+              "b08",
+              "b01",
+              "b02"
+            ],
+            ["b03", "b09", "b10", "b04", "b11", "b05", "b12", "b06", "b13", "b07"]
+          ],
+          "xHeight": 9
+        }
+      ]
+    },
+    {
+      "fn": "handwriting.lines",
+      "name": "lines: highlighter, text and images are not handwriting",
+      "out": []
+    },
+    {
+      "fn": "handwriting.lines",
+      "name": "lines: pencil, fountain and marker are handwriting",
+      "out": [
+        {
+          "baseline": 159.85,
+          "bounds": {
+            "h": 22.5,
+            "w": 151.65,
+            "x": 72.85,
+            "y": 138.35
+          },
+          "strokeIds": [
+            "pc00",
+            "pc08",
+            "pc01",
+            "pc02",
+            "pc03",
+            "pc09",
+            "pc10",
+            "pc04",
+            "pc11",
+            "pc05",
+            "pc12",
+            "pc06",
+            "pc13",
+            "pc07"
+          ],
+          "words": [
+            ["pc00", "pc08", "pc01", "pc02"],
+            ["pc03", "pc09", "pc10", "pc04", "pc11", "pc05", "pc12", "pc06", "pc13", "pc07"]
+          ],
+          "xHeight": 9
+        },
+        {
+          "baseline": 199.85,
+          "bounds": {
+            "h": 22.5,
+            "w": 151.65,
+            "x": 72.85,
+            "y": 178.35
+          },
+          "strokeIds": [
+            "fn00",
+            "fn08",
+            "fn01",
+            "fn02",
+            "fn03",
+            "fn09",
+            "fn10",
+            "fn04",
+            "fn11",
+            "fn05",
+            "fn12",
+            "fn06",
+            "fn13",
+            "fn07"
+          ],
+          "words": [
+            ["fn00", "fn08", "fn01", "fn02"],
+            ["fn03", "fn09", "fn10", "fn04", "fn11", "fn05", "fn12", "fn06", "fn13", "fn07"]
+          ],
+          "xHeight": 9
+        },
+        {
+          "baseline": 239.85,
+          "bounds": {
+            "h": 22.5,
+            "w": 151.65,
+            "x": 72.85,
+            "y": 218.35
+          },
+          "strokeIds": [
+            "mk00",
+            "mk08",
+            "mk01",
+            "mk02",
+            "mk03",
+            "mk09",
+            "mk10",
+            "mk04",
+            "mk11",
+            "mk05",
+            "mk12",
+            "mk06",
+            "mk13",
+            "mk07"
+          ],
+          "words": [
+            ["mk00", "mk08", "mk01", "mk02"],
+            ["mk03", "mk09", "mk10", "mk04", "mk11", "mk05", "mk12", "mk06", "mk13", "mk07"]
+          ],
+          "xHeight": 9
+        }
+      ]
+    },
+    {
+      "fn": "handwriting.lines",
+      "name": "lines: nothing",
+      "out": []
+    },
+    {
+      "fn": "handwriting.lines",
+      "name": "lines: only dots (no bodies)",
+      "out": [
+        {
+          "baseline": 10.3,
+          "bounds": {
+            "h": 0.3,
+            "w": 0.4,
+            "x": 10,
+            "y": 10
+          },
+          "strokeIds": ["d1"],
+          "words": [
+            ["d1"]
+          ],
+          "xHeight": 1
+        },
+        {
+          "baseline": 11.2,
+          "bounds": {
+            "h": 0.2,
+            "w": 0.5,
+            "x": 30,
+            "y": 11
+          },
+          "strokeIds": ["d2"],
+          "words": [
+            ["d2"]
+          ],
+          "xHeight": 1
+        }
+      ]
+    },
+    {
+      "fn": "handwriting.lines",
+      "name": "lines: accent and dot marks join the word below them",
+      "out": [
+        {
+          "baseline": 199.5,
+          "bounds": {
+            "h": 17,
+            "w": 74,
+            "x": 100,
+            "y": 183
+          },
+          "strokeIds": ["w1", "acc", "w2", "dot"],
+          "words": [
+            ["w1", "acc"],
+            ["w2", "dot"]
+          ],
+          "xHeight": 6.5
+        },
+        {
+          "baseline": 239.5,
+          "bounds": {
+            "h": 12,
+            "w": 60,
+            "x": 100,
+            "y": 228
+          },
+          "strokeIds": ["w3", "bar"],
+          "words": [
+            ["w3", "bar"]
+          ],
+          "xHeight": 6.5
+        }
+      ]
+    },
+    {
+      "fn": "handwriting.lines",
+      "name": "lines: equal middles order by id",
+      "out": [
+        {
+          "baseline": 50,
+          "bounds": {
+            "h": 0,
+            "w": 30,
+            "x": 10,
+            "y": 50
+          },
+          "strokeIds": ["aa"],
+          "words": [
+            ["aa"]
+          ],
+          "xHeight": 1
+        },
+        {
+          "baseline": 50,
+          "bounds": {
+            "h": 0,
+            "w": 30,
+            "x": 10,
+            "y": 50
+          },
+          "strokeIds": ["zz"],
+          "words": [
+            ["zz"]
+          ],
+          "xHeight": 1
+        }
+      ]
+    },
+    {
+      "fn": "handwriting.metrics",
+      "name": "metrics: empty",
+      "out": {
+        "baseline": 0,
+        "xHeight": 0
+      }
+    },
+    {
+      "fn": "handwriting.metrics",
+      "name": "metrics: one point",
+      "out": {
+        "baseline": 7,
+        "xHeight": 1
+      }
+    },
+    {
+      "fn": "handwriting.metrics",
+      "name": "metrics: short ink (≤ 3 pt tall)",
+      "out": {
+        "baseline": 12,
+        "xHeight": 2
+      }
+    },
+    {
+      "fn": "handwriting.metrics",
+      "name": "metrics: a zigzag band 6 pt tall",
+      "out": {
+        "baseline": 105.5,
+        "xHeight": 4.5
+      }
+    },
+    {
+      "fn": "handwriting.metrics",
+      "name": "metrics: huge ink stays bounded",
+      "out": {
+        "baseline": 899991,
+        "xHeight": 1
+      }
+    },
+    {
+      "fn": "handwriting.placement",
+      "name": "placement: phrase 0 on blank paper",
+      "out": {
+        "baseline": 159.85,
+        "size": 17,
+        "x": 72.85
+      }
+    },
+    {
+      "fn": "handwriting.placement",
+      "name": "placement: phrase 0 on ruled paper",
+      "out": {
+        "baseline": 151.37,
+        "size": 17,
+        "x": 72.85
+      }
+    },
+    {
+      "fn": "handwriting.placement",
+      "name": "placement: phrase 1 on blank paper",
+      "out": {
+        "baseline": 260.3,
+        "size": 14,
+        "x": 61.1
+      }
+    },
+    {
+      "fn": "handwriting.placement",
+      "name": "placement: phrase 1 on ruled paper",
+      "out": {
+        "baseline": 252,
+        "size": 14,
+        "x": 61.1
+      }
+    },
+    {
+      "fn": "handwriting.placement",
+      "name": "placement: phrase 2 on blank paper",
+      "out": {
+        "baseline": 359.85,
+        "size": 17,
+        "x": 81.3
+      }
+    },
+    {
+      "fn": "handwriting.placement",
+      "name": "placement: phrase 2 on ruled paper",
+      "out": {
+        "baseline": 352.63,
+        "size": 17,
+        "x": 81.3
+      }
+    },
+    {
+      "fn": "handwriting.placement",
+      "name": "placement: two lines (median x-height, leftmost edge, first baseline)",
+      "out": {
+        "baseline": 155.91,
+        "size": 17,
+        "x": 61.1
+      }
+    },
+    {
+      "fn": "handwriting.placement",
+      "name": "placement: no lines",
+      "out": null
+    },
+    {
+      "fn": "handwriting.placement",
+      "name": "placement: no lines, fallback to the ink",
+      "out": {
+        "baseline": 40,
+        "size": 14,
+        "x": 12
+      }
+    },
+    {
+      "fn": "handwriting.fontSize",
+      "name": "fontSize: steps",
+      "out": [
+        10,
+        10,
+        10,
+        10,
+        12,
+        12,
+        14,
+        14,
+        17,
+        17,
+        24,
+        28,
+        40,
+        48,
+        48,
+        48
+      ]
+    },
+    {
+      "fn": "handwriting.snappedBaseline",
+      "name": "snappedBaseline: ruled-medium A4",
+      "out": [10, 70.87, 70.87, 70.87, 70.87, 90.99, 392.88, 413.01, 795.4, 795.4, 830, 841]
+    },
+    {
+      "fn": "handwriting.snappedBaseline",
+      "name": "snappedBaseline: ruled-wide landscape A5",
+      "out": [0, 70.87, 95.53, 194.17, 292.82, 419]
+    },
+    {
+      "fn": "handwriting.snappedBaseline",
+      "name": "snappedBaseline: grid is not ruled",
+      "out": [73, 100.3]
+    },
+    {
+      "fn": "handwriting.snappedBaseline",
+      "name": "snappedBaseline: cornell is not ruled",
+      "out": [73, 100.3]
+    },
+    {
+      "fn": "handwriting.convertedText",
+      "name": "convertedText: white paper",
+      "out": {
+        "align": "left",
+        "color": "#1C1C1EFF",
+        "font": "system",
+        "frame": {
+          "h": 23.8,
+          "w": 120,
+          "x": 72,
+          "y": 143
+        },
+        "markdown": "hola *mundo* #1",
+        "math": [],
+        "mode": "plain",
+        "size": 17
+      }
+    },
+    {
+      "fn": "handwriting.convertedText",
+      "name": "convertedText: black paper uses its ink",
+      "out": {
+        "align": "left",
+        "color": "#F5F5F5FF",
+        "font": "system",
+        "frame": {
+          "h": 28,
+          "w": 120,
+          "x": 80,
+          "y": 340
+        },
+        "markdown": "mañana a las 10",
+        "math": [],
+        "mode": "plain",
+        "size": 20
+      }
+    },
+    {
+      "fn": "handwriting.textFrame",
+      "name": "textFrame: replace",
+      "out": {
+        "h": 23.8,
+        "w": 90,
+        "x": 72,
+        "y": 144.8
+      }
+    },
+    {
+      "fn": "handwriting.textFrame",
+      "name": "textFrame: keep ink, under it",
+      "out": {
+        "h": 23.8,
+        "w": 90,
+        "x": 72,
+        "y": 172
+      }
+    },
+    {
+      "fn": "handwriting.textFrame",
+      "name": "textFrame: wide text is kept on the page",
+      "out": {
+        "h": 23.8,
+        "w": 519.28,
+        "x": 72,
+        "y": 144.8
+      }
+    },
+    {
+      "fn": "handwriting.textFrame",
+      "name": "textFrame: ink wider than text",
+      "out": {
+        "h": 23.8,
+        "w": 300,
+        "x": 72,
+        "y": 144.8
+      }
+    },
+    {
+      "fn": "handwriting.textFrame",
+      "name": "textFrame: near the right edge",
+      "out": {
+        "h": 23.8,
+        "w": 60,
+        "x": 535.28,
+        "y": 144.8
+      }
+    },
+    {
+      "fn": "handwriting.textFrame",
+      "name": "textFrame: left of the page",
+      "out": {
+        "h": 23.8,
+        "w": 90,
+        "x": 0,
+        "y": 144.8
+      }
+    },
+    {
+      "fn": "handwriting.textFrame",
+      "name": "textFrame: above the page",
+      "out": {
+        "h": 23.8,
+        "w": 90,
+        "x": 72,
+        "y": 0
+      }
+    },
+    {
+      "fn": "handwriting.textFrame",
+      "name": "textFrame: below the page",
+      "out": {
+        "h": 67.2,
+        "w": 90,
+        "x": 72,
+        "y": 774.69
+      }
+    },
+    {
+      "fn": "handwriting.startsNewRegion",
+      "name": "startsNewRegion: around a line",
+      "out": [false, false, false, true, true, true, true, true, false, true]
+    },
+    {
+      "fn": "handwriting.startsNewRegion",
+      "name": "startsNewRegion: tiny x-height counts as 2",
+      "out": [false, true, true, false, true]
+    },
+    {
+      "fn": "handwriting.writePhrase",
+      "name": "writePhrase: phrase 0 stays one region",
+      "out": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "fn": "handwriting.writePhrase",
+      "name": "writePhrase: phrase 1 stays one region",
+      "out": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "fn": "handwriting.writePhrase",
+      "name": "writePhrase: phrase 2 stays one region",
+      "out": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "fn": "handwriting.writePhrase",
+      "name": "writePhrase: a second line starts a new region",
+      "out": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "fn": "handwriting.gesture",
+      "name": "gesture: every Hershey stroke is writing, not a scratch-out",
+      "out": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "fn": "handwriting.gesture",
+      "name": "gesture: zigzag scratch-out",
+      "out": {
+        "kind": "scratchOut",
+        "rect": {
+          "h": 12,
+          "w": 40,
+          "x": 10,
+          "y": 10
+        }
+      }
+    },
+    {
+      "fn": "handwriting.gesture",
+      "name": "gesture: three passes are not enough",
+      "out": null
+    },
+    {
+      "fn": "handwriting.gesture",
+      "name": "gesture: a tall zigzag is not a scratch-out",
+      "out": null
+    },
+    {
+      "fn": "handwriting.gesture",
+      "name": "gesture: narrow zigzag (< 8 pt)",
+      "out": null
+    },
+    {
+      "fn": "handwriting.gesture",
+      "name": "gesture: straight line",
+      "out": null
+    },
+    {
+      "fn": "handwriting.gesture",
+      "name": "gesture: vertical bar",
+      "out": {
+        "kind": "verticalBar",
+        "maxY": 30,
+        "minY": 10,
+        "x": 50
+      }
+    },
+    {
+      "fn": "handwriting.gesture",
+      "name": "gesture: slanted bar",
+      "out": {
+        "kind": "verticalBar",
+        "maxY": 30,
+        "minY": 10,
+        "x": 52
+      }
+    },
+    {
+      "fn": "handwriting.gesture",
+      "name": "gesture: short bar (< 8 pt)",
+      "out": null
+    },
+    {
+      "fn": "handwriting.gesture",
+      "name": "gesture: three points",
+      "out": null
+    },
+    {
+      "fn": "handwriting.reversalSpans",
+      "name": "reversalSpans: swings",
+      "out": [20, 20, 31]
+    },
+    {
+      "fn": "handwriting.reversalSpans",
+      "name": "reversalSpans: empty and flat",
+      "out": []
+    },
+    {
+      "fn": "handwriting.reversalSpans",
+      "name": "reversalSpans: none",
+      "out": []
+    },
+    {
+      "fn": "handwriting.scratchingOut",
+      "name": "scratchingOut: the middle word",
+      "out": "uno tres"
+    },
+    {
+      "fn": "handwriting.scratchingOut",
+      "name": "scratchingOut: the last word takes the space before",
+      "out": "uno dos"
+    },
+    {
+      "fn": "handwriting.scratchingOut",
+      "name": "scratchingOut: the first word",
+      "out": "dos tres"
+    },
+    {
+      "fn": "handwriting.scratchingOut",
+      "name": "scratchingOut: half a word is not enough",
+      "out": null
+    },
+    {
+      "fn": "handwriting.scratchingOut",
+      "name": "scratchingOut: two words",
+      "out": "tres"
+    },
+    {
+      "fn": "handwriting.scratchingOut",
+      "name": "scratchingOut: outside",
+      "out": null
+    },
+    {
+      "fn": "handwriting.scratchingOut",
+      "name": "scratchingOut: other line",
+      "out": "uno dos\ncuatro"
+    },
+    {
+      "fn": "handwriting.scratchingOut",
+      "name": "scratchingOut: accents and ñ",
+      "out": "sí"
+    },
+    {
+      "fn": "handwriting.scratchingOut",
+      "name": "scratchingOut: explicit boxes",
+      "out": "ab"
+    },
+    {
+      "fn": "handwriting.scratchingOut",
+      "name": "scratchingOut: boxes beyond the text are ignored",
+      "out": null
+    },
+    {
+      "fn": "handwriting.splittingOrJoining",
+      "name": "splittingOrJoining: split between d and o",
+      "out": "uno d os tres"
+    },
+    {
+      "fn": "handwriting.splittingOrJoining",
+      "name": "splittingOrJoining: join over the space",
+      "out": "unodos tres"
+    },
+    {
+      "fn": "handwriting.splittingOrJoining",
+      "name": "splittingOrJoining: join removes a run of spaces",
+      "out": "unodos"
+    },
+    {
+      "fn": "handwriting.splittingOrJoining",
+      "name": "splittingOrJoining: too tall",
+      "out": null
+    },
+    {
+      "fn": "handwriting.splittingOrJoining",
+      "name": "splittingOrJoining: not over the text",
+      "out": null
+    },
+    {
+      "fn": "handwriting.splittingOrJoining",
+      "name": "splittingOrJoining: far from a boundary",
+      "out": null
+    },
+    {
+      "fn": "handwriting.splittingOrJoining",
+      "name": "splittingOrJoining: second line",
+      "out": "uno dos\ntr es"
+    },
+    {
+      "fn": "handwriting.insertionIndex",
+      "name": "insertionIndex: grid",
+      "out": [0, 0, 1, 2, 7, 9, 12, 0]
+    },
+    {
+      "fn": "handwriting.insertionIndex",
+      "name": "insertionIndex: no boxes",
+      "out": [null]
+    },
+    {
+      "fn": "handwriting.inserting",
+      "name": "inserting: into the middle of a word",
+      "out": "uno hola dos"
+    },
+    {
+      "fn": "handwriting.inserting",
+      "name": "inserting: after a space",
+      "out": "uno hola dos"
+    },
+    {
+      "fn": "handwriting.inserting",
+      "name": "inserting: at the end",
+      "out": "uno hola"
+    },
+    {
+      "fn": "handwriting.inserting",
+      "name": "inserting: at the start",
+      "out": "hola uno"
+    },
+    {
+      "fn": "handwriting.inserting",
+      "name": "inserting: into empty text",
+      "out": "hola"
+    },
+    {
+      "fn": "handwriting.inserting",
+      "name": "inserting: after a line break",
+      "out": "uno\nhola dos"
+    },
+    {
+      "fn": "handwriting.inserting",
+      "name": "inserting: index clamped",
+      "out": "uno hola"
+    },
+    {
+      "fn": "handwriting.inserting",
+      "name": "inserting: negative index",
+      "out": "hola uno"
+    },
+    {
+      "fn": "handwriting.inserting",
+      "name": "inserting: markdown is escaped",
+      "out": "x \\# 1. \\*a\\*"
+    },
+    {
+      "fn": "handwriting.inserting",
+      "name": "inserting: plain is not",
+      "out": "x # 1. *a*"
+    },
+    {
+      "fn": "handwriting.inserting",
+      "name": "inserting: after an emoji (UTF-16)",
+      "out": "a😀 b c"
+    },
+    {
+      "fn": "handwriting.escapingMarkdown",
+      "name": "escapingMarkdown",
+      "out": "\\# 1. \\*a\\* \\$x\\$"
+    },
+    {
+      "fn": "handwriting.escapingMarkdown",
+      "name": "escapingMarkdown",
+      "out": "1\\. uno\n\\- dos"
+    },
+    {
+      "fn": "handwriting.escapingMarkdown",
+      "name": "escapingMarkdown",
+      "out": "\\*a\\* 2 > 1"
+    },
+    {
+      "fn": "handwriting.escapingMarkdown",
+      "name": "escapingMarkdown",
+      "out": "  \\> cita\n  \\+1\n10\\) diez"
+    },
+    {
+      "fn": "handwriting.escapingMarkdown",
+      "name": "escapingMarkdown",
+      "out": "\\\\\\`code\\` \\~x\\~ \\[l\\](u) a\\|b \\_i\\_"
+    },
+    {
+      "fn": "handwriting.escapingMarkdown",
+      "name": "escapingMarkdown",
+      "out": ""
+    },
+    {
+      "fn": "handwriting.escapingMarkdown",
+      "name": "escapingMarkdown",
+      "out": "\n\n\\#"
+    },
+    {
+      "fn": "handwriting.escapingMarkdown",
+      "name": "escapingMarkdown",
+      "out": "12a. no\n3\\."
+    },
+    {
+      "fn": "handwriting.escapingMarkdown",
+      "name": "escapingMarkdown",
+      "out": "mañana a las 10"
+    },
+    {
+      "fn": "handwriting.escapingMarkdown",
+      "name": "escapingMarkdown",
+      "out": "a\r\n\\- b"
+    },
+    {
+      "fn": "handwriting.characterAccuracy",
+      "name": "characterAccuracy",
+      "out": 1
+    },
+    {
+      "fn": "handwriting.characterAccuracy",
+      "name": "characterAccuracy",
+      "out": 0.9
+    },
+    {
+      "fn": "handwriting.characterAccuracy",
+      "name": "characterAccuracy",
+      "out": 0
+    },
+    {
+      "fn": "handwriting.characterAccuracy",
+      "name": "characterAccuracy",
+      "out": 1
+    },
+    {
+      "fn": "handwriting.characterAccuracy",
+      "name": "characterAccuracy",
+      "out": 0
+    },
+    {
+      "fn": "handwriting.characterAccuracy",
+      "name": "characterAccuracy",
+      "out": 1
+    },
+    {
+      "fn": "handwriting.characterAccuracy",
+      "name": "characterAccuracy",
+      "out": 1
+    },
+    {
+      "fn": "handwriting.characterAccuracy",
+      "name": "characterAccuracy",
+      "out": 0.76
+    },
+    {
+      "fn": "handwriting.characterAccuracy",
+      "name": "characterAccuracy",
+      "out": 0
+    }
+  ]
+}

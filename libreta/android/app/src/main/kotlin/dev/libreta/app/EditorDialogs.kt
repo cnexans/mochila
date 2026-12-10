@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -73,6 +73,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -110,6 +113,11 @@ fun PagesPanel(model: EditorModel, rail: Boolean, onPick: (Int) -> Unit, onDialo
     val px = with(LocalDensity.current) { 120.dp.roundToPx() }
     val targets = if (state.selectedPages.isNotEmpty()) state.pages.filter { it.id in state.selectedPages }.map { it.id }
     else listOfNotNull(state.currentPage?.id)
+    // «Todas / Marcadas», as on Mac and iPad: the bookmarked pages alone.
+    var onlyBookmarked by remember { mutableStateOf(false) }
+    val shown = state.pages.withIndex().filter { !onlyBookmarked || it.value.bookmarked }
+    // The rail is narrow: its four page actions get equal, smaller buttons so none is squeezed.
+    val actionSize = if (rail) 38.dp else 48.dp
     Column(if (rail) Modifier.width(168.dp).fillMaxHeight() else Modifier.fillMaxWidth().heightIn(max = 560.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -121,15 +129,19 @@ fun PagesPanel(model: EditorModel, rail: Boolean, onPick: (Int) -> Unit, onDialo
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             val first = targets.firstOrNull()
             val index = first?.let { model.pageIndex(it) } ?: -1
-            IconButton({ first?.let { model.movePage(it, index - 1) } }, enabled = targets.size == 1 && index > 0) {
+            IconButton({ first?.let { model.movePage(it, index - 1) } }, Modifier.size(actionSize), enabled = targets.size == 1 && index > 0) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Mover antes")
             }
-            IconButton({ first?.let { model.movePage(it, index + 1) } }, enabled = targets.size == 1 && index in 0 until state.pages.size - 1) {
+            IconButton({ first?.let { model.movePage(it, index + 1) } }, Modifier.size(actionSize), enabled = targets.size == 1 && index in 0 until state.pages.size - 1) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowForward, "Mover después")
             }
-            IconButton({ first?.let { model.duplicatePage(it) } }, enabled = targets.size == 1) { Icon(Icons.Outlined.FileCopy, "Duplicar página") }
+            IconButton({ first?.let { model.duplicatePage(it) } }, Modifier.size(actionSize), enabled = targets.size == 1) { Icon(Icons.Outlined.FileCopy, "Duplicar página") }
             IconButton({ model.deletePages(targets); model.clearPageSelection() }, enabled = targets.isNotEmpty() && targets.size < state.pages.size,
-                modifier = Modifier.testTag("pages.delete")) { Icon(Icons.Outlined.Delete, "Eliminar páginas") }
+                modifier = Modifier.size(actionSize).testTag("pages.delete")) { Icon(Icons.Outlined.Delete, "Eliminar páginas") }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(!onlyBookmarked, { onlyBookmarked = false }, { Text("Todas") }, modifier = Modifier.testTag("pages.all"))
+            FilterChip(onlyBookmarked, { onlyBookmarked = true }, { Text("Marcadas") }, modifier = Modifier.testTag("pages.bookmarked"))
         }
         HorizontalDivider()
         val grid = rememberLazyGridState()
@@ -140,15 +152,21 @@ fun PagesPanel(model: EditorModel, rail: Boolean, onPick: (Int) -> Unit, onDialo
         var dropIndex by remember { mutableStateOf<Int?>(null) }
         fun indexAt(p: Offset): Int? {
             val items = grid.layoutInfo.visibleItemsInfo
+            // Grid positions → page indices (the grid may show the bookmarked pages only).
             items.firstOrNull { p.x >= it.offset.x && p.x < it.offset.x + it.size.width && p.y >= it.offset.y && p.y < it.offset.y + it.size.height }
-                ?.let { return it.index }
-            return items.minByOrNull { (it.offset.x + it.size.width / 2f - p.x).let { d -> d * d } + (it.offset.y + it.size.height / 2f - p.y).let { d -> d * d } }?.index
+                ?.let { return shown.getOrNull(it.index)?.index }
+            return items.minByOrNull { (it.offset.x + it.size.width / 2f - p.x).let { d -> d * d } + (it.offset.y + it.size.height / 2f - p.y).let { d -> d * d } }
+                ?.let { shown.getOrNull(it.index)?.index }
         }
         LazyVerticalGrid(
             GridCells.Adaptive(if (rail) 140.dp else 104.dp), Modifier.fillMaxWidth().testTag("pages.grid"), state = grid,
             contentPadding = PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            itemsIndexed(state.pages, key = { _, p -> p.id }) { i, page ->
+            if (shown.isEmpty()) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                Text("Ninguna página tiene marcador", Modifier.padding(8.dp).testTag("pages.noBookmarks"), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            items(shown, key = { it.value.id }) { (i, page) ->
                 val selected = page.id in state.selectedPages
                 val current = i == state.currentIndex
                 val lifted = dragging == page.id
@@ -301,40 +319,76 @@ fun WidthDialog(onDismiss: () -> Unit, onPick: (Double) -> Unit) {
     )
 }
 
+/**
+ * Template, paper color, margin, size and orientation of «Añadir página» and «Cambiar papel». Everything wraps (a phone's
+ * dialog is narrow): the four paper colors are circular swatches with their names, as in the new-notebook sheet.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PaperFields(model: EditorModel, paper: PaperSpec, showSize: Boolean, onChange: (PaperSpec) -> Unit) {
     val px = with(LocalDensity.current) { 64.dp.roundToPx() }
     Text("Plantilla", style = MaterialTheme.typography.labelLarge)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (t in PaperTemplate.values()) {
             val selected = paper.template == t
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(60.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(68.dp)) {
                 PaperPreview(
-                    model.render, PaperSpec.standard(t, paper.color, PaperSize.A5), px,
+                    model.render, PaperSpec.standard(t, templatePreviewColor(paper.color), PaperSize.A5), px,
                     Modifier.width(52.dp).border(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else Color(0x22000000))
-                        .clickable { onChange(paper.with(template = t)) }
+                        .clickable { onChange(paper.choosingTemplate(t)) }
                         .semantics { contentDescription = templateName(t) + if (selected) ", seleccionada" else "" }
                         .testTag("paperTemplate:" + t.raw),
                 )
-                Text(t.displayName, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                Text(
+                    t.displayName, style = templateLabelStyle(), maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }
     Text("Color de hoja", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge)
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (c in PaperColor.values()) FilterChip(paper.color == c, { onChange(paper.with(color = c)) }, { Text(c.displayName) })
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+        for (c in PaperColor.values()) {
+            val selected = paper.color == c
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(Color(dev.libreta.core.PaperPalette.colors(c).paper.argb))
+                        .border(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, androidx.compose.foundation.shape.CircleShape)
+                        .clickable { onChange(paper.with(color = c)) }
+                        .semantics { contentDescription = c.displayName; role = androidx.compose.ui.semantics.Role.RadioButton; this.selected = selected }
+                        .testTag("paperColor:" + c.raw),
+                )
+                Text(c.displayName, style = MaterialTheme.typography.labelSmall)
+            }
+        }
     }
+    MarginToggle(paper, Modifier.testTag("paper.margin"), onChange)
     if (showSize) {
         Text("Tamaño", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (sz in PaperSize.standard) FilterChip(paper.size == sz, { onChange(paper.with(size = sz)) }, { Text(sz.displayName) })
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (sz in PaperSize.standard) FilterChip(paper.size == sz, { onChange(paper.with(size = sz)) }, { Text(sz.displayName) },
+                modifier = Modifier.testTag("paperSize:" + sz.displayName))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (o in PaperOrientation.values()) FilterChip(paper.orientation == o, { onChange(paper.with(orientation = o)) }, { Text(o.displayName) })
         }
     }
 }
+
+/**
+ * The paper color template previews are drawn on: the chosen one, except black, where the thin dark rules vanish at
+ * thumbnail size and the ten templates would look alike (white shows their geometry).
+ */
+fun templatePreviewColor(c: PaperColor): PaperColor = if (c == PaperColor.BLACK) PaperColor.WHITE else c
+
+/** Template names under their previews: small, on up to two lines, hyphenated in Spanish when a word is too long. */
+@Composable
+fun templateLabelStyle() = MaterialTheme.typography.labelSmall.copy(
+    hyphens = androidx.compose.ui.text.style.Hyphens.Auto,
+    localeList = androidx.compose.ui.text.intl.LocaleList("es"),
+    letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified,
+)
 
 /** «Añadir página»: template for the new page, after the current one or at the end. */
 @Composable
@@ -398,6 +452,7 @@ fun PaperDialog(model: EditorModel, onDismiss: () -> Unit) {
                     color = paper.color.takeIf { it != start.color || scope != PaperScope.PAGE },
                     size = paper.size.takeIf { it != start.size },
                     orientation = paper.orientation.takeIf { it != start.orientation },
+                    margin = paper.margin.takeIf { it != start.margin || scope != PaperScope.PAGE },
                 )
                 model.setPaper(change, scope)
                 onDismiss()
@@ -582,10 +637,17 @@ fun InsertPdfDialog(vm: AppViewModel, model: EditorModel, host: AppHost, onDismi
         onDismiss()
         host.pickPdf { uri ->
             scope.launch {
-                val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    runCatching { vm.readUri(uri, dev.libreta.core.PdfLimits.MAX_BYTES.toLong()) }
+                // Copied to a temporary file (not read whole into memory here); the model reads it on the store thread.
+                val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        val f = Documents.tempFile(vm.getApplication(), "pdf")
+                        Documents.open(vm.getApplication(), uri).use { input ->
+                            Documents.copy(input, f, dev.libreta.core.PdfLimits.MAX_BYTES.toLong(), dev.libreta.core.PdfImporter.TOO_LARGE)
+                        }
+                        f
+                    }
                 }
-                bytes.onSuccess { model.insertPdf(it, atEnd) }.onFailure { model.message(Formatting.error(it, "No se pudo leer el PDF")) }
+                file.onSuccess { model.insertPdf(it, atEnd, deleteAfter = true) }.onFailure { model.message(Formatting.error(it, "No se pudo leer el PDF")) }
             }
         }
     }

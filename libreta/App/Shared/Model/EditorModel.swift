@@ -49,6 +49,24 @@ struct CropTarget: Identifiable, Equatable {
 }
 
 /// Scope of «Cambiar papel».
+/// What «Cambiar papel» asks for, from the sheet's choices: for one page or the selected pages only what differs
+/// from the page's paper; for the whole notebook every choice (pages may differ from each other). The margin line
+/// exists on ruled papers only (`PaperChoice.allowsMargin`): other templates store it off.
+enum PaperChoice {
+    static func allowsMargin(_ template: PaperTemplate) -> Bool { PaperGeometry.ruleSpacing(template) != nil }
+
+    static func change(from p: PaperSpec, template: PaperTemplate, color: PaperColor, size: PaperSize,
+                       orientation: PaperOrientation, margin: Bool, scope: PaperScope) -> PaperChange {
+        let margin = margin && allowsMargin(template)
+        if scope == .all {
+            return PaperChange(template: template, color: color, size: size, orientation: orientation, margin: margin)
+        }
+        return PaperChange(template: template != p.template ? template : nil, color: color != p.color ? color : nil,
+                           size: size != p.size ? size : nil, orientation: orientation != p.orientation ? orientation : nil,
+                           margin: margin != p.margin ? margin : nil)
+    }
+}
+
 enum PaperScope: String, CaseIterable, Identifiable {
     case page, selected, all
     var id: String { rawValue }
@@ -148,7 +166,18 @@ final class EditorModel {
 
     private func reloadElements(_ pageId: String) {
         elementCache[pageId] = (try? store.elements(pageId: pageId)) ?? []
+        pruneSelection(pageId)
         contentChanged(pageId)
+    }
+
+    /// Drops selected ids that no longer exist on a reloaded page (a conversion, an erase, another window's change),
+    /// so the selection box and its menu never act on elements that are gone.
+    private func pruneSelection(_ pageId: String) {
+        guard let s = selection, s.pageId == pageId else { return }
+        let alive = Set(elementCache[pageId]?.map(\.id) ?? [])
+        let kept = s.ids.filter { alive.contains($0) }
+        guard kept.count != s.ids.count else { return }
+        if kept.isEmpty { clearSelection() } else { setSelection(pageId: pageId, ids: kept) }
     }
 
     /// After a write made outside the convenience calls (handwriting conversion): reload and refresh undo state.
@@ -210,12 +239,23 @@ final class EditorModel {
             let record = try step()
             afterHistory(record)
         } catch let e as LibretaError where e.code == .conflict {
-            // Nothing to undo / redo: not an error worth a message.
+            // «Nothing to undo / redo» is not worth a message. Another window, device or the CLI changed what the
+            // op touched: nothing was overwritten, the op left the stack (the next undo reaches the one before);
+            // say so and show that other change now.
+            if Self.isHistoryConflict(e) {
+                message = .warning(e.message)
+                reloadIfChangedExternally()
+            }
         } catch {
             message = .error(error)
         }
         refreshUndoState()
         lastDataVersion = try? store.dataVersion()
+    }
+
+    /// The undo / redo conflicts the user is told about («Otro cambio impide deshacer / rehacer»).
+    static func isHistoryConflict(_ e: LibretaError) -> Bool {
+        e.code == .conflict && (e.message == OperationLog.undoConflict || e.message == OperationLog.redoConflict)
     }
 
     /// Reloads what an undo / redo touched and keeps the selection on what still exists.
@@ -341,7 +381,7 @@ final class EditorModel {
                 self.conversion?.recognizing = false
             } else {
                 self.conversion = nil
-                self.message = .notice("No se reconoció texto en la selección")
+                self.message = .warning("No se reconoció texto en la selección")
             }
         }
     }
@@ -548,11 +588,10 @@ final class EditorModel {
             }
             var data = MathTypesetter.refreshIfNeeded(session.data)
             data.frame.h = CoreTextBoxDrawer.fittedHeight(data)
-            // A formula that does not typeset stays as its TeX source in the box: say why once the editor closes
-            // (the selection menu keeps showing it, `selectionMathError`).
-            if data.mode == .markdown, let error = Self.mathErrors(in: data.markdown, fontSize: data.size).first {
-                message = .notice(Self.mathErrorText(error))
-            }
+            // A formula that does not typeset stays as its TeX source in the box, and so do the formulas past the
+            // 500 a box caches: say why once the editor closes (the selection menu keeps showing it,
+            // `selectionTextNotice`).
+            if let notice = Self.textNotice(data) { message = .warning(notice) }
             if let id = session.elementId, var e = element(id, pageId: session.pageId) {
                 guard e.content != .text(data) else { contentChanged(session.pageId); return }
                 e.content = .text(data)
@@ -576,19 +615,45 @@ final class EditorModel {
     /// «Error en la fórmula $…$: <MathJax message>».
     static func mathErrorText(_ e: MathError) -> String { "Error en la fórmula $\(e.tex)$: \(e.message)" }
 
-    /// The TeX error of the single selected text box (nil when its formulas typeset), for the selection menu.
-    var selectionMathError: String? {
-        let els = selectedElements
-        guard els.count == 1, case .text(let data) = els[0].content, data.mode == .markdown, data.markdown.contains("$"),
-              let error = Self.mathErrors(in: data.markdown, fontSize: data.size).first else { return nil }
-        return Self.mathErrorText(error)
+    /// What a text box says about its formulas, for the selection menu and after editing: the core's notice when
+    /// it has more distinct formulas than a box caches («Este cuadro tiene más de 500 fórmulas…»,
+    /// `MathTypesetter.formulaNotice`), else its first TeX error («Error en la fórmula $…$: …»), else nil.
+    static func textNotice(_ data: TextData) -> String? {
+        guard data.mode == .markdown, data.markdown.contains("$") else { return nil }
+        if let notice = MathTypesetter.formulaNotice(markdown: data.markdown) { return notice }
+        return mathErrors(in: data.markdown, fontSize: data.size).first.map(mathErrorText)
     }
 
-    /// Typesetting errors of a text (shown under the box while editing: «TeX error» message of CA7).
+    /// The notice of the single selected text box (`textNotice`), for the selection menu.
+    var selectionTextNotice: String? {
+        let els = selectedElements
+        guard els.count == 1, case .text(let data) = els[0].content else { return nil }
+        return Self.textNotice(data)
+    }
+
+    /// What the text box editor shows under the box while typing: the formula-count notice and the TeX errors, one
+    /// per line (`text`), and the same for VoiceOver (`accessibility`); nil when there is nothing to say.
+    static func editingNotes(_ markdown: String, fontSize: Double) -> (text: String, accessibility: String)? {
+        var lines: [String] = []
+        var spoken: [String] = []
+        if let notice = MathTypesetter.formulaNotice(markdown: markdown) { lines.append(notice); spoken.append(notice) }
+        let errors = mathErrors(in: markdown, fontSize: fontSize)
+        if !errors.isEmpty {
+            lines += errors.map { "$\($0.tex)$: \($0.message)" }
+            spoken.append("Error en la fórmula: " + errors.map(\.message).joined(separator: ", "))
+        }
+        return lines.isEmpty ? nil : (lines.joined(separator: "\n"), spoken.joined(separator: ". "))
+    }
+
+    /// Typesetting errors of a text (shown under the box while editing: «TeX error» message of CA7). Like the cache,
+    /// only the first `Limits.maxFormulasPerText` distinct formulas are typeset (the rest show as TeX anyway).
     static func mathErrors(in markdown: String, fontSize: Double = 14) -> [MathError] {
         guard let t = try? MathTypesetter.shared() else { return [] }
         var errors: [MathError] = []
+        var seen = Set<String>()
         for span in MathTypesetter.spans(in: markdown) {
+            guard seen.insert((span.display ? "D" : "I") + span.tex).inserted else { continue }
+            if seen.count > Limits.maxFormulasPerText { break }
             do { _ = try t.typeset(tex: span.tex, display: span.display, fontSize: fontSize) }
             catch let e as MathError { errors.append(e) }
             catch {}
@@ -786,6 +851,34 @@ final class EditorModel {
         }
     }
 
+    /// «Insertar PDF» from a file (panel, Files, drag & drop): after the current page or at the end (docs/SPEC.md
+    /// "PDF"). A file that cannot be read says so in the error banner instead of doing nothing.
+    func insertPDF(fileURL url: URL, atEnd: Bool) {
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch {
+            message = Self.unreadableFile(url)
+            return
+        }
+        insertPDF(data: data, atEnd: atEnd)
+    }
+
+    /// «No se pudo leer «nombre.pdf»» (error banner) for a file that cannot be opened.
+    static func unreadableFile(_ url: URL) -> UserMessage {
+        UserMessage(kind: .error, text: "No se pudo leer «\(url.lastPathComponent)»",
+                    hint: "El archivo no existe, no se puede abrir o no hay permiso para leerlo.")
+    }
+
+    /// Where «Insertar PDF» puts the pages (Android's choice too: «Después de esta página» / «Al final»).
+    enum PDFInsertion: CaseIterable {
+        case afterCurrentPage, atEnd
+
+        var title: String { self == .atEnd ? "Al final…" : "Después de esta página…" }
+    }
+
     /// Inserts the pages of a PDF after the current page (or at the end). One undo step.
     func insertPDF(data: Data, atEnd: Bool) {
         let position: PagePosition = atEnd ? .end : (currentPage.map { .after($0.id) } ?? .end)
@@ -814,9 +907,10 @@ final class EditorModel {
         return try PDFExporter.export(store: store, notebookId: notebook.id, pageIds: pageIds, textDrawer: CoreTextBoxDrawer())
     }
 
-    func exportLibreta() throws -> Data {
+    /// Writes the notebook's `.libreta` to `url`, streamed (`exportNotebook(_:to:)`).
+    func exportLibreta(to url: URL) throws {
         commitTextIfNeeded()
-        return try store.exportNotebook(notebook.id)
+        try store.exportNotebook(notebook.id, to: url)
     }
 
     func exportPageImage(_ pageId: String, format: PageImageFormat, scale: Double = 2) throws -> Data {

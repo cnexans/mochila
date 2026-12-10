@@ -1,5 +1,5 @@
 {
-  "description": "Page display lists (paper, background, highlighter and content layers; stroke outlines replaced by bounds markers, pinned by ink/), their transform, and the 0.01 rounding of the JSON form.",
+  "description": "Page display lists (paper, background, highlighter and content layers; stroke outlines replaced by bounds markers, pinned by ink/), their transform, and the 0.01 rounding of the JSON form. Review round 3: stroke and text colors equal to a paper's default ink (#1C1C1E, #F5F5F5, any alpha) are drawn with the page's default ink; the highlighter layer multiplies except on dark paper without a background, where it draws normally.",
   "cases": [
     {
       "fn": "render.page",
@@ -519,6 +519,819 @@
           70.8661417322835,
           595.2755905511812
         ]
+      }
+    },
+    {
+      "fn": "render.page",
+      "note": "review round 3: «automático» ink and text on black paper; highlighter blend (normal only on dark paper without a background)",
+      "in": {
+        "page": {
+          "paper": {
+            "template": "blank",
+            "color": "black",
+            "size": "a5",
+            "orientation": "portrait",
+            "margin": false
+          },
+          "background": null
+        },
+        "elements": [
+          {
+            "id": "h1",
+            "kind": "stroke",
+            "data": {
+              "tool": "highlighter",
+              "color": "#F4C84259",
+              "width": 12
+            },
+            "points": [
+              [
+                20,
+                100
+              ],
+              [
+                200,
+                100
+              ]
+            ]
+          },
+          {
+            "id": "a1",
+            "kind": "stroke",
+            "data": {
+              "tool": "ballpoint",
+              "color": "#1C1C1EFF",
+              "width": 1.4
+            },
+            "points": [
+              [
+                10,
+                10,
+                0.5
+              ],
+              [
+                60,
+                40,
+                0.5
+              ]
+            ]
+          },
+          {
+            "id": "a2",
+            "kind": "stroke",
+            "data": {
+              "tool": "fountain",
+              "color": "#F5F5F5FF",
+              "width": 2
+            },
+            "points": [
+              [
+                10,
+                60,
+                0.5
+              ],
+              [
+                60,
+                80,
+                0.5
+              ]
+            ]
+          },
+          {
+            "id": "a3",
+            "kind": "stroke",
+            "data": {
+              "tool": "marker",
+              "color": "#1C1C1E80",
+              "width": 6
+            },
+            "points": [
+              [
+                10,
+                120
+              ],
+              [
+                60,
+                140
+              ]
+            ]
+          },
+          {
+            "id": "c1",
+            "kind": "stroke",
+            "data": {
+              "tool": "ballpoint",
+              "color": "#2E6FD8FF",
+              "width": 1.4
+            },
+            "points": [
+              [
+                10,
+                160,
+                0.5
+              ],
+              [
+                60,
+                180,
+                0.5
+              ]
+            ]
+          },
+          {
+            "id": "c2",
+            "kind": "stroke",
+            "data": {
+              "tool": "ballpoint",
+              "color": "#1C1C1DFF",
+              "width": 1.4
+            },
+            "points": [
+              [
+                10,
+                200,
+                0.5
+              ],
+              [
+                60,
+                220,
+                0.5
+              ]
+            ]
+          },
+          {
+            "id": "t1",
+            "kind": "text",
+            "data": {
+              "frame": {
+                "x": 72,
+                "y": 250,
+                "w": 200,
+                "h": 40
+              },
+              "markdown": "Texto automático",
+              "math": []
+            }
+          },
+          {
+            "id": "t2",
+            "kind": "text",
+            "data": {
+              "frame": {
+                "x": 72,
+                "y": 300,
+                "w": 200,
+                "h": 40
+              },
+              "markdown": "Texto blanco",
+              "color": "#F5F5F5CC",
+              "math": []
+            }
+          },
+          {
+            "id": "t3",
+            "kind": "text",
+            "data": {
+              "frame": {
+                "x": 72,
+                "y": 350,
+                "w": 200,
+                "h": 40
+              },
+              "markdown": "Texto rojo",
+              "color": "#C0392BFF",
+              "math": []
+            }
+          }
+        ],
+        "options": {
+          "includePaper": false
+        }
+      }
+    },
+    {
+      "fn": "render.page",
+      "note": "review round 3: «automático» ink and text on white paper; highlighter blend (normal only on dark paper without a background)",
+      "in": {
+        "page": {
+          "paper": {
+            "template": "blank",
+            "color": "white",
+            "size": "a5",
+            "orientation": "portrait",
+            "margin": false
+          },
+          "background": null
+        },
+        "elements": [
+          {
+            "id": "h1",
+            "kind": "stroke",
+            "data": {
+              "tool": "highlighter",
+              "color": "#F4C84259",
+              "width": 12
+            },
+            "points": [
+              [
+                20,
+                100
+              ],
+              [
+                200,
+                100
+              ]
+            ]
+          },
+          {
+            "id": "a1",
+            "kind": "stroke",
+            "data": {
+              "tool": "ballpoint",
+              "color": "#1C1C1EFF",
+              "width": 1.4
+            },
+            "points": [
+              [
+                10,
+                10,
+                0.5
+              ],
+              [
+                60,
+                40,
+                0.5
+              ]
+            ]
+          },
+          {
+            "id": "a2",
+            "kind": "stroke",
+            "data": {
+              "tool": "fountain",
+              "color": "#F5F5F5FF",
+              "width": 2
+            },
+            "points": [
+              [
+                10,
+                60,
+                0.5
+              ],
+              [
+                60,
+                80,
+                0.5
+              ]
+            ]
+          },
+          {
+            "id": "a3",
+            "kind": "stroke",
+            "data": {
+              "tool": "marker",
+              "color": "#1C1C1E80",
+              "width": 6
+            },
+            "points": [
+              [
+                10,
+                120
+              ],
+              [
+                60,
+                140
+              ]
+            ]
+          },
+          {
+            "id": "c1",
+            "kind": "stroke",
+            "data": {
+              "tool": "ballpoint",
+              "color": "#2E6FD8FF",
+              "width": 1.4
+            },
+            "points": [
+              [
+                10,
+                160,
+                0.5
+              ],
+              [
+                60,
+                180,
+                0.5
+              ]
+            ]
+          },
+          {
+            "id": "c2",
+            "kind": "stroke",
+            "data": {
+              "tool": "ballpoint",
+              "color": "#1C1C1DFF",
+              "width": 1.4
+            },
+            "points": [
+              [
+                10,
+                200,
+                0.5
+              ],
+              [
+                60,
+                220,
+                0.5
+              ]
+            ]
+          },
+          {
+            "id": "t1",
+            "kind": "text",
+            "data": {
+              "frame": {
+                "x": 72,
+                "y": 250,
+                "w": 200,
+                "h": 40
+              },
+              "markdown": "Texto automático",
+              "math": []
+            }
+          },
+          {
+            "id": "t2",
+            "kind": "text",
+            "data": {
+              "frame": {
+                "x": 72,
+                "y": 300,
+                "w": 200,
+                "h": 40
+              },
+              "markdown": "Texto blanco",
+              "color": "#F5F5F5CC",
+              "math": []
+            }
+          },
+          {
+            "id": "t3",
+            "kind": "text",
+            "data": {
+              "frame": {
+                "x": 72,
+                "y": 350,
+                "w": 200,
+                "h": 40
+              },
+              "markdown": "Texto rojo",
+              "color": "#C0392BFF",
+              "math": []
+            }
+          }
+        ],
+        "options": {
+          "includePaper": false
+        }
+      }
+    },
+    {
+      "fn": "render.page",
+      "note": "review round 3: «automático» ink and text on organic paper; highlighter blend (normal only on dark paper without a background)",
+      "in": {
+        "page": {
+          "paper": {
+            "template": "blank",
+            "color": "organic",
+            "size": "a5",
+            "orientation": "portrait",
+            "margin": false
+          },
+          "background": null
+        },
+        "elements": [
+          {
+            "id": "h1",
+            "kind": "stroke",
+            "data": {
+              "tool": "highlighter",
+              "color": "#F4C84259",
+              "width": 12
+            },
+            "points": [
+              [
+                20,
+                100
+              ],
+              [
+                200,
+                100
+              ]
+            ]
+          },
+          {
+            "id": "a1",
+            "kind": "stroke",
+            "data": {
+              "tool": "ballpoint",
+              "color": "#1C1C1EFF",
+              "width": 1.4
+            },
+            "points": [
+              [
+                10,
+                10,
+                0.5
+              ],
+              [
+                60,
+                40,
+                0.5
+              ]
+            ]
+          },
+          {
+            "id": "a2",
+            "kind": "stroke",
+            "data": {
+              "tool": "fountain",
+              "color": "#F5F5F5FF",
+              "width": 2
+            },
+            "points": [
+              [
+                10,
+                60,
+                0.5
+              ],
+              [
+                60,
+                80,
+                0.5
+              ]
+            ]
+          },
+          {
+            "id": "a3",
+            "kind": "stroke",
+            "data": {
+              "tool": "marker",
+              "color": "#1C1C1E80",
+              "width": 6
+            },
+            "points": [
+              [
+                10,
+                120
+              ],
+              [
+                60,
+                140
+              ]
+            ]
+          },
+          {
+            "id": "c1",
+            "kind": "stroke",
+            "data": {
+              "tool": "ballpoint",
+              "color": "#2E6FD8FF",
+              "width": 1.4
+            },
+            "points": [
+              [
+                10,
+                160,
+                0.5
+              ],
+              [
+                60,
+                180,
+                0.5
+              ]
+            ]
+          },
+          {
+            "id": "c2",
+            "kind": "stroke",
+            "data": {
+              "tool": "ballpoint",
+              "color": "#1C1C1DFF",
+              "width": 1.4
+            },
+            "points": [
+              [
+                10,
+                200,
+                0.5
+              ],
+              [
+                60,
+                220,
+                0.5
+              ]
+            ]
+          },
+          {
+            "id": "t1",
+            "kind": "text",
+            "data": {
+              "frame": {
+                "x": 72,
+                "y": 250,
+                "w": 200,
+                "h": 40
+              },
+              "markdown": "Texto automático",
+              "math": []
+            }
+          },
+          {
+            "id": "t2",
+            "kind": "text",
+            "data": {
+              "frame": {
+                "x": 72,
+                "y": 300,
+                "w": 200,
+                "h": 40
+              },
+              "markdown": "Texto blanco",
+              "color": "#F5F5F5CC",
+              "math": []
+            }
+          },
+          {
+            "id": "t3",
+            "kind": "text",
+            "data": {
+              "frame": {
+                "x": 72,
+                "y": 350,
+                "w": 200,
+                "h": 40
+              },
+              "markdown": "Texto rojo",
+              "color": "#C0392BFF",
+              "math": []
+            }
+          }
+        ],
+        "options": {
+          "includePaper": false
+        }
+      }
+    },
+    {
+      "fn": "render.page",
+      "note": "review round 3: «automático» ink and text on yellow paper; highlighter blend (normal only on dark paper without a background)",
+      "in": {
+        "page": {
+          "paper": {
+            "template": "blank",
+            "color": "yellow",
+            "size": "a5",
+            "orientation": "portrait",
+            "margin": false
+          },
+          "background": null
+        },
+        "elements": [
+          {
+            "id": "h1",
+            "kind": "stroke",
+            "data": {
+              "tool": "highlighter",
+              "color": "#F4C84259",
+              "width": 12
+            },
+            "points": [
+              [
+                20,
+                100
+              ],
+              [
+                200,
+                100
+              ]
+            ]
+          },
+          {
+            "id": "a1",
+            "kind": "stroke",
+            "data": {
+              "tool": "ballpoint",
+              "color": "#1C1C1EFF",
+              "width": 1.4
+            },
+            "points": [
+              [
+                10,
+                10,
+                0.5
+              ],
+              [
+                60,
+                40,
+                0.5
+              ]
+            ]
+          },
+          {
+            "id": "a2",
+            "kind": "stroke",
+            "data": {
+              "tool": "fountain",
+              "color": "#F5F5F5FF",
+              "width": 2
+            },
+            "points": [
+              [
+                10,
+                60,
+                0.5
+              ],
+              [
+                60,
+                80,
+                0.5
+              ]
+            ]
+          },
+          {
+            "id": "a3",
+            "kind": "stroke",
+            "data": {
+              "tool": "marker",
+              "color": "#1C1C1E80",
+              "width": 6
+            },
+            "points": [
+              [
+                10,
+                120
+              ],
+              [
+                60,
+                140
+              ]
+            ]
+          },
+          {
+            "id": "c1",
+            "kind": "stroke",
+            "data": {
+              "tool": "ballpoint",
+              "color": "#2E6FD8FF",
+              "width": 1.4
+            },
+            "points": [
+              [
+                10,
+                160,
+                0.5
+              ],
+              [
+                60,
+                180,
+                0.5
+              ]
+            ]
+          },
+          {
+            "id": "c2",
+            "kind": "stroke",
+            "data": {
+              "tool": "ballpoint",
+              "color": "#1C1C1DFF",
+              "width": 1.4
+            },
+            "points": [
+              [
+                10,
+                200,
+                0.5
+              ],
+              [
+                60,
+                220,
+                0.5
+              ]
+            ]
+          },
+          {
+            "id": "t1",
+            "kind": "text",
+            "data": {
+              "frame": {
+                "x": 72,
+                "y": 250,
+                "w": 200,
+                "h": 40
+              },
+              "markdown": "Texto automático",
+              "math": []
+            }
+          },
+          {
+            "id": "t2",
+            "kind": "text",
+            "data": {
+              "frame": {
+                "x": 72,
+                "y": 300,
+                "w": 200,
+                "h": 40
+              },
+              "markdown": "Texto blanco",
+              "color": "#F5F5F5CC",
+              "math": []
+            }
+          },
+          {
+            "id": "t3",
+            "kind": "text",
+            "data": {
+              "frame": {
+                "x": 72,
+                "y": 350,
+                "w": 200,
+                "h": 40
+              },
+              "markdown": "Texto rojo",
+              "color": "#C0392BFF",
+              "math": []
+            }
+          }
+        ],
+        "options": {
+          "includePaper": false
+        }
+      }
+    },
+    {
+      "fn": "render.page",
+      "note": "review round 3: black paper with a PDF background keeps the multiply highlighter",
+      "in": {
+        "page": {
+          "paper": {
+            "template": "blank",
+            "color": "black",
+            "size": "a5",
+            "orientation": "portrait",
+            "margin": false
+          },
+          "background": {
+            "kind": "pdf",
+            "assetId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "pageIndex": 0
+          }
+        },
+        "elements": [
+          {
+            "id": "h1",
+            "kind": "stroke",
+            "data": {
+              "tool": "highlighter",
+              "color": "#F4C84259",
+              "width": 12
+            },
+            "points": [
+              [
+                20,
+                100
+              ],
+              [
+                200,
+                100
+              ]
+            ]
+          },
+          {
+            "id": "a1",
+            "kind": "stroke",
+            "data": {
+              "tool": "ballpoint",
+              "color": "#1C1C1EFF",
+              "width": 1.4
+            },
+            "points": [
+              [
+                10,
+                10,
+                0.5
+              ],
+              [
+                60,
+                40,
+                0.5
+              ]
+            ]
+          }
+        ],
+        "options": {
+          "includePaper": false
+        }
       }
     }
   ]

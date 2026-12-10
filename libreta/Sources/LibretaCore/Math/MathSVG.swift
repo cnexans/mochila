@@ -45,6 +45,13 @@ public enum MathSVG {
         enum Kind { case fill(VectorPath, String?), stroke(VectorPath, String?, Double), text(String, Point, Double, String?) }
         var kind: Kind
 
+        var commandCount: Int {
+            switch kind {
+            case .fill(let p, _), .stroke(let p, _, _): return p.commands.count
+            case .text: return 1
+            }
+        }
+
         func item(placing t: AffineTransform, color: RGBAColor, scale: Double) -> DisplayItem? {
             switch kind {
             case .fill(let path, let fill):
@@ -147,21 +154,50 @@ public enum MathSVG {
         return Rect(x: n[0], y: n[1], w: n[2], h: n[3])
     }
 
+    /// Budget of one SVG (hostile caches arrive in `.libreta` files; MathJax's own output stays far below): nesting
+    /// depth, elements and path commands. An SVG over any of them is not drawn (`parse` gives nil) and is dropped from
+    /// a text box's `math` when the element is stored or imported (`withinBudget`), so it is typeset again or shown
+    /// as TeX. Parsing is linear in the SVG's size.
+    public static let maxDepth = 512
+    public static let maxElements = 100_000
+    public static let maxPathCommands = 1_000_000
+
+    enum ParseFailure: Error { case noViewBox, overBudget }
+
+    /// False when `svg` exceeds the parsing budget (`maxDepth`, `maxElements`, `maxPathCommands`). An SVG without a
+    /// root viewBox is within budget (it simply draws nothing).
+    public static func withinBudget(_ svg: String) -> Bool {
+        if case .failure(.overBudget) = parseChecked(svg) { return false }
+        return true
+    }
+
     static func parse(_ svg: String) -> Document? {
+        if case .success(let d) = parseChecked(svg) { return d }
+        return nil
+    }
+
+    static func parseChecked(_ svg: String) -> Result<Document, ParseFailure> {
         var scanner = XMLScanner(svg)
         var stack: [(name: String, style: Style)] = []
+        // Open elements per name: a close tag that matches nothing open is ignored in O(1), and one that matches pops
+        // what it closes (each element is popped once), so closing is linear overall.
+        var openCount: [String: Int] = [:]
         var shapes: [Shape] = []
         var root: Rect?
         var textStart: (style: Style, attrs: [String: String])?
         var textContent = ""
+        var elements = 0
+        var commands = 0
         while let token = scanner.next() {
             switch token {
             case .open(let name, let attrs, let selfClosing):
+                elements += 1
+                guard elements <= maxElements else { return .failure(.overBudget) }
                 var style = stack.last?.style ?? Style()
                 if name == "svg" {
                     let vb = attrs["viewBox"].flatMap(parseViewBox)
                     if root == nil {
-                        guard let vb else { return nil }
+                        guard let vb else { return .failure(.noViewBox) }
                         root = vb
                     } else if let vb, vb.w > 0, vb.h > 0 {
                         // Nested viewport: x, y, width, height (user units) showing viewBox.
@@ -177,10 +213,16 @@ public enum MathSVG {
                     textStart = (style, attrs)
                     textContent = ""
                 } else {
-                    shapes += shapesOf(name, attrs, style)
+                    let added = shapesOf(name, attrs, style)
+                    for shape in added { commands += shape.commandCount }
+                    guard commands <= maxPathCommands else { return .failure(.overBudget) }
+                    shapes += added
                 }
-                if !selfClosing { stack.append((name, style)) }
-                else if name == "text" { textStart = nil }
+                if !selfClosing {
+                    guard stack.count < maxDepth else { return .failure(.overBudget) }
+                    stack.append((name, style))
+                    openCount[name, default: 0] += 1
+                } else if name == "text" { textStart = nil }
             case .close(let name):
                 if name == "text", let t = textStart {
                     let content = textContent.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -193,13 +235,19 @@ public enum MathSVG {
                     }
                     textStart = nil
                 }
-                if let i = stack.lastIndex(where: { $0.name == name }) { stack.removeSubrange(i...) }
+                // Pops up to and including the innermost open element of that name (none open: ignored).
+                if openCount[name, default: 0] > 0 {
+                    while let top = stack.popLast() {
+                        openCount[top.name, default: 1] -= 1
+                        if top.name == name { break }
+                    }
+                }
             case .text(let s):
                 if textStart != nil { textContent += s }
             }
         }
-        guard let root else { return nil }
-        return Document(viewBox: root, shapes: shapes)
+        guard let root else { return .failure(.noViewBox) }
+        return .success(Document(viewBox: root, shapes: shapes))
     }
 
     static func apply(_ attrs: [String: String], to style: inout Style) {
@@ -557,14 +605,22 @@ struct XMLScanner {
     }
 
     func hasPrefix(_ p: String) -> Bool {
-        let u = Array(p.utf8)
-        return i + u.count <= s.count && Array(s[i..<i + u.count]) == u
+        var k = i
+        for c in p.utf8 {
+            guard k < s.count, s[k] == c else { return false }
+            k += 1
+        }
+        return true
     }
 
     mutating func skip(past p: String) {
         let u = Array(p.utf8)
         while i < s.count {
-            if i + u.count <= s.count && Array(s[i..<i + u.count]) == u { i += u.count; return }
+            if s[i] == u[0], i + u.count <= s.count {
+                var k = 1
+                while k < u.count, s[i + k] == u[k] { k += 1 }
+                if k == u.count { i += u.count; return }
+            }
             i += 1
         }
     }
@@ -581,33 +637,47 @@ struct XMLScanner {
         return String(decoding: s[start..<i], as: UTF8.self)
     }
 
+    /// `&name;` → its character for the five XML entities and numeric references (`&#65;`, `&#x41;`); anything else
+    /// stays literal. Names are at most 10 characters, so a `;` is looked for only that far (linear in the text).
     static func decodeEntities(_ t: String) -> String {
-        guard t.contains("&") else { return t }
-        var out = ""
-        var rest = Substring(t)
-        while let amp = rest.firstIndex(of: "&") {
-            out += rest[..<amp]
-            let after = rest[rest.index(after: amp)...]
-            guard let semi = after.firstIndex(of: ";"), after.distance(from: after.startIndex, to: semi) <= 10 else {
-                out += "&"; rest = after; continue
+        guard t.utf8.contains(0x26) else { return t }
+        let b = Array(t.utf8)
+        var out: [UInt8] = []
+        out.reserveCapacity(b.count)
+        var i = 0
+        while i < b.count {
+            guard b[i] == 0x26 else { out.append(b[i]); i += 1; continue }
+            var semi = -1
+            var j = i + 1
+            while j < b.count, j <= i + 11 {
+                if b[j] == 0x3B { semi = j; break }
+                j += 1
             }
-            let name = String(after[..<semi])
-            var replacement: String?
-            switch name {
-            case "amp": replacement = "&"
-            case "lt": replacement = "<"
-            case "gt": replacement = ">"
-            case "quot": replacement = "\""
-            case "apos": replacement = "'"
-            default:
-                if name.hasPrefix("#x") || name.hasPrefix("#X"), let v = UInt32(name.dropFirst(2), radix: 16), let u = Unicode.Scalar(v) {
-                    replacement = String(Character(u))
-                } else if name.hasPrefix("#"), let v = UInt32(name.dropFirst()), let u = Unicode.Scalar(v) {
-                    replacement = String(Character(u))
-                }
+            if semi >= 0, let r = entity(String(decoding: b[(i + 1)..<semi], as: UTF8.self)) {
+                out += r.utf8
+                i = semi + 1
+            } else {
+                out.append(0x26)
+                i += 1
             }
-            if let r = replacement { out += r; rest = after[after.index(after: semi)...] } else { out += "&"; rest = after }
         }
-        return out + rest
+        return String(decoding: out, as: UTF8.self)
+    }
+
+    static func entity(_ name: String) -> String? {
+        switch name {
+        case "amp": return "&"
+        case "lt": return "<"
+        case "gt": return ">"
+        case "quot": return "\""
+        case "apos": return "'"
+        default:
+            if name.hasPrefix("#x") || name.hasPrefix("#X"), let v = UInt32(name.dropFirst(2), radix: 16), let u = Unicode.Scalar(v) {
+                return String(Character(u))
+            } else if name.hasPrefix("#"), let v = UInt32(name.dropFirst()), let u = Unicode.Scalar(v) {
+                return String(Character(u))
+            }
+            return nil
+        }
     }
 }

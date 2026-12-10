@@ -1,6 +1,7 @@
 package dev.libreta.core.conformance
 
 import dev.libreta.core.AffineTransform
+import dev.libreta.core.BlendMode
 import dev.libreta.core.CoverDesign
 import dev.libreta.core.CoverRenderer
 import dev.libreta.core.CoverSpec
@@ -196,6 +197,10 @@ object RenderConformance {
             val codes = bytes(input["decode"])
             jsonObj("entries" to entries.json, "codeBytes" to d.codeBytes.json, "cut" to d.cut.json, "text" to d.decode(codes).json)
         }
+        "pdf.canRender" -> {
+            val index = input["page"]?.intValue
+            (index != null && index >= 0 && dev.libreta.core.PdfRenderBudget.canRender(pdfFile(input, root), index)).json
+        }
         "pdf.worstCase" -> {
             val filters = (input["filters"]?.arrayValue ?: emptyList()).mapNotNull { it.stringValue }
             JsonValue.long(PdfBudget.worstCase(input["length"]?.longValue, filters))
@@ -318,7 +323,7 @@ object RenderConformance {
             val b = e.bounds
             InkOutline(
                 listOf(VectorPath.polygon(listOf(Point(b.minX, b.minY), Point(b.maxX, b.minY), Point(b.maxX, b.maxY), Point(b.minX, b.maxY)))),
-                Paint(c.style.rgba),
+                Paint(c.style.rgba, blend = if (c.style.tool == InkTool.HIGHLIGHTER) BlendMode.MULTIPLY else BlendMode.NORMAL),
                 if (c.style.tool == InkTool.HIGHLIGHTER) InkLayer.HIGHLIGHTER else InkLayer.INK,
                 b,
             )

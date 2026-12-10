@@ -48,10 +48,12 @@ final class HandwritingTests: XCTestCase {
                                sessionId: "handwriting-tests")
     }
 
-    static func phrases() throws -> [Phrase] {
+    /// `resource`: the app's fixtures (`Fixtures/handwriting-hershey.json`) or the shared corpus's
+    /// (`conformance/handwriting/files/hershey.json`, the same phrases the Android tests give ML Kit).
+    static func phrases(_ resource: String = "handwriting-hershey") throws -> [Phrase] {
         final class Marker {}
-        let url = try XCTUnwrap(Bundle(for: Marker.self).url(forResource: "handwriting-hershey", withExtension: "json"),
-                                "missing Fixtures/handwriting-hershey.json in the test bundle")
+        let url = try XCTUnwrap(Bundle(for: Marker.self).url(forResource: resource, withExtension: "json"),
+                                "missing \(resource).json in the test bundle")
         let json = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
         return (json["phrases"] as! [[String: Any]]).map { p in
             Phrase(text: p["text"] as! String, xHeight: p["xHeight"] as! Double, baseline: p["baseline"] as! Double,
@@ -90,6 +92,23 @@ final class HandwritingTests: XCTestCase {
             let accuracy = HandwritingRecognizer.characterAccuracy(result.text, expected: phrase.text)
             XCTAssertGreaterThanOrEqual(accuracy, 0.9, "«\(phrase.text)» read as «\(result.text)»")
             XCTAssertEqual(result.lines.count, 1, "one handwritten line")
+        }
+    }
+
+    /// The shared Hershey corpus of `conformance/handwriting/` (what both cores group and place, and what Android
+    /// gives ML Kit): Vision reads every phrase with ≥ 90 % character accuracy, as one line grouped by the core.
+    func testVisionReadsTheSharedConformanceFixtures() throws {
+        let m = try editor()
+        let phrases = try Self.phrases("hershey")
+        XCTAssertEqual(phrases.map(\.text), ["hola mundo", "ecuación de segundo grado", "mañana a las 10"])
+        for phrase in phrases {
+            let index = try XCTUnwrap(m.addPage(after: m.pages.last?.id))
+            let page = m.pages[index]
+            write(phrase, on: m, pageId: page.id)
+            XCTAssertEqual(HandwritingLayout.lines(m.elements(page.id)).count, 1, "«\(phrase.text)» is one line for the core")
+            let result = try XCTUnwrap(HandwritingRecognizer.recognizeNow(m.elements(page.id)), "nothing recognized for «\(phrase.text)»")
+            let accuracy = HandwritingLayout.characterAccuracy(result.text, expected: phrase.text)
+            XCTAssertGreaterThanOrEqual(accuracy, 0.9, "«\(phrase.text)» read as «\(result.text)»")
         }
     }
 
@@ -145,8 +164,40 @@ final class HandwritingTests: XCTestCase {
         guard case .text(let data) = try XCTUnwrap(m.element(id, pageId: page.id)).content else { return XCTFail() }
         XCTAssertEqual(data.frame.x, phrase.left, accuracy: 3)
         XCTAssertEqual(m.elements(page.id).count, 1)
+        // Round 3: the selection used to keep the deleted strokes' ids (a ghost box whose menu did nothing).
+        XCTAssertEqual(m.selection?.ids, [id], "the new text box takes the converted selection's place")
+        XCTAssertFalse(m.selectionHasHandwriting, "no «Grosor» / «Convertir a texto» for a text box")
+        m.deleteSelection()
+        XCTAssertTrue(m.elements(page.id).isEmpty, "⌫ on the selection deletes the new box")
+        XCTAssertNil(m.selection)
+        m.undo()
         m.undo()
         XCTAssertEqual(m.elements(page.id).count, ids.count)
+    }
+
+    /// Whatever removes selected elements (a conversion in the mode, another window), the selection keeps only what
+    /// still exists.
+    func testSelectionDropsElementsThatNoLongerExist() throws {
+        let m = try editor()
+        let page = m.pages[0]
+        let phrase = try Self.phrases()[0]
+        let ids = write(phrase, on: m, pageId: page.id)
+        let mark = try XCTUnwrap(m.addStroke(pageId: page.id, points: [StrokePoint(x: 400, y: 600), StrokePoint(x: 450, y: 650)],
+                                              style: StrokeStyle(tool: .marker, color: "#2F4A3AFF", width: 4)))
+        m.setSelection(pageId: page.id, ids: ids + [mark.id])
+        // Part of a mixed selection converted: the new box replaces the converted strokes in the selection.
+        let half = Array(ids.prefix(ids.count / 2))
+        let box = try XCTUnwrap(m.replaceInkWithText(pageId: page.id, strokeIds: half, text: "hola", keepInk: false))
+        let left = try XCTUnwrap(m.selection, "the elements still on the page stay selected")
+        XCTAssertTrue(Set(left.ids).isDisjoint(with: half), "no id of a converted stroke stays selected")
+        XCTAssertTrue(left.ids.contains(box) && left.ids.contains(mark.id))
+        XCTAssertTrue(left.ids.allSatisfy { id in m.element(id, pageId: page.id) != nil })
+        // Removed by another session: the selection empties instead of pointing at nothing.
+        let otherStore = try LibretaStore(location: LibraryLocation(root: root))
+        let other = try OperationLog(store: otherStore, notebookId: m.notebook.id, sessionId: "otra-ventana")
+        try other.removeElements(m.elements(page.id).map(\.id))
+        XCTAssertTrue(m.reloadIfChangedExternally())
+        XCTAssertNil(m.selection)
     }
 
     func testKeepInkPutsTheTextUnderIt() throws {
@@ -334,6 +385,29 @@ final class HandwritingTests: XCTestCase {
         XCTAssertNil(HandwritingLayout.gesture(Fixtures2.line(0, 80, y: 10)), "a straight line is not a gesture")
     }
 
+    // MARK: Printed capitals (round 3)
+
+    /// Finding: short words in block capitals («HI», «LT») written large stayed as ink («No se pudo reconocer»):
+    /// Vision's first pass returns nothing (or an unsure reading) for them. The recognizer retries such lines
+    /// (thicker ink, more white around, no language correction) and keeps the surest reading; every printed
+    /// fixture must be read.
+    func testPrintedCapitalsAreRecognized() throws {
+        let m = try editor()
+        // Words with a T are left out: the core groups a T's flat top bar as a line of its own
+        // (`HandwritingLayout.lines`, reported to the cores), which no recognizer setting can fix.
+        let printed = ["HOLA", "HI", "EL", "FE", "LA", "IA", "FIN", "NEON", "NO", "10", "HOLA 10"]
+        for (text, capHeight) in printed.flatMap({ [($0, 40.0), ($0, 20.0)] }) {
+            let index = try XCTUnwrap(m.addPage(after: m.pages.last?.id))
+            let page = m.pages[index]
+            for pts in PrintedCapitals.strokes(text, left: 80, top: 200, capHeight: capHeight) {
+                m.addStroke(pageId: page.id, points: pts, style: StrokeStyle(tool: .ballpoint, color: "#1C1C1EFF", width: 1.4))
+            }
+            let result = try XCTUnwrap(HandwritingRecognizer.recognizeNow(m.elements(page.id)), "nothing recognized for «\(text)» (\(capHeight) pt)")
+            let accuracy = HandwritingLayout.characterAccuracy(result.text, expected: text)
+            XCTAssertGreaterThanOrEqual(accuracy, 0.9, "«\(text)» (\(capHeight) pt) read as «\(result.text)»")
+        }
+    }
+
     // MARK: Shimmer
 
     func testShimmerLayerShowsWhileRecognizing() {
@@ -351,5 +425,61 @@ final class HandwritingTests: XCTestCase {
 enum Fixtures2 {
     static func line(_ x0: Double, _ x1: Double, y: Double, steps: Int = 20) -> [StrokePoint] {
         (0...steps).map { i in StrokePoint(x: x0 + (x1 - x0) * Double(i) / Double(steps), y: y, time: Double(i) * 8) }
+    }
+}
+
+/// Block capitals and digits written as straight finger strokes (what the round-3 review drew on the simulator):
+/// each glyph is a few polylines in a 0.6 × 1 cell, sampled every 2 pt with a slight deterministic wobble.
+enum PrintedCapitals {
+    typealias Glyph = [[(Double, Double)]]
+
+    static func ellipse(_ cx: Double, _ rx: Double) -> Glyph {
+        [(0...24).map { i in
+            let a = -Double.pi / 2 - Double(i) / 24 * 2 * Double.pi
+            return (cx + rx * cos(a), 0.5 + 0.5 * sin(a))
+        }]
+    }
+
+    static let glyphs: [Character: (advance: Double, strokes: Glyph)] = [
+        "H": (0.6, [[(0, 0), (0, 1)], [(0.6, 0), (0.6, 1)], [(0, 0.5), (0.6, 0.5)]]),
+        "O": (0.7, ellipse(0.35, 0.35)),
+        "L": (0.55, [[(0, 0), (0, 1), (0.55, 1)]]),
+        "A": (0.65, [[(0, 1), (0.325, 0), (0.65, 1)], [(0.14, 0.62), (0.51, 0.62)]]),
+        "T": (0.6, [[(0, 0), (0.6, 0)], [(0.3, 0), (0.3, 1)]]),
+        "I": (0.05, [[(0, 0), (0, 1)]]),
+        "N": (0.6, [[(0, 1), (0, 0), (0.6, 1), (0.6, 0)]]),
+        "E": (0.5, [[(0.5, 0), (0, 0), (0, 1), (0.5, 1)], [(0, 0.5), (0.4, 0.5)]]),
+        "F": (0.5, [[(0.5, 0), (0, 0), (0, 1)], [(0, 0.5), (0.4, 0.5)]]),
+        "1": (0.35, [[(0.05, 0.22), (0.3, 0), (0.3, 1)]]),
+        "0": (0.55, ellipse(0.275, 0.275)),
+        " ": (0.35, []),
+    ]
+
+    static func strokes(_ text: String, left: Double, top: Double, capHeight h: Double) -> [[StrokePoint]] {
+        var x = left
+        var out: [[StrokePoint]] = []
+        var t = 0.0
+        var n = 0
+        for c in text {
+            guard let g = glyphs[c] else { continue }
+            for poly in g.strokes {
+                var pts: [StrokePoint] = []
+                for (a, b) in zip(poly, poly.dropFirst()) {
+                    let p0 = (x + a.0 * h, top + a.1 * h), p1 = (x + b.0 * h, top + b.1 * h)
+                    let steps = max(1, Int((hypot(p1.0 - p0.0, p1.1 - p0.1) / 2).rounded(.up)))
+                    for i in (pts.isEmpty ? 0 : 1)...steps {
+                        let f = Double(i) / Double(steps)
+                        n += 1
+                        let wobble = sin(Double(n) * 0.7) * 0.25
+                        pts.append(StrokePoint(x: p0.0 + (p1.0 - p0.0) * f + wobble, y: p0.1 + (p1.1 - p0.1) * f - wobble, time: t))
+                        t += 8
+                    }
+                }
+                if !pts.isEmpty { out.append(pts) }
+                t += 120
+            }
+            x += (g.advance + 0.25) * h
+        }
+        return out
     }
 }

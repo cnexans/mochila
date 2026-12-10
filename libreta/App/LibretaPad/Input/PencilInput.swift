@@ -250,7 +250,9 @@ enum MultiFingerTap: Int {
 struct PalmGuard: Equatable {
     static let grace: TimeInterval = 0.3
     /// UITouch.majorRadius (points) above which a contact is a palm.
-    static let palmRadius = 30.0
+    /// 40 pt: a fingertip pressed flat reaches about 33 pt (the simulator's synthesized touches report 32.7 pt),
+    /// a resting palm is far larger.
+    static let palmRadius = 40.0
 
     private(set) var pencilDown = false
     private(set) var lastPencilUp: TimeInterval = -.infinity

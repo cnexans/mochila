@@ -1,5 +1,6 @@
 package dev.libreta.app
 
+import dev.libreta.core.HandwritingLayout
 import android.graphics.PointF
 import android.net.TrafficStats
 import android.os.Process
@@ -27,7 +28,7 @@ import org.junit.runner.RunWith
 
 /**
  * «Escritura a texto» on Android (docs/SPEC.md, CA7): the mode, the consent dialog, the lasso «Convertir a texto»,
- * and ML Kit reading the Hershey fixtures of the Apple tests (the model is downloaded once after «Descargar»: the
+ * and ML Kit reading the Hershey fixtures of the shared corpus (conformance/handwriting/files/hershey.json) (the model is downloaded once after «Descargar»: the
  * allowed network exception for tests; skipped when the emulator has no network).
  */
 @RunWith(AndroidJUnit4::class)
@@ -35,7 +36,7 @@ class HandwritingTest : EditorTestBase() {
     data class Phrase(val text: String, val xHeight: Double, val baseline: Double, val left: Double, val strokes: List<List<StrokePoint>>)
 
     private fun phrases(): List<Phrase> {
-        val bytes = InstrumentationRegistry.getInstrumentation().context.assets.open("handwriting/handwriting-hershey.json").use { it.readBytes() }
+        val bytes = InstrumentationRegistry.getInstrumentation().context.assets.open("handwriting/files/hershey.json").use { it.readBytes() }
         return JsonValue.parse(bytes)["phrases"]!!.arrayValue!!.map { p ->
             Phrase(
                 p["text"]!!.stringValue!!, p["xHeight"]!!.doubleValue!!, p["baseline"]!!.doubleValue!!, p["left"]!!.doubleValue!!,

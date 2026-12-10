@@ -8790,7 +8790,7 @@
             "seed": "107c2a8577d300eb",
             "strength": 0.6966
           },
-          "opacity": 0.3074
+          "opacity": 0.3479
         },
         "paths": [
           {
@@ -10294,7 +10294,7 @@
             "seed": "62ceb466851b5f29",
             "strength": 0.4
           },
-          "opacity": 0.6648
+          "opacity": 0.7578
         },
         "paths": [
           {
@@ -15338,7 +15338,7 @@
             "seed": "00000000000000ff",
             "strength": 0.4
           },
-          "opacity": 0.6154
+          "opacity": 0.7043
         },
         "paths": [
           {
@@ -19085,7 +19085,7 @@
       "fn": "ink.outline",
       "name": "pencil-pressure-ramp",
       "out": {
-        "alpha": [0.5298, 0.5996, 0.8537, 0.6945, 1, 0.8243],
+        "alpha": [0.3647, 0.4128, 0.5877, 0.6945, 0.8738, 0.8243],
         "bounds": {
           "h": 13.59,
           "w": 101.6,
@@ -19102,7 +19102,7 @@
             "seed": "00000000000000ff",
             "strength": 0.4
           },
-          "opacity": 0.675
+          "opacity": 0.9675
         },
         "paths": [
           {

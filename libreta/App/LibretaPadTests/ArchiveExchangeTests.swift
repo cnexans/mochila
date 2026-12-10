@@ -49,7 +49,7 @@ final class ArchiveExchangeTests: XCTestCase {
         model.commitText()
         XCTAssertNotNil(model.insertImage(data: PadTestFiles.png(width: 120, height: 90), pageId: page, center: Point(300, 400)))
         _ = model.addPage()
-        let first = try model.exportLibreta()
+        let first = try model.exportLibretaData()
 
         let file = lib.root.appendingPathComponent("ida.libreta")
         try first.write(to: file)
@@ -64,9 +64,9 @@ final class ArchiveExchangeTests: XCTestCase {
         let model = try lib.editor(title: "A")
         _ = model.addStroke(pageId: model.pages[0].id, points: [StrokePoint(x: 1, y: 1), StrokePoint(x: 9, y: 9, time: 8)],
                             style: StrokeStyle(tool: .ballpoint, color: "#1C1C1EFF", width: 1.4))
-        let a = try model.exportLibreta()
+        let a = try model.exportLibretaData()
         model.rename("B")
-        let b = try model.exportLibreta()
+        let b = try model.exportLibretaData()
         XCTAssertNotNil(try ArchiveCanonical.difference(a, b), "a different title is a difference")
         XCTAssertNil(try ArchiveCanonical.difference(a, a))
     }
@@ -83,7 +83,7 @@ final class ArchiveExchangeTests: XCTestCase {
         app.open(urls: [file])
         XCTAssertNil(app.message, "import message: \(String(describing: app.message?.text))")
         let editor = try XCTUnwrap(app.editor, "the imported notebook opens")
-        let data = try editor.exportLibreta()
+        let data = try editor.exportLibretaData()
         app.closeEditor()
         return data
     }

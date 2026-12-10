@@ -1,0 +1,40 @@
+{
+  "description": "«Escritura a texto»: replacing ink by a text box (or keeping it) and writing into a text box are one operation each, undo restores the ink exactly; invalid inputs change nothing.",
+  "steps": [
+    {"do": "createNotebook", "title": "Escritura", "as": "n"},
+    {"do": "addPage", "notebook": "@n", "as": "p2"},
+    {"do": "addElements", "session": "s", "page": "@n/1", "as": ["under", "h1", "h2", "over", "box"], "elements": [
+      {"kind": "stroke", "style": {"tool": "highlighter", "color": "#FFD60A59", "width": 12}, "points": [[60, 150], [200, 150]]},
+      {"kind": "stroke", "style": {"tool": "ballpoint", "color": "#1C1C1EFF", "width": 1.4}, "points": [[72, 160, 0.5], [80, 150, 0.6, 40, 200, 8], [88, 160, 0.5, 40, 200, 16]]},
+      {"kind": "stroke", "style": {"tool": "ballpoint", "color": "#1C1C1EFF", "width": 1.4}, "points": [[96, 160, 0.5], [104, 150, 0.6, 40, 200, 8], [112, 160, 0.5, 40, 200, 16]]},
+      {"kind": "stroke", "style": {"tool": "pencil", "color": "#1C1C1EFF", "width": 2}, "points": [[60, 300, 0.5], [200, 300, 0.5, 0, 0, 30]]},
+      {"kind": "text", "data": {"frame": {"x": 72, "y": 400, "w": 200, "h": 20}, "markdown": "uno dos", "mode": "plain"}}
+    ]},
+    {"do": "replaceInkWithText", "session": "s", "notebook": "@n", "page": "@n/1", "strokes": ["@h1", "@h2"], "as": "t",
+     "data": {"frame": {"x": 72, "y": 144.8, "w": 90, "h": 23.8}, "markdown": "hola", "mode": "plain", "size": 17, "color": "#1C1C1EFF"}},
+    {"do": "elements", "page": "@n/1"},
+    {"do": "undo", "notebook": "@n", "session": "s"},
+    {"do": "elements", "page": "@n/1"},
+    {"do": "redo", "notebook": "@n", "session": "s"},
+    {"do": "elements", "page": "@n/1"},
+    {"do": "undo", "notebook": "@n", "session": "s"},
+    {"do": "replaceInkWithText", "session": "s", "notebook": "@n", "page": "@n/1", "strokes": ["@h1", "@h2"], "keepInk": true, "as": "kept",
+     "data": {"frame": {"x": 72, "y": 172, "w": 90, "h": 23.8}, "markdown": "hola", "mode": "plain", "size": 17}},
+    {"do": "elements", "page": "@n/1"},
+    {"do": "undo", "notebook": "@n", "session": "s"},
+    {"do": "insertHandwriting", "session": "s", "notebook": "@n", "element": "@box", "strokes": ["@h2"], "text": "y", "index": 3},
+    {"do": "elements", "page": "@n/1"},
+    {"do": "undo", "notebook": "@n", "session": "s"},
+    {"do": "elements", "page": "@n/1"},
+    {"do": "replaceInkWithText", "session": "s", "notebook": "@n", "page": "@n/1", "strokes": [], "data": {"frame": {"x": 0, "y": 0, "w": 60, "h": 20}, "markdown": "x"}},
+    {"do": "replaceInkWithText", "session": "s", "notebook": "@n", "page": "@n/1", "strokes": ["@h1", "@h1"], "data": {"frame": {"x": 0, "y": 0, "w": 60, "h": 20}, "markdown": "x"}},
+    {"do": "replaceInkWithText", "session": "s", "notebook": "@n", "page": "@n/1", "strokes": ["@h1"], "data": {"frame": {"x": 0, "y": 0, "w": 60, "h": 20}, "markdown": " \n "}},
+    {"do": "replaceInkWithText", "session": "s", "notebook": "@n", "page": "@p2", "strokes": ["@h1"], "data": {"frame": {"x": 0, "y": 0, "w": 60, "h": 20}, "markdown": "x"}},
+    {"do": "replaceInkWithText", "session": "s", "notebook": "@n", "page": "@n/1", "strokes": ["@box"], "data": {"frame": {"x": 0, "y": 0, "w": 60, "h": 20}, "markdown": "x"}},
+    {"do": "replaceInkWithText", "session": "s", "notebook": "@n", "page": "@n/1", "strokes": ["nosuchelementxyz"], "data": {"frame": {"x": 0, "y": 0, "w": 60, "h": 20}, "markdown": "x"}},
+    {"do": "insertHandwriting", "session": "s", "notebook": "@n", "element": "@over", "strokes": ["@h1"], "text": "y"},
+    {"do": "insertHandwriting", "session": "s", "notebook": "@n", "element": "@box", "strokes": [], "text": "y"},
+    {"do": "elements", "page": "@n/1"},
+    {"do": "undoLog", "notebook": "@n", "session": "s"}
+  ]
+}

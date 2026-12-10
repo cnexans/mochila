@@ -616,6 +616,8 @@ extension PadCanvasView: UIGestureRecognizerDelegate {
         } onFinish: { [weak self] in
             self?.finishTextEditing()
         }
+        // The box grows while typing (new lines, the TeX error note): keep it clear of the keyboard.
+        editor.onGrow = { [weak self] in self?.ensureTextEditorVisible(animated: true) }
         scrollView.addSubview(editor)
         textEditor = editor
         positionTextEditor()
@@ -690,3 +692,4 @@ enum PadShapes {
         return FittedShape(kind: kind, params: params, points: points)
     }
 }
+

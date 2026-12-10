@@ -349,7 +349,14 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
         pathEffect = DashPathEffect(floatArrayOf(5 * density, 4 * density), 0f)
     }
     private val cursorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.2f * density }
+    /** The area around the pages; follows the theme (a change redraws, e.g. when the night mode switches). */
     var canvasColor: Int = 0xFFE9E6EE.toInt()
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
 
     /** Strokes committed but maybe not in the tiles yet: drawn until every visible tile of their page is current. */
     private class PendingInk(val pageId: String, val outline: InkOutline, var version: Int = Int.MAX_VALUE)
@@ -359,8 +366,14 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
     private var erasePieces: List<Pair<String, InkOutline>> = emptyList()
 
     private val canvasFill = Paint()
+    private val tileDraws = ArrayList<Pair<android.graphics.Bitmap, RectF>>()
+
+    /** How many times this view has drawn (tests: a front-buffered pen stroke must not redraw the pages per sample). */
+    var drawCount = 0L
+        private set
 
     override fun onDraw(canvas: Canvas) {
+        drawCount++
         // Only this view's bounds: `drawColor` fills the whole clip, which Compose does not limit to the view, and
         // would paint over the side rail drawn next to it.
         canvasFill.color = canvasColor
@@ -379,40 +392,51 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
             canvas.drawRect(r.left + 2 * density, r.top + 3 * density, r.right + 2 * density, r.bottom + 3 * density, paperShadow)
             val scene = model.scene(page.id)
             val version = model.version(page.id)
-            // Placeholder: the page preview (or its paper color).
-            val previewWidth = previewWidth(page.paper.width)
-            val preview = model.render.preview(page.id, version, previewWidth) ?: model.render.stalePreview(page.id, version, previewWidth)
-            if (preview != null) canvas.drawBitmap(preview, null, r, bitmapPaint)
-            else {
-                placeholder.color = dev.libreta.core.PaperPalette.colors(page.paper.color).paper.argb
-                canvas.drawRect(r, placeholder)
-            }
-            if (scene != null && model.render.preview(page.id, version, previewWidth) == null) {
-                model.render.requestPreview(scene, previewWidth, 5) { invalidate() }
-            }
-            // Tiles of the visible part at the current zoom bucket.
+            // Tiles of the visible part at the current zoom bucket (current ones, else the last of this bucket).
             val visL = max(0f, -r.left) / f
             val visT = max(0f, -r.top) / f
             val visR = (min(width.toFloat(), r.right) - r.left) / f
             val visB = (min(height.toFloat(), r.bottom) - r.top) / f
-            if (visR <= visL || visB <= visT) continue
+            val visible = visR > visL && visB > visT
             var missing = false
-            for (ty in RenderService.tileRange(visT.toDouble(), visB.toDouble())) {
-                for (tx in RenderService.tileRange(visL.toDouble(), visR.toDouble())) {
-                    val key = TileKey(page.id, version, bucket, tx, ty)
-                    val tile = model.render.tile(key)
-                    val drawn = tile ?: model.render.staleTile(page.id, bucket, tx, ty, version)
-                    if (tile == null) {
-                        missing = true
-                        if (scene != null) model.render.requestTile(key, scene, 1) { invalidate() }
-                    }
-                    if (drawn != null) {
-                        val x = r.left + tx * RenderService.TILE * f
-                        val y = r.top + ty * RenderService.TILE * f
-                        canvas.drawBitmap(drawn, null, RectF(x, y, x + drawn.width * f, y + drawn.height * f), bitmapPaint)
+            var uncovered = !visible
+            tileDraws.clear()
+            if (visible) {
+                for (ty in RenderService.tileRange(visT.toDouble(), visB.toDouble())) {
+                    for (tx in RenderService.tileRange(visL.toDouble(), visR.toDouble())) {
+                        val key = TileKey(page.id, version, bucket, tx, ty)
+                        val tile = model.render.tile(key)
+                        val drawn = tile ?: model.render.staleTile(page.id, bucket, tx, ty, version)
+                        if (tile == null) {
+                            missing = true
+                            if (scene != null) model.render.requestTile(key, scene, 1) { invalidate() }
+                        }
+                        if (drawn != null) {
+                            val x = r.left + tx * RenderService.TILE * f
+                            val y = r.top + ty * RenderService.TILE * f
+                            tileDraws += drawn to RectF(x, y, x + drawn.width * f, y + drawn.height * f)
+                        } else {
+                            uncovered = true
+                        }
                     }
                 }
             }
+            // Placeholder under missing tiles: the page preview (or its paper color). When the tiles cover the visible
+            // page it is not drawn at all (no full-screen overdraw on every frame of a pan or zoom).
+            val previewWidth = previewWidth(page.paper.width)
+            if (uncovered) {
+                val preview = model.render.preview(page.id, version, previewWidth) ?: model.render.stalePreview(page.id, version, previewWidth)
+                if (preview != null) canvas.drawBitmap(preview, null, r, bitmapPaint)
+                else {
+                    placeholder.color = dev.libreta.core.PaperPalette.colors(page.paper.color).paper.argb
+                    canvas.drawRect(r, placeholder)
+                }
+            }
+            if (scene != null && model.render.preview(page.id, version, previewWidth) == null) {
+                model.render.requestPreview(scene, previewWidth, 5) { invalidate() }
+            }
+            for ((bmp, dst) in tileDraws) canvas.drawBitmap(bmp, null, dst, bitmapPaint)
+            if (!visible) continue
             tilesMissing[page.id] = missing
         }
         // Committed strokes the tiles do not show yet.
@@ -626,9 +650,17 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
             var lastSpan = 0f
             var maxPointers = 0
             var moved = false
-            /** A palm took part (large contact, `TOOL_TYPE_PALM`, `FLAG_CANCELED`): no tap actions (undo / redo). */
+            /** A palm took part (large contact, `TOOL_TYPE_PALM`, `FLAG_CANCELED`): no tap actions (undo / redo), no fling. */
             var palm = false
+            /** Pointers seen as palms: they never pan or zoom (their positions are left out of focus and span). */
+            val palmPointers = HashSet<Int>()
+            /** The pointers the last focus was measured with (when they change, the focus starts again: no jump). */
+            var focusPointers: Set<Int> = emptySet()
             val downTime = SystemClock.uptimeMillis()
+            /** The viewport when the gesture began (restored when the system cancels it as a palm). */
+            var startOffX = 0.0
+            var startOffY = 0.0
+            var startZoom = 1.0
         }
     }
 
@@ -846,13 +878,18 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
                 // The system took the touch (an edge gesture, a palm): a pen stroke is dropped, and a back gesture that
                 // follows is ignored (shouldIgnoreBack).
                 if (gestureByPen && gesture != null) penCancelledAt = SystemClock.uptimeMillis()
+                // A contact the system rejected as a palm after it moved: the page goes back to where it was.
+                (gesture as? Gesture.Navigate)?.let { g -> if (isCanceled(e)) restoreViewport(g) }
                 cancelToolGesture()
                 gesture = null
                 cancelPendingLongPress()
             }
         }
         if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) gestureByPen = false
-        invalidate()
+        // While the pen writes through the front buffer this view has nothing new to draw: redrawing the pages on every
+        // sample would compete with input on the main thread (the wet ink is not drawn here). Everything else redraws.
+        val frontBufferedInk = e.actionMasked == MotionEvent.ACTION_MOVE && (gesture as? Gesture.Ink)?.frontBuffered == true
+        if (!frontBufferedInk) invalidate()
         return true
     }
 
@@ -900,6 +937,10 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
 
     private fun startNavigate(e: MotionEvent): Gesture.Navigate {
         val g = Gesture.Navigate()
+        scroller.forceFinished(true)
+        g.startOffX = offX
+        g.startOffY = offY
+        g.startZoom = zoom
         addNavigatePointers(g, e)
         velocity?.recycle()
         velocity = VelocityTracker.obtain().apply { addMovement(e) }
@@ -917,7 +958,7 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
     private fun addNavigatePointers(g: Gesture.Navigate, e: MotionEvent) {
         for (k in 0 until e.pointerCount) {
             g.start.putIfAbsent(e.getPointerId(k), PointF(e.getX(k), e.getY(k)))
-            if (isPalm(e, k)) g.palm = true
+            if (isPalm(e, k)) { g.palm = true; g.palmPointers += e.getPointerId(k) }
         }
         if (isCanceled(e)) g.palm = true
         g.maxPointers = max(g.maxPointers, e.pointerCount)
@@ -925,24 +966,40 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
         if (e.pointerCount > 1) cancelPendingLongPress()
     }
 
-    private fun focusAndSpan(e: MotionEvent): Pair<PointF, Float> {
+    /** Focus and span of the pointers at `indices` (pointer indices of `e`). */
+    private fun focusAndSpan(e: MotionEvent, indices: List<Int>): Pair<PointF, Float> {
         var sx = 0f
         var sy = 0f
-        val n = e.pointerCount
-        val up = if (e.actionMasked == MotionEvent.ACTION_POINTER_UP) e.actionIndex else -1
-        var count = 0
-        for (k in 0 until n) if (k != up) { sx += e.getX(k); sy += e.getY(k); count++ }
-        val fx = sx / max(1, count)
-        val fy = sy / max(1, count)
+        for (k in indices) { sx += e.getX(k); sy += e.getY(k) }
+        val count = max(1, indices.size)
+        val fx = sx / count
+        val fy = sy / count
         var span = 0f
-        for (k in 0 until n) if (k != up) span += hypot(e.getX(k) - fx, e.getY(k) - fy)
-        return PointF(fx, fy) to span / max(1, count)
+        for (k in indices) span += hypot(e.getX(k) - fx, e.getY(k) - fy)
+        return PointF(fx, fy) to span / count
+    }
+
+    private fun restoreViewport(g: Gesture.Navigate) {
+        scroller.forceFinished(true)
+        zoom = g.startZoom
+        offX = g.startOffX
+        offY = g.startOffY
+        clampOffsets()
+        viewportChanged()
     }
 
     private fun navigate(g: Gesture.Navigate, e: MotionEvent) {
         velocity?.addMovement(e)
-        for (k in 0 until e.pointerCount) if (isPalm(e, k)) g.palm = true
-        val (focus, span) = focusAndSpan(e)
+        for (k in 0 until e.pointerCount) if (isPalm(e, k)) { g.palm = true; g.palmPointers += e.getPointerId(k) }
+        // Palms never pan or zoom (GoodNotes ignores them): only the other pointers count; with none, nothing moves.
+        val hands = (0 until e.pointerCount).filter { e.getPointerId(it) !in g.palmPointers }
+        val ids = hands.map { e.getPointerId(it) }.toSet()
+        if (ids != g.focusPointers) {
+            g.focusPointers = ids
+            g.lastFocus = null
+        }
+        if (hands.isEmpty()) return
+        val (focus, span) = focusAndSpan(e, hands)
         for (k in 0 until e.pointerCount) {
             val st = g.start[e.getPointerId(k)] ?: continue
             if (hypot(e.getX(k) - st.x, e.getY(k) - st.y) > touchSlop) {
@@ -952,7 +1009,7 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
         }
         val last = g.lastFocus
         if (last != null) {
-            if (e.pointerCount > 1 && g.lastSpan > 0 && span > 0) {
+            if (hands.size > 1 && g.lastSpan > 0 && span > 0) {
                 setZoom(zoom * span / g.lastSpan, focus.x, focus.y)
             }
             offX -= (focus.x - last.x)
@@ -975,7 +1032,7 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
                 2 -> if (handTap) model.undo()
                 3 -> if (handTap) model.redo()
             }
-        } else if (g.maxPointers == 1) {
+        } else if (g.maxPointers == 1 && !g.palm) {
             velocity?.computeCurrentVelocity(1000)
             val vx = velocity?.xVelocity ?: 0f
             val vy = velocity?.yVelocity ?: 0f
@@ -1395,6 +1452,7 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
                 removeView(ed)
                 editor = null
                 mathCheck?.let { main.removeCallbacks(it) }
+                mathNotice = null
                 showMathError(null)
                 listener?.onTextEditing(false)
             }
@@ -1469,7 +1527,8 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
         if (!ed.hasFocus() && ed.isAttachedToWindow) ed.requestFocus()
     }
 
-    // TeX errors while typing: MathJax's message under the box (CA7), checked 400 ms after the last keystroke.
+    // TeX errors while typing: MathJax's message under the box (CA7), checked 400 ms after the last keystroke. Under
+    // it, the core's notice for a box with more distinct formulas than it caches (`MathTypesetter.formulaNotice`).
 
     private val mathError = android.widget.TextView(context).apply {
         setTextColor(0xFFD0312D.toInt())
@@ -1481,14 +1540,21 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
     private var mathCheck: Runnable? = null
+    private var mathErrorMessage: String? = null
+    private var mathNotice: String? = null
 
-    /** The TeX error shown under the box being edited (null when none). */
+    /** What is shown under the box being edited: the TeX error and/or the formula-limit notice (null when none). */
     val mathErrorText: String? get() = mathError.takeIf { it.visibility == View.VISIBLE }?.text?.toString()
 
     private fun scheduleMathCheck(text: String) {
         mathCheck?.let { main.removeCallbacks(it) }
+        // Needs no engine and is linear in the text: shown right away.
+        mathNotice = dev.libreta.core.MathTypesetter.formulaNotice(text)
+        showMathError(mathErrorMessage)
         val r = Runnable {
-            val spans = dev.libreta.core.MathTypesetter.spans(text)
+            // Only the formulas the box caches are typeset (the rest stay TeX, as the notice says).
+            val spans = dev.libreta.core.MathTypesetter.spans(text).distinctBy { (if (it.display) "D" else "I") + it.tex }
+                .take(dev.libreta.core.Limits.MAX_FORMULAS_PER_TEXT)
             if (spans.isEmpty()) { showMathError(null); return@Runnable }
             mathExecutor.execute {
                 val typesetter = dev.libreta.core.MathTypesetter.shared
@@ -1506,13 +1572,17 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
     }
 
     private fun showMathError(message: String?) {
-        if (message == null) {
+        mathErrorMessage = message
+        val notice = mathNotice.takeIf { editor != null }
+        if (message == null && notice == null) {
             mathError.visibility = View.GONE
             if (mathError.parent != null) removeView(mathError)
             return
         }
-        mathError.text = message
-        mathError.contentDescription = "Error en la fórmula: $message"
+        // The notice first, then the TeX error (as on Mac and iPad).
+        mathError.text = listOfNotNull(notice, message).joinToString("\n")
+        mathError.setTextColor(if (message != null) 0xFFD0312D.toInt() else 0xFF55555A.toInt())
+        mathError.contentDescription = listOfNotNull(notice, message?.let { "Error en la fórmula: $it" }).joinToString(". ")
         if (mathError.parent == null) addView(mathError, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         mathError.visibility = View.VISIBLE
         editor?.let(::placeMathError)

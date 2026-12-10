@@ -152,6 +152,16 @@ public struct TextData: Hashable, Sendable {
         }
     }
 
+    /// The text with cached formulas whose SVG exceeds the parsing budget (`MathSVG.withinBudget`) left out, so they
+    /// are typeset again or shown as TeX instead of stalling every renderer. Applied when an element is stored or
+    /// imported.
+    public func droppingOverBudgetMath() -> TextData {
+        guard math.contains(where: { !MathSVG.withinBudget($0.svg) }) else { return self }
+        var out = self
+        out.math = math.filter { MathSVG.withinBudget($0.svg) }
+        return out
+    }
+
     /// Text indexed for search: Markdown stripped (TeX kept) in markdown mode, verbatim in plain mode.
     public var searchText: String {
         mode == .plain ? markdown : MarkdownPlain.plainText(markdown)
@@ -243,6 +253,12 @@ public enum ElementContent: Hashable, Sendable {
     /// A stroke from points (encoded to LBS1).
     public static func stroke(_ style: StrokeStyle, points: [StrokePoint]) throws -> ElementContent {
         .stroke(style, blob: try StrokeBlob.encode(points))
+    }
+
+    /// The content with over-budget cached formulas dropped (`TextData.droppingOverBudgetMath`); others unchanged.
+    public func droppingOverBudgetMath() -> ElementContent {
+        if case .text(let t) = self { return .text(t.droppingOverBudgetMath()) }
+        return self
     }
 
     /// Validates and decodes stored/imported data.

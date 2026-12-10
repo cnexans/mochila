@@ -2,6 +2,7 @@ import Foundation
 import CoreGraphics
 import ImageIO
 import LibretaCore
+import PDFKit
 import XCTest
 
 /// `libreta export --pdf/--png/--jpeg`, `libreta import file.pdf`, `libreta render`.
@@ -44,6 +45,11 @@ final class RenderCommandTests: CLITestCase {
         XCTAssertTrue(texts[0].contains("Leyes de Newton"), texts[0])
         XCTAssertTrue(texts[0].contains("La energía"), texts[0].debugDescription)
         XCTAssertTrue(texts[0].contains("es básica."), texts[0])
+        // Formulas are vector paths: their U+FFFC placeholders never reach the PDF's text layer (what a viewer
+        // copies; the core's extractor drops them, so read the layer with PDFKit).
+        let layer = PDFDocument(data: data)?.page(at: 0)?.string ?? ""
+        XCTAssertTrue(layer.contains("La energía"), layer.debugDescription)
+        XCTAssertFalse(layer.contains("\u{FFFC}"), layer.debugDescription)
 
         let range = scratch.appendingPathComponent("r.pdf")
         ok("export", "Física II", "--pdf", "--pages", "2-3", "-o", range.path)

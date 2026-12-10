@@ -125,6 +125,10 @@ final class PadCanvasView: UIView {
     private var detailWork: DispatchWorkItem?
     private var displayLink: CADisplayLink?
     private var lastFrame: CFTimeInterval = 0
+    /// Frame probe while the canvas scrolls or zooms (only with `LIBRETA_PERF_LOG`).
+    private var motionLink: CADisplayLink?
+    private var lastMotion: CFTimeInterval = 0
+    private var lastMotionFrame: CFTimeInterval = 0
     private var didInitialScroll = false
     private var initialScrollFinished = false
     private var keyboardInset: CGFloat = 0
@@ -184,6 +188,8 @@ final class PadCanvasView: UIView {
         holdTimer?.invalidate()
         displayLink?.invalidate()
         displayLink = nil
+        motionLink?.invalidate()
+        motionLink = nil
         if model.textSession != nil { finishTextEditing() }
         handwriting.flush()
     }
@@ -391,17 +397,50 @@ final class PadCanvasView: UIView {
 
     // MARK: Keyboard (on-screen)
 
+    /// The keyboard's end frame (screen coordinates; it includes the «Listo» input accessory bar) becomes the
+    /// scroll view's bottom inset, and the box being typed is kept above it. The editor screen lets the canvas run
+    /// under the keyboard (`ignoresSafeArea(.keyboard)`), so the canvas alone accounts for it.
     @objc private func keyboardChanged(_ note: Notification) {
         guard let window, let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
-        let mine = convert(bounds, to: window)
         let hiding = note.name == UIResponder.keyboardWillHideNotification
-        let overlap = hiding ? 0 : max(0, mine.maxY - end.minY)
+        let overlap = hiding ? 0 : Self.keyboardOverlap(keyboard: convert(end, from: window.screen.coordinateSpace), view: bounds)
         guard abs(overlap - keyboardInset) > 0.5 else { return }
         keyboardInset = overlap
         centerContent()
-        if let editor = textEditor, overlap > 0 {
-            scrollView.scrollRectToVisible(editor.frame.insetBy(dx: 0, dy: -24), animated: true)
-        }
+        if overlap > 0 { ensureTextEditorVisible(animated: true) }
+    }
+
+    /// Height of the view's bottom that a keyboard frame (in the view's coordinates) covers; 0 for a floating or
+    /// undocked keyboard that does not reach the bottom edge.
+    static func keyboardOverlap(keyboard k: CGRect, view: CGRect) -> CGFloat {
+        guard !k.isEmpty, k.intersects(view), k.maxY >= view.maxY - 1 else { return 0 }
+        return max(0, view.maxY - k.minY)
+    }
+
+    /// Room kept between the box being typed (with its TeX error note) and the keyboard bar.
+    static let textEditorMargin: CGFloat = 16
+
+    /// Scrolls the least needed so the text box being typed — its whole frame, including the TeX error note under
+    /// it — is above the keyboard (its accessory bar included) with `textEditorMargin` to spare; a box taller than
+    /// the room left keeps its top line visible.
+    func ensureTextEditorVisible(animated: Bool) {
+        guard let editor = textEditor else { return }
+        let offset = Self.offsetKeeping(editor.frame, visible: scrollView.bounds, insets: scrollView.adjustedContentInset,
+                                        contentHeight: scrollView.contentSize.height, margin: Self.textEditorMargin)
+        guard abs(offset - scrollView.contentOffset.y) > 0.5 else { return }
+        scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: offset), animated: animated)
+    }
+
+    /// The vertical content offset that shows `target` (scroll view coordinates) inside the visible band (bounds
+    /// minus the insets), moving as little as possible.
+    static func offsetKeeping(_ target: CGRect, visible: CGRect, insets: UIEdgeInsets, contentHeight: CGFloat,
+                              margin: CGFloat) -> CGFloat {
+        let top = visible.minY + insets.top, bottom = visible.maxY - insets.bottom
+        var y = visible.minY
+        if target.maxY + margin > bottom { y += target.maxY + margin - bottom }
+        if target.minY - margin < top + (y - visible.minY) { y = target.minY - margin - insets.top }
+        let minY = -insets.top, maxY = max(minY, contentHeight + insets.bottom - visible.height)
+        return min(max(y, minY), maxY)
     }
 
     // MARK: Frame probe and 120 Hz wet ink
@@ -434,6 +473,30 @@ final class PadCanvasView: UIView {
         lastFrame = link.timestamp
     }
 
+    /// With `LIBRETA_PERF_LOG`: the canvas moved (scroll, zoom). A display link records the time between frames
+    /// until 0.3 s after the last movement (CA12's pan/zoom budget, checked by `PerformancePadUITests`).
+    func noteMotion() {
+        guard PerfLog.isEnabled else { return }
+        lastMotion = CACurrentMediaTime()
+        if motionLink == nil {
+            let link = CADisplayLink(target: self, selector: #selector(motionTick(_:)))
+            link.add(to: .main, forMode: .common)
+            motionLink = link
+            lastMotionFrame = 0
+        }
+    }
+
+    @objc private func motionTick(_ link: CADisplayLink) {
+        if CACurrentMediaTime() - lastMotion > 0.3, !scrollView.isDragging, !scrollView.isZooming, !scrollView.isDecelerating {
+            link.invalidate()
+            motionLink = nil
+            PerfLog.flush()
+            return
+        }
+        if lastMotionFrame > 0 { PerfLog.record(.frames, (link.timestamp - lastMotionFrame) * 1000) }
+        lastMotionFrame = link.timestamp
+    }
+
     /// Center of the visible part of page `index`, in its coordinates.
     func visibleCenter(on index: Int) -> Point? {
         guard let f = model.layout.frame(index) else { return nil }
@@ -450,9 +513,11 @@ extension PadCanvasView: UIScrollViewDelegate {
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         visibleAreaChanged()
+        noteMotion()
     }
 
     func scrollViewDidZoom(_ scrollView: UIScrollView) {
+        noteMotion()
         centerContent()
         model.zoom = magnification
         updatePageViews()

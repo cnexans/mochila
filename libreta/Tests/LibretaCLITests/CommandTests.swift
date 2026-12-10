@@ -99,6 +99,23 @@ final class CommandTests: CLITestCase {
         XCTAssertEqual(ok("check")["integrity"]?.stringValue, "ok")
     }
 
+    /// Review round 3: `new stroke` stores colors as the apps do: highlighters at alpha 0.35, and without --color the
+    /// paper's default ink (white on «Negra») or the highlighter's yellow.
+    func test_newStroke_colorsLikeTheApps() throws {
+        ok("new", "notebook", "Noche", "--paper-color", "black")
+        ok("new", "stroke", "Noche", "--points", "10,10;50,50")
+        ok("new", "stroke", "Noche", "--points", "10,60;50,60", "--tool", "highlighter", "--color", "#FFD60A")
+        ok("new", "stroke", "Noche", "--points", "10,90;50,90", "--tool", "highlighter")
+        ok("new", "stroke", "Noche", "--points", "10,120;50,120", "--color", "#2B59C380")
+        ok("new", "notebook", "Dia")
+        ok("new", "stroke", "Dia", "--random", "2", "--seed", "1")
+        let night = (ok("show", "Noche", "--page", "1")["elements"]?.arrayValue ?? []).map { $0["data"]?["color"]?.stringValue }
+        XCTAssertEqual(night, ["#F5F5F5FF", "#FFD60A59", "#F4C84259", "#2B59C380"])
+        let day = (ok("show", "Dia", "--page", "1")["elements"]?.arrayValue ?? []).map { $0["data"]?["color"]?.stringValue }
+        XCTAssertEqual(day, ["#1C1C1EFF", "#1C1C1EFF"])
+        fails(["new", "stroke", "Dia", "--points", "1,2", "--color", "rojo"], code: "invalid", exit: 4)
+    }
+
     func test_undoRedo_andLog() throws {
         ok("new", "notebook", "U")
         ok("new", "stroke", "U", "--random", "3", "--seed", "1")

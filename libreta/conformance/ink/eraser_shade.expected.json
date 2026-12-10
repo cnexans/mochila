@@ -1,0 +1,202 @@
+{
+  "results": [
+    {
+      "fn": "eraser.pieceAlpha",
+      "name": "pencil-half-upright-half-shaded",
+      "out": [
+        {
+          "piece": 0,
+          "pieceAlpha": 0.5501,
+          "whole": 0.5501
+        },
+        {
+          "piece": 0,
+          "pieceAlpha": 0.5368,
+          "whole": 0.5368
+        },
+        {
+          "piece": 0,
+          "pieceAlpha": 0.576,
+          "whole": 0.576
+        },
+        {
+          "piece": 0,
+          "pieceAlpha": 0.5382,
+          "whole": 0.5382
+        },
+        {
+          "piece": 0,
+          "pieceAlpha": 0.6429,
+          "whole": 0.6429
+        },
+        {
+          "piece": 0,
+          "pieceAlpha": 0.6342,
+          "whole": 0.6342
+        },
+        {
+          "piece": 1,
+          "pieceAlpha": 0.3014,
+          "whole": 0.3014
+        },
+        {
+          "piece": 1,
+          "pieceAlpha": 0.3154,
+          "whole": 0.3154
+        },
+        {
+          "piece": 1,
+          "pieceAlpha": 0.3415,
+          "whole": 0.3415
+        },
+        {
+          "piece": 1,
+          "pieceAlpha": 0.2968,
+          "whole": 0.2968
+        },
+        {
+          "piece": 1,
+          "pieceAlpha": 0.301,
+          "whole": 0.301
+        },
+        {
+          "piece": 1,
+          "pieceAlpha": 0.3555,
+          "whole": 0.3555
+        }
+      ]
+    },
+    {
+      "fn": "eraser.pieceAlpha",
+      "name": "pencil-tilt-ramp-pressure-ramp",
+      "out": [
+        {
+          "piece": 0,
+          "pieceAlpha": 0.4193,
+          "whole": 0.4193
+        },
+        {
+          "piece": 0,
+          "pieceAlpha": 0.4093,
+          "whole": 0.4093
+        },
+        {
+          "piece": 0,
+          "pieceAlpha": 0.4847,
+          "whole": 0.4847
+        },
+        {
+          "piece": 0,
+          "pieceAlpha": 0.4529,
+          "whole": 0.4529
+        },
+        {
+          "piece": 1,
+          "pieceAlpha": 0.592,
+          "whole": 0.592
+        },
+        {
+          "piece": 1,
+          "pieceAlpha": 0.5839,
+          "whole": 0.5839
+        },
+        {
+          "piece": 1,
+          "pieceAlpha": 0.495,
+          "whole": 0.495
+        },
+        {
+          "piece": 1,
+          "pieceAlpha": 0.5109,
+          "whole": 0.5109
+        },
+        {
+          "piece": 1,
+          "pieceAlpha": 0.4383,
+          "whole": 0.4383
+        },
+        {
+          "piece": 1,
+          "pieceAlpha": 0.3851,
+          "whole": 0.3851
+        },
+        {
+          "piece": 1,
+          "pieceAlpha": 0.3725,
+          "whole": 0.3725
+        },
+        {
+          "piece": 1,
+          "pieceAlpha": 0.44,
+          "whole": 0.44
+        }
+      ]
+    },
+    {
+      "fn": "eraser.pieceAlpha",
+      "name": "pencil-two-cuts",
+      "out": [
+        {
+          "piece": 0,
+          "pieceAlpha": 0.5652,
+          "whole": 0.5652
+        },
+        {
+          "piece": 0,
+          "pieceAlpha": 0.5517,
+          "whole": 0.5517
+        },
+        {
+          "piece": 0,
+          "pieceAlpha": 0.6732,
+          "whole": 0.6732
+        },
+        {
+          "piece": 0,
+          "pieceAlpha": 0.629,
+          "whole": 0.629
+        },
+        {
+          "piece": 1,
+          "pieceAlpha": 0.3307,
+          "whole": 0.3307
+        },
+        {
+          "piece": 1,
+          "pieceAlpha": 0.3224,
+          "whole": 0.3224
+        },
+        {
+          "piece": 1,
+          "pieceAlpha": 0.2576,
+          "whole": 0.2576
+        },
+        {
+          "piece": 1,
+          "pieceAlpha": 0.2689,
+          "whole": 0.2689
+        },
+        {
+          "piece": 2,
+          "pieceAlpha": 0.7198,
+          "whole": 0.7198
+        },
+        {
+          "piece": 2,
+          "pieceAlpha": 0.6722,
+          "whole": 0.6722
+        },
+        {
+          "piece": 2,
+          "pieceAlpha": 0.6724,
+          "whole": 0.6724
+        },
+        {
+          "piece": 2,
+          "pieceAlpha": 0.7301,
+          "whole": 0.7301
+        }
+      ]
+    }
+  ]
+}

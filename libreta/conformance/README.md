@@ -26,6 +26,7 @@ fix the port. When a behavior changes on purpose, change both cores, re-record, 
 | `archives/basic.libreta` | Golden `.libreta` (canonical, fixed ids): import with ids preserved, export, compare bytes. |
 | `ink/` | Ink: outlines, smoothing, eraser, lasso, shapes (see "Ink"). |
 | `paper/`, `covers/`, `render/`, `math/`, `pdf/` | Paper geometry, covers, page display lists, MathJax, PDF import (see "Render, paper, covers, math, PDF"); `pdf/files/` are committed inputs. |
+| `handwriting/` | «Escritura a texto»: grouping, placement, gestures and text edits (see "Handwriting"); `handwriting/files/hershey.json` is the committed handwriting input. |
 
 ## Comparison rules
 
@@ -91,13 +92,17 @@ Steps (`do`): `createFolder`, `renameFolder`, `moveFolder`, `trashFolder`, `rest
 `replaceElements`, `bringToFront`, `elements` (with `bounds`), `elementsIn`, `undo`, `redo`, `undoLog`,
 `importImage`, `storeFile`, `assets`, `search`, `trash`, `advanceDays`, `maintenance`, `exportNotebook` (asset
 bytes summarized as `"<N bytes>"`), `exportBytes` (byte comparison with a file), `importArchive` (`archive` label,
-`file`, `text` or `json`; `preservingIds`). The Swift implementation (`ScenarioRun.swift`) is the reference for the
+`file`, `text` or `json`; `preservingIds`), `replaceInkWithText`, `insertHandwriting` (see "Handwriting"). The Swift implementation (`ScenarioRun.swift`) is the reference for the
 exact parameters.
 
 Scenarios added in the first review round (2026-12-09): `undo_sessions.json` (undo/redo across sessions: an op whose
 rows another session changed since is refused with «Otro cambio impide deshacer» / «… rehacer» and discarded;
 independent changes undo normally) and `exchange_assets.json` (`.libreta` imports streamed from bytes: carried images
 that break the stored-image rules, unusual JSON escapes and key orders, damaged or truncated assets).
+
+Third review round (2026-12-09): `exchange_math.json` (written by `make-exchange-math.py`, committed): math SVGs
+over the reader's budget (600 levels deep, 100 001 elements) are dropped on `.libreta` import and on `addElements`;
+5000 unmatched close tags are read in linear time and kept.
 
 ## Numbers
 
@@ -122,6 +127,9 @@ vertical, with barrel roll), a marker curve, a fountain swash, a mouse (pressure
 | `eraser.json` | `eraser.erase` (stroke / precise / highlighter-only over a page), `eraser.split` (cuts, chisel extent, azimuth wrap, dropped tiny pieces, dots; pressure-less fountain strokes whose pieces keep the taper as pressure) |
 | `lasso.json` | `lasso.select` (containment rules, filters, free-form and self-intersecting polygons), `lasso.tap`, `lasso.selectionBounds`, `lasso.transform` (matrix or `gesture`), `lasso.recolor`, `lasso.rewidth`, `lasso.duplicate`, `lasso.pasteboard` (round trip and errors) |
 | `shapes.json` | `shape.fit` (each kind plus rejected scribbles; `in.expect` documents the intended kind), `shape.points`, `shape.hold`, `shape.transform` |
+| `shapes_arrows.json` | `shape.fit` of arrows whose heads are 10–25 % of the shaft (jitter, diagonal, a 7 cm arrow with a 1 cm head) → `arrow`; a 5 % head → `line`; an 80 % one is no arrow (review round 3; barbs = the two vertices after the tip farthest from it; written by `make-shapes-arrows.py`, committed) |
+| `eraser_shade.json` | `eraser.pieceAlpha {style, points, path, radius, probes}` (precise erasing along `path`) → for each probe, `whole` (`grainAlpha` in the whole pencil stroke's outline), `piece` (index of the piece that keeps it) and `pieceAlpha` (in that piece's outline): `whole` = `pieceAlpha`, so erasing never changes how pencil pressure and tilt look (review round 3; written by `make-eraser-shade.py`, committed) |
+| `shapes_rounded.json` | `shape.fit` of rectangles drawn with rounded corners (squares and wide ones, rotated, counter-clockwise) → `rectangle`; a squircle, a stadium, a hexagon, an octagon, a house and an L shape stay polygons (review round 2; written by `make-shapes-rounded.py`, committed) |
 
 Comparison differs from the other files: every number may differ by **0.02** (strings, booleans, nulls, keys and
 array lengths must match exactly), because outlines go through `sin/cos/atan2/sqrt` that the JVM and Darwin may round
@@ -153,8 +161,9 @@ Large outputs are compared through `sha256` of their canonical JSON (lowercase h
 | --- | --- |
 | `paper/paper.json` | `paper.colors {color}`; `paper.layout {paper, visibleRect?}` → `{size, lines: [[x1, y1, x2, y2, role]], dotCount, dots (first and last 6 as [x, y, r]), dotsSha256}`; `paper.items {paper, visibleRect?}` (14 400 pt dot and isometric pages: at most 100 000 dots; tiles get only what reaches them); `paper.itemsHash {}` → the items of all 320 combinations (10 templates × 4 colors × 4 sizes × 2 orientations, no margin): per combination `"<lines>/<dots>/<sha256 prefix>"`, and the sha256 of the array of all of them (in template, color, size, orientation enum order). |
 | `covers/covers.json` | `cover.variants {}`; `cover.size {paper, width}`; `cover.aspectFillCrop {image, target}`; `cover.render {cover (color defaults to the design's default), title, size, imageSize?}` → display list; `cover.renderHash {}` → every vector design × variant × title shown/hidden («Física II», 190 pt wide A4). |
-| `render/render.json` | `render.page {page: {paper, background}, elements: [{id, kind, data, points?}], options?: {includePaper, includeBackground, exclude, visibleRect}}` — stroke outlines are replaced by a rectangle over the element's bounds painted with the style's color (highlighters in the highlighter layer): outlines themselves are pinned by `ink/`; `render.transform {transform: [a, b, c, d, tx, ty], size, page}`; `render.round2 {values}`. |
+| `render/render.json` | `render.page {page: {paper, background}, elements: [{id, kind, data, points?}], options?: {includePaper, includeBackground, exclude, visibleRect}}` — stroke outlines are replaced by a rectangle over the element's bounds painted with the style's color (highlighters in the highlighter layer, with the blend `PageRenderer.highlighterBlend` gives: normal on dark paper without a background, else multiply), automatic ink resolved to the paper's default ink as the display list does: outlines themselves are pinned by `ink/`; the black, white, organic and yellow paper cases and the black paper with a PDF background pin both (review round 3); `render.transform {transform: [a, b, c, d, tx, ty], size, page}`; `render.round2 {values}`. |
 | `math/math.json` | `math.spans {text}` → `[{tex, display, range: [from, to]}]` (UTF-16); `math.typeset {tex, display, size}` → MathCache JSON or `{"error": message}` (20 formulas, macros, mhchem, errors, empty, too long); `math.items {tex, display, size, origin, color}`; `math.svgItems {svg, width, height, depth}` (hand-written SVG: shapes, transforms, colors, arcs, garbage); `math.metrics {svg, size}`; `math.path {d}`; `math.transform {transform}` (6 numbers at 0.0001); `math.color {value}` (current color #010203); `math.refresh {text}`; `math.notice {text}` → the notice of a box with more than 500 distinct formulas, or null. |
+| `pdf/render_budget.json` | `pdf.canRender {file, page}` (operator budget, forms counted per use, form cycles, inline images and free operators; false when the importer refuses the file or the page does not exist) and `pdf.inspect` of page trees that repeat one leaf up to `/Count`, and of trailers with a missing, real or small `/Size` (files written by `make-render-budget-pdfs.py`, committed). |
 | `pdf/pdf.json` | `pdf.inspect {file}`; `pdf.pageTexts {file}`; `pdf.usableTitle {title}`; `pdf.notebookTitle {title, fileName}`; `pdf.clean {text}`; `pdf.glyphText {name}`; `pdf.decodeSimple {encoding, bytes}`; `pdf.parseCMap {cmap, composite, maxEntries?, decode}` → `{entries, codeBytes, cut, text}`; `pdf.worstCase {length, filters}`. |
 
 **Math.** Both cores run the same bundle, `shared/mathjax/mathjax-tex-svg.js` (MathJax 3.2.2, built by
@@ -180,8 +189,52 @@ inherited media box, degenerate boxes, a decompression bomb page, user-password 
 the malformed-file policy both cores share, which is CoreGraphics': a bad or negative `startxref` is rebuilt from a
 `trailer`, a file without one (or with a readable xref whose offsets are wrong, or truncated) cannot be opened; page
 count = the root `/Count` (missing, 0, negative, real or above the object count → cannot be opened; below the leaves →
-the first pages); a `Kids` cycle, a missing or non-page kid among the counted pages, or an exponent token (`1e5`,
+the first pages; the object count is the larger of the trailer's `/Size` − 1 and the highest object number of the
+cross-reference, free entries included, so a tree repeating one leaf opens up to that many pages); a cross-reference
+reached by `startxref` whose trailer has no integer `/Size` → cannot be opened (a rebuilt one needs none); a `Kids` cycle, a missing or non-page kid among the counted pages, or an exponent token (`1e5`,
 `9e1`) in a page dictionary → cannot be opened; huge plain numbers clamp to 14 400 pt; `/Rotate 45` = 0; a `/Contents`
-array with anything but streams → the page has no text. The extraction rules (decoding, line breaks relative to the font size,
+array with anything but streams → the page has no text. Review round 3 (`conformance/pdf/make-malformed-leaf-pdfs.py`,
+committed): a kid is a page when it is `/Type /Page` with a dictionary `/Parent` (its `Kids` ignored), or has no `Kids`
+array, is not `/Type /Pages` and has a dictionary `/Parent` (`/Type /Font` or `/XObject` included); a `/Type /Page`
+without one, or with `/Parent` null, an integer, an array or a dangling reference → cannot be opened; `8 -0 R` and `8 +0
+R` resolve; damaged or truncated Flate content keeps the text inflated before the damage; an `/Encrypt` that is not a
+well-formed standard handler (dangling, null, an integer, an unknown filter) is ignored. The extraction rules (decoding, line breaks relative to the font size,
 cleaning, budgets) are the doc comment of `PDFTextExtractor.swift`; the size and title rules are in
 `PDFImporter.swift`. The Kotlin core implements them over its own parser (Lienzo's `PdfReader`).
+
+## Handwriting (`handwriting/`)
+
+`handwriting/handwriting.json` (`{"cases": [{"name", "fn", "in"}]}`, written by `handwriting/make-cases.py`) →
+`handwriting.expected.json`, run by `testHandwritingCorpus` (`Tests/LibretaCoreTests/Conformance/HandwritingConformance.swift`;
+Kotlin `HandwritingConformance`), compared like `ink/` (numbers within 0.02, everything else exactly; geometry
+rounded to 0.01 pt). The handwriting is `handwriting/files/hershey.json`: «hola mundo», «ecuación de segundo grado» and
+«mañana a las 10» written with the public-domain Hershey Script single-stroke font plus seeded jitter and pressure (the
+same file as the apps' Vision / ML Kit fixtures; notice inside).
+
+Stroke inputs: `phrases: [{phrase, dx?, dy?, prefix?, tool?}]` (one stroke per fixture stroke, ids `<prefix><NN>`,
+default prefix `p<phrase>s`, ballpoint) and/or `elements` (as in `ink/`). Character boxes: `boxes: [[start, end, x, y,
+w, h, isSpace]]` (UTF-16 offsets) or `grid: {advance, height, x?, y?}` (one box per UTF-16 unit of `text`; a line break
+starts the next row and has no box).
+
+| `fn` | Input | Output |
+| --- | --- | --- |
+| `handwriting.lines` | strokes | `[{strokeIds, words, bounds, baseline, xHeight}]` |
+| `handwriting.metrics` | `{points}` | `{baseline, xHeight}` |
+| `handwriting.placement` | strokes, `paper`, `inkBounds?` | `{x, baseline, size}` or null |
+| `handwriting.fontSize` / `handwriting.snappedBaseline` | `{xHeights}` / `{paper, baselines}` | arrays |
+| `handwriting.convertedText` | `{text, placement, paper}` | TextData JSON |
+| `handwriting.textFrame` | `{placement, inkBounds, paper, textWidth, firstBaselineOffset, keepInk}` | rect |
+| `handwriting.startsNewRegion` | `{pending, baseline, xHeight, points}` | bools |
+| `handwriting.writePhrase` | strokes | per stroke after the first: does it start a new region given the pending ink before it |
+| `handwriting.gesture` | `{points}` or strokes | `{kind: scratchOut, rect}` / `{kind: verticalBar, x, minY, maxY}` / null (per stroke for strokes) |
+| `handwriting.reversalSpans` | `{values, hysteresis}` | spans |
+| `handwriting.scratchingOut` / `handwriting.splittingOrJoining` | `{text, boxes or grid, scratch}` / `{text, boxes or grid, x, minY, maxY}` | new text or null |
+| `handwriting.insertionIndex` | `{text, boxes or grid, points}` | UTF-16 offsets (null without boxes) |
+| `handwriting.inserting` | `{text, source, mode, index?}` | new text |
+| `handwriting.escapingMarkdown` / `handwriting.characterAccuracy` | `{text}` / `{recognized, expected}` | string / number |
+
+`scenarios/handwriting.json` pins the two operations (steps `replaceInkWithText {notebook, session, page, strokes,
+data, keepInk?, as?}` and `insertHandwriting {notebook, session, element, strokes, text, index?}`, which inserts `text`
+with `handwriting.inserting` first): one `edit-text` step each, the text takes the ink's z position (on top when the
+ink is kept), undo restores the ink exactly, and invalid inputs (no strokes, repeated ones, a text box or a stroke of
+another page, blank text, a target that is not a text box) change nothing.

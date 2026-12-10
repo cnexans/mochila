@@ -92,6 +92,8 @@ struct EditorScreen: View {
             Spacer(minLength: 8)
             ToolGroupView(tools: model.tools, onFormula: insertFormula, onImage: insertImage) { _ in
                 CanvasDocumentView.current?.toolChanged()
+                // A tool picked in the bar leaves the keyboard on the page (shortcuts keep working).
+                CanvasDocumentView.current?.claimKeyboardFocus()
             }
             Spacer(minLength: 8)
             barButton(systemImage: "arrow.uturn.backward", label: model.undoLabel, id: AccessibilityID.editorUndo) { model.undo() }
@@ -159,7 +161,12 @@ struct EditorScreen: View {
     private var moreMenu: some View {
         Menu {
             Button("Cambiar papel…") { model.paperSheetPageId = model.currentPage?.id }
-            Button("Insertar PDF…") { insertPDF() }
+            Menu("Insertar PDF") {
+                ForEach(EditorModel.PDFInsertion.allCases, id: \.self) { place in
+                    Button(place.title) { insertPDF(atEnd: place == .atEnd) }
+                }
+            }
+            .accessibilityIdentifier(AccessibilityID.editorInsertPDF)
             Divider()
             if let p = model.currentPage {
                 Button("Duplicar página") { model.duplicatePage(p.id) }
@@ -244,11 +251,10 @@ struct EditorScreen: View {
         }
     }
 
-    private func insertPDF() {
+    private func insertPDF(atEnd: Bool) {
         Task { @MainActor in
-            guard let url = await app.platform?.chooseFiles([.pdf], multiple: false, prompt: "Insertar").first,
-                  let data = try? Data(contentsOf: url) else { return }
-            model.insertPDF(data: data, atEnd: false)
+            guard let url = await app.platform?.chooseFiles([.pdf], multiple: false, prompt: "Insertar").first else { return }
+            model.insertPDF(fileURL: url, atEnd: atEnd)
         }
     }
 
@@ -266,7 +272,12 @@ struct EditorScreen: View {
                     data = try model.exportPageImage(p.id, format: kind == .png ? .png : .jpeg)
                     name += " — página \(model.currentPageIndex + 1)"
                 default:
-                    data = try model.exportLibreta()
+                    // `.libreta` is streamed straight into the chosen file.
+                    let file = LibraryModel.fileName(name, ext: kind.fileExtension)
+                    if let url = try await app.platform?.saveFile(suggestedName: file, kind: kind, write: { try model.exportLibreta(to: $0) }) {
+                        model.message = .notice("Exportado: \(url.lastPathComponent)")
+                    }
+                    return
                 }
                 if let url = await app.platform?.save(data, suggestedName: LibraryModel.fileName(name, ext: kind.fileExtension), kind: kind) {
                     model.message = .notice("Exportado: \(url.lastPathComponent)")
@@ -294,8 +305,9 @@ struct BannerView: View {
     var body: some View {
         if let m = message {
             HStack(spacing: 10) {
-                Image(systemName: m.kind == .error ? "exclamationmark.triangle.fill" : "checkmark.circle")
-                    .foregroundStyle(m.kind == .error ? Theme.danger : Theme.accent)
+                Image(systemName: m.kind.symbol)
+                    .foregroundStyle(m.kind == .error ? Theme.danger : m.kind == .warning ? Theme.warning : Theme.accent)
+                    .accessibilityLabel(m.kind == .notice ? "Hecho" : m.kind == .warning ? "Aviso" : "Error")
                 VStack(alignment: .leading, spacing: 2) {
                     Text(m.text).font(.system(size: 13))
                     if let hint = m.hint { Text(hint).font(.system(size: 11.5)).foregroundStyle(Theme.secondaryText) }
@@ -307,9 +319,10 @@ struct BannerView: View {
             .padding(.horizontal, 14).padding(.vertical, 10)
             .background(RoundedRectangle(cornerRadius: 10).fill(Theme.card).shadow(color: .black.opacity(0.2), radius: 8, y: 3))
             .accessibilityElement(children: .combine)
-            .accessibilityIdentifier(m.kind == .error ? AccessibilityID.errorBanner : AccessibilityID.noticeBanner)
+            .accessibilityIdentifier(m.kind == .error ? AccessibilityID.errorBanner
+                                     : m.kind == .warning ? AccessibilityID.warningBanner : AccessibilityID.noticeBanner)
             .task(id: m.id) {
-                guard m.kind == .notice else { return }
+                guard m.kind.autoDismisses else { return }
                 try? await Task.sleep(for: .seconds(4))
                 if message?.id == m.id { message = nil }
             }

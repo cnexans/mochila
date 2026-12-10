@@ -1191,6 +1191,342 @@
     {
       "fn": "pdf.worstCase",
       "out": null
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Linea 0 del texto\nLinea 1 del texto\nLinea 2 del texto\nLinea 3 del texto\nLinea 4 del texto\nLinea 5 del texto\nLinea 6 del texto\nLinea 7 del texto\nLinea 8 del texto\nLinea 9 del texto\nLinea 10 del texto\nLinea 11 del texto\nLinea 12 del texto\nLinea 13 del texto\nLinea 14 del texto\nLinea 15 del texto"]
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Linea 0 del texto\nLinea 1 del texto\nLinea 2 del texto\nLinea 3 del texto\nLinea 4 del texto\nLinea 5 del texto\nLinea 6 del texto\nLinea 7 del texto\nLinea 8 del texto\nLinea 9 del texto\nLinea 10 del texto\nLinea 11 del texto\nLinea 12 del texto\nLinea 13 del texto\nLinea 14 del texto\nLinea 15 del texto"]
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
+    },
+    {
+      "fn": "pdf.inspect",
+      "out": {
+        "pageCount": 1,
+        "pageSizes": [
+          [612, 792]
+        ],
+        "title": null
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "out": ["Hola mundo"]
     }
   ]
 }

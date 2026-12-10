@@ -71,13 +71,19 @@ class InkSparseTest {
     fun pencilFollowsLocalPressure() {
         val pts = (0..40).map { StrokePoint(it * 2.5, 0.0, 0.05 + 0.9 * it / 40.0) }
         val style = StrokeStyle(InkTool.PENCIL, "#4A4A4AFF", 1.6)
-        val g = InkGeometry.outline(pts, style, 9).paint.grain!!
+        val paint = InkGeometry.outline(pts, style, 9).paint
+        val g = paint.grain!!
         assertNotNull(g.pressure)
         val flatGrain = g.copy(strength = 0.0)
         val light = InkGeometry.grainAlpha(3.0, 0.0, flatGrain)
         val middle = InkGeometry.grainAlpha(50.0, 0.0, flatGrain)
         assertTrue(light < 0.6)
-        assertEquals(1.0, middle, 0.02)
+        // Review round 3: the paint's opacity is the stroke's largest local opacity (the hardest end), factors <= 1.
+        val largest = 0.35 + 0.65 * 0.95
+        assertEquals(largest, paint.opacity, 1e-9)
+        assertEquals((0.35 + 0.65 * 0.5) / largest, middle, 0.02)
+        assertEquals(1.0, InkGeometry.grainAlpha(100.0, 0.0, flatGrain), 0.02)
+        assertTrue(light < middle)
         assertNull(InkGeometry.outline(pts.map { it.copy(pressure = null) }, style, 9).paint.grain?.pressure)
     }
 }

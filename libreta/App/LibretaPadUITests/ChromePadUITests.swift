@@ -1,7 +1,7 @@
 import LibretaCore
 import XCTest
 
-/// iPad chrome: large text sizes (Dynamic Type) and the Papelera's confirmations.
+/// iPad chrome: large text sizes (Dynamic Type), the library header in portrait and the Papelera's confirmations.
 final class ChromePadUITests: PadUITestCase {
     /// At an accessibility text size the editor's bar keeps every control reachable: nothing overlaps or leaves
     /// the screen, the title wraps instead of pushing the buttons out, and the input hint stays a capped chip.
@@ -24,6 +24,48 @@ final class ChromePadUITests: PadUITestCase {
         XCTAssertTrue(hint.waitForExistence(timeout: uiTimeout))
         XCTAssertLessThanOrEqual(hint.frame.width, 480, "the hint chip is capped")
         XCTAssertTrue(page(1).exists)
+        // Round 3: «Marcadas» above the thumbnails was cut to «Marca…»; it is the bookmark icon (labeled).
+        XCTAssertTrue(app.buttons["Marcadas"].waitForExistence(timeout: uiTimeout), "«Marcadas» segment")
+        XCTAssertTrue(app.buttons["Todas"].exists)
+    }
+
+    /// In portrait the library header fits: «+ Nueva», the search field, the sort menu and the title are all on screen
+    /// and usable (the search field moves to its own row when needed); the sidebar shows, and the header's button
+    /// hides and shows it.
+    func test_libraryHeaderFitsInPortrait() throws {
+        try store.createNotebook(title: "Biología", paper: .default)
+        XCUIDevice.shared.orientation = .portrait
+        addTeardownBlock { XCUIDevice.shared.orientation = .landscapeLeft }
+        launch()
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        let screen = app.windows.firstMatch.frame
+        XCTAssertLessThan(screen.width, screen.height, "not in portrait")
+        let new = element(AccessibilityID.libraryNew)
+        let search = element(AccessibilityID.librarySearch)
+        let sort = element(AccessibilityID.librarySort)
+        let title = element(AccessibilityID.libraryTitle)
+        for e in [new, search, sort, title] {
+            XCTAssertTrue(e.waitForExistence(timeout: uiTimeout), "\(e) missing")
+            XCTAssertTrue(screen.contains(e.frame), "\(e.identifier) is clipped: \(e.frame) not in \(screen)")
+        }
+        XCTAssertLessThanOrEqual(title.frame.maxX, sort.frame.minX + 1, "the title runs under the sort menu")
+        XCTAssertGreaterThanOrEqual(search.frame.width, 200, "the search field is usable")
+        // The sidebar (folders, Recientes, Papelera) is reachable in portrait too, and the header's button hides and
+        // shows it (the library has no navigation bar, so no system toggle).
+        let trash = element(AccessibilityID.sidebarTrash)
+        XCTAssertTrue(waitUntil(timeout: 5) { trash.isHittable }, "portrait: the sidebar is not shown")
+        let toggle = element(AccessibilityID.librarySidebarToggle)
+        XCTAssertEqual(toggle.label, "Ocultar barra lateral")
+        toggle.tap()
+        XCTAssertTrue(waitUntil(timeout: 5) { !trash.isHittable }, "the button did not hide the sidebar")
+        XCTAssertEqual(toggle.label, "Mostrar barra lateral")
+        XCTAssertTrue(screen.contains(search.frame), "the header without the sidebar")
+        toggle.tap()
+        XCTAssertTrue(waitUntil(timeout: 5) { trash.isHittable }, "the button did not show the sidebar again")
+
+        XCTAssertTrue(new.isHittable)
+        new.tap()
+        XCTAssertTrue(app.buttons["Libreta…"].firstMatch.waitForExistence(timeout: uiTimeout), "«+ Nueva» opens its menu")
     }
 
     /// Deleting forever from the Papelera asks first (same wording as Android).

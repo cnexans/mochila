@@ -1,0 +1,402 @@
+{
+ "description": "Render budget (PDFBudget.canRender / PdfRenderBudget.canRender) and page trees that repeat one leaf (review round 2). Files: make-render-budget-pdfs.py.",
+ "cases": [
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/render-simple.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/render-simple.pdf",
+    "page": 1
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/render-simple.pdf",
+    "page": -1
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/render-50000.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/render-50001.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/render-free-ops.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/render-form-once.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/render-form-twice.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/render-form-self.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/render-form-cycle.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/latin.pdf",
+    "page": 1
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/budget.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/encrypted.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/malformed-kids-cycle.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.inspect",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-3.pdf"
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-3.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.inspect",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-4.pdf"
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-4.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.inspect",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-5.pdf"
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-5.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.inspect",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-6.pdf"
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-6.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.inspect",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-free-6.pdf"
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-free-6.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.inspect",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-free-7.pdf"
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-free-7.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.inspect",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-free-8.pdf"
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-free-8.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.inspect",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-free-9.pdf"
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-free-9.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.inspect",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-free-10.pdf"
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-free-10.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.inspect",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-size-8.pdf"
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-size-8.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.inspect",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-size-12.pdf"
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-size-12.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.inspect",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-size-11.pdf"
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-size-11.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.inspect",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-small-size-4.pdf"
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-small-size-4.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.inspect",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-small-size-5.pdf"
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-small-size-5.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.inspect",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-free-small-size-8.pdf"
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-free-small-size-8.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.inspect",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-no-size-3.pdf"
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-no-size-3.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.inspect",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-fewer-kids.pdf"
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-fewer-kids.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.inspect",
+   "in": {
+    "file": "pdf/files/malformed-size-missing.pdf"
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/malformed-size-missing.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.inspect",
+   "in": {
+    "file": "pdf/files/malformed-size-real.pdf"
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/malformed-size-real.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.inspect",
+   "in": {
+    "file": "pdf/files/malformed-size-zero.pdf"
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/malformed-size-zero.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.inspect",
+   "in": {
+    "file": "pdf/files/malformed-size-missing-rebuilt.pdf"
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/malformed-size-missing-rebuilt.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.inspect",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-rebuilt-3.pdf"
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-rebuilt-3.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.inspect",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-rebuilt-5.pdf"
+   }
+  },
+  {
+   "fn": "pdf.canRender",
+   "in": {
+    "file": "pdf/files/malformed-dupleaf-rebuilt-5.pdf",
+    "page": 0
+   }
+  }
+ ]
+}

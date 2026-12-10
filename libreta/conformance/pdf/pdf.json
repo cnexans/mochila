@@ -1,5 +1,5 @@
 {
-  "description": "PDF import: inspect (pages, title, page sizes = crop box with /Rotate), errors (not a PDF, password, too many pages), per-page text extraction (encodings, CMaps, budgets), title rules, text cleaning, glyph names, simple encodings, ToUnicode CMaps, decompression worst case. Files in pdf/files/ (made once by RenderTestSupport.swift PDFFixtures). Malformed files (malformed-*.pdf: broken xref, page-tree cycles, absurd /Count and boxes, self-referencing contents) open or fail identically on both cores.",
+  "description": "PDF import: inspect (pages, title, page sizes = crop box with /Rotate), errors (not a PDF, password, too many pages), per-page text extraction (encodings, CMaps, budgets), title rules, text cleaning, glyph names, simple encodings, ToUnicode CMaps, decompression worst case. Files in pdf/files/ (made once by RenderTestSupport.swift PDFFixtures). Malformed files (malformed-*.pdf: broken xref, page-tree cycles, absurd /Count and boxes, self-referencing contents) open or fail identically on both cores. Review round 3: which kids of the page tree are pages (malformed-leaf-*: a kid without Kids is a page when it has /Parent, whatever its /Type), `-0` generations, damaged Flate content, damaged /Encrypt entries (conformance/pdf/make-malformed-leaf-pdfs.py).",
   "cases": [
     {
       "fn": "pdf.inspect",
@@ -1673,6 +1673,270 @@
         "filters": [
           "JBIG2Decode"
         ]
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-encrypt-bogus-filter.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-encrypt-bogus-filter.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-encrypt-dangling.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-encrypt-dangling.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-encrypt-int.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-encrypt-int.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-encrypt-null.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-encrypt-null.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-flate-damaged.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-flate-damaged.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-flate-truncated.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-flate-truncated.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-leaf-font-parent.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-leaf-font-parent.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-leaf-notype-no-parent.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-leaf-notype-no-parent.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-leaf-page-no-parent.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-leaf-page-no-parent.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-leaf-page-with-bad-kids.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-leaf-page-with-bad-kids.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-leaf-page-with-empty-kids.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-leaf-page-with-empty-kids.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-leaf-page-with-kids.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-leaf-page-with-kids.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-leaf-pages-parent.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-leaf-pages-parent.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-leaf-parent-array.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-leaf-parent-array.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-leaf-parent-dangling.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-leaf-parent-dangling.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-leaf-parent-font.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-leaf-parent-font.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-leaf-parent-int.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-leaf-parent-int.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-leaf-parent-null.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-leaf-parent-null.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-leaf-parent-self.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-leaf-parent-self.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-leaf-xobject-parent.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-leaf-xobject-parent.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-ref-minus-zero.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-ref-minus-zero.pdf"
+      }
+    },
+    {
+      "fn": "pdf.inspect",
+      "in": {
+        "file": "pdf/files/malformed-ref-plus-zero.pdf"
+      }
+    },
+    {
+      "fn": "pdf.pageTexts",
+      "in": {
+        "file": "pdf/files/malformed-ref-plus-zero.pdf"
       }
     }
   ]

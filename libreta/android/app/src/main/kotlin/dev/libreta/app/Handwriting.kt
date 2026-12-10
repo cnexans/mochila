@@ -1,5 +1,6 @@
 package dev.libreta.app
 
+import dev.libreta.core.HandwritingLayout
 import android.os.Handler
 import android.os.Looper
 import com.google.mlkit.common.model.DownloadConditions

@@ -13,8 +13,13 @@ struct NotebookDraft: Equatable {
     var paperColor: PaperColor = .organic
     var size: PaperSize = .a4
     var orientation: PaperOrientation = .portrait
+    /// «Línea de margen» (ruled papers only; off by default).
+    var margin = false
 
-    var paper: PaperSpec { PaperSpec(template: template, color: paperColor, size: size, orientation: orientation) }
+    var paper: PaperSpec {
+        PaperSpec(template: template, color: paperColor, size: size, orientation: orientation,
+                  margin: margin && PaperChoice.allowsMargin(template))
+    }
 
     var cover: CoverSpec {
         CoverSpec(design: design, color: coverColor, showTitle: showTitle, imageAssetId: design == .photo ? photoAssetId : nil)
@@ -42,6 +47,7 @@ struct NotebookDraft: Equatable {
         photoAssetId = notebook.cover.imageAssetId
         let p = notebook.defaultPaper
         template = p.template; paperColor = p.color; size = p.size == .custom ? .a4 : p.size; orientation = p.orientation
+        margin = p.margin
     }
 }
 
@@ -105,7 +111,7 @@ struct NewNotebookView: View {
         }
         .background(Theme.chrome)
         #if os(macOS)
-        .frame(minWidth: coverOnly ? 640 : 1000, minHeight: 640)
+        .frame(minWidth: coverOnly ? 640 : Self.macMinWidth, minHeight: 640)
         #endif
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.newNotebookSheet)
@@ -114,6 +120,13 @@ struct NewNotebookView: View {
             loadPhoto()
         }
     }
+
+    /// Preview 260 + covers ≥ `coverColumnMinWidth` + paper 390 (+ dividers): the four cover columns never touch
+    /// and their names never wrap (round 3: at 1000 pt the tiles touched and «Foto propia…» was squeezed to 10 pt).
+    static let previewColumnWidth: CGFloat = 260
+    static let paperColumnWidth: CGFloat = 390
+    static let coverColumnMinWidth: CGFloat = 360
+    static let macMinWidth: CGFloat = previewColumnWidth + coverColumnMinWidth + paperColumnWidth + 2
 
     private var columns: some View {
         HStack(alignment: .top, spacing: 0) {
@@ -179,7 +192,7 @@ struct NewNotebookView: View {
             Spacer()
         }
         .padding(24)
-        .frame(width: 290)
+        .frame(width: Self.previewColumnWidth)
     }
 
     private var coverPreview: some View {
@@ -197,7 +210,7 @@ struct NewNotebookView: View {
     private var coverColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Portada · 16 diseños").scaledFont(13, weight: .semibold, relativeTo: .subheadline).padding(.bottom, 10)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 14) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 70), spacing: 12), count: 4), spacing: 14) {
                 ForEach(CoverDesign.vectorDesigns, id: \.self) { d in
                     coverChoice(d)
                 }
@@ -205,19 +218,22 @@ struct NewNotebookView: View {
             Text("Color").scaledFont(13, weight: .semibold, relativeTo: .subheadline).padding(.top, 18).padding(.bottom, 10)
             HStack(spacing: 10) {
                 colorRow
-                Button("Foto propia…") { choosePhoto() }
-                    .buttonStyle(.bordered)
-                    .padding(.leading, 8)
-                    .accessibilityIdentifier(AccessibilityID.newNotebookPhoto)
             }
+            // Its own row, never compressed (it shared the colors' row and was squeezed to a sliver on the Mac).
+            Button("Foto propia…") { choosePhoto() }
+                .buttonStyle(.bordered)
+                .fixedSize()
+                .padding(.top, 12)
+                .accessibilityHint("Usa una imagen como portada")
+                .accessibilityIdentifier(AccessibilityID.newNotebookPhoto)
             if let error {
                 Text(error).scaledFont(12, relativeTo: .subheadline).foregroundStyle(Theme.danger).padding(.top, 8)
             }
             Spacer()
         }
-        .padding(.horizontal, 26)
+        .padding(.horizontal, 22)
         .padding(.vertical, 24)
-        .frame(maxWidth: .infinity)
+        .frame(minWidth: Self.coverColumnMinWidth, maxWidth: .infinity)
     }
 
     private func coverChoice(_ d: CoverDesign) -> some View {
@@ -244,6 +260,8 @@ struct NewNotebookView: View {
             .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityIdentifier(AccessibilityID.cover(d.rawValue))
             Text(d.displayName).scaledFont(11, relativeTo: .caption).foregroundStyle(selected ? Theme.accent : Theme.secondaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
     }
 
@@ -328,11 +346,18 @@ struct NewNotebookView: View {
             .labelsHidden()
             .accessibilityLabel("Orientación")
             .frame(width: 200)
+            Toggle("Línea de margen", isOn: $draft.margin)
+                .scaledFont(13, relativeTo: .subheadline)
+                .disabled(!PaperChoice.allowsMargin(draft.template))
+                .accessibilityHint("Línea vertical a 25 mm del borde izquierdo, en papel rayado")
+                .accessibilityIdentifier(AccessibilityID.paperMargin)
+                .frame(width: 280, alignment: .leading)
+                .padding(.top, 20)
             Spacer()
         }
-        .padding(.horizontal, 26)
+        .padding(.horizontal, 22)
         .padding(.vertical, 24)
-        .frame(width: 400)
+        .frame(width: Self.paperColumnWidth)
     }
 
     private func templateChoice(_ t: PaperTemplate) -> some View {
@@ -353,6 +378,8 @@ struct NewNotebookView: View {
             Text(t.displayName).scaledFont(11, relativeTo: .caption)
                 .foregroundStyle(selected ? Theme.accent : Theme.secondaryText)
                 .fontWeight(selected ? .semibold : .regular)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
     }
 

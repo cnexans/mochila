@@ -275,8 +275,10 @@ private fun LibretaStore.importArchive(input: InputStream, temp: File, folderId:
         val mutable = LinkedHashMap(ej.objectValue ?: throw r.fail("", "no es un objeto"))
         mutable["id"] = nid.json
         mutable["pageId"] = page.json
-        val e = Element.fromJson(JsonValue.Obj(mutable))
-        if (!SortKey.isValid(e.zKey)) throw r.fail("zKey", "no válida")
+        val parsed = Element.fromJson(JsonValue.Obj(mutable))
+        if (!SortKey.isValid(parsed.zKey)) throw r.fail("zKey", "no válida")
+        // Hostile cached formulas (over the SVG parsing budget) are dropped: typeset again or shown as TeX.
+        val e = parsed.copy(content = parsed.content.droppingOverBudgetMath())
         elements.add(e)
     }
 

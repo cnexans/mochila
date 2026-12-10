@@ -78,4 +78,62 @@ class HostileInputTest {
         val e = runCatching { TextData.fromJson(big.json) }.exceptionOrNull()
         assertTrue(e?.message?.contains("ocupan demasiado") == true)
     }
+
+    /** Review round 3 (LibretaCore `test_svgParsing_isLinearAndBudgeted`): unmatched close tags are O(1), over-budget SVGs are not drawn and are dropped when stored. */
+    @Test
+    fun svgParsingIsLinearAndBudgeted() {
+        val vb = "<svg viewBox=\"0 0 10 10\">"
+        val unmatched = vb + "<g>".repeat(500) + "</h>".repeat(150_000) + "<path d=\"M0 0L1 1\"/>" + "</g>".repeat(500) + "</svg>"
+        var start = System.nanoTime()
+        assertTrue(MathSvg.withinBudget(unmatched))
+        assertEquals(1, MathSvg.parse(unmatched)?.shapes?.size)
+        assertTrue((System.nanoTime() - start) / 1e9 < 3)
+        start = System.nanoTime()
+        assertEquals(1, MathSvg.parse(vb + "<text>" + "&".repeat(300_000) + "</text></svg>")?.shapes?.size)
+        assertTrue((System.nanoTime() - start) / 1e9 < 3)
+        assertEquals("a&bAB<&nope;&&#x0000000041;&#xD800;", XmlScanner.decodeEntities("a&amp;b&#x41;&#66;&lt;&nope;&&#x0000000041;&#xD800;"))
+        val deep = vb + "<g>".repeat(MathSvg.MAX_DEPTH + 1) + "</svg>"
+        val many = vb + "<g/>".repeat(MathSvg.MAX_ELEMENTS + 1) + "</svg>"
+        val long = vb + "<path d=\"M0 0" + "L1 1".repeat(MathSvg.MAX_PATH_COMMANDS) + "\"/></svg>"
+        for (svg in listOf(deep, many, long)) {
+            assertFalse(MathSvg.withinBudget(svg))
+            assertEquals(null, MathSvg.parse(svg))
+            assertTrue(MathSvg.items(MathCache("", false, svg, 10.0, 10.0, 0.0), Point.zero, RGBAColor.black).isEmpty())
+        }
+        assertTrue(MathSvg.withinBudget(vb + "<g>".repeat(MathSvg.MAX_DEPTH - 1) + "</svg>"))
+        assertTrue(MathSvg.withinBudget("<svg/>"))
+        val ok = MathCache("x", false, "<svg viewBox=\"0 0 10 10\"><path d=\"M0 0L1 1\"/></svg>", 7.0, 10.0, 3.0)
+        val text = TextData.of(Rect(0.0, 0.0, 100.0, 40.0), "\$x\$ \$y\$", math = listOf(ok, ok.copy(tex = "y", svg = deep)))
+        assertEquals(listOf("x"), text.droppingOverBudgetMath().math.map { it.tex })
+    }
+
+    /** Review round 3 (LibretaCore `test_typeset_timeBudgetAndMemo`): a formula over the time limit is «Fórmula demasiado compleja», results are memoized, a refresh stops typesetting new formulas once its budget is spent. */
+    @Test
+    fun typesetTimeBudgetAndMemo() {
+        val svg = "<svg viewBox=\"0 -750 500 1000\"><path d=\"M0 0L1 1\"/></svg>"
+        var calls = 0
+        val t = MathTypesetter { tex, _ ->
+            calls++
+            if (tex == "slow") Thread.sleep(400)
+            if (tex == "bad") "{\"error\":\"Undefined control sequence\"}" else "{\"svg\":\"${svg.replace("\"", "\\\"")}\"}"
+        }
+        t.timeLimitMs = 200
+        val e = runCatching { t.typeset("slow", false) }.exceptionOrNull() as? MathError
+        assertEquals(MathTypesetter.TOO_COMPLEX, e?.message)
+        runCatching { t.typeset("slow", false) }
+        runCatching { t.typeset("bad", false) }
+        runCatching { t.typeset("bad", false) }
+        t.typeset("x", false)
+        t.typeset("x", false)
+        assertEquals(3, calls)
+        // An engine that can stop MathJax reports the timeout itself.
+        val stopping = MathTypesetter(object : MathEngine {
+            override fun typeset(tex: String, display: Boolean) = error("not called")
+            override fun typeset(tex: String, display: Boolean, timeoutMs: Long): String = throw MathTimeoutException()
+        })
+        assertEquals(MathTypesetter.TOO_COMPLEX, runCatching { stopping.typeset("y", false) }.exceptionOrNull()?.message)
+        val text = TextData.of(Rect(0.0, 0.0, 100.0, 40.0), "\$x\$ \$q\$")
+        assertEquals(listOf("x"), t.refresh(text, 0).math.map { it.tex })
+        assertEquals(listOf("x", "q"), t.refresh(text).math.map { it.tex })
+    }
 }

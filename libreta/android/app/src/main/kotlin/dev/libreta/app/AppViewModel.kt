@@ -22,6 +22,7 @@ import dev.libreta.core.NotebookSummary
 import dev.libreta.core.OperationLog
 import dev.libreta.core.PagePosition
 import dev.libreta.core.PaperSpec
+import dev.libreta.core.PdfImporter
 import dev.libreta.core.PdfLimits
 import dev.libreta.core.Rect
 import dev.libreta.core.SearchHit
@@ -73,7 +74,10 @@ sealed class LibraryFilter {
     object Trash : LibraryFilter()
 }
 
-data class FolderEntry(val folder: Folder, val notebookCount: Int, val childCount: Int)
+data class FolderEntry(val folder: Folder, val notebookCount: Int, val childCount: Int) {
+    /** What the folder chip shows, as on Mac and iPad: its notebooks plus its subfolders (a folder of folders is not «0»). */
+    val count: Int get() = notebookCount + childCount
+}
 
 data class LibraryState(
     val filter: LibraryFilter = LibraryFilter.All,
@@ -133,7 +137,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     init {
         Tools.load(app)
         viewModelScope.launch {
-            withContext(Libraries.dispatcher) { Libraries.maintain(store) }
+            withContext(Libraries.dispatcher) {
+                Libraries.maintain(store)
+                Documents.cleanUp(app)
+            }
             refresh()
         }
     }
@@ -297,7 +304,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun folderForImports(): String? = (_library.value.filter as? LibraryFilter.InFolder)?.folderId
 
-    /** A `.libreta` or a PDF (by content), as a new notebook. */
+    /**
+     * A `.libreta` or a PDF (by content), as a new notebook. Neither is read whole into memory here: the archive
+     * streams into the core, the PDF goes through a temporary file ([Documents]).
+     */
     fun importDocument(uri: Uri, open: Boolean = true) {
         val name = displayName(uri) ?: "Documento"
         _busy.value = "Importando «$name»…"
@@ -305,13 +315,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val folder = folderForImports()
             val r = withContext(Libraries.dispatcher) {
                 runCatching {
-                    val bytes = readUri(uri, LibretaArchive.MAX_ARCHIVE_BYTES.toLong())
-                    val head = String(bytes, 0, min(1024, bytes.size), Charsets.ISO_8859_1)
-                    if (head.contains("%PDF-")) {
-                        if (bytes.size > PdfLimits.MAX_BYTES) throw LibretaException(LibretaErrorCode.INVALID, "El PDF es demasiado grande")
-                        store.importPdf(bytes, name, folder).notebook
-                    } else {
-                        store.importNotebook(bytes, folder).notebook
+                    Documents.open(context, uri).use { input ->
+                        if (Documents.isPdf(Documents.peek(input))) {
+                            Documents.withTempCopy(context, input, "pdf", PdfLimits.MAX_BYTES.toLong(), PdfImporter.TOO_LARGE) { file ->
+                                store.importPdf(file, name, folder).notebook
+                            }
+                        } else {
+                            store.importNotebook(input, folder).notebook
+                        }
                     }
                 }
             }
@@ -330,9 +341,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         Exports.exportFile(context, Formatting.fileName(title, LibretaArchive.FILE_EXTENSION)).also { Exports.libreta(store, notebookId, it) }
     }
 
+    /** «Guardar en Archivos»: the `.libreta` streamed into the chosen document (never whole in memory). */
     fun exportLibretaTo(notebookId: String, uri: Uri) = act("No se pudo guardar", {
-        val bytes = Exports.libreta(store, notebookId)
-        context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } ?: throw LibretaException(LibretaErrorCode.IO, "No se pudo escribir el archivo")
+        val out = context.contentResolver.openOutputStream(uri, "wt") ?: throw LibretaException(LibretaErrorCode.IO, "No se pudo escribir el archivo")
+        out.use { Exports.libreta(store, notebookId, it) }
     }) { message("Guardado") }
 
     /** PDF of a notebook (or some pages): drawn off the store thread, page by page (`progress(done, total)`). */

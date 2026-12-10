@@ -117,7 +117,7 @@ fun LibraryScreen(vm: AppViewModel, host: AppHost, snackbar: SnackbarHostState) 
     val busy by vm.busy.collectAsState()
     var dialog by remember { mutableStateOf<LibraryDialog?>(null) }
     var searching by remember { mutableStateOf(false) }
-    val wide = LocalConfiguration.current.screenWidthDp >= 840
+    val wide = widthClass() == WidthClass.EXPANDED
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
 
@@ -334,11 +334,15 @@ private fun NotebookGrid(vm: AppViewModel, state: LibraryState, host: AppHost, o
         }
         return
     }
-    val coverPx = with(LocalDensity.current) { 160.dp.roundToPx() }
+    // Larger covers and more air on foldables and tablets (Adaptive.kt).
+    val size = widthClass()
+    val minCover = WidthClass.coverMinWidth(size)
+    val coverPx = with(LocalDensity.current) { (minCover + 24.dp).roundToPx() }
+    val gap = if (size == WidthClass.COMPACT) 16.dp else 24.dp
     LazyVerticalGrid(
-        GridCells.Adaptive(150.dp), Modifier.fillMaxSize().testTag("library.grid"),
-        contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
+        GridCells.Adaptive(minCover), Modifier.fillMaxSize().testTag("library.grid"),
+        contentPadding = PaddingValues(gap, 8.dp, gap, 96.dp),
+        horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap),
     ) {
         items(state.folderTiles, key = { "f:" + it.folder.id }) { entry -> FolderTile(vm, entry, onDialog) }
         // «Importar PDF» lives in «Nueva» (as in the Library mockup): the grid holds folders and covers only.
@@ -356,12 +360,12 @@ private fun FolderTile(vm: AppViewModel, entry: FolderEntry, onDialog: (LibraryD
             shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer,
             modifier = Modifier.height(56.dp).fillMaxWidth()
                 .combinedClickable(onClick = { vm.show(LibraryFilter.InFolder(entry.folder.id)) }, onLongClick = { menu = true })
-                .semantics { contentDescription = "Carpeta «${entry.folder.title}», ${entry.notebookCount} libretas" }
+                .semantics { contentDescription = "Carpeta «${entry.folder.title}», ${entry.count} elementos" }
                 .testTag("folder:" + entry.folder.title),
         ) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Folder, null)
-                Text("${entry.folder.title} · ${entry.notebookCount}", Modifier.padding(start = 8.dp).weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${entry.folder.title} · ${entry.count}", Modifier.padding(start = 8.dp).weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         DropdownMenu(menu, { menu = false }) {
@@ -377,7 +381,7 @@ private fun FolderTile(vm: AppViewModel, entry: FolderEntry, onDialog: (LibraryD
 private fun NotebookCard(vm: AppViewModel, summary: NotebookSummary, coverPx: Int, onDialog: (LibraryDialog) -> Unit) {
     val nb = summary.notebook
     var menu by remember { mutableStateOf(false) }
-    val subtitle = Formatting.date(nb.updatedAt) + " · " + Formatting.pages(summary.pageCount)
+    val subtitle = Formatting.notebookSubtitle(nb.updatedAt, summary.pageCount, summary.firstPage?.background is dev.libreta.core.PageBackground.Pdf)
     Column(
         Modifier.combinedClickable(onClick = { vm.openNotebook(nb.id) }, onLongClick = { menu = true })
             .semantics { contentDescription = "Libreta «${nb.title}», $subtitle" }
