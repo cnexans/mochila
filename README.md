@@ -1,10 +1,36 @@
 # Apps de Carlos Nexans
 
-Monorepo con mis apps. Cada una vive en su carpeta, con su propio Makefile, especificación y pruebas.
+Monorepo con mis apps nativas para macOS, iPad y Android. Cada una vive en su carpeta, con su propio Makefile,
+especificación, núcleo compartido (Swift y su port a Kotlin) y pruebas end-to-end.
 
-| App | Qué es | Plataformas |
-| --- | --- | --- |
-| [lienzo](lienzo/) | Tableros visuales para ideas, con CLI y servidor MCP para agentes | macOS, iPad, Android |
-| [libreta](libreta/) | Cuadernos digitales estilo GoodNotes: escritura a mano, Markdown, LaTeX y PDFs (open source, MIT) | macOS, iPad, Android |
+| App | Qué es | Plataformas | Versión |
+| --- | --- | --- | --- |
+| [Lienzo](lienzo/) | Tableros visuales para ideas (notas, enlaces, vídeos, imágenes, flechas), nativo para IA: los agentes leen y editan la misma biblioteca con la CLI `lienzo` o su servidor MCP | macOS, iPad, Android | [0.1.0](https://github.com/cnexans/apps/releases/tag/lienzo-v0.1.0) |
+| [Libreta](libreta/) | Cuadernos digitales al estilo GoodNotes: escritura a mano con Apple Pencil o S Pen, Markdown, LaTeX, PDFs anotables y escritura a texto | macOS, iPad, Android | [0.1.0](https://github.com/cnexans/apps/releases/tag/libreta-v0.1.0) |
 
-Cada app conserva su historial de git (importado con `git subtree`).
+Las dos apps guardan todo en local (SQLite), sin cuentas ni servidores. La interfaz está en español; el código y la
+documentación técnica, en inglés.
+
+## Compilar
+
+Se compila en un Mac con Apple silicon, Xcode 26 y XcodeGen (`brew install xcodegen`); la parte de Android usa
+Android Studio y su SDK. Cada app explica sus requisitos y sus targets de `make` en su README:
+
+```sh
+cd libreta   # o lienzo
+make build   # núcleo + CLI
+make test    # pruebas del núcleo y de la CLI
+```
+
+Las versiones se publican como releases de código fuente con la etiqueta `<app>-v<versión>`.
+
+## Estructura
+
+Cada app conserva su historial de git (importado con `git subtree`). Las apps no comparten código entre sí: Libreta
+tomó a Lienzo como referencia y copió lo que necesitaba.
+
+## Licencia
+
+[MIT](LICENSE) © 2026 Carlos Nexans, para todo el repositorio. Puedes usar, copiar, modificar y distribuir el código,
+también en productos comerciales, siempre que conserves el aviso de copyright y el texto de la licencia (la
+atribución). Cada app lista sus componentes de terceros en su `THIRD_PARTY_NOTICES.md`.

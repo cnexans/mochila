@@ -1,7 +1,7 @@
 # Lienzo — build spec (stage 1)
 
-Source of truth for implementation. Human-facing RFC (Spanish): https://claude.ai/artifact/Bi71UnjyrJhekZiz6LQkDv
-UI mockups: https://claude.ai/artifact/YGDrSXhoR1euKkFyq3ArTC
+Source of truth for implementation. Human-facing RFC (Spanish): a private Claude artifact, not public
+UI mockups: a private Claude artifact, not public
 
 Lienzo is a native macOS app (Milanote-like) for visual maps of notes, links, images and YouTube videos,
 with hierarchical boards. It is **AI native**: a CLI (`lienzo`) and an MCP server (`lienzo mcp`) let agents

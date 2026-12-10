@@ -118,4 +118,6 @@ otras imágenes se rechaza. Detalles en [docs/CORE_API.md](docs/CORE_API.md#exch
 
 ## Licencia
 
-[MIT](LICENSE) © 2026 Carlos Nexans. Componentes de terceros: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[MIT](LICENSE) © 2026 Carlos Nexans. Puedes usar, copiar, modificar y distribuir el código, también en productos
+comerciales, siempre que conserves el aviso de copyright y el texto de la licencia (la atribución). Componentes de
+terceros: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

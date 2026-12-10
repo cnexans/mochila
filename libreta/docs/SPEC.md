@@ -1,7 +1,7 @@
 # Libreta — stage 1 spec
 
-Status: approved scope (2026-12-08). RFC (Spanish, for the user): https://claude.ai/artifact/EFyACu4mE2emrjZG6CxsCD
-Mockups: https://claude.ai/artifact/QA8GzbW8N6ngR7oADxLTXc (5 artboards: iPad editor, new notebook, Android S Pen on black
+Status: approved scope (2026-12-08). RFC (Spanish, for the user): a private Claude artifact, not public
+Mockups (5 artboards: iPad editor, new notebook, Android S Pen on black
 paper, Mac library, Mac PDF with lasso). A local copy of the mockup sources is in `docs/mockups/` (HTML, open in a browser
 for reference; they use a small runtime, read them as markup). Follow their layout, vocabulary and look.
 
@@ -14,7 +14,7 @@ The one exception, requested by the user on 2026-12-08: **"Escritura a texto"** 
 done with on-device platform recognizers only — see its section. Out of scope: iPhone, collaboration, audio recording,
 hyperlinked planners, sticker store, infinite canvas, search inside handwriting that was not converted.
 
-It reuses the ecosystem proven in the sibling repo `/Users/carlos/Projects/lienzo` (read-only reference; copy and adapt
+It reuses the ecosystem proven in the sibling app `../lienzo` (read-only reference; copy and adapt
 code, never import from it or modify it): Swift package core + XcodeGen apps (macOS + iPad) + Kotlin/Compose Android with a
 Kotlin port of the core, a shared conformance corpus run by both, Makefile with local e2e targets.
 
@@ -672,7 +672,7 @@ so; both cores follow them and `conformance/` pins them.
   what was inflated before the damage. An `/Encrypt` that is not a well-formed standard handler (`/Filter /Standard`,
   integer V 1/2/4/5, R 2–6 and P, 32-byte O and U, 48 from R 5, plus UE) is ignored and the file opens unencrypted.
 - **Repository layout**: Libreta and Lienzo are meant to live as siblings in one monorepo of the user's apps
-  (`apps/libreta`, `apps/lienzo`): the sibling repo named at the top is now `/Users/carlos/Projects/apps/lienzo`.
+  (`apps/libreta`, `apps/lienzo`): the sibling repo named at the top is `apps/lienzo`.
   Paths inside this repo stay relative to `libreta/`, and Lienzo is still only a read-only reference.
 
 ### Cores, 2026-12-10 (review round 4)

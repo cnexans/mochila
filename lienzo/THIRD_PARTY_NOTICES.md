@@ -1,0 +1,15 @@
+# Third-party notices
+
+Lienzo is MIT licensed (see `LICENSE`). It depends on the following third-party work. None of it is copied into
+this repository: the build tools download each one, and it ships inside the built apps under its own license.
+
+| Component | Used by | License |
+| --- | --- | --- |
+| [Swift Argument Parser](https://github.com/apple/swift-argument-parser) | `lienzo` CLI | Apache License 2.0, © Apple Inc. and the Swift project authors |
+| [Kotlin](https://github.com/JetBrains/kotlin) and [kotlinx.coroutines](https://github.com/Kotlin/kotlinx.coroutines) | Android `:core` and `:app` | Apache License 2.0, © JetBrains s.r.o. and contributors |
+| [AndroidX](https://developer.android.com/jetpack/androidx) (Core, Activity, Lifecycle, SQLite) and [Jetpack Compose](https://developer.android.com/jetpack/compose) (UI, Material 3, Material Icons) | Android `:app`, `:core` | Apache License 2.0, © The Android Open Source Project |
+| [OkHttp](https://github.com/square/okhttp) | Android link previews | Apache License 2.0, © Square, Inc. |
+| [Coil](https://github.com/coil-kt/coil) (compose, svg) | Android images | Apache License 2.0, © Coil Contributors |
+| [JUnit 4](https://github.com/junit-team/junit4) | Android tests only | Eclipse Public License 1.0 |
+
+The Apache License 2.0 text: https://www.apache.org/licenses/LICENSE-2.0

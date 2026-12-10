@@ -118,7 +118,7 @@ Plan errors are prefixed with the op index: `"op #2 (connect): unknown plan refe
   `Actor.isAgent(_:)` → true for everything except `user` / `user:<name>`.
   `Actor.normalize(_ raw: String?)` → `""`/nil → `agent:cli`; `user`, `user:*`, `agent:*` kept; anything else → `agent:<raw>`.
   `Actor.displayName(_:)` → strips `agent:`/`user:`.
-- `LienzoVersion.current` (`"0.0.1"`), `LienzoVersion.schema` (1).
+- `LienzoVersion.current` (`"0.1.0"`), `LienzoVersion.schema` (1).
 - `LienzoJSON.encoder` (sorted keys, dates as unix seconds, no slash escaping), `.prettyEncoder`, `.compactEncoder`,
   `.decoder` (dates from unix seconds), `LienzoJSON.string(_ value, pretty:)`.
   **Always use these coders for LienzoCore models** so `Date`s are unix seconds.

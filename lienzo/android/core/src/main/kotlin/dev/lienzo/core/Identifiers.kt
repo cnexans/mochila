@@ -4,7 +4,7 @@ import java.security.SecureRandom
 
 /** Library version and schema version (`PRAGMA user_version`). */
 object LienzoVersion {
-    const val CURRENT = "0.0.1"
+    const val CURRENT = "0.1.0"
     const val SCHEMA = 1
 }
 

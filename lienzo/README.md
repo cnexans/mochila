@@ -312,3 +312,9 @@ usa `lienzo export … --format lienzo --with-children`.
 - `docs/MOBILE_NOTES.md`: notas de implementación de iPad y Android (incluye la instalación en el iPad).
 - `conformance/README.md`: el corpus de comportamiento compartido.
 - `skill/lienzo/SKILL.md`: la skill de Claude Code.
+
+## Licencia
+
+[MIT](LICENSE) © 2026 Carlos Nexans. Puedes usar, copiar, modificar y distribuir el código, también en productos
+comerciales, siempre que conserves el aviso de copyright y el texto de la licencia (la atribución). Componentes de
+terceros: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
