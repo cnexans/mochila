@@ -240,6 +240,13 @@ final class CanvasDocumentView: NSView {
     private var trackingArea: NSTrackingArea?
     private var pendingInkEventTime: TimeInterval?
     private var lastEraserPreview: CFTimeInterval = 0
+    /// While a selection is dragged: the pointer (window coordinates) and ⇧, for the auto-scroll that moves the page
+    /// under a still pointer; the page the drag started on stays loaded however far it scrolls.
+    private var dragWindowPoint: CGPoint = .zero
+    private var dragConstrain = false
+    private var autoScrollTimer: Timer?
+    private var lastAutoScroll: CFTimeInterval = 0
+    private var pinnedPageId: String?
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
@@ -323,7 +330,8 @@ final class CanvasDocumentView: NSView {
     func visibleAreaChanged() {
         updatePageViews()
         let r = visibleRect0
-        if initialScrollFinished, let i = model.layout.dominantIndex(in: r), i != model.currentPageIndex, !model.gestureActive {
+        if initialScrollFinished, let d = model.layout.dominantIndex(in: r), case let i = model.visiblePageIndex(dominant: d),
+           i != model.currentPageIndex, !model.gestureActive {
             model.currentPageIndex = i
         }
         scheduleDetail()
@@ -338,6 +346,7 @@ final class CanvasDocumentView: NSView {
         let keepRange = model.layout.visibleIndices(in: keep)
         var keepIds = Set<String>()
         for i in keepRange { keepIds.insert(model.pages[i].id) }
+        if let pinned = pinnedPageId { keepIds.insert(pinned) }
         for (id, v) in pageViews where !keepIds.contains(id) {
             v.removeFromSuperview()
             pageViews[id] = nil
@@ -556,8 +565,14 @@ final class CanvasDocumentView: NSView {
             let shape = model.tools.lassoMode == .rectangle ? Lasso.rectangle(from: start, to: p) : points
             pageView(at: i)?.setLasso(shape)
         case .selection(var d):
-            updateSelectionDrag(&d, doc: doc, constrain: event.modifierFlags.contains(.shift))
+            dragWindowPoint = event.locationInWindow
+            dragConstrain = event.modifierFlags.contains(.shift)
+            updateSelectionDrag(&d, doc: doc, constrain: dragConstrain)
             gesture = .selection(d)
+            if d.hit == .inside {
+                updateDropTarget()
+                updateAutoScroll()
+            }
         case .pan(let start, let origin):
             guard let clip = enclosingScrollView?.contentView else { return }
             let dx = (event.locationInWindow.x - start.x) / CGFloat(magnification)
@@ -644,7 +659,7 @@ final class CanvasDocumentView: NSView {
         gesture = .ink(g)
         updateWet(g)
         host?.inkProbe(active: true)
-        if model.tools.tool != .shapes || model.tools.shapeKind == nil {
+        if model.tools.tool.snapsOnHold(shapeKind: model.tools.shapeKind) {
             holdTimer?.invalidate()
             holdTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in self?.checkHold() }
         }
@@ -747,6 +762,9 @@ final class CanvasDocumentView: NSView {
         pv?.setWet(path: nil, paint: nil)
         let pageId = model.pages[g.pageIndex].id
         let handwritingMode = model.tools.tool == .handwriting
+        // The pen is up: the «Escritura a texto» pause runs again, whatever happens to this stroke (stored, a gesture,
+        // a tap); strokeAdded restarts it too.
+        defer { handwriting.penUp() }
         // SPEC (Lasso): a tap on a text box or image selects it, with any tool. In «Escritura a texto» a tap is the
         // dot of an i, so it stays ink.
         if !handwritingMode, style.shape == nil,
@@ -841,6 +859,7 @@ final class CanvasDocumentView: NSView {
     private func beginSelectionDrag(pageIndex i: Int, hit: SelectionGeometry.Hit, start: Point) {
         guard let sel = model.selection, let pv = pageView(at: i) else { return }
         model.gestureActive = true
+        pinnedPageId = pv.page.id
         host?.positionMenu()
         gesture = .selection(SelectionDrag(pageIndex: i, hit: hit, start: start, targetIndex: i))
         let els = model.selectedElements
@@ -848,7 +867,7 @@ final class CanvasDocumentView: NSView {
             if case .stroke(let s, _) = e.content { return s.width * 2 } else { return 0 }
         }.max() ?? 0))
         pv.beginPreview(image: nil, rect: rect)
-        model.render.renderElements(els, pageSize: pv.page.paper.pageSize, rect: rect, scale: max(1, magnification * backing),
+        model.render.renderElements(els, page: pv.page, rect: rect, scale: max(1, magnification * backing),
                                     key: "preview.\(pv.page.id)") { [weak self, weak pv] image in
             guard let self, let pv, case .selection = self.gesture else { return }
             pv.setPreviewImage(image)
@@ -872,7 +891,19 @@ final class CanvasDocumentView: NSView {
     private func finishSelectionDrag(_ d: SelectionDrag) {
         model.gestureActive = false
         host?.endInteraction()
+        stopAutoScroll()
+        pinnedPageId = nil
+        let dropTarget = model.selectionDropPageId
+        if dropTarget != nil { model.selectionDropPageId = nil }
         guard let pv = pageView(at: d.pageIndex) else { return }
+        if let target = dropTarget {
+            // Dropped on a page thumbnail: the selection moves to that page (one undo step), where it was on its own.
+            pv.endPreview(committed: false)
+            pv.setExcluded([])
+            model.dropSelection(onPage: target)
+            pv.renderIfNeeded(model: model, magnification: magnification, backing: backing)
+            return
+        }
         guard d.moved, d.transform != .identity else {
             pv.endPreview(committed: false)
             pv.setExcluded([])
@@ -892,6 +923,65 @@ final class CanvasDocumentView: NSView {
             model.transformSelection(d.transform)
         }
         pv.renderIfNeeded(model: model, magnification: magnification, backing: backing)
+    }
+
+    /// The page thumbnail under the pointer while the selection is dragged (highlighted in the sidebar).
+    private func updateDropTarget() {
+        guard let content = window?.contentView else { return }
+        let p = content.convert(dragWindowPoint, from: nil)
+        // SwiftUI's global space: the window's content, y down.
+        let global = CGPoint(x: p.x, y: content.isFlipped ? p.y : content.bounds.height - p.y)
+        let target = model.selectionDropTarget(at: global)
+        if model.selectionDropPageId != target { model.selectionDropPageId = target }
+    }
+
+    /// Starts or stops scrolling while the dragged selection is near the canvas's top or bottom edge.
+    private func updateAutoScroll() {
+        guard autoScrollVelocity() != 0 else { stopAutoScroll(); return }
+        guard autoScrollTimer == nil else { return }
+        lastAutoScroll = CACurrentMediaTime()
+        let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.autoScrollTick() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        autoScrollTimer = timer
+    }
+
+    private func stopAutoScroll() {
+        autoScrollTimer?.invalidate()
+        autoScrollTimer = nil
+    }
+
+    /// Screen points per second for the pointer's place in the visible canvas (`DragAutoScroll`).
+    private func autoScrollVelocity() -> Double {
+        guard let clip = enclosingScrollView?.contentView else { return 0 }
+        let p = clip.convert(dragWindowPoint, from: nil)
+        // Only over the canvas (not over the thumbnails beside it).
+        guard p.x >= clip.bounds.minX, p.x <= clip.bounds.maxX else { return 0 }
+        let m = max(magnification, 0.01)
+        let y = Double(p.y - clip.bounds.minY) * m
+        return DragAutoScroll.velocity(y: clip.isFlipped ? y : Double(clip.bounds.height) * m - y,
+                                       minY: 0, maxY: Double(clip.bounds.height) * m)
+    }
+
+    private func autoScrollTick() {
+        guard case .selection(var d) = gesture, let sv = enclosingScrollView else { stopAutoScroll(); return }
+        let now = CACurrentMediaTime()
+        let dt = min(0.05, now - lastAutoScroll)
+        lastAutoScroll = now
+        let v = autoScrollVelocity()
+        guard v != 0 else { stopAutoScroll(); return }
+        let clip = sv.contentView
+        guard bounds.height > clip.bounds.height else { stopAutoScroll(); return }
+        var origin = clip.bounds.origin
+        let maxY = max(0, bounds.height - clip.bounds.height)
+        origin.y = min(max(0, origin.y + CGFloat(v * dt / max(magnification, 0.01))), maxY)
+        guard origin.y != clip.bounds.origin.y else { return }
+        clip.scroll(to: origin)
+        sv.reflectScrolledClipView(clip)
+        // The page moved under the pointer: the selection follows it.
+        updateSelectionDrag(&d, doc: convert(dragWindowPoint, from: nil), constrain: dragConstrain)
+        gesture = .selection(d)
     }
 
     /// The selection box in the host view's coordinates (to place the floating menu).

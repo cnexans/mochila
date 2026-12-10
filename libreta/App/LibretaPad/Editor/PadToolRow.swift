@@ -2,7 +2,9 @@ import LibretaCore
 import SwiftUI
 
 /// The iPad tool row (docs/mockups/Main): the 10 tools + «Fórmula» + «Imagen» (Fotos, Archivos, Cámara) as 44 pt
-/// targets, then the shared contextual options of the current tool. In narrow windows the row scrolls sideways.
+/// targets, then the shared contextual options of the current tool. When the row is wider than the screen (the lasso's
+/// options on an 11-inch iPad in landscape, narrow windows) it scrolls sideways, and the hidden side fades out under a
+/// chevron button that scrolls there (round 4: «Seleccionar todo» sat past the edge with nothing to say so).
 /// The palettes a Pencil double tap asks for («mostrar colores», «mostrar grosor») open from here.
 struct PadToolRow: View {
     @Bindable var tools: ToolState
@@ -13,17 +15,37 @@ struct PadToolRow: View {
     var onImage: (PadImageSource) -> Void
     var onToolChosen: (EditorTool) -> Void
     @Environment(\.horizontalSizeClass) private var sizeClass
+    /// The visible width of the row, and the content's frame in it (x < 0 once scrolled).
+    @State private var rowWidth: CGFloat = 0
+    @State private var content: CGRect = .zero
+    private static let space = "pad.toolRow"
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
-                toolGroup
-                Rectangle().fill(Theme.border).frame(width: 1, height: 28).accessibilityHidden(true)
-                ContextualToolRow(tools: tools, editor: editor, paper: paper)
-                    .fixedSize(horizontal: true, vertical: false)
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    toolGroup.id(Edge.leading)
+                    Rectangle().fill(Theme.border).frame(width: 1, height: 28).accessibilityHidden(true)
+                    ContextualToolRow(tools: tools, editor: editor, paper: paper)
+                        .fixedSize(horizontal: true, vertical: false)
+                    Color.clear.frame(width: 1, height: 1).id(Edge.trailing).accessibilityHidden(true)
+                }
+                .padding(.horizontal, 12)
+                .frame(minWidth: 0, alignment: .leading)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { content = $0 }
             }
-            .padding(.horizontal, 12)
-            .frame(minWidth: 0, alignment: .leading)
+            .coordinateSpace(name: Self.space)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
+            .overlay(alignment: .trailing) {
+                if Self.overflow(content: content, width: rowWidth).trailing {
+                    edgeHint(.trailing) { withAnimation { proxy.scrollTo(Edge.trailing, anchor: .trailing) } }
+                }
+            }
+            .overlay(alignment: .leading) {
+                if Self.overflow(content: content, width: rowWidth).leading {
+                    edgeHint(.leading) { withAnimation { proxy.scrollTo(Edge.leading, anchor: .leading) } }
+                }
+            }
         }
         .frame(height: 56)
         .popover(isPresented: $state.showColors) {
@@ -47,6 +69,42 @@ struct PadToolRow: View {
                     .accessibilityIdentifier(PadAccessibilityID.widthPopover)
                 }
         }
+    }
+
+    /// Which sides of the row hide content (more than a point of it).
+    static func overflow(content: CGRect, width: CGFloat) -> (leading: Bool, trailing: Bool) {
+        guard width > 0, content.width > width + 1 else { return (false, false) }
+        return (content.minX < -1, content.maxX > width + 1)
+    }
+
+    /// A fade over the hidden side with a chevron that scrolls there.
+    private func edgeHint(_ edge: Edge, action: @escaping () -> Void) -> some View {
+        let trailing = edge == .trailing
+        return HStack(spacing: 0) {
+            if trailing {
+                LinearGradient(colors: [Theme.chrome.opacity(0), Theme.chrome], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 28)
+                    .allowsHitTesting(false)
+            }
+            Button(action: action) {
+                Image(systemName: trailing ? "chevron.right" : "chevron.left")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.secondaryText)
+                    .frame(width: 32, height: 44)
+                    .background(Theme.chrome)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(trailing ? "Más opciones" : "Volver al principio de la barra")
+            .accessibilityHint(trailing ? "Desplaza la barra de herramientas hasta el final" : "Desplaza la barra de herramientas al principio")
+            .accessibilityIdentifier(trailing ? PadAccessibilityID.toolRowMore : PadAccessibilityID.toolRowBack)
+            if !trailing {
+                LinearGradient(colors: [Theme.chrome, Theme.chrome.opacity(0)], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 28)
+                    .allowsHitTesting(false)
+            }
+        }
+        .frame(height: 56)
     }
 
     private var toolGroup: some View {

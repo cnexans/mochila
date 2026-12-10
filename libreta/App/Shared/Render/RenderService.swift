@@ -77,13 +77,13 @@ final class RenderService: @unchecked Sendable {
         return PageRasterizer.render(list, rect: rect, scale: scale, renderer: renderer)
     }
 
-    /// Renders only `elements` (transparent), cropped to `rect` (page points).
-    func renderElements(_ elements: [Element], pageSize: Size, rect: Rect, scale: Double, key: String,
+    /// Renders only `elements` as drawn on `page` (transparent), cropped to `rect` (page points).
+    func renderElements(_ elements: [Element], page: Page, rect: Rect, scale: Double, key: String,
                         completion: @escaping (CGImage?) -> Void) {
         let token = claim(key)
         queue.async { [weak self] in
             guard let self, self.isCurrent(key, token) else { DispatchQueue.main.async { completion(nil) }; return }
-            let list = PageScene.elementsList(size: pageSize, elements: elements, cache: self.cache)
+            let list = PageScene.elementsList(page: page, elements: elements, cache: self.cache)
             let image = PageRasterizer.render(list, rect: rect, scale: scale, renderer: self.renderer, opaque: false)
             DispatchQueue.main.async { completion(self.isCurrent(key, token) ? image : nil) }
         }

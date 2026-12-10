@@ -119,18 +119,22 @@ internal class PdfLexer(
                 val map = LinkedHashMap<String, PdfObj>()
                 while (true) {
                     skipSpace()
-                    if (pos >= b.size) break
+                    // Cut off by the end of the file: unreadable for CoreGraphics (m045, a trailer cut inside its /ID).
+                    if (pos >= b.size) { if (!contentStream) throw PdfSyntaxException() else break }
                     if (at(pos) == '>'.code && pos + 1 < b.size && at(pos + 1) == '>'.code) { pos += 2; break }
-                    val key = next(refs, depth + 1) ?: break
-                    if (key !is PdfObj.Name) continue
-                    val value = next(refs, depth + 1) ?: break
-                    if (!map.containsKey(key.name)) map[key.name] = value
+                    val key = next(refs, depth + 1) ?: if (!contentStream) throw PdfSyntaxException() else break
+                    // A key that is not a name: CoreGraphics cannot read the object (probed 2026-12-10, m255/m452).
+                    if (key !is PdfObj.Name) { if (!contentStream) throw PdfSyntaxException() else continue }
+                    val value = next(refs, depth + 1) ?: if (!contentStream) throw PdfSyntaxException() else break
+                    map[key.name] = value // a repeated key: the last one counts, as CoreGraphics (m004)
                 }
                 val dict = PdfObj.Dict(map)
                 // `stream` keyword after the dictionary.
                 val save = pos
                 val word = peekWord(pos)
-                if (word != null && word.first == "stream") {
+                // In a content stream `stream` is just an unknown operator (a stream whose `endstream` is missing runs
+                // into the next object's: its text is read, as CoreGraphics does).
+                if (word != null && word.first == "stream" && !contentStream) {
                     pos = word.second
                     if (pos < b.size && at(pos) == 13) pos++
                     if (pos < b.size && at(pos) == 10) pos++
@@ -145,9 +149,21 @@ internal class PdfLexer(
                 var hi = -1
                 while (pos < b.size && at(pos) != '>'.code) {
                     val h = hex(at(pos)); pos++
-                    if (h < 0) continue
+                    if (h < 0) {
+                        // Only hex digits and white space: anything else (or no `>`) makes the object unreadable for
+                        // CoreGraphics (m417, m234); in a content stream the string ends there and reading goes on
+                        // from that character.
+                        if (!isWhite(at(pos - 1))) {
+                            if (!contentStream) throw PdfSyntaxException()
+                            pos--
+                            if (hi >= 0) out.write(hi * 16)
+                            return PdfObj.Str(out.toByteArray())
+                        }
+                        continue
+                    }
                     if (hi < 0) hi = h else { out.write(hi * 16 + h); hi = -1 }
                 }
+                if (pos >= b.size && !contentStream) throw PdfSyntaxException()
                 if (hi >= 0) out.write(hi * 16)
                 if (pos < b.size) pos++
                 return PdfObj.Str(out.toByteArray())
@@ -157,13 +173,21 @@ internal class PdfLexer(
                 val items = ArrayList<PdfObj>()
                 while (true) {
                     skipSpace()
-                    if (pos >= b.size) break
+                    if (pos >= b.size) { if (!contentStream) throw PdfSyntaxException() else break }
                     if (at(pos) == ']'.code) { pos++; break }
-                    items.add(next(refs, depth + 1) ?: break)
+                    val item = next(refs, depth + 1) ?: break
+                    // In a content stream an operator (or stray delimiter) inside an array drops the array: tokens are
+                    // skipped, without nesting, up to the next `]`, after which reading goes on; with no `]` the rest
+                    // of the content is lost (CoreGraphics, probed 2026-12-10: pdf/mutants.json).
+                    if (contentStream && item is PdfObj.Op) return if (skipToArrayEnd()) PdfObj.Op("") else null
+                    items.add(item)
                 }
                 return PdfObj.Arr(items)
             }
             c == ']'.code || c == '>'.code || c == ')'.code || c == '{'.code || c == '}'.code -> {
+                // A stray delimiter or a PostScript brace inside an object's array or dictionary: unreadable for
+                // CoreGraphics (m409; a `)` as a dictionary value).
+                if (depth > 0 && !contentStream) throw PdfSyntaxException()
                 pos++
                 return PdfObj.Op(c.toChar().toString())
             }
@@ -197,6 +221,24 @@ internal class PdfLexer(
                     "null" -> PdfObj.Null
                     else -> if (depth > 0 && !contentStream) throw PdfSyntaxException() else PdfObj.Op(word)
                 }
+            }
+        }
+    }
+
+    /** Skips raw tokens (strings read as strings; `[`, `<<`, `>>` not nested) through the next `]`; false at the end. */
+    private fun skipToArrayEnd(): Boolean {
+        while (true) {
+            skipSpace()
+            if (pos >= b.size) return false
+            val c = at(pos)
+            when {
+                c == ']'.code -> { pos++; return true }
+                c == '('.code -> literalString()
+                c == '<'.code && pos + 1 < b.size && at(pos + 1) == '<'.code -> pos += 2
+                c == '>'.code && pos + 1 < b.size && at(pos + 1) == '>'.code -> pos += 2
+                c == '<'.code -> next(refs = false, depth = 1)
+                isDelim(c) -> pos++
+                else -> while (pos < b.size && isRegular(at(pos))) pos++
             }
         }
     }
@@ -350,7 +392,8 @@ internal class PdfLexer(
 /** A parsed PDF file: cross-reference table, trailer, objects (lazily parsed), decryption with an empty password. */
 internal class PdfDocument private constructor(val data: ByteArray) {
     private sealed class Entry {
-        data class At(val offset: Int) : Entry()
+        /** `gen`: the entry's generation (a reference must name it, as CoreGraphics checks; 0 in object streams). */
+        data class At(val offset: Int, val gen: Int = 0) : Entry()
         data class InStream(val stream: Int, val index: Int) : Entry()
     }
 
@@ -429,10 +472,12 @@ internal class PdfDocument private constructor(val data: ByteArray) {
                 val count = (lx.next(refs = false) as? PdfObj.Num)?.value?.toInt() ?: return null
                 for (k in 0 until count) {
                     val off = (lx.next(refs = false) as? PdfObj.Num)?.value?.toLong() ?: return null
-                    lx.next(refs = false) // generation
-                    val type = (lx.next(refs = false) as? PdfObj.Op)?.name ?: return null
+                    val gen = (lx.next(refs = false) as? PdfObj.Num)?.value?.toInt()?.takeIf { it in 0..65535 } ?: return null
+                    // An entry that is not `offset gen n|f` (generation 0…65535) makes the table unreadable (rebuilt),
+                    // as CoreGraphics (probed 2026-12-10, m057/m471).
+                    val type = (lx.next(refs = false) as? PdfObj.Op)?.name?.takeIf { it == "n" || it == "f" } ?: return null
                     val num = start + k
-                    if (type == "n" && off > 0 && !xref.containsKey(num)) xref[num] = Entry.At(off.toInt())
+                    if (type == "n" && off > 0 && !xref.containsKey(num)) xref[num] = Entry.At(off.toInt(), gen)
                     if (type == "f" && !xref.containsKey(num)) xref[num] = Entry.At(-1)
                 }
             }
@@ -469,7 +514,7 @@ internal class PdfDocument private constructor(val data: ByteArray) {
                 val num = start + k
                 if (xref.containsKey(num)) continue
                 when (type) {
-                    1L -> xref[num] = Entry.At(f2.toInt())
+                    1L -> xref[num] = Entry.At(f2.toInt(), f3.toInt())
                     2L -> xref[num] = Entry.InStream(f2.toInt(), f3.toInt())
                     else -> xref[num] = Entry.At(-1)
                 }
@@ -500,9 +545,12 @@ internal class PdfDocument private constructor(val data: ByteArray) {
                 val numEnd = j + 1
                 while (j >= 0 && data[j] in '0'.code.toByte()..'9'.code.toByte()) j--
                 val numStart = j + 1
-                if (genEnd > genStart && numEnd > numStart && genStart > numEnd) {
+                // `n g obj` stands on its own: `/Coun2 0 obj` is not an object (CoreGraphics, m364).
+                val bounded = numStart == 0 || !PdfLexer.isRegular(data[numStart - 1].toInt() and 0xFF)
+                if (bounded && genEnd > genStart && numEnd > numStart && genStart > numEnd) {
                     val num = String(data, numStart, numEnd - numStart, Charsets.ISO_8859_1).toIntOrNull()
-                    if (num != null) xref[num] = Entry.At(numStart)
+                    val gen = String(data, genStart, genEnd - genStart, Charsets.ISO_8859_1).toIntOrNull() ?: 0
+                    if (num != null) xref[num] = Entry.At(numStart, gen)
                 }
             }
             if (c == 't'.code && i + 7 <= n && String(data, i, 7, Charsets.ISO_8859_1) == "trailer") {
@@ -560,7 +608,8 @@ internal class PdfDocument private constructor(val data: ByteArray) {
         val n = lx.next(refs = false) as? PdfObj.Num ?: return null
         val gen = (lx.next(refs = false) as? PdfObj.Num)?.value?.toInt() ?: return null
         if (lx.next(refs = false) != PdfObj.Op("obj")) return null
-        if (n.value.toInt() != num) return null
+        // The number in the `n g obj` header is not checked against the entry (CoreGraphics reads it, m245).
+        if (n.real) return null
         val o = try {
             lx.next()
         } catch (e: PdfNestingException) {
@@ -592,10 +641,28 @@ internal class PdfDocument private constructor(val data: ByteArray) {
         return out
     }
 
+    /**
+     * The object a reference leads to. As CoreGraphics (probed 2026-12-10, conformance malformed-gen-*): an object not
+     * read yet is found only when the reference names the generation of its cross-reference entry (`5 1 R` to an entry
+     * `… 00000 n` resolves to nothing); one already read is found by its number alone (a page's `/Parent 2 1 R` still
+     * leads to the page-tree node it was reached from). The generation in the object's own `n g obj` header is not
+     * looked at.
+     */
     fun resolve(o: PdfObj?, depth: Int = 0): PdfObj? {
         var cur = o
         var d = depth
-        while (cur is PdfObj.Ref && d < 32) { cur = obj(cur.num); d++ }
+        while (cur is PdfObj.Ref && d < 32) {
+            if (!cache.containsKey(cur.num)) {
+                val entryGen = when (val e = xref[cur.num]) {
+                    is Entry.At -> e.gen
+                    is Entry.InStream -> 0
+                    null -> return null
+                }
+                if (entryGen != cur.gen) return null
+            }
+            cur = obj(cur.num)
+            d++
+        }
         return if (cur is PdfObj.Ref) null else cur
     }
 
@@ -757,11 +824,11 @@ internal class PdfDocument private constructor(val data: ByteArray) {
     }
 
     /** An attribute of a page, inherited from its `Parent` chain. */
-    fun inherited(page: PdfObj.Dict, key: String): PdfObj? {
+    fun inherited(page: PdfObj.Dict, key: String, accept: (PdfObj) -> Boolean = { true }): PdfObj? {
         var node: PdfObj.Dict? = page
         var depth = 0
         while (node != null && depth < 64) {
-            resolve(node[key])?.let { return it }
+            resolve(node[key])?.let { if (accept(it)) return it }
             node = dict(node["Parent"])
             depth++
         }

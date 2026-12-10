@@ -138,6 +138,7 @@ object JsonParser {
         fun obj(depth: Int): JsonValue {
             pos++
             val out = LinkedHashMap<String, JsonValue>()
+            val keys = KeyIdentities()
             skipWhitespace()
             if (pos < bytes.size && at(pos) == '}'.code) { pos++; return JsonValue.Obj(out) }
             while (true) {
@@ -149,7 +150,7 @@ object JsonParser {
                 pos++
                 skipWhitespace()
                 val v = value(depth + 1)
-                if (out.containsKey(key)) throw fail("clave repetida \"$key\"")
+                if (!keys.add(key)) throw fail("clave repetida \"$key\"")
                 out[key] = v
                 skipWhitespace()
                 if (pos >= bytes.size) throw fail("fin inesperado")
@@ -274,7 +275,22 @@ object JsonParser {
         }
     }
 
-    /** Strict UTF-8 decoding (null on malformed input, like Swift's `String(bytes:encoding:)`). */
+    /**
+     * Duplicate-key detection (LibretaCore `JSONParser`): keys that are canonically equivalent (equal after NFC, such
+     * as «é» precomposed and «e» + U+0301, or U+212A KELVIN SIGN and «K») are the same key, as in Swift, whose
+     * dictionaries cannot hold both.
+     */
+    internal class KeyIdentities {
+        private val seen = HashSet<String>()
+
+        /** False when an equivalent key was already added. */
+        fun add(key: String): Boolean {
+            val ascii = key.all { it.code < 0x80 }
+            return seen.add(if (ascii) key else java.text.Normalizer.normalize(key, java.text.Normalizer.Form.NFC))
+        }
+    }
+
+    /** Strict UTF-8 decoding that keeps every scalar, a leading U+FEFF included (null on malformed input). */
     fun strictUtf8(b: ByteArray): String? = try {
         Charsets.UTF_8.newDecoder()
             .onMalformedInput(CodingErrorAction.REPORT)

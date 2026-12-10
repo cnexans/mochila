@@ -132,6 +132,12 @@ final class PadCanvasView: UIView {
     private var didInitialScroll = false
     private var initialScrollFinished = false
     private var keyboardInset: CGFloat = 0
+    /// While a selection is dragged: the touch in this view's coordinates (the auto-scroll moves the page under a
+    /// still finger), the scroll's display link, and the page the drag started on (kept loaded however far it goes).
+    var dragPoint: CGPoint = .zero
+    var autoScrollLink: CADisplayLink?
+    var lastAutoScroll: CFTimeInterval = 0
+    var pinnedPageId: String?
     var lastAppliedPolicy: TouchPolicy?
 
     var magnification: Double { Double(scrollView.zoomScale) }
@@ -265,8 +271,8 @@ final class PadCanvasView: UIView {
 
     func visibleAreaChanged() {
         updatePageViews()
-        if initialScrollFinished, let i = model.layout.dominantIndex(in: visibleDocumentRect), i != model.currentPageIndex,
-           !model.gestureActive {
+        if initialScrollFinished, let d = model.layout.dominantIndex(in: visibleDocumentRect),
+           case let i = model.visiblePageIndex(dominant: d), i != model.currentPageIndex, !model.gestureActive {
             model.currentPageIndex = i
         }
         scheduleDetail()
@@ -281,6 +287,7 @@ final class PadCanvasView: UIView {
         let wanted = model.layout.visibleIndices(in: near)
         var keepIds = Set<String>()
         for i in model.layout.visibleIndices(in: keep) where model.pages.indices.contains(i) { keepIds.insert(model.pages[i].id) }
+        if let pinned = pinnedPageId { keepIds.insert(pinned) }
         for (id, v) in pageViews where !keepIds.contains(id) {
             v.removeFromSuperview()
             pageViews[id] = nil

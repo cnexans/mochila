@@ -4,6 +4,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -40,26 +41,39 @@ data class EraseResult(
 object Eraser {
     const val MIN_PIECE_LENGTH = 1.0
 
-    fun erase(path: List<Point>, radius: Double, mode: EraserMode, elements: List<Element>): EraseResult {
+    fun erase(path: List<Point>, radius: Double, mode: EraserMode, elements: List<Element>): EraseResult =
+        erase(path, radius, mode, elements, cull = true)
+
+    /** `cull = false` tests every stroke segment against every path segment (the reference the culling matches). */
+    internal fun erase(path: List<Point>, radius: Double, mode: EraserMode, elements: List<Element>, cull: Boolean): EraseResult {
         val cleanPath = path.filter { it.x.isFinite() && it.y.isFinite() }
         if (cleanPath.isEmpty() || !radius.isFinite() || radius < 0) return EraseResult()
         val pathBounds = Rect.bounding(cleanPath) ?: return EraseResult()
         val removed = ArrayList<String>()
         val pieces = ArrayList<ElementContent>()
         val splits = ArrayList<EraseSplit>()
+        val segments = PathSegments(cleanPath)
         for (e in elements) {
             val c = e.content as? ElementContent.Stroke ?: continue
             val style = c.style
             if (mode == EraserMode.HIGHLIGHTER_ONLY && style.tool != InkTool.HIGHLIGHTER) continue
             if (!e.bounds.intersects(pathBounds.outsetBy(radius))) continue
+            // Only the path segments near the stroke can touch it (Swift `Eraser.erase`, review round 5).
+            val near = if (cull) segments.near(e.bounds.minX, e.bounds.minY, e.bounds.maxX, e.bounds.maxY, radius + 1, null) else segments.all
+            if (cleanPath.size > 1 && near.isEmpty()) continue
+            val sub = PathSegments.Subset(segments, near, cull)
             val points = e.strokePoints()
             when (mode) {
                 EraserMode.STROKE, EraserMode.HIGHLIGHTER_ONLY ->
-                    if (touches(points, style, cleanPath, radius)) removed.add(e.id)
+                    if (touches(points, style, sub, radius)) removed.add(e.id)
                 EraserMode.PRECISE -> {
                     // Pieces of a pressure-less tapered stroke keep its taper as pressure.
-                    val cut = cut(InkGeometry.taperedPressures(points, style), style, cleanPath, radius) ?: continue
-                    val plain = style.copy(shape = null)
+                    val cut = cut(InkGeometry.taperedPressures(points, style), style, sub, radius) ?: continue
+                    // The pieces keep the stroke's grain (they are new elements with ids of their own).
+                    val plain = style.copy(
+                        shape = null,
+                        grain = if (style.tool == InkTool.PENCIL && style.grain == null) InkGeometry.seed(e.id) else style.grain,
+                    )
                     val contents = cut.map { ElementContent.stroke(plain, it) }
                     removed.add(e.id)
                     pieces.addAll(contents)
@@ -81,29 +95,133 @@ object Eraser {
     fun split(points: List<StrokePoint>, style: StrokeStyle, path: List<Point>, radius: Double): List<List<StrokePoint>> {
         val cleanPath = path.filter { it.x.isFinite() && it.y.isFinite() }
         if (cleanPath.isEmpty() || !radius.isFinite() || radius < 0) return listOf(points)
-        return cut(InkGeometry.taperedPressures(points, style), style, cleanPath, radius) ?: listOf(points)
+        val segments = PathSegments(cleanPath)
+        return cut(InkGeometry.taperedPressures(points, style), style, PathSegments.Subset(segments, segments.all, true), radius)
+            ?: listOf(points)
     }
 
-    internal fun touches(points: List<StrokePoint>, style: StrokeStyle, path: List<Point>, radius: Double): Boolean {
+    /**
+     * The eraser polyline with each segment's bounding box and a uniform grid over them (Swift
+     * `Eraser.PathSegments`): a stroke segment is tested only against the path segments whose box comes within its
+     * reach (+ 1 pt). Exact; candidates in path order.
+     */
+    internal class PathSegments(val path: List<Point>) {
+        private val n = maxOf(path.size - 1, 0)
+        private val minX = DoubleArray(n)
+        private val minY = DoubleArray(n)
+        private val maxX = DoubleArray(n)
+        private val maxY = DoubleArray(n)
+        private val cell: Double
+        private val originX: Double
+        private val originY: Double
+        private val columns: Int
+        private val rows: Int
+        private val grid: Array<IntArray>
+        private val wide = ArrayList<Int>()
+
+        init {
+            var lx = Double.POSITIVE_INFINITY
+            var ly = Double.POSITIVE_INFINITY
+            var hx = Double.NEGATIVE_INFINITY
+            var hy = Double.NEGATIVE_INFINITY
+            for (j in 0 until n) {
+                val p = path[j]
+                val q = path[j + 1]
+                minX[j] = swiftMin(p.x, q.x); minY[j] = swiftMin(p.y, q.y); maxX[j] = swiftMax(p.x, q.x); maxY[j] = swiftMax(p.y, q.y)
+                lx = swiftMin(lx, minX[j]); ly = swiftMin(ly, minY[j]); hx = swiftMax(hx, maxX[j]); hy = swiftMax(hy, maxY[j])
+            }
+            var size = CELL_SIZE
+            if (n > 0) {
+                while (((hx - lx) / size + 1) * ((hy - ly) / size + 1) > MAX_CELLS.toDouble()) size *= 2
+            }
+            cell = size
+            originX = if (n > 0) lx else 0.0
+            originY = if (n > 0) ly else 0.0
+            columns = if (n > 0) ((hx - lx) / size).toInt() + 1 else 0
+            rows = if (n > 0) ((hy - ly) / size).toInt() + 1 else 0
+            val lists = Array(columns * rows) { ArrayList<Int>() }
+            for (i in 0 until n) {
+                val c0 = ((minX[i] - originX) / size).toInt()
+                val c1 = ((maxX[i] - originX) / size).toInt()
+                val r0 = ((minY[i] - originY) / size).toInt()
+                val r1 = ((maxY[i] - originY) / size).toInt()
+                if ((c1 - c0 + 1) * (r1 - r0 + 1) > MAX_CELLS_PER_SEGMENT) { wide.add(i + 1); continue }
+                for (r in r0..r1) for (col in c0..c1) lists[r * columns + col].add(i + 1)
+            }
+            grid = Array(lists.size) { lists[it].toIntArray() }
+        }
+
+        val all: List<Int> get() = if (path.size > 1) (1 until path.size).toList() else emptyList()
+
+        /** Segment indices j (ascending) whose box comes within `margin` of the box. */
+        fun near(x0: Double, y0: Double, x1: Double, y1: Double, margin: Double, among: List<Int>?): List<Int> {
+            val lx = x0 - margin
+            val ly = y0 - margin
+            val hx = x1 + margin
+            val hy = y1 + margin
+            fun hit(j: Int): Boolean {
+                val i = j - 1
+                return !(minX[i] > hx || maxX[i] < lx || minY[i] > hy || maxY[i] < ly)
+            }
+            if (among != null) return among.filter(::hit)
+            if (path.size <= 1) return emptyList()
+            if (!lx.isFinite() || !ly.isFinite() || !hx.isFinite() || !hy.isFinite()) return (1 until path.size).filter(::hit)
+            val c0 = maxOf(0, floor((lx - originX) / cell).toInt())
+            val c1 = minOf(columns - 1, floor((hx - originX) / cell).toInt())
+            val r0 = maxOf(0, floor((ly - originY) / cell).toInt())
+            val r1 = minOf(rows - 1, floor((hy - originY) / cell).toInt())
+            val found = java.util.TreeSet<Int>()
+            if (c0 <= c1 && r0 <= r1) {
+                for (r in r0..r1) for (col in c0..c1) for (j in grid[r * columns + col]) found.add(j)
+            }
+            found.addAll(wide)
+            return found.filter(::hit)
+        }
+
+        /** Some segments of the path (all of it when the path is one point). */
+        class Subset(val segments: PathSegments, val indices: List<Int>, val cull: Boolean) {
+            val path: List<Point> get() = segments.path
+
+            fun near(a: Point, b: Point, rho: Double): Subset {
+                if (!cull) return this
+                return Subset(
+                    segments,
+                    segments.near(swiftMin(a.x, b.x), swiftMin(a.y, b.y), swiftMax(a.x, b.x), swiftMax(a.y, b.y), rho + 1, indices),
+                    true,
+                )
+            }
+        }
+
+        companion object {
+            const val CELL_SIZE = 32.0
+            const val MAX_CELLS = 65_536
+            const val MAX_CELLS_PER_SEGMENT = 64
+        }
+    }
+
+    internal fun touches(points: List<StrokePoint>, style: StrokeStyle, path: PathSegments.Subset, radius: Double): Boolean {
         val first = points.firstOrNull() ?: return false
         if (points.size == 1) {
             val r = radius + InkGeometry.reach(first, style)
-            return distanceSquared(path, first.point, first.point) <= r * r
+            return distanceSquared(path.near(first.point, first.point, r), first.point, first.point) <= r * r
         }
         var prevReach = InkGeometry.reach(first, style)
         for (i in 1 until points.size) {
             val rb = InkGeometry.reach(points[i], style)
             val r = radius + swiftMax(prevReach, rb)
             prevReach = rb
-            if (distanceSquared(path, points[i - 1].point, points[i].point) <= r * r) return true
+            val a = points[i - 1].point
+            val b = points[i].point
+            if (distanceSquared(path.near(a, b, r), a, b) <= r * r) return true
         }
         return false
     }
 
-    internal fun distanceSquared(path: List<Point>, a: Point, b: Point): Double {
+    internal fun distanceSquared(sub: PathSegments.Subset, a: Point, b: Point): Double {
+        val path = sub.path
         if (path.size == 1) return InkMath.segmentDistanceSquared(path[0].x, path[0].y, a.x, a.y, b.x, b.y)
         var best = Double.POSITIVE_INFINITY
-        for (j in 1 until path.size) {
+        for (j in sub.indices) {
             val d = InkMath.segmentSegmentDistanceSquared(a, b, path[j - 1], path[j])
             if (d < best) best = d
             if (best == 0.0) break
@@ -119,11 +237,11 @@ object Eraser {
         return InkGeometry.reach(p, style)
     }
 
-    internal fun cut(points: List<StrokePoint>, style: StrokeStyle, path: List<Point>, radius: Double): List<List<StrokePoint>>? {
+    internal fun cut(points: List<StrokePoint>, style: StrokeStyle, path: PathSegments.Subset, radius: Double): List<List<StrokePoint>>? {
         val first = points.firstOrNull() ?: return null
         if (points.size == 1) {
             val r = radius + InkGeometry.reach(first, style)
-            return if (distanceSquared(path, first.point, first.point) < r * r) emptyList() else null
+            return if (distanceSquared(path.near(first.point, first.point, r), first.point, first.point) < r * r) emptyList() else null
         }
         val pieces = ArrayList<List<StrokePoint>>()
         var current = ArrayList<StrokePoint>()
@@ -142,7 +260,8 @@ object Eraser {
             var uy = 0.0
             if (len > 0) { ux = dx / len; uy = dy / len }
             val ext = swiftMax(extent(a, style, ux, uy), extent(b, style, ux, uy))
-            val erased = erasedIntervals(a.point, b.point, path, radius + ext)
+            val rho = radius + ext
+            val erased = erasedIntervals(a.point, b.point, path.near(a.point, b.point, rho), rho)
             if (erased.isNotEmpty()) touched = true
             var t = 0.0
             val kept = ArrayList<DoubleArray>()
@@ -165,7 +284,8 @@ object Eraser {
         return if (touched) pieces else null
     }
 
-    internal fun erasedIntervals(a: Point, b: Point, path: List<Point>, rho: Double): List<DoubleArray> {
+    internal fun erasedIntervals(a: Point, b: Point, sub: PathSegments.Subset, rho: Double): List<DoubleArray> {
+        val path = sub.path
         val intervals = ArrayList<DoubleArray>()
         val dx = b.x - a.x
         val dy = b.y - a.y
@@ -176,7 +296,7 @@ object Eraser {
             if (l < h) intervals.add(doubleArrayOf(l, h))
         }
         if (qa == 0.0) {
-            if (distanceSquared(path, a, a) < rho * rho) return listOf(doubleArrayOf(0.0, 1.0))
+            if (distanceSquared(sub, a, a) < rho * rho) return listOf(doubleArrayOf(0.0, 1.0))
             return emptyList()
         }
         val rho2 = rho * rho
@@ -193,7 +313,7 @@ object Eraser {
         if (path.size == 1) {
             disc(path[0])?.let { add(it[0], it[1]) }
         } else {
-            for (j in 1 until path.size) {
+            for (j in sub.indices) {
                 val c0 = path[j - 1]
                 val c1 = path[j]
                 var lo = Double.POSITIVE_INFINITY
@@ -396,6 +516,27 @@ object Lasso {
         return sx to (if (sx > 0) det / sx else 0.0)
     }
 
+    /**
+     * Scales of an image's own width and height under `t` (LibretaCore `Lasso.imageScales`): along its own axes when
+     * it is turned by a multiple of 90° ((sy, sx) at 90° / 270°), else uniform √|det| under a non-uniform scale or a
+     * shear; tolerances 1e-9 (relative).
+     */
+    fun imageScales(t: AffineTransform, rotation: Double): Pair<Double, Double> {
+        val (sx, sy) = axisScales(t)
+        val tolerance = 1e-9 * maxOf(sx, sy)
+        val shear = if (sx > 0) (t.a * t.c + t.b * t.d) / sx else 0.0
+        val quarters = if (rotation.isFinite()) rotation / 90 else 0.0
+        val nearest = roundHalfAwayFromZero(quarters)
+        if (abs(quarters - nearest) <= 1e-9) {
+            return if (abs(nearest) % 2.0 == 1.0) sy to sx else sx to sy
+        }
+        if (abs(sx - sy) <= tolerance && abs(shear) <= tolerance) return sx to sy
+        val f = t.scaleFactor
+        return f to f
+    }
+
+    private fun roundHalfAwayFromZero(v: Double): Double = if (v < 0) -kotlin.math.floor(-v + 0.5) else kotlin.math.floor(v + 0.5)
+
     fun gestureTransform(pivot: Point, sx: Double = 1.0, sy: Double = 1.0, degrees: Double = 0.0, dx: Double = 0.0, dy: Double = 0.0): AffineTransform {
         var t = AffineTransform.translation(-pivot.x, -pivot.y).concatenating(AffineTransform.scale(sx, sy))
         if (degrees != 0.0) t = t.concatenating(AffineTransform.rotation(degrees * Math.PI / 180))
@@ -450,8 +591,9 @@ object Lasso {
             is ElementContent.Image -> {
                 var data = content.data
                 val c = t.apply(data.frame.center)
-                val w = data.frame.w * sx
-                val h = data.frame.h * sy
+                val (ix, iy) = imageScales(t, data.rotation)
+                val w = data.frame.w * ix
+                val h = data.frame.h * iy
                 data = data.copy(frame = Rect(c.x - w / 2, c.y - h / 2, w, h))
                 if (rot != 0.0) {
                     var r = InkMath.normalizeDegrees(data.rotation + rot)
@@ -494,9 +636,10 @@ object Lasso {
 
     fun duplicate(elements: List<Element>, dx: Double, dy: Double): List<ElementContent> {
         if (!dx.isFinite() || !dy.isFinite()) invalid("Desplazamiento no válido")
-        if (dx == 0.0 && dy == 0.0) return elements.map { it.content }
+        // Copies keep the originals' pencil grain (`keepingGrain`).
+        if (dx == 0.0 && dy == 0.0) return elements.map { it.content.keepingGrain(it.id) }
         val t = AffineTransform.translation(dx, dy)
-        return elements.map { transformed(it.content, t, false) }
+        return elements.map { transformed(it.content.keepingGrain(it.id), t, false) }
     }
 
     fun pasteboardData(elements: List<Element>): ByteArray = CanonicalJson.bytes(
@@ -505,7 +648,7 @@ object Lasso {
             "version" to 1.json,
             "elements" to JsonValue.Arr(
                 elements.map { e ->
-                    val o = linkedMapOf("kind" to e.content.kind.raw.json, "data" to e.content.dataJson)
+                    val o = linkedMapOf("kind" to e.content.kind.raw.json, "data" to e.content.keepingGrain(e.id).dataJson)
                     e.content.strokeBlob?.let { o["stroke"] = Base64Text.encode(it).json }
                     JsonValue.Obj(o)
                 },
@@ -566,6 +709,12 @@ data class FittedShape(val kind: ShapeKind, val params: JsonValue, val points: L
 }
 
 object ShapeFitter {
+    /** A closed stroke thinner than this (pt across its principal axis) is a retraced line. */
+    const val THIN_MINIMUM = 5.0
+
+    /** … or thinner than this fraction of its length along the axis. */
+    const val THIN_RATIO = 0.04
+
     fun fit(points: List<StrokePoint>, thresholds: ShapeThresholds = ShapeThresholds.default): FittedShape? {
         val finite = points.filter { it.x.isFinite() && it.y.isFinite() }
         val pts = ArrayList<Point>(finite.size)
@@ -582,7 +731,21 @@ object ShapeFitter {
         for (i in 1 until pts.size) length += pts[i].distance(pts[i - 1])
         val e = thresholds.maxRelativeError
         val closed = pts.size >= 4 && pts[0].distance(pts[pts.size - 1]) <= thresholds.closeGap * length
-        val result = if (!closed) fitLine(pts, e) ?: fitArrow(pts, diag, e) else fitClosed(pts, diag, e)
+        val extents = if (closed) principalExtents(pts) else null
+        val result = when {
+            !closed -> fitLine(pts, e) ?: fitArrow(pts, diag, e)
+            // A thin closed stroke is a line drawn and retraced (Swift `ShapeFitter.fit`, review round 5).
+            extents != null && extents.second < swiftMax(THIN_MINIMUM, THIN_RATIO * extents.first) -> {
+                var far = pts[0]
+                var best = -1.0
+                for (p in pts) {
+                    val d = p.distance(pts[0])
+                    if (d > best) { best = d; far = p }
+                }
+                fitLine(pts, e, pts[0], far)
+            }
+            else -> fitClosed(pts, diag, e)
+        }
         val (kind, params) = result ?: return null
         val clean = cleanPoints(kind, params, finite)
         if (clean.isEmpty()) return null
@@ -604,9 +767,51 @@ object ShapeFitter {
 
     private fun obj(vararg pairs: Pair<String, Double>): JsonValue = jsonObj(*pairs.map { it.first to it.second.json }.toTypedArray())
 
-    internal fun fitLine(pts: List<Point>, e: Double): Pair<ShapeKind, JsonValue>? {
-        val a = pts[0]
-        val b = pts[pts.size - 1]
+    /** Extents (along, across) of the stroke's principal axis, unsnapped (Swift `principalExtents`). */
+    internal fun principalExtents(pts: List<Point>): Pair<Double, Double>? {
+        val n = pts.size
+        var w = 0.0
+        var mx = 0.0
+        var my = 0.0
+        for (i in 1 until n) {
+            val a = pts[i - 1]
+            val b = pts[i]
+            val l = a.distance(b)
+            w += l; mx += l * (a.x + b.x) / 2; my += l * (a.y + b.y) / 2
+        }
+        if (!(w > 0)) return null
+        mx /= w; my /= w
+        var sxx = 0.0
+        var syy = 0.0
+        var sxy = 0.0
+        for (i in 1 until n) {
+            val a = pts[i - 1]
+            val b = pts[i]
+            val l = a.distance(b)
+            val x = (a.x + b.x) / 2 - mx
+            val y = (a.y + b.y) / 2 - my
+            sxx += l * x * x; syy += l * y * y; sxy += l * x * y
+        }
+        val phi = 0.5 * atan2(2 * sxy, sxx - syy)
+        val ux = cos(phi)
+        val uy = sin(phi)
+        var ulo = Double.POSITIVE_INFINITY
+        var uhi = Double.NEGATIVE_INFINITY
+        var vlo = Double.POSITIVE_INFINITY
+        var vhi = Double.NEGATIVE_INFINITY
+        for (p in pts) {
+            val u = p.x * ux + p.y * uy
+            val v = -p.x * uy + p.y * ux
+            ulo = swiftMin(ulo, u); uhi = swiftMax(uhi, u); vlo = swiftMin(vlo, v); vhi = swiftMax(vhi, v)
+        }
+        val a = uhi - ulo
+        val b = vhi - vlo
+        return swiftMax(a, b) to swiftMin(a, b)
+    }
+
+    internal fun fitLine(pts: List<Point>, e: Double): Pair<ShapeKind, JsonValue>? = fitLine(pts, e, pts[0], pts[pts.size - 1])
+
+    internal fun fitLine(pts: List<Point>, e: Double, a: Point, b: Point): Pair<ShapeKind, JsonValue>? {
         val chord = a.distance(b)
         if (!(chord > 0)) return null
         var sum = 0.0

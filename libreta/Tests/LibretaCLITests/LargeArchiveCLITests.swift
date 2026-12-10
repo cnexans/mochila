@@ -87,4 +87,72 @@ final class LargeArchiveCLITests: CLITestCase {
         XCTAssertEqual(r.status, 0, r.stderr)
         XCTAssertEqual((try FileManager.default.attributesOfItem(atPath: back.path)[.size] as? Int) ?? 0, size)
     }
+
+    /// Writes a `.libreta` with `pages` pages of `perPage` copies of `element` (a stroke from a real export), streamed
+    /// to disk: about 550 bytes per stroke.
+    static func strokeArchive(to url: URL, notebook: JSONValue, element: JSONValue, pages: Int, perPage: Int) throws {
+        let digits = SortKey.digits
+        func key(_ i: Int) -> String { "b" + String(digits[i / 62]) + String(digits[i % 62]) }
+        precondition(perPage <= 62 * 62 && pages <= 62 * 62)
+        FileManager.default.createFile(atPath: url.path, contents: nil)
+        let h = try FileHandle(forWritingTo: url)
+        defer { try? h.close() }
+        var buf = Data()
+        func put(_ s: String) throws {
+            buf.append(Data(s.utf8))
+            if buf.count > 1 << 20 { try h.write(contentsOf: buf); buf.removeAll(keepingCapacity: true) }
+        }
+        guard var template = element.objectValue, let paper = notebook["defaultPaper"] else { throw CocoaError(.coderInvalidValue) }
+        try put("{\"assets\":[],\"elements\":[")
+        for p in 0..<pages {
+            for e in 0..<perPage {
+                template["id"] = .string("e\(p)-\(e)")
+                template["pageId"] = .string("p\(p)")
+                template["zKey"] = .string(key(e))
+                try put((p == 0 && e == 0 ? "" : ",") + CanonicalJSON.string(.object(template)))
+            }
+        }
+        try put("],\"format\":\"libreta\",\"notebook\":" + CanonicalJSON.string(notebook) + ",\"pages\":[")
+        for p in 0..<pages {
+            let page: JSONValue = .object(["background": .null, "bookmarked": .bool(false), "createdAt": .int(1), "id": .string("p\(p)"),
+                                           "paper": paper, "sortKey": .string(key(p)), "updatedAt": .int(1)])
+            try put((p == 0 ? "" : ",") + CanonicalJSON.string(page))
+        }
+        try put("],\"version\":1}")
+        try h.write(contentsOf: buf)
+    }
+
+    /// Review round 4: a `.libreta` with 200 000 strokes (≈ 110 MB) imports and exports in bounded memory: the
+    /// elements are spooled to disk while reading and inserted one at a time (before, import held every element twice
+    /// and peaked at ≈ 540 MB).
+    func test_strokeHeavyArchiveHasBoundedMemory() throws {
+        ok("new", "notebook", "Plantilla")
+        ok("new", "stroke", "Plantilla", "--random", "1", "--seed", "3")
+        let small = scratch.appendingPathComponent("plantilla.libreta")
+        ok("export", "Plantilla", "-o", small.path)
+        let doc = try JSONParser.parse(Data(contentsOf: small))
+        guard let notebook = doc["notebook"], let element = doc["elements"]?.arrayValue?.first else {
+            return XCTFail("no template element")
+        }
+        let big = scratch.appendingPathComponent("trazos.libreta")
+        try Self.strokeArchive(to: big, notebook: notebook, element: element, pages: 100, perPage: 2000)
+        let size = (try FileManager.default.attributesOfItem(atPath: big.path)[.size] as? Int) ?? 0
+        XCTAssertGreaterThan(size, 80_000_000)
+
+        let other = home.deletingLastPathComponent().appendingPathComponent("trazos-home")
+        let (imported, importRSS) = try measured(["import", big.path], home: other)
+        XCTAssertEqual(imported.status, 0, imported.stderr)
+        XCTAssertEqual(imported.json["elementCount"]?.intValue, 200_000)
+        XCTAssertEqual(imported.json["pageCount"]?.intValue, 100)
+        let id = imported.json["notebook"]?["id"]?.stringValue ?? ""
+        let back = scratch.appendingPathComponent("trazos-vuelta.libreta")
+        let (exported, exportRSS) = try measured(["export", id, "-o", back.path], home: other)
+        XCTAssertEqual(exported.status, 0, exported.stderr)
+        print("[perf] .libreta with 200 000 strokes (\(size / 1_000_000) MB): import peak RSS \(importRSS / 1_048_576) MB, export \(exportRSS / 1_048_576) MB")
+        let limit = 128 * 1024 * 1024
+        XCTAssertGreaterThan(importRSS, 0)
+        XCTAssertLessThan(importRSS, limit, "import peak RSS \(importRSS / 1_048_576) MB")
+        XCTAssertLessThan(exportRSS, limit, "export peak RSS \(exportRSS / 1_048_576) MB")
+        XCTAssertGreaterThan((try FileManager.default.attributesOfItem(atPath: back.path)[.size] as? Int) ?? 0, 80_000_000)
+    }
 }

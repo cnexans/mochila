@@ -27,7 +27,9 @@ final class TextBoxEditor: NSView, NSTextViewDelegate {
         let data = session.data
         textView.string = data.markdown
         textView.font = CoreTextBoxDrawer.font(data.font, size: data.size, bold: false, italic: false) as NSFont
-        textView.textColor = NSColor(cgColor: CGDisplayListRenderer.cgColor(RGBAColor(hex: data.color) ?? .black)) ?? .black
+        // Automatic ink (a paper's default ink) is typed in this paper's, as the page will draw it.
+        let ink = PaperPalette.resolved(RGBAColor(hex: data.color) ?? .black, on: paper)
+        textView.textColor = NSColor(cgColor: CGDisplayListRenderer.cgColor(ink)) ?? .black
         textView.insertionPointColor = NSColor(cgColor: TextEditorChrome.accent(paper: paper)) ?? .controlAccentColor
         textView.drawsBackground = false
         textView.isRichText = false

@@ -57,7 +57,19 @@ object SortKey {
     private const val ZERO = '0'
     private val SMALLEST_INTEGER = "A" + "0".repeat(26)
 
+    /** Longest key accepted (keys are ASCII): see the Swift core's `SortKey.maxLength`. */
+    const val MAX_LENGTH = 4096
+
+    private fun tooLong(): Nothing = invalid("Clave de orden demasiado larga (máximo $MAX_LENGTH caracteres)")
+
+    /** Key strictly between `a` and `b`, at most [MAX_LENGTH] long. */
     fun between(a: String?, b: String?): String {
+        val key = unboundedBetween(a, b)
+        if (key.length > MAX_LENGTH) tooLong()
+        return key
+    }
+
+    private fun unboundedBetween(a: String?, b: String?): String {
         if (a != null) validate(a)
         if (b != null) validate(b)
         if (a != null && b != null && a >= b) invalid("Claves de orden no ordenadas: $a >= $b")
@@ -119,8 +131,13 @@ object SortKey {
         false
     }
 
+    private val DIGIT_VALUE = IntArray(128) { -1 }.also { t -> DIGITS.forEachIndexed { i, c -> t[c.code] = i } }
+
+    private fun digitValue(c: Char): Int = if (c.code < 128) DIGIT_VALUE[c.code] else -1
+
     fun validate(key: String) {
-        if (key.isEmpty() || !key.all { DIGITS.indexOf(it) >= 0 }) invalid("Clave de orden no válida: $key")
+        if (key.length > MAX_LENGTH) tooLong()
+        if (key.isEmpty() || !key.all { digitValue(it) >= 0 }) invalid("Clave de orden no válida: $key")
         if (key == SMALLEST_INTEGER) invalid("Clave de orden no válida: $key")
         val i = integerPart(key)
         val f = key.substring(i.length)
@@ -139,19 +156,39 @@ object SortKey {
         return key.substring(0, len)
     }
 
+    /** Iterative, index-based port of the Swift core's `midpoint`: linear in the keys' length. */
     private fun midpoint(a: String, b: String?): String {
         if (b != null && a >= b) invalid("Claves de orden no ordenadas")
         if (a.lastOrNull() == ZERO || b?.lastOrNull() == ZERO) invalid("Clave de orden con cero final")
-        if (b != null) {
-            var n = 0
-            while (n < b.length && (if (n < a.length) a[n] else ZERO) == b[n]) n++
-            if (n > 0) return b.substring(0, n) + midpoint(a.substring(minOf(n, a.length)), b.substring(n))
+        val out = StringBuilder()
+        var ai = 0
+        var bi = 0
+        var bounded = b != null
+        while (true) {
+            if (bounded && b != null) {
+                var n = 0
+                while (bi + n < b.length && (if (ai + n < a.length) a[ai + n] else ZERO) == b[bi + n]) n++
+                if (n > 0) {
+                    out.append(b, bi, bi + n)
+                    ai = minOf(ai + n, a.length)
+                    bi += n
+                }
+            }
+            val digitA = if (ai < a.length) digitValue(a[ai]) else 0
+            val digitB = if (bounded && b != null) (if (bi < b.length) digitValue(b[bi]) else -1) else DIGITS.length
+            if (digitB - digitA > 1) {
+                out.append(DIGITS[(digitA + digitB + 1) / 2])
+                break
+            }
+            if (bounded && b != null && b.length - bi > 1) {
+                out.append(b[bi])
+                break
+            }
+            out.append(DIGITS[digitA])
+            ai = minOf(ai + 1, a.length)
+            bounded = false
         }
-        val digitA = if (a.isEmpty()) 0 else DIGITS.indexOf(a[0])
-        val digitB = if (b == null) DIGITS.length else if (b.isEmpty()) -1 else DIGITS.indexOf(b[0])
-        if (digitB - digitA > 1) return DIGITS[(digitA + digitB + 1) / 2].toString()
-        if (b != null && b.length > 1) return b.substring(0, 1)
-        return DIGITS[digitA].toString() + midpoint(if (a.isEmpty()) "" else a.substring(1), null)
+        return out.toString()
     }
 
     private fun incrementInteger(x: String): String? {

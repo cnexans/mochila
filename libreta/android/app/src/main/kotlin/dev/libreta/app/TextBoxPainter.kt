@@ -193,7 +193,7 @@ object TextBoxPainter {
     }
 
     /** Room for a typeset formula on the line; draws its cached SVG paths there. */
-    private class MathRun(val math: MathCache, val color: RGBAColor) : ReplacementSpan() {
+    internal class MathRun(val math: MathCache, val color: RGBAColor) : ReplacementSpan() {
         override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
             if (fm != null) {
                 val ascent = -ceil(math.height * K).toInt()
@@ -279,9 +279,12 @@ object TextBoxPainter {
                 else append(out, " ($message)", style.copy(color = errorColor, mono = false, size = style.size * 0.8, bold = false, italic = true))
                 return
             }
+            // The cache is typeset at the box's size: a formula takes its run's size (a formula in a heading is
+            // heading-sized), the cached SVG rescaled as the Apple drawer does (review round 5).
+            val sized = if (style.size == data.size) m else MathSvg.rescaled(m, style.size) ?: m
             val start = out.length
             out.append("￼")
-            out.setSpan(MathRun(m, rgba(style.color)), start, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            out.setSpan(MathRun(sized, rgba(style.color)), start, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
 
         var inFence = false

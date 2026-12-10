@@ -3,8 +3,10 @@ import LibretaCore
 
 /// The «Escritura a texto» mode of one canvas (Mac and iPad share it; docs/APP_NOTES.md "Escritura a texto"):
 ///
-/// - strokes drawn in the mode wait as pending ink; 0.8 s after the last one, or as soon as the pen starts a new line
-///   or another region of the page (`HandwritingLayout.startsNewRegion`), the pending ink is recognized;
+/// - strokes drawn in the mode wait as pending ink; 0.8 s after the pen lifts from the last one, or as soon as the pen
+///   starts a new line or another region of the page (`HandwritingLayout.startsNewRegion`), the pending ink is
+///   recognized. The pause runs only between strokes: `penDown` stops it and `penUp` / `strokeAdded` start it again,
+///   so a long stroke (one cursive word) never has the words before it recognized under the pen (as on Android);
 /// - while it is recognized the ink stays visible with a shimmer (`onRecognizing`);
 /// - the result replaces the ink in place (`EditorModel.replaceInkWithText`), or is inserted into the text box the
 ///   writing started in (`EditorModel.insertHandwriting`); when nothing is recognized the ink stays and a notice
@@ -27,6 +29,8 @@ final class HandwritingSession {
     private var targets: [String: (textId: String, index: Int?)] = [:]
     private(set) var recognizing: [String: Rect] = [:]
     private var timer: Timer?
+    /// Between `penDown` and the end of that stroke (`strokeAdded` / `penUp`): the pause does not run.
+    private(set) var penIsDown = false
 
     init(model: EditorModel?) { self.model = model }
 
@@ -35,6 +39,10 @@ final class HandwritingSession {
     /// The pen touches page `pageId` at `point` in the mode: recognizes what is pending elsewhere, or on this page
     /// when the pen moved to a new line or region; remembers the text box the writing starts in.
     func penDown(pageId: String, at point: Point) {
+        // The pause is between strokes, never while the pen writes.
+        timer?.invalidate()
+        timer = nil
+        penIsDown = true
         guard let model else { return }
         for (other, ids) in pending where other != pageId && !ids.isEmpty { flush(pageId: other) }
         if let ids = pending[pageId], !ids.isEmpty {
@@ -59,16 +67,28 @@ final class HandwritingSession {
         return model.applyHandwritingGesture(g, pageId: pageId)
     }
 
-    /// A stroke of the mode was stored: it waits for the pause.
+    /// A stroke of the mode was stored: it waits for the pause (which starts now, the pen being up).
     func strokeAdded(_ id: String, pageId: String) {
         pending[pageId, default: []].append(id)
-        schedule()
+        penUp()
+    }
+
+    /// The pen lifted (or the stroke was cancelled, or taken as a gesture / tap and not stored): the pause before
+    /// recognizing what is pending starts again. Safe to call more than once.
+    func penUp() {
+        penIsDown = false
+        if hasPending { schedule() } else { timer?.invalidate(); timer = nil }
     }
 
     private func schedule() {
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.flush() }
+            MainActor.assumeIsolated {
+                // A pen that went down after the timer was armed keeps the ink pending (penDown invalidates it; this
+                // guards a fire already queued).
+                guard let self, !self.penIsDown else { return }
+                self.flush()
+            }
         }
     }
 
@@ -115,6 +135,7 @@ final class HandwritingSession {
     func cancel() {
         timer?.invalidate()
         timer = nil
+        penIsDown = false
         pending = [:]
         targets = [:]
     }

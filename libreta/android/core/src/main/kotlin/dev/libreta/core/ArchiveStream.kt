@@ -10,9 +10,10 @@ import java.security.MessageDigest
 
 // Streaming `.libreta` reading and writing (LibretaCore `ArchiveStream.swift`; the rules are its header comment):
 // reading parses the JSON strictly from a stream and base64-decodes the `data` of each object of the root `assets`
-// array straight into a temporary file while hashing it; writing produces exactly the canonical bytes piece by
-// piece, encoding each asset from its file in chunks. Neither direction holds the file, its base64 text or every
-// decoded asset in memory.
+// array straight into a temporary file while hashing it, and spools each object of the root `elements` array to a
+// temporary file as one line of canonical JSON ([ArchiveElementSpool]), read back one element at a time; writing
+// produces exactly the canonical bytes piece by piece, encoding each asset from its file in chunks. Neither direction
+// holds the file, its base64 text, every decoded asset or every element in memory.
 
 /** Failure of the streamed JSON grammar (the importer reports it as "no es JSON válido"). */
 internal class ArchiveJsonError(detail: String) : Exception(detail)
@@ -203,20 +204,33 @@ internal class ArchiveJsonParser(
         object Root : Ctx()
         object Assets : Ctx()
         class Asset(val index: Int) : Ctx()
+        object Elements : Ctx()
         object Other : Ctx()
     }
 
     /** Decoded `data` of `assets[i]` (when it is a string). */
     val carried = HashMap<Int, CarriedAssetData>()
 
+    /**
+     * The objects of the root `elements` array (when it is an array; the parsed document then holds an empty array
+     * in its place).
+     */
+    val elements = ArchiveElementSpool(File(tempDir, "elements.jsonl"))
+
     private fun fail(what: String) = ArchiveJsonError("$what (byte ${input.offset})")
 
     fun parseDocument(): JsonValue {
-        skipWhitespace()
-        val v = value(0, Ctx.Root)
-        skipWhitespace()
-        if (input.peek() != -1) throw fail("contenido sobrante")
-        return v
+        try {
+            skipWhitespace()
+            val v = value(0, Ctx.Root)
+            skipWhitespace()
+            if (input.peek() != -1) throw fail("contenido sobrante")
+            elements.finishWriting()
+            return v
+        } catch (t: Throwable) {
+            runCatching { elements.finishWriting() }
+            throw t
+        }
     }
 
     private fun skipWhitespace() {
@@ -252,6 +266,7 @@ internal class ArchiveJsonParser(
     private fun obj(depth: Int, ctx: Ctx): JsonValue {
         input.advance()
         val out = LinkedHashMap<String, JsonValue>()
+        val keys = JsonParser.KeyIdentities()
         skipWhitespace()
         if (input.peek() == '}'.code) { input.advance(); return JsonValue.Obj(out) }
         while (true) {
@@ -274,9 +289,14 @@ internal class ArchiveJsonParser(
                 }
                 v = JsonValue.Str("")
             } else {
-                v = value(depth + 1, if (ctx === Ctx.Root && key == "assets") Ctx.Assets else Ctx.Other)
+                val child = when {
+                    ctx === Ctx.Root && key == "assets" -> Ctx.Assets
+                    ctx === Ctx.Root && key == "elements" -> Ctx.Elements
+                    else -> Ctx.Other
+                }
+                v = value(depth + 1, child)
             }
-            if (out.containsKey(key)) throw fail("clave repetida \"$key\"")
+            if (!keys.add(key)) throw fail("clave repetida \"$key\"")
             out[key] = v
             skipWhitespace()
             val b = input.peek()
@@ -295,7 +315,12 @@ internal class ArchiveJsonParser(
         if (input.peek() == ']'.code) { input.advance(); return JsonValue.Arr(out) }
         while (true) {
             skipWhitespace()
-            out.add(value(depth + 1, if (ctx === Ctx.Assets) Ctx.Asset(out.size) else Ctx.Other))
+            if (ctx === Ctx.Elements) {
+                // One element at a time: parsed, spooled, dropped.
+                elements.append(value(depth + 1, Ctx.Other))
+            } else {
+                out.add(value(depth + 1, if (ctx === Ctx.Assets) Ctx.Asset(out.size) else Ctx.Other))
+            }
             skipWhitespace()
             val b = input.peek()
             if (b == -1) throw fail("fin inesperado")
@@ -421,5 +446,73 @@ internal class ArchiveJsonParser(
         val d = text.toString().toDouble()
         if (!d.isFinite()) throw fail("número fuera de rango")
         return if (d == 0.0) 0.0 else d
+    }
+}
+
+/**
+ * The elements of an archive being imported (LibretaCore `ArchiveElementSpool`): one canonical JSON object per line
+ * of a temporary file (canonical JSON escapes every control character, so a line never holds a raw newline). Reading
+ * parses one line at a time, so memory holds one element whatever the size of the archive.
+ */
+internal class ArchiveElementSpool(val file: File) {
+    private var out: BufferedOutputStream? = null
+    var count = 0
+        private set
+
+    private fun output(): BufferedOutputStream = out ?: try {
+        BufferedOutputStream(FileOutputStream(file), 1 shl 20).also { out = it }
+    } catch (e: IOException) {
+        throw LibretaException(LibretaErrorCode.IO, "No se puede crear un archivo temporal para importar")
+    }
+
+    fun append(value: JsonValue) {
+        try {
+            val o = output()
+            o.write(CanonicalJson.bytes(value))
+            o.write(0x0A)
+        } catch (e: IOException) {
+            throw LibretaException(LibretaErrorCode.IO, "No se puede escribir un archivo temporal para importar: ${e.message}")
+        }
+        count++
+    }
+
+    fun finishWriting() {
+        try {
+            out?.close()
+        } catch (e: IOException) {
+            throw LibretaException(LibretaErrorCode.IO, "No se puede escribir un archivo temporal para importar: ${e.message}")
+        }
+        out = null
+    }
+
+    /** Calls `body` with each element (index, value) in file order. */
+    fun forEach(body: (Int, JsonValue) -> Unit) {
+        finishWriting()
+        if (count == 0) return
+        var index = 0
+        try {
+            java.io.BufferedInputStream(java.io.FileInputStream(file), 1 shl 16).use { input ->
+                val line = java.io.ByteArrayOutputStream()
+                val chunk = ByteArray(1 shl 16)
+                while (true) {
+                    val n = input.read(chunk)
+                    if (n < 0) break
+                    var start = 0
+                    for (k in 0 until n) {
+                        if (chunk[k].toInt() != 0x0A) continue
+                        line.write(chunk, start, k - start)
+                        body(index, JsonParser.parse(line.toByteArray()))
+                        index++
+                        line.reset()
+                        start = k + 1
+                    }
+                    line.write(chunk, start, n - start)
+                }
+                if (line.size() != 0) throw IOException("partial line")
+            }
+        } catch (e: IOException) {
+            throw LibretaException(LibretaErrorCode.IO, "Un archivo temporal de la importación está dañado")
+        }
+        if (index != count) throw LibretaException(LibretaErrorCode.IO, "Un archivo temporal de la importación está dañado")
     }
 }

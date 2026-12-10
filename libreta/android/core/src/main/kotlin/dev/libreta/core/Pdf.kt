@@ -89,7 +89,7 @@ object PdfImporter {
         return PdfInfo(count, title, sizes)
     }
 
-    /** Crop box (intersected with the media box) with the rotation applied, rounded to 0.01 pt, clamped to 1…14 400. */
+    /** Crop box with the rotation applied, rounded to 0.01 pt, clamped to 1…14 400. */
     internal fun pageSize(doc: PdfDocument, page: PdfObj.Dict): Size {
         val box = cropBox(doc, page)
         val rotate = (doc.inherited(page, "Rotate") as? PdfObj.Num)?.value ?: 0.0
@@ -105,18 +105,19 @@ object PdfImporter {
         return Size(clamp(w), clamp(h))
     }
 
-    /** x0, y0, x1, y1 of the crop box as CoreGraphics gives it (the media box when there is none or it is degenerate). */
+    /** x0, y0, x1, y1 of the crop box as CoreGraphics gives it (the media box when there is none or it is empty). */
     internal fun cropBox(doc: PdfDocument, page: PdfObj.Dict): DoubleArray {
         fun rect(o: PdfObj?): DoubleArray? {
             val a = (o as? PdfObj.Arr)?.items?.map { (doc.resolve(it) as? PdfObj.Num)?.value } ?: return null
-            if (a.size < 4 || a.any { it == null || !it.isFinite() }) return null
+            // Exactly four numbers: `[0 0 612 7 2]` is no box to CoreGraphics (probed 2026-12-10).
+            if (a.size != 4 || a.any { it == null || !it.isFinite() }) return null
             return doubleArrayOf(minOf(a[0]!!, a[2]!!), minOf(a[1]!!, a[3]!!), maxOf(a[0]!!, a[2]!!), maxOf(a[1]!!, a[3]!!))
         }
-        val media = rect(doc.inherited(page, "MediaBox")) ?: doubleArrayOf(0.0, 0.0, 612.0, 792.0)
-        val cropRaw = rect(doc.inherited(page, "CropBox")) ?: return media
-        val crop = doubleArrayOf(
-            maxOf(cropRaw[0], media[0]), maxOf(cropRaw[1], media[1]), minOf(cropRaw[2], media[2]), minOf(cropRaw[3], media[3]),
-        )
+        // A box that is not one (`[0 0 612 7 2]`) is skipped: the nearest ancestor's counts (CoreGraphics).
+        val media = rect(doc.inherited(page, "MediaBox") { rect(it) != null }) ?: doubleArrayOf(0.0, 0.0, 612.0, 792.0)
+        val crop = rect(doc.inherited(page, "CropBox") { rect(it) != null }) ?: return media
+        // Not clipped to the media box: CoreGraphics gives the crop box as written, even one partly or wholly outside
+        // the media box (probed 2026-12-10, conformance malformed-crop-*).
         if (crop[2] <= crop[0] || crop[3] <= crop[1]) return media
         return crop
     }
@@ -330,43 +331,64 @@ object PdfTextExtractor {
 
     internal const val MAX_STEPS = 4_000_000
 
+    /** Operands kept on the content stream's stack (the oldest go first): operators only look at the top few. */
+    internal const val MAX_OPERANDS = 4_096
+
     internal fun pageText(doc: PdfDocument, page: PdfObj.Dict, state: DocumentState): String {
         if (!PdfBudget.pageFits(doc, page).first) return ""
         val c = PageCollector(state)
         val fonts = doc.dict(doc.dict(doc.inherited(page, "Resources"))?.get("Font"))
         val lx = PdfLexer(contents(doc, page), contentStream = true)
-        val operands = ArrayList<PdfObj>()
+        // CoreGraphics' operand stack (CGPDFScanner, probed 2026-12-10, conformance pdf/mutants.json): operands stay
+        // on it until an operator pops them (leftovers carry over to later operators, across BT/ET, and unknown
+        // operators or stray delimiters change nothing). Popping a number that is not one leaves it there; popping a
+        // string, name or array takes the top object even when it is something else. Bounded (oldest dropped).
+        val stack = ArrayDeque<PdfObj>()
+        fun popNumber(): Double? {
+            val top = stack.lastOrNull() as? PdfObj.Num ?: return null
+            stack.removeLast()
+            return top.value
+        }
+        fun popObject(): PdfObj? = stack.removeLastOrNull()
+        var inlineImageBase = -1
         var steps = 0
-        fun num(o: PdfObj?): Double? = (o as? PdfObj.Num)?.value
         scan@ while (!lx.atEnd && steps < MAX_STEPS) {
             steps++
             val o = lx.next(refs = false) ?: break
-            if (o !is PdfObj.Op) { operands.add(o); continue }
-            val n = operands.size
+            if (o !is PdfObj.Op) {
+                stack.addLast(o)
+                if (stack.size > MAX_OPERANDS) stack.removeFirst()
+                continue
+            }
             when (o.name) {
                 "Tf" -> {
                     if (!c.step()) break@scan
-                    val size = num(operands.lastOrNull())
-                    c.fontSize = if (size != null && size.isFinite()) Math.abs(size) else 0.0
-                    val nameObj = if (size != null) operands.getOrNull(n - 2) else operands.lastOrNull()
-                    (nameObj as? PdfObj.Name)?.let { c.setFont(doc, fonts, it.name) }
+                    val size = popNumber() ?: 0.0
+                    c.fontSize = if (size.isFinite()) Math.abs(size) else 0.0
+                    (popObject() as? PdfObj.Name)?.let { c.setFont(doc, fonts, it.name) }
                 }
                 "Tj" -> {
                     if (!c.step()) break@scan
-                    c.show(operands.lastOrNull())
+                    c.placeObject(0.0, 1.0)
+                    c.show(popObject())
                 }
                 "'", "\"" -> {
                     if (!c.step()) break@scan
-                    c.newline(); c.lineY = null; c.show(operands.lastOrNull())
+                    c.objectStart = false
+                    c.newline(); c.lineY = null; c.show(popObject())
                 }
                 "BT" -> {
                     if (!c.step()) break@scan
+                    // An empty object in between (BT … ET BT) keeps the line of the one before.
+                    if (!c.objectStart) c.previousY = c.lineY
+                    c.objectStart = true
                     c.lineY = 0.0
                     c.scaleY = 1.0
                 }
                 "TJ" -> {
                     if (!c.step()) break@scan
-                    (operands.lastOrNull() as? PdfObj.Arr)?.let { array ->
+                    c.placeObject(0.0, 1.0)
+                    (popObject() as? PdfObj.Arr)?.let { array ->
                         for (item in array.items) {
                             when (item) {
                                 is PdfObj.Str -> c.current.append(c.decode(item.bytes))
@@ -378,36 +400,40 @@ object PdfTextExtractor {
                 }
                 "Td", "TD" -> {
                     if (!c.step()) break@scan
-                    val ty = num(operands.lastOrNull())
+                    val ty = popNumber()
                     if (ty != null && ty.isFinite()) {
-                        if (Math.abs(ty) > c.tolerance(1.0)) c.newline()
+                        if (!c.placeObject(ty, 1.0) && Math.abs(ty) > c.tolerance(1.0)) c.newline()
                         c.lineY = c.lineY?.let { it + ty * c.scaleY }
                     }
                 }
                 "T*" -> {
                     if (!c.step()) break@scan
+                    c.objectStart = false
                     c.newline()
                     c.lineY = null
                 }
                 "Tm" -> {
                     if (!c.step()) break@scan
-                    if (n >= 4) {
-                        val f = num(operands[n - 1])
-                        val e = num(operands[n - 2])
-                        val d = num(operands[n - 3])
-                        val cc = num(operands[n - 4])
-                        if (f != null && e != null && d != null && cc != null && f.isFinite() && d.isFinite() && cc.isFinite()) {
-                            val scale = Math.sqrt(cc * cc + d * d)
-                            val y = c.lineY
-                            if (y == null || Math.abs(y - f) > c.tolerance(scale)) c.newline()
-                            c.lineY = f
-                            c.scaleY = d
-                        }
+                    val f = popNumber()
+                    val e = f?.let { popNumber() }
+                    val d = e?.let { popNumber() }
+                    val cc = d?.let { popNumber() }
+                    if (f != null && e != null && d != null && cc != null && f.isFinite() && d.isFinite() && cc.isFinite()) {
+                        val scale = Math.sqrt(cc * cc + d * d)
+                        val y = c.lineY
+                        if (!c.placeObject(f, scale) && (y == null || Math.abs(y - f) > c.tolerance(scale))) c.newline()
+                        c.lineY = f
+                        c.scaleY = d
                     }
                 }
-                "ID" -> lx.skipInlineImage()
+                // An inline image's dictionary never reaches the operand stack.
+                "BI" -> inlineImageBase = stack.size
+                "ID" -> {
+                    while (inlineImageBase >= 0 && stack.size > inlineImageBase) stack.removeLast()
+                    inlineImageBase = -1
+                    lx.skipInlineImage()
+                }
             }
-            operands.clear()
         }
         c.newline()
         return c.text
@@ -447,6 +473,29 @@ object PdfTextExtractor {
         var full = false
 
         fun tolerance(scale: Double): Double = swiftMax(0.01, 0.5 * fontSize * Math.abs(scale))
+
+        /** A `BT` was read and nothing placed or showed text since. */
+        var objectStart = false
+
+        /** `lineY` when that `BT` was read: the line a new text object may continue. */
+        var previousY: Double? = null
+
+        /**
+         * The first placement of a text object at `y` (Swift `placeObject`): true when judged against the line before
+         * its `BT` (a new line, or the line continued after a space); false otherwise (the usual rules apply).
+         */
+        fun placeObject(y: Double, scale: Double): Boolean {
+            if (!objectStart) return false
+            objectStart = false
+            val prev = previousY ?: return false
+            if (Math.abs(y - prev) > tolerance(scale)) {
+                newline()
+            } else if (current.isNotEmpty()) {
+                val last = current.codePointBefore(current.length)
+                if (!isSpace(last)) current.append(' ')
+            }
+            return true
+        }
 
         val text: String
             get() {

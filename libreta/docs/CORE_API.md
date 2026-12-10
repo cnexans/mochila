@@ -35,7 +35,8 @@ struct LibretaError: Error { code; message: String; hint: String?; jsonObject  /
   `int64Value`, `boolValue`, `arrayValue`, `objectValue`, `isNull`, `subscript(key)`; `.int(_)`, `.int64(_)`;
   `JSONValue.parse(Data|String)`.
 - `JSONParser.parse(_:)` — strict RFC 8259: no BOM, no trailing content, no duplicate keys, no lone surrogates,
-  numbers must be finite, depth ≤ 512. Errors: `JSON no válido: <qué> (byte N)` (N = UTF-8 byte offset).
+  numbers must be finite, depth ≤ 512. Keys that are canonically equivalent (NFC-equal, e.g. «é» precomposed and
+  decomposed) are duplicates; strings are kept exactly as written (a leading U+FEFF inside a string stays). Errors: `JSON no válido: <qué> (byte N)` (N = UTF-8 byte offset).
 - `CanonicalJSON.data/string(_:)` — the byte-exact writer used for every `*_json` column, the operation log and
   `.libreta`: compact; keys sorted by UTF-16 code units; strings escape only `"`, `\` and U+0000–U+001F (`\b \f \n \r
   \t`, others `\u00xx` lowercase); numbers: `-0` → `0`, integral |v| < 1e21 as integers, otherwise the shortest
@@ -48,7 +49,10 @@ struct LibretaError: Error { code; message: String; hint: String?; jsonObject  /
 - `LibretaClock { now: () -> Int64 }`: `.system`, `.stepping(from:step:)`; `millisecondsPerDay`.
 - `SortKey.between(a, b)` / `between(a, b, count:)` / `isValid(_:)` — base-62 fractional indexing (the CC0
   `fractional-indexing` algorithm): `between(nil, nil) = "a0"`, after `a0` → `a1`, before `a0` → `Zz`, between `a0`
-  and `a1` → `a0V`. Keys compare as bytes. Invalid or unordered input throws `invalid`.
+  and `a1` → `a0V`. Keys compare as bytes. Invalid or unordered input throws `invalid`. Keys are at most
+  `SortKey.maxLength` (4096) characters: longer ones are invalid (`.libreta` import refuses them), and a key that
+  would grow past it throws `invalid` «Clave de orden demasiado larga (máximo 4096 caracteres)». The midpoint is
+  iterative and linear in the keys' length (review round 5: hostile 200 KB keys hung or overflowed the stack).
 - `LibretaVersion.current` ("0.1.0"), `.schema` (migrations count), `.exchange` (`.libreta` version, 1).
 
 ## Geometry and graphics — `Geometry/`
@@ -76,7 +80,10 @@ extentStable}`, `AffineTransform {identity, translation, scale, rotation, concat
   (validates), `bounds()` (strokes: point bounds grown by `StrokeBounds.inflation = 1.5 × width`; text: frame; image:
   the rotated frame's axis-aligned bounds; always `extentStable`).
 - `StrokeStyle {tool: InkTool (ballpoint, fountain, pencil, marker, highlighter), color "#RRGGBBAA", width
-  0.05…500, shape?: StrokeShape {kind, params}}`.
+  0.05…500, shape?: StrokeShape {kind, params}, grain?: UInt64}`. `grain` (stored as `"grain"`, 16 lowercase hex
+  digits) is the pencil grain seed of a stroke that is a copy with a new id; nil → the id's seed.
+  `ElementContent.keepingGrain(of: id)` gives a pencil stroke without one the seed of element `id` (used by eraser
+  pieces, `Lasso.duplicate`, `pasteboardData`, copied pages and imported notebooks).
 - `TextData {frame, markdown, mode (markdown|plain), font (system|serif|mono|hand), size 1…1000, color, align
   (left|center|right|justify), math: [MathCache {tex, display, svg, width, height, depth}]}`; `searchText`.
   Defaults: size 14, color `#1C1C1EFF`, align left.
@@ -142,7 +149,8 @@ copy, title + " (copia)", right after the original).
 Titles are sanitized (`Titles.sanitize`: control and space runs → one space, trimmed, cut at 200 code points);
 an empty title is `invalid` on rename and `Sin título` on creation. Sorts (ties broken deterministically):
 modified = `updated_at` desc, `created_at` desc, id; created = `created_at` desc, id; name = `Titles.collationKey`
-(NFD, marks removed, lowercased) by UTF-16, then exact title, `created_at`, id; manual = `sort_key`, id.
+(NFD, marks removed, lowercased, final sigma ς as σ) by UTF-16, then the exact title by UTF-16 code units (NFC and
+NFD spellings are distinct), `created_at`, id; manual = `sort_key`, id.
 A trashed folder cannot receive notebooks or folders.
 
 ### Pages — `Store+Pages.swift`
@@ -182,8 +190,12 @@ changes of the session's latest `done` op (in reverse order) and records an `und
 recently undone op (`redo` entry). A new op discards the session's undone ops (no redo after a new action). Undo and
 redo throw `conflict` when there is nothing to do. Before applying, they check that every row the op touched is still
 as the op left it (undo: its last `after` image) or found it (redo: its first `before`); when another session changed
-one since, they throw `conflict` `OperationLog.undoConflict` «Otro cambio impide deshacer» / `redoConflict` «Otro
-cambio impide rehacer», mark the op `discarded` (the next undo reaches the one before) and change nothing else
+one since — or applying it would leave a notebook without live pages (`Store.leavesANotebookWithoutPages`, e.g. undoing
+an «add page» after another session deleted the other pages), or would give a page or element a sort key another live
+page of its notebook or element of its page holds now (`Store.reusesATakenKey`, e.g. another session moved a page into
+the gap a page move left; review round 5) — they throw `conflict` `OperationLog.undoConflict` «Otro
+cambio impide deshacer» / `redoConflict` «Otro cambio impide rehacer», mark the op `discarded` (the next undo reaches
+the one before) and change nothing else
 (`conformance/scenarios/undo_sessions.json`). Sessions are separate histories (the CLI writes as `cli`); the log
 survives relaunches (same session id = same history). Entries older than 30 days are pruned by `runMaintenance`.
 Kinds (`OperationKind`): add, remove, erase, transform, recolor, restyle, edit-text, page.add, page.duplicate,
@@ -195,8 +207,13 @@ targetSeq, state (done|undone|discarded|applied), changes, createdAt}`, `json(in
 ### Search — `Store+Search.swift`
 
 `search(_ query:, limit:) -> [SearchHit {kind (notebook|text|pdf), notebookId, notebookTitle, pageId?, pageNumber?,
-elementId?, snippet}]` over live notebook titles, text elements (`MarkdownPlain`) and PDF page text; terms are
-prefix-matched, all must match, accents and case ignored; snippets mark matches with « ». `LibretaStore.ftsQuery(_:)`,
+elementId?, text, matches: [Range<Int>], snippet}]` over live notebook titles, text elements (`MarkdownPlain`) and PDF
+page text; terms are prefix-matched, all must match, accents and case ignored. `text` is the snippet as shown (no
+markers: the user's own « » are text) and `matches` the matched terms in it as UTF-16 ranges; draw those. `snippet`
+is the legacy form with the matches between « » (ambiguous when the text has guillemets). JSON: `text`, `matches`
+(`[[from, to]]`), `snippet`. FTS5 marks matches with U+0001/U+0002, which are removed from every indexed text. `LibretaStore.ftsQuery(_:)`
+(terms split at whitespace, `"` removed by Unicode scalar — a quote followed by a combining mark is one Character —,
+each term a quoted prefix),
 `setPageText(_:text:)` (PDF text of a page), `pageText(_:)`, `rebuildSearchIndex()`. The writer keeps the index in
 sync on every change.
 
@@ -237,8 +254,10 @@ collects unreferenced assets).
   then moved into place; assets are base64-encoded in 768 KB chunks): memory does not grow with the notebook.
   `exportNotebook(_:into: ArchiveOutput)` writes to any sink.
 - `importNotebook(fileURL:, folderId:, preservingIds:)` — the streaming import: the JSON is parsed incrementally from
-  the file and every asset's base64 is decoded into a temporary file under `tmp/` while its sha256 is computed, so a
-  large archive needs little memory (`importNotebook(_ data:)` runs the same parser over the bytes). Carried PDFs must
+  the file, every asset's base64 is decoded into a temporary file under `tmp/` while its sha256 is computed, and the
+  elements are spooled to a temporary JSON-lines file and read back one at a time (validated, then inserted), so a
+  large archive needs little memory whatever its number of strokes (200 000 strokes: ≈ 55 MB peak RSS in the CLI,
+  within a 256 MB JVM heap in Kotlin) (`importNotebook(_ data:)` runs the same parser over the bytes). Carried PDFs must
   open with at least one page; carried images must already follow the stored-image rules (PNG/JPEG, no EXIF rotation,
   ≤ 4096 px a side, ≤ 50 MB and 100 Mpx) or the import is `invalid` («Una imagen del archivo .libreta no es válida: debe
   ser PNG o JPEG sin rotación y de hasta 4096 px de lado», «… no se puede abrir», «… es demasiado grande»): archives are
@@ -302,7 +321,13 @@ to 0.01, compared with tolerance 0.02; see conformance/README.md).
   segment depends on 4 samples. `densify(_:roll: true)` (highlighter strokes) also splits a segment whose chisel roll
   changes by more than 8° into `⌈|change| / 8°⌉` pieces (≤ 32), so the chisel turns without stair steps.
 - `outline(points:style:seed:) -> InkOutline` (never throws; no finite sample → `.empty`; one sample → a dot: a
-  circle, or the chisel rectangle), `outline(of: Element) throws -> InkOutline?` (seed = `seed(forElementId:)`, FNV-1a).
+  circle, or the chisel rectangle), `outline(of: Element) throws -> InkOutline?` (seed = `grainSeed(of:)`: the style's
+  `grain`, else `seed(forElementId:)`, FNV-1a). Render budget: `outlineCost(commands, bounds)` = max(Σ|Δx|, Σ|Δy|)² /
+  area of the outline's control polygon estimates CoreGraphics' fill time; over `outlineCostBudget` (200 000) the
+  stroke is outlined from every k-th merged sample (plus the last), k = max(2, ⌈√(cost / budget)⌉), doubled until it
+  fits (`budgetedOutline`; `conformance/ink/budget.json`). Ordinary strokes never reach it; scribbled hatching of
+  thousands of points renders in under a second instead of tens. Lengths use `InkMath.length` (`sqrt(dx² + dy²)`, the
+  same bits on every platform), not `hypot`.
   Algorithm (doc comment of `InkGeometry`): `taperedPressures`, then `densify`; samples closer than `minStep`
   (0.025 pt) merge (radius = max); the polyline
   splits into pieces at turns ≥ 30° and where an offset side would fold back; each piece = left offsets, end cap, right
@@ -347,7 +372,11 @@ to 0.01, compared with tolerance 0.02; see conformance/README.md).
   centerline comes within `radius + reach` of the eraser polyline. Precise mode cuts the centerline where it comes
   within `radius + extent` (round: nib radius; chisel: `|u·A| + |u·B|` along the segment) — exact line ∩ capsule
   intervals per segment, cut points interpolate every attribute (azimuth on the shorter arc), pieces < 1 pt dropped,
-  `shape` dropped from pieces.
+  `shape` dropped from pieces; pencil pieces keep the stroke's grain (`grain`). Each stroke segment is tested only
+  against the eraser segments whose bounding box comes within its reach + 1 pt (`Eraser.PathSegments`: per-segment
+  boxes in a 32 pt grid; exact, the full scan's result bit for bit, `EraserTests.test_culling_…`), so the live preview
+  over a long scrub costs about the strokes it touches (review round 5: 600 samples over 2000 strokes went from
+  15 s to 0.2 s in a debug build).
 - `Eraser.apply(_:log:pageId:) -> OperationRecord?`: ONE undo step (`remove`, or `erase` replacing each split stroke
   by its pieces, which stay at that stroke's z position).
 - `Eraser.split(points:style:path:radius:) -> [[StrokePoint]]` (`[]` = fully erased, `[points]` = untouched).
@@ -367,10 +396,13 @@ to 0.01, compared with tolerance 0.02; see conformance/README.md).
 - `transform(_:by:scaleWidths:) throws -> [Element]` (ids, pages, z keys kept; bounds recomputed): stroke points through
   the transform, azimuth + rotation, width × √|det| (clamped to 0.05–500) when `scaleWidths`, fitted `shape` params
   transformed; text: center transformed, frame × (sx, sy), font size and cached math metrics × √|det| (boxes stay
-  upright); images: center transformed, frame × (sx, sy), rotation + rotation (normalized to (−180, 180]). Store with
+  upright); images: center transformed, rotation + rotation (normalized to (−180, 180]), frame scaled along the
+  image's own axes (`imageScales(_:rotation:)`): × (sx, sy) at 0°/180°, × (sy, sx) at ±90°, and × the uniform
+  `scaleFactor` otherwise unless the transform is uniform without shear (a rotated image never stretches along the
+  wrong axis). Store with
   `OperationLog.updateElements(_:kind: .transform)` (one step).
 - `recolor(_:color:)` (strokes and text; highlighters keep their alpha; invalid color → unchanged), `rewidth(_:width:)`,
-  `duplicate(_:dx:dy:) throws -> [ElementContent]`.
+  `duplicate(_:dx:dy:) throws -> [ElementContent]` (pencil copies keep the original's grain).
 - Pasteboard: `pasteboardType = "dev.libreta.elements"`, `pasteboardData(_:)` = canonical JSON
   `{"format":"libreta-elements","version":1,"elements":[{kind, data, stroke?}]}` (z order, strokes as base64 LBS1,
   images by asset id), `contents(fromPasteboard:) throws` (validated like stored elements; Spanish errors «El
@@ -393,7 +425,9 @@ to 0.01, compared with tolerance 0.02; see conformance/README.md).
   of the segment directions (≥ 25 % coherent), each side the mean offset of the segments within 15° of it (≥ 3,
   spanning ≥ 25 % of the side), cleaned by the rectangle rule; taken when its error ≤ e/2 and below the ellipse's.
   Squircles (radius ≈ 40 % of a square's side), stadiums, hexagons, octagons, houses and L shapes stay polygons
-  (`conformance/ink/shapes_rounded.json`).
+  (`conformance/ink/shapes_rounded.json`). A closed stroke thinner across its (unsnapped) principal axis than
+  max(`thinMinimum` 5 pt, `thinRatio` 0.04 × its extent along it) is a line drawn and retraced: a line from the first
+  sample to the farthest one, or nothing (review round 5, `conformance/ink/shapes_thin.json`).
 - `ShapeFitter.points(for:params:)` (Formas tool; ellipses: 24–240 samples), `holdDetected(_:now:thresholds:)`
   (draw-and-hold trigger: still within `holdRadius` for `holdMs` after ≥ `minSize` of ink),
   `transformed(_:by:)` (shape params under a lasso transform; a non-uniformly scaled circle becomes an ellipse).
@@ -409,8 +443,11 @@ Digital Ink on Android). Pinned by `conformance/handwriting/handwriting.json` (H
   (highlighter, text and images ignored) grouped into lines (vertical extents overlapping by half of the shorter one,
   merged transitively), top to bottom (baseline, then left edge, then first id); inside a line left to right (ties by
   id), words split at gaps > 0.6 × x-height. Small strokes (largest side < 0.45 × the median stroke's: accents, i
-  dots, t bars) join the closest line body (horizontal distance weighted 4×) and do not count for its metrics. The
-  input order never changes the result.
+  dots, t bars) join the closest line body (horizontal distance weighted 4×) and do not count for its metrics; so do
+  bars (straight flat strokes: height ≤ 0.25 × width, path ≤ 1.3 × diagonal) lying within a letter stroke's vertical
+  extent (± 15 % of its height) and at most half its height away sideways — the bars of block capitals T L E F H, a
+  hyphen, an equals sign (review round 5: «TL» became three lines «-», «11», «-»). The input order never changes the
+  result.
 - `metrics(_ points) -> (baseline, xHeight)`: the densest horizontal band of the ink (resampled every 0.5 pt of arc
   length, 0.5 pt rows smoothed over 5, rows ≥ 35 % of the peak); ink ≤ 3 pt tall: its bottom and height. Bounded:
   at most 200 000 samples and 100 000 rows (coarser beyond; never for handwriting).
@@ -449,6 +486,7 @@ Digital Ink on Android). Pinned by `conformance/handwriting/handwriting.json` (H
 | outline of a 2000-point stroke (any tool; budget 2 ms) | 0.07 ms (highlighter 0.08 ms) |
 | lasso (200-vertex polygon) over a page of 2000 strokes × 40 points | 5.4 ms |
 | precise eraser swipe (60 samples, radius 8) over the same page | 6.1 ms |
+| precise eraser scrub (600 samples, radius 8, 779 strokes cut) over 2000 strokes × 40 points | see `test_preciseEraserScrub…` (debug 0.2 s; was 15 s) |
 | transform of a 572-element selection | 1.2 ms |
 
 ### Render — `Render/` (implemented)
@@ -520,7 +558,10 @@ same list. Coordinates are y-down points, the page's top-left at (0, 0).
 
 ### Math — `Math/` (implemented)
 
-- `MathError {tex, message}` (Error; MathJax's message, or «Fórmula vacía» / «Fórmula demasiado larga»);
+- `MathError {tex, message}` (Error; MathJax's message, or «Fórmula vacía» / «Fórmula demasiado larga» /
+  `MathTypesetter.tooLarge` «Fórmula demasiado grande»: metrics at the text's size outside what a stored element
+  accepts, `MathSVG.storable`, e.g. `\rule{100000em}{1em}`; such formulas are left out by `refresh`, also when a
+  cached one only grows out of range at a larger size, so the box still saves; review round 5);
   `MathSpan {tex, display, range}` (UTF-16 offsets).
 - `MathTypesetter(bundleURL:) throws` (loads `shared/mathjax/mathjax-tex-svg.js` — MathJax 3.2.2 TeX → SVG,
   `fontCache: 'none'` — into a JavaScriptCore context; lookup: `$LIBRETA_MATHJAX`, the app bundle, next to the
@@ -561,8 +602,13 @@ same list. Coordinates are y-down points, the page's top-left at (0, 0).
   `insertPDFPages(_:notebookId:at:)`.
 - `PDFTextExtractor.pageTexts(data:)` / `pageTexts(document:deadline:)` (text per page for search: fonts' ToUnicode,
   simple encodings — windows-1252, Mac OS Roman, Adobe standard, `/Differences` glyph names —, line breaks relative to
-  the font size; budgets per page and document), `clean(_:)`, `cp1252(_:)`. The rules are in the file's doc comment
-  and pinned by `conformance/pdf/`; the Kotlin core ports them over its own parser.
+  the font size; a text object (`BT`) that starts on the line before it continues that line after a space, so PDFs
+  that write each word (Quartz) or style run (CoreGraphics, Libreta's exports) as its own object keep whole lines,
+  review round 5; budgets per page and document), `clean(_:)`, `cp1252(_:)`. The rules are in the file's doc comment
+  and pinned by `conformance/pdf/`; the Kotlin core ports them over its own parser, which follows CoreGraphics on
+  damaged files (generations, cross-reference entries, the content stream's operand stack: SPEC «Implementation
+  decisions», cores round 4) and is checked against CoreGraphics' verdict on a seeded mutation fuzz
+  (`conformance/pdf/mutants.json`).
 - `PDFBudget` (Lienzo's hostile-PDF budget): decompression worst case per filter chain (`worstCase(length:filters:)`),
   CMap byte/entry caps, resource-walk limits, `pageFits(_:)`, `canRender(_:)` (operator count ≤ 50 000 and images ≤
   64 Mpx), used before any page is drawn or scanned.

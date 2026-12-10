@@ -339,13 +339,21 @@ data class StrokeShape(val kind: String, val params: JsonValue) {
 }
 
 /** `data_json` of a stroke: `{tool, color:"#RRGGBBAA", width, shape?}`. */
-data class StrokeStyle(val tool: InkTool, val color: String, val width: Double, val shape: StrokeShape? = null) {
+/**
+ * Stroke style (LibretaCore `StrokeStyle`). `grain`: pencil grain seed carried by strokes that are not their original
+ * element (eraser pieces, duplicates, pastes, copied pages, imported notebooks), so they keep the grain they were
+ * drawn with; null → the element id's seed. Stored as `"grain"`: 16 lowercase hex digits (an unsigned 64-bit value).
+ */
+data class StrokeStyle(
+    val tool: InkTool, val color: String, val width: Double, val shape: StrokeShape? = null, val grain: Long? = null,
+) {
     val rgba: RGBAColor get() = RGBAColor.parse(color) ?: RGBAColor.black
 
     val json: JsonValue
         get() {
             val o = linkedMapOf("tool" to tool.raw.json, "color" to color.json, "width" to width.json)
             shape?.let { o["shape"] = it.json }
+            grain?.let { o["grain"] = grainHex(it).json }
             return JsonValue.Obj(o)
         }
 
@@ -353,6 +361,9 @@ data class StrokeStyle(val tool: InkTool, val color: String, val width: Double, 
         /** Swift `StrokeStyle(tool:color:width:shape:)`: the color is normalized when it parses. */
         fun of(tool: InkTool, color: String, width: Double, shape: StrokeShape? = null) =
             StrokeStyle(tool, RGBAColor.parse(color)?.hex ?: color, width, shape)
+
+        /** `grain` as stored: 16 lowercase hex digits. */
+        fun grainHex(seed: Long): String = java.lang.Long.toUnsignedString(seed, 16).padStart(16, '0')
 
         fun fromJson(json: JsonValue?): StrokeStyle {
             val r = JsonReader(json, "trazo")
@@ -364,7 +375,12 @@ data class StrokeStyle(val tool: InkTool, val color: String, val width: Double, 
                 val s = JsonReader(r.value("shape"), "trazo.shape")
                 StrokeShape(s.string("kind"), s.value("params") ?: JsonValue.Null)
             } else null
-            return StrokeStyle(tool, rgba.hex, width, shape)
+            val grain = if (r.has("grain")) {
+                val g = r.string("grain")
+                if (g.length != 16 || !g.all { it in '0'..'9' || it in 'a'..'f' }) throw r.fail("grain", "no es una semilla")
+                java.lang.Long.parseUnsignedLong(g, 16)
+            } else null
+            return StrokeStyle(tool, rgba.hex, width, shape, grain)
         }
     }
 }
@@ -516,6 +532,15 @@ sealed class ElementContent {
 
     val strokeBlob: ByteArray? get() = (this as? Stroke)?.blob
     val assetId: String? get() = (this as? Image)?.data?.assetId
+
+    /**
+     * The content of element `id` for a copy with another id: a pencil stroke without its own `grain` gets `id`'s
+     * seed, so the copy keeps the grain it was drawn with (LibretaCore `keepingGrain(of:)`). Others unchanged.
+     */
+    fun keepingGrain(id: String): ElementContent {
+        if (this !is Stroke || style.tool != InkTool.PENCIL || style.grain != null) return this
+        return Stroke(style.copy(grain = InkGeometry.seed(id)), blob)
+    }
 
     /** Over-budget cached formulas dropped ([TextData.droppingOverBudgetMath]); other content unchanged. */
     fun droppingOverBudgetMath(): ElementContent = if (this is Text) Text(data.droppingOverBudgetMath()) else this

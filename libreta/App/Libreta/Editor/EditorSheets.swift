@@ -16,6 +16,7 @@ struct ThumbnailSidebar: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 14) {
+                        ThumbnailCoverTile(model: model, app: app, width: 96)
                         ForEach(model.thumbnailPages, id: \.page.id) { item in
                             thumbnail(item.index, item.page)
                                 .id(item.page.id)
@@ -32,6 +33,9 @@ struct ThumbnailSidebar: View {
                     guard model.pages.indices.contains(i) else { return }
                     withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(model.pages[i].id, anchor: .center) }
                 }
+                // Where a selection dragged out of the canvas can be dropped (`EditorModel.selectionDropTarget`).
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.thumbnailArea = $0 }
+                .onDisappear { model.thumbnailArea = .zero }
             }
         }
         .background(Theme.sidebar)
@@ -62,6 +66,17 @@ struct ThumbnailSidebar: View {
                     Rectangle().fill(Theme.accent).frame(height: 3).offset(y: -9)
                 }
             }
+            .overlay {
+                // A dragged selection is over this page: dropping moves it here.
+                if model.selectionDropPageId == page.id {
+                    Rectangle().stroke(Theme.accent, lineWidth: 3)
+                        .background(Theme.accent.opacity(0.12))
+                        .overlay(Text("Mover aquí").font(.caption2.weight(.semibold)).foregroundStyle(Theme.accent)
+                            .padding(.horizontal, 4).background(Theme.sidebar.opacity(0.9)))
+                }
+            }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.thumbnailFrames[page.id] = $0 }
+            .onDisappear { model.thumbnailFrames[page.id] = nil }
             Text("\(i + 1)")
                 .font(.system(size: 11, weight: current ? .semibold : .regular))
                 .foregroundStyle(current ? Theme.accent : Theme.secondaryText)
@@ -134,16 +149,11 @@ struct ThumbnailSidebar: View {
     }
 
     private func exportPages(_ ids: [String]) {
+        model.commitTextIfNeeded()
+        let name = LibraryModel.fileName(model.notebook.title + (ids.count == 1 ? " — página" : " — páginas"), ext: "pdf")
         Task { @MainActor in
-            do {
-                let data = try model.exportPDF(pageIds: ids)
-                let name = LibraryModel.fileName(model.notebook.title + (ids.count == 1 ? " — página" : " — páginas"), ext: "pdf")
-                if let url = await app.platform?.save(data, suggestedName: name, kind: .pdf) {
-                    model.message = .notice("Exportado: \(url.lastPathComponent)")
-                }
-            } catch {
-                model.message = .error(error, context: "No se pudo exportar")
-            }
+            // Streamed into the chosen file in the background (progress banner with «Cancelar»).
+            if let m = await app.exportPDF(notebookId: model.notebook.id, pageIds: ids, suggestedName: name) { model.message = m }
         }
     }
 }

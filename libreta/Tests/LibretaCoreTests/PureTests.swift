@@ -98,6 +98,62 @@ final class PureTests: XCTestCase {
         XCTAssertTrue(keys.allSatisfy(SortKey.isValid))
     }
 
+    /// The package's recursive midpoint (before review round 5), kept as the reference for the iterative one.
+    private func referenceMidpoint(_ a: String, _ b: String?) -> String {
+        let digits = SortKey.digits
+        let aa = Array(a)
+        if let b {
+            let bb = Array(b)
+            var n = 0
+            while n < bb.count, (n < aa.count ? aa[n] : "0") == bb[n] { n += 1 }
+            if n > 0 { return String(bb[0..<n]) + referenceMidpoint(String(aa.dropFirst(min(n, aa.count))), String(bb.dropFirst(n))) }
+        }
+        let digitA = aa.isEmpty ? 0 : digits.firstIndex(of: aa[0])!
+        let digitB = b.map { $0.isEmpty ? -1 : digits.firstIndex(of: Array($0)[0])! } ?? digits.count
+        if digitB - digitA > 1 { return String(digits[(digitA + digitB + 1) / 2]) }
+        if let b, b.count > 1 { return String(b.prefix(1)) }
+        return String(digits[digitA]) + referenceMidpoint(String(aa.dropFirst()), nil)
+    }
+
+    func test_sortKeys_iterativeMidpointMatchesTheRecursiveOne() throws {
+        var rng = SplitMix64(seed: 0x5eed)
+        let digits = SortKey.digits
+        func fraction() -> String {
+            let n = Int(rng.next() % 8)
+            var s = String((0..<n).map { _ in digits[Int(rng.next() % 62)] })
+            // Runs of the extreme digits exercise the carry paths.
+            if rng.next() % 3 == 0 { s += String(repeating: rng.next() % 2 == 0 ? "z" : "0", count: Int(rng.next() % 5)) }
+            while s.last == "0" { s.removeLast() }
+            return s
+        }
+        for _ in 0..<20_000 {
+            let x = fraction(), y = fraction()
+            let (a, b) = x < y ? (x, y) : (y, x)
+            XCTAssertEqual(try SortKey.midpoint(a, nil), referenceMidpoint(a, nil), "\(a)")
+            if a < b { XCTAssertEqual(try SortKey.midpoint(a, b), referenceMidpoint(a, b), "\(a) \(b)") }
+        }
+    }
+
+    /// Review round 5: hostile `.libreta` keys of 200 KB hung the CLI (quadratic midpoint) or overflowed the stack.
+    func test_sortKeys_lengthIsCappedAndLongKeysAreFast() throws {
+        let hostile = "a0" + String(repeating: "z", count: 200_000)
+        XCTAssertFalse(SortKey.isValid(hostile))
+        XCTAssertThrowsError(try SortKey.between(hostile, "a1")) { e in
+            XCTAssertEqual((e as? LibretaError)?.message, "Clave de orden demasiado larga (máximo 4096 caracteres)")
+        }
+        let longest = "a0" + String(repeating: "z", count: SortKey.maxLength - 2)
+        XCTAssertTrue(SortKey.isValid(longest))
+        XCTAssertThrowsError(try SortKey.between(longest, "a1"))  // the key between would be 4097 long
+        let start = Date()
+        for _ in 0..<200 {
+            let k = try SortKey.between("a0" + String(repeating: "z", count: 4000), "a1")
+            XCTAssertEqual(k.count, 4003)
+        }
+        XCTAssertLessThan(Date().timeIntervalSince(start), 5)
+        // The midpoint itself is linear even beyond the cap (no recursion: no stack overflow).
+        XCTAssertEqual(try SortKey.midpoint(String(repeating: "z", count: 1_000_000), nil).count, 1_000_001)
+    }
+
     // MARK: Stroke blob
 
     func test_strokeBlob_exactBytes() throws {
@@ -267,6 +323,25 @@ final class PureTests: XCTestCase {
         XCTAssertEqual(capped.math.count, 4)
         XCTAssertNoThrow(try TextData(json: capped.json))
         XCTAssertThrowsError(try TextData(json: big.json)) { XCTAssertTrue("\($0)".contains("ocupan demasiado")) }
+    }
+
+    /// Review round 5: a formula too large to store (`\rule{100000em}{1em}` is 1.4e6 pt wide) is left out, so the
+    /// text box still saves; also when a cached formula only grows out of range at a larger size.
+    func test_mathOutOfRangeIsLeftOut() throws {
+        let typesetter = try MathTypesetter.shared()
+        XCTAssertThrowsError(try typesetter.typeset(tex: "\\rule{100000em}{1em}", display: false)) {
+            XCTAssertEqual(($0 as? MathError)?.message, MathTypesetter.tooLarge)
+        }
+        let text = TextData(frame: Rect(x: 0, y: 0, w: 100, h: 20), markdown: "$\\rule{100000em}{1em}$ y $x$")
+        let refreshed = typesetter.refresh(text)
+        XCTAssertEqual(refreshed.math.map(\.tex), ["x"])
+        XCTAssertNoThrow(try TextData(json: refreshed.json))
+        // Cached at 14 pt (70 000 pt wide), out of range at 400 pt: dropped, never stored.
+        let wide = try typesetter.typeset(tex: "\\rule{5000em}{1em}", display: false)
+        var big = TextData(frame: Rect(x: 0, y: 0, w: 100, h: 20), markdown: "$\\rule{5000em}{1em}$", math: [wide])
+        XCTAssertEqual(typesetter.refresh(big).math.count, 1)
+        big.size = 400
+        XCTAssertEqual(typesetter.refresh(big).math, [])
     }
 
     // MARK: Titles

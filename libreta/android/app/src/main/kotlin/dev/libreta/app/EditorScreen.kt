@@ -214,9 +214,8 @@ fun EditorScreen(vm: AppViewModel, model: EditorModel, host: AppHost, snackbar: 
         if (tools.tool != EditorTool.HANDWRITING) {
             view.handwriting.flush()
             consentAsked = false
-        } else if (!consentAsked && !HandwritingModel.ready &&
-            (handwritingState == HandwritingModel.State.MISSING || handwritingState == HandwritingModel.State.FAILED)
-        ) {
+        } else if (!consentAsked && !HandwritingModel.ready && handwritingState == HandwritingModel.State.MISSING) {
+            // (Offline or failed after consenting, the row offers «Reintentar» instead of asking again.)
             consentAsked = true
             dialog = EditorDialog.HandwritingConsent
         }
@@ -227,6 +226,16 @@ fun EditorScreen(vm: AppViewModel, model: EditorModel, host: AppHost, snackbar: 
             kotlinx.coroutines.delay(1200)
             zoomLabel = null
         }
+    }
+    // Leaving the app (Home, Recents, another app on top) saves the text box being typed, as the iPad does when its
+    // scene stops being active: the process may be killed in the background, and the box lives only in the EditText.
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, view) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) view.finishEditing()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     BackHandler {
         when {

@@ -116,10 +116,20 @@ struct NewNotebookView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.newNotebookSheet)
         .onAppear {
-            if !coverOnly { titleFocused = true }
+            if !coverOnly && Self.focusesTitleOnAppear { titleFocused = true }
             loadPhoto()
         }
     }
+
+    /// Whether «Título» takes the keyboard when the sheet opens. Not on the Mac (review round 5): a focused field
+    /// labeled «Título» makes macOS open its contacts AutoFill panel under it (`SafariPlatformSupportAutoCompleteWindow`),
+    /// an empty window that covers the cover colors and «Foto propia…»; AppKit has no content type that opts out.
+    /// On iPad the field is focused and the keyboard shows, as before.
+    #if os(macOS)
+    static let focusesTitleOnAppear = false
+    #else
+    static let focusesTitleOnAppear = true
+    #endif
 
     /// Preview 260 + covers ≥ `coverColumnMinWidth` + paper 390 (+ dividers): the four cover columns never touch
     /// and their names never wrap (round 3: at 1000 pt the tiles touched and «Foto propia…» was squeezed to 10 pt).

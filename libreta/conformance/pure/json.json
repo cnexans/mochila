@@ -39,6 +39,14 @@
     {"fn": "base64.isCanonical", "in": {"text": "YQ"}},
     {"fn": "base64.isCanonical", "in": {"text": "YQ===="}},
     {"fn": "base64.isCanonical", "in": {"text": "Y=Q="}},
-    {"fn": "base64.isCanonical", "in": {"text": "YW-j"}}
+    {"fn": "base64.isCanonical", "in": {"text": "YW-j"}},
+    {"fn": "json.canonical", "in": {"text": "﻿{}"}},
+    {"fn": "json.canonical", "in": {"text": "\"﻿Hola\""}},
+    {"fn": "json.canonical", "in": {"text": "{\"t\":\"﻿﻿x﻿\"}"}},
+    {"fn": "json.canonical", "in": {"text": "{\"é\":1,\"é\":2}"}},
+    {"fn": "json.canonical", "in": {"text": "{\"é\":1,\"é\":2}"}},
+    {"fn": "json.canonical", "in": {"text": "{\"K\":1,\"K\":2}"}},
+    {"fn": "json.canonical", "in": {"text": "{\"é\":1,\"f\":2}"}},
+    {"fn": "json.canonical", "in": {"text": "[\"é\",\"é\",\"Å\",\"Å\"]"}}
   ]
 }

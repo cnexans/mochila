@@ -13,6 +13,8 @@ final class AppModel {
     let tools: ToolState
     var loadError: String?
     var message: UserMessage?
+    /// The PDF export running in the background (progress banner with «Cancelar»; one at a time).
+    var exportActivity: ExportActivity?
     /// A file to import that arrived before the library was ready (Finder «Abrir con»).
     @ObservationIgnored var pendingOpenURLs: [URL] = []
     /// File panels and pasteboard of the platform (set by the app at launch).

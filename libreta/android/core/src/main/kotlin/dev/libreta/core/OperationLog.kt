@@ -99,6 +99,7 @@ class OperationLog(val store: LibretaStore, val notebookId: String, val sessionI
     /**
      * Reverts the latest done op of this session (LibretaCore `undo`). When another session changed a row this op
      * touched since, throws `conflict` [UNDO_CONFLICT] and the op leaves the stack (`discarded`); nothing else changes.
+     * The same happens when undoing would leave a notebook without live pages.
      */
     fun undo(): OperationRecord {
         val outcome: kotlin.Result<OperationRecord> = store.write {
@@ -108,6 +109,12 @@ class OperationLog(val store: LibretaStore, val notebookId: String, val sessionI
                 return@write kotlin.Result.failure(LibretaException(LibretaErrorCode.CONFLICT, UNDO_CONFLICT))
             }
             val inverse = target.changes.reversed().map { it.inverse }
+            // Another session may have deleted the other pages since (an undone «Añadir página» would then leave the
+            // notebook empty): refused like any other conflict.
+            if (store.leavesANotebookWithoutPages(inverse) || store.reusesATakenKey(inverse)) {
+                store.db.run("UPDATE operations SET state = 'discarded' WHERE seq = ?", target.seq)
+                return@write kotlin.Result.failure(LibretaException(LibretaErrorCode.CONFLICT, UNDO_CONFLICT))
+            }
             val (_, applied) = store.capturing { store.apply(inverse) }
             store.db.run("UPDATE operations SET state = 'undone' WHERE seq = ?", target.seq)
             kotlin.Result.success(insert(OperationRecord.Entry.UNDO, target.kind, target.seq, OperationRecord.State.APPLIED, applied, store.now()))
@@ -120,6 +127,10 @@ class OperationLog(val store: LibretaStore, val notebookId: String, val sessionI
         val outcome: kotlin.Result<OperationRecord> = store.write {
             val target = redoCandidate() ?: throw LibretaException(LibretaErrorCode.CONFLICT, "No hay nada que rehacer")
             if (!rowsAreAsLeft(target, undoing = false)) {
+                store.db.run("UPDATE operations SET state = 'discarded' WHERE seq = ?", target.seq)
+                return@write kotlin.Result.failure(LibretaException(LibretaErrorCode.CONFLICT, REDO_CONFLICT))
+            }
+            if (store.leavesANotebookWithoutPages(target.changes) || store.reusesATakenKey(target.changes)) {
                 store.db.run("UPDATE operations SET state = 'discarded' WHERE seq = ?", target.seq)
                 return@write kotlin.Result.failure(LibretaException(LibretaErrorCode.CONFLICT, REDO_CONFLICT))
             }

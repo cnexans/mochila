@@ -240,6 +240,64 @@ public final class LibretaStore: @unchecked Sendable {
         }
     }
 
+    /// Whether applying `changes` (undo/redo) would leave a notebook they touch without live pages, which the
+    /// library never allows (`deletePages` refuses it). Simulated on the page ids, before anything is written.
+    func leavesANotebookWithoutPages(_ changes: [RowChange]) throws -> Bool {
+        var live: [String: Set<String>] = [:]
+        func load(_ notebookId: String?) throws {
+            guard let notebookId, live[notebookId] == nil else { return }
+            live[notebookId] = Set(try db.query("SELECT id FROM pages WHERE notebook_id = ? AND deleted_at IS NULL",
+                                                [notebookId]).compactMap { $0.string("id") })
+        }
+        for c in changes where c.table == .pages {
+            try load(c.before?["notebookId"]?.stringValue)
+            try load(c.after?["notebookId"]?.stringValue)
+            try load(try notebookId(ofPage: c.id))
+            for k in live.keys { live[k]!.remove(c.id) }
+            if let after = c.after, let nb = after["notebookId"]?.stringValue, after["deletedAt"]?.isNull ?? true {
+                live[nb]!.insert(c.id)
+            }
+        }
+        return live.values.contains { $0.isEmpty }
+    }
+
+    /// Whether applying `changes` (an undo's inverse or a redo) would give a row a sort key another row of the same
+    /// notebook (pages, live ones) or page (elements) holds by then: another session may have taken the key the op
+    /// vacated (it moved a page into the gap). Ties would order pages by their random ids, differently after an
+    /// export and import, and misplace later insertions; such an undo or redo is refused as a conflict (review
+    /// round 5). Rows the changes themselves rewrite are judged by their final image.
+    func reusesATakenKey(_ changes: [RowChange]) throws -> Bool {
+        var final: [String: (RowChange.Table, JSONValue?)] = [:]
+        var order: [String] = []
+        for c in changes {
+            let key = c.table.rawValue + ":" + c.id
+            if final[key] == nil { order.append(key) }
+            final[key] = (c.table, c.after)
+        }
+        var touchedPages = Set<String>(), touchedElements = Set<String>()
+        for c in changes { if c.table == .pages { touchedPages.insert(c.id) } else { touchedElements.insert(c.id) } }
+        var claimed = Set<String>()
+        for key in order {
+            guard let (table, image) = final[key], let image else { continue }
+            switch table {
+            case .pages:
+                guard image["deletedAt"]?.isNull ?? true, let nb = image["notebookId"]?.stringValue,
+                      let sortKey = image["sortKey"]?.stringValue else { continue }
+                guard claimed.insert("p:\(nb):\(sortKey)").inserted else { return true }
+                let holders = try db.query("SELECT id FROM pages WHERE notebook_id = ? AND sort_key = ? AND deleted_at IS NULL",
+                                           [nb, sortKey]).compactMap { $0.string("id") }
+                if holders.contains(where: { !touchedPages.contains($0) }) { return true }
+            case .elements:
+                guard let page = image["pageId"]?.stringValue, let zKey = image["zKey"]?.stringValue else { continue }
+                guard claimed.insert("e:\(page):\(zKey)").inserted else { return true }
+                let holders = try db.query("SELECT id FROM elements WHERE page_id = ? AND z_key = ?", [page, zKey])
+                    .compactMap { $0.string("id") }
+                if holders.contains(where: { !touchedElements.contains($0) }) { return true }
+            }
+        }
+        return false
+    }
+
     // MARK: Lookups shared by the library operations
 
     func notebookId(ofPage pageId: String) throws -> String? {

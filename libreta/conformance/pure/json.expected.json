@@ -190,6 +190,58 @@
     {
       "fn": "base64.isCanonical",
       "out": false
+    },
+    {
+      "fn": "json.canonical",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "JSON no válido: valor no válido (byte 0)"
+        }
+      }
+    },
+    {
+      "fn": "json.canonical",
+      "out": "\"﻿Hola\""
+    },
+    {
+      "fn": "json.canonical",
+      "out": "{\"t\":\"﻿﻿x﻿\"}"
+    },
+    {
+      "fn": "json.canonical",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "JSON no válido: clave repetida \"é\" (byte 15)"
+        }
+      }
+    },
+    {
+      "fn": "json.canonical",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "JSON no válido: clave repetida \"é\" (byte 15)"
+        }
+      }
+    },
+    {
+      "fn": "json.canonical",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "JSON no válido: clave repetida \"K\" (byte 14)"
+        }
+      }
+    },
+    {
+      "fn": "json.canonical",
+      "out": "{\"é\":1,\"f\":2}"
+    },
+    {
+      "fn": "json.canonical",
+      "out": "[\"é\",\"é\",\"Å\",\"Å\"]"
     }
   ]
 }

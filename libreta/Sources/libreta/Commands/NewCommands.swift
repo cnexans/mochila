@@ -124,7 +124,8 @@ struct NewStroke: ParsableCommand {
     @Option(help: "Tool: ballpoint, fountain, pencil, marker, highlighter.") var tool: String = "ballpoint"
     @Option(help: "Color #RRGGBB or #RRGGBBAA (default: the page paper's default ink; highlighters #F4C842). Highlighters are stored with alpha 0.35.")
     var color: String?
-    @Option(help: "Width in points.") var width: Double = 1.4
+    @Option(help: "Width in points (default: the tool's middle preset, as the apps: ballpoint 1.4, highlighter 12).")
+    var width: Double?
     @Option(help: "Points of one stroke.") var points: String?
     @Option(help: "Add this many random strokes.") var random: Int?
     @Option(help: "Seed of --random.") var seed: UInt64 = 1
@@ -139,7 +140,8 @@ struct NewStroke: ParsableCommand {
         // the apps store a picked color (`InkGeometry.storedColor`: highlighters at alpha 0.35).
         let picked = color ?? (t == .highlighter ? Self.highlighterDefault : PaperPalette.colors(for: p.paper.color).defaultInk.hex)
         guard let rgba = RGBAColor(hex: picked) else { throw LibretaError(.invalid, "Color no válido: \(picked)") }
-        let style = StrokeStyle(tool: t, color: InkGeometry.storedColor(rgba, for: t), width: width)
+        let style = StrokeStyle(tool: t, color: InkGeometry.storedColor(rgba, for: t),
+                                width: width ?? InkGeometry.widthPresets(for: t)[1])
         var strokes: [[StrokePoint]] = []
         if let points { strokes.append(try Self.parsePoints(points)) }
         if let random {
@@ -231,7 +233,32 @@ struct NewText: ParsableCommand {
                                                            size: size, color: PaperPalette.colors(for: p.paper.color).defaultInk.hex))
         let log = try OperationLog(store: store, notebookId: n.id, sessionId: cliSession)
         let e = try log.addElements([.text(data)], pageId: p.id)[0]
+        // Formulas that did not typeset are drawn as TeX; say why, as the apps do (the text is still added).
+        for warning in Self.formulaWarnings(data) { Console.err(warning) }
         ctx.emit(json: .object(["element": e.json]), text: "Texto añadido  \(e.id)")
+    }
+
+    /// One line per distinct formula of `data` left without a typeset entry, with MathJax's message (or the
+    /// typesetter's own: too long, too complex, more than 500 formulas).
+    static func formulaWarnings(_ data: TextData) -> [String] {
+        guard data.mode == .markdown else { return [] }
+        let typeset = Set(data.math.map { ($0.display ? "D" : "I") + $0.tex })
+        var seen = Set<String>()
+        var out: [String] = []
+        if let notice = MathTypesetter.formulaNotice(markdown: data.markdown) { out.append("Aviso: \(notice)") }
+        for span in MathTypesetter.spans(in: data.markdown) {
+            let key = (span.display ? "D" : "I") + span.tex
+            guard !typeset.contains(key), seen.insert(key).inserted, seen.count <= Limits.maxFormulasPerText else { continue }
+            let source = span.display ? "$$\(span.tex)$$" : "$\(span.tex)$"
+            do {
+                _ = try MathTypesetter.shared().typeset(tex: span.tex, display: span.display, fontSize: data.size)
+            } catch let e as MathError {
+                out.append("Aviso: la fórmula \(source) no se pudo componer: \(e.message)")
+            } catch {
+                out.append("Aviso: la fórmula \(source) no se pudo componer: \(error.localizedDescription)")
+            }
+        }
+        return out
     }
 }
 

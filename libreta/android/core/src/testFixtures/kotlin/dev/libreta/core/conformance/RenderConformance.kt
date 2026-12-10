@@ -175,6 +175,19 @@ object RenderConformance {
         // PDF
         "pdf.inspect" -> PdfImporter.inspect(pdfFile(input, root)).json
         "pdf.pageTexts" -> JsonValue.Arr(PdfTextExtractor.pageTexts(pdfFile(input, root)).map { it.json })
+        "pdf.mutant" -> {
+            // Seeded mutation fuzz (review round 4): the same mutant bytes as the Swift runner (`PdfMutator`).
+            val data = PdfMutator.mutate(pdfFile(input, root), (input["seed"]?.doubleValue ?: 0.0).toLong())
+            fun part(body: () -> JsonValue): JsonValue = try {
+                body()
+            } catch (e: LibretaException) {
+                "error: ${e.message}".json
+            }
+            jsonObj(
+                "inspect" to part { PdfImporter.inspect(data).json },
+                "pageTexts" to part { JsonValue.Arr(PdfTextExtractor.pageTexts(data).map { it.json }) },
+            )
+        }
         "pdf.usableTitle" -> JsonValue.str(PdfImporter.usableTitle(input["title"]?.stringValue))
         "pdf.notebookTitle" -> {
             val info = PdfInfo(1, PdfImporter.usableTitle(input["title"]?.stringValue), emptyList())
@@ -331,4 +344,55 @@ object RenderConformance {
     }
 
     fun pdfFile(input: JsonValue, root: File): ByteArray = File(root, input["file"]?.stringValue ?: "").readBytes()
+}
+
+/**
+ * Deterministic PDF mutations for `pdf.mutant` (the Swift runner's `PDFMutator`): SplitMix64 from the seed; 1–3 edits,
+ * each one of: a byte replaced (by a digit or delimiter half the time, else any byte), a span of 1–16 bytes deleted, a
+ * span of 1–40 bytes copied elsewhere, the file cut 1–300 bytes before its end.
+ */
+object PdfMutator {
+    private class Rng(var state: Long) {
+        fun next(): Long {
+            state += -0x61c8864680b583ebL // 0x9E3779B97F4A7C15
+            var z = state
+            z = (z xor (z ushr 30)) * -0x40a7b892e31b1a47L // 0xBF58476D1CE4E5B9
+            z = (z xor (z ushr 27)) * -0x6b2fb644ecceee15L // 0x94D049BB133111EB
+            return z xor (z ushr 31)
+        }
+        fun below(n: Int): Int = java.lang.Long.remainderUnsigned(next(), maxOf(n, 1).toLong()).toInt()
+    }
+
+    private val syntax = "0123456789 /<>[]()R\n".toByteArray(Charsets.ISO_8859_1)
+
+    fun mutate(data: ByteArray, seed: Long): ByteArray {
+        val b = ArrayList<Byte>(data.size + 64).apply { data.forEach { add(it) } }
+        val rng = Rng(seed)
+        val edits = 1 + rng.below(3)
+        repeat(edits) {
+            if (b.size <= 2) return@repeat
+            when (rng.below(4)) {
+                0 -> {
+                    val at = rng.below(b.size)
+                    b[at] = if (rng.below(2) == 0) syntax[rng.below(syntax.size)] else rng.below(256).toByte()
+                }
+                1 -> {
+                    val at = rng.below(b.size)
+                    val n = minOf(1 + rng.below(16), b.size - at)
+                    b.subList(at, at + n).clear()
+                }
+                2 -> {
+                    val from = rng.below(b.size)
+                    val n = minOf(1 + rng.below(40), b.size - from)
+                    val to = rng.below(b.size)
+                    b.addAll(to, ArrayList(b.subList(from, from + n)))
+                }
+                else -> {
+                    val cut = 1 + rng.below(minOf(300, b.size - 1))
+                    b.subList(b.size - cut, b.size).clear()
+                }
+            }
+        }
+        return b.toByteArray()
+    }
 }

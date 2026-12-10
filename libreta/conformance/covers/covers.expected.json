@@ -2344,7 +2344,7 @@
                     "fill": {
                       "blend": "normal",
                       "color": "#F5EFE0FF",
-                      "d": "M31 46.55L143 46.55C144.66 46.55 146 47.89 146 49.55L146 94.05C146 95.7 144.66 97.05 143 97.05L31 97.05C29.34 97.05 28 95.7 28 94.05L28 49.55C28 47.89 29.34 46.55 31 46.55Z",
+                      "d": "M31 46.55L143 46.55C144.66 46.55 146 47.89 146 49.55L146 86.55C146 88.2 144.66 89.55 143 89.55L31 89.55C29.34 89.55 28 88.2 28 86.55L28 49.55C28 47.89 29.34 46.55 31 46.55Z",
                       "opacity": 1,
                       "rule": "nonzero"
                     }
@@ -2353,12 +2353,12 @@
                     "label": {
                       "color": "#2A2A2AFF",
                       "frame": {
-                        "h": 32.5,
+                        "h": 25,
                         "w": 102,
                         "x": 36,
                         "y": 55.55
                       },
-                      "size": 13,
+                      "size": 10,
                       "text": "Un título bastante largo que no cabe en una sola línea de la etiqueta",
                       "weight": 600
                     }
@@ -2843,6 +2843,530 @@
         },
         "count": 92,
         "sha256": "51105467a65de1782a249fd950bae764418ff835986a747ac937c59ba944a403"
+      }
+    },
+    {
+      "fn": "cover.render",
+      "out": {
+        "background": "#00000000",
+        "layers": {
+          "background": [],
+          "content": [
+            {
+              "clip": {
+                "d": "M4 0L180 0C185.52 0 190 4.48 190 10L190 258.7C190 264.22 185.52 268.7 180 268.7L4 268.7C1.79 268.7 0 266.91 0 264.7L0 4C0 1.79 1.79 0 4 0Z",
+                "items": [
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#8E2C2CFF",
+                      "d": "M0 0L190 0L190 268.7L0 268.7Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#00000033",
+                      "d": "M0 0L9 0L9 268.7L0 268.7Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#5B1C1CFF",
+                      "d": "M157 0L164 0L164 268.7L157 268.7Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#F5EFE0FF",
+                      "d": "M31 46.55L143 46.55C144.66 46.55 146 47.89 146 49.55L146 86.55C146 88.2 144.66 89.55 143 89.55L31 89.55C29.34 89.55 28 88.2 28 86.55L28 49.55C28 47.89 29.34 46.55 31 46.55Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "label": {
+                      "color": "#8E2C2CFF",
+                      "frame": {
+                        "h": 25,
+                        "w": 102,
+                        "x": 36,
+                        "y": 55.55
+                      },
+                      "size": 10,
+                      "text": "Introducción a la termodinámica estadística avanzada",
+                      "weight": 600
+                    }
+                  }
+                ],
+                "rule": "nonzero"
+              }
+            }
+          ],
+          "highlighter": [],
+          "paper": []
+        },
+        "size": {
+          "h": 268.7,
+          "w": 190
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "out": {
+        "background": "#00000000",
+        "layers": {
+          "background": [],
+          "content": [
+            {
+              "clip": {
+                "d": "M4 0L180 0C185.52 0 190 4.48 190 10L190 258.7C190 264.22 185.52 268.7 180 268.7L4 268.7C1.79 268.7 0 266.91 0 264.7L0 4C0 1.79 1.79 0 4 0Z",
+                "items": [
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#8E2C2CFF",
+                      "d": "M0 0L190 0L190 268.7L0 268.7Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#00000033",
+                      "d": "M0 0L9 0L9 268.7L0 268.7Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#5B1C1CFF",
+                      "d": "M157 0L164 0L164 268.7L157 268.7Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#F5EFE0FF",
+                      "d": "M31 46.55L143 46.55C144.66 46.55 146 47.89 146 49.55L146 86.55C146 88.2 144.66 89.55 143 89.55L31 89.55C29.34 89.55 28 88.2 28 86.55L28 49.55C28 47.89 29.34 46.55 31 46.55Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "label": {
+                      "color": "#8E2C2CFF",
+                      "frame": {
+                        "h": 25,
+                        "w": 102,
+                        "x": 36,
+                        "y": 55.55
+                      },
+                      "size": 10,
+                      "text": "Electroencefalografía",
+                      "weight": 600
+                    }
+                  }
+                ],
+                "rule": "nonzero"
+              }
+            }
+          ],
+          "highlighter": [],
+          "paper": []
+        },
+        "size": {
+          "h": 268.7,
+          "w": 190
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "out": {
+        "background": "#00000000",
+        "layers": {
+          "background": [],
+          "content": [
+            {
+              "clip": {
+                "d": "M4 0L180 0C185.52 0 190 4.48 190 10L190 258.7C190 264.22 185.52 268.7 180 268.7L4 268.7C1.79 268.7 0 266.91 0 264.7L0 4C0 1.79 1.79 0 4 0Z",
+                "items": [
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#8E2C2CFF",
+                      "d": "M0 0L190 0L190 268.7L0 268.7Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#00000033",
+                      "d": "M0 0L9 0L9 268.7L0 268.7Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#5B1C1CFF",
+                      "d": "M157 0L164 0L164 268.7L157 268.7Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#F5EFE0FF",
+                      "d": "M31 46.55L143 46.55C144.66 46.55 146 47.89 146 49.55L146 86.55C146 88.2 144.66 89.55 143 89.55L31 89.55C29.34 89.55 28 88.2 28 86.55L28 49.55C28 47.89 29.34 46.55 31 46.55Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "label": {
+                      "color": "#8E2C2CFF",
+                      "frame": {
+                        "h": 25,
+                        "w": 102,
+                        "x": 36,
+                        "y": 55.55
+                      },
+                      "size": 10,
+                      "text": "Otorrinolaringología pediátrica y neonatal",
+                      "weight": 600
+                    }
+                  }
+                ],
+                "rule": "nonzero"
+              }
+            }
+          ],
+          "highlighter": [],
+          "paper": []
+        },
+        "size": {
+          "h": 268.7,
+          "w": 190
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "out": {
+        "background": "#00000000",
+        "layers": {
+          "background": [],
+          "content": [
+            {
+              "clip": {
+                "d": "M4 0L180 0C185.52 0 190 4.48 190 10L190 258.7C190 264.22 185.52 268.7 180 268.7L4 268.7C1.79 268.7 0 266.91 0 264.7L0 4C0 1.79 1.79 0 4 0Z",
+                "items": [
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#8E2C2CFF",
+                      "d": "M0 0L190 0L190 268.7L0 268.7Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#00000033",
+                      "d": "M0 0L9 0L9 268.7L0 268.7Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#5B1C1CFF",
+                      "d": "M157 0L164 0L164 268.7L157 268.7Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#F5EFE0FF",
+                      "d": "M31 46.55L143 46.55C144.66 46.55 146 47.89 146 49.55L146 94.05C146 95.7 144.66 97.05 143 97.05L31 97.05C29.34 97.05 28 95.7 28 94.05L28 49.55C28 47.89 29.34 46.55 31 46.55Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "label": {
+                      "color": "#8E2C2CFF",
+                      "frame": {
+                        "h": 32.5,
+                        "w": 102,
+                        "x": 36,
+                        "y": 55.55
+                      },
+                      "size": 13,
+                      "text": "Apuntes de álgebra lineal",
+                      "weight": 600
+                    }
+                  }
+                ],
+                "rule": "nonzero"
+              }
+            }
+          ],
+          "highlighter": [],
+          "paper": []
+        },
+        "size": {
+          "h": 268.7,
+          "w": 190
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "out": {
+        "background": "#00000000",
+        "layers": {
+          "background": [],
+          "content": [
+            {
+              "clip": {
+                "d": "M4 0L180 0C185.52 0 190 4.48 190 10L190 258.7C190 264.22 185.52 268.7 180 268.7L4 268.7C1.79 268.7 0 266.91 0 264.7L0 4C0 1.79 1.79 0 4 0Z",
+                "items": [
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#8E2C2CFF",
+                      "d": "M0 0L190 0L190 268.7L0 268.7Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#00000033",
+                      "d": "M0 0L9 0L9 268.7L0 268.7Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#5B1C1CFF",
+                      "d": "M157 0L164 0L164 268.7L157 268.7Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#F5EFE0FF",
+                      "d": "M31 46.55L143 46.55C144.66 46.55 146 47.89 146 49.55L146 86.55C146 88.2 144.66 89.55 143 89.55L31 89.55C29.34 89.55 28 88.2 28 86.55L28 49.55C28 47.89 29.34 46.55 31 46.55Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "label": {
+                      "color": "#8E2C2CFF",
+                      "frame": {
+                        "h": 25,
+                        "w": 102,
+                        "x": 36,
+                        "y": 55.55
+                      },
+                      "size": 10,
+                      "text": "Supercalifragilisticoespialidosoextraordinario",
+                      "weight": 600
+                    }
+                  }
+                ],
+                "rule": "nonzero"
+              }
+            }
+          ],
+          "highlighter": [],
+          "paper": []
+        },
+        "size": {
+          "h": 268.7,
+          "w": 190
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "out": {
+        "background": "#00000000",
+        "layers": {
+          "background": [],
+          "content": [
+            {
+              "clip": {
+                "d": "M4 0L180 0C185.52 0 190 4.48 190 10L190 258.7C190 264.22 185.52 268.7 180 268.7L4 268.7C1.79 268.7 0 266.91 0 264.7L0 4C0 1.79 1.79 0 4 0Z",
+                "items": [
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#8E2C2CFF",
+                      "d": "M0 0L190 0L190 268.7L0 268.7Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#00000033",
+                      "d": "M0 0L9 0L9 268.7L0 268.7Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#5B1C1CFF",
+                      "d": "M157 0L164 0L164 268.7L157 268.7Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#F5EFE0FF",
+                      "d": "M31 46.55L143 46.55C144.66 46.55 146 47.89 146 49.55L146 77.8C146 79.45 144.66 80.8 143 80.8L31 80.8C29.34 80.8 28 79.45 28 77.8L28 49.55C28 47.89 29.34 46.55 31 46.55Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "label": {
+                      "color": "#8E2C2CFF",
+                      "frame": {
+                        "h": 16.25,
+                        "w": 102,
+                        "x": 36,
+                        "y": 55.55
+                      },
+                      "size": 13,
+                      "text": "Física II",
+                      "weight": 600
+                    }
+                  }
+                ],
+                "rule": "nonzero"
+              }
+            }
+          ],
+          "highlighter": [],
+          "paper": []
+        },
+        "size": {
+          "h": 268.7,
+          "w": 190
+        }
+      }
+    },
+    {
+      "fn": "cover.render",
+      "out": {
+        "background": "#00000000",
+        "layers": {
+          "background": [],
+          "content": [
+            {
+              "clip": {
+                "d": "M2 0L90 0C92.76 0 95 2.24 95 5L95 129.35C95 132.11 92.76 134.35 90 134.35L2 134.35C0.9 134.35 0 133.45 0 132.35L0 2C0 0.9 0.9 0 2 0Z",
+                "items": [
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#6B3E26FF",
+                      "d": "M0 0L95 0L95 134.35L0 134.35Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#00000033",
+                      "d": "M0 0L4.5 0L4.5 134.35L0 134.35Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "stroke": {
+                      "color": "#C9A27EFF",
+                      "d": "M2.75 2.75L92.25 2.75L92.25 131.6L2.75 131.6Z",
+                      "dash": [2, 1.25],
+                      "width": 0.5
+                    }
+                  },
+                  {
+                    "fill": {
+                      "blend": "normal",
+                      "color": "#F5EFE0FF",
+                      "d": "M15.5 23.27L71.5 23.27C72.33 23.27 73 23.94 73 24.77L73 43.27C73 44.1 72.33 44.77 71.5 44.77L15.5 44.77C14.67 44.77 14 44.1 14 43.27L14 24.77C14 23.94 14.67 23.27 15.5 23.27Z",
+                      "opacity": 1,
+                      "rule": "nonzero"
+                    }
+                  },
+                  {
+                    "label": {
+                      "color": "#6B3E26FF",
+                      "frame": {
+                        "h": 12.5,
+                        "w": 51,
+                        "x": 18,
+                        "y": 27.77
+                      },
+                      "size": 5,
+                      "text": "Introducción a la termodinámica estadística avanzada",
+                      "weight": 600
+                    }
+                  }
+                ],
+                "rule": "nonzero"
+              }
+            }
+          ],
+          "highlighter": [],
+          "paper": []
+        },
+        "size": {
+          "h": 134.35,
+          "w": 95
+        }
       }
     }
   ]

@@ -39,20 +39,25 @@ public enum Titles {
         return t
     }
 
-    /// Comparison key of the "name" sort: canonical decomposition, combining marks removed, lowercased; compared by
-    /// UTF-16 code units, ties broken by id.
+    /// Comparison key of the "name" sort: canonical decomposition, combining marks removed, lowercased, final sigma
+    /// (ς) folded into σ (Kotlin's lowercasing applies the final-sigma rule, Swift's does not); compared by UTF-16
+    /// code units, ties broken by the exact title (UTF-16 code units, so «é» precomposed and decomposed differ the
+    /// same way in both cores), creation time and id.
     public static func collationKey(_ title: String) -> String {
         var scalars = String.UnicodeScalarView()
         for s in title.decomposedStringWithCanonicalMapping.unicodeScalars where s.properties.generalCategory != .nonspacingMark {
             scalars.append(s)
         }
-        return String(scalars).lowercased()
+        var out = String.UnicodeScalarView()
+        for s in String(scalars).lowercased().unicodeScalars { out.append(s == "\u{03C2}" ? "\u{03C3}" : s) }
+        return String(out)
     }
 
     static func nameOrder(_ a: (title: String, createdAt: Int64, id: String), _ b: (title: String, createdAt: Int64, id: String)) -> Bool {
+        // Code units, never `String ==` (canonical equivalence would make «é» and «e\u{301}» tie in Swift only).
         let ka = collationKey(a.title), kb = collationKey(b.title)
-        if ka != kb { return ka.utf16.lexicographicallyPrecedes(kb.utf16) }
-        if a.title != b.title { return a.title.utf16.lexicographicallyPrecedes(b.title.utf16) }
+        if !ka.utf16.elementsEqual(kb.utf16) { return ka.utf16.lexicographicallyPrecedes(kb.utf16) }
+        if !a.title.utf16.elementsEqual(b.title.utf16) { return a.title.utf16.lexicographicallyPrecedes(b.title.utf16) }
         if a.createdAt != b.createdAt { return a.createdAt < b.createdAt }
         return a.id.utf8.lexicographicallyPrecedes(b.id.utf8)
     }

@@ -1,5 +1,5 @@
 {
-  "description": "Trash cascade/restore by stamp, purge after 30 days, delete forever, search (titles, text, PDF text, diacritics, trashed excluded).",
+  "description": "Trash cascade/restore by stamp, purge after 30 days, delete forever, search (titles, text, PDF text, diacritics, trashed excluded). Review round 4: hits carry the snippet as `text` (no markers; the user's own « » stay text) and `matches` (UTF-16 ranges), plus the legacy `snippet`; U+0001/U+0002 never reach the index.",
   "steps": [
     {"do": "createFolder", "title": "F", "as": "f"},
     {"do": "createFolder", "title": "G", "parent": "@f", "as": "g"},
@@ -34,6 +34,15 @@
     {"do": "trashNotebook", "notebook": "@n1"},
     {"do": "trashFolder", "folder": "@f"},
     {"do": "deleteFolderForever", "folder": "@f"},
-    {"do": "notebooks", "sort": "name"}
+    {"do": "notebooks", "sort": "name"},
+    {"do": "createNotebook", "title": "Comillas", "as": "q"},
+    {"do": "addElements", "page": "@q/1", "elements": [{"kind": "text", "data": {"frame": {"x": 0, "y": 0, "w": 300, "h": 40}, "mode": "plain", "markdown": "Como dijo el profe: «la energía se conserva» siempre, ¡ojo con la entropía! \u0001marca\u0002 rara"}}]},
+    {"do": "search", "query": "entropia"},
+    {"do": "search", "query": "energía-se"},
+    {"do": "search", "query": "marca"},
+    {"do": "setPageText", "page": "@q/1", "text": "«Cita» en un PDF con 𝔽 y «comillas» 😀 fin"},
+    {"do": "search", "query": "comillas"},
+    {"do": "search", "query": "cita\"\u0301"},
+    {"do": "search", "query": "\"\u0301comillas"}
   ]
 }

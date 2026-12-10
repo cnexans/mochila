@@ -29,14 +29,64 @@ final class ChromePadUITests: PadUITestCase {
         XCTAssertTrue(app.buttons["Todas"].exists)
     }
 
+    /// Review round 5: the input hint chip never takes a touch (a stroke started on it inks the page under it) and
+    /// goes away at the first stroke; it fades by itself after a few seconds. The rail's «Seleccionar» and the width
+    /// button are 44 pt targets, and the hint and the rail pass the contrast audit.
+    func test_editorHintAndSmallTargets() throws {
+        let nb = try makeNotebook("Física", pages: 3)
+        launch(notebook: nb.id)
+        let hint = element(AccessibilityID.inputHint)
+        XCTAssertTrue(hint.waitForExistence(timeout: uiTimeout))
+
+        for e in [element(PadAccessibilityID.thumbnailsSelect), app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Grosor:'")).firstMatch] {
+            XCTAssertTrue(e.waitForExistence(timeout: uiTimeout), "\(e) missing")
+            XCTAssertGreaterThanOrEqual(e.frame.height, 44, "\(e.label): \(e.frame)")
+            XCTAssertGreaterThanOrEqual(e.frame.width, 44, "\(e.label): \(e.frame)")
+        }
+        // The contrast audit samples a screenshot that the simulator takes in portrait: in landscape it reads the
+        // wrong pixels (a dark-on-white chip «failed»), so the audit runs in portrait.
+        addTeardownBlock { XCUIDevice.shared.orientation = .landscapeLeft }
+        rotate(to: .portrait)
+        XCTAssertTrue(hint.waitForExistence(timeout: uiTimeout))
+        var problems: [String] = []
+        try app.performAccessibilityAudit(for: [.contrast, .hitRegion]) { issue in
+            let e = issue.element
+            let id = e?.identifier ?? "", label = e?.label ?? ""
+            // Rail numbers: the finding was a number element spanning its whole cell (thumbnail included). A lone
+            // «1» glyph (6 pt wide, primary text on the sidebar, ≈ 15:1) is still reported by the audit while «2»
+            // and «3» in the same style pass: a false positive of the sampler on a very narrow glyph.
+            let cellWide = (e?.frame.width ?? 0) > 40
+            let ours = id == AccessibilityID.inputHint || id == PadAccessibilityID.thumbnailsSelect
+                || label.hasPrefix("Grosor:") || (Int(label) != nil && e?.elementType == .staticText && cellWide)
+            if ours { problems.append("\(issue.compactDescription) | id=\(id) label=\(label) frame=\(e?.frame ?? .zero)") }
+            return true // only the elements fixed in round 5 are asserted here
+        }
+        XCTAssertEqual(problems, [], problems.joined(separator: "\n"))
+        rotate(to: .landscapeLeft)
+
+        // A stroke that starts on the chip reaches the canvas, and the chip goes away.
+        let start = hint.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.3))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 150, dy: -60)), withVelocity: 600, thenHoldForDuration: 0)
+        _ = waitForElements(nb.id, count: 1)
+        XCTAssertTrue(waitUntil(timeout: 5) { !hint.exists }, "the hint stays after the first stroke")
+
+        // Without strokes it fades by itself.
+        app.launchEnvironment["LIBRETA_UI_TEST_HINT_SECONDS"] = "4"
+        relaunch(notebook: nb.id)
+        XCTAssertTrue(element(AccessibilityID.inputHint).waitForExistence(timeout: uiTimeout))
+        XCTAssertTrue(waitUntil(timeout: 12) { !self.element(AccessibilityID.inputHint).exists }, "the hint never fades")
+    }
+
     /// In portrait the library header fits: «+ Nueva», the search field, the sort menu and the title are all on screen
     /// and usable (the search field moves to its own row when needed); the sidebar shows, and the header's button
     /// hides and shows it.
     func test_libraryHeaderFitsInPortrait() throws {
         try store.createNotebook(title: "Biología", paper: .default)
-        XCUIDevice.shared.orientation = .portrait
         addTeardownBlock { XCUIDevice.shared.orientation = .landscapeLeft }
         launch()
+        // Round 5: the simulator was once left ignoring rotation (1210 × 834 after asking for portrait): rotate and
+        // wait for the window, with a clear diagnosis when it never turns.
+        rotate(to: .portrait)
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         let screen = app.windows.firstMatch.frame
         XCTAssertLessThan(screen.width, screen.height, "not in portrait")

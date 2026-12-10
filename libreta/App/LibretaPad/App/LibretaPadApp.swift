@@ -61,6 +61,8 @@ struct PadRootView: View {
         .overlay(alignment: .bottom) {
             PadBannerView(message: Binding(get: { app.message }, set: { app.message = $0 })).padding(.bottom, 24)
         }
+        .overlay(alignment: .bottom) { ExportProgressBanner(activity: app.exportActivity).padding(.bottom, 120) }
+        .animation(.easeInOut(duration: 0.2), value: app.exportActivity == nil)
     }
 }
 
@@ -82,6 +84,9 @@ struct PadLibraryScreen: View {
         NavigationSplitView(columnVisibility: $columns) {
             LibrarySidebar(library: library, onPrompt: { prompt = $0 }, onMove: { move = $0 })
                 .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 320)
+                // The header's «Ocultar / Mostrar barra lateral» is the only toggle (round 4: the system's own showed
+                // next to it, two controls doing the same for VoiceOver too).
+                .toolbar(removing: .sidebarToggle)
         } detail: {
             LibraryContentView(library: library, app: app,
                                onNewNotebook: { newNotebookShown = true },
@@ -152,12 +157,17 @@ struct PadLibraryScreen: View {
     }
 
     private func export(_ nb: Notebook, _ kind: FileKind) {
+        let name = LibraryModel.fileName(nb.title, ext: kind.fileExtension)
+        if kind == .pdf {
+            // Written in the background (progress banner with «Cancelar»), then shared.
+            Task { @MainActor in
+                if let m = await app.exportPDFAndShare(notebookId: nb.id, pageIds: nil, name: name) { library.message = m }
+            }
+            return
+        }
         do {
-            let name = LibraryModel.fileName(nb.title, ext: kind.fileExtension)
             let pad = app.platform as? PadPlatform
-            let shared = kind == .pdf
-                ? pad?.share(try library.exportPDF(nb.id), name: name)
-                : try pad?.shareFile(name: name) { try library.exportLibreta(nb.id, to: $0) }
+            let shared = try pad?.shareFile(name: name) { try library.exportLibreta(nb.id, to: $0) }
             if shared == true, UITestFiles.saveDirectory != nil {
                 library.message = .notice("Exportado: \(name)")
             }

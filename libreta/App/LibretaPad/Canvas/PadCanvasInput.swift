@@ -34,30 +34,52 @@ struct SelectionDrag {
 }
 
 /// One-touch recognizer of the drawing input. It begins on touch down (no delay: wet ink shows on the next frame),
-/// reads every coalesced and predicted touch, and cancels itself when a second touch arrives (two fingers pan and
-/// zoom; the stroke is discarded). It never blocks other recognizers.
+/// reads every coalesced and predicted touch, and cancels itself when a second finger arrives during a finger
+/// gesture (two fingers pan and zoom; the stroke is discarded). While it follows the Pencil, other contacts (the
+/// resting palm, a stray finger) are left alone and never cancel the stroke (`PalmGuard`). It never blocks other
+/// recognizers.
 final class InkGestureRecognizer: UIGestureRecognizer {
     weak var canvas: PadCanvasView?
     private(set) var tracked: UITouch?
 
-    override init(target: Any?, action: Selector?) {
-        super.init(target: target, action: action)
-        cancelsTouchesInView = false
-        delaysTouchesBegan = false
-        delaysTouchesEnded = false
+    /// What the recognizer does with touches that land (`tracked`: the touch it follows, nil = none).
+    enum Arrival: Equatable {
+        /// Start following this touch.
+        case track(UITouch)
+        /// Leave them alone: the Pencil keeps drawing (a resting palm or a stray finger never cancels its stroke).
+        case ignore
+        /// Stop: a second contact during a finger (or pointer) gesture means pan / zoom; the stroke is discarded.
+        case cancel
+        /// Several fingers at once: not a drawing gesture.
+        case fail
     }
 
-    convenience init() { self.init(target: nil, action: nil) }
+    static func arrival(tracked: UITouch?, touches: Set<UITouch>) -> Arrival {
+        if let tracked {
+            let others = touches.filter { $0 !== tracked }
+            if others.isEmpty || tracked.type == .pencil { return .ignore }
+            return .cancel
+        }
+        if touches.count == 1, let t = touches.first { return .track(t) }
+        // The palm landed with the Pencil: follow the Pencil.
+        if let pencil = touches.first(where: { $0.type == .pencil }) { return .track(pencil) }
+        return .fail
+    }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-        guard tracked == nil, touches.count == 1, let touch = touches.first else {
-            if tracked != nil { canvas?.inputCancelled() }
-            state = (state == .began || state == .changed) ? .cancelled : .failed
+        switch Self.arrival(tracked: tracked, touches: touches) {
+        case .track(let touch):
+            tracked = touch
+            canvas?.inputBegan(touch, event: event)
+            state = .began
+        case .ignore:
             return
+        case .cancel:
+            canvas?.inputCancelled()
+            state = (state == .began || state == .changed) ? .cancelled : .failed
+        case .fail:
+            state = .failed
         }
-        tracked = touch
-        canvas?.inputBegan(touch, event: event)
-        state = .began
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
@@ -152,6 +174,12 @@ extension PadCanvasView: UIGestureRecognizerDelegate {
                 settings.notePencil()
                 applyTouchPolicy()
             }
+            // Palm rejection first: while the Pencil writes (and just after) or for a palm-sized contact, a finger
+            // neither draws (also with «Dibujar con el dedo») nor grabs the selection, so it cannot cancel the stroke.
+            if kind == .finger, !Self.inkAcceptsFinger(palm: palm, pencilTracked: inkRecognizer.tracked?.type == .pencil,
+                                                       time: touch.timestamp, majorRadius: Double(touch.majorRadius)) {
+                return false
+            }
             if settings.policy.draws(kind) { return true }
             // Pencil-only: a finger still grabs the selection (move, scale, rotate).
             return selectionHit(at: touch.location(in: documentView)) != nil
@@ -163,6 +191,12 @@ extension PadCanvasView: UIGestureRecognizerDelegate {
             return palmAccepts(touch)
         }
         return true
+    }
+
+    /// Whether the drawing input takes a finger contact: never while it follows the Pencil, during the Pencil's
+    /// grace period, or when the contact is palm-sized (`PalmGuard`).
+    static func inkAcceptsFinger(palm: PalmGuard, pencilTracked: Bool, time: TimeInterval, majorRadius: Double) -> Bool {
+        !pencilTracked && palm.acceptsFinger(at: time, majorRadius: majorRadius)
     }
 
     /// Palm rejection: finger contacts during a Pencil stroke (and just after it), or palm-sized ones, are ignored.
@@ -272,8 +306,14 @@ extension PadCanvasView: UIGestureRecognizerDelegate {
             let end = points.last ?? start
             pageView(at: i)?.setLasso(model.tools.lassoMode == .rectangle ? Lasso.rectangle(from: start, to: end) : points)
         case .selection(var d):
+            dragPoint = touch.location(in: self)
             updateSelectionDrag(&d, doc: doc)
             gesture = .selection(d)
+            if d.hit == .inside {
+                let target = model.selectionDropTarget(at: touch.location(in: nil))
+                if model.selectionDropPageId != target { model.selectionDropPageId = target }
+                updateAutoScroll()
+            }
         case .textTap(let i, let start, _):
             let moved = start.distance(to: pagePoint(doc, i)) > 8 / magnification
             gesture = .textTap(pageIndex: i, start: start, moved: moved)
@@ -324,7 +364,9 @@ extension PadCanvasView: UIGestureRecognizerDelegate {
         model.gestureActive = false
         inkDisplayLink(active: false)
         switch g {
-        case .ink(let ink): pageView(at: ink.pageIndex)?.setWet(path: nil, paint: nil)
+        case .ink(let ink):
+            pageView(at: ink.pageIndex)?.setWet(path: nil, paint: nil)
+            handwriting.penUp() // a cancelled stroke: the pause before recognizing what is pending runs again
         case .erase(let i, _):
             pageView(at: i)?.setCursor(center: nil, radius: 0)
             pageView(at: i)?.setEraserPreview(nil)
@@ -356,7 +398,7 @@ extension PadCanvasView: UIGestureRecognizerDelegate {
         addSamples(&g, touch: touch, event: event)
         gesture = .ink(g)
         inkDisplayLink(active: true)
-        if model.tools.tool != .shapes || model.tools.shapeKind == nil {
+        if model.tools.tool.snapsOnHold(shapeKind: model.tools.shapeKind) {
             holdTimer?.invalidate()
             holdTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.checkHold() }
@@ -437,6 +479,9 @@ extension PadCanvasView: UIGestureRecognizerDelegate {
         let pageId = model.pages[g.pageIndex].id
         let handwritingMode = model.tools.tool == .handwriting
         defer { updateOverlays() }
+        // The pen is up: the «Escritura a texto» pause runs again, whatever happens to this stroke (stored, a gesture,
+        // a tap); strokeAdded restarts it too.
+        defer { handwriting.penUp() }
         // SPEC (Lasso): a tap on a text box or image selects it, with any tool (as on Android). In «Escritura a
         // texto» a tap is the dot of an i, so it stays ink.
         if !handwritingMode, style.shape == nil,
@@ -489,6 +534,7 @@ extension PadCanvasView: UIGestureRecognizerDelegate {
     func beginSelectionDrag(pageIndex i: Int, hit: SelectionGeometry.Hit, start: Point) {
         guard let sel = model.selection, let pv = pageView(at: i) else { return }
         model.gestureActive = true
+        pinnedPageId = pv.page.id
         gesture = .selection(SelectionDrag(pageIndex: i, hit: hit, start: start, targetIndex: i))
         updateOverlays()
         let els = model.selectedElements
@@ -496,7 +542,7 @@ extension PadCanvasView: UIGestureRecognizerDelegate {
             if case .stroke(let s, _) = e.content { return s.width * 2 } else { return 0 }
         }.max() ?? 0))
         pv.beginPreview(image: nil, rect: rect)
-        model.render.renderElements(els, pageSize: pv.page.paper.pageSize, rect: rect, scale: max(1, magnification * backing),
+        model.render.renderElements(els, page: pv.page, rect: rect, scale: max(1, magnification * backing),
                                     key: "preview.\(pv.page.id)") { [weak self, weak pv] image in
             guard let self, let pv, case .selection = self.gesture else { return }
             pv.setPreviewImage(image)
@@ -517,7 +563,20 @@ extension PadCanvasView: UIGestureRecognizerDelegate {
 
     private func finishSelectionDrag(_ d: SelectionDrag) {
         model.gestureActive = false
+        stopAutoScroll()
+        pinnedPageId = nil
+        let dropTarget = model.selectionDropPageId
+        if dropTarget != nil { model.selectionDropPageId = nil }
         guard let pv = pageView(at: d.pageIndex) else { updateOverlays(); return }
+        if let target = dropTarget {
+            // Lifted over a page thumbnail: the selection moves to that page (one undo step), where it was on its own.
+            pv.endPreview(committed: false)
+            pv.setExcluded([])
+            model.dropSelection(onPage: target)
+            pv.renderIfNeeded(model: model, magnification: magnification, backing: backing)
+            updateOverlays()
+            return
+        }
         guard d.moved, d.transform != .identity else {
             cancelSelectionDrag(d)
             return
@@ -536,8 +595,54 @@ extension PadCanvasView: UIGestureRecognizerDelegate {
         updateOverlays()
     }
 
+    // MARK: Auto-scroll while a selection is dragged
+
+    /// Starts or stops scrolling while the dragged selection is near the canvas's top or bottom edge.
+    func updateAutoScroll() {
+        guard autoScrollVelocity() != 0 else { stopAutoScroll(); return }
+        guard autoScrollLink == nil else { return }
+        lastAutoScroll = CACurrentMediaTime()
+        let link = CADisplayLink(target: self, selector: #selector(autoScrollTick(_:)))
+        link.add(to: .main, forMode: .common)
+        autoScrollLink = link
+    }
+
+    func stopAutoScroll() {
+        autoScrollLink?.invalidate()
+        autoScrollLink = nil
+    }
+
+    /// Points per second for the finger's place in the visible canvas (above the keyboard; `DragAutoScroll`).
+    func autoScrollVelocity() -> Double {
+        // Only over the canvas (not over the thumbnails rail beside it).
+        guard dragPoint.x >= 0, dragPoint.x <= bounds.width else { return 0 }
+        let visible = bounds.height - scrollView.adjustedContentInset.bottom
+        return DragAutoScroll.velocity(y: Double(dragPoint.y), minY: 0, maxY: Double(visible))
+    }
+
+    @objc func autoScrollTick(_ link: CADisplayLink) {
+        guard case .selection(var d) = gesture else { stopAutoScroll(); return }
+        let now = CACurrentMediaTime()
+        let dt = min(0.05, now - lastAutoScroll)
+        lastAutoScroll = now
+        let v = autoScrollVelocity()
+        guard v != 0 else { stopAutoScroll(); return }
+        let inset = scrollView.adjustedContentInset
+        let minY = -inset.top
+        let maxY = max(minY, scrollView.contentSize.height + inset.bottom - scrollView.bounds.height)
+        let y = min(max(minY, scrollView.contentOffset.y + CGFloat(v * dt)), maxY)
+        guard y != scrollView.contentOffset.y else { return }
+        scrollView.contentOffset.y = y
+        // The page moved under the finger: the selection follows it.
+        updateSelectionDrag(&d, doc: convert(dragPoint, to: documentView))
+        gesture = .selection(d)
+    }
+
     private func cancelSelectionDrag(_ d: SelectionDrag) {
         model.gestureActive = false
+        stopAutoScroll()
+        pinnedPageId = nil
+        model.selectionDropPageId = nil
         guard let pv = pageView(at: d.pageIndex) else { updateOverlays(); return }
         pv.endPreview(committed: false)
         pv.setExcluded([])

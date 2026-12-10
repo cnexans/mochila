@@ -39,12 +39,23 @@ public struct StrokeStyle: Hashable, Sendable {
     /// Nominal width in points.
     public var width: Double
     public var shape: StrokeShape?
+    /// Pencil grain seed carried by strokes that are not their original element (eraser pieces, duplicates, pastes,
+    /// copied pages, imported notebooks): the stroke keeps the grain it was drawn with. nil → the element id's seed
+    /// (`InkGeometry.seed(forElementId:)`). Stored as `"grain"`: 16 lowercase hex digits.
+    public var grain: UInt64?
 
-    public init(tool: InkTool, color: String, width: Double, shape: StrokeShape? = nil) {
+    public init(tool: InkTool, color: String, width: Double, shape: StrokeShape? = nil, grain: UInt64? = nil) {
         self.tool = tool
         self.color = RGBAColor(hex: color)?.hex ?? color
         self.width = width
         self.shape = shape
+        self.grain = grain
+    }
+
+    /// `grain` as stored: 16 lowercase hex digits.
+    public static func grainHex(_ seed: UInt64) -> String {
+        let h = String(seed, radix: 16)
+        return String(repeating: "0", count: 16 - h.count) + h
     }
 
     public var rgba: RGBAColor { RGBAColor(hex: color) ?? .black }
@@ -52,6 +63,7 @@ public struct StrokeStyle: Hashable, Sendable {
     public var json: JSONValue {
         var o: [String: JSONValue] = ["tool": .string(tool.rawValue), "color": .string(color), "width": .number(width)]
         if let shape { o["shape"] = shape.json }
+        if let grain { o["grain"] = .string(Self.grainHex(grain)) }
         return .object(o)
     }
 
@@ -67,6 +79,14 @@ public struct StrokeStyle: Hashable, Sendable {
             shape = StrokeShape(kind: try s.string("kind"), params: s.value("params") ?? .null)
         } else {
             shape = nil
+        }
+        if r.has("grain") {
+            let g = try r.string("grain")
+            guard g.utf8.count == 16, g.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
+                  let seed = UInt64(g, radix: 16) else { throw r.fail("grain", "no es una semilla") }
+            grain = seed
+        } else {
+            grain = nil
         }
     }
 }
@@ -253,6 +273,14 @@ public enum ElementContent: Hashable, Sendable {
     /// A stroke from points (encoded to LBS1).
     public static func stroke(_ style: StrokeStyle, points: [StrokePoint]) throws -> ElementContent {
         .stroke(style, blob: try StrokeBlob.encode(points))
+    }
+
+    /// The content of element `id` for a copy with another id: a pencil stroke without its own `grain` gets `id`'s
+    /// seed, so the copy keeps the grain it was drawn with. Others unchanged.
+    public func keepingGrain(of id: String) -> ElementContent {
+        guard case .stroke(var style, let blob) = self, style.tool == .pencil, style.grain == nil else { return self }
+        style.grain = InkGeometry.seed(forElementId: id)
+        return .stroke(style, blob: blob)
     }
 
     /// The content with over-budget cached formulas dropped (`TextData.droppingOverBudgetMath`); others unchanged.

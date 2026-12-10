@@ -233,8 +233,24 @@ internal object KotlinFixture {
 internal object ArchiveCanon {
     private val dropped = setOf("createdAt", "updatedAt")
 
+    /**
+     * Ids become `@idN` and timestamps go. A pencil stroke without `grain` gets its implicit one (its id's seed) made
+     * explicit first: an imported copy (new id) carries the original's seed, and must compare equal to it.
+     */
     fun canonical(archive: JsonValue): JsonValue {
         val names = HashMap<String, String>()
+        val elements = archive["elements"]?.arrayValue
+        val explicit = if (elements == null) archive else JsonValue.Obj(
+            archive.objectValue!! + ("elements" to JsonValue.Arr(elements.map { e ->
+                val data = e["data"]?.objectValue
+                val id = e["id"]?.stringValue
+                if (e["kind"]?.stringValue != "stroke" || data == null || id == null || data["tool"]?.stringValue != "pencil" ||
+                    data.containsKey("grain")
+                ) e else JsonValue.Obj(
+                    e.objectValue!! + ("data" to JsonValue.Obj(data + ("grain" to StrokeStyle.grainHex(InkGeometry.seed(id)).json)))
+                )
+            })),
+        )
         fun walk(v: JsonValue): JsonValue = when (v) {
             is JsonValue.Str -> if (IdGenerator.isId(v.value)) names.getOrPut(v.value) { "@id${names.size + 1}" }.json else v
             is JsonValue.Arr -> JsonValue.Arr(v.items.map { walk(it) })
@@ -245,7 +261,7 @@ internal object ArchiveCanon {
             }
             else -> v
         }
-        return walk(archive)
+        return walk(explicit)
     }
 
     /** One line per page / element / asset (assets abbreviated), for readable assertion diffs. */

@@ -294,6 +294,160 @@ final class RenderingTests: XCTestCase {
         let under = Int((baseline + 2) * scale)
         XCTAssertLessThan(inked(under), 0.5, "nothing under the baseline (it is not an underline)")
     }
+
+    // MARK: Markdown blocks (round 4)
+
+    /// Lays out `built` at `width` and returns each line with its origin (text space, y up).
+    private func layout(_ built: CoreTextBoxDrawer.Built, width: Double) -> [(line: CTLine, origin: CGPoint)] {
+        let framesetter = CTFramesetterCreateWithAttributedString(built.text)
+        let path = CGPath(rect: CGRect(x: 0, y: 0, width: width, height: 2000), transform: nil)
+        let frame = CTFramesetterCreateFrame(framesetter, CFRange(location: 0, length: 0), path, nil)
+        let lines = CTFrameGetLines(frame) as! [CTLine]
+        var origins = [CGPoint](repeating: .zero, count: lines.count)
+        CTFrameGetLineOrigins(frame, CFRange(location: 0, length: 0), &origins)
+        return Array(zip(lines, origins))
+    }
+
+    /// x (from the box's left) where `needle` starts in the laid-out text.
+    private func x(of needle: String, in built: CoreTextBoxDrawer.Built, width: Double = 400) throws -> CGFloat {
+        let r = (built.text.string as NSString).range(of: needle)
+        XCTAssertNotEqual(r.location, NSNotFound, "«\(needle)» in «\(built.text.string)»")
+        for (line, origin) in layout(built, width: width) {
+            let lr = CTLineGetStringRange(line)
+            if r.location >= lr.location, r.location < lr.location + lr.length {
+                return origin.x + CTLineGetOffsetForStringIndex(line, r.location, nil)
+            }
+        }
+        throw XCTSkip("«\(needle)» not laid out")
+    }
+
+    private func xEnd(of needle: String, in built: CoreTextBoxDrawer.Built, width: Double = 400) throws -> CGFloat {
+        let r = (built.text.string as NSString).range(of: needle)
+        for (line, origin) in layout(built, width: width) {
+            let lr = CTLineGetStringRange(line)
+            if r.location >= lr.location, r.location < lr.location + lr.length {
+                return origin.x + CTLineGetOffsetForStringIndex(line, NSMaxRange(r), nil)
+            }
+        }
+        throw XCTSkip("«\(needle)» not laid out")
+    }
+
+    /// Finding (round 4): table cells were glued together («ab» / «12»): one tab stop at 0 and no default interval
+    /// gave every tab after the first no width. Columns now sit on tab stops as wide as their widest cell.
+    func testTableColumnsLineUpWithAGap() throws {
+        let data = TextData(frame: Rect(x: 0, y: 0, w: 400, h: 40),
+                            markdown: "| Nombre | Edad |\n|---|--:|\n| Ana | 30 |\n| Bartolomé | 4 |", size: 14)
+        let built = CoreTextBoxDrawer.markdown(data)
+        XCTAssertFalse(built.text.string.contains("|"), "pipes are not drawn")
+        XCTAssertFalse(built.text.string.contains("---"), "the separator row is not drawn")
+        let widest = try xEnd(of: "Bartolomé", in: built)
+        let edad = try x(of: "Edad", in: built)
+        XCTAssertGreaterThan(edad, widest + 10, "the second column starts after the widest first cell, with a gap")
+        // `--:` right-aligns the column: «30» and «4» end where «Edad» ends.
+        XCTAssertEqual(try xEnd(of: "30", in: built), try xEnd(of: "Edad", in: built), accuracy: 1)
+        XCTAssertEqual(try xEnd(of: "4", in: built), try xEnd(of: "Edad", in: built), accuracy: 1)
+        XCTAssertTrue(try fontTraits(built, of: "Nombre").bold, "the header is bold")
+        XCTAssertFalse(try fontTraits(built, of: "Ana").bold)
+        let header = try XCTUnwrap(layout(built, width: 400).first)
+        let rule = try XCTUnwrap(CoreTextBoxDrawer.rule(of: header.line)?.0, "a rule under the header")
+        XCTAssertEqual(rule.kind, .underline)
+        XCTAssertGreaterThan(rule.x1, Double(widest) + 10)
+
+        // The finding's own table: «a» and «b» apart, «1» under «a», «2» under «b».
+        let small = CoreTextBoxDrawer.markdown(TextData(frame: Rect(x: 0, y: 0, w: 400, h: 40), markdown: "| a | b |\n|---|---|\n| 1 | 2 |"))
+        XCTAssertGreaterThan(try x(of: "b", in: small), try xEnd(of: "a", in: small) + 10)
+        XCTAssertEqual(try x(of: "2", in: small), try x(of: "b", in: small), accuracy: 0.5)
+    }
+
+    /// Finding (round 4): nested items were flattened, «10.» touched its text, links looked like text, «---» was a
+    /// short row of dashes, quotes had no bar.
+    func testListsLinksBreaksAndQuotes() throws {
+        let md = "1. Primero\n2. Segundo\n   - anidado\n     sigue\n10. Décimo\n\n[enlace](https://example.com) y ![alt](x.png)\n\n---\n\n> cita"
+        let data = TextData(frame: Rect(x: 0, y: 0, w: 400, h: 40), markdown: md, size: 14)
+        let built = CoreTextBoxDrawer.markdown(data)
+        let top = try x(of: "Segundo", in: built)
+        XCTAssertGreaterThan(try x(of: "anidado", in: built), top + 10, "the nested item is indented under its parent")
+        XCTAssertEqual(try x(of: "sigue", in: built), try x(of: "anidado", in: built), accuracy: 0.5, "a continuation line follows its item")
+        XCTAssertEqual(try x(of: "Décimo", in: built), top, accuracy: 0.5, "items of one list line up, «10.» included")
+        XCTAssertGreaterThan(try x(of: "Décimo", in: built), try xEnd(of: "10.", in: built) + 4, "«10.» does not touch its text")
+
+        let ns = built.text.string as NSString
+        let underline = NSAttributedString.Key(kCTUnderlineStyleAttributeName as String)
+        let color = NSAttributedString.Key(kCTForegroundColorAttributeName as String)
+        let link = ns.range(of: "enlace").location
+        XCTAssertNotNil(built.text.attribute(underline, at: link, effectiveRange: nil), "links are underlined")
+        let linkColor = built.text.attribute(color, at: link, effectiveRange: nil) as! CGColor
+        let textColor = built.text.attribute(color, at: ns.range(of: "Primero").location, effectiveRange: nil) as! CGColor
+        XCTAssertNotEqual(linkColor, textColor, "links take the accent color")
+        XCTAssertNil(built.text.attribute(underline, at: ns.range(of: "alt").location, effectiveRange: nil), "an image's alt text is not a link")
+        XCTAssertFalse(built.text.string.contains("—"), "no row of dashes")
+
+        let rules = layout(built, width: 400).compactMap { CoreTextBoxDrawer.rule(of: $0.line)?.0 }
+        let hr = try XCTUnwrap(rules.first { $0.kind == .middle }, "a thematic break is a rule")
+        XCTAssertEqual(hr.x0, 0)
+        XCTAssertEqual(hr.x1, 400, "across the box")
+        XCTAssertNotNil(rules.first { $0.kind == .bar }, "quotes have a bar")
+
+        // Drawn: the break is a hairline across (almost) the whole box.
+        let m = try lib.editor(paper: PaperSpec(template: .blank, color: .white, size: .a4))
+        let page = m.pages[0]
+        m.beginNewText(pageId: page.id, at: Point(60, 80))
+        m.commitText("arriba\n\n---\n\nabajo")
+        guard case .text(let box) = try XCTUnwrap(m.elements(page.id).first).content else { return XCTFail("no text box") }
+        let scale = 2.0
+        let image = try XCTUnwrap(RenderService.renderNow(page: page, elements: m.elements(page.id), store: lib.store, scale: scale))
+        let ctx = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        let px = ctx.data!.assumingMemoryBound(to: UInt8.self)
+        let x0 = Int((box.frame.x + 2) * scale), x1 = Int((box.frame.x + box.frame.w - 2) * scale)
+        var best = 0.0
+        for y in Int(box.frame.y * scale)..<Int((box.frame.y + box.frame.h) * scale) {
+            let marked = (x0..<x1).filter { px[(y * image.width + $0) * 4] < 235 }.count
+            best = max(best, Double(marked) / Double(x1 - x0))
+        }
+        XCTAssertGreaterThan(best, 0.95, "a line across the box")
+    }
+
+    /// Finding (round 4): a rendered TeX error showed only its red source on Mac and iPad (Android adds MathJax's
+    /// message), so a reopened notebook or an exported PDF never said why.
+    func testRenderedTeXErrorShowsMathJaxsMessage() throws {
+        var data = TextData(frame: Rect(x: 0, y: 0, w: 400, h: 40), markdown: "Mal: $\\frac{1}$ y bien: $x$")
+        data = MathTypesetter.refreshIfNeeded(data)
+        XCTAssertEqual(data.math.count, 1, "only the good formula is cached")
+        let expected = try XCTUnwrap(EditorModel.mathErrors(in: data.markdown).first?.message)
+        let built = CoreTextBoxDrawer.markdown(data)
+        XCTAssertTrue(built.text.string.contains("$\\frac{1}$ (\(expected))"), built.text.string)
+        let ns = built.text.string as NSString
+        let font = built.text.attribute(NSAttributedString.Key(kCTFontAttributeName as String),
+                                        at: ns.range(of: expected).location, effectiveRange: nil) as! CTFont
+        XCTAssertFalse(CTFontGetSymbolicTraits(font).contains(.traitItalic), "the message is upright (round 5)")
+    }
+
+    /// Review round 5: in italic sans the backslash of «(Undefined control sequence \foo)» read as «|foo». The message
+    /// is upright, and the command it quotes is in the source's monospace.
+    func testTeXErrorMessageQuotesTheCommandInMonospace() throws {
+        var data = TextData(frame: Rect(x: 0, y: 0, w: 400, h: 40), markdown: "*Mal:* $\\foo$")
+        data = MathTypesetter.refreshIfNeeded(data)
+        let built = CoreTextBoxDrawer.markdown(data)
+        let ns = built.text.string as NSString
+        XCTAssertTrue(built.text.string.contains("$\\foo$ (Undefined control sequence \\foo)"), built.text.string)
+        func font(at i: Int) -> CTFont {
+            built.text.attribute(NSAttributedString.Key(kCTFontAttributeName as String), at: i, effectiveRange: nil) as! CTFont
+        }
+        let message = ns.range(of: "(Undefined")
+        let command = ns.range(of: "\\foo)")
+        XCTAssertNotEqual(message.location, NSNotFound)
+        XCTAssertFalse(CTFontGetSymbolicTraits(font(at: message.location + 1)).contains(.traitItalic))
+        XCTAssertFalse(CTFontGetSymbolicTraits(font(at: command.location)).contains(.traitItalic))
+        let mono = CTFontCopyFamilyName(CoreTextBoxDrawer.font(.mono, size: 14, bold: false, italic: false)) as String
+        XCTAssertEqual(CTFontCopyFamilyName(font(at: command.location)) as String, mono, "«\\foo» in the source's monospace")
+        XCTAssertNotEqual(CTFontCopyFamilyName(font(at: message.location + 1)) as String, mono, "the prose is not")
+
+        XCTAssertEqual(CoreTextBoxDrawer.errorMessageRuns(" (Undefined control sequence \\foo)").map(\.1), [false, true, false])
+        XCTAssertEqual(CoreTextBoxDrawer.errorMessageRuns("Missing \\{ and \\\\ x").map(\.0), ["Missing ", "\\{", " and ", "\\\\", " x"])
+        XCTAssertEqual(CoreTextBoxDrawer.errorMessageRuns("trailing \\").map(\.0), ["trailing ", "\\"])
+    }
 }
 
 private func XCTAssertEqual(_ a: Int, _ b: Int, accuracy: Int, _ message: String = "", file: StaticString = #filePath, line: UInt = #line) {

@@ -165,11 +165,15 @@
         {
           "elementId": "@id1",
           "kind": "text",
+          "matches": [
+            [3, 10]
+          ],
           "notebookId": "@n1",
           "notebookTitle": "Física cuántica",
           "pageId": "@id2",
           "pageNumber": 1,
-          "snippet": "La «energía» cinética es \\frac{1}{2}mv^2"
+          "snippet": "La «energía» cinética es \\frac{1}{2}mv^2",
+          "text": "La energía cinética es \\frac{1}{2}mv^2"
         }
       ],
       "step": 7
@@ -180,11 +184,15 @@
         {
           "elementId": null,
           "kind": "notebook",
+          "matches": [
+            [0, 6]
+          ],
           "notebookId": "@n1",
           "notebookTitle": "Física cuántica",
           "pageId": null,
           "pageNumber": null,
-          "snippet": "«Física» cuántica"
+          "snippet": "«Física» cuántica",
+          "text": "Física cuántica"
         }
       ],
       "step": 8
@@ -195,11 +203,15 @@
         {
           "elementId": null,
           "kind": "pdf",
+          "matches": [
+            [11, 16]
+          ],
           "notebookId": "@n2",
           "notebookTitle": "Dinámica",
           "pageId": "@id3",
           "pageNumber": 1,
-          "snippet": "Teorema de «Bayes» y probabilidad condicional"
+          "snippet": "Teorema de «Bayes» y probabilidad condicional",
+          "text": "Teorema de Bayes y probabilidad condicional"
         }
       ],
       "step": 9
@@ -402,6 +414,219 @@
         }
       ],
       "step": 33
+    },
+    {
+      "do": "createNotebook",
+      "out": {
+        "cover": {
+          "color": "#2F4A3A",
+          "design": "classic-green",
+          "showTitle": true
+        },
+        "createdAt": "@t",
+        "defaultPaper": {
+          "color": "organic",
+          "height": 841.89,
+          "margin": false,
+          "orientation": "portrait",
+          "size": "a4",
+          "template": "ruled-medium",
+          "width": 595.28
+        },
+        "deletedAt": null,
+        "favorite": false,
+        "folderId": null,
+        "id": "@q",
+        "lastPageId": null,
+        "openedAt": null,
+        "sortKey": "a1",
+        "title": "Comillas",
+        "updatedAt": "@t"
+      },
+      "step": 34
+    },
+    {
+      "do": "addElements",
+      "out": {
+        "elements": [
+          {
+            "bounds": {
+              "h": 40,
+              "w": 300,
+              "x": 0,
+              "y": 0
+            },
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#1C1C1EFF",
+              "font": "system",
+              "frame": {
+                "h": 40,
+                "w": 300,
+                "x": 0,
+                "y": 0
+              },
+              "markdown": "Como dijo el profe: «la energía se conserva» siempre, ¡ojo con la entropía! \u0001marca\u0002 rara",
+              "math": [],
+              "mode": "plain",
+              "size": 14
+            },
+            "id": "@id4",
+            "kind": "text",
+            "pageId": "@id5",
+            "updatedAt": "@t",
+            "zKey": "a0"
+          }
+        ],
+        "op": null
+      },
+      "step": 35
+    },
+    {
+      "do": "search",
+      "out": [
+        {
+          "elementId": "@id4",
+          "kind": "text",
+          "matches": [
+            [54, 62]
+          ],
+          "notebookId": "@q",
+          "notebookTitle": "Comillas",
+          "pageId": "@id5",
+          "pageNumber": 1,
+          "snippet": "…profe: «la energía se conserva» siempre, ¡ojo con la «entropía»! marca rara",
+          "text": "…profe: «la energía se conserva» siempre, ¡ojo con la entropía! marca rara"
+        }
+      ],
+      "step": 36
+    },
+    {
+      "do": "search",
+      "out": [
+        {
+          "elementId": "@id4",
+          "kind": "text",
+          "matches": [
+            [24, 34]
+          ],
+          "notebookId": "@q",
+          "notebookTitle": "Comillas",
+          "pageId": "@id5",
+          "pageNumber": 1,
+          "snippet": "Como dijo el profe: «la «energía se» conserva» siempre, ¡ojo con la…",
+          "text": "Como dijo el profe: «la energía se conserva» siempre, ¡ojo con la…"
+        }
+      ],
+      "step": 37
+    },
+    {
+      "do": "search",
+      "out": [
+        {
+          "elementId": "@id4",
+          "kind": "text",
+          "matches": [
+            [64, 69]
+          ],
+          "notebookId": "@q",
+          "notebookTitle": "Comillas",
+          "pageId": "@id5",
+          "pageNumber": 1,
+          "snippet": "…profe: «la energía se conserva» siempre, ¡ojo con la entropía! «marca» rara",
+          "text": "…profe: «la energía se conserva» siempre, ¡ojo con la entropía! marca rara"
+        }
+      ],
+      "step": 38
+    },
+    {
+      "do": "setPageText",
+      "out": null,
+      "step": 39
+    },
+    {
+      "do": "search",
+      "out": [
+        {
+          "elementId": null,
+          "kind": "notebook",
+          "matches": [
+            [0, 8]
+          ],
+          "notebookId": "@q",
+          "notebookTitle": "Comillas",
+          "pageId": null,
+          "pageNumber": null,
+          "snippet": "«Comillas»",
+          "text": "Comillas"
+        },
+        {
+          "elementId": null,
+          "kind": "pdf",
+          "matches": [
+            [27, 35]
+          ],
+          "notebookId": "@q",
+          "notebookTitle": "Comillas",
+          "pageId": "@id5",
+          "pageNumber": 1,
+          "snippet": "«Cita» en un PDF con 𝔽 y ««comillas»» 😀 fin",
+          "text": "«Cita» en un PDF con 𝔽 y «comillas» 😀 fin"
+        }
+      ],
+      "step": 40
+    },
+    {
+      "do": "search",
+      "out": [
+        {
+          "elementId": null,
+          "kind": "pdf",
+          "matches": [
+            [1, 5]
+          ],
+          "notebookId": "@q",
+          "notebookTitle": "Comillas",
+          "pageId": "@id5",
+          "pageNumber": 1,
+          "snippet": "««Cita»» en un PDF con 𝔽 y «comillas» 😀 fin",
+          "text": "«Cita» en un PDF con 𝔽 y «comillas» 😀 fin"
+        }
+      ],
+      "step": 41
+    },
+    {
+      "do": "search",
+      "out": [
+        {
+          "elementId": null,
+          "kind": "notebook",
+          "matches": [
+            [0, 8]
+          ],
+          "notebookId": "@q",
+          "notebookTitle": "Comillas",
+          "pageId": null,
+          "pageNumber": null,
+          "snippet": "«Comillas»",
+          "text": "Comillas"
+        },
+        {
+          "elementId": null,
+          "kind": "pdf",
+          "matches": [
+            [27, 35]
+          ],
+          "notebookId": "@q",
+          "notebookTitle": "Comillas",
+          "pageId": "@id5",
+          "pageNumber": 1,
+          "snippet": "«Cita» en un PDF con 𝔽 y ««comillas»» 😀 fin",
+          "text": "«Cita» en un PDF con 𝔽 y «comillas» 😀 fin"
+        }
+      ],
+      "step": 42
     }
   ]
 }

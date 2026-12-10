@@ -65,7 +65,11 @@ public struct FittedShape: Hashable, Sendable {
 ///
 /// 1. Non-finite samples are dropped; samples within 0.5 pt of the previous kept one are merged (hold jitter).
 ///    Fewer than 2 samples or a bounding-box diagonal D < `minSize`: no shape.
-/// 2. Closed when the gap between the ends ≤ `closeGap` × stroke length (and at least 4 samples).
+/// 2. Closed when the gap between the ends ≤ `closeGap` × stroke length (and at least 4 samples). A closed stroke
+///    that is thin — its extent across its principal axis (unsnapped, from the length-weighted second moments as
+///    for the ellipse) below max(`thinMinimum`, `thinRatio` × its extent along it) — is a line drawn and retraced,
+///    never an ellipse or polygon: it is fitted as a **line** from the first sample to the sample farthest from it
+///    (same error test as open lines), or nothing (review round 5: it became a 2 pt-tall ellipse).
 /// 3. Open strokes: a **line** when the samples stay close to the chord (see `ShapeThresholds.maxRelativeError`);
 ///    lines within 3° of horizontal/vertical snap. Otherwise an **arrow** when the Ramer–Douglas–Peucker
 ///    simplification (ε = max(1, 0.05 × D)) is a straight shaft followed by exactly two barbs: the two vertices
@@ -87,6 +91,11 @@ public struct FittedShape: Hashable, Sendable {
 ///    sharpness ≥ 0.55 (`cornerSharpness`: share of the stroke's turning within 4 % of the perimeter of a corner).
 ///    Otherwise the polygon when its error ≤ e/2.
 public enum ShapeFitter {
+    /// A closed stroke thinner than this (points across its principal axis) is a retraced line.
+    public static let thinMinimum = 5.0
+    /// … or thinner than this fraction of its length along the axis.
+    public static let thinRatio = 0.04
+
     /// Best shape for a hand-drawn stroke, nil when no shape fits within the thresholds.
     public static func fit(_ points: [StrokePoint], thresholds: ShapeThresholds = .default) -> FittedShape? {
         let finite = points.filter { $0.x.isFinite && $0.y.isFinite }
@@ -106,6 +115,13 @@ public enum ShapeFitter {
         var result: (ShapeKind, JSONValue)?
         if !closed {
             result = fitLine(pts, e: e) ?? fitArrow(pts, diag: diag, e: e)
+        } else if let (major, minor) = principalExtents(pts), minor < max(thinMinimum, thinRatio * major) {
+            var far = pts[0], best = -1.0
+            for p in pts {
+                let d = p.distance(to: pts[0])
+                if d > best { best = d; far = p }
+            }
+            result = fitLine(pts, e: e, from: pts[0], to: far)
         } else {
             result = fitClosed(pts, diag: diag, e: e)
         }
@@ -137,8 +153,41 @@ public enum ShapeFitter {
 
     // MARK: Line and arrow
 
+    /// Extents of the stroke along and across its principal axis (unsnapped; nil without length).
+    static func principalExtents(_ pts: [Point]) -> (major: Double, minor: Double)? {
+        let n = pts.count
+        var w = 0.0, mx = 0.0, my = 0.0
+        for i in 1..<n {
+            let a = pts[i - 1], b = pts[i]
+            let l = a.distance(to: b)
+            w += l; mx += l * (a.x + b.x) / 2; my += l * (a.y + b.y) / 2
+        }
+        guard w > 0 else { return nil }
+        mx /= w; my /= w
+        var sxx = 0.0, syy = 0.0, sxy = 0.0
+        for i in 1..<n {
+            let a = pts[i - 1], b = pts[i]
+            let l = a.distance(to: b)
+            let x = (a.x + b.x) / 2 - mx, y = (a.y + b.y) / 2 - my
+            sxx += l * x * x; syy += l * y * y; sxy += l * x * y
+        }
+        let phi = 0.5 * atan2(2 * sxy, sxx - syy)
+        let ux = cos(phi), uy = sin(phi)
+        var ulo = Double.infinity, uhi = -Double.infinity, vlo = Double.infinity, vhi = -Double.infinity
+        for p in pts {
+            let u = p.x * ux + p.y * uy, v = -p.x * uy + p.y * ux
+            ulo = min(ulo, u); uhi = max(uhi, u); vlo = min(vlo, v); vhi = max(vhi, v)
+        }
+        let a = uhi - ulo, b = vhi - vlo
+        return (max(a, b), min(a, b))
+    }
+
     static func fitLine(_ pts: [Point], e: Double) -> (ShapeKind, JSONValue)? {
-        let a = pts[0], b = pts[pts.count - 1]
+        fitLine(pts, e: e, from: pts[0], to: pts[pts.count - 1])
+    }
+
+    /// A line from `a` to `b` when every sample stays near that segment.
+    static func fitLine(_ pts: [Point], e: Double, from a: Point, to b: Point) -> (ShapeKind, JSONValue)? {
         let chord = a.distance(to: b)
         guard chord > 0 else { return nil }
         var sum = 0.0, worst = 0.0

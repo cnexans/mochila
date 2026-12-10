@@ -53,6 +53,8 @@ struct RootView: View {
         .overlay(alignment: .bottom) {
             BannerView(message: Binding(get: { app.message }, set: { app.message = $0 })).padding(.bottom, 24)
         }
+        .overlay(alignment: .bottom) { ExportProgressBanner(activity: app.exportActivity).padding(.bottom, 100) }
+        .animation(.easeInOut(duration: 0.2), value: app.exportActivity == nil)
         .ignoresSafeArea(.container, edges: .top)
     }
 }
@@ -186,15 +188,10 @@ struct LibretaCommands: Commands {
 
     private func exportPDF() {
         guard let editor = app.editor else { return }
+        editor.commitTextIfNeeded()
+        let name = LibraryModel.fileName(editor.notebook.title, ext: "pdf")
         Task { @MainActor in
-            do {
-                let data = try editor.exportPDF()
-                if let url = await app.platform?.save(data, suggestedName: LibraryModel.fileName(editor.notebook.title, ext: "pdf"), kind: .pdf) {
-                    editor.message = .notice("Exportado: \(url.lastPathComponent)")
-                }
-            } catch {
-                editor.message = .error(error, context: "No se pudo exportar")
-            }
+            editor.message = await app.exportPDF(notebookId: editor.notebook.id, pageIds: nil, suggestedName: name) ?? editor.message
         }
     }
 }

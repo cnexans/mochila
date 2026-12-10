@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -83,8 +85,12 @@ fun PageThumbnail(render: RenderService, page: Page, widthPx: Int, versionKey: S
     val bitmap by produceState<Bitmap?>(null, page, widthPx, versionKey) {
         value = runCatching { render.thumbnailAsync(page, widthPx, versionKey = versionKey) }.getOrNull()
     }
-    Box(modifier.background(androidx.compose.ui.graphics.Color(dev.libreta.core.PaperPalette.colors(page.paper.color).paper.argb))) {
-        bitmap?.let { Image(it.asImageBitmap(), description, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth) }
+    // The page's shape is reserved before the bitmap arrives, so whatever holds the thumbnail measures its final size
+    // at once (review round 4: the pages sheet of a 1–3 page notebook opened at the empty thumbnails' height and the
+    // drawn ones ran off the screen).
+    val ratio = (page.paper.width / page.paper.height).toFloat().takeIf { it.isFinite() && it > 0f } ?: (1f / 1.414f)
+    Box(modifier.aspectRatio(ratio).background(androidx.compose.ui.graphics.Color(dev.libreta.core.PaperPalette.colors(page.paper.color).paper.argb))) {
+        bitmap?.let { Image(it.asImageBitmap(), description, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
     }
 }
 
@@ -113,12 +119,20 @@ fun TextInputDialog(
 }
 
 @Composable
-fun ConfirmDialog(title: String, text: String, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+fun ConfirmDialog(
+    title: String, text: String, confirm: String, onDismiss: () -> Unit, destructive: Boolean = false, onConfirm: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(text) },
-        confirmButton = { TextButton(onConfirm, modifier = Modifier.testTag("dialog.confirm")) { Text(confirm) } },
+        confirmButton = {
+            TextButton(
+                onConfirm, modifier = Modifier.testTag("dialog.confirm"),
+                colors = if (destructive) androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = androidx.compose.material3.MaterialTheme.colorScheme.error)
+                else androidx.compose.material3.ButtonDefaults.textButtonColors(),
+            ) { Text(confirm) }
+        },
         dismissButton = { TextButton(onDismiss) { Text("Cancelar") } },
     )
 }

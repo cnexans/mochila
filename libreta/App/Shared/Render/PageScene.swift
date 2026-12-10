@@ -44,31 +44,51 @@ enum PageScene {
         case .pdf(let assetId, let index): list.layers[.background] = [.pdfPage(assetId: assetId, pageIndex: index, rect: r)]
         case .image(let assetId): list.layers[.background] = [.image(assetId: assetId, frame: r, rotation: 0, crop: nil)]
         }
-        var highlighter: [DisplayItem] = []
-        var content: [DisplayItem] = []
-        for e in elements {
-            if excluded.contains(e.id) { continue }
-            if let v = visibleRect, !e.bounds.intersects(v) { continue }
-            let items = cache.items(for: e)
-            if items.highlighter { highlighter += items.items } else { content += items.items }
+        appendElements(elements, on: page, cache: cache, to: &list) { e in
+            if excluded.contains(e.id) { return false }
+            if let v = visibleRect, !e.bounds.intersects(v) { return false }
+            return true
         }
-        if !highlighter.isEmpty { list.layers[.highlighter] = highlighter }
-        if !content.isEmpty { list.layers[.content] = content }
         return list
     }
 
-    /// Only the given elements (selection previews, the pasteboard PNG): no paper, transparent background.
-    static func elementsList(size: Size, elements: [Element], cache: ElementItemsCache) -> DisplayList {
-        var list = DisplayList(size: size, background: .clear)
+    /// Only the given elements as drawn on `page` (selection previews, the pasteboard PNG): no paper, transparent
+    /// background, but the page's automatic ink and highlighter blend, so a preview looks like the page.
+    static func elementsList(page: Page, elements: [Element], cache: ElementItemsCache) -> DisplayList {
+        var list = DisplayList(size: page.paper.pageSize, background: .clear)
+        appendElements(elements, on: page, cache: cache, to: &list) { _ in true }
+        return list
+    }
+
+    /// The highlighter and content layers, every item as the core puts it on the page (`PageRenderer.onPage`):
+    /// stroke and text colors equal to a paper's default ink take this paper's (white on «Negra»), and highlighter
+    /// fills take the page's `highlighterBlend` (normal on dark paper without a background, where multiply would hide
+    /// them). The cached items are the element's own; resolving per page is a cheap map.
+    private static func appendElements(_ elements: [Element], on page: Page, cache: ElementItemsCache,
+                                       to list: inout DisplayList, include: (Element) -> Bool) {
+        let paper = page.paper.color
+        let blend = PageRenderer.highlighterBlend(page: page)
         var highlighter: [DisplayItem] = []
         var content: [DisplayItem] = []
-        for e in elements {
+        for e in elements where include(e) {
             let items = cache.items(for: e)
-            if items.highlighter { highlighter += items.items } else { content += items.items }
+            if items.highlighter {
+                highlighter += items.items.map { PageRenderer.onPage($0, paper: paper, highlighterBlend: blend) }
+            } else {
+                content += items.items.map { PageRenderer.onPage($0, paper: paper) }
+            }
         }
         if !highlighter.isEmpty { list.layers[.highlighter] = highlighter }
         if !content.isEmpty { list.layers[.content] = content }
-        return list
+    }
+
+    /// A stroke's paint as drawn on `page` (wet and just-committed ink): the core's `onPage` for a fill, so the
+    /// vector layers match the render that replaces them. `highlighter`: the paint belongs to the highlighter layer.
+    static func paint(_ paint: Paint, highlighter: Bool, on page: Page) -> Paint {
+        let item = PageRenderer.onPage(.fill(VectorPath(commands: []), paint), paper: page.paper.color,
+                                       highlighterBlend: highlighter ? PageRenderer.highlighterBlend(page: page) : nil)
+        if case .fill(_, let p) = item { return p }
+        return paint
     }
 }
 

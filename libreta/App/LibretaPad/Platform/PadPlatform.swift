@@ -100,6 +100,20 @@ final class PadPlatform: NSObject, PlatformServices, UIDocumentPickerDelegate, U
         return present(shareSheetFor: try Self.temporaryFile(name: name, write: write), anchor: anchor)
     }
 
+    /// The share sheet with a file already written in its own temporary folder (`AppModel.exportPDFToTemporaryFile`);
+    /// the folder is removed when the sheet closes. UI tests: the file moves to the save directory.
+    @discardableResult
+    func share(fileAt url: URL, anchor: CGRect? = nil) -> Bool {
+        if let dir = UITestFiles.saveDirectory {
+            defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let dest = dir.appendingPathComponent(url.lastPathComponent)
+            try? FileManager.default.removeItem(at: dest)
+            return (try? FileManager.default.moveItem(at: url, to: dest)) != nil
+        }
+        return present(shareSheetFor: url, anchor: anchor)
+    }
+
     private func present(shareSheetFor url: URL, anchor: CGRect?) -> Bool {
         guard let presenter else {
             try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
@@ -198,5 +212,25 @@ final class PadPlatform: NSObject, PlatformServices, UIDocumentPickerDelegate, U
     var pasteboardHasContents: Bool {
         let pb = UIPasteboard.general
         return pb.contains(pasteboardTypes: [Lasso.pasteboardType]) || pb.hasImages || pb.hasStrings
+    }
+}
+
+extension AppModel {
+    /// «Exportar PDF» on iPad: the PDF is written in the background into a temporary file (progress banner with
+    /// «Cancelar»), then offered through the share sheet. Returns the message to show (nil when nothing to say).
+    func exportPDFAndShare(notebookId: String, pageIds: [String]?, name: String) async -> UserMessage? {
+        guard exportActivity == nil else { return .warning("Ya hay una exportación en curso") }
+        do {
+            let url = try await exportPDFToTemporaryFile(notebookId: notebookId, pageIds: pageIds, name: name)
+            guard let pad = platform as? PadPlatform, pad.share(fileAt: url) else {
+                try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+                return nil
+            }
+            return UITestFiles.saveDirectory != nil ? .notice("Exportado: \(name)") : nil
+        } catch is CancellationError {
+            return .notice("Exportación cancelada")
+        } catch {
+            return .error(error, context: "No se pudo exportar")
+        }
     }
 }

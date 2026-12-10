@@ -96,3 +96,26 @@ extension AffineTransform {
         CGAffineTransform(a: CGFloat(a), b: CGFloat(b), c: CGFloat(c), d: CGFloat(d), tx: CGFloat(tx), ty: CGFloat(ty))
     }
 }
+
+/// Auto-scroll of the canvas while a selection is dragged near its top or bottom edge, so it can be carried to
+/// another page at any zoom (docs/SPEC.md "Lasso": «Drag a selection onto another page (thumbnail or scroll)»).
+enum DragAutoScroll {
+    /// Edge band (view points) where scrolling starts, and the speed at the edge and beyond (view points / s).
+    static let band = 56.0
+    static let maxSpeed = 1100.0
+
+    /// Vertical speed for a pointer at `y` in a viewport `minY…maxY` (view points, y down; negative = up), growing
+    /// with the depth into the band (quadratic, so it starts gently); 0 elsewhere or in a viewport too short.
+    static func velocity(y: Double, minY: Double, maxY: Double) -> Double {
+        guard maxY - minY > band * 3 else { return 0 }
+        if y < minY + band {
+            let depth = min(1, (minY + band - y) / band)
+            return -maxSpeed * depth * depth
+        }
+        if y > maxY - band {
+            let depth = min(1, (y - (maxY - band)) / band)
+            return maxSpeed * depth * depth
+        }
+        return 0
+    }
+}

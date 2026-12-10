@@ -658,6 +658,296 @@
       ]
     },
     {
+      "fn": "handwriting.lines",
+      "name": "lines: block capitals «T»",
+      "out": [
+        {
+          "baseline": 219.5,
+          "bounds": {
+            "h": 120,
+            "w": 60,
+            "x": 100,
+            "y": 100
+          },
+          "strokeIds": ["c00", "c01"],
+          "words": [
+            ["c00", "c01"]
+          ],
+          "xHeight": 118.5
+        }
+      ]
+    },
+    {
+      "fn": "handwriting.lines",
+      "name": "lines: block capitals «L»",
+      "out": [
+        {
+          "baseline": 219.5,
+          "bounds": {
+            "h": 120,
+            "w": 48,
+            "x": 100,
+            "y": 100
+          },
+          "strokeIds": ["c00", "c01"],
+          "words": [
+            ["c00", "c01"]
+          ],
+          "xHeight": 118.5
+        }
+      ]
+    },
+    {
+      "fn": "handwriting.lines",
+      "name": "lines: block capitals «TL»",
+      "out": [
+        {
+          "baseline": 219.5,
+          "bounds": {
+            "h": 120,
+            "w": 144,
+            "x": 100,
+            "y": 100
+          },
+          "strokeIds": ["c00", "c01", "c02", "c03"],
+          "words": [
+            ["c00", "c01", "c02", "c03"]
+          ],
+          "xHeight": 118.5
+        }
+      ]
+    },
+    {
+      "fn": "handwriting.lines",
+      "name": "lines: block capitals «TL small»",
+      "out": [
+        {
+          "baseline": 129.5,
+          "bounds": {
+            "h": 30,
+            "w": 36,
+            "x": 100,
+            "y": 100
+          },
+          "strokeIds": ["c00", "c01", "c02", "c03"],
+          "words": [
+            ["c00", "c01", "c02", "c03"]
+          ],
+          "xHeight": 28.5
+        }
+      ]
+    },
+    {
+      "fn": "handwriting.lines",
+      "name": "lines: block capitals «LT»",
+      "out": [
+        {
+          "baseline": 219.5,
+          "bounds": {
+            "h": 120,
+            "w": 156,
+            "x": 100,
+            "y": 100
+          },
+          "strokeIds": ["c00", "c01", "c02", "c03"],
+          "words": [
+            ["c00", "c01", "c02", "c03"]
+          ],
+          "xHeight": 118.5
+        }
+      ]
+    },
+    {
+      "fn": "handwriting.lines",
+      "name": "lines: block capitals «HI»",
+      "out": [
+        {
+          "baseline": 219.5,
+          "bounds": {
+            "h": 120,
+            "w": 126,
+            "x": 100,
+            "y": 100
+          },
+          "strokeIds": ["c00", "c02", "c01", "c03"],
+          "words": [
+            ["c00", "c02", "c01", "c03"]
+          ],
+          "xHeight": 118.5
+        }
+      ]
+    },
+    {
+      "fn": "handwriting.lines",
+      "name": "lines: block capitals «EF»",
+      "out": [
+        {
+          "baseline": 219.5,
+          "bounds": {
+            "h": 120,
+            "w": 156,
+            "x": 100,
+            "y": 100
+          },
+          "strokeIds": ["c00", "c01", "c02", "c03", "c04", "c05", "c06"],
+          "words": [
+            ["c00", "c01", "c02", "c03", "c04", "c05", "c06"]
+          ],
+          "xHeight": 118.5
+        }
+      ]
+    },
+    {
+      "fn": "handwriting.lines",
+      "name": "lines: block capitals «1 = 1»",
+      "out": [
+        {
+          "baseline": 116,
+          "bounds": {
+            "h": 0,
+            "w": 20,
+            "x": 164,
+            "y": 116
+          },
+          "strokeIds": ["c01"],
+          "words": [
+            ["c01"]
+          ],
+          "xHeight": 1
+        },
+        {
+          "baseline": 124,
+          "bounds": {
+            "h": 0,
+            "w": 20,
+            "x": 164,
+            "y": 124
+          },
+          "strokeIds": ["c02"],
+          "words": [
+            ["c02"]
+          ],
+          "xHeight": 1
+        },
+        {
+          "baseline": 139.5,
+          "bounds": {
+            "h": 40,
+            "w": 128,
+            "x": 110,
+            "y": 100
+          },
+          "strokeIds": ["c00", "c03"],
+          "words": [
+            ["c00"],
+            ["c03"]
+          ],
+          "xHeight": 38.5
+        }
+      ]
+    },
+    {
+      "fn": "handwriting.lines",
+      "name": "lines: block capitals «10 - 11»",
+      "out": [
+        {
+          "baseline": 100.5,
+          "bounds": {
+            "h": 40,
+            "w": 192,
+            "x": 110,
+            "y": 100
+          },
+          "strokeIds": ["c00", "c01", "c02", "c03", "c04"],
+          "words": [
+            ["c00"],
+            ["c01"],
+            ["c02"],
+            ["c03"],
+            ["c04"]
+          ],
+          "xHeight": 1
+        }
+      ]
+    },
+    {
+      "fn": "handwriting.lines",
+      "name": "lines: «TL» and a lone rule far below stay two lines",
+      "out": [
+        {
+          "baseline": 159.5,
+          "bounds": {
+            "h": 60,
+            "w": 72,
+            "x": 100,
+            "y": 100
+          },
+          "strokeIds": ["c00", "c01", "c02", "c03"],
+          "words": [
+            ["c00", "c01", "c02", "c03"]
+          ],
+          "xHeight": 58.5
+        },
+        {
+          "baseline": 400,
+          "bounds": {
+            "h": 0,
+            "w": 200,
+            "x": 100,
+            "y": 400
+          },
+          "strokeIds": ["rule"],
+          "words": [
+            ["rule"]
+          ],
+          "xHeight": 1
+        }
+      ]
+    },
+    {
+      "fn": "handwriting.lines",
+      "name": "lines: «TL» written as one line under «HI»",
+      "out": [
+        {
+          "baseline": 159.5,
+          "bounds": {
+            "h": 60,
+            "w": 63,
+            "x": 100,
+            "y": 100
+          },
+          "strokeIds": ["h00", "h02", "h01", "h03"],
+          "words": [
+            ["h00", "h02", "h01", "h03"]
+          ],
+          "xHeight": 58.5
+        },
+        {
+          "baseline": 259.5,
+          "bounds": {
+            "h": 60,
+            "w": 72,
+            "x": 100,
+            "y": 200
+          },
+          "strokeIds": ["t00", "t01", "t02", "t03"],
+          "words": [
+            ["t00", "t01", "t02", "t03"]
+          ],
+          "xHeight": 58.5
+        }
+      ]
+    },
+    {
+      "fn": "handwriting.placement",
+      "name": "placement: block capitals «TL» on ruled paper",
+      "out": {
+        "baseline": 131.24,
+        "size": 48,
+        "x": 100
+      }
+    },
+    {
       "fn": "handwriting.metrics",
       "name": "metrics: empty",
       "out": {

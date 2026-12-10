@@ -30,8 +30,13 @@ object Unicode {
     fun isWhiteSpace(cp: Int): Boolean = cp in 0x09..0x0D || cp == 0x20 || cp == 0x85 || cp == 0xA0 || cp == 0x1680 ||
         cp in 0x2000..0x200A || cp == 0x2028 || cp == 0x2029 || cp == 0x202F || cp == 0x205F || cp == 0x3000
 
-    /** Foundation `CharacterSet.whitespaces`: general category Zs plus tab. */
-    fun isSpaceOrTab(cp: Int): Boolean = cp == 0x09 || Character.getType(cp) == Character.SPACE_SEPARATOR.toInt()
+    /**
+     * Foundation `CharacterSet.whitespaces`, listed as Foundation has it (checked on macOS 26): tab, general category
+     * Zs **and U+200B ZERO WIDTH SPACE** (a format character, Cf, that Foundation counts as whitespace; review round 5
+     * found the cores disagreeing on pasted web text with ZWSPs).
+     */
+    fun isSpaceOrTab(cp: Int): Boolean = cp == 0x09 || cp == 0x20 || cp == 0xA0 || cp == 0x1680 ||
+        cp in 0x2000..0x200B || cp == 0x202F || cp == 0x205F || cp == 0x3000
 
     /** Foundation `CharacterSet.whitespacesAndNewlines`. */
     fun isSpaceOrNewline(cp: Int): Boolean = isSpaceOrTab(cp) || cp in 0x0A..0x0D || cp == 0x85 || cp == 0x2028 || cp == 0x2029
@@ -117,7 +122,8 @@ object Titles {
             i += Character.charCount(cp)
             if (Character.getType(cp) != Character.NON_SPACING_MARK.toInt()) sb.appendCodePoint(cp)
         }
-        return sb.toString().lowercase()
+        // Final sigma folded (LibretaCore `collationKey`: Swift's lowercasing has no final-sigma rule).
+        return sb.toString().lowercase().replace('\u03C2', '\u03C3')
     }
 
     data class NameKey(val title: String, val createdAt: Long, val id: String)

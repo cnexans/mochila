@@ -251,6 +251,67 @@ class LibretaStore(val location: LibraryLocation, val clock: LibretaClock = Libr
         notebookIdOfPage(e.pageId)?.let { touch(it) }
     }
 
+    /**
+     * Whether applying `changes` (undo/redo) would leave a notebook they touch without live pages (LibretaCore
+     * `leavesANotebookWithoutPages`). Simulated on the page ids, before anything is written.
+     */
+    internal fun leavesANotebookWithoutPages(changes: List<RowChange>): Boolean {
+        val live = HashMap<String, HashSet<String>>()
+        fun load(notebookId: String?) {
+            if (notebookId == null || live.containsKey(notebookId)) return
+            live[notebookId] = db.query("SELECT id FROM pages WHERE notebook_id = ? AND deleted_at IS NULL", notebookId)
+                .mapNotNull { it.string("id") }.toHashSet()
+        }
+        for (c in changes) {
+            if (c.table != RowChange.Table.PAGES) continue
+            load(c.before?.get("notebookId")?.stringValue)
+            load(c.after?.get("notebookId")?.stringValue)
+            load(notebookIdOfPage(c.id))
+            for (set in live.values) set.remove(c.id)
+            val after = c.after
+            val nb = after?.get("notebookId")?.stringValue
+            if (after != null && nb != null && (after["deletedAt"]?.isNull ?: true)) live.getValue(nb).add(c.id)
+        }
+        return live.values.any { it.isEmpty() }
+    }
+
+    /**
+     * Whether applying `changes` (an undo's inverse or a redo) would give a row a sort key another row of the same
+     * notebook (live pages) or page (elements) holds by then; such an undo or redo is a conflict. Port of the Swift
+     * core's `reusesATakenKey` (review round 5).
+     */
+    internal fun reusesATakenKey(changes: List<RowChange>): Boolean {
+        val final = LinkedHashMap<Pair<RowChange.Table, String>, JsonValue?>()
+        for (c in changes) final[c.table to c.id] = c.after
+        val touchedPages = changes.filter { it.table == RowChange.Table.PAGES }.map { it.id }.toHashSet()
+        val touchedElements = changes.filter { it.table == RowChange.Table.ELEMENTS }.map { it.id }.toHashSet()
+        val claimed = HashSet<String>()
+        for ((key, image) in final) {
+            if (image == null) continue
+            when (key.first) {
+                RowChange.Table.PAGES -> {
+                    if (!(image["deletedAt"]?.isNull ?: true)) continue
+                    val nb = image["notebookId"]?.stringValue ?: continue
+                    val sortKey = image["sortKey"]?.stringValue ?: continue
+                    if (!claimed.add("p:$nb:$sortKey")) return true
+                    val holders = db.query(
+                        "SELECT id FROM pages WHERE notebook_id = ? AND sort_key = ? AND deleted_at IS NULL", nb, sortKey,
+                    ).mapNotNull { it.string("id") }
+                    if (holders.any { it !in touchedPages }) return true
+                }
+                RowChange.Table.ELEMENTS -> {
+                    val page = image["pageId"]?.stringValue ?: continue
+                    val zKey = image["zKey"]?.stringValue ?: continue
+                    if (!claimed.add("e:$page:$zKey")) return true
+                    val holders = db.query("SELECT id FROM elements WHERE page_id = ? AND z_key = ?", page, zKey)
+                        .mapNotNull { it.string("id") }
+                    if (holders.any { it !in touchedElements }) return true
+                }
+            }
+        }
+        return false
+    }
+
     /** Applies recorded changes (undo/redo): rows are set to `after`. */
     internal fun apply(changes: List<RowChange>) {
         for (c in changes) {

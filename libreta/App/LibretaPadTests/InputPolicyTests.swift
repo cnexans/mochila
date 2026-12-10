@@ -33,6 +33,41 @@ final class InputPolicyTests: XCTestCase {
         XCTAssertFalse(g.pencilBusy(at: 12.35))
     }
 
+    /// Finding (round 4): with «Dibujar con el dedo» on, a resting palm or finger reached the drawing recognizer,
+    /// which cancelled the Pencil stroke being written (nothing was stored). Now the recognizer refuses finger
+    /// contacts while it follows the Pencil (and palm-sized ones), and a contact that still arrives is ignored.
+    func testAFingerOrPalmNeverCancelsThePencilStroke() {
+        // Routing (`gestureRecognizer(_:shouldReceive:)`): what the drawing input accepts from a finger.
+        var g = PalmGuard()
+        XCTAssertTrue(PadCanvasView.inkAcceptsFinger(palm: g, pencilTracked: false, time: 10, majorRadius: 20),
+                      "no Pencil: a finger may draw («Dibujar con el dedo») or grab the selection")
+        XCTAssertFalse(PadCanvasView.inkAcceptsFinger(palm: g, pencilTracked: false, time: 10, majorRadius: 45),
+                       "a palm never draws, even with «Dibujar con el dedo»")
+        g.pencilBegan()
+        XCTAssertFalse(PadCanvasView.inkAcceptsFinger(palm: g, pencilTracked: true, time: 11, majorRadius: 20),
+                       "while the Pencil writes, a finger goes nowhere near the stroke")
+        g.pencilEnded(at: 12)
+        XCTAssertFalse(PadCanvasView.inkAcceptsFinger(palm: g, pencilTracked: false, time: 12.1, majorRadius: 20))
+        XCTAssertTrue(PadCanvasView.inkAcceptsFinger(palm: g, pencilTracked: false, time: 12.4, majorRadius: 20))
+
+        // The recognizer itself: a finger or palm landing during a Pencil gesture leaves it running.
+        let pencil = FakeTouch(type: .pencil), finger = FakeTouch(type: .direct), palm = FakeTouch(type: .direct)
+        XCTAssertEqual(InkGestureRecognizer.arrival(tracked: nil, touches: [pencil]), .track(pencil))
+        XCTAssertEqual(InkGestureRecognizer.arrival(tracked: pencil, touches: [finger]), .ignore, "the Pencil stroke is not cancelled")
+        XCTAssertEqual(InkGestureRecognizer.arrival(tracked: pencil, touches: [finger, palm]), .ignore)
+        // A finger gesture still gives way to a second finger (two fingers pan and zoom).
+        XCTAssertEqual(InkGestureRecognizer.arrival(tracked: finger, touches: [palm]), .cancel)
+        XCTAssertEqual(InkGestureRecognizer.arrival(tracked: nil, touches: [finger, palm]), .fail)
+        // The palm and the Pencil landing together: the Pencil is followed.
+        XCTAssertEqual(InkGestureRecognizer.arrival(tracked: nil, touches: [palm, pencil]), .track(pencil))
+        // The recognizer follows these decisions (outside event delivery UIKit keeps its state at .possible).
+        let r = InkGestureRecognizer()
+        r.touchesBegan([pencil], with: UIEvent())
+        XCTAssertTrue(r.tracked === pencil)
+        r.touchesBegan([finger], with: UIEvent())
+        XCTAssertTrue(r.tracked === pencil, "still following the Pencil")
+    }
+
     func testFingerDrawingSettingOverridesTheAutomaticMode() {
         var p = TouchPolicy(pencilSeen: true, fingerDrawing: true)
         XCTAssertTrue(p.draws(.finger))
@@ -155,4 +190,11 @@ final class InputPolicyTests: XCTestCase {
         XCTAssertTrue(ToolHints.text.hasPrefix("Tocá la página"))
         XCTAssertTrue(ToolHints.handwriting.contains("Apple Pencil"))
     }
+}
+
+/// A touch of a given type (UIKit's are made by the system only).
+private final class FakeTouch: UITouch {
+    private let kind: UITouch.TouchType
+    init(type: UITouch.TouchType) { kind = type; super.init() }
+    override var type: UITouch.TouchType { kind }
 }

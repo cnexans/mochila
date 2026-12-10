@@ -159,6 +159,11 @@ final class LibraryUITests: LibretaUITestCase {
         Thread.sleep(forTimeInterval: 0.02)
         try library.store.markOpened(b.id)
         launch()
+        // Round 4: the sidebar's note («Biblioteca local de este dispositivo · Sin sincronización») is drawn on macOS.
+        let footer = element(AccessibilityID.sidebarFooter)
+        XCTAssertTrue(footer.waitForExistence(timeout: uiTimeout), "the sidebar footer is missing")
+        XCTAssertTrue(axText(footer).contains("Sin sincronización"), axText(footer))
+        XCTAssertGreaterThan(footer.frame.height, 10, "the footer is not drawn")
 
         /// The visible notebooks in reading order (rows, then left to right).
         func order() -> [String] {

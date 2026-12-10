@@ -49,6 +49,14 @@ struct EditorScreen: View {
                              set: { model.paperSheetPageId = $0?.pageId })) { req in
             PaperSheet(model: model, pageId: req.pageId)
         }
+        .sheet(isPresented: $model.coverSheetShown) {
+            NewNotebookView(draft: NotebookDraft(notebook: model.notebook), store: app.store, platform: app.platform, coverOnly: true) {
+                model.coverSheetShown = false
+            } onCreate: { draft in
+                model.coverSheetShown = false
+                model.setCover(draft.cover, title: draft.effectiveTitle)
+            }
+        }
         .sheet(isPresented: $renameShown) {
             PromptSheet(prompt: .renameNotebook(id: model.notebook.id, title: model.notebook.title)) { title in
                 if let title { model.rename(title) }
@@ -211,7 +219,7 @@ struct EditorScreen: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Página \(hit.pageNumber ?? 1)").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.secondaryText)
-                                Text(hit.snippet.replacingOccurrences(of: "«", with: "").replacingOccurrences(of: "»", with: ""))
+                                Text(SearchHighlight.attributed(hit))
                                     .font(.system(size: 12)).lineLimit(2)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -265,8 +273,12 @@ struct EditorScreen: View {
                 var name = model.notebook.title
                 switch kind {
                 case .pdf:
-                    data = try model.exportPDF(pageIds: pages)
+                    // Streamed into the chosen file in the background (progress banner with «Cancelar»).
+                    model.commitTextIfNeeded()
                     if pages != nil { name += " — página \(model.currentPageIndex + 1)" }
+                    let file = LibraryModel.fileName(name, ext: kind.fileExtension)
+                    if let m = await app.exportPDF(notebookId: model.notebook.id, pageIds: pages, suggestedName: file) { model.message = m }
+                    return
                 case .png, .jpeg:
                     guard let p = model.currentPage else { return }
                     data = try model.exportPageImage(p.id, format: kind == .png ? .png : .jpeg)

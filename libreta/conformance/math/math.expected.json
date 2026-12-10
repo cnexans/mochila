@@ -827,6 +827,85 @@
           "width": 28.24
         }
       ]
+    },
+    {
+      "fn": "math.typeset",
+      "out": {
+        "error": "Fórmula demasiado grande"
+      }
+    },
+    {
+      "fn": "math.typeset",
+      "out": {
+        "error": "Fórmula demasiado grande"
+      }
+    },
+    {
+      "fn": "math.typeset",
+      "out": {
+        "error": "Fórmula demasiado grande"
+      }
+    },
+    {
+      "fn": "math.typeset",
+      "out": {
+        "depth": 0,
+        "display": false,
+        "height": 14,
+        "svg": "<svg style=\"vertical-align: 0;\" xmlns=\"http://www.w3.org/2000/svg\" width=\"11312.217ex\" height=\"2.262ex\" role=\"img\" focusable=\"false\" viewBox=\"0 -1000 5000000 1000\"><g stroke=\"currentColor\" fill=\"currentColor\" stroke-width=\"0\" transform=\"scale(1,-1)\"><g data-mml-node=\"math\"><g data-mml-node=\"mspace\"><rect fill=\"black\" x=\"0\" y=\"0\" width=\"5000000\" height=\"1000\" data-bgcolor=\"true\"></rect></g></g></g></svg>",
+        "tex": "\\rule{5000em}{1em}",
+        "width": 70000
+      }
+    },
+    {
+      "fn": "math.typeset",
+      "out": {
+        "error": "Fórmula demasiado grande"
+      }
+    },
+    {
+      "fn": "math.refresh",
+      "out": [
+        {
+          "depth": 0.15,
+          "display": false,
+          "height": 6.19,
+          "tex": "x",
+          "width": 8.01
+        }
+      ]
+    },
+    {
+      "fn": "math.refresh",
+      "out": [
+        {
+          "depth": 4.4,
+          "display": false,
+          "height": 176.8,
+          "tex": "x",
+          "width": 228.8
+        }
+      ]
+    },
+    {
+      "fn": "math.spans",
+      "out": [
+        {
+          "display": true,
+          "range": [0, 10],
+          "tex": "x^2"
+        },
+        {
+          "display": false,
+          "range": [13, 19],
+          "tex": "​ a​"
+        },
+        {
+          "display": false,
+          "range": [22, 25],
+          "tex": "​"
+        }
+      ]
     }
   ]
 }

@@ -84,6 +84,8 @@ class PadUITestCase: XCTestCase {
         app.launchEnvironment["LIBRETA_UI_TEST_NOTEBOOK"] = notebook ?? ""
         app.launchEnvironment["LIBRETA_UI_TEST_FINGER_DRAWING"] = fingerDrawing ? "1" : "0"
         app.launchEnvironment["LIBRETA_UI_TEST_PENCIL_SEEN"] = pencilSeen ? "1" : "0"
+        // The input hint fades after a few seconds in the app; tests that read it need it to stay.
+        if app.launchEnvironment["LIBRETA_UI_TEST_HINT_SECONDS"] == nil { app.launchEnvironment["LIBRETA_UI_TEST_HINT_SECONDS"] = "600" }
         app.launchArguments = ["-AppleLanguages", "(es)", "-AppleLocale", "es_ES"]
         if let contentSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", contentSize] }
         app.launch()
@@ -99,6 +101,31 @@ class PadUITestCase: XCTestCase {
         } else {
             XCTAssertTrue(element(AccessibilityID.libraryNew).waitForExistence(timeout: 30), "the library did not show")
         }
+    }
+
+    /// Marker of a simulator whose interface does not follow `XCUIDevice.orientation` (seen in review round 5: the
+    /// whole UI, status bar included, stayed in landscape until the simulator was rebooted). `make e2e-ipad` reboots
+    /// the simulator and runs the test again when a failure carries it (mk/ipad.mk).
+    static let orientationStuckMarker = "SIMULATOR-ORIENTATION-STUCK"
+
+    /// Rotates the running app's window to `orientation` and waits until it has rotated. A request equal to the
+    /// device's own stale state can be ignored by the simulator, so it first turns the other way; then it tries once
+    /// more. Fails with `orientationStuckMarker` and the window's size when the UI never rotates.
+    func rotate(to orientation: UIDeviceOrientation, file: StaticString = #filePath, line: UInt = #line) {
+        let landscape = orientation.isLandscape
+        func rotated() -> Bool {
+            let f = app.windows.firstMatch.frame
+            return f.width > 0 && (f.width > f.height) == landscape
+        }
+        for attempt in 1...2 {
+            XCUIDevice.shared.orientation = landscape ? .portrait : .landscapeLeft
+            _ = waitUntil(timeout: attempt == 1 ? 3 : 6) { !rotated() }
+            XCUIDevice.shared.orientation = orientation
+            if waitUntil(timeout: attempt == 1 ? 6 : 12, rotated) { return }
+        }
+        XCTFail("\(Self.orientationStuckMarker): the window stayed \(app.windows.firstMatch.frame.size) after rotating to "
+                + "\(landscape ? "landscape" : "portrait") twice; the simulator ignores rotation (App/Scripts/ipad-simulator.sh reboot)",
+                file: file, line: line)
     }
 
     func relaunch(notebook: String? = nil) {

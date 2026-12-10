@@ -133,8 +133,22 @@ struct SearchCommand: ParsableCommand {
         let hits = try ctx.openStore().search(query, limit: limit)
         ctx.emit(json: .object(["hits": .array(hits.map(\.json))]),
                  text: hits.isEmpty ? "(sin resultados)" : hits.map { h in
-                     "\(h.notebookTitle)\(h.pageNumber.map { " · p. \($0)" } ?? "") — \(h.snippet)"
+                     "\(h.notebookTitle)\(h.pageNumber.map { " · p. \($0)" } ?? "") — \(Self.shown(h, bold: isatty(STDOUT_FILENO) != 0))"
                  }.joined(separator: "\n"))
+    }
+
+    /// A hit's text for a person: the matches in bold on a terminal, else the text as is (markers such as « » would
+    /// be confused with the user's own guillemets).
+    static func shown(_ hit: SearchHit, bold: Bool) -> String {
+        guard bold else { return hit.text }
+        let units = Array(hit.text.utf16)
+        var out = "", cursor = 0
+        for m in hit.matches where m.lowerBound >= cursor && m.upperBound <= units.count {
+            out += String(decoding: units[cursor..<m.lowerBound], as: UTF16.self)
+            out += "\u{1B}[1m" + String(decoding: units[m], as: UTF16.self) + "\u{1B}[0m"
+            cursor = m.upperBound
+        }
+        return out + String(decoding: units[min(cursor, units.count)...], as: UTF16.self)
     }
 }
 
@@ -174,7 +188,7 @@ struct UndoCommand: ParsableCommand {
         let store = try ctx.openStore()
         let log = try OperationLog(store: store, notebookId: store.resolveNotebook(notebook).id, sessionId: session)
         let r = try log.undo()
-        ctx.emit(json: r.json(), text: "Deshecho: \(r.kind) (#\(r.targetSeq ?? 0))")
+        ctx.emit(json: r.json(), text: "Deshecho: \(OperationKind(rawValue: r.kind)?.displayName ?? r.kind) (#\(r.targetSeq ?? 0))")
     }
 }
 
@@ -191,6 +205,6 @@ struct RedoCommand: ParsableCommand {
         let store = try ctx.openStore()
         let log = try OperationLog(store: store, notebookId: store.resolveNotebook(notebook).id, sessionId: session)
         let r = try log.redo()
-        ctx.emit(json: r.json(), text: "Rehecho: \(r.kind) (#\(r.targetSeq ?? 0))")
+        ctx.emit(json: r.json(), text: "Rehecho: \(OperationKind(rawValue: r.kind)?.displayName ?? r.kind) (#\(r.targetSeq ?? 0))")
     }
 }

@@ -14,7 +14,14 @@ public enum SortKey {
     static let smallestInteger = "A" + String(repeating: "0", count: 26)
 
     /// Key strictly between `a` and `b` (nil = open end). Throws `invalid` when `a >= b` or a key is malformed.
+    /// The result is at most `maxLength` long (else `invalid`: the place has run out of room).
     public static func between(_ a: String?, _ b: String?) throws -> String {
+        let key = try unboundedBetween(a, b)
+        if key.utf16.count > maxLength { throw tooLong() }
+        return key
+    }
+
+    static func unboundedBetween(_ a: String?, _ b: String?) throws -> String {
         if let a { try validate(a) }
         if let b { try validate(b) }
         if let a, let b, !(a < b) { throw LibretaError(.invalid, "Claves de orden no ordenadas: \(a) >= \(b)") }
@@ -75,8 +82,18 @@ public enum SortKey {
     /// True when `key` is a well-formed sort key.
     public static func isValid(_ key: String) -> Bool { (try? validate(key)) != nil }
 
+    /// Longest key accepted (UTF-16 units; keys are ASCII). Generated keys grow by about one character per six
+    /// insertions at the same place, so even 10 000 pages always inserted after the same one stay far below it; the
+    /// cap keeps hostile `.libreta` keys (hundreds of KB) out of the library (review round 5).
+    public static let maxLength = 4096
+
+    static func tooLong() -> LibretaError {
+        LibretaError(.invalid, "Clave de orden demasiado larga (máximo \(maxLength) caracteres)")
+    }
+
     static func validate(_ key: String) throws {
-        guard !key.isEmpty, key.allSatisfy({ digits.contains($0) }) else {
+        if key.utf16.count > maxLength { throw tooLong() }
+        guard !key.isEmpty, key.utf8.allSatisfy({ $0 < 128 && digitValue[Int($0)] >= 0 }) else {
             throw LibretaError(.invalid, "Clave de orden no válida: \(key)")
         }
         if key == smallestInteger { throw LibretaError(.invalid, "Clave de orden no válida: \(key)") }
@@ -84,6 +101,13 @@ public enum SortKey {
         let f = key.dropFirst(i.count)
         if f.last == zero { throw LibretaError(.invalid, "Clave de orden no válida: \(key)") }
     }
+
+    /// Base-62 value of an ASCII byte, −1 for anything else.
+    static let digitValue: [Int] = {
+        var table = [Int](repeating: -1, count: 128)
+        for (i, c) in digits.enumerated() { table[Int(c.asciiValue!)] = i }
+        return table
+    }()
 
     static func integerLength(_ head: Character) throws -> Int {
         guard let a = head.asciiValue else { throw LibretaError(.invalid, "Clave de orden no válida") }
@@ -98,25 +122,44 @@ public enum SortKey {
         return String(key.prefix(len))
     }
 
+    /// The fraction strictly between fractions `a` and `b` (nil = 1). Iterative and index-based: linear in the
+    /// keys' length (the package's recursive form copies the rest of both keys per digit, quadratic time and linear
+    /// stack depth, which hostile keys of hundreds of KB turned into a hang or a stack overflow).
     static func midpoint(_ a: String, _ b: String?) throws -> String {
         if let b, !(a < b) { throw LibretaError(.invalid, "Claves de orden no ordenadas") }
         if a.last == zero || b?.last == zero { throw LibretaError(.invalid, "Clave de orden con cero final") }
-        let aa = Array(a)
-        if let b {
-            let bb = Array(b)
-            var n = 0
-            while n < bb.count, (n < aa.count ? aa[n] : zero) == bb[n] { n += 1 }
-            if n > 0 {
-                return String(bb[0..<n]) + (try midpoint(String(aa.dropFirst(min(n, aa.count))), String(bb.dropFirst(n))))
+        let aa = Array(a.utf8)
+        let bb = b.map { Array($0.utf8) }
+        let zeroByte = UInt8(ascii: "0")
+        var out: [UInt8] = []
+        var ai = 0, bi = 0
+        var bounded = bb != nil
+        while true {
+            if bounded, let bb {
+                var n = 0
+                while bi + n < bb.count, (ai + n < aa.count ? aa[ai + n] : zeroByte) == bb[bi + n] { n += 1 }
+                if n > 0 {
+                    out.append(contentsOf: bb[bi..<(bi + n)])
+                    ai = min(ai + n, aa.count)
+                    bi += n
+                }
             }
+            let digitA = ai < aa.count ? digitValue[Int(aa[ai])] : 0
+            let digitB: Int
+            if bounded, let bb { digitB = bi < bb.count ? digitValue[Int(bb[bi])] : -1 } else { digitB = digits.count }
+            if digitB - digitA > 1 {
+                out.append(digits[(digitA + digitB + 1) / 2].asciiValue!)
+                break
+            }
+            if bounded, let bb, bb.count - bi > 1 {
+                out.append(bb[bi])
+                break
+            }
+            out.append(digits[digitA].asciiValue!)
+            ai = min(ai + 1, aa.count)
+            bounded = false
         }
-        let digitA = aa.isEmpty ? 0 : digits.firstIndex(of: aa[0])!
-        let digitB = b.map { $0.isEmpty ? -1 : digits.firstIndex(of: Array($0)[0])! } ?? digits.count
-        if digitB - digitA > 1 {
-            return String(digits[(digitA + digitB + 1) / 2])
-        }
-        if let b, b.count > 1 { return String(b.prefix(1)) }
-        return String(digits[digitA]) + (try midpoint(String(aa.dropFirst()), nil))
+        return String(decoding: out, as: UTF8.self)
     }
 
     static func incrementInteger(_ x: String) -> String? {

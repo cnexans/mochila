@@ -18,16 +18,65 @@ public struct SearchHit: Hashable, Sendable {
     /// 1-based live page number ("Página n").
     public var pageNumber: Int?
     public var elementId: String?
-    /// Context with the matched terms between `SearchHit.markOpen` and `SearchHit.markClose`.
-    public var snippet: String
+    /// Context of the match as shown («…» where the text was cut), without any marker: the user's own guillemets
+    /// are just text.
+    public var text: String
+    /// The matched terms in `text`: UTF-16 offsets, start inclusive, end exclusive, in order and disjoint.
+    public var matches: [Range<Int>]
+
+    public init(kind: Kind, notebookId: String, notebookTitle: String, pageId: String?, pageNumber: Int?, elementId: String?,
+                text: String, matches: [Range<Int>]) {
+        self.kind = kind; self.notebookId = notebookId; self.notebookTitle = notebookTitle; self.pageId = pageId
+        self.pageNumber = pageNumber; self.elementId = elementId; self.text = text; self.matches = matches
+    }
+
+    /// Legacy form: `text` with the matches between `markOpen` and `markClose`. Ambiguous when the text has
+    /// guillemets of its own (Spanish quotes): draw `text` and `matches` instead.
+    public var snippet: String {
+        var out = ""
+        var cursor = 0
+        let units = Array(text.utf16)
+        for m in matches where m.lowerBound >= cursor && m.upperBound <= units.count {
+            out += String(decoding: units[cursor..<m.lowerBound], as: UTF16.self) + Self.markOpen
+            out += String(decoding: units[m], as: UTF16.self) + Self.markClose
+            cursor = m.upperBound
+        }
+        return out + String(decoding: units[min(cursor, units.count)...], as: UTF16.self)
+    }
 
     public static let markOpen = "«"
     public static let markClose = "»"
 
+    /// Markers FTS5 puts around matches (control characters, removed from every indexed text, so they can only be
+    /// markers).
+    static let ftsOpen: Unicode.Scalar = "\u{1}"
+    static let ftsClose: Unicode.Scalar = "\u{2}"
+
+    /// `text` and `matches` of an FTS5 snippet marked with `ftsOpen` / `ftsClose`.
+    static func parse(ftsSnippet raw: String) -> (text: String, matches: [Range<Int>]) {
+        var text = String.UnicodeScalarView()
+        var matches: [Range<Int>] = []
+        var pos = 0
+        var open: Int?
+        for s in raw.unicodeScalars {
+            if s == ftsOpen { open = pos; continue }
+            if s == ftsClose {
+                if let o = open, pos > o { matches.append(o..<pos) }
+                open = nil
+                continue
+            }
+            text.append(s)
+            pos += s.utf16.count
+        }
+        return (String(text), matches)
+    }
+
     public var json: JSONValue {
         .object(["kind": .string(kind.rawValue), "notebookId": .string(notebookId), "notebookTitle": .string(notebookTitle),
                  "pageId": pageId.map(JSONValue.string) ?? .null, "pageNumber": pageNumber.map(JSONValue.int) ?? .null,
-                 "elementId": elementId.map(JSONValue.string) ?? .null, "snippet": .string(snippet)])
+                 "elementId": elementId.map(JSONValue.string) ?? .null, "text": .string(text),
+                 "matches": .array(matches.map { .array([.int($0.lowerBound), .int($0.upperBound)]) }),
+                 "snippet": .string(snippet)])
     }
 }
 
@@ -38,20 +87,23 @@ extension LibretaStore {
     /// all terms must match. nil when nothing is left.
     public static func ftsQuery(_ input: String) -> String? {
         let terms = input.split(whereSeparator: { $0.isWhitespace })
-            .map { $0.replacingOccurrences(of: "\"", with: "") }
+            // By scalar: `"` followed by a combining mark is one Character, which `replacingOccurrences` (Character
+            // comparison) would leave inside the quoted term (an FTS5 syntax error).
+            .map { String(String.UnicodeScalarView($0.unicodeScalars.filter { $0 != "\"" })) }
             .filter { !$0.isEmpty }
         guard !terms.isEmpty else { return nil }
         return terms.map { "\"\($0)\"*" }.joined(separator: " ")
     }
 
     /// Searches notebook titles, typed text and PDF text of live notebooks and pages, best matches first (FTS5
-    /// bm25), at most `limit` hits.
+    /// bm25), at most `limit` hits. Each hit carries a snippet (`text`, up to 12 tokens around the match) and the
+    /// UTF-16 ranges of the matched terms in it (`matches`).
     public func search(_ query: String, limit: Int = 50) throws -> [SearchHit] {
         guard let fts = Self.ftsQuery(query) else { return [] }
         return try read {
             let rows = try db.query("""
                 SELECT d.kind AS kind, d.notebook_id AS notebook_id, d.page_id AS page_id, d.element_id AS element_id,
-                       n.title AS title, snippet(search_fts, 0, '«', '»', '…', 12) AS snip
+                       n.title AS title, snippet(search_fts, 0, char(1), char(2), '…', 12) AS snip
                 FROM search_fts JOIN search_docs d ON d.id = search_fts.rowid
                 JOIN notebooks n ON n.id = d.notebook_id
                 LEFT JOIN pages p ON p.id = d.page_id
@@ -61,10 +113,11 @@ extension LibretaStore {
                 """, [fts, max(0, limit)])
             return try rows.map { r in
                 let pageId = r.string("page_id")
+                let snippet = SearchHit.parse(ftsSnippet: r.string("snip") ?? "")
                 return SearchHit(kind: SearchHit.Kind(rawValue: r.string("kind") ?? "") ?? .text,
                                  notebookId: r.string("notebook_id") ?? "", notebookTitle: r.string("title") ?? "",
                                  pageId: pageId, pageNumber: try pageId.flatMap { try pageNumber($0) },
-                                 elementId: r.string("element_id"), snippet: r.string("snip") ?? "")
+                                 elementId: r.string("element_id"), text: snippet.text, matches: snippet.matches)
             }
         }
     }
@@ -110,7 +163,10 @@ extension LibretaStore {
     }
 
     private func upsertDoc(kind: String, notebookId: String, pageId: String?, elementId: String?, body: String) throws {
-        let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        // U+0001 / U+0002 are the snippets' match markers: never part of indexed text.
+        var scalars = String.UnicodeScalarView()
+        for s in body.unicodeScalars where s != SearchHit.ftsOpen && s != SearchHit.ftsClose { scalars.append(s) }
+        let trimmed = String(scalars).trimmingCharacters(in: .whitespacesAndNewlines)
         let existing = try db.queryOne("""
             SELECT id, body FROM search_docs WHERE kind = ? AND notebook_id = ? AND page_id IS ? AND element_id IS ?
             """, [kind, notebookId, pageId, elementId])

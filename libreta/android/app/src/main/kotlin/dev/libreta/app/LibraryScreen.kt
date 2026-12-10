@@ -1,10 +1,12 @@
 package dev.libreta.app
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import dev.libreta.core.notebook
 import dev.libreta.core.page
+import dev.libreta.core.pages
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +45,7 @@ import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -78,6 +81,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -102,7 +108,27 @@ private sealed class LibraryDialog {
     data class MoveFolder(val folder: Folder) : LibraryDialog()
     data class Cover(val notebook: Notebook) : LibraryDialog()
     data class Export(val notebook: Notebook) : LibraryDialog()
-    object EmptyTrash : LibraryDialog()
+    data class EmptyTrash(val count: Int) : LibraryDialog()
+    /** «Eliminar» on a Papelera row: a permanent deletion, confirmed first (as on Mac and iPad). */
+    data class DeleteForever(val confirmation: TrashConfirmation, val delete: () -> Unit) : LibraryDialog()
+}
+
+/** The wording of a permanent deletion from the Papelera (the Apple apps' `TrashConfirmation`, same words). */
+data class TrashConfirmation(val title: String, val message: String, val button: String) {
+    companion object {
+        fun emptyTrash(count: Int) = TrashConfirmation(
+            "Vaciar Papelera", "Se eliminará para siempre todo lo que hay en la Papelera (${Formatting.items(count)}).", "Vaciar Papelera",
+        )
+        fun notebook(title: String) = TrashConfirmation(
+            "¿Eliminar «$title» definitivamente?", "Se eliminará para siempre la libreta con todas sus páginas.", "Eliminar definitivamente",
+        )
+        fun folder(title: String) = TrashConfirmation(
+            "¿Eliminar la carpeta «$title» definitivamente?", "Se eliminará para siempre la carpeta con todo lo que contiene.", "Eliminar definitivamente",
+        )
+        fun page(notebookTitle: String) = TrashConfirmation(
+            "¿Eliminar la página definitivamente?", "Se eliminará para siempre esta página de «$notebookTitle».", "Eliminar definitivamente",
+        )
+    }
 }
 
 /**
@@ -116,7 +142,11 @@ fun LibraryScreen(vm: AppViewModel, host: AppHost, snackbar: SnackbarHostState) 
     val state by vm.library.collectAsState()
     val busy by vm.busy.collectAsState()
     var dialog by remember { mutableStateOf<LibraryDialog?>(null) }
-    var searching by remember { mutableStateOf(false) }
+    // The search shows while it is open or holds a query: the query lives in the view model and outlives this screen
+    // (opening a hit replaces the library with the editor), so coming back shows the field with it (review round 5:
+    // the results stayed under «Todas las libretas» with the field closed).
+    var searchOpen by remember { mutableStateOf(false) }
+    val searching = searchOpen || state.query.isNotEmpty()
     val wide = widthClass() == WidthClass.EXPANDED
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -124,7 +154,7 @@ fun LibraryScreen(vm: AppViewModel, host: AppHost, snackbar: SnackbarHostState) 
     val drawerContent: @Composable () -> Unit = {
         LibraryDrawer(state, vm) { filter ->
             vm.show(filter)
-            searching = false
+            searchOpen = false
             scope.launch { drawer.close() }
         }
     }
@@ -134,11 +164,21 @@ fun LibraryScreen(vm: AppViewModel, host: AppHost, snackbar: SnackbarHostState) 
                 TopAppBar(
                     title = {
                         if (searching) {
+                            // Opening the search puts the caret in the field and shows the keyboard (typing at once works).
+                            val focus = remember { FocusRequester() }
+                            val keyboard = LocalSoftwareKeyboardController.current
                             OutlinedTextField(
                                 state.query, vm::search, singleLine = true,
                                 placeholder = { Text("Buscar en libretas, texto y PDFs") },
-                                modifier = Modifier.fillMaxWidth().testTag("library.search"),
+                                modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("library.search"),
                             )
+                            // Focused when opened with the magnifier, not when the screen comes back with a query.
+                            LaunchedEffect(Unit) {
+                                if (searchOpen && state.query.isEmpty()) {
+                                    focus.requestFocus()
+                                    keyboard?.show()
+                                }
+                            }
                         } else {
                             Text(state.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -148,9 +188,9 @@ fun LibraryScreen(vm: AppViewModel, host: AppHost, snackbar: SnackbarHostState) 
                     },
                     actions = {
                         if (searching) {
-                            IconButton({ searching = false; vm.search("") }) { Icon(Icons.Outlined.Close, "Cerrar búsqueda") }
+                            IconButton({ searchOpen = false; vm.search("") }, Modifier.testTag("library.closeSearch")) { Icon(Icons.Outlined.Close, "Cerrar búsqueda") }
                         } else {
-                            IconButton({ searching = true }, Modifier.testTag("library.searchButton")) { Icon(Icons.Outlined.Search, "Buscar") }
+                            IconButton({ searchOpen = true }, Modifier.testTag("library.searchButton")) { Icon(Icons.Outlined.Search, "Buscar") }
                         }
                         SortMenu(state.sort, vm::sort)
                     },
@@ -174,7 +214,7 @@ fun LibraryScreen(vm: AppViewModel, host: AppHost, snackbar: SnackbarHostState) 
                 }
                 when {
                     state.query.isNotBlank() -> SearchResults(vm, state.hits)
-                    state.filter == LibraryFilter.Trash -> TrashView(vm, state) { dialog = LibraryDialog.EmptyTrash }
+                    state.filter == LibraryFilter.Trash -> TrashView(vm, state) { dialog = it }
                     else -> NotebookGrid(vm, state, host, onDialog = { dialog = it })
                 }
             }
@@ -185,6 +225,18 @@ fun LibraryScreen(vm: AppViewModel, host: AppHost, snackbar: SnackbarHostState) 
         PermanentNavigationDrawer({ PermanentDrawerSheet(Modifier.width(280.dp)) { drawerContent() } }) { content() }
     } else {
         ModalNavigationDrawer({ ModalDrawerSheet { drawerContent() } }, drawerState = drawer) { content() }
+    }
+
+    // Back undoes the last navigation step before leaving the app (review round 4): the drawer closes, then the search
+    // closes (and clears), then a folder goes to its parent (a top folder, Favoritas, Recientes and Papelera to «Todas»).
+    // The last handler composed wins, so they are declared from the outermost step to the innermost.
+    BackHandler(enabled = !searching && state.filter != LibraryFilter.All) { vm.show(parentFilter(state)) }
+    BackHandler(enabled = searching) {
+        searchOpen = false
+        vm.search("")
+    }
+    BackHandler(enabled = !wide && (drawer.currentValue == DrawerValue.Open || drawer.targetValue == DrawerValue.Open)) {
+        scope.launch { drawer.close() }
     }
 
     val currentFolder = (state.filter as? LibraryFilter.InFolder)?.folderId
@@ -218,12 +270,21 @@ fun LibraryScreen(vm: AppViewModel, host: AppHost, snackbar: SnackbarHostState) 
             vm.moveFolder(d.folder.id, it)
         }
         is LibraryDialog.Export -> ExportNotebookDialog(vm, host, d.notebook) { dialog = null }
-        LibraryDialog.EmptyTrash -> ConfirmDialog(
-            "Vaciar Papelera", "Se eliminará para siempre todo lo que hay en la Papelera.", "Vaciar Papelera",
-            onDismiss = { dialog = null },
-        ) { dialog = null; vm.emptyTrash() }
+        is LibraryDialog.EmptyTrash -> TrashConfirmation.emptyTrash(d.count).let { c ->
+            ConfirmDialog(c.title, c.message, c.button, onDismiss = { dialog = null }, destructive = true) { dialog = null; vm.emptyTrash() }
+        }
+        is LibraryDialog.DeleteForever -> ConfirmDialog(
+            d.confirmation.title, d.confirmation.message, d.confirmation.button, onDismiss = { dialog = null }, destructive = true,
+        ) { dialog = null; d.delete() }
         null -> {}
     }
+}
+
+/** Where Back goes from the library's current filter: a folder's parent folder, else «Todas las libretas». */
+internal fun parentFilter(state: LibraryState): LibraryFilter {
+    val folderId = (state.filter as? LibraryFilter.InFolder)?.folderId ?: return LibraryFilter.All
+    val parent = state.folders.firstOrNull { it.id == folderId }?.parentId ?: return LibraryFilter.All
+    return if (state.folders.any { it.id == parent }) LibraryFilter.InFolder(parent) else LibraryFilter.All
 }
 
 @Composable
@@ -360,7 +421,7 @@ private fun FolderTile(vm: AppViewModel, entry: FolderEntry, onDialog: (LibraryD
             shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer,
             modifier = Modifier.height(56.dp).fillMaxWidth()
                 .combinedClickable(onClick = { vm.show(LibraryFilter.InFolder(entry.folder.id)) }, onLongClick = { menu = true })
-                .semantics { contentDescription = "Carpeta «${entry.folder.title}», ${entry.count} elementos" }
+                .semantics { contentDescription = Formatting.folderLabel(entry.folder.title, entry.count) }
                 .testTag("folder:" + entry.folder.title),
         ) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -446,37 +507,118 @@ private fun SearchResults(vm: AppViewModel, hits: List<SearchHit>) {
 }
 
 
+/**
+ * The Papelera (review round 5, as on Mac and iPad): sections of notebooks (with their cover), folders and pages (with
+ * a thumbnail and the page's former number), each with when it goes for good; «Eliminar» is destructive and asks first,
+ * with the Apple apps' wording. «Restaurar» needs no confirmation.
+ */
 @Composable
-private fun TrashView(vm: AppViewModel, state: LibraryState, onEmpty: () -> Unit) {
+private fun TrashView(vm: AppViewModel, state: LibraryState, onDialog: (LibraryDialog) -> Unit) {
     val trash = state.trash
     if (trash == null || trash.folders.isEmpty() && trash.notebooks.isEmpty() && trash.pages.isEmpty()) {
         Text("La Papelera está vacía", Modifier.padding(24.dp).testTag("trash.empty"), style = MaterialTheme.typography.bodyLarge)
         return
     }
-    LazyColumn(Modifier.fillMaxSize().testTag("trash.list"), contentPadding = PaddingValues(16.dp)) {
+    val count = trash.folders.size + trash.notebooks.size + trash.pages.size
+    val density = LocalDensity.current
+    val coverPx = with(density) { 56.dp.roundToPx() }
+    val thumbPx = with(density) { 88.dp.roundToPx() }
+    // Notebook titles and former page numbers of the trashed pages (read once per trash content).
+    val pageInfo by androidx.compose.runtime.produceState(emptyMap<String, Pair<String, Int>>(), trash.pages) {
+        value = kotlinx.coroutines.withContext(Libraries.dispatcher) {
+            runCatching {
+                trash.pages.groupBy { it.notebookId }.flatMap { (nbId, trashed) ->
+                    val title = vm.store.notebook(nbId)?.title ?: ""
+                    val live = vm.store.pages(nbId)
+                    trashed.map { p -> p.id to (title to TrashPages.formerNumber(p, live, trashed)) }
+                }.toMap()
+            }.getOrDefault(emptyMap())
+        }
+    }
+    LazyColumn(Modifier.fillMaxSize().testTag("trash.list"), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 32.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Se elimina para siempre después de 30 días.", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                TextButton(onEmpty, Modifier.testTag("trash.emptyAll")) { Text("Vaciar Papelera") }
+                Text("Lo que está en la Papelera se elimina definitivamente a los 30 días.", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                TextButton(
+                    { onDialog(LibraryDialog.EmptyTrash(count)) }, Modifier.testTag("trash.emptyAll"),
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text("Vaciar Papelera") }
             }
         }
-        items(trash.folders) { f -> TrashRow("Carpeta «${f.title}»", { vm.restoreFolder(f.id) }, { vm.deleteFolderForever(f.id) }) }
-        items(trash.notebooks) { n -> TrashRow("Libreta «${n.title}»", { vm.restoreNotebook(n.id) }, { vm.deleteNotebookForever(n.id) }) }
-        items(trash.pages) { p ->
-            val title by androidx.compose.runtime.produceState("", p.id) {
-                value = kotlinx.coroutines.withContext(Libraries.dispatcher) { runCatching { vm.store.notebook(p.notebookId)?.title }.getOrNull() } ?: ""
-            }
-            TrashRow("Página de «$title»", { vm.restorePage(p.id) }, { vm.deletePageForever(p.id) })
+        if (trash.notebooks.isNotEmpty()) item { TrashSection("Libretas") }
+        items(trash.notebooks, key = { "n:" + it.id }) { n ->
+            TrashRow(
+                "Libreta «${n.title}»", n.title, Formatting.purge(n.deletedAt),
+                leading = { CoverImage(vm.render, n.cover, n.title, n.defaultPaper, coverPx, null, Modifier.width(56.dp)) },
+                onRestore = { vm.restoreNotebook(n.id) },
+                onDelete = { onDialog(LibraryDialog.DeleteForever(TrashConfirmation.notebook(n.title)) { vm.deleteNotebookForever(n.id) }) },
+            )
+        }
+        if (trash.folders.isNotEmpty()) item { TrashSection("Carpetas") }
+        items(trash.folders, key = { "f:" + it.id }) { f ->
+            TrashRow(
+                "Carpeta «${f.title}»", f.title, Formatting.purge(f.deletedAt),
+                leading = { Icon(Icons.Outlined.Folder, null, Modifier.width(56.dp).size(32.dp)) },
+                onRestore = { vm.restoreFolder(f.id) },
+                onDelete = { onDialog(LibraryDialog.DeleteForever(TrashConfirmation.folder(f.title)) { vm.deleteFolderForever(f.id) }) },
+            )
+        }
+        if (trash.pages.isNotEmpty()) item { TrashSection("Páginas") }
+        items(trash.pages, key = { "p:" + it.id }) { p ->
+            val (title, number) = pageInfo[p.id] ?: ("" to 0)
+            val name = if (number > 0) "Página $number de «$title»" else "Página de «$title»"
+            TrashRow(
+                "Página de «$title»", name, Formatting.purge(p.deletedAt),
+                leading = { PageThumbnail(vm.render, p, thumbPx, p.updatedAt.toString(), Modifier.width(44.dp)) },
+                onRestore = { vm.restorePage(p.id) },
+                onDelete = { onDialog(LibraryDialog.DeleteForever(TrashConfirmation.page(title)) { vm.deletePageForever(p.id) }) },
+                tag = p.id,
+            )
         }
     }
 }
 
+/** Former positions of trashed pages. */
+internal object TrashPages {
+    /**
+     * The number the page had in its notebook: 1 + the live and trashed pages (of `trashed`, the same notebook's) that
+     * sort before it. Sort keys order pages (fractional indexing; plain string order).
+     */
+    fun formerNumber(page: dev.libreta.core.Page, live: List<dev.libreta.core.Page>, trashed: List<dev.libreta.core.Page>): Int =
+        1 + live.count { it.sortKey < page.sortKey } + trashed.count { it.id != page.id && it.sortKey < page.sortKey }
+}
+
 @Composable
-private fun TrashRow(label: String, onRestore: () -> Unit, onDelete: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("trash:$label"), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        OutlinedButton(onRestore, Modifier.padding(end = 8.dp).testTag("restore:$label")) { Text("Restaurar") }
-        TextButton(onDelete, Modifier.semantics { contentDescription = "Eliminar definitivamente" }) { Text("Eliminar") }
+private fun TrashSection(title: String) {
+    Text(title, Modifier.padding(top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall)
+}
+
+/**
+ * A row of the Papelera: a picture (cover, folder, page thumbnail), what it is and when it goes, «Restaurar» and a
+ * destructive «Eliminar» that asks first. `label` is the stable test/accessibility name («Libreta «Noche»»).
+ */
+@Composable
+private fun TrashRow(
+    label: String, name: String, purge: String?, leading: @Composable () -> Unit,
+    onRestore: () -> Unit, onDelete: () -> Unit, tag: String = label,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("trash:$label"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(56.dp), contentAlignment = Alignment.Center) { leading() }
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp).semantics(mergeDescendants = true) {}) {
+            Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+            purge?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            OutlinedButton(onRestore, Modifier.testTag("restore:$label")) { Text("Restaurar") }
+            TextButton(
+                onDelete,
+                Modifier.testTag("delete:$tag").semantics { contentDescription = "Eliminar definitivamente" },
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) { Text("Eliminar") }
+        }
     }
 }
 

@@ -4516,6 +4516,58 @@
     {
       "fn": "title.sanitize",
       "out": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+    },
+    {
+      "fn": "title.collationKey",
+      "out": "οδοσ"
+    },
+    {
+      "fn": "title.collationKey",
+      "out": "σοφια και λογοσ"
+    },
+    {
+      "fn": "title.collationKey",
+      "out": "οδοσ"
+    },
+    {
+      "fn": "title.collationKey",
+      "out": "οδυσσευσ"
+    },
+    {
+      "fn": "title.sortByName",
+      "out": ["é", "é", "é"]
+    },
+    {
+      "fn": "title.sortByName",
+      "out": ["Física", "FÍSICA", "Física", "fisica"]
+    },
+    {
+      "fn": "title.sortByName",
+      "out": ["Οδός", "οδοσ a", "ΟΔΟΣ b", "οδος c"]
+    },
+    {
+      "fn": "search.ftsQuery",
+      "out": "\"caf́\"*"
+    },
+    {
+      "fn": "search.ftsQuery",
+      "out": "\"𝔸!́é\"*"
+    },
+    {
+      "fn": "search.ftsQuery",
+      "out": "\"́\"* \"äb\"*"
+    },
+    {
+      "fn": "title.sanitize",
+      "out": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "fn": "title.sanitize",
+      "out": "​ Título ​"
+    },
+    {
+      "fn": "title.sanitize",
+      "out": "​"
     }
   ]
 }

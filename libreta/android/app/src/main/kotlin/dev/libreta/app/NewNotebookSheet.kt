@@ -72,6 +72,20 @@ import dev.libreta.core.PaperPalette
 import dev.libreta.core.PaperSize
 import dev.libreta.core.PaperSpec
 import dev.libreta.core.PaperTemplate
+import dev.libreta.core.DisplayItem
+import dev.libreta.core.DisplayLayer
+import dev.libreta.core.DisplayList
+import dev.libreta.core.LineStyle
+import dev.libreta.core.PaperLineRole
+import dev.libreta.core.PathCommand
+import dev.libreta.core.RGBAColor
+import dev.libreta.core.Rect
+import dev.libreta.core.VectorPath
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.unit.Dp
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlinx.coroutines.withContext
 
 /** Accessibility names of the covers (as in the NewNotebook mockup). */
@@ -99,14 +113,91 @@ fun templateName(t: PaperTemplate): String = when (t) {
     PaperTemplate.ISOMETRIC -> "Isométrica"
 }
 
-/** Paper drawn from the core's geometry (template pickers, previews). */
+/**
+ * Paper drawn from the core's geometry, legibly at swatch size (template pickers, previews; [PaperSwatch]). [width] is
+ * the size it is shown at; [wholePage] keeps the whole page (the new-notebook sheet's large preview).
+ */
 @Composable
-fun PaperPreview(render: RenderService, paper: PaperSpec, widthPx: Int, modifier: Modifier = Modifier) {
-    val bitmap by produceState<Bitmap?>(null, paper, widthPx) {
-        value = withContext(render.dispatcher) { runCatching { render.renderPage(PaperGeometry.displayList(paper), paper, widthPx) }.getOrNull() }
+fun PaperPreview(render: RenderService, paper: PaperSpec, width: Dp, modifier: Modifier = Modifier, wholePage: Boolean = false) {
+    val density = LocalDensity.current.density
+    val bitmap by produceState<Bitmap?>(null, paper, width, density, wholePage) {
+        value = withContext(render.dispatcher) {
+            runCatching { PaperSwatch(paper, width.value.toDouble(), density.toDouble(), wholePage).render() }.getOrNull()
+        }
     }
-    Box(modifier.background(Color(PaperPalette.colors(paper.color).paper.argb))) {
-        bitmap?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth) }
+    val ratio = (paper.width / paper.height).toFloat().takeIf { it.isFinite() && it > 0f } ?: (1f / 1.414f)
+    Box(modifier.aspectRatio(ratio).background(Color(PaperPalette.colors(paper.color).paper.argb))) {
+        bitmap?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
+    }
+}
+
+/**
+ * What a paper swatch shows (the Apple apps' `PaperSwatchGeometry`, docs/SPEC.md «Paper swatches»): the page's own
+ * geometry from the core, legible at swatch size. The real 0.25–0.75 pt rules and 0.35 pt dots fall under a pixel at
+ * 50–120 dp, so «Lisa», «Punteada» and «Isométrica» looked alike (review round 4). So:
+ * - small swatches show the top-left of the page at [MIN_ZOOM] dp per point (about a third of an A5 page's width:
+ *   rules every 6–9 pt, grids and dots every 4 pt), except «Lisa» and «Cornell», whose layout is the whole page;
+ * - lines are at least [MIN_LINE] dp (and a pixel), dots at least [MIN_DOT] dp in radius, in a slightly stronger line
+ *   color ([emphasized]).
+ * [widthDp] is the swatch's width on screen, [density] its pixels per dp.
+ */
+class PaperSwatch(val paper: PaperSpec, val widthDp: Double, val density: Double, wholePage: Boolean = false) {
+    /** Screen dp per page point. */
+    val zoom: Double
+
+    /** The part of the page shown (page points, from its top-left corner; the page's proportions). */
+    val region: Rect
+    val items: List<DisplayItem>
+
+    init {
+        val fit = widthDp / max(paper.width, 1.0)
+        val whole = wholePage || paper.template == PaperTemplate.BLANK || paper.template == PaperTemplate.CORNELL
+        zoom = if (whole) fit else max(fit, MIN_ZOOM)
+        region = Rect(0.0, 0.0, min(paper.width, widthDp / zoom), min(paper.height, widthDp / zoom * paper.height / max(paper.width, 1.0)))
+        val line = max(MIN_LINE, 1 / max(density, 1.0)) / zoom
+        val dot = MIN_DOT / zoom
+        val layout = PaperGeometry.layout(paper, region)
+        val colors = PaperPalette.colors(paper.color)
+        val paths = LinkedHashMap<PaperLineRole, MutableList<PathCommand>>()
+        for (l in layout.lines) paths.getOrPut(l.role) { ArrayList() }.apply { add(PathCommand.Move(l.from)); add(PathCommand.Line(l.to)) }
+        val out = ArrayList<DisplayItem>()
+        for ((role, cmds) in paths) {
+            val color = emphasized(PaperGeometry.lineColor(role, colors), colors.paper)
+            out += DisplayItem.Stroke(VectorPath(cmds), LineStyle(color, max(PaperGeometry.lineWidth(role), line)))
+        }
+        if (layout.dots.isNotEmpty()) {
+            val cmds = ArrayList<PathCommand>(layout.dots.size * 6)
+            for (d in layout.dots) PaperGeometry.appendCircle(cmds, d.center, max(d.radius, dot))
+            out += DisplayItem.Fill(VectorPath(cmds), dev.libreta.core.Paint(emphasized(colors.lines, colors.paper)))
+        }
+        items = out
+    }
+
+    /** The swatch's bitmap: [widthDp] × the page's proportions, in pixels. */
+    fun render(): Bitmap {
+        val wPx = max(1, (widthDp * density).roundToInt())
+        val hPx = max(1, (wPx * paper.height / paper.width).roundToInt())
+        val bitmap = Bitmap.createBitmap(wPx, hPx, Bitmap.Config.ARGB_8888)
+        val canvas = DeviceCanvas(bitmap)
+        val s = (wPx / region.w).toFloat()
+        canvas.scale(s, s)
+        canvas.translate(-region.x.toFloat(), -region.y.toFloat())
+        val list = DisplayList(paper.pageSize, PaperPalette.colors(paper.color).paper, mapOf(DisplayLayer.PAPER to items))
+        canvas.drawRect(DisplayListPainter.rectF(region), android.graphics.Paint().apply { color = list.background.argb })
+        DisplayListPainter.draw(canvas, list, PaintContext(null, s), fillBackground = false)
+        return bitmap
+    }
+
+    companion object {
+        const val MIN_ZOOM = 0.3
+        const val MIN_LINE = 0.75
+        const val MIN_DOT = 0.8
+
+        /** The line color moved a quarter further from the paper (darker on light paper, lighter on «Negra»), alpha kept. */
+        fun emphasized(c: RGBAColor, paper: RGBAColor): RGBAColor {
+            fun push(v: Int, p: Int): Int = dev.libreta.core.DisplayListJson.roundHalfAway(v + (v - p) * 0.25).toInt().coerceIn(0, 255)
+            return RGBAColor(push(c.r, paper.r), push(c.g, paper.g), push(c.b, paper.b), c.a)
+        }
     }
 }
 
@@ -198,7 +289,7 @@ fun NewNotebookSheet(
                             val selected = paper.template == t
                             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(64.dp)) {
                                 PaperPreview(
-                                    vm.render, PaperSpec.standard(t, templatePreviewColor(paper.color), PaperSize.A5), 64 * px,
+                                    vm.render, PaperSpec.standard(t, templatePreviewColor(paper.color), PaperSize.A5), 56.dp,
                                     Modifier.width(56.dp)
                                         .border(BorderStroke(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else Color(0x22000000)))
                                         .clickable { paper = paper.choosingTemplate(t) }
@@ -276,7 +367,7 @@ fun NewNotebookSheet(
                         vm.render, cover, title.ifBlank { "Sin título" }, paper, (previewWidth + 20) * px, null,
                         Modifier.width(previewWidth.dp), description = "Vista previa de la portada",
                     )
-                    if (editing == null) PaperPreview(vm.render, paper, (previewWidth + 20) * px, Modifier.width(previewWidth.dp).clip(RoundedCornerShape(4.dp)))
+                    if (editing == null) PaperPreview(vm.render, paper, previewWidth.dp, Modifier.width(previewWidth.dp).clip(RoundedCornerShape(4.dp)), wholePage = true)
                 }
                 Spacer(Modifier.height(16.dp))
                 if (editing == null) {

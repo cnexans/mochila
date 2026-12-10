@@ -1,7 +1,10 @@
 package dev.libreta.app
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -18,6 +21,7 @@ import dev.libreta.core.PaperTemplate
 import dev.libreta.core.Rect
 import dev.libreta.core.TextData
 import dev.libreta.core.allFolders
+import dev.libreta.core.createFolder
 import dev.libreta.core.createNotebook
 import dev.libreta.core.notebooks
 import dev.libreta.core.pages
@@ -25,6 +29,7 @@ import dev.libreta.core.trash
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -126,5 +131,74 @@ class LibraryTest {
         assertTrue(vm.library.value.hits.all { it.pageId != null })
         compose.onNodeWithTag("library.search").performTextReplacement("orgánica")
         compose.waitUntil(10_000) { vm.library.value.hits.any { it.kind == dev.libreta.core.SearchHit.Kind.NOTEBOOK } }
+    }
+
+    /**
+     * Review round 4: Back undoes the last navigation step before leaving the app — it closes the drawer, then the
+     * search (clearing it), then goes from a folder to its parent and from there (or Favoritas) to «Todas»; only at
+     * «Todas», with nothing open, does it reach the system. Opening the search focuses its field.
+     */
+    @Test
+    fun backClosesDrawerSearchAndFolders() {
+        val (parent, child) = db {
+            val p = library.store.createFolder("Ciencias")
+            p to library.store.createFolder("Física", p.id)
+        }
+        compose.runOnUiThread { vm.refresh() }
+        waitTag("library.new")
+        fun handled(): Boolean {
+            var h = false
+            compose.runOnUiThread { h = compose.activity.onBackPressedDispatcher.hasEnabledCallbacks() }
+            return h
+        }
+        // Back as the system sends it, refused (instead of closing the app) when the library has nothing to take it.
+        fun back(step: String) {
+            compose.waitForIdle()
+            assertTrue("Back is the library's at «$step»", handled())
+            compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+            compose.waitForIdle()
+        }
+        fun drawerOpen() = compose.onAllNodes(hasTestTag("library.drawer")).fetchSemanticsNodes().any { n ->
+            val right = n.boundsInRoot.right
+            right > 10f
+        }
+
+        // The drawer (phones).
+        val compact = compose.onAllNodes(hasContentDescription("Menú de la biblioteca")).fetchSemanticsNodes().isNotEmpty()
+        if (compact) {
+            compose.onNodeWithContentDescription("Menú de la biblioteca").performClick()
+            compose.waitUntil(10_000) { drawerOpen() }
+            back("drawer")
+            compose.waitUntil(10_000) { !drawerOpen() }
+            assertFalse("the app stays", compose.activity.isFinishing)
+        }
+
+        // The search: focused when it opens, Back closes and clears it.
+        compose.onNodeWithTag("library.searchButton").performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasTestTag("library.search") and isFocused()).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("library.search").performTextInput("mundo")
+        compose.waitUntil(10_000) { vm.library.value.query == "mundo" }
+        back("search")
+        compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("library.search")).fetchSemanticsNodes().isEmpty() }
+        assertEquals("", vm.library.value.query)
+        assertFalse(compose.activity.isFinishing)
+
+        // Folders: a subfolder goes to its parent, a top folder (and Favoritas) to «Todas».
+        compose.runOnUiThread { vm.show(LibraryFilter.InFolder(child.id)) }
+        compose.waitUntil(10_000) { vm.library.value.filter == LibraryFilter.InFolder(child.id) }
+        back("subfolder")
+        compose.waitUntil(10_000) { vm.library.value.filter == LibraryFilter.InFolder(parent.id) }
+        back("folder")
+        compose.waitUntil(10_000) { vm.library.value.filter == LibraryFilter.All }
+        compose.runOnUiThread { vm.show(LibraryFilter.Favorites) }
+        compose.waitUntil(10_000) { vm.library.value.filter == LibraryFilter.Favorites }
+        back("Favoritas")
+        compose.waitUntil(10_000) { vm.library.value.filter == LibraryFilter.All }
+        assertFalse(compose.activity.isFinishing)
+        // At «Todas» with nothing open, Back is the system's (the app goes away).
+        compose.waitForIdle()
+        assertFalse("nothing left for the library to close", handled())
     }
 }

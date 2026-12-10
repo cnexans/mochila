@@ -136,4 +136,77 @@ class HostileInputTest {
         assertEquals(listOf("x"), t.refresh(text, 0).math.map { it.tex })
         assertEquals(listOf("x", "q"), t.refresh(text).math.map { it.tex })
     }
+
+    /**
+     * Review round 4: a seeded mutation fuzz of the PDF reader beyond the recorded corpus (conformance/pdf/mutants.json
+     * pins CoreGraphics' verdict for seeds 1–70): thousands of mutants of every fixture open or fail with a
+     * LibretaException only, and quickly.
+     */
+    @Test
+    fun seededPdfMutationsFailCleanly() {
+        val files = java.io.File(dev.libreta.core.conformance.Conformance.root, "pdf/files")
+        val bases = listOf("boxes.pdf", "cmap.pdf", "encodings.pdf", "generated.pdf", "latin.pdf", "lines.pdf")
+        val start = System.nanoTime()
+        var opened = 0
+        for (name in bases) {
+            val data = java.io.File(files, name).readBytes()
+            for (seed in 1000L until 1400L) {
+                val m = dev.libreta.core.conformance.PdfMutator.mutate(data, seed)
+                try {
+                    PdfImporter.inspect(m)
+                    PdfTextExtractor.pageTexts(m)
+                    opened++
+                } catch (e: LibretaException) {
+                    // unreadable: fine
+                } catch (e: Throwable) {
+                    throw AssertionError("$name seed $seed: ${e::class.java.name}: ${e.message}", e)
+                }
+            }
+        }
+        assertTrue("no mutant opened", opened > 0)
+        assertTrue("fuzz took ${(System.nanoTime() - start) / 1_000_000} ms", System.nanoTime() - start < 60_000_000_000L)
+    }
+    /** Review round 5: a 20 KB sort key overflowed the stack (recursive midpoint); keys are capped and linear. */
+    @Test
+    fun longSortKeysAreCappedAndFast() {
+        assertFalse(SortKey.isValid("a0" + "z".repeat(200_000)))
+        val tooLong = runCatching { SortKey.between("a0" + "z".repeat(20_000), "a1") }.exceptionOrNull()
+        assertTrue("$tooLong", tooLong is LibretaException)
+        assertEquals("Clave de orden demasiado larga (máximo 4096 caracteres)", tooLong!!.message)
+        assertTrue(SortKey.isValid("a0" + "z".repeat(SortKey.MAX_LENGTH - 2)))
+        val start = System.nanoTime()
+        repeat(200) { assertEquals(4003, SortKey.between("a0" + "z".repeat(4000), "a1").length) }
+        assertTrue((System.nanoTime() - start) < 5_000_000_000L)
+    }
+
+    /** Review round 5: the eraser's culling gives exactly the full scan's result (Swift `test_culling_…`). */
+    @Test
+    fun eraserCullingMatchesTheFullScan() {
+        val rnd = java.util.Random(77)
+        val tools = listOf(InkTool.BALLPOINT, InkTool.FOUNTAIN, InkTool.PENCIL, InkTool.MARKER, InkTool.HIGHLIGHTER)
+        val elements = (0 until 300).map { k ->
+            val x = 400 * rnd.nextDouble()
+            val y = 400 * rnd.nextDouble()
+            val n = 1 + (rnd.nextDouble() * 30).toInt()
+            val pts = (0 until n).map { i ->
+                StrokePoint(x + i * 2 * rnd.nextDouble(), y + 8 * Math.sin(i / 3.0) + rnd.nextDouble(), 0.3 + 0.5 * rnd.nextDouble(),
+                    60 * rnd.nextDouble(), 360 * rnd.nextDouble(), i * 8.0)
+            }
+            val tool = tools[k % tools.size]
+            val c = ElementContent.stroke(StrokeStyle(tool, "#1C1C1EFF", InkGeometry.widthPresets(tool)[k % 3]), pts)
+            Element("e$k", "p", "a0", c, c.bounds(), 0, 0)
+        }
+        val paths = mutableListOf(listOf(Point(200.0, 200.0)), listOf(Point(10.0, 10.0), Point(390.0, 390.0)))
+        repeat(6) {
+            var at = Point(400 * rnd.nextDouble(), 400 * rnd.nextDouble())
+            paths.add((0 until 20 + (rnd.nextDouble() * 200).toInt()).map { i ->
+                val step = if (i % 37 == 36) 300.0 else 12.0
+                at = Point(at.x + step * (rnd.nextDouble() - 0.5), at.y + step * (rnd.nextDouble() - 0.5))
+                at
+            })
+        }
+        for (path in paths) for (radius in listOf(0.0, 3.0, 8.0, 18.0)) for (mode in EraserMode.entries) {
+            assertEquals("$mode $radius ${path.size}", Eraser.erase(path, radius, mode, elements, cull = false), Eraser.erase(path, radius, mode, elements))
+        }
+    }
 }

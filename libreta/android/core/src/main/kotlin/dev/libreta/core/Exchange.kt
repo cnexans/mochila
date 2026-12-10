@@ -221,14 +221,16 @@ private fun LibretaStore.importArchive(input: InputStream, temp: File, folderId:
     if (version == null || version < 1) invalid("El archivo .libreta no indica una versión válida")
     if (version > LibretaVersion.EXCHANGE) invalid("El archivo .libreta es de una versión más nueva ($version)", hint = "Actualiza Libreta")
     val nbr = JsonReader(obj["notebook"], "libreta")
+    // `elements` was spooled while parsing (an empty array stands in for it).
     val pagesJson = obj["pages"]?.arrayValue
     val elementsJson = obj["elements"]?.arrayValue
     val assetsJson = obj["assets"]?.arrayValue
     if (pagesJson == null || elementsJson == null || assetsJson == null) {
         invalid("El archivo .libreta está incompleto (faltan pages, elements o assets)")
     }
+    val spool = parser.elements
     if (pagesJson.size > LibretaArchive.MAX_PAGES) invalid("El archivo .libreta tiene demasiadas páginas (${pagesJson.size})")
-    if (elementsJson.size > LibretaArchive.MAX_ELEMENTS) invalid("El archivo .libreta tiene demasiados elementos (${elementsJson.size})")
+    if (spool.count > LibretaArchive.MAX_ELEMENTS) invalid("El archivo .libreta tiene demasiados elementos (${spool.count})")
     if (assetsJson.size > LibretaArchive.MAX_ASSETS) invalid("El archivo .libreta tiene demasiados recursos (${assetsJson.size})")
 
     val title = Titles.forCreation(nbr.string("title"), Titles.UNTITLED_NOTEBOOK)
@@ -263,8 +265,24 @@ private fun LibretaStore.importArchive(input: InputStream, temp: File, folderId:
     if (pages.isEmpty()) invalid("El archivo .libreta no tiene páginas")
     val pageIds = pages.map { it.id }.toSet()
 
-    val elements = ArrayList<Element>(elementsJson.size)
-    elementsJson.forEachIndexed { i, ej ->
+    // Elements, read back from the spool one at a time: validated and given their ids here, rebuilt (the same way)
+    // when they are inserted, so the whole list is never in memory.
+    fun element(ej: JsonValue, r: JsonReader, id: String, page: String): Element {
+        val mutable = LinkedHashMap(ej.objectValue ?: throw r.fail("", "no es un objeto"))
+        mutable["id"] = id.json
+        mutable["pageId"] = page.json
+        val parsed = Element.fromJson(JsonValue.Obj(mutable))
+        if (!SortKey.isValid(parsed.zKey)) throw r.fail("zKey", "no válida")
+        // Hostile cached formulas (over the SVG parsing budget) are dropped: typeset again or shown as TeX.
+        var content = parsed.content.droppingOverBudgetMath()
+        // Pencil strokes given a new id keep the grain they were drawn with.
+        val old = ej["id"]?.stringValue
+        if (old != null && old != id) content = content.keepingGrain(old)
+        return parsed.copy(content = content)
+    }
+    val elementIds = ArrayList<String>(spool.count)
+    val elementAssets = LinkedHashSet<String>()
+    spool.forEach { i, ej ->
         val r = JsonReader(ej, "elemento ${i + 1}")
         val oldId = r.string("id")
         if (idMap[oldId] != null) invalid("Elemento repetido en el archivo: $oldId")
@@ -272,14 +290,9 @@ private fun LibretaStore.importArchive(input: InputStream, temp: File, folderId:
         if (page == null || !pageIds.contains(page)) throw r.fail("pageId", "no es una página del archivo")
         val nid = newId(oldId)
         idMap[oldId] = nid
-        val mutable = LinkedHashMap(ej.objectValue ?: throw r.fail("", "no es un objeto"))
-        mutable["id"] = nid.json
-        mutable["pageId"] = page.json
-        val parsed = Element.fromJson(JsonValue.Obj(mutable))
-        if (!SortKey.isValid(parsed.zKey)) throw r.fail("zKey", "no válida")
-        // Hostile cached formulas (over the SVG parsing budget) are dropped: typeset again or shown as TeX.
-        val e = parsed.copy(content = parsed.content.droppingOverBudgetMath())
-        elements.add(e)
+        val e = element(ej, r, nid, page)
+        elementIds.add(nid)
+        e.content.assetId?.let { elementAssets.add(it) }
     }
 
     class Blob(val id: String, val mime: String, val file: File)
@@ -300,7 +313,7 @@ private fun LibretaStore.importArchive(input: InputStream, temp: File, folderId:
     val needed = ArrayList<String>()
     cover.imageAssetId?.let { needed.add(it) }
     needed += pages.mapNotNull { it.background.assetId }
-    needed += elements.mapNotNull { it.content.assetId }
+    needed += elementAssets
     for (a in needed) {
         if (!carried.contains(a) && asset(a) == null) invalid("Falta un recurso en el archivo .libreta (${a.take(12)})")
     }
@@ -331,7 +344,7 @@ private fun LibretaStore.importArchive(input: InputStream, temp: File, folderId:
             if (f.deletedAt != null) invalid("La carpeta está en la Papelera")
         }
         if (preservingIds) {
-            for (id in listOf(notebookId) + pages.map { it.id } + elements.map { it.id }) {
+            for (id in listOf(notebookId) + pages.map { it.id } + elementIds) {
                 val taken = db.scalarInt(
                     "SELECT (SELECT COUNT(*) FROM notebooks WHERE id = ?1) + (SELECT COUNT(*) FROM pages WHERE id = ?1)\n" +
                         "     + (SELECT COUNT(*) FROM elements WHERE id = ?1)",
@@ -354,13 +367,19 @@ private fun LibretaStore.importArchive(input: InputStream, temp: File, folderId:
             validateBackground(p.background)
             insertPageRow(p)
         }
-        for (e in elements) {
+        val imageAssets = HashSet<String>()
+        spool.forEach { i, ej ->
+            val r = JsonReader(ej, "elemento ${i + 1}")
+            val e = element(ej, r, elementIds[i], idMap.getValue(r.string("pageId")))
             val a = e.content.assetId
-            if (a != null && asset(a)?.mime?.startsWith("image/") != true) invalid("El recurso ${a.take(12)} no es una imagen")
+            if (a != null && !imageAssets.contains(a)) {
+                if (asset(a)?.mime?.startsWith("image/") != true) invalid("El recurso ${a.take(12)} no es una imagen")
+                imageAssets.add(a)
+            }
             insertElementRow(e)
         }
         if (preservingIds) untouch(n.id)
-        ArchiveImportResult(requireNotebook(n.id), idMap, pages.size, elements.size, assetBlobs.size)
+        ArchiveImportResult(requireNotebook(n.id), idMap, pages.size, elementIds.size, assetBlobs.size)
     }
     reindexPdfText(result.notebook.id)
     return result

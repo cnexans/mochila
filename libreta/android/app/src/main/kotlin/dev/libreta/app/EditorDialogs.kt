@@ -58,6 +58,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -106,7 +107,7 @@ import kotlin.math.roundToInt
  * press and drag moves it (drop on another thumbnail), long press alone adds it to the selection («Páginas
  * seleccionadas»); actions on the selection (or the current page).
  */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun PagesPanel(model: EditorModel, rail: Boolean, onPick: (Int) -> Unit, onDialog: (EditorDialog) -> Unit) {
     val state by model.state.collectAsState()
@@ -139,9 +140,13 @@ fun PagesPanel(model: EditorModel, rail: Boolean, onPick: (Int) -> Unit, onDialo
             IconButton({ model.deletePages(targets); model.clearPageSelection() }, enabled = targets.isNotEmpty() && targets.size < state.pages.size,
                 modifier = Modifier.size(actionSize).testTag("pages.delete")) { Icon(Icons.Outlined.Delete, "Eliminar páginas") }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(!onlyBookmarked, { onlyBookmarked = false }, { Text("Todas") }, modifier = Modifier.testTag("pages.all"))
-            FilterChip(onlyBookmarked, { onlyBookmarked = true }, { Text("Marcadas") }, modifier = Modifier.testTag("pages.bookmarked"))
+        // Whole words only: when both chips do not fit (the 168 dp rail, large fonts) the second goes to its own line
+        // (review round 4: «Marcadas» broke as «Marc / adas» in the rail).
+        FlowRow(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            FilterChip(!onlyBookmarked, { onlyBookmarked = false }, { Text("Todas", maxLines = 1, softWrap = false) }, modifier = Modifier.testTag("pages.all"))
+            FilterChip(onlyBookmarked, { onlyBookmarked = true }, { Text("Marcadas", maxLines = 1, softWrap = false) }, modifier = Modifier.testTag("pages.bookmarked"))
         }
         HorizontalDivider()
         val grid = rememberLazyGridState()
@@ -326,14 +331,13 @@ fun WidthDialog(onDismiss: () -> Unit, onPick: (Double) -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PaperFields(model: EditorModel, paper: PaperSpec, showSize: Boolean, onChange: (PaperSpec) -> Unit) {
-    val px = with(LocalDensity.current) { 64.dp.roundToPx() }
     Text("Plantilla", style = MaterialTheme.typography.labelLarge)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (t in PaperTemplate.values()) {
             val selected = paper.template == t
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(68.dp)) {
                 PaperPreview(
-                    model.render, PaperSpec.standard(t, templatePreviewColor(paper.color), PaperSize.A5), px,
+                    model.render, PaperSpec.standard(t, templatePreviewColor(paper.color), PaperSize.A5), 52.dp,
                     Modifier.width(52.dp).border(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else Color(0x22000000))
                         .clickable { onChange(paper.choosingTemplate(t)) }
                         .semantics { contentDescription = templateName(t) + if (selected) ", seleccionada" else "" }
@@ -390,6 +394,23 @@ fun templateLabelStyle() = MaterialTheme.typography.labelSmall.copy(
     letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified,
 )
 
+/**
+ * One choice of a radio group: the button and its label are one selectable row (Material's pattern), so TalkBack reads
+ * «Al final, botón de selección» and a tap anywhere on the row picks it (review round 4: the buttons had no label).
+ */
+@Composable
+fun RadioRow(label: String, selected: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, onSelect: () -> Unit) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .selectable(selected, enabled = enabled, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onSelect)
+            .padding(end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected, onClick = null, enabled = enabled, modifier = Modifier.padding(horizontal = 12.dp))
+        Text(label, color = if (enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f))
+    }
+}
+
 /** «Añadir página»: template for the new page, after the current one or at the end. */
 @Composable
 fun AddPageDialog(model: EditorModel, onDismiss: () -> Unit) {
@@ -402,12 +423,8 @@ fun AddPageDialog(model: EditorModel, onDismiss: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 PaperFields(model, paper, showSize = true) { paper = it }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(!atEnd, { atEnd = false }); Text("Después de esta página")
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(atEnd, { atEnd = true }); Text("Al final")
-                }
+                RadioRow("Después de esta página", !atEnd, Modifier.testTag("addPage.after")) { atEnd = false }
+                RadioRow("Al final", atEnd, Modifier.testTag("addPage.end")) { atEnd = true }
             }
         },
         confirmButton = {
@@ -437,10 +454,7 @@ fun PaperDialog(model: EditorModel, onDismiss: () -> Unit) {
                 Text("Aplicar a", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge)
                 for (s in PaperScope.values()) {
                     val enabled = s != PaperScope.SELECTED || state.selectedPages.isNotEmpty()
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("paperScope:" + s.name)) {
-                        RadioButton(scope == s, { scope = s }, enabled = enabled)
-                        Text(s.displayName)
-                    }
+                    RadioRow(s.displayName, scope == s, Modifier.testTag("paperScope:" + s.name), enabled) { scope = s }
                 }
                 Text("El contenido no se mueve. Las páginas de PDF conservan su tamaño.", style = MaterialTheme.typography.bodySmall)
             }

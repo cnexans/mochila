@@ -67,7 +67,10 @@ public enum JSONValue: Hashable, Sendable, CustomStringConvertible {
 ///
 /// - UTF-8 input; a leading BOM is rejected.
 /// - Nesting deeper than `maxDepth` (512) is rejected.
-/// - Duplicate object keys are rejected (a file that says two things is malformed).
+/// - Duplicate object keys are rejected (a file that says two things is malformed). Keys that are canonically
+///   equivalent (the same after NFC, such as «é» precomposed and «e» + U+0301) are duplicates: Swift dictionaries
+///   cannot hold both, and the Kotlin core refuses them the same way.
+/// - Strings keep every scalar, a leading U+FEFF included (only a BOM before the document is refused).
 /// - `\u` escapes must form valid scalars (lone surrogates rejected).
 /// - Numbers follow the JSON grammar and must be finite once parsed as Double (`1e400` is rejected).
 /// - Trailing non-whitespace is rejected.
@@ -77,14 +80,27 @@ public enum JSONParser {
     public static let maxDepth = 512
 
     public static func parse(_ data: Data) throws -> JSONValue {
-        try data.withUnsafeBytes { raw -> JSONValue in
-            var p = Parser(bytes: raw.bindMemory(to: UInt8.self))
-            p.skipWhitespace()
-            let v = try p.value(depth: 0)
-            p.skipWhitespace()
-            guard p.pos == p.bytes.count else { throw p.fail("contenido sobrante") }
-            return v
+        try data.withUnsafeBytes { raw -> JSONValue in try parse(raw.bindMemory(to: UInt8.self)) }
+    }
+
+    static func parse(_ bytes: UnsafeBufferPointer<UInt8>) throws -> JSONValue {
+        var p = Parser(bytes: bytes)
+        p.skipWhitespace()
+        let v = try p.value(depth: 0)
+        p.skipWhitespace()
+        guard p.pos == p.bytes.count else { throw p.fail("contenido sobrante") }
+        return v
+    }
+
+    /// Strict UTF-8 decoding that keeps every scalar: nil on malformed input (overlongs, surrogates, truncation),
+    /// unlike `String(decoding:)`, which repairs it, and `String(bytes:encoding:)`, which drops a leading U+FEFF.
+    static func strictUTF8(_ bytes: [UInt8]) -> String? {
+        var v = UTF8Validator()
+        for b in bytes where b >= 0x80 || v.pending {
+            guard v.accept(b) else { return nil }
         }
+        guard !v.pending else { return nil }
+        return String(decoding: bytes, as: UTF8.self)
     }
 
     private struct Parser {
@@ -224,7 +240,7 @@ public enum JSONParser {
                     throw fail("escape no válido")
                 }
             }
-            guard let s = String(validatingUTF8CString: buf) else { throw fail("UTF-8 no válido") }
+            guard let s = JSONParser.strictUTF8(buf) else { throw fail("UTF-8 no válido") }
             return s
         }
 
@@ -256,13 +272,5 @@ public enum JSONParser {
             guard let d = Double(text), d.isFinite else { throw fail("número fuera de rango") }
             return d == 0 ? 0 : d
         }
-    }
-}
-
-private extension String {
-    /// Strict UTF-8 decoding (nil on invalid sequences, unlike `String(decoding:)` which repairs them).
-    init?(validatingUTF8CString bytes: [UInt8]) {
-        guard let s = String(bytes: bytes, encoding: .utf8) else { return nil }
-        self = s
     }
 }

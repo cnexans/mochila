@@ -15,6 +15,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.abs
 
 /** CA2 (five tools with pressure/tilt, byte-equal after relaunch), CA4 (palm rejection, pan/zoom), CA6 (draw-and-hold). */
 @RunWith(AndroidJUnit4::class)
@@ -41,7 +42,7 @@ class InkTest : EditorTestBase() {
             assertTrue("pressure varies: $pressures", pressures.max() - pressures.min() > 0.2)
             assertTrue("tilt recorded", pts.all { it.tilt in 25.0..35.0 })
             val style = (e.content as ElementContent.Stroke).style
-            if (style.tool != InkTool.HIGHLIGHTER) assertTrue("azimuth from orientation", pts.all { it.azimuth > 0 })
+            if (style.tool != InkTool.HIGHLIGHTER) assertTrue("azimuth from orientation 45°: ${pts.map { it.azimuth }}", pts.all { abs(it.azimuth - 315) <= 1.5 })
         }
         val blobs = strokes.associate { it.id to (it.content as ElementContent.Stroke).blob }
 
@@ -93,6 +94,32 @@ class InkTest : EditorTestBase() {
         assertEquals(NotebookView.MAX_ZOOM, v.zoom, 1e-9)
         ui { v.setZoom(0.01) }
         assertEquals(NotebookView.MIN_ZOOM, v.zoom, 1e-9)
+    }
+
+    /**
+     * Review round 4: the pen's `AXIS_ORIENTATION` is stored as azimuth = (270° + orientation) mod 360 (SPEC, Android
+     * app), every sample; it used to be stored as 270 whatever the pen's orientation.
+     */
+    @Test
+    fun penOrientationIsStoredAsAzimuth() {
+        openEditor()
+        val page = pageIds[0]
+        ui { Tools.select(EditorTool.BALLPOINT) }
+        val cases = listOf(-90f to 180.0, 90f to 0.0, 45f to 315.0, 180f to 90.0, -37.5f to 232.5)
+        cases.forEachIndexed { i, (orientation, _) ->
+            Stylus.stroke(Stylus.line(screen(page, 80.0, 100.0 + i * 60), screen(page, 420.0, 120.0 + i * 60), orientationDeg = orientation))
+            waitElements(page, i + 1, "stroke with orientation $orientation")
+        }
+        settle()
+        val strokes = elements(page).sortedBy { it.strokePoints().first().y }
+        cases.forEachIndexed { i, (orientation, azimuth) ->
+            val pts = strokes[i].strokePoints()
+            for (p in pts) {
+                // The blob keeps 256 steps per turn (1.4°); 0 and 360 are the same direction.
+                val d = abs(((p.azimuth - azimuth) % 360 + 540) % 360 - 180)
+                assertTrue("orientation $orientation° → azimuth ${p.azimuth}, expected $azimuth", d <= 1.5)
+            }
+        }
     }
 
     @Test

@@ -168,7 +168,9 @@ public final class OperationLog {
     /// it needs (its page or notebook) is gone; nothing changes then. When another session (another window, device
     /// or the CLI) changed a row this op touched since, undoing would overwrite that change: it throws `conflict`
     /// "Otro cambio impide deshacer", and the op leaves the undo stack (`discarded`) so the next undo reaches the
-    /// one before; nothing else changes.
+    /// one before; nothing else changes. The same happens when undoing would leave a notebook without live pages
+    /// (another session deleted the others since): a notebook always keeps at least one; and when it would give a
+    /// page or element a sort key that another row of its notebook or page holds now (`reusesATakenKey`).
     @discardableResult
     public func undo() throws -> OperationRecord {
         let outcome: Result<OperationRecord, LibretaError> = try store.write {
@@ -178,6 +180,13 @@ public final class OperationLog {
                 return .failure(LibretaError(.conflict, Self.undoConflict))
             }
             let inverse = target.changes.reversed().map(\.inverse)
+            // Another session may have deleted the other pages since (an undone «Añadir página» would then leave
+            // the notebook empty): refused like any other conflict.
+            // … or taken the sort key the op vacated (a page moved into the gap): restoring it would tie two rows.
+            guard try !store.leavesANotebookWithoutPages(inverse), try !store.reusesATakenKey(inverse) else {
+                try store.db.run("UPDATE operations SET state = 'discarded' WHERE seq = ?", [target.seq])
+                return .failure(LibretaError(.conflict, Self.undoConflict))
+            }
             let (_, applied) = try store.capturing { try store.apply(inverse) }
             try store.db.run("UPDATE operations SET state = 'undone' WHERE seq = ?", [target.seq])
             return .success(try insert(entry: .undo, kind: target.kind, target: target.seq, state: .applied, changes: applied, at: store.now()))
@@ -192,6 +201,10 @@ public final class OperationLog {
         let outcome: Result<OperationRecord, LibretaError> = try store.write {
             guard let target = try redoCandidate() else { throw LibretaError(.conflict, "No hay nada que rehacer") }
             guard try rowsAreAsLeft(by: target, undoing: false) else {
+                try store.db.run("UPDATE operations SET state = 'discarded' WHERE seq = ?", [target.seq])
+                return .failure(LibretaError(.conflict, Self.redoConflict))
+            }
+            guard try !store.leavesANotebookWithoutPages(target.changes), try !store.reusesATakenKey(target.changes) else {
                 try store.db.run("UPDATE operations SET state = 'discarded' WHERE seq = ?", [target.seq])
                 return .failure(LibretaError(.conflict, Self.redoConflict))
             }

@@ -304,7 +304,7 @@ extension LibretaStore {
                       bookmarked: p.bookmarked, createdAt: t, updatedAt: t)
         try insertPageRow(np)
         for e in try elements(pageId: p.id) {
-            try insertElementRow(Element(id: IDGenerator.make(), pageId: np.id, zKey: e.zKey, content: e.content,
+            try insertElementRow(Element(id: IDGenerator.make(), pageId: np.id, zKey: e.zKey, content: e.content.keepingGrain(of: e.id),
                                          bounds: e.bounds, createdAt: t, updatedAt: t))
         }
         if let text = try pageText(p.id) { try setPageText(np.id, text: text) }

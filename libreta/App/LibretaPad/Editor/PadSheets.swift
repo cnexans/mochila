@@ -12,6 +12,7 @@ struct PadThumbnailRail: View {
     let app: AppModel
     @State private var selecting = false
     @State private var dropTarget: String?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(spacing: 0) {
@@ -19,7 +20,7 @@ struct PadThumbnailRail: View {
                 ScrollView {
                     LazyVStack(spacing: 14) {
                         ThumbnailFilter(model: model).padding(.horizontal, 8)
-                        cover
+                        ThumbnailCoverTile(model: model, app: app, width: 84)
                         ForEach(model.thumbnailPages, id: \.page.id) { item in
                             thumbnail(item.index, item.page).id(item.page.id)
                         }
@@ -35,14 +36,33 @@ struct PadThumbnailRail: View {
                     guard model.pages.indices.contains(i) else { return }
                     withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(model.pages[i].id, anchor: .center) }
                 }
+                // Where a selection dragged out of the canvas can be dropped (`EditorModel.selectionDropTarget`).
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.thumbnailArea = $0 }
+                .onDisappear { model.thumbnailArea = .zero }
             }
             Divider().overlay(Theme.border)
             HStack {
-                Button(selecting ? "Listo" : "Seleccionar") {
+                // Review round 5: a 44 pt target (it was the word's 73 × 16 pt); at accessibility text sizes the
+                // 128 pt rail cut the word to «Seleccio…», so it becomes an icon there (labeled).
+                Button {
                     selecting.toggle()
                     if !selecting { model.selectedPageIds = [] }
+                } label: {
+                    Group {
+                        if typeSize.isAccessibilitySize {
+                            Image(systemName: selecting ? "checkmark.circle.fill" : "checkmark.circle").imageScale(.large)
+                        } else {
+                            Text(selecting ? "Listo" : "Seleccionar").lineLimit(1).minimumScaleFactor(0.8)
+                        }
+                    }
+                    .font(.footnote.weight(.medium))
+                    .padding(.horizontal, 8)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .background(Color.white.opacity(0.001))
+                    .contentShape(Rectangle())
                 }
-                .font(.footnote.weight(.medium))
+                .accessibilityLabel(selecting ? "Listo" : "Seleccionar")
+                .accessibilityHint(selecting ? "Termina de seleccionar páginas" : "Permite elegir varias páginas")
                 .accessibilityIdentifier(PadAccessibilityID.thumbnailsSelect)
                 if selecting && !model.selectedPageIds.isEmpty {
                     Menu {
@@ -54,29 +74,17 @@ struct PadThumbnailRail: View {
                         }
                         .disabled(targets.count >= model.pages.count)
                     } label: {
-                        Image(systemName: "ellipsis.circle").frame(width: 32, height: 32)
+                        Image(systemName: "ellipsis.circle").frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .accessibilityLabel("Acciones de las páginas seleccionadas")
                 }
             }
-            .frame(height: 40)
+            .frame(minHeight: 48)
         }
         .background(Theme.sidebar)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Miniaturas de páginas")
         .accessibilityIdentifier(AccessibilityID.thumbnails)
-    }
-
-    private var cover: some View {
-        VStack(spacing: 4) {
-            NotebookCoverView(notebook: model.notebook, firstPage: model.pages.first, width: 84, service: app.thumbnails)
-                .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
-            Text("Portada").font(.caption2).foregroundStyle(Theme.secondaryText)
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Portada de \(model.notebook.title)")
-        .accessibilityIdentifier(PadAccessibilityID.cover)
     }
 
     private func thumbnail(_ i: Int, _ page: Page) -> some View {
@@ -105,9 +113,24 @@ struct PadThumbnailRail: View {
             .overlay(alignment: .top) {
                 if dropTarget == page.id { Rectangle().fill(Theme.accent).frame(height: 3).offset(y: -9) }
             }
+            .overlay {
+                // A dragged selection is over this page: lifting the finger moves it here.
+                if model.selectionDropPageId == page.id {
+                    Rectangle().stroke(Theme.accent, lineWidth: 3)
+                        .background(Theme.accent.opacity(0.12))
+                        .overlay(Text("Mover aquí").font(.caption2.weight(.semibold)).foregroundStyle(Theme.accent)
+                            .padding(.horizontal, 4).background(Theme.sidebar.opacity(0.9)))
+                }
+            }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.thumbnailFrames[page.id] = $0 }
+            .onDisappear { model.thumbnailFrames[page.id] = nil }
             Text("\(i + 1)")
                 .scaledFont(12, weight: current ? .semibold : .regular, relativeTo: .subheadline)
-                .foregroundStyle(current ? Theme.accent : Theme.secondaryText)
+                // Round 5: stronger than the secondary gray. The cell says «Página n» to VoiceOver; the bare number
+                // was a second element spanning the whole cell, thumbnail included (the contrast audit failed it).
+                // The current page is marked by its blue frame and a semibold number (blue failed the audit too).
+                .foregroundStyle(Theme.primaryText)
+                .accessibilityHidden(true)
         }
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
@@ -169,12 +192,11 @@ struct PadThumbnailRail: View {
     }
 
     private func exportPages(_ ids: [String]) {
-        do {
-            let data = try model.exportPDF(pageIds: ids)
-            let name = LibraryModel.fileName(model.notebook.title + (ids.count == 1 ? " — página" : " — páginas"), ext: "pdf")
-            _ = (app.platform as? PadPlatform)?.share(data, name: name)
-        } catch {
-            model.message = .error(error, context: "No se pudo exportar")
+        model.commitTextIfNeeded()
+        let name = LibraryModel.fileName(model.notebook.title + (ids.count == 1 ? " — página" : " — páginas"), ext: "pdf")
+        Task { @MainActor in
+            // Written in the background (progress banner with «Cancelar»), then shared.
+            if let m = await app.exportPDFAndShare(notebookId: model.notebook.id, pageIds: ids, name: name) { model.message = m }
         }
     }
 }

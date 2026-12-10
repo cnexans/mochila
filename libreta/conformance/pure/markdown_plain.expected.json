@@ -91,6 +91,18 @@
     {
       "fn": "markdown.plain",
       "out": "a x c d f [h](i) \\j"
+    },
+    {
+      "fn": "markdown.plain",
+      "out": ""
+    },
+    {
+      "fn": "markdown.plain",
+      "out": "Título\nitem\na​ b\nc d"
+    },
+    {
+      "fn": "markdown.plain",
+      "out": "Antes x^2 y ​a​ fin"
     }
   ]
 }

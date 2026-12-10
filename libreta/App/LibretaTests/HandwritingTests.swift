@@ -288,6 +288,66 @@ final class HandwritingTests: XCTestCase {
         XCTAssertEqual(m.elements(page.id).count, ids.count)
     }
 
+    /// Review round 5: the 0.8 s pause runs between strokes, never while the pen writes. «hola», a short lift, then
+    /// «mundo» in one long stroke: «hola» must not be recognized alone while «mundo» is being written.
+    func testThePauseNeverRunsWhileThePenWrites() throws {
+        let m = try editor()
+        let page = m.pages[0]
+        let phrase = try Self.phrases()[0]
+        let session = HandwritingSession(model: m)
+        session.delay = 0.3
+        var calls: [[String]] = []
+        session.recognizer = { strokes, done in calls.append(strokes.map(\.id)); done(nil) }
+        let ids = write(phrase, on: m, pageId: page.id)
+        XCTAssertGreaterThanOrEqual(ids.count, 2)
+        let start = try XCTUnwrap(phrase.strokes.first?.first)
+        session.penDown(pageId: page.id, at: Point(start.x, start.y))
+        session.strokeAdded(ids[0], pageId: page.id)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        // The pen goes down again on the same line and keeps writing for longer than the pause.
+        session.penDown(pageId: page.id, at: Point(start.x + 4, start.y))
+        XCTAssertTrue(session.penIsDown)
+        RunLoop.main.run(until: Date().addingTimeInterval(1.0))
+        XCTAssertEqual(calls.count, 0, "pending ink was recognized while the pen was down")
+        // Pen up: the pause runs from there, and everything written is recognized together.
+        session.strokeAdded(ids[1], pageId: page.id)
+        XCTAssertFalse(session.penIsDown)
+        waitUntil(5) { !calls.isEmpty }
+        XCTAssertEqual(calls, [[ids[0], ids[1]]])
+    }
+
+    /// A stroke that is not stored (cancelled, a gesture, a pen tap) still lifts the pen: the pause runs again.
+    func testThePauseRunsAgainAfterAStrokeThatIsNotStored() throws {
+        let m = try editor()
+        let page = m.pages[0]
+        let phrase = try Self.phrases()[0]
+        let session = HandwritingSession(model: m)
+        session.delay = 0.2
+        var calls = 0
+        session.recognizer = { _, done in calls += 1; done(nil) }
+        let ids = write(phrase, on: m, pageId: page.id)
+        session.strokeAdded(ids[0], pageId: page.id)
+        let start = try XCTUnwrap(phrase.strokes.first?.first)
+        session.penDown(pageId: page.id, at: Point(start.x + 2, start.y))
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        XCTAssertEqual(calls, 0)
+        session.penUp()
+        waitUntil(5) { calls > 0 }
+        XCTAssertEqual(calls, 1)
+        XCTAssertFalse(session.hasPending)
+    }
+
+    /// Review round 5: draw-and-hold never turns handwriting into a shape (a resting pen at the end of a «l» or an «O»).
+    func testDrawAndHoldIsOffInHandwritingMode() {
+        XCTAssertFalse(EditorTool.handwriting.snapsOnHold(shapeKind: nil))
+        XCTAssertTrue(EditorTool.ballpoint.snapsOnHold(shapeKind: nil))
+        XCTAssertTrue(EditorTool.highlighter.snapsOnHold(shapeKind: nil))
+        XCTAssertTrue(EditorTool.shapes.snapsOnHold(shapeKind: nil), "«Formas» without a chosen shape fits the ink")
+        XCTAssertFalse(EditorTool.shapes.snapsOnHold(shapeKind: .rectangle), "an explicit shape is dragged")
+        XCTAssertFalse(EditorTool.lasso.snapsOnHold(shapeKind: nil))
+        XCTAssertFalse(EditorTool.eraser.snapsOnHold(shapeKind: nil))
+    }
+
     // MARK: Writing into a text box, scratch-out, split / join
 
     func testWritingIntoATextBoxAppendsThere() throws {

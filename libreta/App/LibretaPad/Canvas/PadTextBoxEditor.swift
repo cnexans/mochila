@@ -37,7 +37,9 @@ final class PadTextBoxEditor: UIView, UITextViewDelegate {
         layer.borderWidth = 1
         layer.cornerRadius = 4
         textView.text = data.markdown
-        textView.textColor = UIColor(cgColor: CGDisplayListRenderer.cgColor(RGBAColor(hex: data.color) ?? .black))
+        // Automatic ink (a paper's default ink) is typed in this paper's, as the page will draw it.
+        textView.textColor = UIColor(cgColor: CGDisplayListRenderer.cgColor(
+            PaperPalette.resolved(RGBAColor(hex: data.color) ?? .black, on: paper)))
         textView.tintColor = UIColor(cgColor: TextEditorChrome.accent(paper: paper))
         textView.backgroundColor = .clear
         textView.isScrollEnabled = false

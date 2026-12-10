@@ -225,7 +225,7 @@ internal fun LibretaStore.copyPage(p: Page, notebookId: String, sortKey: String,
     val np = Page(IdGenerator.make(), notebookId, sortKey, p.paper, p.background, p.bookmarked, t, t)
     insertPageRow(np)
     for (e in elements(p.id)) {
-        insertElementRow(Element(IdGenerator.make(), np.id, e.zKey, e.content, e.bounds, t, t))
+        insertElementRow(Element(IdGenerator.make(), np.id, e.zKey, e.content.keepingGrain(e.id), e.bounds, t, t))
     }
     pageText(p.id)?.let { setPageText(np.id, it) }
     return np

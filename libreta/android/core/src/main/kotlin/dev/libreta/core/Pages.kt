@@ -332,23 +332,67 @@ fun LibretaStore.bringToFront(ids: List<String>) {
 
 // MARK: - Search
 
-/** One search result. */
+/**
+ * One search result (LibretaCore `SearchHit`). `text` is the snippet as shown, without markers (the user's own
+ * guillemets are just text); `matches` are the matched terms in it as UTF-16 ranges [from, to).
+ */
 data class SearchHit(
     val kind: Kind, val notebookId: String, val notebookTitle: String, val pageId: String?, val pageNumber: Int?,
-    val elementId: String?, val snippet: String,
+    val elementId: String?, val text: String, val matches: List<IntRange>,
 ) {
     enum class Kind(override val raw: String) : RawEnum { NOTEBOOK("notebook"), TEXT("text"), PDF("pdf") }
+
+    /**
+     * Legacy form: `text` with the matches between [MARK_OPEN] and [MARK_CLOSE]. Ambiguous when the text has
+     * guillemets of its own: draw `text` and `matches` instead.
+     */
+    val snippet: String
+        get() {
+            val out = StringBuilder()
+            var cursor = 0
+            for (m in matches) {
+                val end = m.last + 1
+                if (m.first < cursor || end > text.length) continue
+                out.append(text, cursor, m.first).append(MARK_OPEN).append(text, m.first, end).append(MARK_CLOSE)
+                cursor = end
+            }
+            return out.append(text, minOf(cursor, text.length), text.length).toString()
+        }
 
     val json: JsonValue
         get() = jsonObj(
             "kind" to kind.raw.json, "notebookId" to notebookId.json, "notebookTitle" to notebookTitle.json,
             "pageId" to JsonValue.str(pageId), "pageNumber" to JsonValue.int(pageNumber),
-            "elementId" to JsonValue.str(elementId), "snippet" to snippet.json,
+            "elementId" to JsonValue.str(elementId), "text" to text.json,
+            "matches" to JsonValue.Arr(matches.map { JsonValue.Arr(listOf(it.first.json, (it.last + 1).json)) }),
+            "snippet" to snippet.json,
         )
 
     companion object {
         const val MARK_OPEN = "«"
         const val MARK_CLOSE = "»"
+
+        /** Markers FTS5 puts around matches (control characters removed from every indexed text). */
+        internal const val FTS_OPEN = '\u0001'
+        internal const val FTS_CLOSE = '\u0002'
+
+        /** `text` and `matches` of an FTS5 snippet marked with [FTS_OPEN] / [FTS_CLOSE]. */
+        internal fun parseFtsSnippet(raw: String): Pair<String, List<IntRange>> {
+            val text = StringBuilder(raw.length)
+            val matches = ArrayList<IntRange>()
+            var open = -1
+            for (c in raw) {
+                when (c) {
+                    FTS_OPEN -> open = text.length
+                    FTS_CLOSE -> {
+                        if (open >= 0 && text.length > open) matches.add(open until text.length)
+                        open = -1
+                    }
+                    else -> text.append(c)
+                }
+            }
+            return text.toString() to matches
+        }
     }
 }
 
@@ -377,7 +421,7 @@ fun LibretaStore.search(query: String, limit: Int = 50): List<SearchHit> {
         val rows = db.query(
             """
             SELECT d.kind AS kind, d.notebook_id AS notebook_id, d.page_id AS page_id, d.element_id AS element_id,
-                   n.title AS title, snippet(search_fts, 0, '«', '»', '…', 12) AS snip
+                   n.title AS title, snippet(search_fts, 0, char(1), char(2), '…', 12) AS snip
             FROM search_fts JOIN search_docs d ON d.id = search_fts.rowid
             JOIN notebooks n ON n.id = d.notebook_id
             LEFT JOIN pages p ON p.id = d.page_id
@@ -389,9 +433,10 @@ fun LibretaStore.search(query: String, limit: Int = 50): List<SearchHit> {
         )
         rows.map { r ->
             val pageId = r.string("page_id")
+            val (text, matches) = SearchHit.parseFtsSnippet(r.string("snip") ?: "")
             SearchHit(
                 rawEnum<SearchHit.Kind>(r.string("kind") ?: "") ?: SearchHit.Kind.TEXT, r.string("notebook_id") ?: "",
-                r.string("title") ?: "", pageId, pageId?.let { pageNumber(it) }, r.string("element_id"), r.string("snip") ?: "",
+                r.string("title") ?: "", pageId, pageId?.let { pageNumber(it) }, r.string("element_id"), text, matches,
             )
         }
     }
@@ -427,7 +472,10 @@ internal fun LibretaStore.reindex(e: Element) {
 }
 
 private fun LibretaStore.upsertDoc(kind: String, notebookId: String, pageId: String?, elementId: String?, body: String) {
-    val trimmed = Unicode.trimSpacesAndNewlines(body)
+    // U+0001 / U+0002 are the snippets' match markers: never part of indexed text.
+    val unmarked = if (body.indexOf(SearchHit.FTS_OPEN) < 0 && body.indexOf(SearchHit.FTS_CLOSE) < 0) body
+    else body.filter { it != SearchHit.FTS_OPEN && it != SearchHit.FTS_CLOSE }
+    val trimmed = Unicode.trimSpacesAndNewlines(unmarked)
     val existing = db.queryOne(
         "SELECT id, body FROM search_docs WHERE kind = ? AND notebook_id = ? AND page_id IS ? AND element_id IS ?",
         kind, notebookId, pageId, elementId,

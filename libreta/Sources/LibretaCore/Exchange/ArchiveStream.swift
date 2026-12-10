@@ -7,7 +7,10 @@ import CryptoKit
 //
 // - Reading parses the JSON strictly (the rules of `JSONParser`) from a stream. The `data` string of each object of
 //   the root `assets` array is never materialized: its text is base64-decoded on the fly into a temporary file
-//   while being hashed (sha256) and checked for canonical form. Everything else becomes `JSONValue` as usual.
+//   while being hashed (sha256) and checked for canonical form. Each object of the root `elements` array is parsed
+//   on its own and spooled to a temporary file as one line of canonical JSON (`ArchiveElementSpool`), so a
+//   notebook with hundreds of thousands of strokes never sits in memory as a whole; the importer reads the spool
+//   back one element at a time. Everything else becomes `JSONValue` as usual.
 // - Writing produces exactly `CanonicalJSON.data(root)` of the archive, piece by piece: the root keys are written
 //   in canonical order and each asset's base64 is encoded from its file in chunks.
 //
@@ -226,18 +229,22 @@ struct UTF8Validator {
 
 /// Strict streaming JSON parser for `.libreta` files (same grammar and limits as `JSONParser`).
 final class ArchiveJSONParser {
-    private enum Context { case root, assets, asset(Int), other }
+    private enum Context { case root, assets, asset(Int), elements, other }
 
     private let input: ArchiveInput
     private let tempDirectory: URL
     private let maxAssetTextLength: Int
     /// Decoded `data` of `assets[i]` (when it is a string).
     private(set) var carried: [Int: CarriedAssetData] = [:]
+    /// The objects of the root `elements` array (when it is an array; the parsed document then holds an empty
+    /// array in its place).
+    let elements: ArchiveElementSpool
 
-    init(input: ArchiveInput, tempDirectory: URL, maxAssetTextLength: Int) {
+    init(input: ArchiveInput, tempDirectory: URL, maxAssetTextLength: Int) throws {
         self.input = input
         self.tempDirectory = tempDirectory
         self.maxAssetTextLength = maxAssetTextLength
+        elements = try ArchiveElementSpool(file: tempDirectory.appendingPathComponent("elements.jsonl"))
     }
 
     private func fail(_ what: String) -> ArchiveJSONError {
@@ -301,8 +308,10 @@ final class ArchiveJSONParser {
                 carried[index] = try sink.finish()
                 v = .string("")
             } else {
-                let child: Context
-                if case .root = context, key == "assets" { child = .assets } else { child = .other }
+                var child = Context.other
+                if case .root = context {
+                    if key == "assets" { child = .assets } else if key == "elements" { child = .elements }
+                }
                 v = try value(depth: depth + 1, context: child)
             }
             guard out[key] == nil else { throw fail("clave repetida \"\(key)\"") }
@@ -323,9 +332,14 @@ final class ArchiveJSONParser {
         if try input.peek() == UInt8(ascii: "]") { input.advance(); return .array(out) }
         while true {
             try skipWhitespace()
-            let child: Context
-            if case .assets = context { child = .asset(out.count) } else { child = .other }
-            out.append(try value(depth: depth + 1, context: child))
+            if case .elements = context {
+                // One element at a time: parsed, spooled, dropped.
+                try elements.append(try value(depth: depth + 1, context: .other))
+            } else {
+                let child: Context
+                if case .assets = context { child = .asset(out.count) } else { child = .other }
+                out.append(try value(depth: depth + 1, context: child))
+            }
             try skipWhitespace()
             guard let b = try input.peek() else { throw fail("fin inesperado") }
             input.advance()
@@ -339,7 +353,8 @@ final class ArchiveJSONParser {
         input.advance()
         var buf: [UInt8] = []
         try readStringBody { buf.append(contentsOf: $0) }
-        guard let s = String(bytes: buf, encoding: .utf8) else { throw fail("UTF-8 no válido") }
+        // Validated, then decoded keeping every scalar (`String(bytes:encoding:)` drops a leading U+FEFF).
+        guard let s = JSONParser.strictUTF8(buf) else { throw fail("UTF-8 no válido") }
         return s
     }
 
@@ -442,6 +457,85 @@ final class ArchiveJSONParser {
         }
         guard let d = Double(String(decoding: text, as: UTF8.self)), d.isFinite else { throw fail("número fuera de rango") }
         return d == 0 ? 0 : d
+    }
+}
+
+/// The elements of an archive being imported, one canonical JSON object per line of a temporary file (canonical
+/// JSON escapes every control character, so a line never contains a raw newline). Writing is buffered; reading
+/// parses one line at a time, so memory holds one element whatever the size of the archive.
+final class ArchiveElementSpool {
+    let file: URL
+    private var handle: FileHandle?
+    private var buffer: [UInt8] = []
+    private(set) var count = 0
+
+    init(file: URL) throws {
+        self.file = file
+        try reset()
+    }
+
+    deinit { try? handle?.close() }
+
+    /// Starts over (a duplicate `elements` key is refused by the parser anyway, but never mixes two arrays).
+    func reset() throws {
+        try? handle?.close()
+        guard FileManager.default.createFile(atPath: file.path, contents: nil),
+              let h = FileHandle(forWritingAtPath: file.path) else {
+            throw LibretaError(.io, "No se puede crear un archivo temporal para importar")
+        }
+        handle = h
+        buffer.removeAll(keepingCapacity: true)
+        count = 0
+    }
+
+    func append(_ value: JSONValue) throws {
+        CanonicalJSON.write(value, into: &buffer)
+        buffer.append(0x0A)
+        count += 1
+        if buffer.count >= 1 << 20 { try flush() }
+    }
+
+    private func flush() throws {
+        guard !buffer.isEmpty, let handle else { return }
+        do { try autoreleasepool { try handle.write(contentsOf: buffer) } } catch {
+            throw LibretaError(.io, "No se puede escribir un archivo temporal para importar: \(error.localizedDescription)")
+        }
+        buffer.removeAll(keepingCapacity: true)
+    }
+
+    /// Calls `body` with each element (index, value) in file order.
+    func forEach(_ body: (Int, JSONValue) throws -> Void) throws {
+        try flush()
+        guard let stream = InputStream(url: file) else {
+            throw LibretaError(.io, "No se puede leer un archivo temporal de la importación")
+        }
+        stream.open()
+        defer { stream.close() }
+        let capacity = 1 << 16
+        let chunk = UnsafeMutablePointer<UInt8>.allocate(capacity: capacity)
+        defer { chunk.deallocate() }
+        var line: [UInt8] = []
+        var index = 0
+        while true {
+            let n = stream.read(chunk, maxLength: capacity)
+            if n < 0 { throw LibretaError(.io, "No se puede leer un archivo temporal de la importación") }
+            if n == 0 { break }
+            var start = 0
+            for k in 0..<n where chunk[k] == 0x0A {
+                line.append(contentsOf: UnsafeBufferPointer(start: chunk + start, count: k - start))
+                try autoreleasepool {
+                    let v = try line.withUnsafeBufferPointer { try JSONParser.parse($0) }
+                    try body(index, v)
+                }
+                index += 1
+                line.removeAll(keepingCapacity: line.capacity <= 1 << 20)
+                start = k + 1
+            }
+            line.append(contentsOf: UnsafeBufferPointer(start: chunk + start, count: n - start))
+        }
+        guard line.isEmpty, index == count else {
+            throw LibretaError(.io, "Un archivo temporal de la importación está dañado")
+        }
     }
 }
 

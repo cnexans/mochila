@@ -15,6 +15,13 @@ public enum MathSVG {
         return (r(vb.w / 1000 * fontSize), r(-vb.y / 1000 * fontSize), r((vb.h + vb.y) / 1000 * fontSize))
     }
 
+    /// Whether the metrics are within what a stored text element accepts (`MathCache(json:)`: width and height in
+    /// 0…`Limits.maxCoordinate`, depth within ±`Limits.maxCoordinate`).
+    public static func storable(_ math: MathCache) -> Bool {
+        (0...Limits.maxCoordinate).contains(math.width) && (0...Limits.maxCoordinate).contains(math.height)
+            && (-Limits.maxCoordinate...Limits.maxCoordinate).contains(math.depth)
+    }
+
     /// `math` with its metrics recomputed for `fontSize` (nil when its SVG has no viewBox).
     public static func rescaled(_ math: MathCache, fontSize: Double) -> MathCache? {
         guard let m = metrics(svg: math.svg, fontSize: fontSize) else { return nil }

@@ -6,11 +6,17 @@ import android.os.Looper
 import android.util.LruCache
 import dev.libreta.core.CoverRenderer
 import dev.libreta.core.CoverSpec
+import dev.libreta.core.DisplayItem
+import dev.libreta.core.DisplayLayer
 import dev.libreta.core.DisplayList
 import dev.libreta.core.Element
+import dev.libreta.core.ElementContent
+import dev.libreta.core.InkGeometry
+import dev.libreta.core.InkOutline
 import dev.libreta.core.LibretaStore
 import dev.libreta.core.Page
 import dev.libreta.core.PageRenderer
+import dev.libreta.core.PaperGeometry
 import dev.libreta.core.PaperSpec
 import dev.libreta.core.RenderOptions
 import dev.libreta.core.Size
@@ -31,10 +37,134 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-/** One page as drawn: its display list (from the core) and the Android paths built from it. */
-class PageScene(val page: Page, val elements: List<Element>, val excluded: Set<String>, val version: Int) {
-    val list: DisplayList by lazy { PageRenderer.displayList(page, elements, RenderOptions(excludedElementIds = excluded)) }
+/**
+ * The ink of one page, shared by its successive [PageScene]s (review round 5: a 2000-stroke page ran out of memory
+ * when a few strokes were written, because every new scene outlined the whole page again in its own display list and
+ * path cache while tile jobs of older scenes kept theirs alive). Outlines are kept per element id and reused while the
+ * element's content is unchanged, so a new version only outlines the strokes that are new or changed; the Android
+ * paths built from them ([paths]) are reused the same way (the display items keep the outline's `VectorPath`
+ * objects). One display list of the page is built at a time ([displayList] holds the page's lock), and a build for a
+ * version that is no longer the newest stops early; what it outlined stays for the next one.
+ */
+class PageInk(val pageId: String) {
+    private class Entry(val content: ElementContent, val outline: InkOutline?)
+
+    private val outlines = HashMap<String, Entry>()
+    private val lock = Any()
     val paths = PathCache()
+    private var paperSpec: PaperSpec? = null
+    private var paperItems: List<DisplayItem> = emptyList()
+
+    /** Thrown inside a build whose version is no longer the newest (caught by [RenderService]). */
+    class Superseded : RuntimeException("superseded") {
+        override fun fillInStackTrace(): Throwable = this
+    }
+
+    /** How many strokes have been outlined (tests: an added stroke outlines only itself). */
+    @Volatile var outlinesBuilt = 0L
+        private set
+
+    /** The paper layer of the page (cheap: drawn at once, before the ink is ready). */
+    fun paper(page: Page): List<DisplayItem> = synchronized(this) {
+        if (paperSpec != page.paper) {
+            paperSpec = page.paper
+            paperItems = PaperGeometry.items(page.paper)
+        }
+        paperItems
+    }
+
+    /** The outline of a stroke element, reused while its content is the same (null for text, images, bad blobs). */
+    fun outline(e: Element): InkOutline? {
+        synchronized(outlines) {
+            outlines[e.id]?.let { if (it.content === e.content || it.content == e.content) return it.outline }
+        }
+        val o = runCatching { InkGeometry.outline(e) }.getOrNull()
+        synchronized(outlines) {
+            outlines[e.id] = Entry(e.content, o)
+            outlinesBuilt++
+        }
+        return o
+    }
+
+    /**
+     * Outlines the strokes not cached yet on several cores at once when there are many (a cold open of a heavy page);
+     * the build that follows finds them all cached. Stops at once when `cancelled` says so.
+     */
+    private fun prefetch(elements: List<Element>, cancelled: () -> Boolean) {
+        val missing = synchronized(outlines) {
+            elements.filter { e -> e.content is ElementContent.Stroke && outlines[e.id]?.let { it.content === e.content || it.content == e.content } != true }
+        }
+        if (missing.size < PARALLEL_MIN || WORKERS < 2) return
+        val chunk = (missing.size + WORKERS * 4 - 1) / (WORKERS * 4)
+        val futures = missing.chunked(chunk).map { part ->
+            outliners.submit {
+                for (e in part) {
+                    if (cancelled()) throw Superseded()
+                    outline(e)
+                }
+            }
+        }
+        try {
+            for (f in futures) f.get()
+        } catch (e: java.util.concurrent.ExecutionException) {
+            futures.forEach { it.cancel(false) }
+            throw (e.cause as? Superseded) ?: (e.cause as? Error) ?: e.cause ?: e
+        }
+    }
+
+    companion object {
+        private const val PARALLEL_MIN = 64
+        private val WORKERS = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 4)
+        private val outliners = Executors.newFixedThreadPool(WORKERS) { r ->
+            Thread(r, "libreta-outline").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 }
+        }
+    }
+
+    /** Whether every stroke of `elements` already has its outline (a display list of them is quick to build). */
+    fun ready(elements: List<Element>): Boolean = synchronized(outlines) {
+        elements.all { e -> e.content !is ElementContent.Stroke || outlines[e.id]?.let { it.content === e.content || it.content == e.content } == true }
+    }
+
+    /**
+     * The page's display list without `excluded`, outlining only what is not cached. `cancelled` is asked before each
+     * outline: true stops the build ([Superseded]). Outlines and paths of elements no longer on the page are dropped.
+     */
+    fun displayList(page: Page, elements: List<Element>, excluded: Set<String>, cancelled: () -> Boolean = { false }): DisplayList =
+        synchronized(lock) {
+            prefetch(elements.filter { it.id !in excluded }, cancelled)
+            val list = PageRenderer.displayList(page, elements, RenderOptions(includePaper = false, excludedElementIds = excluded)) { e ->
+                if (cancelled()) throw Superseded()
+                outline(e)
+            }
+            val ids = elements.mapTo(HashSet()) { it.id }
+            val keep = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<dev.libreta.core.VectorPath, Boolean>())
+            synchronized(outlines) {
+                outlines.keys.retainAll(ids)
+                for (entry in outlines.values) entry.outline?.paths?.let { keep.addAll(it) }
+            }
+            val paper = paper(page)
+            for (item in paper) when (item) {
+                is DisplayItem.Fill -> keep += item.path
+                is DisplayItem.Stroke -> keep += item.path
+                else -> {}
+            }
+            paths.retain(keep)
+            val layers = LinkedHashMap<DisplayLayer, List<DisplayItem>>()
+            layers[DisplayLayer.PAPER] = paper
+            layers.putAll(list.layers)
+            DisplayList(list.size, list.background, layers)
+        }
+}
+
+/** One page as drawn: its display list (from the core, through the page's shared [PageInk]) and the Android paths. */
+class PageScene(
+    val page: Page, val elements: List<Element>, val excluded: Set<String>, val version: Int,
+    val ink: PageInk = PageInk(page.id), private val superseded: () -> Boolean = { false },
+) {
+    val list: DisplayList by lazy { ink.displayList(page, elements, excluded, superseded) }
+    val paths: PathCache get() = ink.paths
+    /** The paper alone (drawn while the ink is not ready). */
+    val paper: List<DisplayItem> get() = ink.paper(page)
 }
 
 /**
@@ -53,15 +183,38 @@ class RenderService(val store: LibretaStore) {
     private val main = Handler(Looper.getMainLooper())
     private val sequence = AtomicLong()
 
-    private class Job(val priority: Int, val seq: Long, val key: Any, val run: () -> Unit) : Runnable, Comparable<Job> {
+    /** A queued rendering; page jobs carry their page and drawing version (dropped once a newer version is asked for). */
+    private class Job(
+        val priority: Int, val seq: Long, val key: Any, val pageId: String?, val version: Int, val run: () -> Unit,
+    ) : Runnable, Comparable<Job> {
         override fun run() = run.invoke()
-        override fun compareTo(other: Job) = if (priority != other.priority) priority - other.priority else (seq - other.seq).toInt()
+        override fun compareTo(other: Job) = if (priority != other.priority) priority - other.priority else seq.compareTo(other.seq)
     }
 
     private val pool = ThreadPoolExecutor(
         2, 2, 30, TimeUnit.SECONDS, PriorityBlockingQueue<Runnable>(),
     ) { r -> Thread(r, "libreta-render").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
     private val pending = HashSet<Any>()
+
+    /** The newest drawing version asked for per page: older jobs are dropped and older builds stop. */
+    private val newest = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    /** Whether a newer drawing of the page than `version` has been asked for. */
+    fun isSuperseded(pageId: String, version: Int): Boolean = (newest[pageId] ?: Int.MIN_VALUE) > version
+
+    private fun noteVersion(pageId: String, version: Int) {
+        var raised = false
+        newest.compute(pageId) { _, v -> if (v == null || version > v) { raised = true; version } else v }
+        if (!raised) return
+        // Jobs queued for older drawings of the page would build (and keep alive) their own display lists: dropped.
+        pool.queue.removeIf { r ->
+            val j = r as? Job
+            (j != null && j.pageId == pageId && j.version < version).also { drop -> if (drop) synchronized(pending) { pending.remove(j!!.key) } }
+        }
+    }
+
+    /** Jobs waiting to run (tests). */
+    val queuedJobs: Int get() = pool.queue.size
 
     private val tiles = object : LruCache<TileKey, Bitmap>(72 * 1024 * 1024) {
         override fun sizeOf(key: TileKey, value: Bitmap) = value.allocationByteCount
@@ -90,17 +243,42 @@ class RenderService(val store: LibretaStore) {
     /** Background work that returns a value on the main thread (thumbnails, covers in Compose). */
     val dispatcher = Executors.newFixedThreadPool(2) { r -> Thread(r, "libreta-thumbs").apply { isDaemon = true } }.asCoroutineDispatcher()
 
-    private fun submit(key: Any, priority: Int, work: () -> Unit) {
+    /**
+     * Runs `work` on a render thread once per `key` at a time. A job for an older drawing of its page than the newest
+     * asked for is skipped. Exceptions are logged; errors (OutOfMemoryError above all) are not swallowed: they reach
+     * the thread's handler as anywhere else (review round 5: catching `Throwable` hid the first OOMs).
+     */
+    private fun submit(key: Any, priority: Int, pageId: String? = null, version: Int = 0, work: () -> Unit) {
+        if (pageId != null) {
+            noteVersion(pageId, version)
+            if (isSuperseded(pageId, version)) return
+        }
         synchronized(pending) { if (!pending.add(key)) return }
-        pool.execute(Job(priority, sequence.incrementAndGet(), key) {
+        pool.execute(Job(priority, sequence.incrementAndGet(), key, pageId, version) {
             try {
-                work()
-            } catch (_: Throwable) {
+                if (pageId == null || !isSuperseded(pageId, version)) work()
+            } catch (_: PageInk.Superseded) {
+            } catch (e: Exception) {
+                android.util.Log.w("LibretaRender", "rendering failed", e)
             } finally {
                 synchronized(pending) { pending.remove(key) }
             }
         })
     }
+
+    // MARK: Page ink shared by scenes, thumbnails
+
+    private val inks = HashMap<String, java.lang.ref.WeakReference<PageInk>>()
+
+    /** The page's shared ink (held by the editor's scenes; thumbnails of an open page reuse it). */
+    fun pageInk(pageId: String): PageInk = synchronized(inks) {
+        inks[pageId]?.get() ?: PageInk(pageId).also {
+            if (inks.size > 64) inks.values.removeAll { ref -> ref.get() == null }
+            inks[pageId] = java.lang.ref.WeakReference(it)
+        }
+    }
+
+    private fun liveInk(pageId: String): PageInk? = synchronized(inks) { inks[pageId]?.get() }
 
     // MARK: Tiles
 
@@ -111,7 +289,7 @@ class RenderService(val store: LibretaStore) {
         newestBelow(tileVersions, "$pageId|$bucket|$tx|$ty", newest) { v -> tiles.get(TileKey(pageId, v, bucket, tx, ty)) }
 
     fun requestTile(key: TileKey, scene: PageScene, priority: Int, done: () -> Unit) {
-        submit(key, priority) {
+        submit(key, priority, key.pageId, key.version) {
             val scale = bucketScale(key.bucket)
             val pw = scene.page.paper.width * scale
             val ph = scene.page.paper.height * scale
@@ -141,7 +319,7 @@ class RenderService(val store: LibretaStore) {
     fun requestPreview(scene: PageScene, width: Int, priority: Int, done: () -> Unit) {
         val key = "${scene.page.id}|${scene.version}|$width"
         if (previews.get(key) != null) return
-        submit(key, priority) {
+        submit(key, priority, scene.page.id, scene.version) {
             val bitmap = renderPage(scene.list, scene.page.paper, width, scene.paths)
             previews.put(key, bitmap)
             remember(previewVersions, "${scene.page.id}|$width", scene.version)
@@ -164,13 +342,18 @@ class RenderService(val store: LibretaStore) {
         val key = "thumb|${page.id}|$versionKey|$width|${page.paper.json}|${page.background.json}"
         previews.get(key)?.let { return it }
         val els = elements ?: runCatching { store.elements(page.id) }.getOrDefault(emptyList())
-        val bitmap = renderPage(PageRenderer.displayList(page, els), page.paper, width)
+        // A page open in the editor shares its outlines (and their paths) instead of outlining the page again.
+        val ink = liveInk(page.id)
+        val bitmap = if (ink != null) renderPage(ink.displayList(page, els, emptySet()), page.paper, width, ink.paths)
+        else renderPage(PageRenderer.displayList(page, els), page.paper, width)
         previews.put(key, bitmap)
         return bitmap
     }
 
-    suspend fun thumbnailAsync(page: Page, width: Int, elements: List<Element>? = null, versionKey: String = page.updatedAt.toString()): Bitmap =
-        withContext(dispatcher) { thumbnail(page, width, elements, versionKey) }
+    suspend fun thumbnailAsync(page: Page, width: Int, elements: List<Element>? = null, versionKey: String = page.updatedAt.toString()): Bitmap {
+        thumbnailGate?.let { gate -> gate.await() }
+        return withContext(dispatcher) { thumbnail(page, width, elements, versionKey) }
+    }
 
     // MARK: Covers
 
@@ -211,6 +394,9 @@ class RenderService(val store: LibretaStore) {
          * A page drawing version never used before in this process (EditorModel bumps pages with it). Per-editor
          * counters starting at 0 would let a reopened notebook match tiles of an earlier visit (stale strokes).
          */
+        /** Tests: while set, thumbnails wait for it (to see what holds them before they are drawn). */
+        @Volatile var thumbnailGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
         fun nextVersion(): Int = versions.incrementAndGet()
 
         /** Zoom buckets: scales 2^(b/2) pixels per point. */

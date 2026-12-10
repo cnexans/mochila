@@ -46,3 +46,32 @@ struct ThumbnailEndDrop: View {
             .accessibilityHidden(true)
     }
 }
+
+/// The «Portada» tile on top of the page thumbnails (docs/mockups/Main), Mac and iPad alike: the cover as in the
+/// library; a click / tap opens «Cambiar portada».
+struct ThumbnailCoverTile: View {
+    let model: EditorModel
+    let app: AppModel
+    let width: Double
+
+    var body: some View {
+        Button {
+            model.commitTextIfNeeded()
+            model.coverSheetShown = true
+        } label: {
+            VStack(spacing: 4) {
+                NotebookCoverView(notebook: model.notebook, firstPage: model.pages.first, width: width, service: app.thumbnails)
+                    .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
+                Text("Portada").font(.caption2).foregroundStyle(Theme.secondaryText)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Portada de \(model.notebook.title)")
+        .accessibilityHint("Cambiar portada")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier(AccessibilityID.thumbnailCover)
+    }
+}

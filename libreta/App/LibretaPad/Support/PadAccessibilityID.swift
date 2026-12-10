@@ -20,5 +20,8 @@ enum PadAccessibilityID {
     static let toolPalette = "pad.toolPalette"
     static let widthPopover = "pad.widthPopover"
     static let thumbnailsSelect = "thumbnails.select"
-    static let cover = "thumbnails.cover"
+    static let cover = AccessibilityID.thumbnailCover
+    /// The tool row's edge buttons when it scrolls («Más opciones» / «Volver al principio»).
+    static let toolRowMore = "toolRow.more"
+    static let toolRowBack = "toolRow.back"
 }

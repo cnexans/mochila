@@ -8562,6 +8562,19 @@
       "in": {
         "text": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé fin"
       }
-    }
+    },
+    {"fn": "title.collationKey", "in": {"text": "\u039f\u0394\u039f\u03a3"}},
+    {"fn": "title.collationKey", "in": {"text": "\u03a3\u039f\u03a6\u0399\u0391 \u039a\u0391\u0399 \u039b\u039f\u0393\u039f\u03a3"}},
+    {"fn": "title.collationKey", "in": {"text": "\u03bf\u03b4\u03bf\u03c2"}},
+    {"fn": "title.collationKey", "in": {"text": "\u1f48\u03b4\u03c5\u03c3\u03c3\u03b5\u03cd\u03c2"}},
+    {"fn": "title.sortByName", "in": {"titles": ["\u00e9", "e\u0301", "\u00e9"]}},
+    {"fn": "title.sortByName", "in": {"titles": ["Fi\u0301sica", "F\u00edsica", "fisica", "F\u00cdSICA"]}},
+    {"fn": "title.sortByName", "in": {"titles": ["\u03bf\u03b4\u03bf\u03c2 c", "\u039f\u0394\u039f\u03a3 b", "\u03bf\u03b4\u03bf\u03c3 a", "\u039f\u03b4\u03cc\u03c2"]}},
+    {"fn": "search.ftsQuery", "in": {"text": "caf\"\u0301"}},
+    {"fn": "search.ftsQuery", "in": {"text": "\ud835\udd38!\"\u0301\u00e9"}},
+    {"fn": "search.ftsQuery", "in": {"text": "\"\u0301\" a\"\u0308\"b"}},
+    {"fn": "title.sanitize", "in": {"text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u200b\u200bfin"}},
+    {"fn": "title.sanitize", "in": {"text": "\u200b T\u00edtulo \u200b"}},
+    {"fn": "title.sanitize", "in": {"text": "\u200b"}}
   ]
 }

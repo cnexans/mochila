@@ -109,7 +109,9 @@ struct LibraryScreen: View {
                 let name = LibraryModel.fileName(nb.title, ext: kind.fileExtension)
                 let saved: URL?
                 if kind == .pdf {
-                    saved = await app.platform?.save(try library.exportPDF(nb.id), suggestedName: name, kind: kind)
+                    // Streamed into the chosen file in the background (progress banner with «Cancelar»).
+                    if let m = await app.exportPDF(notebookId: nb.id, pageIds: nil, suggestedName: name) { library.message = m }
+                    return
                 } else {
                     saved = try await app.platform?.saveFile(suggestedName: name, kind: kind) { try library.exportLibreta(nb.id, to: $0) }
                 }

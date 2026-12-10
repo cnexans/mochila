@@ -50,6 +50,8 @@ class HandwritingTest : EditorTestBase() {
     @After
     fun noFake() {
         HandwritingModel.override = null
+        HandwritingModel.pretendOffline = false
+        if (HandwritingModel.state.value == HandwritingModel.State.OFFLINE) ui { HandwritingModel.cancel() }
         HandwritingModel.pretendMissing = false
     }
 
@@ -102,6 +104,42 @@ class HandwritingTest : EditorTestBase() {
         eventually(what = "ink back") { elements(page).takeIf { it.size == phrase.strokes.size && it.all { e -> e.content is ElementContent.Stroke } } }
     }
 
+    /**
+     * Review round 4: «Descargar» without internet says so at once (no endless spinner), with «Reintentar» and
+     * «Cancelar»; nothing reaches the network; the pen still writes ink; «Cancelar» goes back to «Descargar modelo».
+     */
+    @Test
+    fun offlineDownloadSaysSoAndCanBeCancelled() {
+        HandwritingModel.override = null
+        ui { HandwritingModel.pretendMissing = true }
+        HandwritingModel.pretendOffline = true
+        openEditor()
+        val uid = Process.myUid()
+        val before = TrafficStats.getUidTxBytes(uid) + TrafficStats.getUidRxBytes(uid)
+        ui { Tools.select(EditorTool.HANDWRITING) }
+        eventually(what = "consent dialog") { compose.onAllNodes(hasTestTag("handwriting.download")).fetchSemanticsNodes().takeIf { it.isNotEmpty() } }
+        compose.onNodeWithTag("handwriting.download").performClick()
+        eventually(what = "offline message") { compose.onAllNodes(hasText(HandwritingModel.OFFLINE_MESSAGE)).fetchSemanticsNodes().takeIf { it.isNotEmpty() } }
+        assertEquals(HandwritingModel.State.OFFLINE, HandwritingModel.state.value)
+        assertTrue("no spinner", compose.onAllNodes(hasTestTag("handwriting.downloading")).fetchSemanticsNodes().isEmpty())
+        // «Reintentar» while still offline: the same message, still nothing requested.
+        compose.onNodeWithTag("handwriting.retry").performClick()
+        compose.waitForIdle()
+        assertEquals(HandwritingModel.State.OFFLINE, HandwritingModel.state.value)
+        // The pen keeps writing ink.
+        val page = pageIds[0]
+        penLine(page, 100.0, 300.0, 200.0, 300.0)
+        waitElements(page, 1)
+        Thread.sleep(1200)
+        settle()
+        assertTrue(elements(page).single().content is ElementContent.Stroke)
+        compose.onNodeWithTag("handwriting.cancel").performClick()
+        eventually(what = "back to «Descargar modelo»") { compose.onAllNodes(hasTestTag("handwriting.getModel")).fetchSemanticsNodes().takeIf { it.isNotEmpty() } }
+        assertEquals(HandwritingModel.State.MISSING, HandwritingModel.state.value)
+        val after = TrafficStats.getUidTxBytes(uid) + TrafficStats.getUidRxBytes(uid)
+        if (before >= 0 && after >= 0) assertEquals("no network while offline", before, after)
+    }
+
     @Test
     fun withoutTheModelTheToolAsksForConsentOnce() {
         HandwritingModel.override = null
@@ -144,7 +182,9 @@ class HandwritingTest : EditorTestBase() {
             compose.onNodeWithTag("handwriting.download").performClick()
             runCatching {
                 eventually(timeoutMs = 240_000, what = "model downloaded") {
-                    HandwritingModel.state.value.takeIf { it == HandwritingModel.State.READY || it == HandwritingModel.State.FAILED }
+                    HandwritingModel.state.value.takeIf {
+                        it == HandwritingModel.State.READY || it == HandwritingModel.State.FAILED || it == HandwritingModel.State.OFFLINE
+                    }
                 }
             }
             ui { Tools.select(EditorTool.BALLPOINT) }

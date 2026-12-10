@@ -50,6 +50,8 @@ class MathTypesetter(private val engine: MathEngine) {
         const val FORMULA_TIME_LIMIT_MS = 3_000L
         const val REFRESH_TIME_LIMIT_MS = 8_000L
         const val TOO_COMPLEX = "Fórmula demasiado compleja"
+        /** A formula too large to store at the text's size ([MathSvg.storable]). */
+        const val TOO_LARGE = "Fórmula demasiado grande"
         private const val MEMO_ENTRIES = 2_000
         private const val MEMO_BYTES = 32_000_000L
 
@@ -155,7 +157,9 @@ class MathTypesetter(private val engine: MathEngine) {
         if (result.startsWith("err:")) throw MathError(tex, result.substring(4))
         val svg = result.substring(4)
         val m = MathSvg.metrics(svg, fontSize) ?: throw MathError(tex, "MathJax devolvió un SVG no válido")
-        return MathCache(tex, display, svg, m.width, m.height, m.depth)
+        val cache = MathCache(tex, display, svg, m.width, m.height, m.depth)
+        if (!MathSvg.storable(cache)) throw MathError(tex, TOO_LARGE)
+        return cache
     }
 
     /** Runs the engine (lock held): `svg:…` / `err:…`, or null when it gave no answer (not memoized). */
@@ -213,6 +217,8 @@ class MathTypesetter(private val engine: MathEngine) {
                     typeset(span.tex, span.display, text.size, (System.nanoTime() - start) / 1_000_000 < timeLimitMs)
                 }.getOrNull()
                 ?: continue
+            // Rescaled cached SVG may leave the stored range: shown as TeX ([TOO_LARGE]).
+            if (!MathSvg.storable(m)) continue
             bytes += utf8Length(m.svg)
             if (bytes > Limits.MAX_MATH_BYTES_PER_TEXT) break
             math.add(m)
@@ -230,6 +236,11 @@ object MathSvg {
         val r = DisplayListJson::round2
         return MathMetrics(r(vb.w / 1000 * fontSize), r(-vb.y / 1000 * fontSize), r((vb.h + vb.y) / 1000 * fontSize))
     }
+
+    /** Whether the metrics are within what a stored text element accepts (Swift `MathSVG.storable`). */
+    fun storable(math: MathCache): Boolean =
+        math.width in 0.0..Limits.MAX_COORDINATE && math.height in 0.0..Limits.MAX_COORDINATE &&
+            math.depth in -Limits.MAX_COORDINATE..Limits.MAX_COORDINATE
 
     fun rescaled(math: MathCache, fontSize: Double): MathCache? {
         val m = metrics(math.svg, fontSize) ?: return null

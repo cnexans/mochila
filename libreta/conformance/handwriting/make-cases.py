@@ -43,6 +43,38 @@ c("lines: accent and dot marks join the word below them", "handwriting.lines", {
     stroke("acc", line(120, 186, 123, 183, 3)), stroke("dot", [[160, 186, 0.5], [160.5, 186.4, 0.5]]),
     stroke("bar", line(140, 228, 146, 228, 3))]})
 c("lines: equal middles order by id", "handwriting.lines", {"elements": [stroke("zz", line(10, 50, 40, 50)), stroke("aa", line(10, 50, 40, 50))]})
+# Block capitals with straight bars (review round 5): the bars of T, L, E, F, H stay on their letter's line (they were
+# lines of their own: «TL» became «-», «11», «-»), as do a hyphen and an equals sign; a lone rule far below does not.
+def caps(prefix, x, y, h, letters):
+    out, k = [], 0
+    for ch in letters:
+        w = 0.5 * h
+        segs = {"T": [(x, y, x + w, y), (x + w / 2, y, x + w / 2, y + h)],
+                "L": [(x, y, x, y + h), (x, y + h, x + w * 0.8, y + h)],
+                "H": [(x, y, x, y + h), (x + w, y, x + w, y + h), (x, y + h / 2, x + w, y + h / 2)],
+                "I": [(x + w / 2, y, x + w / 2, y + h)],
+                "E": [(x, y, x, y + h), (x, y, x + w, y), (x, y + h / 2, x + w * 0.8, y + h / 2), (x, y + h, x + w, y + h)],
+                "F": [(x, y, x, y + h), (x, y, x + w, y), (x, y + h / 2, x + w * 0.8, y + h / 2)],
+                "1": [(x + w / 2, y, x + w / 2, y + h)],
+                "=": [(x, y + h * 0.4, x + w, y + h * 0.4), (x, y + h * 0.6, x + w, y + h * 0.6)],
+                "-": [(x, y + h / 2, x + w * 0.6, y + h / 2)],
+                "0": [], " ": []}[ch]
+        if ch == "0":
+            out.append(stroke(f"{prefix}{k:02d}", [[round(x + w / 2 + w / 2 * math.sin(a / 24 * 2 * math.pi), 3),
+                                                   round(y + h / 2 - h / 2 * math.cos(a / 24 * 2 * math.pi), 3), 0.5, 0, 0, a * 8]
+                                                  for a in range(25)]))
+            k += 1
+        for (x0, y0, x1, y1) in segs:
+            out.append(stroke(f"{prefix}{k:02d}", line(x0, y0, x1, y1)))
+            k += 1
+        x += w + 0.3 * h
+    return out
+for name, letters, h in [("T", "T", 120), ("L", "L", 120), ("TL", "TL", 120), ("TL small", "TL", 30), ("LT", "LT", 120),
+                         ("HI", "HI", 120), ("EF", "EF", 120), ("1 = 1", "1 = 1", 40), ("10 - 11", "10 - 11", 40)]:
+    c(f"lines: block capitals «{name}»", "handwriting.lines", {"elements": caps("c", 100, 100, h, letters)})
+c("lines: «TL» and a lone rule far below stay two lines", "handwriting.lines", {"elements": caps("c", 100, 100, 60, "TL") + [stroke("rule", line(100, 400, 300, 400))]})
+c("lines: «TL» written as one line under «HI»", "handwriting.lines", {"elements": caps("h", 100, 100, 60, "HI") + caps("t", 100, 200, 60, "TL")})
+c("placement: block capitals «TL» on ruled paper", "handwriting.placement", {"elements": caps("c", 100, 100, 30, "TL"), "paper": paper("ruled-medium")})
 
 # Metrics
 c("metrics: empty", "handwriting.metrics", {"points": []})

@@ -31,7 +31,12 @@ import kotlin.coroutines.resume
  * Recognition itself runs offline.
  */
 object HandwritingModel {
-    enum class State { UNKNOWN, MISSING, DOWNLOADING, READY, FAILED }
+    /**
+     * [OFFLINE]: the user accepted but there is no internet; the download starts by itself when a network comes back
+     * (review round 4: ML Kit queued it silently and the row spun forever). [FAILED]: it did not finish (an error, or
+     * nothing after [DOWNLOAD_TIMEOUT_MS]). Both offer «Reintentar» and «Cancelar»; the ink stays ink meanwhile.
+     */
+    enum class State { UNKNOWN, MISSING, DOWNLOADING, OFFLINE, READY, FAILED }
 
     private val _state = MutableStateFlow(State.UNKNOWN)
     val state: StateFlow<State> = _state
@@ -39,6 +44,12 @@ object HandwritingModel {
     /** Text of the consent dialog (docs/SPEC.md "Escritura a texto", verbatim). */
     const val CONSENT = "Para convertir escritura en texto, Libreta necesita descargar el modelo de escritura en español (20 MB). " +
         "Después funciona sin conexión."
+
+    const val OFFLINE_MESSAGE = "Sin conexión: el modelo se descargará cuando haya internet."
+    const val FAILED_MESSAGE = "No se pudo descargar el modelo de escritura. Revisá la conexión y reintentá."
+
+    /** How long a download may run without finishing before the row says it failed (ML Kit may still finish it). */
+    @Volatile var DOWNLOAD_TIMEOUT_MS = 120_000L
 
     private val model: DigitalInkRecognitionModel by lazy {
         DigitalInkRecognitionModel.builder(DigitalInkRecognitionModelIdentifier.ES).build()
@@ -58,28 +69,118 @@ object HandwritingModel {
             if (value) _state.value = State.MISSING else refresh()
         }
 
+    /** Tests: behave as if the device had no internet (no download is started, none is waited for). */
+    @Volatile var pretendOffline = false
+
     val ready: Boolean get() = override != null || _state.value == State.READY
+
+    private var context: android.content.Context? = null
+    private val main = Handler(Looper.getMainLooper())
+
+    /** The application context (connectivity checks); installed by [LibretaApplication]. */
+    fun install(context: android.content.Context) {
+        this.context = context.applicationContext
+    }
 
     /** Whether the model is on the device (local check, no network). */
     fun refresh() {
-        if (_state.value == State.DOWNLOADING) return
+        if (_state.value == State.DOWNLOADING || _state.value == State.OFFLINE) return
         if (pretendMissing) { _state.value = State.MISSING; return }
         runCatching {
             RemoteModelManager.getInstance().isModelDownloaded(model)
-                .addOnSuccessListener { if (_state.value != State.DOWNLOADING) _state.value = if (it) State.READY else State.MISSING }
-                .addOnFailureListener { if (_state.value != State.DOWNLOADING) _state.value = State.MISSING }
+                .addOnSuccessListener { if (_state.value != State.DOWNLOADING && _state.value != State.OFFLINE) _state.value = if (it) State.READY else State.MISSING }
+                .addOnFailureListener { if (_state.value != State.DOWNLOADING && _state.value != State.OFFLINE) _state.value = State.MISSING }
         }.onFailure { _state.value = State.MISSING }
     }
 
-    /** The consented one-time download (the app's only network access). `done(true)` when the model is ready. */
+    /** Whether a network with internet is up (a local question to the system: no traffic). */
+    fun online(): Boolean {
+        if (pretendOffline) return false
+        val cm = context?.getSystemService(android.net.ConnectivityManager::class.java) ?: return true
+        val caps = runCatching { cm.getNetworkCapabilities(cm.activeNetwork) }.getOrNull() ?: return false
+        return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    /** Each download request (or cancel) bumps it; callbacks of an older one are ignored. Main thread. */
+    private var generation = 0
+    private var pendingDone: ((Boolean) -> Unit)? = null
+    private var networkCallback: android.net.ConnectivityManager.NetworkCallback? = null
+
+    /**
+     * The consented one-time download (the app's only network access). `done(true)` when the model is ready, `done(false)`
+     * when it failed; nothing when cancelled. Offline, nothing is requested: the row says so, and the download starts
+     * when the device gets internet (unless cancelled). Main thread.
+     */
     fun download(done: (Boolean) -> Unit = {}) {
         if (_state.value == State.READY) { done(true); return }
+        pendingDone = done
+        attempt()
+    }
+
+    /** «Reintentar» (offline or failed): tries again now. */
+    fun retry() {
+        if (_state.value == State.READY) return
+        attempt()
+    }
+
+    /** «Cancelar»: stops waiting (an ML Kit download already under way may still finish; then the model is ready). */
+    fun cancel() {
+        generation++
+        stopWaitingForNetwork()
+        pendingDone = null
+        if (_state.value != State.READY) _state.value = State.MISSING
+    }
+
+    private fun finish(ok: Boolean) {
+        stopWaitingForNetwork()
+        val d = pendingDone
+        pendingDone = null
+        d?.invoke(ok)
+    }
+
+    private fun attempt() {
+        val gen = ++generation
+        stopWaitingForNetwork()
+        if (!online()) {
+            _state.value = State.OFFLINE
+            waitForNetwork(gen)
+            return
+        }
         _state.value = State.DOWNLOADING
+        main.postDelayed({
+            if (gen == generation && _state.value == State.DOWNLOADING) { _state.value = State.FAILED; finish(false) }
+        }, DOWNLOAD_TIMEOUT_MS)
         runCatching {
             RemoteModelManager.getInstance().download(model, DownloadConditions.Builder().build())
-                .addOnSuccessListener { _state.value = State.READY; done(true) }
-                .addOnFailureListener { e -> android.util.Log.w("Libreta", "handwriting model download failed", e); _state.value = State.FAILED; done(false) }
-        }.onFailure { e -> android.util.Log.w("Libreta", "handwriting model download failed", e); _state.value = State.FAILED; done(false) }
+                .addOnSuccessListener {
+                    // Whatever the user did since, the model is now on the device.
+                    _state.value = State.READY
+                    if (gen == generation) finish(true)
+                }
+                .addOnFailureListener { e ->
+                    android.util.Log.w("Libreta", "handwriting model download failed", e)
+                    if (gen == generation) { _state.value = State.FAILED; finish(false) }
+                }
+        }.onFailure { e -> android.util.Log.w("Libreta", "handwriting model download failed", e); _state.value = State.FAILED; finish(false) }
+    }
+
+    /** Offline: the download starts by itself once a network with internet is available (for request [gen]). */
+    private fun waitForNetwork(gen: Int) {
+        if (pretendOffline) return
+        val cm = context?.getSystemService(android.net.ConnectivityManager::class.java) ?: return
+        val cb = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) {
+                if (!caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)) return
+                main.post { if (gen == generation && _state.value == State.OFFLINE) attempt() }
+            }
+        }
+        if (runCatching { cm.registerDefaultNetworkCallback(cb) }.isSuccess) networkCallback = cb
+    }
+
+    private fun stopWaitingForNetwork() {
+        val cb = networkCallback ?: return
+        networkCallback = null
+        runCatching { context?.getSystemService(android.net.ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) }
     }
 
     private fun client(): DigitalInkRecognizer = synchronized(this) {

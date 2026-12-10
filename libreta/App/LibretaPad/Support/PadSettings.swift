@@ -5,7 +5,8 @@ import UIKit
 /// iPad input settings (Más ▸ «Dibujar con el dedo»), persisted in UserDefaults except under UI tests.
 ///
 /// UI tests start from a known state: `LIBRETA_UI_TEST_FINGER_DRAWING=1` turns «Dibujar con el dedo» on (the
-/// simulator has no Pencil), `=0` off; `LIBRETA_UI_TEST_PENCIL_SEEN=1` behaves as if a Pencil had been used.
+/// simulator has no Pencil), `=0` off; `LIBRETA_UI_TEST_PENCIL_SEEN=1` behaves as if a Pencil had been used;
+/// `LIBRETA_UI_TEST_HINT_SECONDS=<s>` sets how long the input hint chip stays (`hintSeconds`).
 @MainActor
 @Observable
 final class PadSettings {
@@ -14,6 +15,10 @@ final class PadSettings {
     private(set) var tapAction: PencilAction
 
     @ObservationIgnored private let defaults: UserDefaults?
+    /// How long the input hint chip shows when the editor opens or the input mode changes (review round 5: a
+    /// permanent chip covered the page's bottom-left corner). It also goes away at the first stroke.
+    let hintSeconds: Double
+    static let defaultHintSeconds = 6.0
     static let pencilSeenKey = "libreta.pad.pencilSeen"
     static let fingerDrawingKey = "libreta.pad.fingerDrawing"
 
@@ -36,6 +41,8 @@ final class PadSettings {
             policy.systemPrefersPencilOnly = UIPencilInteraction.prefersPencilOnlyDrawing
         }
         self.policy = policy
+        hintSeconds = testing ? (environment["LIBRETA_UI_TEST_HINT_SECONDS"].flatMap(Double.init) ?? Self.defaultHintSeconds)
+            : Self.defaultHintSeconds
         tapAction = testing ? .toggleEraser : PencilAction.from(UIPencilInteraction.preferredTapAction)
     }
 

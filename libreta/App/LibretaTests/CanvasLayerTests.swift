@@ -12,6 +12,9 @@ final class CanvasLayerTests: XCTestCase {
     override func setUp() async throws { lib = try TempLibrary() }
     override func tearDown() async throws { lib = nil }
 
+    private static let page = Page(id: "p", notebookId: "n", sortKey: "a", paper: .default, bookmarked: false,
+                                   createdAt: 0, updatedAt: 0)
+
     private func pencilOutline(seed: UInt64) -> (CGPath, Paint) {
         let pts = (0...30).map { StrokePoint(x: 40 + Double($0) * 4, y: 80 + sin(Double($0) / 3) * 6, pressure: 0.6, tilt: 50, time: Double($0) * 8) }
         let outline = InkGeometry.outline(points: pts, style: StrokeStyle(tool: .pencil, color: "#3A3A3CFF", width: 2), seed: seed)
@@ -22,23 +25,23 @@ final class CanvasLayerTests: XCTestCase {
         let wet = CAShapeLayer(), highlighter = CAShapeLayer(), grain = WetGrainMask()
         let (path, paint) = pencilOutline(seed: 7)
         XCTAssertNotNil(paint.grain)
-        InkLayers.setWet(path: path, paint: paint, wet: wet, highlighter: highlighter, grain: grain, resolution: 2)
+        InkLayers.setWet(path: path, paint: paint, page: Self.page, wet: wet, highlighter: highlighter, grain: grain, resolution: 2)
         XCTAssertTrue(wet.mask === grain, "wet pencil ink is masked by the grain")
         XCTAssertGreaterThan(grain.tileCount, 0)
         XCTAssertNotNil(wet.path)
-        InkLayers.setWet(path: nil, paint: nil, wet: wet, highlighter: highlighter, grain: grain, resolution: 2)
+        InkLayers.setWet(path: nil, paint: nil, page: Self.page, wet: wet, highlighter: highlighter, grain: grain, resolution: 2)
         XCTAssertNil(wet.mask)
         XCTAssertNil(wet.path)
         XCTAssertEqual(grain.tileCount, 0)
-        let pending = InkLayers.pending(path: path, paint: paint, frame: CGRect(x: 0, y: 0, width: 300, height: 300),
+        let pending = InkLayers.pending(path: path, paint: paint, page: Self.page, frame: CGRect(x: 0, y: 0, width: 300, height: 300),
                                         contentsScale: 2, actions: [:], resolution: 2)
         XCTAssertNotNil(pending.mask, "pending pencil ink is masked by the same grain")
         // A ballpoint has no grain.
         let ball = InkGeometry.outline(points: Fixtures.line(10, 90, y: 20), style: Fixtures.style, seed: 1)
-        InkLayers.setWet(path: CGDisplayListRenderer.cgPath(ball.paths[0]), paint: ball.paint, wet: wet, highlighter: highlighter,
+        InkLayers.setWet(path: CGDisplayListRenderer.cgPath(ball.paths[0]), paint: ball.paint, page: Self.page, wet: wet, highlighter: highlighter,
                          grain: grain, resolution: 2)
         XCTAssertNil(wet.mask)
-        XCTAssertNil(InkLayers.pending(path: path, paint: ball.paint, frame: .zero, contentsScale: 1, actions: [:], resolution: 1).mask)
+        XCTAssertNil(InkLayers.pending(path: path, paint: ball.paint, page: Self.page, frame: .zero, contentsScale: 1, actions: [:], resolution: 1).mask)
     }
 
     func testGrainMaskMatchesTheCoreGrain() throws {

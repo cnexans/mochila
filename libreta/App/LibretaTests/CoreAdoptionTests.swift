@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import LibretaCore
+import QuartzCore
 import XCTest
 
 /// The core changes of the review rounds that the Apple apps adopted (docs/APP_NOTES.md "Core APIs the apps use"):
@@ -35,6 +36,37 @@ final class CoreAdoptionTests: XCTestCase {
     }
 
     private let pen = StrokeStyle(tool: .ballpoint, color: "#1C1C1EFF", width: 2)
+
+    // MARK: Search hits: text + matches (review round 5)
+
+    /// The user's own guillemets are text, never match markers: «Dijo «cuidado» con la carga eléctrica» searched for
+    /// «carga» highlights only «carga» and keeps every « » (the rows used to parse `snippet`).
+    func testSearchRowsDrawTheTextWithItsMatches() throws {
+        let m = try editor()
+        let page = m.pages[0].id
+        m.beginNewText(pageId: page, at: Point(60, 100))
+        m.commitText("Dijo «cuidado» con la carga eléctrica")
+        let hit = try XCTUnwrap(m.search("carga").first)
+        XCTAssertEqual(hit.text, "Dijo «cuidado» con la carga eléctrica")
+        let runs = SearchHighlight.runs(text: hit.text, matches: hit.matches)
+        XCTAssertEqual(runs.filter(\.1).map(\.0), ["carga"], "only the searched term is highlighted")
+        XCTAssertEqual(runs.map(\.0).joined(), hit.text, "nothing of the user's text is dropped")
+        let shown = SearchHighlight.attributed(hit)
+        XCTAssertEqual(String(shown.characters), hit.text)
+        let bold = shown.runs.filter { $0.inlinePresentationIntent == .stronglyEmphasized }.map { String(shown[$0.range].characters) }
+        XCTAssertEqual(bold, ["carga"])
+    }
+
+    func testSearchHighlightRangesAreUTF16AndSafe() {
+        // «😀» is two UTF-16 units: «año» starts at 3.
+        XCTAssertEqual(SearchHighlight.runs(text: "😀 año nuevo", matches: [3..<6]).map(\.0), ["😀 ", "año", " nuevo"])
+        XCTAssertEqual(SearchHighlight.runs(text: "😀 año", matches: [3..<6]).filter(\.1).map(\.0), ["año"])
+        // Out of range, empty, overlapping or cutting a surrogate pair: skipped, the text stays whole.
+        let bad = SearchHighlight.runs(text: "😀 año", matches: [1..<2, 4..<4, 3..<6, 4..<5, 5..<99])
+        XCTAssertEqual(bad.map(\.0).joined(), "😀 año")
+        XCTAssertEqual(bad.filter(\.1).map(\.0), ["año"])
+        XCTAssertEqual(SearchHighlight.runs(text: "abc", matches: []).map(\.0), ["abc"])
+    }
 
     // MARK: Undo / redo conflicts
 
@@ -136,6 +168,117 @@ final class CoreAdoptionTests: XCTestCase {
         let missing = root.appendingPathComponent("no-existe.libreta")
         XCTAssertNil(library.importFile(missing))
         XCTAssertEqual(library.message?.kind, .error)
+    }
+
+    // MARK: «Negra» paper: automatic ink and the highlighter (review round 4)
+
+    private func pixel(_ image: CGImage, _ x: Int, _ y: Int) -> (r: Int, g: Int, b: Int) {
+        let ctx = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        let p = ctx.data!.assumingMemoryBound(to: UInt8.self)
+        let i = (y * image.width + x) * 4
+        return (Int(p[i]), Int(p[i + 1]), Int(p[i + 2]))
+    }
+
+    private func brightest(_ image: CGImage, in rect: CGRect, scale: Double) -> Int {
+        var best = 0
+        for y in stride(from: Int(rect.minY * scale), to: Int(rect.maxY * scale), by: 1) {
+            for x in stride(from: Int(rect.minX * scale), to: Int(rect.maxX * scale), by: 2) {
+                let p = pixel(image, x, y)
+                best = max(best, (p.r + p.g + p.b) / 3)
+            }
+        }
+        return best
+    }
+
+    /// Ink, text and a highlight written on day paper, then «Cambiar papel» → Negra.
+    private func blackPageWithDayInk() throws -> (EditorModel, Page) {
+        let m = try editor(paper: PaperSpec(template: .blank, color: .white, size: .a4))
+        let id = m.pages[0].id
+        m.addStroke(pageId: id, points: line(100, 300, y: 200), style: StrokeStyle(tool: .marker, color: "#1C1C1EFF", width: 8))
+        m.addStroke(pageId: id, points: line(100, 300, y: 300),
+                    style: StrokeStyle(tool: .highlighter, color: InkGeometry.storedColor(RGBAColor(hex: "#F4C842")!, for: .highlighter), width: 14))
+        m.beginNewText(pageId: id, at: Point(100, 400))
+        m.commitText("Texto escrito de día")
+        m.setPaper(PaperChange(color: .black), scope: .page, pageId: id)
+        let page = try XCTUnwrap(m.page(id))
+        XCTAssertEqual(page.paper.color, .black)
+        guard case .text(let t) = try XCTUnwrap(m.elements(id).last).content else { throw XCTSkip("no text box") }
+        XCTAssertEqual(t.color.uppercased(), "#1C1C1EFF", "the box keeps the day ink it was written with")
+        return (m, page)
+    }
+
+    /// Finding (round 4): the apps assembled their own display list without `PageRenderer.onPage`, so on «Negra» the
+    /// highlighter kept multiply (invisible) and day ink and text stayed dark. `PageScene` is now the core's list.
+    func testPageSceneIsTheCoresDisplayListOnBlackPaper() throws {
+        let (m, page) = try blackPageWithDayInk()
+        let els = m.elements(page.id)
+        let core = try PageRenderer.displayList(page: page, elements: els)
+        let scene = PageScene.displayList(page: page, elements: els, cache: ElementItemsCache())
+        XCTAssertEqual(scene, core, "PageScene draws what the core's display list says")
+        let hl = try XCTUnwrap(scene.layers[.highlighter]?.first)
+        guard case .fill(_, let paint) = hl else { return XCTFail("highlighter fill") }
+        XCTAssertEqual(paint.blend, .normal, "no multiply on dark paper")
+        // The selection preview and the «Captura» PNG resolve the same way.
+        let only = PageScene.elementsList(page: page, elements: els, cache: ElementItemsCache())
+        XCTAssertEqual(only.layers[.highlighter], core.layers[.highlighter])
+        XCTAssertEqual(only.layers[.content], core.layers[.content])
+        // On white paper the highlighter still multiplies.
+        var white = page
+        white.paper.color = .white
+        XCTAssertEqual(PageScene.displayList(page: white, elements: els, cache: ElementItemsCache()),
+                       try PageRenderer.displayList(page: white, elements: els))
+    }
+
+    /// The same page rendered (canvas, thumbnails, covers): the highlight band, the day ink and the text are light.
+    func testDayInkTextAndHighlightAreVisibleOnBlackPaper() throws {
+        let (m, page) = try blackPageWithDayInk()
+        let scale = 2.0
+        let image = try XCTUnwrap(RenderService.renderNow(page: page, elements: m.elements(page.id), store: store, scale: scale))
+        let paper = pixel(image, 400, 1000)
+        XCTAssertLessThan(paper.r, 60, "«Negra» paper")
+        let ink = pixel(image, 400, 400)
+        XCTAssertGreaterThan(ink.r, 200, "#1C1C1E ink is drawn with the paper's default ink (white): \(ink)")
+        let band = pixel(image, 400, 600)
+        XCTAssertGreaterThan(band.r - paper.r, 40, "the highlight shows on black paper: \(band) vs \(paper)")
+        XCTAssertGreaterThan(band.r, band.b + 20, "and it is yellow")
+        guard case .text(let t) = try XCTUnwrap(m.elements(page.id).last).content else { return XCTFail("no text") }
+        let box = CGRect(x: t.frame.x, y: t.frame.y, width: min(t.frame.w, 120), height: t.frame.h)
+        XCTAssertGreaterThan(brightest(image, in: box, scale: scale), 200, "the text box draws light letters")
+
+        let thumb = expectation(description: "thumbnail")
+        var thumbnail: CGImage?
+        m.render.renderThumbnail(pageId: page.id, width: page.paper.width / 2, scale: 2, key: "t") { thumbnail = $0; thumb.fulfill() }
+        wait(for: [thumb], timeout: 10)
+        let t2 = try XCTUnwrap(thumbnail)
+        XCTAssertGreaterThan(pixel(t2, 200, 200).r, 200, "thumbnail: light ink")
+        XCTAssertGreaterThan(pixel(t2, 200, 300).r - pixel(t2, 200, 500).r, 40, "thumbnail: visible highlight")
+    }
+
+    /// The wet and just-committed highlighter follow the page: multiply on day paper, normal on «Negra»; day ink
+    /// takes the page's default ink while drawn.
+    func testWetAndPendingInkFollowThePage() throws {
+        let (_, black) = try blackPageWithDayInk()
+        var white = black
+        white.paper.color = .white
+        let hlPaint = Paint(color: RGBAColor(hex: InkGeometry.storedColor(RGBAColor(hex: "#F4C842")!, for: .highlighter))!, blend: .multiply)
+        let path = CGPath(rect: CGRect(x: 0, y: 0, width: 10, height: 10), transform: nil)
+        let wet = CAShapeLayer(), hl = CAShapeLayer()
+        InkLayers.setWet(path: path, paint: hlPaint, page: black, wet: wet, highlighter: hl, grain: WetGrainMask(), resolution: 2)
+        XCTAssertNil(hl.compositingFilter, "no multiply while drawing on «Negra»")
+        XCTAssertNotNil(hl.path)
+        InkLayers.setWet(path: path, paint: hlPaint, page: white, wet: wet, highlighter: hl, grain: WetGrainMask(), resolution: 2)
+        XCTAssertEqual(hl.compositingFilter as? String, "multiplyBlendMode")
+        let pendingHL = InkLayers.pending(path: path, paint: hlPaint, page: black, frame: .zero, contentsScale: 1, actions: [:], resolution: 1)
+        XCTAssertNil(pendingHL.compositingFilter)
+
+        let day = Paint(color: RGBAColor(hex: "#1C1C1EFF")!)
+        InkLayers.setWet(path: path, paint: day, page: black, wet: wet, highlighter: hl, grain: WetGrainMask(), resolution: 2)
+        let wetColor = try XCTUnwrap(wet.fillColor?.components)
+        XCTAssertGreaterThan(wetColor[0], 0.9, "day ink is drawn white on «Negra»")
+        let pending = InkLayers.pending(path: path, paint: day, page: black, frame: .zero, contentsScale: 1, actions: [:], resolution: 1)
+        XCTAssertGreaterThan(try XCTUnwrap(pending.fillColor?.components)[0], 0.9)
     }
 
     // MARK: Tiles

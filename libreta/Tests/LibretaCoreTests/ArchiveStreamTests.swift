@@ -5,8 +5,8 @@ import XCTest
 final class ArchiveStreamTests: LibretaTestCase {
     private func streamParse(_ data: Data, maxAssetText: Int = 1 << 30) throws -> (JSONValue, [Int: CarriedAssetData]) {
         let temp = try store.location.makeTemporaryDirectory(prefix: "test")
-        let parser = ArchiveJSONParser(input: ArchiveInput(stream: InputStream(data: data), maxBytes: 1 << 30),
-                                       tempDirectory: temp, maxAssetTextLength: maxAssetText)
+        let parser = try ArchiveJSONParser(input: ArchiveInput(stream: InputStream(data: data), maxBytes: 1 << 30),
+                                           tempDirectory: temp, maxAssetTextLength: maxAssetText)
         return (try parser.parseDocument(), parser.carried)
     }
 

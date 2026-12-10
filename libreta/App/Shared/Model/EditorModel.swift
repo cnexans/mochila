@@ -108,6 +108,8 @@ final class EditorModel {
     var conversion: InkConversion?
     var cropTarget: CropTarget?
     var paperSheetPageId: String?
+    /// «Cambiar portada» from the thumbnails' «Portada» tile.
+    var coverSheetShown = false
     /// Bumped when a page's content changes (thumbnails observe it).
     private(set) var pageVersions: [String: Int] = [:]
     /// Thumbnails sidebar: shown, and the pages selected there (multi-select for move / delete / paper).
@@ -115,6 +117,12 @@ final class EditorModel {
     var selectedPageIds: Set<String> = []
     /// While a pointer gesture runs (canvas) — selection menus hide.
     var gestureActive = false
+    /// Where each page thumbnail is on screen (window points, y down), and the visible part of the thumbnails
+    /// column, reported by the sidebar (Mac) / rail (iPad): a selection dragged over a thumbnail drops onto that page.
+    @ObservationIgnored var thumbnailFrames: [String: CGRect] = [:]
+    @ObservationIgnored var thumbnailArea: CGRect = .zero
+    /// The thumbnail a dragged selection is over (highlighted; dropping moves the selection to that page).
+    var selectionDropPageId: String?
 
     @ObservationIgnored private var elementCache: [String: [Element]] = [:]
     @ObservationIgnored private var lastDataVersion: Int?
@@ -137,6 +145,14 @@ final class EditorModel {
     // MARK: Pages and elements
 
     var currentPage: Page? { pages.indices.contains(currentPageIndex) ? pages[currentPageIndex] : pages.first }
+
+    /// The current page for a visible area whose dominant page is `dominant`: while a text box is typed in, its page
+    /// (review round 5: on iPad the canvas scrolls a box at the bottom of a page above the keyboard, and the top bar
+    /// said «Página 2 de 3» while page 1 was being typed on).
+    func visiblePageIndex(dominant: Int) -> Int {
+        if let s = textSession, let i = pageIndex(s.pageId) { return i }
+        return dominant
+    }
     var pageLabel: String { "Página \(min(currentPageIndex + 1, max(pages.count, 1))) de \(pages.count)" }
     var isPDFNotebook: Bool { pages.contains { if case .pdf = $0.background { return true } else { return false } } }
 
@@ -418,6 +434,30 @@ final class EditorModel {
         }
     }
 
+    /// The page whose thumbnail is under `point` (window points, y down) while a selection is dragged; nil over the
+    /// selection's own page or outside the thumbnails.
+    func selectionDropTarget(at point: CGPoint) -> String? {
+        guard let s = selection, thumbnailArea.contains(point) else { return nil }
+        guard let id = thumbnailFrames.first(where: { $0.value.contains(point) })?.key, id != s.pageId, page(id) != nil else { return nil }
+        return id
+    }
+
+    /// Drops the selection on another page through its thumbnail (docs/SPEC.md "Lasso"): it keeps its position,
+    /// moved just enough to stay on that page; one undo step; the canvas goes to that page.
+    func dropSelection(onPage targetId: String) {
+        guard let s = selection, targetId != s.pageId, let target = page(targetId), let i = pageIndex(targetId),
+              let b = Lasso.selectionBounds(selectedElements) else { return }
+        func shift(_ lo: Double, _ hi: Double, _ size: Double) -> Double {
+            if hi - lo >= size { return -lo }
+            if lo < 0 { return -lo }
+            if hi > size { return size - hi }
+            return 0
+        }
+        let t = AffineTransform.translation(shift(b.minX, b.maxX, target.paper.width), shift(b.minY, b.maxY, target.paper.height))
+        moveSelection(toPage: targetId, transform: t)
+        goToPage(i)
+    }
+
     func nudgeSelection(dx: Double, dy: Double) { transformSelection(.translation(dx, dy)) }
 
     func recolorSelection(_ hex: String) {
@@ -472,7 +512,7 @@ final class EditorModel {
         let els = selectedElements
         guard !els.isEmpty, let b = Lasso.selectionBounds(els) else { return nil }
         let cache = ElementItemsCache()
-        let list = PageScene.elementsList(size: page.paper.pageSize, elements: els, cache: cache)
+        let list = PageScene.elementsList(page: page, elements: els, cache: cache)
         let renderer = CGDisplayListRenderer(assets: StoreDisplayListAssets(store: store), textDrawer: CoreTextBoxDrawer())
         guard let image = PageRasterizer.render(list, rect: b.outsetBy(2), scale: scale, renderer: renderer, opaque: false) else { return nil }
         return PageRasterizer.png(image)
@@ -897,6 +937,14 @@ final class EditorModel {
 
     func rename(_ title: String) {
         run("No se pudo renombrar") { notebook = try store.renameNotebook(notebook.id, title: title) }
+    }
+
+    /// «Cambiar portada» applied from the editor (the «Portada» thumbnail): cover, and the title shown on it.
+    func setCover(_ cover: CoverSpec, title: String) {
+        run("No se pudo cambiar la portada") {
+            notebook = try store.setCover(notebook.id, cover: cover)
+            if title != notebook.title { notebook = try store.renameNotebook(notebook.id, title: title) }
+        }
     }
 
     // MARK: Export

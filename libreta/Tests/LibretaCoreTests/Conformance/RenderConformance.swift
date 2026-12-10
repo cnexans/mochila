@@ -101,6 +101,15 @@ enum RenderConformance {
             return try PDFImporter.inspect(try pdfFile(input, root: root)).json
         case "pdf.pageTexts":
             return .array(try PDFTextExtractor.pageTexts(data: try pdfFile(input, root: root)).map(JSONValue.string))
+        case "pdf.mutant":
+            // Seeded mutation fuzz (review round 4): the same mutant bytes in both runners (`PDFMutator`), CoreGraphics'
+            // verdict recorded here.
+            let data = PDFMutator.mutate(try pdfFile(input, root: root), seed: UInt64(input["seed"]?.intValue ?? 0))
+            func part(_ body: () throws -> JSONValue) -> JSONValue {
+                do { return try body() } catch let e as LibretaError { return .string("error: \(e.message)") } catch { return .string("error") }
+            }
+            return .object(["inspect": part { try PDFImporter.inspect(data).json },
+                            "pageTexts": part { .array(try PDFTextExtractor.pageTexts(data: data).map(JSONValue.string)) }])
         case "pdf.usableTitle":
             return PDFImporter.usableTitle(input["title"]?.stringValue).map(JSONValue.string) ?? .null
         case "pdf.notebookTitle":
@@ -306,5 +315,50 @@ extension ConformanceTests {
                 try check(file: file, actual: .object(["results": .array(outputs)]))
             }
         }
+    }
+}
+
+/// Deterministic PDF mutations for `pdf.mutant` (identical in the Kotlin runner's `PdfMutator`): SplitMix64 from the seed;
+/// 1–3 edits, each one of: a byte replaced (by a digit or delimiter half the time, else any byte), a span of 1–16 bytes
+/// deleted, a span of 1–40 bytes copied elsewhere, the file cut 1–300 bytes before its end.
+enum PDFMutator {
+    struct Rng {
+        var state: UInt64
+        mutating func next() -> UInt64 {
+            state &+= 0x9E3779B97F4A7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+            z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+            return z ^ (z >> 31)
+        }
+        mutating func below(_ n: Int) -> Int { Int(next() % UInt64(max(n, 1))) }
+    }
+
+    static let syntax = Array("0123456789 /<>[]()R\n".utf8)
+
+    static func mutate(_ data: Data, seed: UInt64) -> Data {
+        var b = [UInt8](data)
+        var rng = Rng(state: seed)
+        let edits = 1 + rng.below(3)
+        for _ in 0..<edits where b.count > 2 {
+            switch rng.below(4) {
+            case 0:
+                let at = rng.below(b.count)
+                b[at] = rng.below(2) == 0 ? syntax[rng.below(syntax.count)] : UInt8(rng.below(256))
+            case 1:
+                let at = rng.below(b.count)
+                let n = min(1 + rng.below(16), b.count - at)
+                b.removeSubrange(at..<(at + n))
+            case 2:
+                let from = rng.below(b.count)
+                let n = min(1 + rng.below(40), b.count - from)
+                let to = rng.below(b.count)
+                b.insert(contentsOf: Array(b[from..<(from + n)]), at: to)
+            default:
+                let cut = 1 + rng.below(min(300, b.count - 1))
+                b.removeLast(cut)
+            }
+        }
+        return Data(b)
     }
 }

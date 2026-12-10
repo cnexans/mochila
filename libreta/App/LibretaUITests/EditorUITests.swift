@@ -226,7 +226,9 @@ final class EditorUITests: LibretaUITestCase {
         click(AccessibilityID.editorExport)
         menuItem("Exportar PDF…").click()
         let exported = library.exports.appendingPathComponent("\(nb.title).pdf")
-        XCTAssertTrue(waitUntil(timeout: 20) { FileManager.default.fileExists(atPath: exported.path) }, "no PDF exported")
+        // Round 4: exported in the background, with a progress banner; the file appears only when complete.
+        XCTAssertTrue(waitUntil(timeout: 30) { FileManager.default.fileExists(atPath: exported.path) }, "no PDF exported")
+        XCTAssertTrue(waitUntil(timeout: 10) { !self.element(AccessibilityID.exportProgress).exists }, "the progress banner stays")
         let doc = try XCTUnwrap(PDFDocument(url: exported))
         XCTAssertEqual(doc.pageCount, 100)
         XCTAssertTrue(doc.page(at: 0)?.string?.contains("fotosíntesis") == true, "the PDF text stays selectable")
@@ -270,6 +272,15 @@ final class EditorUITests: LibretaUITestCase {
             ((try? library.pages(nb.id)) ?? []).map { ((try? library.store.elements(pageId: $0.id)) ?? []).count }
         }
         XCTAssertTrue(element(AccessibilityID.thumbnail(4)).waitForExistence(timeout: uiTimeout), "thumbnails not shown")
+        // Round 4: the «Portada» tile tops the thumbnails, as on iPad; clicking it opens «Cambiar portada».
+        let cover = element(AccessibilityID.thumbnailCover)
+        XCTAssertTrue(cover.exists, "no «Portada» tile")
+        XCTAssertLessThan(cover.frame.minY, element(AccessibilityID.thumbnail(1)).frame.minY)
+        cover.click()
+        let apply = app.buttons["Aplicar"].firstMatch
+        XCTAssertTrue(apply.waitForExistence(timeout: uiTimeout), "«Cambiar portada» did not open")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        XCTAssertTrue(waitUntil { !apply.exists }, "the sheet did not close")
         XCUIElement.perform(withKeyModifiers: .command) {
             element(AccessibilityID.thumbnail(2)).click()
             element(AccessibilityID.thumbnail(3)).click()
@@ -289,6 +300,46 @@ final class EditorUITests: LibretaUITestCase {
         XCTAssertTrue(waitUntil { from.isHittable && to.isHittable })
         from.press(forDuration: 0.6, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.4)
         XCTAssertTrue(waitUntil { strokeCounts() == [3, 1, 2, 4] }, "drag reorder: \(strokeCounts())")
+    }
+
+    /// Lasso «drag a selection onto another page (thumbnail or scroll)». Finding (round 4): thumbnails took only page
+    /// reordering and the canvas never scrolled while a selection was dragged, so moving it to another page needed
+    /// zooming out or Cortar / Pegar.
+    func test_selectionDropsOnAThumbnailAndAutoScrolls() throws {
+        var a: Element!
+        let nb = try openSeeded(pages: 3) { nb in
+            a = try self.library.addStroke(nb.id, from: (150, 200), to: (450, 200), width: 4)
+        }
+        XCTAssertTrue(element(AccessibilityID.thumbnail(3)).waitForExistence(timeout: uiTimeout), "thumbnails not shown")
+        selectTool("lasso")
+        app.radioButtons["Rectangular"].firstMatch.click()
+        drag(from: (100, 150), to: (500, 250))
+        XCTAssertTrue(element(AccessibilityID.selectionMenu).waitForExistence(timeout: uiTimeout), "no selection menu")
+
+        // Onto page 3's thumbnail: the stroke moves there, same place, one undo step.
+        pagePoint(1, 300, 200).press(forDuration: 0.3, thenDragTo: element(AccessibilityID.thumbnail(3)).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)),
+                                     withVelocity: .slow, thenHoldForDuration: 0.4)
+        let moved = waitForElements(nb.id, page: 3, count: 1)
+        waitForElements(nb.id, page: 1, count: 0)
+        XCTAssertEqual(moved.first?.id, a.id)
+        XCTAssertEqual(moved.first?.bounds ?? .zero, a.bounds, "same place on the other page")
+        XCTAssertTrue(waitUntil { self.axText(self.element(AccessibilityID.editorPageLabel)).hasPrefix("Página 3") },
+                      "the canvas went to page 3")
+        app.typeKey("z", modifierFlags: .command)
+        waitForElements(nb.id, page: 1, count: 1)
+        waitForElements(nb.id, page: 3, count: 0)
+
+        // Held at the canvas's bottom edge, the canvas scrolls and the selection is carried to page 2.
+        click(AccessibilityID.thumbnail(1))
+        drag(from: (100, 150), to: (500, 250))
+        XCTAssertTrue(element(AccessibilityID.selectionMenu).waitForExistence(timeout: uiTimeout), "no selection menu")
+        // (The canvas runs to the window's bottom edge; the document view is taller than the window.)
+        let edge = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.99))
+        pagePoint(1, 300, 200).press(forDuration: 0.3, thenDragTo: edge, withVelocity: .default, thenHoldForDuration: 0.8)
+        XCTAssertTrue(waitUntil {
+            let later = ((try? self.library.elements(nb.id, page: 2)) ?? []).count + ((try? self.library.elements(nb.id, page: 3)) ?? []).count
+            return ((try? self.library.elements(nb.id, page: 1)) ?? []).isEmpty && later == 1
+        }, "the selection was not carried to a later page by scrolling")
     }
 
     /// CA11: changing the paper of a page and of the whole notebook keeps the content in place.

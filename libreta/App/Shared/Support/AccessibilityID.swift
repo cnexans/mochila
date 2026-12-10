@@ -32,6 +32,10 @@ enum AccessibilityID {
     static let sidebarFavorites = "sidebar.favorites"
     static let sidebarRecents = "sidebar.recents"
     static let sidebarTrash = "sidebar.trash"
+    /// «Biblioteca local de este dispositivo · Sin sincronización» under the sidebar.
+    static let sidebarFooter = "sidebar.footer"
+    /// The «Portada» tile above the page thumbnails (opens «Cambiar portada»).
+    static let thumbnailCover = "thumbnails.cover"
     static func sidebarFolder(_ id: String) -> String { "sidebar.folder.\(id)" }
 
     // Prompts (rename, new folder, move)
@@ -118,6 +122,9 @@ enum AccessibilityID {
     // Errors / notices
     static let errorBanner = "error.banner"
     static let noticeBanner = "notice.banner"
+    /// Background PDF export: the progress banner and its «Cancelar».
+    static let exportProgress = "export.progress"
+    static let exportCancel = "export.cancel"
     static let warningBanner = "warning.banner"
     static let progressBanner = "progress.banner"
 }

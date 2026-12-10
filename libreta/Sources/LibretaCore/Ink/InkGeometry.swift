@@ -197,10 +197,7 @@ public enum InkGeometry {
         guard style.width.isFinite, style.width > 0 else { return .empty }
         let finite = points.filter { $0.x.isFinite && $0.y.isFinite }
         guard !finite.isEmpty else { return .empty }
-        let dense = densify(taperedPressures(finite, style: style), roll: tool == .highlighter)
-        let samples = outlineSamples(dense, style: style)
-        var builder = OutlineBuilder(samples: samples, chisel: tool == .highlighter)
-        builder.build()
+        let (dense, builder, _) = budgetedOutline(taperedPressures(finite, style: style), style: style)
         let path = VectorPath(commands: builder.commands, fillRule: .nonZero)
         var paint = paint(for: style, points: finite, seed: seed)
         if tool == .pencil, paint.grain != nil, let local = pencilPressure(dense, style: style) {
@@ -209,6 +206,68 @@ public enum InkGeometry {
         }
         return InkOutline(paths: [path], paint: paint,
                           layer: tool == .highlighter ? .highlighter : .ink, bounds: builder.bounds.rect ?? .zero)
+    }
+
+    // MARK: Render budget
+
+    /// Budget of one stroke's outline: `cost` = max(Σ|Δx|, Σ|Δy|)² / area, the edges' total extent along an axis
+    /// (summed over the path's control polygon) squared over the outline's bounding area (each side at least 1 pt).
+    /// It measures how many edges a rasterizer meets per scanline and how densely they overlap, which is what makes
+    /// filling a non-zero path slow (review round 4: a 2000-sample scribble with large per-sample jumps took minutes
+    /// in CoreGraphics). Real writing stays far below (a long hatching stroke ~5 000); a stroke over the budget is
+    /// drawn from every k-th sample (`budgetedOutline`).
+    public static let outlineCostBudget = 200_000.0
+
+    /// `outlineCostBudget`'s cost of the commands of an outline with bounds `bounds`.
+    static func outlineCost(_ commands: [PathCommand], bounds: Rect?) -> Double {
+        guard let b = bounds else { return 0 }
+        var ex = 0.0, ey = 0.0
+        var cx = 0.0, cy = 0.0, sx = 0.0, sy = 0.0
+        @inline(__always) func to(_ x: Double, _ y: Double) {
+            ex += abs(x - cx); ey += abs(y - cy)
+            cx = x; cy = y
+        }
+        for c in commands {
+            switch c {
+            case .move(let p): cx = p.x; cy = p.y; sx = p.x; sy = p.y
+            case .line(let p): to(p.x, p.y)
+            case .quad(let c1, let p): to(c1.x, c1.y); to(p.x, p.y)
+            case .cubic(let c1, let c2, let p): to(c1.x, c1.y); to(c2.x, c2.y); to(p.x, p.y)
+            case .close: to(sx, sy)
+            }
+        }
+        let e = max(ex, ey)
+        return e * e / (max(b.w, 1) * max(b.h, 1))
+    }
+
+    /// The outline of (tapered) points within `outlineCostBudget`: the whole stroke when its outline fits (always for
+    /// real writing); otherwise the outline of every k-th sample (and the last), k = max(2, ⌈√(cost / budget)⌉), doubled
+    /// until it fits or only the two ends are left. Returns the densified samples drawn (also the pencil's grain
+    /// field), the built outline and k (1 = the whole stroke).
+    static func budgetedOutline(_ tapered: [StrokePoint], style: StrokeStyle) -> (dense: [StrokePoint], builder: OutlineBuilder, step: Int) {
+        let roll = style.tool == .highlighter
+        func build(_ pts: [StrokePoint]) -> ([StrokePoint], OutlineBuilder) {
+            let dense = densify(pts, roll: roll)
+            var builder = OutlineBuilder(samples: outlineSamples(dense, style: style), chisel: roll)
+            builder.build()
+            return (dense, builder)
+        }
+        var (dense, builder) = build(tapered)
+        let cost = outlineCost(builder.commands, bounds: builder.bounds.rect)
+        guard cost > outlineCostBudget, tapered.count > 2 else { return (dense, builder, 1) }
+        var k = max(2, Int((cost / outlineCostBudget).squareRoot().rounded(.up)))
+        while true {
+            var kept: [StrokePoint] = []
+            kept.reserveCapacity(tapered.count / k + 2)
+            var i = 0
+            while i < tapered.count - 1 { kept.append(tapered[i]); i += k }
+            kept.append(tapered[tapered.count - 1])
+            (dense, builder) = build(kept)
+            if kept.count <= 2 || outlineCost(builder.commands, bounds: builder.bounds.rect) <= outlineCostBudget {
+                return (dense, builder, k)
+            }
+            k *= 2
+        }
     }
 
     // MARK: Taper and sparse samples
@@ -227,7 +286,7 @@ public enum InkGeometry {
         var dist = [Double](repeating: 0, count: points.count)
         for i in 1..<points.count {
             let dx = points[i].x - points[i - 1].x, dy = points[i].y - points[i - 1].y
-            dist[i] = dist[i - 1] + ((dx.isFinite && dy.isFinite) ? hypot(dx, dy) : 0)
+            dist[i] = dist[i - 1] + ((dx.isFinite && dy.isFinite) ? InkMath.length(dx, dy) : 0)
         }
         let total = dist[points.count - 1]
         var ts = prof.taperStart * width, te = prof.taperEnd * width
@@ -278,7 +337,7 @@ public enum InkGeometry {
         for i in 0..<(pts.count - 1) {
             let p1 = pts[i], p2 = pts[i + 1]
             out.append(p1)
-            let len = hypot(p2.x - p1.x, p2.y - p1.y)
+            let len = InkMath.length(p2.x - p1.x, p2.y - p1.y)
             var dAz = p2.azimuth - p1.azimuth
             if dAz.isFinite { dAz -= 360 * ((dAz + 180) / 360).rounded(.down) }
             let rollSteps = roll && len >= 2 * minStep && abs(dAz) > 8 ? min(densifyMaxSteps, Int((abs(dAz) / 8).rounded(.up))) : 1
@@ -290,13 +349,13 @@ public enum InkGeometry {
             var q3: (x: Double, y: Double) = (2 * p2.x - p1.x, 2 * p2.y - p1.y)
             if i > 0, far(pts[i - 1], p1) {
                 let p0 = pts[i - 1]
-                let l = hypot(p1.x - p0.x, p1.y - p0.y)
+                let l = InkMath.length(p1.x - p0.x, p1.y - p0.y)
                 let c = ((p1.x - p0.x) * vx + (p1.y - p0.y) * vy) / l
                 if c > cornerCos { c1 = c; q0 = (p0.x, p0.y) }
             }
             if i + 2 < pts.count, far(p2, pts[i + 2]) {
                 let p3 = pts[i + 2]
-                let l = hypot(p3.x - p2.x, p3.y - p2.y)
+                let l = InkMath.length(p3.x - p2.x, p3.y - p2.y)
                 let c = (vx * (p3.x - p2.x) + vy * (p3.y - p2.y)) / l
                 if c > cornerCos { c2 = c; q3 = (p3.x, p3.y) }
             }
@@ -309,9 +368,9 @@ public enum InkGeometry {
             n = max(n, rollSteps)
             guard n > 1 else { continue }
             let t0 = 0.0
-            let t1 = t0 + hypot(p1.x - q0.x, p1.y - q0.y).squareRoot()
+            let t1 = t0 + InkMath.length(p1.x - q0.x, p1.y - q0.y).squareRoot()
             let t2 = t1 + len.squareRoot()
-            let t3 = t2 + hypot(q3.x - p2.x, q3.y - p2.y).squareRoot()
+            let t3 = t2 + InkMath.length(q3.x - p2.x, q3.y - p2.y).squareRoot()
             for k in 1..<n {
                 let u = Double(k) / Double(n)
                 let t = t1 + (t2 - t1) * u
@@ -370,7 +429,7 @@ public enum InkGeometry {
     /// Outline of a stored stroke element (nil for text/images). Throws when the blob is damaged.
     public static func outline(of element: Element) throws -> InkOutline? {
         guard case .stroke(let style, _) = element.content else { return nil }
-        return outline(points: try element.strokePoints(), style: style, seed: seed(forElementId: element.id))
+        return outline(points: try element.strokePoints(), style: style, seed: grainSeed(of: element))
     }
 
     /// Nib samples after merging (steps 1–2 of the algorithm; `points` already tapered and densified).
@@ -433,6 +492,12 @@ public enum InkGeometry {
         }
         let n = Double(max(points.count, 1))
         return (points.isEmpty ? 0.5 : sumP / n, sumS / n)
+    }
+
+    /// Pencil grain seed of a stored element: its style's `grain` (copies keep the original's), else its id's seed.
+    public static func grainSeed(of element: Element) -> UInt64 {
+        if case .stroke(let style, _) = element.content, let g = style.grain { return g }
+        return seed(forElementId: element.id)
     }
 
     /// Deterministic 64-bit seed of an element id (FNV-1a over its UTF-8 bytes), used for pencil grain.
@@ -576,7 +641,7 @@ struct OutlineBuilder {
         uy = [Double](repeating: 0, count: n - 1)
         for k in 0..<(n - 1) {
             let dx = s[k + 1].x - s[k].x, dy = s[k + 1].y - s[k].y
-            let len = hypot(dx, dy)
+            let len = InkMath.length(dx, dy)
             ux[k] = dx / len; uy[k] = dy / len
         }
         var piece: [Vertex] = [Vertex(i: 0, tx: ux[0], ty: uy[0])]
@@ -587,7 +652,7 @@ struct OutlineBuilder {
             var v = Vertex(i: i, tx: ux[i - 1], ty: uy[i - 1])
             if !isLast && !sharp {
                 let bx = ux[i - 1] + ux[i], by = uy[i - 1] + uy[i]
-                let bl = hypot(bx, by)
+                let bl = InkMath.length(bx, by)
                 v.tx = bx / bl; v.ty = by / bl
             }
             if piece.count >= 2, folds(piece[piece.count - 1], v, segment: i - 1) {

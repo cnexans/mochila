@@ -39,7 +39,7 @@ fix the port. When a behavior changes on purpose, change both cores, re-record, 
 
 | `fn` | Input | Output |
 | --- | --- | --- |
-| `json.canonical` | `{text}` JSON text | canonical JSON text, or the strict parser's error |
+| `json.canonical` | `{text}` JSON text | canonical JSON text, or the strict parser's error (NFC-equal keys are duplicates; a string's leading U+FEFF is kept) |
 | `json.number` | `{text}` a JSON number | its canonical text |
 | `base64.isCanonical` | `{text}` | bool: padded standard base64, no whitespace |
 | `sortkey.between` | `{a?, b?}` | key strictly between (null = open end) |
@@ -54,7 +54,7 @@ fix the port. When a behavior changes on purpose, change both cores, re-record, 
 | `markdown.plain` | `{text}` | plain text indexed for search (includes hostile input: 40-deep links, bracket and `$` runs, private-use placeholders) |
 | `title.sanitize` | `{text}` | sanitized title or null (empty) |
 | `title.collationKey` | `{text}` | name-sort key |
-| `title.sortByName` | `{titles}` | titles in name order (ids `id00`, `id01`… by position, createdAt 0) |
+| `title.sortByName` | `{titles}` | titles in name order (ids `id00`, `id01`… by position, createdAt 0); final sigma, NFC vs NFD ties |
 | `paper.normalize` / `cover.normalize` / `background.normalize` | the JSON | normalized JSON |
 | `paper.change` | `{paper, background, change}` | the page's paper after a paper change |
 | `color.parse` | `{hex}` | `#RRGGBBAA` or null |
@@ -100,6 +100,16 @@ rows another session changed since is refused with «Otro cambio impide deshacer
 independent changes undo normally) and `exchange_assets.json` (`.libreta` imports streamed from bytes: carried images
 that break the stored-image rules, unusual JSON escapes and key orders, damaged or truncated assets).
 
+Fourth review round (2026-12-10): `undo_sessions.json` also covers undo/redo that would leave a notebook without live
+pages (refused as a conflict); `trash_search.json` covers hits with the user's own « » and control characters: hits
+carry `text`, `matches` (UTF-16 ranges) and the legacy `snippet`.
+
+Fifth review round (2026-12-10): `undo_sessions.json` also covers undo/redo that would give a page or element a sort
+key another live page of the notebook or element of the page holds now (refused as a conflict); `exchange.json`
+imports sort keys over 4096 characters (refused) and adds pages beside a 4096-character key («Clave de orden demasiado
+larga»); `trash_search.json` searches for a quote followed by a combining mark; `handwriting.json` (scenario) converts
+to a text of zero-width spaces (blank, refused).
+
 Third review round (2026-12-09): `exchange_math.json` (written by `make-exchange-math.py`, committed): math SVGs
 over the reader's budget (600 levels deep, 100 001 elements) are dropped on `.libreta` import and on `addElements`;
 5000 unmatched close tags are read in linear time and kept.
@@ -122,14 +132,16 @@ vertical, with barrel roll), a marker curve, a fountain swash, a mouse (pressure
 
 | File | Functions |
 | --- | --- |
-| `outlines.json` | `ink.outline` (every stroke × tool, dots, zero pressure, degenerate input; sparse circles, corners, S curves, a highlighter roll; a pencil pressure ramp with `probes: [[x, y]]` → `alpha` = `grainAlpha` there with the outline's grain, local pressure included), `ink.profile`, `ink.storedColor`, `ink.grain`, `ink.hitTest`, `ink.seed` |
+| `outlines.json` | `ink.outline` (every stroke × tool, dots, zero pressure, degenerate input; sparse circles, corners, S curves, a highlighter roll; a pencil pressure ramp with `probes: [[x, y]]` → `alpha` = `grainAlpha` there with the outline's grain, local pressure included), `ink.profile`, `ink.storedColor`, `ink.grain`, `ink.hitTest`, `ink.seed`; `highlighter-fast-roll` (a fast highlighter with roll whose merge distances once differed in the last bit between `hypot` implementations) |
+| `budget.json` | `ink.budget {tool, points}` → `{step, wholeCommands, commands, cost, budgetedCost, outlineCommands}`: the render budget (`outlineCostBudget`) on scribbles, hatching and waves of thousands of points (written by `make-budget.py`, committed); `step` 1 = untouched |
 | `smoothing.json` | `ink.smooth`, `ink.straightLine`, `ink.stabilize` (per-sample `changed`/`counts`, wet points, `finish()`) |
-| `eraser.json` | `eraser.erase` (stroke / precise / highlighter-only over a page), `eraser.split` (cuts, chisel extent, azimuth wrap, dropped tiny pieces, dots; pressure-less fountain strokes whose pieces keep the taper as pressure) |
-| `lasso.json` | `lasso.select` (containment rules, filters, free-form and self-intersecting polygons), `lasso.tap`, `lasso.selectionBounds`, `lasso.transform` (matrix or `gesture`), `lasso.recolor`, `lasso.rewidth`, `lasso.duplicate`, `lasso.pasteboard` (round trip and errors) |
+| `eraser.json` | `eraser.erase` (stroke / precise / highlighter-only over a page; `pieceGrains`: the pieces' pencil grain seeds), `eraser.split` (cuts, chisel extent, azimuth wrap, dropped tiny pieces, dots; pressure-less fountain strokes whose pieces keep the taper as pressure) |
+| `lasso.json` | `lasso.select` (containment rules, filters, free-form and self-intersecting polygons), `lasso.tap`, `lasso.selectionBounds`, `lasso.transform` (matrix or `gesture`), `lasso.recolor`, `lasso.rewidth`, `lasso.duplicate`, `lasso.pasteboard` (round trip and errors; pencil copies carry `grain`), `ink.grainSeed {element}` (the style's `grain`, else the id's seed; invalid `grain` values); `lasso.transform` of images rotated by 90°/45° under non-uniform scales (scaled along the image's own axes) |
 | `shapes.json` | `shape.fit` (each kind plus rejected scribbles; `in.expect` documents the intended kind), `shape.points`, `shape.hold`, `shape.transform` |
 | `shapes_arrows.json` | `shape.fit` of arrows whose heads are 10–25 % of the shaft (jitter, diagonal, a 7 cm arrow with a 1 cm head) → `arrow`; a 5 % head → `line`; an 80 % one is no arrow (review round 3; barbs = the two vertices after the tip farthest from it; written by `make-shapes-arrows.py`, committed) |
 | `eraser_shade.json` | `eraser.pieceAlpha {style, points, path, radius, probes}` (precise erasing along `path`) → for each probe, `whole` (`grainAlpha` in the whole pencil stroke's outline), `piece` (index of the piece that keeps it) and `pieceAlpha` (in that piece's outline): `whole` = `pieceAlpha`, so erasing never changes how pencil pressure and tilt look (review round 3; written by `make-eraser-shade.py`, committed) |
 | `shapes_rounded.json` | `shape.fit` of rectangles drawn with rounded corners (squares and wide ones, rotated, counter-clockwise) → `rectangle`; a squircle, a stadium, a hexagon, an octagon, a house and an L shape stay polygons (review round 2; written by `make-shapes-rounded.py`, committed) |
+| `shapes_thin.json` | `shape.fit` of lines drawn and retraced (closed but thinner than max(5 pt, 4 % of their length)) → `line` from the first sample to the farthest; a zigzag; thin ellipses and a 200 × 10 rectangle keep their kind (review round 5; written by `make-shapes-thin.py`, committed) |
 
 Comparison differs from the other files: every number may differ by **0.02** (strings, booleans, nulls, keys and
 array lengths must match exactly), because outlines go through `sin/cos/atan2/sqrt` that the JVM and Darwin may round
@@ -160,10 +172,11 @@ Large outputs are compared through `sha256` of their canonical JSON (lowercase h
 | File | Functions |
 | --- | --- |
 | `paper/paper.json` | `paper.colors {color}`; `paper.layout {paper, visibleRect?}` → `{size, lines: [[x1, y1, x2, y2, role]], dotCount, dots (first and last 6 as [x, y, r]), dotsSha256}`; `paper.items {paper, visibleRect?}` (14 400 pt dot and isometric pages: at most 100 000 dots; tiles get only what reaches them); `paper.itemsHash {}` → the items of all 320 combinations (10 templates × 4 colors × 4 sizes × 2 orientations, no margin): per combination `"<lines>/<dots>/<sha256 prefix>"`, and the sha256 of the array of all of them (in template, color, size, orientation enum order). |
-| `covers/covers.json` | `cover.variants {}`; `cover.size {paper, width}`; `cover.aspectFillCrop {image, target}`; `cover.render {cover (color defaults to the design's default), title, size, imageSize?}` → display list; `cover.renderHash {}` → every vector design × variant × title shown/hidden («Física II», 190 pt wide A4). |
+| `covers/covers.json` | `cover.variants {}`; `cover.size {paper, width}`; `cover.aspectFillCrop {image, target}`; `cover.render {cover (color defaults to the design's default), title, size, imageSize?}` → display list; `cover.renderHash {}` → every vector design × variant × title shown/hidden («Física II», 190 pt wide A4); long titles whose label font shrinks (13 → 10 px) so words are not broken. |
 | `render/render.json` | `render.page {page: {paper, background}, elements: [{id, kind, data, points?}], options?: {includePaper, includeBackground, exclude, visibleRect}}` — stroke outlines are replaced by a rectangle over the element's bounds painted with the style's color (highlighters in the highlighter layer, with the blend `PageRenderer.highlighterBlend` gives: normal on dark paper without a background, else multiply), automatic ink resolved to the paper's default ink as the display list does: outlines themselves are pinned by `ink/`; the black, white, organic and yellow paper cases and the black paper with a PDF background pin both (review round 3); `render.transform {transform: [a, b, c, d, tx, ty], size, page}`; `render.round2 {values}`. |
 | `math/math.json` | `math.spans {text}` → `[{tex, display, range: [from, to]}]` (UTF-16); `math.typeset {tex, display, size}` → MathCache JSON or `{"error": message}` (20 formulas, macros, mhchem, errors, empty, too long); `math.items {tex, display, size, origin, color}`; `math.svgItems {svg, width, height, depth}` (hand-written SVG: shapes, transforms, colors, arcs, garbage); `math.metrics {svg, size}`; `math.path {d}`; `math.transform {transform}` (6 numbers at 0.0001); `math.color {value}` (current color #010203); `math.refresh {text}`; `math.notice {text}` → the notice of a box with more than 500 distinct formulas, or null. |
 | `pdf/render_budget.json` | `pdf.canRender {file, page}` (operator budget, forms counted per use, form cycles, inline images and free operators; false when the importer refuses the file or the page does not exist) and `pdf.inspect` of page trees that repeat one leaf up to `/Count`, and of trailers with a missing, real or small `/Size` (files written by `make-render-budget-pdfs.py`, committed). |
+| `pdf/mutants.json` | `pdf.mutant {file, seed}` → `{inspect, pageTexts}` (each the value or `"error: <message>"`): a seeded mutation fuzz — both runners derive the same mutant from the seed (`PDFMutator` / `PdfMutator`: SplitMix64, 1–3 edits of replaced bytes, deleted or copied spans, cut tails) and must give CoreGraphics' verdict. 70 seeds × 6 fixtures. |
 | `pdf/pdf.json` | `pdf.inspect {file}`; `pdf.pageTexts {file}`; `pdf.usableTitle {title}`; `pdf.notebookTitle {title, fileName}`; `pdf.clean {text}`; `pdf.glyphText {name}`; `pdf.decodeSimple {encoding, bytes}`; `pdf.parseCMap {cmap, composite, maxEntries?, decode}` → `{entries, codeBytes, cut, text}`; `pdf.worstCase {length, filters}`. |
 
 **Math.** Both cores run the same bundle, `shared/mathjax/mathjax-tex-svg.js` (MathJax 3.2.2, built by
@@ -198,9 +211,22 @@ committed): a kid is a page when it is `/Type /Page` with a dictionary `/Parent`
 array, is not `/Type /Pages` and has a dictionary `/Parent` (`/Type /Font` or `/XObject` included); a `/Type /Page`
 without one, or with `/Parent` null, an integer, an array or a dangling reference → cannot be opened; `8 -0 R` and `8 +0
 R` resolve; damaged or truncated Flate content keeps the text inflated before the damage; an `/Encrypt` that is not a
-well-formed standard handler (dangling, null, an integer, an unknown filter) is ignored. The extraction rules (decoding, line breaks relative to the font size,
+well-formed standard handler (dangling, null, an integer, an unknown filter) is ignored. Review round 4
+(`conformance/pdf/make-malformed-round4-pdfs.py`, committed; `malformed-fuzz-m*.pdf` are the review's fuzz mutants that
+differed): a reference finds an object not read yet only with its cross-reference entry's generation (the header's
+generation and number are not checked; an object already read is found by number); an entry that is not `offset gen
+n|f` with generation 0…65535 makes the table unreadable (rebuilt); a rebuilt table only takes `n g obj` standing on its
+own; a repeated key → the last one; a non-name key, a stray delimiter or brace, an unterminated dictionary, array or
+hex string, or a bad hex digit makes an object unreadable; the crop box is not clipped to the media box and a box that
+is not four numbers is skipped for the nearest ancestor's; content streams keep CoreGraphics' operand stack
+(`content-stack-*.pdf`: leftovers carry over, failed number pops keep the operand, failed string/array pops take it, an
+operator inside an array drops it through the next `]`, a hex string ends at its first bad digit). The extraction rules (decoding, line breaks relative to the font size,
 cleaning, budgets) are the doc comment of `PDFTextExtractor.swift`; the size and title rules are in
-`PDFImporter.swift`. The Kotlin core implements them over its own parser (Lienzo's `PdfReader`).
+`PDFImporter.swift`. The Kotlin core implements them over its own parser (Lienzo's `PdfReader`). Review round 5
+(`conformance/pdf/make-text-objects-pdfs.py`, committed; `libreta-export-gauss.pdf` is a page exported by Libreta's own
+PDF exporter): a text object (`BT`) placed on the line the previous one ended on continues that line after one space
+(Quartz writes one object per word, CoreGraphics one per style run); a new line only when its baseline moves by more
+than the line-break tolerance.
 
 ## Handwriting (`handwriting/`)
 
@@ -209,7 +235,9 @@ cleaning, budgets) are the doc comment of `PDFTextExtractor.swift`; the size and
 Kotlin `HandwritingConformance`), compared like `ink/` (numbers within 0.02, everything else exactly; geometry
 rounded to 0.01 pt). The handwriting is `handwriting/files/hershey.json`: «hola mundo», «ecuación de segundo grado» and
 «mañana a las 10» written with the public-domain Hershey Script single-stroke font plus seeded jitter and pressure (the
-same file as the apps' Vision / ML Kit fixtures; notice inside).
+same file as the apps' Vision / ML Kit fixtures; notice inside). Block capitals (review round 5: «T», «L», «TL», «HI»,
+«EF», «1 = 1», «10 - 11», with and without ruled paper) are drawn by `caps()` in `make-cases.py`: their bars stay in
+the letter's line and out of its metrics.
 
 Stroke inputs: `phrases: [{phrase, dx?, dy?, prefix?, tool?}]` (one stroke per fixture stroke, ids `<prefix><NN>`,
 default prefix `p<phrase>s`, ballpoint) and/or `elements` (as in `ink/`). Character boxes: `boxes: [[start, end, x, y,

@@ -29,6 +29,7 @@
     {"do": "replaceInkWithText", "session": "s", "notebook": "@n", "page": "@n/1", "strokes": [], "data": {"frame": {"x": 0, "y": 0, "w": 60, "h": 20}, "markdown": "x"}},
     {"do": "replaceInkWithText", "session": "s", "notebook": "@n", "page": "@n/1", "strokes": ["@h1", "@h1"], "data": {"frame": {"x": 0, "y": 0, "w": 60, "h": 20}, "markdown": "x"}},
     {"do": "replaceInkWithText", "session": "s", "notebook": "@n", "page": "@n/1", "strokes": ["@h1"], "data": {"frame": {"x": 0, "y": 0, "w": 60, "h": 20}, "markdown": " \n "}},
+    {"do": "replaceInkWithText", "session": "s", "notebook": "@n", "page": "@n/1", "strokes": ["@h1"], "data": {"frame": {"x": 0, "y": 0, "w": 60, "h": 20}, "markdown": "\u200b \u200b"}},
     {"do": "replaceInkWithText", "session": "s", "notebook": "@n", "page": "@p2", "strokes": ["@h1"], "data": {"frame": {"x": 0, "y": 0, "w": 60, "h": 20}, "markdown": "x"}},
     {"do": "replaceInkWithText", "session": "s", "notebook": "@n", "page": "@n/1", "strokes": ["@box"], "data": {"frame": {"x": 0, "y": 0, "w": 60, "h": 20}, "markdown": "x"}},
     {"do": "replaceInkWithText", "session": "s", "notebook": "@n", "page": "@n/1", "strokes": ["nosuchelementxyz"], "data": {"frame": {"x": 0, "y": 0, "w": 60, "h": 20}, "markdown": "x"}},

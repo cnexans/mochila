@@ -47,6 +47,9 @@ keys in `project.yml`). `LIBRETA_HOME` overrides the library location (every tes
 - `ToolState`: current tool, widths/colors per tool (color `nil` = the paper's default ink, so black paper draws
   white), favorite colors, recent colors, favorite pens, eraser/lasso/shape options, stabilization. Persisted in
   `UserDefaults` (`libreta.tools.v1`), except with `LIBRETA_UI_TESTING=1`.
+- Search results (library, and the editor's search on Mac and iPad) draw the core's `text` with its `matches`
+  (UTF-16 ranges) in bold on yellow (`SearchHighlight`); the user's own « » are text, and VoiceOver reads `text`.
+  The `snippet` with markers is no longer read.
 - Library views: covers sit at the bottom of a slot as tall as the grid's tallest cover, so titles and dates line up
   whatever the paper; search result thumbnails take their page's proportions; in the Papelera, «Vaciar Papelera» and
   every «Eliminar definitivamente» ask first (`TrashConfirmation`, Android's wording plus the number of items). The
@@ -61,12 +64,25 @@ keys in `project.yml`). `LIBRETA_HOME` overrides the library location (every tes
   row and is never compressed (round 3: in the default window it was a 10 pt sliver). Paper swatches
   (`PaperSwatchGeometry`) are the core's geometry made legible at 50–190 pt: small swatches show the top-left third
   of the page (all of it for «Lisa» and «Cornell»), lines at least 0.75 pt and a pixel, dots at least 0.8 pt, in a
-  slightly stronger line color, as in the mockup.
+  slightly stronger line color, as in the mockup. On the Mac «Título» is not focused when the sheet opens
+  (`NewNotebookView.focusesTitleOnAppear`): focused, macOS opened its contacts AutoFill panel under the field, an
+  empty window over the cover colors and «Foto propia…»; on iPad it is focused, with the keyboard.
 - Files: `LibraryModel.importFile(_:)` is the one door for files from outside (open panels, Finder / Files, «Abrir
   en…», drag & drop): a PDF (by extension or its `%PDF-` header) becomes a notebook, anything else is read as a
   streamed `.libreta` (`importNotebook(fileURL:)`). `.libreta` exports are streamed into the destination file
   (`exportNotebook(_:to:)`; `PlatformServices.saveFile`, iPad `shareFile`), so a notebook with a large PDF is never
   held in memory whole.
+- PDF exports (`PDFExportJob.swift`) run in the background: `AppModel.exportPDF(notebookId:pageIds:to:)` writes the
+  pages one by one straight into the file (`PDFStreamExporter`: the core exporter's pages, text layer and
+  `PDFBudget` rule) on a detached task while `exportActivity` drives `ExportProgressBanner` («Exportando PDF…»,
+  «n de N páginas», «Cancelar»). The Mac asks for the destination first (`MacPlatform.chooseSaveURL`); the iPad
+  writes a temporary file and then opens the share sheet (`PadPlatform.share(fileAt:)`). The PDF is written to a
+  hidden `.partial` file beside the destination and moved into place when complete, so the file appears whole or
+  not at all; cancelling or a failure removes the partial file and keeps an existing one. A second export while
+  one runs gets «Ya hay una exportación en curso».
+- Mac library sidebar: its note «Biblioteca local de este dispositivo · Sin sincronización» sits under the list
+  (a `.sidebar` List on macOS draws no section footers; the text must not be `fixedSize`, or the sidebar's ideal
+  height grows past the window and the whole window content shifts up); on iPad it stays the last section's footer.
 
 ## Canvas (macOS)
 
@@ -83,11 +99,16 @@ Each `PageView` is layer-backed, bounds = the page in points, y down; layers bot
 | pending | strokes just committed, as vector paths, until the base render that contains them arrives; pencil ink carries the render's grain (`GrainMask`, seeded with the stored element's id) |
 | shimmer | a light sweep over ink being recognized («Escritura a texto», `ShimmerLayer`) |
 | preview | the lasso selection while it is dragged: rendered once, moved with a layer transform (no re-render per event) |
-| wet / wet highlighter | the stroke being drawn (`CAShapeLayer` path of `InkGeometry.outline`, updated per input event; the highlighter layer multiplies; pencil ink is masked by the grain, in 96 pt tiles made as the stroke grows: `WetGrainMask`) |
+| wet / wet highlighter | the stroke being drawn (`CAShapeLayer` path of `InkGeometry.outline`, updated per input event; the highlighter layer composites with `PageRenderer.highlighterBlend` — multiply, normal on «Negra» —; pencil ink is masked by the grain, in 96 pt tiles made as the stroke grows: `WetGrainMask`) |
 | overlays | lasso path, selection box and handles (constant screen size), eraser cursor |
 
 The page has a shadow and a hairline border (`PageEdge`: lighter on the dark canvas, stronger on «Negra» paper).
 `InkLayers` holds the wet / pending ink code both page views share.
+
+Dark paper: `PageScene` maps every cached item through `PageRenderer.onPage` (day ink stored on a light page shows
+as its night counterpart on «Negra»; the highlighter layer's blend is `highlighterBlend(page:)`), and the wet and
+pending layers resolve their paint the same way (`PageScene.paint(_:highlighter:on:)`); the text-box editor draws
+its text in `PaperPalette.resolved`. Regression tests: `CoreAdoptionTests` «Negra» section.
 
 Renders go through `RenderService`: a serial queue with per-key tokens, so a burst of requests for the same page
 renders only the newest (every completion is called exactly once, `nil` when superseded). `StoreDisplayListAssets`
@@ -98,11 +119,16 @@ core's taper applies). Mouse coalescing is turned off while inking. The `InkStab
 the finished points are stored with `addStroke`. Draw-and-hold (0.5 s still) snaps to the fitted shape; the «Formas»
 tool draws an explicit shape by dragging (line, arrow, rectangle, ellipse, triangle) or fits the drawn ink. Eraser:
 live preview (throttled to 30 ms) of the result, one operation on mouse up. Lasso: free-form or rectangle; a click
-selects what is under it; the selection can be dragged (also onto another page), scaled from the corners (⇧ keeps
+selects what is under it; the selection can be dragged (also onto another page: near the canvas's top or bottom edge
+the canvas scrolls by itself — `DragAutoScroll`, 56 pt band, up to 1100 pt/s — and the page the drag started on stays
+loaded; released over a page thumbnail, highlighted «Mover aquí», it moves to that page in one undo step:
+`EditorModel.selectionDropTarget(at:)` / `dropSelection(onPage:)` with the frames the thumbnails report), scaled from the corners (⇧ keeps
 proportions), rotated with the top handle (⇧ snaps to 15°), nudged with the arrows, copied/cut/pasted (⌘C/⌘X/⌘V, also
 between notebooks: `dev.libreta.elements` + PNG on the pasteboard). The floating selection menu has Color, Grosor,
 Copiar, Cortar, Duplicar, Editar (text), Recortar / Girar (image), Convertir a texto, Captura, Eliminar; under it, the
-selected box's TeX error when a formula does not typeset. A pen tap (≤ 300 ms, ≤ 3 screen points of travel) on a
+selected box's TeX error when a formula does not typeset. In a rendered box a formula that does not typeset shows its
+TeX in red followed by MathJax's message, upright, with the TeX the message quotes («(Undefined control sequence
+\foo)») in the source's monospace (`CoreTextBoxDrawer.errorMessageRuns`; in italics the backslash read as «|»). A pen tap (≤ 300 ms, ≤ 3 screen points of travel) on a
 text box or image selects it with any pen (`PenTap`; in «Escritura a texto» a tap stays ink: the dot of an i).
 
 «Cambiar papel» (and the new-notebook sheet) has «Línea de margen»: a vertical line 25 mm from the left edge, on
@@ -126,6 +152,15 @@ Markdown weights nest: a heading (or a quote's italic) is the block's style and 
 `MathSVG.rescaled`, so `# $x^2$` is heading-sized). `~~tachado~~` is a real line through the letters at half the
 x-height, the font's underline thickness, the run's color (`CoreTextBoxDrawer.strikeSegments`; CoreText has no
 strikethrough attribute), the same in the canvas, thumbnails and exported PDFs, like Android's `StrikethroughSpan`.
+Blocks (round 4): GFM tables become tab-stopped columns (widths measured, gap ≥ 1.2 em, `:--:` / `--:` alignments,
+header bold with a rule under it); lists nest by indentation with a hang as wide as the widest number («10.»),
+continuation lines keep the item's indent; links show their text in the link color, underlined; `---` / `***` /
+`___` draw a full-width rule; quotes draw a bar at the left (`CoreTextBoxDrawer.Rule`, drawn per line). A formula
+that does not typeset is drawn as red TeX followed by MathJax's message, also in thumbnails and PDFs (looked up
+within a 0.25 s budget per box).
+
+Thumbnails sidebar: a «Portada» tile on top (as on iPad, `ThumbnailCoverTile`); a click opens «Cambiar portada»
+for the open notebook (`EditorModel.setCover(_:title:)`).
 
 Banners: errors (triangle, stay until closed), notices (checkmark, confirmations such as «Exportado» or «Captura
 copiada», 4 s) and warnings (`UserMessage.Kind.warning`: exclamation mark, amber, 4 s) for what failed without
@@ -150,9 +185,13 @@ line's strokes rasterized at 3×, black on white, highlighter excluded. Nothing 
 - **Lines and words**: strokes overlapping vertically form a line; small strokes (accents, dots, under 45 % of the
   median stroke) join the nearest line; words split at gaps wider than 0.6 × the x-height. Each line's baseline and
   x-height come from a histogram of its points (the dense band between baseline and x-height).
-- **When**: the pending ink is recognized 0.8 s after the last stroke, or at once when the pen goes down on another
-  line (below the baseline + 1.6 x-heights, above the ink, or 8 x-heights to the side), on another page, or when the
-  tool changes. While recognizing, a shimmer sweeps over the ink.
+- **When**: the pending ink is recognized 0.8 s after the pen lifts from the last stroke, or at once when the pen goes
+  down on another line (below the baseline + 1.6 x-heights, above the ink, or 8 x-heights to the side), on another
+  page, or when the tool changes. The pause runs only between strokes (as on Android): `HandwritingSession.penDown`
+  stops it, and the pen lifting starts it again (`strokeAdded`, or `penUp` for a stroke that was cancelled or taken
+  as a gesture), so a long cursive word never has the words before it recognized under the pen. Draw-and-hold shape
+  snapping is off in this mode (`EditorTool.snapsOnHold`): a pen resting at the end of an «l» or an «O» stays a
+  letter. While recognizing, a shimmer sweeps over the ink.
 - **Placement**: a plain-text box (`mode: plain`: a recognized `*` or `#` stays literal) at the left edge of the ink,
   its first baseline on the handwriting's baseline — on ruled paper on the nearest rule —, size from the x-height
   (`fontSize(xHeight:)`, snapped to 10…48 pt steps), width at least the ink's (`HandwritingLayout.textFrame` with the
@@ -241,13 +280,21 @@ them). The camera usage string is the only privacy key.
 Per docs/mockups/Main: top bar (‹ Biblioteca or the folder, title + «Página n de N», deshacer, rehacer, miniaturas,
 buscar, añadir página, exportar, más), tool row with 44 pt targets (the 10 tools, «Fórmula», «Imagen» = Fotos /
 Archivos / Cámara) followed by the shared contextual row, the thumbnails rail (128 pt, «Portada» on top, «Seleccionar»
-for several pages, long press for the page menu, drag to reorder), the canvas, a hint chip (bottom left: «Solo el
-Pencil dibuja · doble toque: goma») and the zoom chip (bottom right; tap = fit width). «Más» has «Dibujar con el dedo»,
+for several pages — a 44 pt target, an icon at accessibility text sizes —, long press for the page menu, drag to
+reorder), the canvas, a hint chip (bottom left: «Solo el Pencil dibuja · doble toque: goma»; shown for 6 s when the
+editor opens or the input mode changes, gone at the first stroke, never takes touches: `PadSettings.hintSeconds`,
+`LIBRETA_UI_TEST_HINT_SECONDS` in UI tests) and the zoom chip (bottom right; tap = fit width). While a text box is
+typed in, «Página n de N» is the box's page, even when the canvas scrolled it above the keyboard and the next page
+fills the view (`EditorModel.visiblePageIndex`). «Más» has «Dibujar con el dedo»,
 Pegar, Seleccionar todo, Cambiar papel, Insertar PDF, page operations, fit width / page / 100 % and Renombrar. Exports
 go through the share sheet (PDF of the notebook or the page, PNG, JPEG, `.libreta`). The selection menu floats above
 the selection (below when there is no room; it scrolls sideways in narrow windows). Sheets (papel, recortar,
 convertir a texto) are the Mac's in navigation-bar form. In a compact width (Split View, Slide Over) the rail is
-hidden and the tool row scrolls.
+hidden and the tool row scrolls; whichever side of it hides tools shows a fade with a chevron («Más opciones»,
+«Volver al principio de la barra») that scrolls there (`PadToolRow.overflow`). The selection menu keeps clear of the
+rotate handle (`PadSelectionMenuPlacement`: above the box by the handle's distance + touch tolerance, else below,
+always inside the canvas). The library has one sidebar toggle (the header's; the system's is removed). The «Portada»
+tile opens «Cambiar portada». PDF exports show the progress banner, then the share sheet.
 
 ### Canvas (`LibretaPad/Canvas`)
 
@@ -270,7 +317,9 @@ grain, page edge and «Escritura a texto» session). The first zoom fits the wid
   Pencil» is on; afterwards one finger scrolls and two pinch-zoom, and a finger still grabs the selection. «Dibujar
   con el dedo» (Más) overrides the automatic choice; while fingers draw, two fingers pan and zoom. Two-finger tap =
   undo, three-finger tap = redo. While the Pencil draws and for 300 ms after it lifts (`PalmGuard`), finger contacts
-  are ignored: no tap-select, edit menu, undo / redo, scroll or zoom, and a stroke is never cancelled by them;
+  are ignored: no tap-select, edit menu, undo / redo, scroll or zoom, and a stroke is never cancelled by them
+  (`InkGestureRecognizer.arrival`: while it tracks the Pencil every other touch is ignored; a finger stroke is
+  cancelled by a second finger, which pans or zooms; touches arriving with the Pencil track the Pencil);
   palm-sized contacts (`majorRadius` ≥ 40 pt) never count. In Pencil-only mode a finger tap selects a text box or image (or ends typing), a
   double tap edits a text box (or zooms), a long press opens the edit menu (Copiar, Cortar, Duplicar, Convertir a
   texto, Eliminar, Pegar, Seleccionar todo, Nuevo texto aquí).
@@ -314,7 +363,8 @@ grain, page edge and «Escritura a texto» session). The first zoom fits the wid
    events of 1–4 coalesced touches each followed by 2 predicted ones), generated from the stylus recordings of
    `conformance/ink/outlines.json` by `Scripts/make-pencil-fixture.py` — through `PencilMapping` / `WetStroke` and
    checks the stored points, byte-equal blobs and outlines (± 0.02 pt) against the conformance corpus;
-   `InputPolicyTests` (palm rejection, settings, Pencil actions, shortcuts); `HandwritingTests` (Vision on the
+   `InputPolicyTests` (palm rejection — a finger or palm never cancels the Pencil —, settings, Pencil actions,
+   shortcuts); `SelectionMenuPlacementTests` (menu vs. rotate handle, tool-row edge hints); `HandwritingTests` (Vision on the
    simulator, the mode); `PadPageViewTests` (detail invalidation, grain, edge, shimmer); `ArchiveExchangeTests` (imports
    `mac.libreta` the way the app does, compares it id-independently with `ArchiveCanonical`, exports `pad.libreta`);
    `NoNetworkPadTests`;
@@ -323,9 +373,13 @@ grain, page edge and «Escritura a texto» session). The first zoom fits the wid
 4. **LibretaPadUITests** inside the GUI lock, landscape, «Dibujar con el dedo» on (the simulator has no Pencil):
    CA1 (new notebook with cover and paper), CA2 (the five pens, blobs equal after relaunch), CA4 (Pencil-only mode:
    a finger drag scrolls and does not ink, pinch zooms, «Dibujar con el dedo» inks, two-/three-finger taps
-   undo/redo), CA5, CA7 (keyboard text, formula typeset on commit, TeX error shown), CA8, CA10 (the CLI's file imported
+   undo/redo), CA5 (also the rotate handle of a mixed selection, below the menu, and a selection dropped on a page
+   thumbnail), CA6 (draw-and-hold snaps to a line), CA7 (keyboard text, formula typeset on commit, TeX error shown), CA8, CA10 (the CLI's file imported
    through the library and exported from the editor, both identical), CA11, CA12 (`PerformancePadUITests`, below), the
-   editor's chrome at an accessibility text size, the library header in portrait, and the Papelera's confirmations.
+   editor's chrome at an accessibility text size, the input hint chip (lets strokes through, goes at the first
+   stroke, fades by itself) with an accessibility audit of the round-5 targets and contrasts (run in portrait: in
+   landscape the simulator's audit samples a rotated screenshot), the library header in portrait, and the Papelera's
+   confirmations.
    A skipped UI test fails the target.
 
 Reliability of the UI phase: before taking the lock the target checks developer tools access (see "UI tests");
@@ -334,7 +388,11 @@ earlier run, and reboots the simulator when a runner process is left over (round
 state T, waiting for a debugger). The run goes through the watchdog (first test within 300 s, whole phase within
 2400 s); when no test started, the simulator is rebooted and the phase retried once. The lock is released on every
 path (trap), and the runner is terminated at the end. Each attempt's output is in
-`e2e-artifacts/LibretaPadUITests-attempt<n>.log`.
+`e2e-artifacts/LibretaPadUITests-attempt<n>.log`. Rotation: the simulator was seen ignoring
+`XCUIDevice.orientation` (the whole UI stuck in landscape until a reboot), so tests rotate with
+`PadUITestCase.rotate(to:)` (turn the other way first, wait for the window, try twice) and fail with
+`SIMULATOR-ORIENTATION-STUCK` when the window never turns; the target then reboots the simulator and, when that was
+the run's only failure, runs the portrait test again (`e2e-artifacts/LibretaPadUITests-rotation.log`).
 
 **CA12 budgets on the iPad** (`PerformancePadUITests`, every `make e2e-ipad`, Debug build on the simulator): a page
 with 2000 strokes is scrolled with one finger and pinch-zoomed (Pencil-only mode) while `PadCanvasView.noteMotion`
@@ -357,6 +415,11 @@ On the user's devices before a release, since neither the simulator nor CI has a
 - iPad, Apple Pencil: in a text box being typed in, write a word with the Pencil (Scribble) — it is inserted at the
   caret; scratch it out — it is deleted. The Pencil starting on the box never draws ink on the page.
 - iPad, «Escritura a texto» with the Pencil: «hola mundo» in cursive and «HOLA» in block capitals become text.
+- iPad, Scribble outside text boxes: with the pen tool, writing on the page stays ink (Scribble never turns page ink
+  into text); a box being typed in takes Scribble, and the Pencil on the box never inks the page beneath it.
+- Galaxy S26 Ultra, S Pen (docs/ANDROID_NOTES.md): pressure and tilt change the bolígrafo's width, the side button
+  switches to the eraser while held, hover shows the nib, the palm on the screen while writing never inks, pans or
+  zooms, and Samsung's «S Pen a texto» writes into a text box being typed in.
 - Mac with a tablet (if any): pressure changes the bolígrafo's width.
 
 ## Core APIs the apps use (adopted in review round 2)

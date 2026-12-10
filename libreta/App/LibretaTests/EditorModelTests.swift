@@ -14,6 +14,20 @@ final class EditorModelTests: XCTestCase {
         lib = nil
     }
 
+    /// Review round 5 (iPad): while a box at the bottom of page 1 is typed in, the canvas scrolls it above the
+    /// keyboard and page 2 dominates the view; the top bar keeps saying page 1, the page being typed on.
+    func testThePageBeingTypedOnIsTheCurrentPage() throws {
+        let m = try lib.editor()
+        _ = m.addPage(after: m.pages[0].id)
+        _ = m.addPage(after: m.pages[1].id)
+        XCTAssertEqual(m.pages.count, 3)
+        XCTAssertEqual(m.visiblePageIndex(dominant: 1), 1, "not typing: the page that fills the view")
+        m.beginNewText(pageId: m.pages[0].id, at: Point(60, 760))
+        XCTAssertEqual(m.visiblePageIndex(dominant: 1), 0, "typing on page 1")
+        m.commitText("Hola")
+        XCTAssertEqual(m.visiblePageIndex(dominant: 1), 1)
+    }
+
     func testStrokeIsStoredAndUndoRedoIsOneStep() throws {
         let m = try lib.editor()
         let spy = CanvasSpy()
@@ -346,5 +360,73 @@ final class EditorModelTests: XCTestCase {
         m.goToPage(1)
         m.close()
         XCTAssertEqual(try lib.store.notebook(m.notebook.id)?.lastPageId, m.pages[1].id, "reopens where it was left")
+    }
+
+    // MARK: Moving a selection to another page (round 4)
+
+    /// Finding (round 4): a selection could not be dropped on another page's thumbnail (only page reordering was
+    /// accepted there). A selection dragged over a thumbnail now drops on that page, keeping its place, in one step.
+    func testSelectionDropsOnAThumbnailInOneStep() throws {
+        let m = try lib.editor(pages: 3)
+        let src = m.pages[0].id, dst = m.pages[2].id
+        let a = try XCTUnwrap(m.addStroke(pageId: src, points: Fixtures.line(100, 300, y: 200), style: Fixtures.style))
+        m.setSelection(pageId: src, ids: [a.id])
+        m.thumbnailArea = CGRect(x: 0, y: 100, width: 120, height: 600)
+        m.thumbnailFrames = [src: CGRect(x: 10, y: 110, width: 96, height: 136),
+                             m.pages[1].id: CGRect(x: 10, y: 260, width: 96, height: 136),
+                             dst: CGRect(x: 10, y: 410, width: 96, height: 136)]
+        XCTAssertEqual(m.selectionDropTarget(at: CGPoint(x: 50, y: 450)), dst)
+        XCTAssertNil(m.selectionDropTarget(at: CGPoint(x: 50, y: 150)), "its own page is not a target")
+        XCTAssertNil(m.selectionDropTarget(at: CGPoint(x: 300, y: 450)), "outside the thumbnails")
+        XCTAssertNil(m.selectionDropTarget(at: CGPoint(x: 50, y: 720)), "a thumbnail scrolled out of the column")
+        m.thumbnailFrames[m.pages[1].id] = CGRect(x: 10, y: 650, width: 96, height: 136)
+        XCTAssertNil(m.selectionDropTarget(at: CGPoint(x: 50, y: 720)))
+
+        m.dropSelection(onPage: dst)
+        XCTAssertTrue(m.elements(src).isEmpty)
+        let moved = try XCTUnwrap(m.elements(dst).first)
+        XCTAssertEqual(moved.id, a.id)
+        XCTAssertEqual(moved.bounds, a.bounds, "same place on the other page")
+        XCTAssertEqual(m.selection?.pageId, dst, "still selected, on its new page")
+        XCTAssertEqual(m.currentPageIndex, 2, "the canvas goes to that page")
+        m.undo()
+        XCTAssertEqual(m.elements(src).map(\.id), [a.id], "one undo step")
+        XCTAssertTrue(m.elements(dst).isEmpty)
+    }
+
+    /// Dropped on a smaller page, the selection is moved just enough to stay on it.
+    func testSelectionDroppedOnASmallerPageStaysOnIt() throws {
+        let m = try lib.editor(pages: 1, paper: PaperSpec(template: .blank, color: .white, size: .a4))
+        _ = m.addPage(after: m.pages[0].id, paper: PaperSpec(template: .blank, color: .white, size: .a5))
+        let src = m.pages[0].id, dst = m.pages[1].id
+        let a = try XCTUnwrap(m.addStroke(pageId: src, points: Fixtures.line(400, 560, y: 780), style: Fixtures.style))
+        m.setSelection(pageId: src, ids: [a.id])
+        m.dropSelection(onPage: dst)
+        let moved = try XCTUnwrap(m.elements(dst).first)
+        let a5 = try XCTUnwrap(m.page(dst)).paper
+        XCTAssertLessThanOrEqual(moved.bounds.maxX, a5.width + 0.1, "(points are stored on a 1/20 pt grid)")
+        XCTAssertLessThanOrEqual(moved.bounds.maxY, a5.height + 0.1)
+        XCTAssertEqual(moved.bounds.w, a.bounds.w, accuracy: 0.1, "moved, not scaled")
+    }
+
+    /// The canvas scrolls while a dragged selection is near its top or bottom edge, faster deeper into the band.
+    func testAutoScrollSpeedNearTheEdges() {
+        XCTAssertEqual(DragAutoScroll.velocity(y: 400, minY: 0, maxY: 800), 0, "middle: no scroll")
+        XCTAssertLessThan(DragAutoScroll.velocity(y: 10, minY: 0, maxY: 800), 0, "top band: up")
+        XCTAssertGreaterThan(DragAutoScroll.velocity(y: 790, minY: 0, maxY: 800), 0, "bottom band: down")
+        XCTAssertGreaterThan(DragAutoScroll.velocity(y: 795, minY: 0, maxY: 800), DragAutoScroll.velocity(y: 760, minY: 0, maxY: 800))
+        XCTAssertEqual(DragAutoScroll.velocity(y: 900, minY: 0, maxY: 800), DragAutoScroll.maxSpeed, "past the edge: full speed")
+        XCTAssertEqual(DragAutoScroll.velocity(y: 790, minY: 0, maxY: 120), 0, "a viewport too short never scrolls")
+    }
+
+    /// Round 4: the «Portada» tile above the thumbnails (Mac and iPad) opens «Cambiar portada»; applying it changes
+    /// the open notebook's cover and title.
+    func testCoverChangesFromTheEditor() throws {
+        let m = try lib.editor()
+        let cover = CoverSpec(design: .classicBlue, color: "#7A2E2E", showTitle: false)
+        m.setCover(cover, title: "Física II")
+        XCTAssertEqual(m.notebook.cover, cover)
+        XCTAssertEqual(m.notebook.title, "Física II")
+        XCTAssertEqual(try lib.store.requireNotebook(m.notebook.id).cover, cover, "stored")
     }
 }

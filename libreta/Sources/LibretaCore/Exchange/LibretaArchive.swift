@@ -197,7 +197,8 @@ extension LibretaStore {
     /// library (`invalid` otherwise).
     ///
     /// The file is read as a stream (see `ArchiveStream.swift`): carried assets are decoded into temporary files
-    /// inside the library, so memory does not grow with their size.
+    /// inside the library and elements are spooled to one, so memory does not grow with the archive (neither with
+    /// its assets nor with its number of strokes).
     @discardableResult
     public func importNotebook(_ data: Data, folderId: String? = nil, preservingIds: Bool = false) throws -> ArchiveImportResult {
         guard data.count <= LibretaArchive.maxArchiveBytes else {
@@ -222,8 +223,8 @@ extension LibretaStore {
     func importNotebook(stream: InputStream, folderId: String?, preservingIds: Bool) throws -> ArchiveImportResult {
         let temp = try location.makeTemporaryDirectory(prefix: "import")
         defer { try? FileManager.default.removeItem(at: temp) }
-        let parser = ArchiveJSONParser(input: ArchiveInput(stream: stream, maxBytes: LibretaArchive.maxArchiveBytes),
-                                       tempDirectory: temp, maxAssetTextLength: (LibretaArchive.maxAssetBytes / 3 + 1) * 4)
+        let parser = try ArchiveJSONParser(input: ArchiveInput(stream: stream, maxBytes: LibretaArchive.maxArchiveBytes),
+                                           tempDirectory: temp, maxAssetTextLength: (LibretaArchive.maxAssetBytes / 3 + 1) * 4)
         let root: JSONValue
         do { root = try parser.parseDocument() } catch is ArchiveJSONError {
             throw LibretaError(.invalid, "El archivo no es una libreta válida (.libreta): no es JSON válido")
@@ -238,15 +239,17 @@ extension LibretaStore {
             throw LibretaError(.invalid, "El archivo .libreta es de una versión más nueva (\(version))", hint: "Actualiza Libreta")
         }
         let nbr = try JSONReader(obj["notebook"], "libreta")
-        guard let pagesJSON = obj["pages"]?.arrayValue, let elementsJSON = obj["elements"]?.arrayValue,
+        // `elements` was spooled while parsing (an empty array stands in for it).
+        guard let pagesJSON = obj["pages"]?.arrayValue, obj["elements"]?.arrayValue != nil,
               let assetsJSON = obj["assets"]?.arrayValue else {
             throw LibretaError(.invalid, "El archivo .libreta está incompleto (faltan pages, elements o assets)")
         }
+        let spool = parser.elements
         guard pagesJSON.count <= LibretaArchive.maxPages else {
             throw LibretaError(.invalid, "El archivo .libreta tiene demasiadas páginas (\(pagesJSON.count))")
         }
-        guard elementsJSON.count <= LibretaArchive.maxElements else {
-            throw LibretaError(.invalid, "El archivo .libreta tiene demasiados elementos (\(elementsJSON.count))")
+        guard spool.count <= LibretaArchive.maxElements else {
+            throw LibretaError(.invalid, "El archivo .libreta tiene demasiados elementos (\(spool.count))")
         }
         guard assetsJSON.count <= LibretaArchive.maxAssets else {
             throw LibretaError(.invalid, "El archivo .libreta tiene demasiados recursos (\(assetsJSON.count))")
@@ -283,10 +286,25 @@ extension LibretaStore {
         guard !pages.isEmpty else { throw LibretaError(.invalid, "El archivo .libreta no tiene páginas") }
         let pageIds = Set(pages.map(\.id))
 
-        // Elements.
-        var elements: [Element] = []
-        elements.reserveCapacity(elementsJSON.count)
-        for (i, ej) in elementsJSON.enumerated() {
+        // Elements, read back from the spool one at a time: validated and given their ids here, rebuilt (the same
+        // way) when they are inserted, so the whole list is never in memory.
+        func element(_ ej: JSONValue, _ r: JSONReader, id: String, page: String) throws -> Element {
+            guard var mutable = ej.objectValue else { throw r.fail("", "no es un objeto") }
+            mutable["id"] = .string(id)
+            mutable["pageId"] = .string(page)
+            var e = try Element(json: .object(mutable))
+            guard SortKey.isValid(e.zKey) else { throw r.fail("zKey", "no válida") }
+            // Hostile cached formulas (over the SVG parsing budget) are dropped: typeset again or shown as TeX.
+            e.content = e.content.droppingOverBudgetMath()
+            // Pencil strokes given a new id keep the grain they were drawn with.
+            if let old = ej["id"]?.stringValue, old != id { e.content = e.content.keepingGrain(of: old) }
+            return e
+        }
+        var elementIds: [String] = []
+        elementIds.reserveCapacity(spool.count)
+        var elementAssets: [String] = []
+        var elementAssetSet = Set<String>()
+        try spool.forEach { i, ej in
             let r = try JSONReader(ej, "elemento \(i + 1)")
             let oldId = try r.string("id")
             guard idMap[oldId] == nil else { throw LibretaError(.invalid, "Elemento repetido en el archivo: \(oldId)") }
@@ -295,14 +313,9 @@ extension LibretaStore {
             }
             let newId = try newId(oldId)
             idMap[oldId] = newId
-            guard var mutable = ej.objectValue else { throw r.fail("", "no es un objeto") }
-            mutable["id"] = .string(newId)
-            mutable["pageId"] = .string(page)
-            var e = try Element(json: .object(mutable))
-            guard SortKey.isValid(e.zKey) else { throw r.fail("zKey", "no válida") }
-            // Hostile cached formulas (over the SVG parsing budget) are dropped: typeset again or shown as TeX.
-            e.content = e.content.droppingOverBudgetMath()
-            elements.append(e)
+            let e = try element(ej, r, id: newId, page: page)
+            elementIds.append(newId)
+            if let a = e.content.assetId, elementAssetSet.insert(a).inserted { elementAssets.append(a) }
         }
 
         // Assets: decoded while reading; verify them before writing anything.
@@ -327,7 +340,7 @@ extension LibretaStore {
         var needed: [String] = []
         if let a = cover.imageAssetId { needed.append(a) }
         needed += pages.compactMap(\.background.assetId)
-        needed += elements.compactMap(\.content.assetId)
+        needed += elementAssets
         for a in needed where !carried.contains(a) {
             if try asset(a) == nil {
                 throw LibretaError(.invalid, "Falta un recurso en el archivo .libreta (\(a.prefix(12)))")
@@ -363,7 +376,7 @@ extension LibretaStore {
             }
             if preservingIds {
                 // In file order (notebook, pages, elements) so the error names the same id on every platform.
-                for id in [idMap[oldNotebookId]!] + pages.map(\.id) + elements.map(\.id) {
+                for id in [idMap[oldNotebookId]!] + pages.map(\.id) + elementIds {
                     let taken = try db.scalarInt("""
                         SELECT (SELECT COUNT(*) FROM notebooks WHERE id = ?1) + (SELECT COUNT(*) FROM pages WHERE id = ?1)
                              + (SELECT COUNT(*) FROM elements WHERE id = ?1)
@@ -384,15 +397,21 @@ extension LibretaStore {
                 try validateBackground(p.background)
                 try insertPageRow(p)
             }
-            for e in elements {
-                if let a = e.content.assetId, try asset(a)?.mime.hasPrefix("image/") != true {
-                    throw LibretaError(.invalid, "El recurso \(a.prefix(12)) no es una imagen")
+            var imageAssets = Set<String>()
+            try spool.forEach { i, ej in
+                let r = try JSONReader(ej, "elemento \(i + 1)")
+                let e = try element(ej, r, id: elementIds[i], page: idMap[try r.string("pageId")]!)
+                if let a = e.content.assetId, !imageAssets.contains(a) {
+                    guard try asset(a)?.mime.hasPrefix("image/") == true else {
+                        throw LibretaError(.invalid, "El recurso \(a.prefix(12)) no es una imagen")
+                    }
+                    imageAssets.insert(a)
                 }
                 try insertElementRow(e)
             }
             if preservingIds { untouch(notebook: n.id) }
             return ArchiveImportResult(notebook: try requireNotebook(n.id), idMap: idMap, pageCount: pages.count,
-                                       elementCount: elements.count, assetCount: assetBlobs.count)
+                                       elementCount: elementIds.count, assetCount: assetBlobs.count)
         }
         try reindexPDFText(notebookId: result.notebook.id)
         return result

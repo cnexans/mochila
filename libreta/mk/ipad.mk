@@ -3,7 +3,7 @@
 #   make ipad            generate the Xcode project and build LibretaPad for the iPad simulator
 #   make e2e-ipad        iPad logic tests (LibretaPadTests: Pencil sample replay, palm rejection, shortcuts,
 #                        «Escritura a texto» with Vision, CA10 with the Mac CLI) and XCUITests (LibretaPadUITests:
-#                        CA1 CA2 CA4 CA5 CA7 CA8 CA10 CA11, CA12 budgets, Dynamic Type chrome, portrait library
+#                        CA1 CA2 CA4 CA5 CA6 CA7 CA8 CA10 CA11, CA12 budgets, Dynamic Type chrome, portrait library
 #                        header, Papelera confirmations, in finger-drawing mode; about 8 minutes) on the simulator
 #                        'iPad Pro 11-inch (M5)' (IPAD_SIM="<name>" to override). CA10 round trip:
 #                        1. the Mac CLI builds a notebook and exports mac.libreta (LibretaPadTests/Scripts/ca10-fixture.sh)
@@ -14,7 +14,9 @@
 #                        A skipped UI test fails the target; the UI phase waits for and holds the shared GUI lock.
 #                        Every xcodebuild run has deadlines (App/Scripts/xcodebuild-watchdog.sh): a test runner
 #                        that never starts is stopped and diagnosed, the UI phase is retried once on a rebooted
-#                        simulator, and the lock is always released.
+#                        simulator, and the lock is always released. A simulator that ignores rotation (the
+#                        portrait test fails with SIMULATOR-ORIENTATION-STUCK) is rebooted and, when that was the
+#                        only failure, the portrait test runs again on it.
 #
 # Everything runs in throwaway libraries under /private/tmp (shared with the simulator); the user's library is never
 # opened. Simulator only: nothing is installed on physical devices. The UI tests run inside the simulator (they do not
@@ -102,6 +104,22 @@ e2e-ipad: project
 		fi; \
 		break; \
 	done; \
+	if [ $$status -ne 0 ] && [ -n "$$result" ] && grep -q "SIMULATOR-ORIENTATION-STUCK" "$$log"; then \
+		failed="$$(xcrun xcresulttool get test-results summary --path "$$result" \
+			| sed -n 's/^  "failedTests" : \([0-9]*\).*/\1/p')"; \
+		echo "== the simulator ignored a rotation (SIMULATOR-ORIENTATION-STUCK, $$failed failed test(s)): rebooting it"; \
+		if [ "$$failed" = "1" ]; then \
+			echo "   and running the portrait test again"; \
+			"$(IPAD_SIMCTL)" reboot "$(IPAD_SIM)" && \
+			"$(IPAD_WATCHDOG)" --start $(IPAD_UI_START) --total 600 --runner LibretaPadUITests-Runner \
+				--log "$(ARTIFACTS)/LibretaPadUITests-rotation.log" -- \
+				$(IPAD_XCODEBUILD) $(IPAD_UI_TIMEOUTS) \
+				-only-testing:LibretaPadUITests/ChromePadUITests/test_libraryHeaderFitsInPortrait test-without-building \
+				&& status=0; \
+		else \
+			"$(IPAD_SIMCTL)" reboot "$(IPAD_SIM)" || true; \
+		fi; \
+	fi; \
 	xcrun simctl terminate "$$("$(IPAD_SIMCTL)" udid "$(IPAD_SIM)")" dev.libreta.LibretaPadUITests.xctrunner > /dev/null 2>&1 || true; \
 	rmdir "$(IPAD_UI_LOCK)" 2>/dev/null || true; \
 	trap 'rm -rf "$${dir:?}"' EXIT; \

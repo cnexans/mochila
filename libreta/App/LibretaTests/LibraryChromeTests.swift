@@ -11,6 +11,12 @@ final class LibraryChromeTests: XCTestCase {
     override func tearDown() async throws { lib = nil }
 
     /// Finding: «Vaciar Papelera» and «Eliminar definitivamente» deleted at once, without asking (Android asks).
+    /// Review round 5: on the Mac the new-notebook sheet does not focus «Título» when it opens: focused, macOS's
+    /// AutoFill panel opened under it and covered the cover colors and «Foto propia…».
+    func testNewNotebookSheetDoesNotFocusTheTitleOnTheMac() {
+        XCTAssertFalse(NewNotebookView.focusesTitleOnAppear)
+    }
+
     func testPermanentDeletionsAskWithAndroidsWording() throws {
         let empty = TrashConfirmation.emptyTrash(count: 3)
         XCTAssertEqual(empty.title, "Vaciar Papelera")

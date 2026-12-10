@@ -53,6 +53,8 @@ fun HandwritingConsentDialog(model: EditorModel, onDismiss: () -> Unit) {
  * The contextual row of «Escritura a texto»: how it works, or how to get the model. The hint wraps (up to three lines)
  * beside the button, so «Descargar modelo» is always on screen, also on a phone.
  */
+private val compactButton = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+
 @Composable
 fun HandwritingRow(onDialog: (EditorDialog) -> Unit, modifier: Modifier = Modifier) {
     val state by HandwritingModel.state.collectAsState()
@@ -63,7 +65,19 @@ fun HandwritingRow(onDialog: (EditorDialog) -> Unit, modifier: Modifier = Modifi
                 maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
             state == HandwritingModel.State.DOWNLOADING -> {
                 CircularProgressIndicator(Modifier.padding(start = 8.dp).size(18.dp), strokeWidth = 2.dp)
-                Text("Descargando el modelo de escritura…", style = style, modifier = Modifier.weight(1f))
+                Text("Descargando el modelo de escritura…", style = style, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).testTag("handwriting.downloading"))
+                TextButton(HandwritingModel::cancel, Modifier.testTag("handwriting.cancel")) { Text("Cancelar") }
+            }
+            // Offline or failed: why, and what to do; the ink stays ink meanwhile.
+            state == HandwritingModel.State.OFFLINE || state == HandwritingModel.State.FAILED -> {
+                Text(
+                    if (state == HandwritingModel.State.OFFLINE) HandwritingModel.OFFLINE_MESSAGE else HandwritingModel.FAILED_MESSAGE,
+                    style = style, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(start = 8.dp).testTag("handwriting.problem"),
+                )
+                TextButton(HandwritingModel::retry, Modifier.testTag("handwriting.retry"), contentPadding = compactButton) { Text("Reintentar") }
+                TextButton(HandwritingModel::cancel, Modifier.testTag("handwriting.cancel"), contentPadding = compactButton) { Text("Cancelar") }
             }
             else -> {
                 Text("Hace falta el modelo de escritura en español (20 MB, una sola vez); mientras tanto, la escritura queda como tinta.",

@@ -46,6 +46,26 @@ final class MacPlatform: PlatformServices {
         }
     }
 
+    /// The save panel alone: where the file goes (nil when cancelled). The caller writes it (the background PDF
+    /// export streams into it). UI tests: `<save dir>/<suggestedName>`.
+    func chooseSaveURL(suggestedName: String, kind: FileKind) async -> URL? {
+        if let dir = UITestFiles.saveDirectory {
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            return dir.appendingPathComponent(suggestedName)
+        }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = kind.contentTypes.prefix(1).map { $0 }
+        panel.nameFieldStringValue = suggestedName
+        panel.canCreateDirectories = true
+        let response: NSApplication.ModalResponse
+        if let window = NSApp.keyWindow ?? NSApp.mainWindow {
+            response = await panel.beginSheetModal(for: window)
+        } else {
+            response = panel.runModal()
+        }
+        return response == .OK ? panel.url : nil
+    }
+
     func saveFile(suggestedName: String, kind: FileKind, write: (URL) throws -> Void) async throws -> URL? {
         if UITestFiles.saveDirectory != nil { return try UITestFiles.saveFile(suggestedName: suggestedName, write: write) }
         let panel = NSSavePanel()
@@ -88,5 +108,23 @@ final class MacPlatform: PlatformServices {
         }
         if let s = pb.string(forType: .string), !s.isEmpty { return .text(s) }
         return nil
+    }
+}
+
+extension AppModel {
+    /// «Exportar PDF…» on macOS: the save panel, then the PDF streamed into the chosen file in the background
+    /// (`exportPDF(notebookId:pageIds:to:)`, progress banner with «Cancelar»). Returns the message to show (nil when
+    /// the panel was cancelled).
+    func exportPDF(notebookId: String, pageIds: [String]?, suggestedName: String) async -> UserMessage? {
+        guard exportActivity == nil else { return .warning("Ya hay una exportación en curso") }
+        guard let url = await (platform as? MacPlatform)?.chooseSaveURL(suggestedName: suggestedName, kind: .pdf) else { return nil }
+        do {
+            try await exportPDF(notebookId: notebookId, pageIds: pageIds, to: url)
+            return .notice("Exportado: \(url.lastPathComponent)")
+        } catch is CancellationError {
+            return .notice("Exportación cancelada")
+        } catch {
+            return .error(error, context: "No se pudo exportar")
+        }
     }
 }

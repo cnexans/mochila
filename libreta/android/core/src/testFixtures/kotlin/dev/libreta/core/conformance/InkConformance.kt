@@ -55,6 +55,21 @@ object InkConformance {
                 JsonValue.Obj(o)
             }
         }
+        "ink.budget" -> {
+            // The render budget (review round 4): the whole stroke's cost and the step it is drawn with.
+            val style = StrokeStyle.fromJson(input["style"])
+            val pts = StoragePure.points(input["points"])
+            val tapered = InkGeometry.taperedPressures(pts, style)
+            val whole = InkGeometry.outline(pts, style)
+            val (_, builder, step) = InkGeometry.budgetedOutline(tapered, style)
+            val full = InkGeometry.fullOutlineForTests(tapered, style)
+            jsonObj(
+                "step" to step.json, "wholeCommands" to full.commands.size.json, "commands" to builder.commands.size.json,
+                "cost" to kotlin.math.floor(InkGeometry.outlineCost(full.commands, full.bounds.rect) + 0.5).json,
+                "budgetedCost" to kotlin.math.floor(InkGeometry.outlineCost(builder.commands, builder.bounds.rect) + 0.5).json,
+                "outlineCommands" to whole.paths.sumOf { it.commands.size }.json,
+            )
+        }
         "ink.profile" -> {
             val tool = tool(input)
             val p = InkGeometry.profile(tool)
@@ -106,6 +121,7 @@ object InkConformance {
             JsonValue.Arr((input["points"]?.arrayValue ?: emptyList()).map { InkGeometry.hitTest(e, point(it), tol).json })
         }
         "ink.seed" -> hex(InkGeometry.seed(StoragePure.str(input, "id"))).json
+        "ink.grainSeed" -> hex(InkGeometry.grainSeed(element(input["element"]))).json
         "eraser.erase" -> {
             val mode = EraserMode.of(StoragePure.str(input, "mode")) ?: throw LibretaException.invalid("conformance: mode")
             val r = Eraser.erase(pointList(input["path"]), input["radius"]?.doubleValue ?: 0.0, mode, elements(input["elements"]))
@@ -120,6 +136,9 @@ object InkConformance {
                     },
                 ),
                 "pieceCount" to r.pieces.size.json,
+                "pieceGrains" to JsonValue.Arr(
+                    r.pieces.map { p -> ((p as? ElementContent.Stroke)?.style?.grain)?.let { hex(it).json } ?: JsonValue.Null },
+                ),
             )
         }
         "eraser.split" -> JsonValue.Arr(

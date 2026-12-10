@@ -75,4 +75,50 @@ final class InkPerformanceTests: XCTestCase {
         XCTAssertLessThan(eraseMs, 1000)
         XCTAssertLessThan(transformMs, 2000)
     }
+
+    /// Review round 5: the apps re-run the precise eraser over the whole accumulated path for the live preview, so a
+    /// long scrub used to cost O(path × strokes × segments): 0.46 s per call at 600 samples in release. Each stroke
+    /// segment is now tested only against the path segments near it.
+    func test_preciseEraserScrubScalesWithThePathNearEachStroke() throws {
+        var elements: [Element] = []
+        var rng = InkFixtureSynth.Rng(state: 11)
+        for k in 0..<2000 {
+            let x = 20 + 520 * rng.unit(), y = 20 + 780 * rng.unit()
+            let pts = (0..<40).map { StrokePoint(x: x + Double($0) * 0.6, y: y + sin(Double($0) / 3) * 4, pressure: 0.5, time: Double($0) * 8) }
+            let c = try ElementContent.stroke(StrokeStyle(tool: .ballpoint, color: "#1C1C1EFF", width: 1.4), points: pts)
+            elements.append(Element(id: "e\(k)", pageId: "p", zKey: "a0", content: c, bounds: try c.bounds(), createdAt: 0, updatedAt: 0))
+        }
+        // Scrubbing back and forth across the page, moving down: 600 samples (2.5 s of Pencil at 240 Hz).
+        func scrub(_ n: Int) -> [Point] {
+            (0..<n).map { i in
+                let t = Double(i) / 600
+                return Point(300 + 260 * sin(t * 2 * Double.pi * 6), 40 + 760 * t)
+            }
+        }
+        var times: [Int: Double] = [:]
+        for n in [50, 150, 300, 600] {
+            let path = scrub(n)
+            var removed = 0
+            times[n] = median(3) { removed = (try? Eraser.erase(path: path, radius: 8, mode: .precise, elements: elements))?.removedIds.count ?? 0 }
+            XCTAssertGreaterThan(removed, 0)
+            print(String(format: "[perf] precise eraser scrub, %d samples over 2000 strokes (%@): %.1f ms, %d strokes cut", n, Self.build, times[n]!, removed))
+        }
+        #if DEBUG
+        XCTAssertLessThan(times[600]!, 400)
+        #else
+        XCTAssertLessThan(times[600]!, 60)
+        #endif
+        // Same result as erasing with the whole path against every stroke one by one (culling changes nothing).
+        let path = scrub(300)
+        let fast = try Eraser.erase(path: path, radius: 8, mode: .precise, elements: elements)
+        for e in elements.prefix(400) {
+            guard case .stroke(let style, _) = e.content else { continue }
+            let split = Eraser.split(points: try e.strokePoints(), style: style, path: path, radius: 8)
+            if let s = fast.splits.first(where: { $0.id == e.id }) {
+                XCTAssertEqual(s.pieces.count, split.count, e.id)
+            } else {
+                XCTAssertEqual(split.count, 1, e.id)
+            }
+        }
+    }
 }

@@ -325,8 +325,12 @@ struct WidthSliderButton: View {
 
     var body: some View {
         Button { shown.toggle() } label: {
+            // A 44 pt target (round 5: the audit measured the bare digits, 34 × 14,5 pt): the clear background makes
+            // the whole frame the button's.
             Text(ContextualToolRow.points(tools.currentWidth)).scaledFont(12, relativeTo: .subheadline).monospacedDigit()
-                .frame(minWidth: 48, minHeight: 30)
+                .frame(minWidth: 48, minHeight: 44)
+                .background(Color.white.opacity(0.001))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Grosor: \(ContextualToolRow.points(tools.currentWidth))")

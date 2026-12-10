@@ -197,6 +197,36 @@ class ArchiveStreamTest {
         assertEquals(archive.length(), back.length())
     }
 
+    /**
+     * Review round 4: a `.libreta` with 200 000 strokes (≈ 95 MB) imports and exports inside the 256 MB heap: the
+     * elements are spooled to disk while reading and inserted one at a time (before, the parsed list alone filled it).
+     */
+    @Test
+    fun strokeHeavyArchiveFitsA256MbHeap() {
+        val n = store.createNotebook("Plantilla")
+        val page = store.pages(n.id).first()
+        val pts = (0 until 40).map { i ->
+            val d = i.toDouble()
+            StrokePoint(72 + d * 4.1, 120 + kotlin.math.sin(d / 3) * 9.5, 0.3 + (i % 7) * 0.08, 20 + d, 30 + d * 5, d * 8.0)
+        }
+        store.addElements(listOf(ElementContent.stroke(StrokeStyle(InkTool.BALLPOINT, "#1C1C1EFF", 1.4), pts)), page.id)
+        val doc = JsonValue.parse(store.exportNotebook(n.id))
+        val archive = File(home, "trazos.libreta")
+        strokeArchive(archive, doc["notebook"]!!, doc["elements"]!!.arrayValue!!.first(), pages = 100, perPage = 2000)
+        assertTrue(archive.length() > 60_000_000)
+        val back = File(home, "trazos-vuelta.libreta")
+        val java = File(System.getProperty("java.home"), "bin/java").path
+        val child = ProcessBuilder(
+            java, "-Xmx256m", "-cp", System.getProperty("java.class.path"), LargeArchiveChild::class.java.name,
+            File(home, "child-trazos").path, archive.path, back.path,
+        ).redirectErrorStream(true).start()
+        val output = child.inputStream.bufferedReader().readText()
+        assertTrue("child JVM timed out", child.waitFor(10, TimeUnit.MINUTES))
+        assertEquals("child JVM failed:\n$output", 0, child.exitValue())
+        assertTrue(output, output.contains("ok") && output.contains("200000 elements"))
+        assertTrue(back.length() > 60_000_000)
+    }
+
     companion object {
         /** A one-page PDF carrying an uncompressed image of `bytes` bytes (as LargeArchiveCLITests.bigPDF). */
         fun bigPdf(bytes: Int): ByteArray {
@@ -227,6 +257,35 @@ class ArchiveStreamTest {
             out.write("trailer\n<< /Size ${offsets.size + 1} /Root 1 0 R >>\nstartxref\n$xref\n%%EOF\n".toByteArray())
             return out.toByteArray()
         }
+
+        /** A `.libreta` of `pages` pages with `perPage` copies of `element`, streamed to `file` (as LargeArchiveCLITests). */
+        fun strokeArchive(file: File, notebook: JsonValue, element: JsonValue, pages: Int, perPage: Int) {
+            val digits = SortKey.DIGITS
+            fun key(i: Int) = "b" + digits[i / 62] + digits[i % 62]
+            val template = LinkedHashMap(element.objectValue!!)
+            val paper = notebook["defaultPaper"]!!
+            file.outputStream().buffered(1 shl 20).use { out ->
+                fun put(s: String) = out.write(s.toByteArray(Charsets.UTF_8))
+                put("{\"assets\":[],\"elements\":[")
+                for (p in 0 until pages) for (e in 0 until perPage) {
+                    template["id"] = JsonValue.Str("e$p-$e")
+                    template["pageId"] = JsonValue.Str("p$p")
+                    template["zKey"] = JsonValue.Str(key(e))
+                    put((if (p == 0 && e == 0) "" else ",") + CanonicalJson.string(JsonValue.Obj(template)))
+                }
+                put("],\"format\":\"libreta\",\"notebook\":" + CanonicalJson.string(notebook) + ",\"pages\":[")
+                for (p in 0 until pages) {
+                    val pg = JsonValue.Obj(
+                        mapOf(
+                            "background" to JsonValue.Null, "bookmarked" to JsonValue.Bool(false), "createdAt" to JsonValue.int(1),
+                            "id" to JsonValue.Str("p$p"), "paper" to paper, "sortKey" to JsonValue.Str(key(p)), "updatedAt" to JsonValue.int(1),
+                        ),
+                    )
+                    put((if (p == 0) "" else ",") + CanonicalJson.string(pg))
+                }
+                put("],\"version\":1}")
+            }
+        }
     }
 }
 
@@ -239,6 +298,6 @@ object LargeArchiveChild {
         store.exportNotebook(r.notebook.id, File(args[2]))
         store.close()
         val heap = Runtime.getRuntime().maxMemory() / 1_048_576
-        println("ok (max heap $heap MB, ${r.assetCount} assets)")
+        println("ok (max heap $heap MB, ${r.assetCount} assets, ${r.elementCount} elements)")
     }
 }

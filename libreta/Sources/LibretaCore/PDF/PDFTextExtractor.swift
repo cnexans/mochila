@@ -13,9 +13,15 @@ import CoreGraphics
 ///   composite font without one gives nothing. In `TJ`, a number below −200 adds a space.
 /// - A new line starts on `T*`, `'`, `"`; on `Td`/`TD` with |ty| > tolerance(1); on `Tm` whose f differs from the
 ///   line's y by more than tolerance(√(c² + d²)). tolerance(k) = max(0.01, 0.5 × |last Tf size| × k). The line's y is
-///   tracked since the last `BT` (`BT` → 0 with scale 1; `Td`/`TD` → + ty × the current `Tm`'s d; `Tm` → f, its d
+///   tracked through the text matrix (`BT` → 0 with scale 1; `Td`/`TD` → + ty × the current `Tm`'s d; `Tm` → f, its d
 ///   the new scale; unknown after `T*`, `'`, `"`, when any `Tm` starts a new line). A heuristic, not layout:
 ///   superscripts and accents stay on their line.
+/// - Text objects continue lines (review round 5): `BT` resets the matrix but not the line. The first placement of
+///   a text object (`Td`/`TD` → y = ty, `Tm` → y = f, or text shown before any → y = 0) is compared with the y the
+///   line had before the `BT`, with the same tolerance: farther starts a new line, else the object continues the
+///   line after a space (unless the line already ends in one). PDFs that write each word (Quartz) or each style run
+///   (CoreGraphics, so Libreta's own exports) as its own `BT … ET` at an absolute `Tm` keep their lines whole.
+///   Without a known previous y (the page's first object, or after `T*`, `'`, `"`) the rules above apply.
 /// - Lines are cleaned (`clean`: whitespace runs → one space, control characters dropped, trimmed); empty lines are
 ///   dropped; the page text is its lines joined by `\n`, cut at `maxPageCharacters` Unicode scalars.
 /// - A page whose content streams' worst case exceeds `PDFBudget.maxContentBytes` gives "". At most
@@ -87,23 +93,30 @@ public enum PDFTextExtractor {
         }
         CGPDFOperatorTableSetCallback(table, "Tj") { scanner, info in
             guard let c = me(info), c.step(scanner) else { return }
+            _ = c.placeObject(y: 0, scale: 1)
             c.show(scanner)
         }
         CGPDFOperatorTableSetCallback(table, "'") { scanner, info in
             guard let c = me(info), c.step(scanner) else { return }
+            c.objectStart = false
             c.newline(); c.lineY = nil; c.show(scanner)
         }
         CGPDFOperatorTableSetCallback(table, "\"") { scanner, info in
             guard let c = me(info), c.step(scanner) else { return }
+            c.objectStart = false
             c.newline(); c.lineY = nil; c.show(scanner)
         }
         CGPDFOperatorTableSetCallback(table, "BT") { scanner, info in
             guard let c = me(info), c.step(scanner) else { return }
+            // An empty object in between (BT … ET BT) keeps the line of the one before.
+            if !c.objectStart { c.previousY = c.lineY }
+            c.objectStart = true
             c.lineY = 0
             c.scaleY = 1
         }
         CGPDFOperatorTableSetCallback(table, "TJ") { scanner, info in
             guard let c = me(info), c.step(scanner) else { return }
+            _ = c.placeObject(y: 0, scale: 1)
             var array: CGPDFArrayRef?
             guard CGPDFScannerPopArray(scanner, &array), let array else { return }
             for i in 0..<CGPDFArrayGetCount(array) {
@@ -121,12 +134,14 @@ public enum PDFTextExtractor {
                 guard let c = me(info), c.step(scanner) else { return }
                 var ty: CGPDFReal = 0
                 guard CGPDFScannerPopNumber(scanner, &ty), ty.isFinite else { return }
-                if abs(ty) > c.tolerance(scale: 1) { c.newline() }
+                // After BT the matrix is the identity: the object's first line is at y = ty.
+                if !c.placeObject(y: ty, scale: 1), abs(ty) > c.tolerance(scale: 1) { c.newline() }
                 c.lineY = c.lineY.map { $0 + ty * c.scaleY }
             }
         }
         CGPDFOperatorTableSetCallback(table, "T*") { scanner, info in
             guard let c = me(info), c.step(scanner) else { return }
+            c.objectStart = false
             c.newline()
             c.lineY = nil
         }
@@ -136,7 +151,7 @@ public enum PDFTextExtractor {
             guard CGPDFScannerPopNumber(scanner, &f), CGPDFScannerPopNumber(scanner, &e), CGPDFScannerPopNumber(scanner, &d),
                   CGPDFScannerPopNumber(scanner, &cc), f.isFinite, d.isFinite, cc.isFinite else { return }
             let scale = (cc * cc + d * d).squareRoot()
-            if c.lineY.map({ abs($0 - f) > c.tolerance(scale: scale) }) ?? true { c.newline() }
+            if !c.placeObject(y: f, scale: scale), c.lineY.map({ abs($0 - f) > c.tolerance(scale: scale) }) ?? true { c.newline() }
             c.lineY = f
             c.scaleY = d
         }
@@ -162,6 +177,25 @@ public enum PDFTextExtractor {
         var scaleY: CGFloat = 1
         /// Size of the last `Tf` (text space).
         var fontSize: CGFloat = 0
+        /// A `BT` was read and nothing placed or showed text since.
+        var objectStart = false
+        /// `lineY` when that `BT` was read: the line a new text object may continue.
+        var previousY: CGFloat?
+
+        /// The first placement of a text object at `y` (scale of the new matrix): true when it was judged against
+        /// the line before its `BT` (a new line, or the same line continued after a space); false when it is not
+        /// the first placement or there was no known line (the usual rules then apply).
+        func placeObject(y: CGFloat, scale: CGFloat) -> Bool {
+            guard objectStart else { return false }
+            objectStart = false
+            guard let previousY else { return false }
+            if abs(y - previousY) > tolerance(scale: scale) {
+                newline()
+            } else if let last = current.unicodeScalars.last, !PDFTextExtractor.isSpace(last.value) {
+                current += " "
+            }
+            return true
+        }
 
         /// Vertical moves up to half the font size (× the matrix's vertical scale `scale`) stay on the line:
         /// superscripts, subscripts and accents placed apart. At least 0.01.

@@ -267,16 +267,16 @@ public enum CoverRenderer {
     // MARK: Title label
 
     /// Cream label (#F5EFE0, radius 3 px) at x 28 px, y 44/254 of the height, 118 px wide, with the title centered in
-    /// it (13 px, weight 600). One line when the title's estimated width (0.55 em per character, counted in Unicode
-    /// scalars) fits, else two (platforms wrap and ellipsize within the frame).
+    /// it (weight 600). The font shrinks before the title is cut (review round 4): the first size of 13, 12.5, … 10 px
+    /// at which the title wraps at spaces into at most two lines with no word wider than a line (estimated widths:
+    /// 0.55 em per Unicode scalar) — so words are not broken in the middle; at 10 px it takes two lines and platforms
+    /// wrap and ellipsize within the frame.
     static func titleLabel(cover: CoverSpec, title: String, size: Size) -> [DisplayItem]? {
         guard let text = Titles.sanitize(title), !text.isEmpty else { return nil }
         let u = size.width / 190
-        let fontSize = 13 * u
         let pad = 9 * u
         let inner = 118 * u - 2 * 8 * u
-        let estimated = Double(text.unicodeScalars.count) * 0.55 * fontSize
-        let lines = estimated <= inner ? 1.0 : 2.0
+        let (fontSize, lines) = titleFit(text, inner: inner, u: u)
         let lineHeight = fontSize * 1.25
         let box = Rect(x: 28 * u, y: size.height * 44 / 254, w: 118 * u, h: lines * lineHeight + 2 * pad)
         let frame = Rect(x: box.x + 8 * u, y: box.y + pad, w: inner, h: lines * lineHeight)
@@ -284,6 +284,38 @@ public enum CoverRenderer {
             .fill(roundedRect(box, left: 3 * u, right: 3 * u), Paint(color: c("#F5EFE0"))),
             .label(text: text, frame: frame, size: fontSize, color: titleColor(for: cover), weight: 600),
         ]
+    }
+
+    /// Font size and line count of a cover title (`titleLabel`).
+    static func titleFit(_ text: String, inner: Double, u: Double) -> (size: Double, lines: Double) {
+        // Unicode scalars per word (split at U+0020).
+        var words: [Int] = []
+        var current = 0
+        for s in text.unicodeScalars {
+            if s == " " { if current > 0 { words.append(current) }; current = 0 } else { current += 1 }
+        }
+        if current > 0 { words.append(current) }
+        for k in 0...6 {
+            let fontSize = (13 - 0.5 * Double(k)) * u
+            let em = 0.55 * fontSize
+            var lines = 1
+            var line = 0.0
+            var fits = true
+            for w in words {
+                let width = Double(w) * em
+                if width > inner { fits = false; break }
+                if line == 0 {
+                    line = width
+                } else if line + em + width <= inner {
+                    line += em + width
+                } else {
+                    lines += 1
+                    line = width
+                }
+            }
+            if fits && lines <= 2 { return (fontSize, Double(lines)) }
+        }
+        return (10 * u, 2)
     }
 
     // MARK: Patterns

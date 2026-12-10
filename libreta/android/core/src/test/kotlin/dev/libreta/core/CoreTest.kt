@@ -269,4 +269,31 @@ class CoreTest {
             assertEquals("MathJax no respondió", e.message)
         }
     }
+
+    /** Review round 4 (mirrors InkEditTests.test_pencilGrainSurvivesCopies): copies with new ids keep the pencil grain. */
+    @Test
+    fun pencilGrainSurvivesCopies() {
+        val style = StrokeStyle(InkTool.PENCIL, "#555555FF", 1.6)
+        val pts = (0..10).map { StrokePoint(it * 10.0, 0.0, 0.2 + 0.06 * it, 10.0, 30.0, it * 10.0) }
+        val content = ElementContent.stroke(style, pts)
+        val original = Element("lapiz", "p", "a0", content, content.bounds(), 0, 0)
+        val seed = InkGeometry.seed("lapiz")
+        fun grain(c: ElementContent) = (c as? ElementContent.Stroke)?.style?.grain
+        val erased = Eraser.erase(listOf(Point(50.0, -10.0), Point(50.0, 10.0)), 3.0, EraserMode.PRECISE, listOf(original))
+        assertEquals(listOf(seed, seed), erased.pieces.map(::grain))
+        assertEquals(listOf(seed), Lasso.duplicate(listOf(original), 10.0, 0.0).map(::grain))
+        assertEquals(listOf(seed), Lasso.contentsFromPasteboard(Lasso.pasteboardData(listOf(original))).map(::grain))
+        assertEquals(-1L, StrokeStyle.fromJson(style.copy(grain = -1L).json).grain)
+
+        val n = store.createNotebook("Lápiz")
+        val page = store.pages(n.id).first()
+        val stored = store.addElements(listOf(content), page.id).first()
+        val copy = store.duplicatePage(page.id)
+        val copied = store.elements(copy.id).first()
+        assertTrue(copied.id != stored.id)
+        assertEquals(InkGeometry.seed(stored.id), InkGeometry.grainSeed(copied))
+        val imported = store.importNotebook(store.exportNotebook(n.id))
+        val importedPage = store.pages(imported.notebook.id).first()
+        assertEquals(InkGeometry.seed(stored.id), InkGeometry.grainSeed(store.elements(importedPage.id).first()))
+    }
 }

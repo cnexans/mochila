@@ -55,6 +55,19 @@ struct LibrarySidebar: View {
     var onMove: (MoveRequest) -> Void
 
     var body: some View {
+        #if os(macOS)
+        // A `.sidebar` List on macOS draws no section footers: the note sits under the list instead (round 4).
+        VStack(spacing: 0) {
+            list
+            footer.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 10)
+        }
+        .background(Theme.sidebar)
+        #else
+        list
+        #endif
+    }
+
+    private var list: some View {
         List(selection: Binding(get: { library.section }, set: { if let s = $0 { library.section = s } })) {
             Section("Biblioteca") {
                 row("Todas las libretas", systemImage: "books.vertical", id: AccessibilityID.sidebarAll).tag(LibrarySection.all)
@@ -78,16 +91,23 @@ struct LibrarySidebar: View {
                     id: AccessibilityID.sidebarTrash)
                     .tag(LibrarySection.trash)
             } footer: {
-                Text("Biblioteca local de este dispositivo\nSin sincronización · se comparte con .libreta")
-                    .scaledFont(11.5, relativeTo: .caption)
-                    .foregroundStyle(Theme.secondaryText)
-                    .padding(.top, 6)
+                #if os(iOS)
+                footer.padding(.top, 6)
+                #endif
             }
         }
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
         .background(Theme.sidebar)
         .accessibilityLabel("Biblioteca")
+    }
+
+    private var footer: some View {
+        Text("Biblioteca local de este dispositivo\nSin sincronización · se comparte con .libreta")
+            .scaledFont(11.5, relativeTo: .caption)
+            .foregroundStyle(Theme.secondaryText)
+            .lineLimit(4)
+            .accessibilityIdentifier(AccessibilityID.sidebarFooter)
     }
 
     private func row(_ title: String, systemImage: String, id: String) -> some View {
@@ -479,7 +499,7 @@ struct SearchResultsView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(result.hit.notebookTitle).scaledFont(13, weight: .semibold, relativeTo: .subheadline)
                             Text(kindLabel(result.hit)).scaledFont(11.5, relativeTo: .caption).foregroundStyle(Theme.secondaryText)
-                            Text(highlighted(result.hit.snippet)).scaledFont(12.5, relativeTo: .subheadline).lineLimit(3)
+                            Text(SearchHighlight.attributed(result.hit)).scaledFont(12.5, relativeTo: .subheadline).lineLimit(3)
                         }
                         Spacer()
                     }
@@ -489,7 +509,7 @@ struct SearchResultsView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("\(result.hit.notebookTitle), \(kindLabel(result.hit)): \(result.hit.snippet)")
+                .accessibilityLabel("\(result.hit.notebookTitle), \(kindLabel(result.hit)): \(result.hit.text)")
                 .accessibilityIdentifier(AccessibilityID.searchHit(result.index))
             }
         }
@@ -503,25 +523,6 @@ struct SearchResultsView: View {
         case .text: return "Texto · página \(hit.pageNumber ?? 1)"
         case .pdf: return "PDF · página \(hit.pageNumber ?? 1)"
         }
-    }
-
-    /// «match» → bold.
-    private func highlighted(_ snippet: String) -> AttributedString {
-        var out = AttributedString()
-        var rest = Substring(snippet)
-        while let open = rest.firstIndex(of: "«") {
-            out += AttributedString(String(rest[..<open]))
-            rest = rest[rest.index(after: open)...]
-            if let close = rest.firstIndex(of: "»") {
-                var m = AttributedString(String(rest[..<close]))
-                m.inlinePresentationIntent = .stronglyEmphasized
-                m.backgroundColor = Color.yellow.opacity(0.35)
-                out += m
-                rest = rest[rest.index(after: close)...]
-            }
-        }
-        out += AttributedString(String(rest))
-        return out
     }
 }
 

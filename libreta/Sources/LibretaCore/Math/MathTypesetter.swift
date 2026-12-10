@@ -43,6 +43,9 @@ public final class MathTypesetter {
     public static let refreshTimeLimit: Double = 8
     /// The error of a formula over `formulaTimeLimit` or the SVG parsing budget.
     public static let tooComplex = "Fórmula demasiado compleja"
+    /// The error of a formula whose size at the text's font size is out of the range a stored element accepts
+    /// (`MathSVG.storable`: width or height over `Limits.maxCoordinate`, e.g. `\rule{100000em}{1em}`).
+    public static let tooLarge = "Fórmula demasiado grande"
     /// Memoized results: at most this many formulas and this many bytes of SVG.
     static let memoEntries = 2_000
     static let memoBytes = 32_000_000
@@ -180,7 +183,9 @@ public final class MathTypesetter {
             guard let m = MathSVG.metrics(svg: svg, fontSize: fontSize) else {
                 throw MathError(tex: tex, message: "MathJax devolvió un SVG no válido")
             }
-            return MathCache(tex: tex, display: display, svg: svg, width: m.width, height: m.height, depth: m.depth)
+            let cache = MathCache(tex: tex, display: display, svg: svg, width: m.width, height: m.height, depth: m.depth)
+            guard MathSVG.storable(cache) else { throw MathError(tex: tex, message: Self.tooLarge) }
+            return cache
         }
     }
 
@@ -253,8 +258,8 @@ public final class MathTypesetter {
 
     /// The text element with `math` refreshed for the formulas of its Markdown, in order of first appearance, one
     /// entry per distinct (tex, display): cached entries are reused (their metrics recomputed for the text's size
-    /// from the SVG, no engine), new ones typeset; failed and empty formulas get no entry (the renderer shows them as
-    /// errors). Only the first `Limits.maxFormulasPerText` distinct formulas are looked at, and entries stop once
+    /// from the SVG, no engine), new ones typeset; failed and empty formulas, and formulas too large to store at
+    /// the text's size (`tooLarge`), get no entry (the renderer shows them as errors). Only the first `Limits.maxFormulasPerText` distinct formulas are looked at, and entries stop once
     /// their SVG would pass `Limits.maxMathBytesPerText`: the rest are shown as TeX (`formulaNotice`). Plain-mode
     /// text has no formulas. Once `timeLimit` seconds have gone into typesetting, formulas that are neither cached
     /// nor memoized are left out (shown as TeX; a later refresh goes on with them).
@@ -278,7 +283,9 @@ public final class MathTypesetter {
                 let spent = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9
                 entry = try? typeset(tex: span.tex, display: span.display, fontSize: text.size, runEngine: spent < timeLimit)
             }
-            guard let m = entry else { continue }
+            // A cached SVG rescaled to a larger size may leave the stored range: shown as TeX (`tooLarge`), never
+            // an entry that would make the whole text box invalid.
+            guard let m = entry, MathSVG.storable(m) else { continue }
             bytes += m.svg.utf8.count
             if bytes > Limits.maxMathBytesPerText { break }
             math.append(m)

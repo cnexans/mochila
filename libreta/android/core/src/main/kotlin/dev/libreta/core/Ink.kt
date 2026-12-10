@@ -13,6 +13,10 @@ import kotlin.math.sqrt
 
 /** Small deterministic geometry helpers (LibretaCore `InkMath`). */
 object InkMath {
+    /** √(dx² + dy²) from correctly rounded IEEE operations only (LibretaCore `InkMath.length`): same bits as Swift. */
+    @Suppress("NOTHING_TO_INLINE")
+    inline fun length(dx: Double, dy: Double): Double = sqrt(dx * dx + dy * dy)
+
     /** Rounds half away from zero to 0.01 (conformance output of geometry). */
     fun round2(v: Double): Double {
         if (!v.isFinite()) return v
@@ -271,10 +275,7 @@ object InkGeometry {
         if (!style.width.isFinite() || style.width <= 0) return InkOutline.empty
         val finite = points.filter { it.x.isFinite() && it.y.isFinite() }
         if (finite.isEmpty()) return InkOutline.empty
-        val dense = densify(taperedPressures(finite, style), roll = tool == InkTool.HIGHLIGHTER)
-        val samples = outlineSamples(dense, style)
-        val builder = OutlineBuilder(samples, tool == InkTool.HIGHLIGHTER)
-        builder.build()
+        val (dense, builder) = budgetedOutline(taperedPressures(finite, style), style)
         val path = VectorPath(builder.commands, FillRule.NON_ZERO)
         var paint = paint(style, finite, seed)
         val grain = paint.grain
@@ -287,6 +288,70 @@ object InkGeometry {
             listOf(path), paint,
             if (tool == InkTool.HIGHLIGHTER) InkLayer.HIGHLIGHTER else InkLayer.INK, builder.bounds.rect ?: Rect.zero,
         )
+    }
+
+    // Render budget (LibretaCore `InkGeometry.outlineCostBudget` / `outlineCost` / `budgetedOutline`).
+
+    /** max(Σ|Δx|, Σ|Δy|)² / area of an outline: over it, the stroke is drawn from every k-th sample. */
+    const val OUTLINE_COST_BUDGET = 200_000.0
+
+    fun outlineCost(commands: List<PathCommand>, bounds: Rect?): Double {
+        if (bounds == null) return 0.0
+        var ex = 0.0
+        var ey = 0.0
+        var cx = 0.0
+        var cy = 0.0
+        var sx = 0.0
+        var sy = 0.0
+        fun to(x: Double, y: Double) {
+            ex += abs(x - cx)
+            ey += abs(y - cy)
+            cx = x
+            cy = y
+        }
+        for (c in commands) {
+            when (c) {
+                is PathCommand.Move -> { cx = c.p.x; cy = c.p.y; sx = c.p.x; sy = c.p.y }
+                is PathCommand.Line -> to(c.p.x, c.p.y)
+                is PathCommand.Quad -> { to(c.control.x, c.control.y); to(c.to.x, c.to.y) }
+                is PathCommand.Cubic -> { to(c.control1.x, c.control1.y); to(c.control2.x, c.control2.y); to(c.to.x, c.to.y) }
+                PathCommand.Close -> to(sx, sy)
+            }
+        }
+        val e = maxOf(ex, ey)
+        return e * e / (maxOf(bounds.w, 1.0) * maxOf(bounds.h, 1.0))
+    }
+
+    /** The outline within [OUTLINE_COST_BUDGET] (LibretaCore `budgetedOutline`): dense samples, builder, step k. */
+    fun budgetedOutline(tapered: List<StrokePoint>, style: StrokeStyle): Triple<List<StrokePoint>, OutlineBuilder, Int> {
+        val roll = style.tool == InkTool.HIGHLIGHTER
+        fun build(pts: List<StrokePoint>): Pair<List<StrokePoint>, OutlineBuilder> {
+            val dense = densify(pts, roll)
+            val builder = OutlineBuilder(outlineSamples(dense, style), roll)
+            builder.build()
+            return dense to builder
+        }
+        var (dense, builder) = build(tapered)
+        val cost = outlineCost(builder.commands, builder.bounds.rect)
+        if (cost <= OUTLINE_COST_BUDGET || tapered.size <= 2) return Triple(dense, builder, 1)
+        var k = maxOf(2, ceil(sqrt(cost / OUTLINE_COST_BUDGET)).toInt())
+        while (true) {
+            val kept = ArrayList<StrokePoint>(tapered.size / k + 2)
+            var i = 0
+            while (i < tapered.size - 1) { kept.add(tapered[i]); i += k }
+            kept.add(tapered[tapered.size - 1])
+            val (d, b) = build(kept)
+            dense = d
+            builder = b
+            if (kept.size <= 2 || outlineCost(b.commands, b.bounds.rect) <= OUTLINE_COST_BUDGET) return Triple(dense, builder, k)
+            k *= 2
+        }
+    }
+
+    /** The outline of the whole stroke, without the budget (conformance `ink.budget`). */
+    fun fullOutlineForTests(tapered: List<StrokePoint>, style: StrokeStyle): OutlineBuilder {
+        val roll = style.tool == InkTool.HIGHLIGHTER
+        return OutlineBuilder(outlineSamples(densify(tapered, roll), style), roll).also { it.build() }
     }
 
     // Taper and sparse samples (LibretaCore `InkGeometry.taperedPressures` / `densify` / `pencilPressure`).
@@ -302,7 +367,7 @@ object InkGeometry {
         for (i in 1 until points.size) {
             val dx = points[i].x - points[i - 1].x
             val dy = points[i].y - points[i - 1].y
-            dist[i] = dist[i - 1] + (if (dx.isFinite() && dy.isFinite()) hypot(dx, dy) else 0.0)
+            dist[i] = dist[i - 1] + (if (dx.isFinite() && dy.isFinite()) InkMath.length(dx, dy) else 0.0)
         }
         val total = dist[points.size - 1]
         var ts = prof.taperStart * width
@@ -341,7 +406,7 @@ object InkGeometry {
             val p1 = pts[i]
             val p2 = pts[i + 1]
             out.add(p1)
-            val len = hypot(p2.x - p1.x, p2.y - p1.y)
+            val len = InkMath.length(p2.x - p1.x, p2.y - p1.y)
             var dAz = p2.azimuth - p1.azimuth
             if (dAz.isFinite()) dAz -= 360 * floor((dAz + 180) / 360)
             val rollSteps = if (roll && len >= 2 * MIN_STEP && abs(dAz) > 8) minOf(DENSIFY_MAX_STEPS, ceil(abs(dAz) / 8).toInt()) else 1
@@ -356,13 +421,13 @@ object InkGeometry {
             var q3y = 2 * p2.y - p1.y
             if (i > 0 && far(pts[i - 1], p1)) {
                 val p0 = pts[i - 1]
-                val l = hypot(p1.x - p0.x, p1.y - p0.y)
+                val l = InkMath.length(p1.x - p0.x, p1.y - p0.y)
                 val c = ((p1.x - p0.x) * vx + (p1.y - p0.y) * vy) / l
                 if (c > CORNER_COS) { c1 = c; q0x = p0.x; q0y = p0.y }
             }
             if (i + 2 < pts.size && far(p2, pts[i + 2])) {
                 val p3 = pts[i + 2]
-                val l = hypot(p3.x - p2.x, p3.y - p2.y)
+                val l = InkMath.length(p3.x - p2.x, p3.y - p2.y)
                 val c = (vx * (p3.x - p2.x) + vy * (p3.y - p2.y)) / l
                 if (c > CORNER_COS) { c2 = c; q3x = p3.x; q3y = p3.y }
             }
@@ -375,9 +440,9 @@ object InkGeometry {
             n = maxOf(n, rollSteps)
             if (n <= 1) continue
             val t0 = 0.0
-            val t1 = t0 + sqrt(hypot(p1.x - q0x, p1.y - q0y))
+            val t1 = t0 + sqrt(InkMath.length(p1.x - q0x, p1.y - q0y))
             val t2 = t1 + sqrt(len)
-            val t3 = t2 + sqrt(hypot(q3x - p2.x, q3y - p2.y))
+            val t3 = t2 + sqrt(InkMath.length(q3x - p2.x, q3y - p2.y))
             for (k in 1 until n) {
                 val u = k.toDouble() / n.toDouble()
                 val t = t1 + (t2 - t1) * u
@@ -457,8 +522,12 @@ object InkGeometry {
     /** Outline of a stored stroke element (null for text/images). Throws when the blob is damaged. */
     fun outline(element: Element): InkOutline? {
         val c = element.content as? ElementContent.Stroke ?: return null
-        return outline(element.strokePoints(), c.style, seed(element.id))
+        return outline(element.strokePoints(), c.style, grainSeed(element))
     }
+
+    /** Pencil grain seed of a stored element: its style's `grain` (copies keep the original's), else its id's seed. */
+    fun grainSeed(element: Element): Long =
+        (element.content as? ElementContent.Stroke)?.style?.grain ?: seed(element.id)
 
     internal fun outlineSamples(points: List<StrokePoint>, style: StrokeStyle): List<Sample> {
         val tool = style.tool
@@ -596,7 +665,7 @@ object InkGeometry {
 }
 
 /** Builds the outline subpaths of one stroke (LibretaCore `OutlineBuilder`). */
-internal class OutlineBuilder(private val s: List<InkGeometry.Sample>, private val chisel: Boolean) {
+class OutlineBuilder internal constructor(private val s: List<InkGeometry.Sample>, private val chisel: Boolean) {
     val commands = ArrayList<PathCommand>()
     val bounds = BoundsAccumulator()
     private var ux = DoubleArray(0)
@@ -629,7 +698,7 @@ internal class OutlineBuilder(private val s: List<InkGeometry.Sample>, private v
         for (k in 0 until n - 1) {
             val dx = s[k + 1].x - s[k].x
             val dy = s[k + 1].y - s[k].y
-            val len = hypot(dx, dy)
+            val len = InkMath.length(dx, dy)
             ux[k] = dx / len; uy[k] = dy / len
         }
         var piece = arrayListOf(Vertex(0, ux[0], uy[0]))
@@ -641,7 +710,7 @@ internal class OutlineBuilder(private val s: List<InkGeometry.Sample>, private v
             if (!isLast && !sharp) {
                 val bx = ux[i - 1] + ux[i]
                 val by = uy[i - 1] + uy[i]
-                val bl = hypot(bx, by)
+                val bl = InkMath.length(bx, by)
                 v.tx = bx / bl; v.ty = by / bl
             }
             if (piece.size >= 2 && folds(piece[piece.size - 1], v, i - 1)) {

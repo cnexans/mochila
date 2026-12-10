@@ -216,11 +216,9 @@ object CoverRenderer {
         val text = Titles.sanitize(title)
         if (text.isNullOrEmpty()) return null
         val u = size.width / 190
-        val fontSize = 13 * u
         val pad = 9 * u
         val inner = 118 * u - 2 * 8 * u
-        val estimated = text.codePointCount(0, text.length).toDouble() * 0.55 * fontSize
-        val lines = if (estimated <= inner) 1.0 else 2.0
+        val (fontSize, lines) = titleFit(text, inner, u)
         val lineHeight = fontSize * 1.25
         val box = Rect(28 * u, size.height * 44 / 254, 118 * u, lines * lineHeight + 2 * pad)
         val frame = Rect(box.x + 8 * u, box.y + pad, inner, lines * lineHeight)
@@ -228,6 +226,44 @@ object CoverRenderer {
             DisplayItem.Fill(roundedRect(box, 3 * u, 3 * u), Paint(c("#F5EFE0"))),
             DisplayItem.Label(text, frame, fontSize, titleColor(cover), 600),
         )
+    }
+
+    /**
+     * Font size and line count of a cover title (LibretaCore `titleFit`): the first size of 13, 12.5, … 10 px at which
+     * the title wraps at spaces into at most two lines with no word wider than a line (0.55 em per scalar); else 10 px
+     * on two lines.
+     */
+    internal fun titleFit(text: String, inner: Double, u: Double): Pair<Double, Double> {
+        val words = ArrayList<Int>()
+        var current = 0
+        var i = 0
+        while (i < text.length) {
+            val cp = text.codePointAt(i)
+            if (cp == 0x20) { if (current > 0) words.add(current); current = 0 } else current++
+            i += Character.charCount(cp)
+        }
+        if (current > 0) words.add(current)
+        for (k in 0..6) {
+            val fontSize = (13 - 0.5 * k.toDouble()) * u
+            val em = 0.55 * fontSize
+            var lines = 1
+            var line = 0.0
+            var fits = true
+            for (w in words) {
+                val width = w.toDouble() * em
+                if (width > inner) { fits = false; break }
+                if (line == 0.0) {
+                    line = width
+                } else if (line + em + width <= inner) {
+                    line += em + width
+                } else {
+                    lines += 1
+                    line = width
+                }
+            }
+            if (fits && lines <= 2) return fontSize to lines.toDouble()
+        }
+        return 10 * u to 2.0
     }
 
     private fun linen(w: Double, h: Double, u: Double): List<DisplayItem> {

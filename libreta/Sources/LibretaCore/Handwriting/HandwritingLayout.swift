@@ -9,7 +9,10 @@ import Foundation
 ///
 /// Thresholds (docs/CORE_API.md "Handwriting"):
 /// - lines: strokes whose vertical extents overlap by half of the shorter one, merged transitively; small strokes
-///   (largest side < 0.45 × the median stroke's) are accents, dots and bars and join the nearest line body;
+///   (largest side < 0.45 × the median stroke's) are accents, dots and bars and join the nearest line body; so do
+///   straight flat strokes (bars: height ≤ 0.25 × width, path ≤ 1.3 × the diagonal) lying within a letter stroke's
+///   vertical extent (± 15 % of its height) and at most half its height away from it sideways (the bars of
+///   T, L, E, F, H, a hyphen or an equals sign: review round 5, «TL» became «-», «11», «-»);
 /// - words: gaps wider than 0.6 × the line's x-height;
 /// - baseline / x-height: the densest horizontal band of the ink (0.5 pt bins over 5 bins, bins ≥ 35 % of the peak);
 /// - font size: the step of `sizeSteps` whose x-height (`xHeightRatio` × size) is closest;
@@ -115,20 +118,44 @@ public enum HandwritingLayout {
         var id: String
         var pts: [StrokePoint]
         var b: Rect
+        /// A small mark or an attached bar: joins the nearest line body, not counted for metrics.
+        var mark = false
     }
 
     /// Groups ink strokes (highlighter, text and images ignored) into lines, top to bottom (by baseline, then left
     /// edge); inside a line strokes go left to right (ties by id) and split into words at gaps wider than 0.6 × the
-    /// x-height. Small strokes (accents, i dots, t bars: largest side under 0.45 × the median stroke's) join the line
-    /// body closest to them (horizontal distance weighted 4×), and do not count for the line's metrics.
+    /// x-height. Small strokes (accents, i dots, t bars: largest side under 0.45 × the median stroke's) and bars
+    /// attached to a letter stroke (see the type's documentation) join the line body closest to them (horizontal
+    /// distance weighted 4×), and do not count for the line's metrics.
     public static func lines(_ elements: [Element]) -> [Line] {
-        let ink: [Ink] = elements.compactMap { e in inkPoints(e).map { Ink(id: e.id, pts: $0, b: pointBounds($0)) } }
+        var ink: [Ink] = elements.compactMap { e in inkPoints(e).map { Ink(id: e.id, pts: $0, b: pointBounds($0)) } }
         guard !ink.isEmpty else { return [] }
         let sizes = ink.map { max($0.b.w, $0.b.h) }.sorted()
         let median = sizes[sizes.count / 2]
         let isSmall: (Rect) -> Bool = { max($0.w, $0.h) < 0.45 * median }
-        let main = ink.filter { !isSmall($0.b) }
-        let small = ink.filter { isSmall($0.b) }
+        // Straight flat strokes (bars) attached to a letter stroke are marks too (`attachedBar`).
+        let bar = ink.map { i -> Bool in
+            guard !isSmall(i.b), i.b.h <= 0.25 * i.b.w else { return false }
+            var length = 0.0
+            for k in 1..<max(1, i.pts.count) {
+                let dx = i.pts[k].x - i.pts[k - 1].x, dy = i.pts[k].y - i.pts[k - 1].y
+                length += (dx * dx + dy * dy).squareRoot()
+            }
+            return length <= 1.3 * (i.b.w * i.b.w + i.b.h * i.b.h).squareRoot()
+        }
+        let stems = ink.indices.filter { !isSmall(ink[$0].b) && !bar[$0] }.map { ink[$0].b }
+        for k in ink.indices {
+            if isSmall(ink[k].b) { ink[k].mark = true; continue }
+            guard bar[k] else { continue }
+            let f = ink[k].b
+            ink[k].mark = stems.contains { s in
+                let tol = 0.15 * s.h
+                let gap = max(0, s.minX - f.maxX, f.minX - s.maxX)
+                return f.minY >= s.minY - tol && f.maxY <= s.maxY + tol && gap <= 0.5 * s.h
+            }
+        }
+        let main = ink.filter { !$0.mark }
+        let small = ink.filter(\.mark)
         let bodies = main.isEmpty ? ink : main
 
         // Lines: strokes whose vertical extents overlap by half of the shorter one, merged transitively; taken top
@@ -180,7 +207,7 @@ public enum HandwritingLayout {
         var out: [Line] = []
         for m in members {
             let sorted = m.sorted { $0.b.minX != $1.b.minX ? $0.b.minX < $1.b.minX : $0.id < $1.id }
-            let bodyPts = sorted.filter { !isSmall($0.b) || main.isEmpty }.flatMap(\.pts)
+            let bodyPts = sorted.filter { !$0.mark || main.isEmpty }.flatMap(\.pts)
             let metrics = metrics(bodyPts.isEmpty ? sorted.flatMap(\.pts) : bodyPts)
             var words: [[String]] = []
             var reach = -Double.infinity

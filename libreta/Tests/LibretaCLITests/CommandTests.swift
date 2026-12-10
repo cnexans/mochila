@@ -99,6 +99,45 @@ final class CommandTests: CLITestCase {
         XCTAssertEqual(ok("check")["integrity"]?.stringValue, "ok")
     }
 
+    /// Review round 4: `new stroke` without `--width` takes the tool's middle preset (a highlighter is 12 pt, not a
+    /// 1.4 pt hairline), and `new text` warns on stderr about every formula that failed to typeset (exit 0).
+    func test_newStrokeWidthAndFormulaWarnings() throws {
+        ok("new", "notebook", "Anchos")
+        ok("new", "stroke", "Anchos", "--points", "10,60;50,60", "--tool", "highlighter")
+        ok("new", "stroke", "Anchos", "--points", "10,90;50,90")
+        ok("new", "stroke", "Anchos", "--points", "10,90;50,90", "--tool", "marker", "--width", "7")
+        let widths = (ok("show", "Anchos", "--page", "1")["elements"]?.arrayValue ?? []).compactMap { $0["data"]?["width"]?.doubleValue }
+        XCTAssertEqual(widths, [12, 1.4, 7])
+        let r = run(["new", "text", "Anchos", "mal $\\frac{1}{$ y $\\undefinedmacro$ y bien $x^2$"])
+        XCTAssertEqual(r.status, 0, r.stderr)
+        let warnings = r.stderr.split(separator: "\n").filter { $0.hasPrefix("Aviso: la fórmula") }
+        XCTAssertEqual(warnings.count, 2, r.stderr)
+        XCTAssertTrue(r.stderr.contains("$\\undefinedmacro$"), r.stderr)
+        XCTAssertTrue(r.stderr.contains("Undefined control sequence"), r.stderr)
+        XCTAssertFalse(r.stderr.contains("$x^2$"), r.stderr)
+        // Review round 5: a formula too large to store no longer makes the whole box invalid.
+        let huge = run(["new", "text", "Anchos", "$\\rule{100000em}{1em}$ y $y$"])
+        XCTAssertEqual(huge.status, 0, huge.stderr)
+        XCTAssertTrue(huge.stderr.contains("Fórmula demasiado grande"), huge.stderr)
+    }
+
+    /// Review round 4: search hits give the snippet's text and the matched ranges; the user's own guillemets are text,
+    /// never mistaken for match markers (and the text output does not add any).
+    func test_search_keepsTheUsersGuillemets() throws {
+        ok("new", "notebook", "Citas")
+        ok("new", "text", "Citas", "Como dijo el profe: «la energía se conserva» siempre, ¡ojo con la entropía!", "--plain")
+        let hit = ok("search", "entropia")["hits"]?.arrayValue?.first
+        let text = hit?["text"]?.stringValue ?? ""
+        XCTAssertTrue(text.contains("«la energía se conserva»"), text)
+        let ranges = (hit?["matches"]?.arrayValue ?? []).map { $0.arrayValue?.compactMap(\.intValue) ?? [] }
+        XCTAssertEqual(ranges.count, 1)
+        let units = Array(text.utf16)
+        XCTAssertEqual(ranges.first.map { String(decoding: units[$0[0]..<$0[1]], as: UTF16.self) }, "entropía")
+        let r = run(["search", "entropia"])
+        XCTAssertEqual(r.status, 0, r.stderr)
+        XCTAssertTrue(String(decoding: r.stdout, as: UTF8.self).contains("«la energía se conserva» siempre, ¡ojo con la entropía!"))
+    }
+
     /// Review round 3: `new stroke` stores colors as the apps do: highlighters at alpha 0.35, and without --color the
     /// paper's default ink (white on «Negra») or the highlighter's yellow.
     func test_newStroke_colorsLikeTheApps() throws {
@@ -133,6 +172,11 @@ final class CommandTests: CLITestCase {
         fails(["undo", "U", "--session", "app"], code: "conflict", exit: 6)
         let withChanges = ok("undo-log", "U", "--changes", "--limit", "1")["entries"]?.arrayValue ?? []
         XCTAssertNotNil(withChanges.first?["changes"]?.arrayValue)
+        // Text output names the operation in Spanish (review round 5); --json keeps the raw kind.
+        XCTAssertEqual(String(decoding: run(["undo", "U"]).stdout, as: UTF8.self), "Deshecho: añadir (#1)\n")
+        XCTAssertEqual(String(decoding: run(["redo", "U"]).stdout, as: UTF8.self), "Rehecho: añadir (#1)\n")
+        ok("new", "page", "U")
+        XCTAssertTrue(String(decoding: run(["undo", "U"]).stdout, as: UTF8.self).hasPrefix("Deshecho: añadir página (#"))
     }
 
     func test_exportImportRoundTrip() throws {

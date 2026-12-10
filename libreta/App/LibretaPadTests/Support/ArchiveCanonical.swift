@@ -1,11 +1,15 @@
 import Foundation
+import LibretaCore
 
 /// Id-independent form of a `.libreta` file (CA10: "imports identically"). Importing creates new ids for the
 /// notebook, pages and elements and stamps the notebook with the import time, so two files of the same notebook
 /// are compared after:
 /// - every id of the notebook, its pages and its elements is replaced by its ordinal (`#0`, `#1`, … in file
 ///   order), wherever it appears (ids, `pageId` references);
-/// - the notebook's `createdAt` / `updatedAt` are removed.
+/// - the notebook's `createdAt` / `updatedAt` are removed;
+/// - a pencil stroke without `"grain"` gets the one its id implies (`InkGeometry.seed(forElementId:)`): importing
+///   gives strokes new ids and stores the original's grain explicitly (docs/SPEC.md, cores' round 4), which is the
+///   same drawing.
 /// Everything else — titles, cover, paper, sort and z keys, stroke blobs (base64), text, images, assets (sha256
 /// ids and bytes) — must be equal. Shared by the iPad logic tests and UI tests.
 enum ArchiveCanonical {
@@ -30,6 +34,18 @@ enum ArchiveCanonical {
         notebook["createdAt"] = nil
         notebook["updatedAt"] = nil
         root["notebook"] = notebook
+        if let elements = root["elements"] as? [[String: Any]] {
+            root["elements"] = elements.map { e -> [String: Any] in
+                guard e["kind"] as? String == "stroke", let id = e["id"] as? String,
+                      var data = e["data"] as? [String: Any], data["tool"] as? String == "pencil", data["grain"] == nil
+                else { return e }
+                let hex = String(InkGeometry.seed(forElementId: id), radix: 16)
+                data["grain"] = String(repeating: "0", count: max(0, 16 - hex.count)) + hex
+                var out = e
+                out["data"] = data
+                return out
+            }
+        }
         let renamed = rename(root, ids)
         return try JSONSerialization.data(withJSONObject: renamed, options: [.sortedKeys])
     }

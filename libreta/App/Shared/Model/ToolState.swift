@@ -24,6 +24,12 @@ enum EditorTool: String, CaseIterable, Identifiable, Codable {
 
     var drawsInk: Bool { inkTool != nil }
 
+    /// Draw-and-hold (0.5 s still → a fitted shape) applies to the pens and to «Formas» without a chosen shape; never
+    /// to «Escritura a texto» (letters become text, not lines or ellipses) nor to an explicit shape (it is dragged).
+    func snapsOnHold(shapeKind: ShapeKind?) -> Bool {
+        drawsInk && self != .handwriting && (self != .shapes || shapeKind == nil)
+    }
+
     var displayName: String {
         switch self {
         case .ballpoint: return "Bolígrafo"

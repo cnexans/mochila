@@ -164,6 +164,14 @@ enum InkMath {
 }
 
 /// Accumulates a bounding box.
+extension InkMath {
+    /// √(dx² + dy²) from correctly rounded IEEE operations only, so both cores get the same bits (`hypot` may differ
+    /// in the last bit between Darwin and the JVM, which flipped a sample-merging decision of a highlighter in review
+    /// round 4). Ink coordinates are bounded (|v| ≤ 1e6), so the squares never overflow.
+    @inline(__always)
+    static func length(_ dx: Double, _ dy: Double) -> Double { (dx * dx + dy * dy).squareRoot() }
+}
+
 struct BoundsAccumulator {
     var minX = Double.infinity, minY = Double.infinity, maxX = -Double.infinity, maxY = -Double.infinity
 

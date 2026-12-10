@@ -9,11 +9,25 @@ import LibretaCore
 /// maps). The apps register the bundled fonts (`FontRegistry`) before the first text is drawn.
 ///
 /// Markdown (the subset of docs/SPEC.md): headings, bold, italic, strike, inline code and fenced code blocks, bullet,
-/// ordered and task lists, quotes, tables (cells separated by tabs), links (their text), thematic breaks. Formulas are
-/// drawn from the element's `math` cache as vector paths (`MathSVG.items`), inline ones on the baseline, display ones
-/// centered on their own line; a formula missing from the cache (a TeX error) is written as its source in red.
+/// ordered and task lists (nested by their indentation, the hang as wide as the widest number), quotes (with a bar),
+/// tables (columns on tab stops as wide as their widest cell, the header bold over a rule), links (their text in the
+/// accent color, underlined), thematic breaks (a hairline across the box). Formulas are drawn from the element's
+/// `math` cache as vector paths (`MathSVG.items`), inline ones on the baseline, display ones centered on their own
+/// line; a formula missing from the cache (a TeX error) is written as its source in red followed by MathJax's message.
 struct CoreTextBoxDrawer: TextBoxDrawing {
     static let mathKey = NSAttributedString.Key("dev.libreta.math")
+    /// Lines drawn after the text (`Rule`): CoreText has no borders.
+    static let ruleKey = NSAttributedString.Key("dev.libreta.rule")
+
+    /// A line drawn with a paragraph: under a table's header row, through a thematic break, beside a quote.
+    /// x in points from the box's left edge.
+    final class Rule: NSObject {
+        enum Kind { case underline, middle, bar }
+        let kind: Kind
+        let x0: Double
+        let x1: Double
+        init(_ kind: Kind, x0: Double, x1: Double) { self.kind = kind; self.x0 = x0; self.x1 = x1 }
+    }
     /// `~~strike~~` runs: CoreText has no strikethrough attribute, so the line is stroked after the text
     /// (`drawStrikes`), as Android's `StrikethroughSpan` does.
     static let strikeKey = NSAttributedString.Key("dev.libreta.strike")
@@ -37,7 +51,13 @@ struct CoreTextBoxDrawer: TextBoxDrawing {
         ctx.textMatrix = .identity
         // Line by line; the placeholder runs of formulas (U+FFFC) are not drawn, so a PDF's text layer carries the
         // words only (copying text from an exported PDF never pastes object-replacement characters).
+        let length = built.text.length
+        let chars = built.text.string as NSString
         for (line, origin) in zip(lines, origins) {
+            let range = CTLineGetStringRange(line)
+            let end = range.location + range.length
+            Self.drawRules(line, origin: origin, paragraphEnd: end >= length || (end > 0 && chars.character(at: end - 1) == 0x0A),
+                           width: data.frame.w, in: ctx)
             ctx.textPosition = origin
             let runs = CTLineGetGlyphRuns(line) as! [CTRun]
             if runs.allSatisfy({ (CTRunGetAttributes($0) as NSDictionary)[Self.mathKey] == nil }) {
@@ -86,6 +106,50 @@ struct CoreTextBoxDrawer: TextBoxDrawing {
             ctx.strokePath()
             ctx.restoreGState()
         }
+    }
+
+    /// The `Rule`s of a laid-out line (text space: y up, `origin` = the line's baseline): a table header's rule under
+    /// its last line, a thematic break's hairline across the box, a quote's bar beside every line.
+    static func drawRules(_ line: CTLine, origin: CGPoint, paragraphEnd: Bool, width: Double, in ctx: CGContext) {
+        guard let (rule, color, size) = rule(of: line) else { return }
+        var ascent: CGFloat = 0, descent: CGFloat = 0
+        CTLineGetTypographicBounds(line, &ascent, &descent, nil)
+        ctx.saveGState()
+        ctx.setLineCap(.butt)
+        switch rule.kind {
+        case .underline:
+            guard paragraphEnd else { ctx.restoreGState(); return }
+            ctx.setStrokeColor(color.copy(alpha: color.alpha * 0.55) ?? color)
+            ctx.setLineWidth(max(0.6, size * 0.05))
+            let y = origin.y - descent - max(1.5, size * 0.12)
+            ctx.move(to: CGPoint(x: rule.x0, y: y))
+            ctx.addLine(to: CGPoint(x: rule.x1, y: y))
+        case .middle:
+            ctx.setStrokeColor(color.copy(alpha: color.alpha * 0.4) ?? color)
+            ctx.setLineWidth(max(0.6, size * 0.05))
+            let y = origin.y + (ascent - descent) / 2
+            ctx.move(to: CGPoint(x: rule.x0, y: y))
+            ctx.addLine(to: CGPoint(x: min(rule.x1, width), y: y))
+        case .bar:
+            ctx.setStrokeColor(color.copy(alpha: color.alpha * 0.45) ?? color)
+            ctx.setLineWidth(max(2, size * 0.16))
+            ctx.move(to: CGPoint(x: rule.x0, y: origin.y - descent))
+            ctx.addLine(to: CGPoint(x: rule.x0, y: origin.y + ascent))
+        }
+        ctx.strokePath()
+        ctx.restoreGState()
+    }
+
+    /// The rule a line carries (the first run with one), its run's color and font size.
+    static func rule(of line: CTLine) -> (Rule, CGColor, CGFloat)? {
+        for run in CTLineGetGlyphRuns(line) as! [CTRun] {
+            let attrs = CTRunGetAttributes(run) as NSDictionary
+            guard let rule = attrs[ruleKey] as? Rule else { continue }
+            let color = attrs[kCTForegroundColorAttributeName as String] as! CGColor
+            let font = attrs[kCTFontAttributeName as String] as! CTFont
+            return (rule, color, CTFontGetSize(font))
+        }
+        return nil
     }
 
     /// The strike lines of a laid-out line: at half the run font's x-height above the baseline, the font's underline
@@ -245,7 +309,16 @@ struct CoreTextBoxDrawer: TextBoxDrawing {
         var indent: Double = 0
         /// Width of a list bullet hanging left of `indent` on the first line.
         var hang: Double = 0
+        /// Link text: the accent color, underlined.
+        var link = false
+        /// Tab stops (table columns); nil = one at `indent` (the list bullet's).
+        var tabs: [(location: Double, alignment: CTTextAlignment)]?
+        var rule: Rule?
     }
+
+    /// Seconds a box may spend asking MathJax for the messages of formulas that are not cached (memoized ones cost
+    /// nothing), so a box full of broken formulas never stalls a render.
+    static let errorLookupBudget = 0.25
 
     static func plain(_ data: TextData) -> Built {
         let color = RGBAColor(hex: data.color) ?? .black
@@ -274,30 +347,124 @@ struct CoreTextBoxDrawer: TextBoxDrawing {
         }
         source += String(text[cursor...])
 
-        func appendMath(_ tex: String, display: Bool, style: Style) {
+        // A formula missing from the cache is a TeX error (or one past the 500 a box caches, shown as TeX without a
+        // message): its source in red, then MathJax's message in red, upright, with the TeX it quotes («\foo») in the
+        // source's monospace (review round 5: in italics the backslash read as a bar, «|foo»).
+        var distinct = Set<String>()
+        var budget = errorLookupBudget
+        func appendMath(_ tex: String, display: Bool, style: Style, into target: NSMutableAttributedString, record: Bool) {
+            distinct.insert((display ? "D" : "I") + tex)
             guard let m = data.math.first(where: { $0.tex == tex && $0.display == display }) else {
                 var err = style
                 err.color = RGBAColor(hex: "#D0312D")!
                 err.mono = true
-                out.append(NSAttributedString(string: display ? "$$\(tex)$$" : "$\(tex)$", attributes: attributes(err)))
+                err.link = false
+                err.strike = false
+                target.append(NSAttributedString(string: display ? "$$\(tex)$$" : "$\(tex)$", attributes: attributes(err)))
+                if distinct.count <= Limits.maxFormulasPerText,
+                   let message = mathErrorMessage(tex: tex, display: display, size: data.size, budget: &budget) {
+                    err.italic = false
+                    err.emphasis = false
+                    for (piece, tex) in errorMessageRuns(" (\(message))") {
+                        err.mono = tex
+                        target.append(NSAttributedString(string: piece, attributes: attributes(err)))
+                    }
+                }
                 return
             }
             // The cache is typeset at the box's size: a formula in a heading (or a code block) follows its run's size.
             let sized = style.size == data.size ? m : (MathSVG.rescaled(m, fontSize: style.size) ?? m)
-            let index = math.count
-            math.append(sized)
-            out.append(mathRun(sized, index: index, style: style))
+            let index = record ? math.count : -1
+            if record { math.append(sized) }
+            target.append(mathRun(sized, index: index, style: style))
+        }
+        func inline(_ text: String, _ style: Style, into target: NSMutableAttributedString, record: Bool = true) {
+            appendInline(text, style: style, into: target) { appendMath($0, display: $1, style: $2, into: target, record: record) }
         }
 
-        var inFence = false
-        var fence = ""
         var first = true
         func newParagraph() {
             if !first { out.append(NSAttributedString(string: "\n", attributes: attributes(base))) }
             first = false
         }
-        for rawLine in source.split(separator: "\n", omittingEmptySubsequences: false) {
-            let line = String(rawLine)
+
+        /// A table: every column as wide as its widest cell (plus a gap), its cells on tab stops; the header row
+        /// (when a separator row follows it) bold over a rule; `:--:` / `--:` center or right-align a column.
+        func appendTable(_ block: [String]) {
+            var aligns: [CTTextAlignment] = []
+            var rows: [[String]] = []
+            var headerRows = 0
+            for (k, t) in block.enumerated() {
+                if isTableSeparator(t) {
+                    if k == 1 { headerRows = 1 }
+                    if aligns.isEmpty {
+                        aligns = tableCells(t).map { c in
+                            let l = c.hasPrefix(":"), r = c.hasSuffix(":")
+                            return l && r ? .center : r ? .right : .left
+                        }
+                    }
+                    continue
+                }
+                rows.append(tableCells(t))
+            }
+            let columns = rows.map(\.count).max() ?? 0
+            guard columns > 0 else { return }
+            var cellStyle = base
+            cellStyle.alignment = .left
+            var widths = [Double](repeating: 0, count: columns)
+            for (r, row) in rows.enumerated() {
+                var st = cellStyle
+                st.bold = r < headerRows
+                for (c, cell) in row.enumerated() {
+                    let probe = NSMutableAttributedString()
+                    inline(cell, st, into: probe, record: false)
+                    widths[c] = max(widths[c], CTLineGetTypographicBounds(CTLineCreateWithAttributedString(probe), nil, nil, nil))
+                }
+            }
+            let gap = max(base.size * 1.2, 10)
+            var starts: [Double] = []
+            var x = base.indent
+            for w in widths { starts.append(x); x += w + gap }
+            let right = x - gap
+            var tabs: [(location: Double, alignment: CTTextAlignment)] = []
+            for c in 1..<max(columns, 1) {
+                let a = c < aligns.count ? aligns[c] : .left
+                let loc = a == .center ? starts[c] + widths[c] / 2 : a == .right ? starts[c] + widths[c] : starts[c]
+                tabs.append((loc, a))
+            }
+            cellStyle.tabs = tabs
+            for (r, row) in rows.enumerated() {
+                newParagraph()
+                var st = cellStyle
+                if r < headerRows {
+                    st.bold = true
+                    st.rule = Rule(.underline, x0: base.indent, x1: right)
+                }
+                for c in 0..<columns {
+                    if c > 0 { out.append(NSAttributedString(string: "\t", attributes: attributes(st))) }
+                    if c < row.count { inline(row[c], st, into: out) }
+                }
+            }
+        }
+
+        let lines = source.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        let lists = scanLists(lines)
+        // Hang (marker column) and content indent of each list level: bullets 1.4 em, numbers as wide as the widest
+        // number of that level plus half an em.
+        func hang(_ level: Int) -> Double {
+            guard let digits = lists.digits[level] else { return base.size * 1.4 }
+            let probe = NSAttributedString(string: String(repeating: "0", count: digits) + ".", attributes: attributes(base))
+            return max(base.size * 1.4, CTLineGetTypographicBounds(CTLineCreateWithAttributedString(probe), nil, nil, nil) + base.size * 0.5)
+        }
+        func contentIndent(_ level: Int) -> Double { (0...level).reduce(0) { $0 + hang($1) } }
+
+        var inFence = false
+        var fence = ""
+        var n = 0
+        while n < lines.count {
+            let index = n
+            let line = lines[n]
+            n += 1
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
                 let marker = String(trimmed.prefix(3))
@@ -313,16 +480,27 @@ struct CoreTextBoxDrawer: TextBoxDrawing {
                 out.append(NSAttributedString(string: line.precomposedStringWithCanonicalMapping, attributes: attributes(s)))
                 continue
             }
-            if trimmed.hasPrefix("\u{E002}"), let n = Int(trimmed.dropFirst()), n < displays.count {
+            if trimmed.hasPrefix("\u{E002}"), let k = Int(trimmed.dropFirst()), k < displays.count {
                 newParagraph()
                 var s = base
                 s.alignment = .center
-                appendMath(displays[n].tex, display: true, style: s)
+                appendMath(displays[k].tex, display: true, style: s, into: out, record: true)
                 continue
             }
             if trimmed.isEmpty {
                 // Blank lines separate paragraphs; keep one empty line.
                 if !first, !(out.string.hasSuffix("\n\n")) { newParagraph() }
+                continue
+            }
+            if isTableRow(trimmed) {
+                var block = [trimmed]
+                while n < lines.count {
+                    let t = lines[n].trimmingCharacters(in: .whitespaces)
+                    guard !t.isEmpty, isTableRow(t) else { break }
+                    block.append(t)
+                    n += 1
+                }
+                appendTable(block)
                 continue
             }
             if isTableSeparator(trimmed) { continue }
@@ -331,14 +509,18 @@ struct CoreTextBoxDrawer: TextBoxDrawing {
             var body = Substring(trimmed)
             if isThematicBreak(trimmed) {
                 var r = base
-                r.color.a = 110
-                r.alignment = .center
-                out.append(NSAttributedString(string: String(repeating: "—", count: 12), attributes: attributes(r)))
+                r.rule = Rule(.middle, x0: 0, x1: data.frame.w)
+                out.append(NSAttributedString(string: " ", attributes: attributes(r)))
                 continue
             }
             var quoted = false
             while body.first == ">" { body = body.dropFirst().drop(while: { $0 == " " }); quoted = true }
-            if quoted { s.color.a = UInt8(Double(s.color.a) * 0.65); s.indent += s.size; s.italic = true }
+            if quoted {
+                s.color.a = UInt8(Double(s.color.a) * 0.65)
+                s.rule = Rule(.bar, x0: s.indent + s.size * 0.3, x1: 0)
+                s.indent += s.size
+                s.italic = true
+            }
             let hashes = body.prefix(while: { $0 == "#" }).count
             if (1...6).contains(hashes), body.dropFirst(hashes).first == " " {
                 body = body.dropFirst(hashes).drop(while: { $0 == " " })
@@ -350,19 +532,121 @@ struct CoreTextBoxDrawer: TextBoxDrawing {
                 var bullet = marker.ordered ?? "•"
                 if body.hasPrefix("[ ] ") { bullet = "☐"; body = body.dropFirst(4) }
                 else if body.hasPrefix("[x] ") || body.hasPrefix("[X] ") { bullet = "☑"; body = body.dropFirst(4) }
-                s.indent += s.size * 1.4
-                s.hang = s.size * 1.4
+                let level = quoted ? 0 : lists.items[index] ?? 0
+                s.indent += contentIndent(level)
+                s.hang = hang(level)
                 out.append(NSAttributedString(string: bullet + "\t", attributes: attributes(s)))
+            } else if !quoted, let level = lists.continuations[index] {
+                // A paragraph indented under a list item belongs to it.
+                s.indent += contentIndent(level)
             }
-            if body.hasPrefix("|") || body.contains(" | ") {
-                var cells = body.split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
-                if cells.first == "" { cells.removeFirst() }
-                if cells.last == "" { cells.removeLast() }
-                body = Substring(cells.joined(separator: "\t"))
-            }
-            appendInline(String(body), style: s, into: out, math: appendMath)
+            inline(String(body), s, into: out)
         }
         return Built(text: out, math: math, color: color)
+    }
+
+    /// List structure of a box's lines, CommonMark-style: an item whose marker is indented at least as far as the
+    /// open item's text is nested in it; a plain line indented that far continues it.
+    struct ListScan {
+        /// Line index → nesting level (0 = top) of list items.
+        var items: [Int: Int] = [:]
+        /// Line index → level of the item a plain line continues.
+        var continuations: [Int: Int] = [:]
+        /// Level → digits of the widest ordered marker («10.» → 2).
+        var digits: [Int: Int] = [:]
+    }
+
+    static func scanLists(_ lines: [String]) -> ListScan {
+        var scan = ListScan()
+        var open: [Int] = [] // the text column of each open item
+        var inFence = false
+        var fence = ""
+        for (i, line) in lines.enumerated() {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
+                let marker = String(trimmed.prefix(3))
+                if !inFence { inFence = true; fence = marker } else if marker == fence { inFence = false }
+                open.removeAll()
+                continue
+            }
+            if inFence || trimmed.isEmpty { continue }
+            var lead = 0
+            for c in line { if c == " " { lead += 1 } else if c == "\t" { lead += 4 - lead % 4 } else { break } }
+            while let top = open.last, lead < top { open.removeLast() }
+            if let marker = listMarker(Substring(trimmed)) {
+                let level = open.count
+                scan.items[i] = level
+                if let ordered = marker.ordered { scan.digits[level] = max(scan.digits[level] ?? 0, ordered.count - 1) }
+                open.append(lead + marker.length)
+            } else if !open.isEmpty {
+                scan.continuations[i] = open.count - 1
+            }
+        }
+        return scan
+    }
+
+    /// A table row (or its separator): starts with `|`, or has cells split by ` | `; not a heading, quote or list item.
+    static func isTableRow(_ t: String) -> Bool {
+        guard let f = t.first, f != "#", f != ">", listMarker(Substring(t)) == nil else { return false }
+        return t.hasPrefix("|") || isTableSeparator(t) || t.contains(" | ")
+    }
+
+    /// The cells of a table row (outer pipes dropped, `\|` kept as a pipe).
+    static func tableCells(_ t: String) -> [String] {
+        let marked = t.replacingOccurrences(of: "\\|", with: "\u{E003}")
+        var cells = marked.split(separator: "|", omittingEmptySubsequences: false)
+            .map { $0.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "\u{E003}", with: "|") }
+        if cells.first == "" { cells.removeFirst() }
+        if cells.last == "" { cells.removeLast() }
+        return cells
+    }
+
+    /// A TeX error message split into prose and the TeX it quotes (`true`): control sequences (`\foo`, `\\`, `\{`),
+    /// drawn in the source's monospace so a backslash never looks like a bar.
+    static func errorMessageRuns(_ message: String) -> [(String, Bool)] {
+        var out: [(String, Bool)] = []
+        var prose = ""
+        var i = message.startIndex
+        while i < message.endIndex {
+            guard message[i] == "\\" else { prose.append(message[i]); i = message.index(after: i); continue }
+            var j = message.index(after: i)
+            if j < message.endIndex {
+                if message[j].isASCII && message[j].isLetter {
+                    while j < message.endIndex, message[j].isASCII, message[j].isLetter { j = message.index(after: j) }
+                } else {
+                    j = message.index(after: j)
+                }
+            }
+            if !prose.isEmpty { out.append((prose, false)); prose = "" }
+            out.append((String(message[i..<j]), true))
+            i = j
+        }
+        if !prose.isEmpty { out.append((prose, false)) }
+        return out
+    }
+
+    /// MathJax's message for a formula that is not in the box's cache (memoized after the first ask; at most
+    /// `budget` seconds of engine time per box). Nil when it typesets now or MathJax is unavailable.
+    static func mathErrorMessage(tex: String, display: Bool, size: Double, budget: inout Double) -> String? {
+        guard budget > 0, let engine = try? MathTypesetter.shared() else { return nil }
+        let start = DispatchTime.now().uptimeNanoseconds
+        defer { budget -= Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9 }
+        do {
+            _ = try engine.typeset(tex: tex, display: display, fontSize: size)
+            return nil
+        } catch let e as MathError {
+            return e.message
+        } catch {
+            return nil
+        }
+    }
+
+    /// Link text color: the accent blue, lighter when the text is light (dark paper); the text's alpha.
+    static func linkColor(for text: RGBAColor) -> RGBAColor {
+        let luminance = (0.2126 * Double(text.r) + 0.7152 * Double(text.g) + 0.0722 * Double(text.b)) / 255
+        var c = luminance > 0.5 ? RGBAColor(r: 0x7A, g: 0xA8, b: 0xFF) : RGBAColor(r: 0x2B, g: 0x59, b: 0xC3)
+        c.a = text.a
+        return c
     }
 
     /// Inline Markdown: `\x` escapes, code spans, `**`/`__` bold, `*`/`_` italic, `~~` strike, links and images (their
@@ -380,6 +664,7 @@ struct CoreTextBoxDrawer: TextBoxDrawing {
         }
         var i = 0
         var spanIndex = 0
+        var alt = false
         func at(_ k: Int) -> UInt16? { k < chars.count ? chars[k] : nil }
         let star: UInt16 = 0x2A, under: UInt16 = 0x5F, tilde: UInt16 = 0x7E, tick: UInt16 = 0x60, back: UInt16 = 0x5C
         while i < chars.count {
@@ -412,13 +697,19 @@ struct CoreTextBoxDrawer: TextBoxDrawing {
             if c == star || (c == under && isBoundary(at(i - 1)) != isBoundary(at(i + 1))) {
                 flush(); style.emphasis.toggle(); i += 1; continue
             }
-            if c == 0x21, at(i + 1) == 0x5B { i += 1; continue } // "![alt](…)" → alt
+            if c == 0x21, at(i + 1) == 0x5B { alt = true; i += 1; continue } // "![alt](…)" → alt, as plain text
             if c == 0x5B, let close = chars[(i + 1)...].firstIndex(of: 0x5D), at(close + 1) == 0x28,
                let paren = chars[(close + 1)...].firstIndex(of: 0x29) {
-                buffer.append(contentsOf: chars[(i + 1)..<close])
+                flush()
+                var link = style
+                link.link = !alt
+                out.append(NSAttributedString(string: String(decoding: chars[(i + 1)..<close], as: UTF16.self)
+                    .precomposedStringWithCanonicalMapping, attributes: attributes(link)))
+                alt = false
                 i = paren + 1
                 continue
             }
+            alt = false
             buffer.append(c)
             i += 1
         }
@@ -463,26 +754,33 @@ struct CoreTextBoxDrawer: TextBoxDrawing {
         }
     }
 
+    /// `tabs`: tab stops (nil = one at `indent`, where a list item's text starts after its bullet); further tabs
+    /// fall every `tabInterval` points (CoreText's default interval is 0: every tab past the last stop had no width).
     static func paragraph(alignment: CTTextAlignment, lineBreak: CTLineBreakMode = .byWordWrapping, indent: Double = 0,
-                          firstLine: Double? = nil) -> CTParagraphStyle {
+                          firstLine: Double? = nil, tabs stops: [(location: Double, alignment: CTTextAlignment)]? = nil,
+                          tabInterval: Double = 28) -> CTParagraphStyle {
         var align = alignment
         var mode = lineBreak
         var head = CGFloat(indent)
         var first = CGFloat(firstLine ?? indent)
-        var tabs: CFArray? = [CTTextTabCreate(.left, indent, nil)] as CFArray
+        var interval = CGFloat(tabInterval)
+        var tabs: CFArray? = (stops ?? [(indent, .left)]).map { CTTextTabCreate($0.alignment, $0.location, nil) } as CFArray
         return withUnsafeBytes(of: &align) { a in
             withUnsafeBytes(of: &mode) { m in
                 withUnsafeBytes(of: &head) { h in
                     withUnsafeBytes(of: &first) { f in
                         withUnsafeBytes(of: &tabs) { t in
+                          withUnsafeBytes(of: &interval) { iv in
                             let settings = [
                                 CTParagraphStyleSetting(spec: .alignment, valueSize: MemoryLayout<CTTextAlignment>.size, value: a.baseAddress!),
                                 CTParagraphStyleSetting(spec: .lineBreakMode, valueSize: MemoryLayout<CTLineBreakMode>.size, value: m.baseAddress!),
                                 CTParagraphStyleSetting(spec: .headIndent, valueSize: MemoryLayout<CGFloat>.size, value: h.baseAddress!),
                                 CTParagraphStyleSetting(spec: .firstLineHeadIndent, valueSize: MemoryLayout<CGFloat>.size, value: f.baseAddress!),
                                 CTParagraphStyleSetting(spec: .tabStops, valueSize: MemoryLayout<CFArray?>.size, value: t.baseAddress!),
+                                CTParagraphStyleSetting(spec: .defaultTabInterval, valueSize: MemoryLayout<CGFloat>.size, value: iv.baseAddress!),
                             ]
                             return CTParagraphStyleCreate(settings, settings.count)
+                          }
                         }
                     }
                 }
@@ -494,11 +792,14 @@ struct CoreTextBoxDrawer: TextBoxDrawing {
         var a: [NSAttributedString.Key: Any] = [
             NSAttributedString.Key(kCTFontAttributeName as String): font(s.mono ? .mono : s.font, size: s.size,
                                                                          bold: s.bold || s.strong, italic: s.italic || s.emphasis),
-            NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGDisplayListRenderer.cgColor(s.color),
+            NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGDisplayListRenderer.cgColor(s.link ? linkColor(for: s.color) : s.color),
             NSAttributedString.Key(kCTParagraphStyleAttributeName as String): paragraph(alignment: s.alignment, indent: s.indent,
-                                                                                        firstLine: s.indent - s.hang),
+                                                                                        firstLine: s.indent - s.hang, tabs: s.tabs,
+                                                                                        tabInterval: s.size * 2),
         ]
         if s.strike { a[strikeKey] = true }
+        if s.link { a[NSAttributedString.Key(kCTUnderlineStyleAttributeName as String)] = CTUnderlineStyle.single.rawValue as NSNumber }
+        if let r = s.rule { a[ruleKey] = r }
         return a
     }
 

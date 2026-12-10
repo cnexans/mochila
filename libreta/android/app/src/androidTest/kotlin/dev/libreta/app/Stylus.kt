@@ -66,10 +66,13 @@ object Stylus {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     }
 
-    fun line(from: PointF, to: PointF, steps: Int = 16, pressure: (Float) -> Float = { 0.3f + 0.6f * it }, tiltDeg: Float = 30f): List<Sample> =
+    fun line(
+        from: PointF, to: PointF, steps: Int = 16, pressure: (Float) -> Float = { 0.3f + 0.6f * it }, tiltDeg: Float = 30f,
+        orientationDeg: Float = 45f,
+    ): List<Sample> =
         (0..steps).map { k ->
             val f = k.toFloat() / steps
-            Sample(PointF(from.x + (to.x - from.x) * f, from.y + (to.y - from.y) * f), pressure(f), tiltDeg, 45f)
+            Sample(PointF(from.x + (to.x - from.x) * f, from.y + (to.y - from.y) * f), pressure(f), tiltDeg, orientationDeg)
         }
 
     fun tap(p: PointF, tool: Int = MotionEvent.TOOL_TYPE_STYLUS) = stroke(listOf(Sample(p), Sample(p)), tool, stepMs = 30)

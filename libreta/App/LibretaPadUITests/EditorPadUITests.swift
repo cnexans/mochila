@@ -38,6 +38,29 @@ final class EditorPadUITests: PadUITestCase {
         XCTAssertEqual(strokeBlobs(nb.id), before, "point blobs are byte-equal after relaunch")
     }
 
+    // MARK: CA6
+
+    /// CA6 on iPad (round 4: only the Mac had a test): draw, then hold still 1 s before lifting → a clean line;
+    /// the same stroke without the hold stays freehand.
+    func test_CA6_drawAndHoldSnapsToAShape() throws {
+        let nb = try openSeeded()
+        selectTool("ballpoint")
+        pagePoint(1, 100, 300).press(forDuration: 0.05, thenDragTo: pagePoint(1, 420, 310), withVelocity: 600,
+                                     thenHoldForDuration: 1.0)
+        let stored = waitForElements(nb.id, count: 1)
+        guard case .stroke(let style, let blob) = try XCTUnwrap(stored.first).content else { return XCTFail("not a stroke") }
+        XCTAssertEqual(style.shape?.kind, ShapeKind.line.rawValue, "draw-and-hold did not snap to a line")
+        let pts = try StrokeBlob.decode(blob).points
+        let first = try XCTUnwrap(pts.first), last = try XCTUnwrap(pts.last)
+        XCTAssertEqual(first.y, last.y, accuracy: 0.05, "a near-horizontal line snaps horizontal")
+        XCTAssertGreaterThan(last.x - first.x, 250)
+
+        drag(from: (100, 450), to: (420, 460))
+        let both = waitForElements(nb.id, count: 2)
+        guard case .stroke(let free, _) = both[1].content else { return XCTFail("not a stroke") }
+        XCTAssertNil(free.shape, "a stroke without the hold is not snapped")
+    }
+
     // MARK: CA4
 
     /// CA4: once a Pencil was seen, a finger never inks: one finger scrolls, two pinch-zoom; «Dibujar con el dedo»
@@ -148,6 +171,75 @@ final class EditorPadUITests: PadUITestCase {
         waitForElements(nb.id, page: 2, count: 1)
         undo()
         waitForElements(nb.id, page: 2, count: 0)
+    }
+
+    /// CA5 «rotates» on iPad. Finding (round 4): the floating selection menu covered the rotate handle (its frame
+    /// ended 28 pt above the box, the handle is ≈ 37 pt above), so a press on the handle went to the menu and a lasso
+    /// selection of strokes, text or several kinds could not be rotated.
+    func test_CA5_rotateHandleRotatesAMixedSelection() throws {
+        let png = try writePNG("foto.png", width: 400, height: 300)
+        var image: Element!, stroke: Element!
+        let nb = try openSeeded("Girar") { nb in
+            stroke = try self.addStroke(nb.id, from: (150, 380), to: (420, 380), width: 4)
+            _ = try self.addText(nb.id, "Texto", at: (160, 420))
+            let asset = try self.store.importImage(fileURL: png)
+            let pageId = try self.store.pages(notebookId: nb.id)[0].id
+            image = try self.store.addElements([.image(ImageData(frame: Rect(x: 200, y: 480, w: 160, h: 120), assetId: asset.id))],
+                                               pageId: pageId)[0]
+        }
+        selectTool("lasso")
+        tapButton("Rectangular")
+        drag(from: (120, 340), to: (490, 650))
+        XCTAssertTrue(element(AccessibilityID.selectionMenu).waitForExistence(timeout: uiTimeout), "no selection menu")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+
+        // The rotate handle: `SelectionGeometry.rotateDistance` (26) / `PadCanvasView.handleScale` (0.7) screen points
+        // above the selection box (the elements' bounds grown by 4 pt).
+        let box = try XCTUnwrap(Lasso.selectionBounds(elements(nb.id))).outsetBy(4)
+        let zoom = page(1).frame.width / pageSize(1).width
+        let handle = (box.center.x, box.minY - 26 / (zoom * 0.7))
+        XCTAssertFalse(element(AccessibilityID.selectionMenu).frame.contains(pagePoint(1, handle.0, handle.1).screenPoint),
+                       "the menu covers the rotate handle")
+        // Drag it a quarter turn clockwise around the box's center.
+        let r = box.center.y - handle.1
+        pagePoint(1, handle.0, handle.1).press(forDuration: 0.2, thenDragTo: pagePoint(1, box.center.x + r, box.center.y),
+                                               withVelocity: 300, thenHoldForDuration: 0.1)
+        XCTAssertTrue(waitUntil {
+            guard case .image(let img)? = self.elements(nb.id).first(where: { $0.id == image.id })?.content else { return false }
+            return abs(img.rotation - 90) < 6
+        }, "the image was not rotated by the handle")
+        let turned = try XCTUnwrap(elements(nb.id).first { $0.id == stroke.id })
+        XCTAssertGreaterThan(turned.bounds.h, turned.bounds.w, "the horizontal stroke is vertical now")
+        // One undo step puts everything back.
+        tap(AccessibilityID.editorUndo)
+        XCTAssertTrue(waitUntil {
+            guard case .image(let img)? = self.elements(nb.id).first(where: { $0.id == image.id })?.content else { return false }
+            return img.rotation == 0 && self.elements(nb.id).first(where: { $0.id == stroke.id })?.bounds == stroke.bounds
+        }, "undo did not restore the selection")
+    }
+
+    /// Lasso «drag a selection onto another page (thumbnail or scroll)» on iPad (round 4 finding): the rail's
+    /// thumbnails take a dragged selection.
+    func test_selectionDropsOnAThumbnail() throws {
+        var a: Element!
+        let nb = try openSeeded(pages: 3) { nb in
+            a = try self.addStroke(nb.id, from: (150, 200), to: (450, 200), width: 4)
+        }
+        XCTAssertTrue(element(AccessibilityID.thumbnail(3)).waitForExistence(timeout: uiTimeout), "thumbnails not shown")
+        selectTool("lasso")
+        tapButton("Rectangular")
+        drag(from: (100, 150), to: (500, 250))
+        XCTAssertTrue(element(AccessibilityID.selectionMenu).waitForExistence(timeout: uiTimeout), "no selection menu")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        pagePoint(1, 300, 200).press(forDuration: 0.3, thenDragTo: element(AccessibilityID.thumbnail(3)).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)),
+                                     withVelocity: 400, thenHoldForDuration: 0.4)
+        let moved = waitForElements(nb.id, page: 3, count: 1)
+        waitForElements(nb.id, page: 1, count: 0)
+        XCTAssertEqual(moved.first?.id, a.id)
+        XCTAssertEqual(moved.first?.bounds ?? .zero, a.bounds, "same place on the other page")
+        tap(AccessibilityID.editorUndo)
+        waitForElements(nb.id, page: 1, count: 1)
+        waitForElements(nb.id, page: 3, count: 0)
     }
 
     // MARK: CA7

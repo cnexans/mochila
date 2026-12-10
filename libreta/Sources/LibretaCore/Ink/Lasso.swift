@@ -66,8 +66,8 @@ public struct LassoFilter: OptionSet, Hashable, Sendable {
 /// the width is multiplied by `AffineTransform.scaleFactor` (√|det|), clamped to `Limits.strokeWidthRange`; a
 /// fitted `shape` has its params transformed too. Text boxes: the frame's center is transformed, its size scaled
 /// by the axis scales (`sx = hypot(a, b)`, `sy = |det| / sx`), the font size and cached math metrics by
-/// `scaleFactor` (text boxes stay upright). Images: center transformed, size × (sx, sy), rotation + the
-/// transform's rotation.
+/// `scaleFactor` (text boxes stay upright). Images: center transformed, size × the scales along the image's own
+/// axes (`imageScales`), rotation + the transform's rotation.
 public enum Lasso {
     /// Pasteboard type of copied elements (the payload is `pasteboardData`).
     public static let pasteboardType = "dev.libreta.elements"
@@ -204,6 +204,26 @@ public enum Lasso {
         return (sx, sx > 0 ? det / sx : 0)
     }
 
+    /// Scales of an image's own width and height under `t` (its frame is in the image's unrotated axes, while
+    /// `axisScales` are the page's). With `t` = rotation(φ) · scale(sx, sy) (no shear, what the handles make):
+    /// an image turned by a multiple of 90° scales along its own axes, (sx, sy) at 0° / 180° and (sy, sx) at
+    /// 90° / 270°, so it fills the box the user dragged; any other rotation under a non-uniform scale (or a shear)
+    /// would need a skewed image, so it scales uniformly by √|det| and keeps its shape. "Multiple of 90°" and
+    /// "uniform" are within 1e-9 (relative), identically in both cores.
+    static func imageScales(_ t: AffineTransform, rotation: Double) -> (Double, Double) {
+        let (sx, sy) = axisScales(t)
+        let tolerance = 1e-9 * max(sx, sy)
+        let shear = sx > 0 ? (t.a * t.c + t.b * t.d) / sx : 0
+        let quarters = rotation.isFinite ? rotation / 90 : 0
+        let nearest = quarters.rounded()
+        if abs(quarters - nearest) <= 1e-9 {
+            return abs(nearest).truncatingRemainder(dividingBy: 2) == 1 ? (sy, sx) : (sx, sy)
+        }
+        if abs(sx - sy) <= tolerance && abs(shear) <= tolerance { return (sx, sy) }
+        let f = t.scaleFactor
+        return (f, f)
+    }
+
     /// The transform for a selection gesture: scale by (sx, sy) and rotate by `degrees` (clockwise) about `pivot`,
     /// then translate by (dx, dy).
     public static func gestureTransform(pivot: Point, sx: Double = 1, sy: Double = 1, degrees: Double = 0,
@@ -261,7 +281,8 @@ public enum Lasso {
             return .text(data)
         case .image(var data):
             let c = t.apply(data.frame.center)
-            let w = data.frame.w * sx, h = data.frame.h * sy
+            let (ix, iy) = imageScales(t, rotation: data.rotation)
+            let w = data.frame.w * ix, h = data.frame.h * iy
             data.frame = Rect(x: c.x - w / 2, y: c.y - h / 2, w: w, h: h)
             if rot != 0 {
                 var r = InkMath.normalizeDegrees(data.rotation + rot)
@@ -317,9 +338,10 @@ public enum Lasso {
     /// `OperationLog.addElements` on any page (relative z order kept).
     public static func duplicate(_ elements: [Element], dx: Double, dy: Double) throws -> [ElementContent] {
         guard dx.isFinite, dy.isFinite else { throw LibretaError(.invalid, "Desplazamiento no válido") }
-        if dx == 0 && dy == 0 { return elements.map(\.content) }
+        // Copies keep the originals' pencil grain (`keepingGrain`).
+        if dx == 0 && dy == 0 { return elements.map { $0.content.keepingGrain(of: $0.id) } }
         let t = AffineTransform.translation(dx, dy)
-        return try elements.map { try transformed($0.content, by: t, scaleWidths: false) }
+        return try elements.map { try transformed($0.content.keepingGrain(of: $0.id), by: t, scaleWidths: false) }
     }
 
     // MARK: Pasteboard
@@ -332,7 +354,7 @@ public enum Lasso {
             "format": .string("libreta-elements"),
             "version": .int(1),
             "elements": .array(elements.map { e in
-                var o: [String: JSONValue] = ["kind": .string(e.kind.rawValue), "data": e.content.dataJSON]
+                var o: [String: JSONValue] = ["kind": .string(e.kind.rawValue), "data": e.content.keepingGrain(of: e.id).dataJSON]
                 if let b = e.content.strokeBlob { o["stroke"] = .string(b.base64EncodedString()) }
                 return .object(o)
             }),

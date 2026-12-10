@@ -15,6 +15,8 @@ struct PadEditorScreen: View {
     @State private var renameShown = false
     @State private var photosShown = false
     @State private var photoItems: [PhotosPickerItem] = []
+    /// The input hint chip (bottom left): shown for `PadSettings.hintSeconds`, hidden at the first stroke.
+    @State private var hintShown = true
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var scenePhase
 
@@ -47,6 +49,14 @@ struct PadEditorScreen: View {
         .sheet(item: Binding(get: { model.paperSheetPageId.map { PadPaperRequest(pageId: $0) } },
                              set: { model.paperSheetPageId = $0?.pageId })) { req in
             PadPaperSheet(model: model, pageId: req.pageId)
+        }
+        .sheet(isPresented: $model.coverSheetShown) {
+            NewNotebookView(draft: NotebookDraft(notebook: model.notebook), store: app.store, platform: app.platform, coverOnly: true) {
+                model.coverSheetShown = false
+            } onCreate: { draft in
+                model.coverSheetShown = false
+                model.setCover(draft.cover, title: draft.effectiveTitle)
+            }
         }
         .sheet(isPresented: $renameShown) {
             PromptSheet(prompt: .renameNotebook(id: model.notebook.id, title: model.notebook.title)) { title in
@@ -81,7 +91,7 @@ struct PadEditorScreen: View {
         .overlay(alignment: .bottomTrailing) {
             // While a box is typed in, the chips step aside (they sat on the box's first line, over the keyboard).
             if model.textSession == nil {
-                chip(ZoomSteps.label(model.zoom))
+                chip(ZoomSteps.label(model.zoom), alignment: .trailing)
                     .monospacedDigit()
                     .accessibilityLabel("Zoom \(ZoomSteps.label(model.zoom))")
                     .accessibilityIdentifier(AccessibilityID.zoomLabel)
@@ -91,16 +101,31 @@ struct PadEditorScreen: View {
             }
         }
         .overlay(alignment: .bottomLeading) {
-            if model.textSession == nil {
+            // Review round 5: the hint shows for a few seconds when the editor opens or the input mode changes, and
+            // goes away at the first stroke; it never takes touches (a stroke started on it reaches the canvas).
+            if model.textSession == nil && hintShown {
                 chip(settings.hint)
-                    .foregroundStyle(Theme.secondaryText)
+                    .foregroundStyle(Theme.primaryText)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
                     .accessibilityIdentifier(AccessibilityID.inputHint)
             }
+        }
+        .task(id: settings.hint) {
+            hintShown = true
+            try? await Task.sleep(for: .seconds(settings.hintSeconds))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.4)) { hintShown = false }
+        }
+        .onChange(of: model.gestureActive) { _, active in
+            if active && hintShown { withAnimation(.easeOut(duration: 0.25)) { hintShown = false } }
         }
         .clipped()
     }
 
-    private func chip(_ text: String) -> some View {
+    /// A chip in a canvas corner. `alignment`: the side of its 420 pt box it hugs — the corner it is placed in
+    /// (round 4: the zoom chip, in the bottom-right corner, hugged the box's leading edge, ~360 pt from the corner).
+    private func chip(_ text: String, alignment: Alignment = .leading) -> some View {
         // Large text sizes: the hint wraps (up to 3 lines) in a capped width instead of running under the tools.
         Text(text)
             .font(.footnote)
@@ -109,7 +134,7 @@ struct PadEditorScreen: View {
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .padding(.horizontal, 12).padding(.vertical, 6)
             .background(RoundedRectangle(cornerRadius: 10).fill(Theme.floating).shadow(color: .black.opacity(0.12), radius: 2, y: 1))
-            .frame(maxWidth: 420, alignment: .leading)
+            .frame(maxWidth: 420, alignment: alignment)
             .padding(18)
     }
 
@@ -275,7 +300,7 @@ struct PadEditorScreen: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Página \(hit.pageNumber ?? 1)").font(.caption.weight(.semibold)).foregroundStyle(Theme.secondaryText)
-                                Text(hit.snippet.replacingOccurrences(of: "«", with: "").replacingOccurrences(of: "»", with: ""))
+                                Text(SearchHighlight.attributed(hit))
                                     .font(.subheadline).lineLimit(2)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -360,8 +385,14 @@ struct PadEditorScreen: View {
             var name = model.notebook.title
             switch kind {
             case .pdf:
-                data = try model.exportPDF(pageIds: pages)
+                // Written in the background (progress banner with «Cancelar»), then shared.
+                model.commitTextIfNeeded()
                 if pages != nil { name += " — página \(model.currentPageIndex + 1)" }
+                let file = LibraryModel.fileName(name, ext: kind.fileExtension)
+                Task { @MainActor in
+                    if let m = await app.exportPDFAndShare(notebookId: model.notebook.id, pageIds: pages, name: file) { model.message = m }
+                }
+                return
             case .png, .jpeg:
                 guard let p = model.currentPage else { return }
                 data = try model.exportPageImage(p.id, format: kind == .png ? .png : .jpeg)
@@ -393,34 +424,71 @@ struct PadPaperRequest: Identifiable {
     var id: String { pageId }
 }
 
-/// The floating menu over the selection (positioned from the canvas's `selectionRect`): centered above the
-/// selection (below it when there is no room), kept inside the canvas; it scrolls sideways when the canvas is
-/// narrower than the menu (Split View).
+/// The floating menu over the selection (positioned from the canvas's `selectionRect` by
+/// `PadSelectionMenuPlacement`): centered above the selection and above its rotate handle (below the selection when
+/// there is no room), kept inside the canvas. Only the visible capsule takes touches: when it fits there is no
+/// scroll view around it (whose frame, shadow room included, used to cover the rotate handle); when the canvas is
+/// narrower than the menu (Split View) it scrolls sideways.
 struct PadSelectionMenuOverlay: View {
     let model: EditorModel
     let app: AppModel
     let state: PadEditorState
+    /// The menu's own size (the capsule, without shadow room).
     @State private var size: CGSize = CGSize(width: 640, height: 48)
 
     var body: some View {
         GeometryReader { geo in
             if let rect = state.selectionRect, model.selection != nil {
-                let w = min(size.width, max(geo.size.width, 100))
-                let h = size.height
-                let above = rect.minY - h - 28
-                let y = above >= 0 ? above : min(rect.maxY + 2, geo.size.height - h)
-                let x = min(max(0, rect.midX - w / 2), max(0, geo.size.width - w))
-                ScrollView(.horizontal, showsIndicators: false) {
-                    PadSelectionMenu(model: model, app: app, state: state)
-                        .fixedSize()
-                        .padding(12) // room for the shadow
-                        .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+                let f = PadSelectionMenuPlacement.frame(selection: rect, menu: size, container: geo.size)
+                if size.width <= geo.size.width {
+                    menu
+                        .frame(width: f.width, height: f.height)
+                        .position(x: f.midX, y: f.midY)
+                } else {
+                    let room = PadSelectionMenuPlacement.shadowRoom
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        menu
+                            .padding(.horizontal, room)
+                            .padding(.vertical, room) // the shadow, clipped by the scroll view otherwise
+                    }
+                    .frame(width: f.width, height: f.height + 2 * room)
+                    .position(x: f.midX, y: f.midY)
                 }
-                .scrollDisabled(size.width <= w)
-                .frame(width: w, height: h)
-                .position(x: x + w / 2, y: max(0, y) + h / 2)
             }
         }
+    }
+
+    private var menu: some View {
+        PadSelectionMenu(model: model, app: app, state: state)
+            .fixedSize()
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+    }
+}
+
+/// Where the iPad's selection menu goes (canvas coordinates). Above the selection it clears the rotate handle,
+/// drawn `SelectionGeometry.rotateDistance / PadCanvasView.handleScale` (≈ 37 pt) above the box and grabbed within
+/// `PadCanvasView.handleTolerance` (22 pt) of it; below the selection it clears the corner handles' touch area.
+/// Round 4 finding: the menu's frame ended 28 pt above the box, over the handle, so a lasso selection could not be
+/// rotated on iPad.
+enum PadSelectionMenuPlacement {
+    /// Room for the menu's shadow around the capsule (inside the scroll view only, in narrow windows).
+    static let shadowRoom = 12.0
+    static let gap = 6.0
+    /// From the selection box's top to the menu's bottom.
+    static var clearanceAbove: Double {
+        SelectionGeometry.rotateDistance / PadCanvasView.handleScale + PadCanvasView.handleTolerance + gap
+    }
+    /// From the selection box's bottom to the menu's top.
+    static var clearanceBelow: Double { PadCanvasView.handleTolerance + gap }
+
+    /// The visible menu (`menu`: its size) for a selection box `selection` in a canvas of size `container`.
+    static func frame(selection: CGRect, menu: CGSize, container: CGSize) -> CGRect {
+        let w = min(menu.width, max(container.width, 100))
+        let h = menu.height
+        let above = selection.minY - clearanceAbove - h
+        let y = above >= 0 ? above : max(0, min(selection.maxY + clearanceBelow, container.height - h))
+        let x = min(max(0, selection.midX - w / 2), max(0, container.width - w))
+        return CGRect(x: x, y: y, width: w, height: h)
     }
 }
 

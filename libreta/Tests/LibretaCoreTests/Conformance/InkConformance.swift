@@ -21,6 +21,21 @@ enum InkConformance {
             let texture = outline.paint.grain ?? GrainTexture(seed: 0, scale: 1, strength: 0)
             o["alpha"] = .array(try probes.map { .number(round4(InkGeometry.grainAlpha(x: try point($0).x, y: try point($0).y, texture: texture))) })
             return .object(o)
+        case "ink.budget":
+            // The render budget (review round 4): the whole stroke's cost and the step it is drawn with.
+            let style = try StrokeStyle(json: input["style"])
+            let pts = try StoragePure.points(input["points"])
+            let tapered = InkGeometry.taperedPressures(pts, style: style)
+            let whole = InkGeometry.outline(points: pts, style: style)
+            let (_, builder, step) = InkGeometry.budgetedOutline(tapered, style: style)
+            var full = OutlineBuilder(samples: InkGeometry.outlineSamples(InkGeometry.densify(tapered, roll: style.tool == .highlighter), style: style),
+                                      chisel: style.tool == .highlighter)
+            full.build()
+            return .object(["step": .int(step), "wholeCommands": .int(full.commands.count),
+                            "commands": .int(builder.commands.count),
+                            "cost": .number(InkGeometry.outlineCost(full.commands, bounds: full.bounds.rect).rounded()),
+                            "budgetedCost": .number(InkGeometry.outlineCost(builder.commands, bounds: builder.bounds.rect).rounded()),
+                            "outlineCommands": .int(whole.paths.map(\.commands.count).reduce(0, +))])
         case "ink.profile":
             let tool = try tool(input)
             let p = InkGeometry.profile(for: tool)
@@ -65,6 +80,8 @@ enum InkConformance {
             })
         case "ink.seed":
             return .string(hex(InkGeometry.seed(forElementId: try StoragePure.str(input, "id"))))
+        case "ink.grainSeed":
+            return .string(hex(InkGeometry.grainSeed(of: try element(input["element"]))))
         case "eraser.erase":
             let mode = EraserMode(rawValue: try StoragePure.str(input, "mode"))
             guard let mode else { throw LibretaError(.invalid, "conformance: mode") }
@@ -74,7 +91,11 @@ enum InkConformance {
                             "splits": .array(try r.splits.map { s in
                                 .object(["id": .string(s.id), "pieces": .array(try s.pieces.map { try pointsJSON($0.strokePoints() ?? []) })])
                             }),
-                            "pieceCount": .int(r.pieces.count)])
+                            "pieceCount": .int(r.pieces.count),
+                            "pieceGrains": .array(r.pieces.map { p -> JSONValue in
+                                if case .stroke(let st, _) = p, let g = st.grain { return .string(hex(g)) }
+                                return .null
+                            })])
         case "eraser.split":
             let pieces = Eraser.split(points: try StoragePure.points(input["points"]), style: try StrokeStyle(json: input["style"]),
                                       path: try pointList(input["path"]), radius: input["radius"]?.doubleValue ?? 0)

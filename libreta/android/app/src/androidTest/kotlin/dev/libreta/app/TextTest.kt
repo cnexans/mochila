@@ -108,4 +108,61 @@ class TextTest : EditorTestBase() {
         assertTrue(compose.onAllNodes(hasTestTag("text.done")).fetchSemanticsNodes().isNotEmpty())
         @Suppress("UNUSED_VARIABLE") val unused = TextData.of(Rect(0.0, 0.0, 1.0, 1.0), "")
     }
+
+    /**
+     * Round 5, finding «A text box near the bottom of the page shows its TeX error cut off by the keyboard's text bar»:
+     * a box on the last line of the last page, with a formula that does not typeset, keeps the box and its whole note
+     * 16 dp above the canvas's bottom (the text bar when the keyboard is up): the canvas scrolls past the page for it,
+     * and goes back when the editing ends.
+     */
+    @Test
+    fun texErrorUnderABoxAtTheBottomOfTheLastPageStaysVisible() {
+        assumeTrue("MathJax runs on the device", runBlocking { MathSupport.awaitReady(30_000) })
+        val v = openEditor()
+        val last = pageIds.last()
+        val height = storePages().last().paper.height
+        ui { v.scrollToPage(pageIds.size - 1) }
+        ui { v.newTextBox(last, dev.libreta.core.Point(80.0, height - 14), "") }
+        eventually(what = "text editor") { v.textEditor }
+        compose.runOnUiThread {
+            compose.activity.getSystemService(InputMethodManager::class.java).showSoftInput(v.textEditor!!, 0)
+        }
+        ui { v.textEditor!!.setText("Hola mundo \$\\foo\$") }
+        val shown = eventually(what = "TeX error under the box") { v.mathErrorText }
+        assertTrue("message: $shown", shown.contains("\\foo"))
+        val density = compose.activity.resources.displayMetrics.density
+        // Box and note above the canvas's bottom edge by 16 dp, once laid out (the keyboard may still be sliding in).
+        eventually(timeoutMs = 20_000, what = "box and note above the bar") {
+            var ok = false
+            ui { ok = (v.editorBottomWithNote ?: Int.MAX_VALUE) + 16 * density <= v.height + 2 * density }
+            if (ok) true else null
+        }
+        compose.onNodeWithTag("text.done").performClick()
+        // The room below the page goes away with the editing.
+        eventually(what = "canvas back to the page's end") {
+            var ok = false
+            ui { ok = v.pageScreenRect(pageIds.size - 1).bottom >= v.height - 40 * density }
+            if (ok) true else null
+        }
+    }
+
+    /**
+     * Round 5, finding «Android: a formula inside a heading is drawn at body size»: a formula takes its run's size (the
+     * cached SVG rescaled), so in a `##` heading it is 1.35× the body's, as in the Apple drawer.
+     */
+    @Test
+    fun formulaInAHeadingIsHeadingSized() {
+        assumeTrue("MathJax runs on the device", runBlocking { MathSupport.awaitReady(30_000) })
+        val m = MathTypesetter.shared!!.typeset("x^2", false, 14.0)
+        fun formula(markdown: String): TextBoxPainter.MathRun {
+            val data = TextData.of(Rect(0.0, 0.0, 400.0, 40.0), markdown).copy(math = listOf(m))
+            val text = TextBoxPainter.layout(data).text as android.text.Spanned
+            return text.getSpans(0, text.length, TextBoxPainter.MathRun::class.java).single()
+        }
+        val body = formula("Titulo y \$x^2\$")
+        val heading = formula("## Titulo **negrita** y \$x^2\$")
+        assertEquals(m.height, body.math.height, 0.011)
+        assertEquals(m.height * 1.35, heading.math.height, 0.02)
+        assertEquals(m.width * 1.35, heading.math.width, 0.02)
+    }
 }

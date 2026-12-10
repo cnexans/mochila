@@ -44,6 +44,7 @@ import dev.libreta.core.InkStabilizer
 import dev.libreta.core.InkTool
 import dev.libreta.core.Lasso
 import dev.libreta.core.LassoFilter
+import dev.libreta.core.Page
 import dev.libreta.core.PageRenderer
 import dev.libreta.core.PaperColor
 import dev.libreta.core.Point
@@ -163,6 +164,15 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
         return PageHit(best, pages[best].id, Point(cx - o.x, cy - o.y))
     }
 
+    /** Whether a hit lies on its page's paper, or within [PAPER_MARGIN_DP] of it (on screen). */
+    private fun onPaper(hit: PageHit): Boolean {
+        val page = model.state.value.pages.getOrNull(hit.index) ?: return false
+        val m = PAPER_MARGIN_DP * density / scale
+        return hit.point.x >= -m && hit.point.y >= -m && hit.point.x <= page.paper.width + m && hit.point.y <= page.paper.height + m
+    }
+
+    private fun offPaper(e: MotionEvent, k: Int = 0): Boolean = pageAt(e.getX(k), e.getY(k))?.let { !onPaper(it) } ?: true
+
     private fun pointOn(pageIndex: Int, sx: Float, sy: Float): Point {
         val o = pageOrigin(pageIndex)
         return Point((sx + offX) / scale - o.x, (sy + offY) / scale - o.y)
@@ -173,7 +183,9 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
         val s = scale
         val cw = contentW * s
         offX = if (cw <= width) -(width - cw) / 2 else offX.coerceIn(0.0, cw - width)
-        val ch = contentH * s
+        // While a text box is edited the canvas may scroll past the last page (by [editorOverscroll]), so the box and
+        // its TeX note can rise above the keyboard's text bar.
+        val ch = contentH * s + editorOverscroll
         offY = if (ch <= height) 0.0 else offY.coerceIn(0.0, ch - height)
     }
 
@@ -282,7 +294,12 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
     }
 
     private var editor: EditText? = null
-    private val multiplyPaint = Paint().apply { blendMode = android.graphics.BlendMode.MULTIPLY }
+    private val multiplyPaint = DisplayListPainter.layerPaint(dev.libreta.core.BlendMode.MULTIPLY)
+    private val normalLayerPaint = DisplayListPainter.layerPaint(dev.libreta.core.BlendMode.NORMAL)
+
+    /** The wet highlighter's layer paint on [page]: the committed highlighter layer's blend (internal: tests). */
+    internal fun highlighterPaint(page: Page?): Paint =
+        if (page != null && PageRenderer.highlighterBlend(page) == dev.libreta.core.BlendMode.NORMAL) normalLayerPaint else multiplyPaint
 
     init {
         setWillNotDraw(false)
@@ -385,10 +402,13 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
         val bs = RenderService.bucketScale(bucket)
         val f = (s / bs).toFloat()
         val tilesMissing = HashMap<String, Boolean>()
+        loadingHint = false
+        val near = HashSet<String>()
         for (i in state.pages.indices) {
             val r = pageScreenRect(i)
             if (r.bottom < 0 || r.top > height) continue
             val page = state.pages[i]
+            for (k in max(0, i - 1)..min(state.pages.size - 1, i + 1)) near += state.pages[k].id
             canvas.drawRect(r.left + 2 * density, r.top + 3 * density, r.right + 2 * density, r.bottom + 3 * density, paperShadow)
             val scene = model.scene(page.id)
             val version = model.version(page.id)
@@ -428,8 +448,16 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
                 val preview = model.render.preview(page.id, version, previewWidth) ?: model.render.stalePreview(page.id, version, previewWidth)
                 if (preview != null) canvas.drawBitmap(preview, null, r, bitmapPaint)
                 else {
+                    // Nothing of this page rendered yet (a cold open of a heavy page): its paper — color, rules, grid —
+                    // is drawn at once from the core's geometry, and a thin bar says the ink is on its way (review
+                    // round 5: the page stayed blank paper for seconds until every stroke was outlined).
                     placeholder.color = dev.libreta.core.PaperPalette.colors(page.paper.color).paper.argb
                     canvas.drawRect(r, placeholder)
+                    drawPaper(canvas, i, page)
+                    if (scene == null || scene.elements.isNotEmpty()) {
+                        loadingHint = true
+                        drawLoadingHint(canvas, r)
+                    }
                 }
             }
             if (scene != null && model.render.preview(page.id, version, previewWidth) == null) {
@@ -439,16 +467,56 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
             if (!visible) continue
             tilesMissing[page.id] = missing
         }
+        // Scenes (and the outlines they share) of pages far from the visible ones are let go; the selection's page
+        // keeps its own.
+        state.selection?.let { near += it.pageId }
+        model.retainScenes(near)
         // Committed strokes the tiles do not show yet.
         pending.removeAll { p -> p.version != Int.MAX_VALUE && tilesMissing[p.pageId] == false && model.version(p.pageId) >= p.version }
         drawComplete = tilesMissing.values.none { it } && pending.isEmpty()
-        for (p in pending) {
-            val i = model.pageIndex(p.pageId)
+        for ((pageId, group) in pending.groupBy { it.pageId }) {
+            val i = model.pageIndex(pageId)
             if (i < 0) continue
-            withPage(canvas, i) { drawOutline(it, p.outline, null) }
+            withPage(canvas, i) { drawOutlinesOnPage(it, state.pages[i], group.map { p -> p.outline }) }
         }
         drawOverlays(canvas, state)
+        if (loadingHint) postInvalidateOnAnimation()
     }
+
+    /** A page's paper drawn from the core's geometry (placeholder while nothing of the page is rendered). */
+    private fun drawPaper(canvas: Canvas, i: Int, page: Page) {
+        val ink = model.ink(page.id)
+        val r = pageScreenRect(i)
+        canvas.save()
+        canvas.clipRect(max(0f, r.left), max(0f, r.top), min(width.toFloat(), r.right), min(height.toFloat(), r.bottom))
+        withPage(canvas, i) { c ->
+            DisplayListPainter.drawItems(c, ink.paper(page), null, PaintContext(null, scale.toFloat(), paths = ink.paths))
+        }
+        canvas.restore()
+    }
+
+    private val loadingPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /** A thin indeterminate bar along the top of the visible part of a page whose ink is still being rendered. */
+    private fun drawLoadingHint(canvas: Canvas, r: RectF) {
+        val top = max(0f, r.top)
+        val left = max(0f, r.left)
+        val right = min(width.toFloat(), r.right)
+        val w = right - left
+        if (w <= 0) return
+        val h = 3 * density
+        loadingPaint.color = 0x332B59C3
+        canvas.drawRect(left, top, right, top + h, loadingPaint)
+        val phase = (SystemClock.uptimeMillis() % 1400L) / 1400f
+        val seg = w * 0.3f
+        val x = left - seg + (w + seg) * phase
+        loadingPaint.color = 0xCC2B59C3.toInt()
+        canvas.drawRect(max(left, x), top, min(right, x + seg), top + h, loadingPaint)
+    }
+
+    /** Whether the last frame showed the «ink still rendering» bar over a page (tests). */
+    var loadingHint = false
+        private set
 
     /** The last frame showed current tiles only (no stale tile, placeholder or pending overlay; tests). */
     var drawComplete = false
@@ -472,19 +540,41 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
         canvas.restore()
     }
 
-    private fun drawOutline(canvas: Canvas, outline: InkOutline, alphaOverride: Int?) {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val c = outline.paint.color
-        val a = alphaOverride ?: (c.a * outline.paint.opacity).roundToInt().coerceIn(0, 255)
-        paint.color = (a shl 24) or (c.r shl 16) or (c.g shl 8) or c.b
-        for (p in outline.paths) canvas.drawPath(DisplayListPainter.path(p), paint)
+    /**
+     * Display items of a page drawn as its tiles draw them (review round 5): «automatic» ink and text resolved for the
+     * page's paper (`PageRenderer.onPage`), highlighter fills composited in a layer with the page's blend (normal on
+     * dark paper without a background, multiply elsewhere). The selection, the eraser preview and pending strokes go
+     * through here; drawn as stored, a highlight vanished on «Negra» while selected and default ink moved between day
+     * and night paper was invisible while dragged.
+     */
+    private fun drawOnPage(c: Canvas, page: Page, highlighter: List<DisplayItem>, content: List<DisplayItem>) {
+        val ctx = PaintContext(model.render.assets, scale.toFloat())
+        if (highlighter.isNotEmpty()) {
+            val blend = PageRenderer.highlighterBlend(page)
+            c.saveLayer(null, highlighterPaint(page))
+            DisplayListPainter.drawItems(c, highlighter.map { PageRenderer.onPage(it, page.paper.color, blend) }, model.render.assets, ctx)
+            c.restore()
+        }
+        if (content.isNotEmpty()) {
+            DisplayListPainter.drawItems(c, content.map { PageRenderer.onPage(it, page.paper.color) }, model.render.assets, ctx)
+        }
+    }
+
+    private fun drawOutlinesOnPage(c: Canvas, page: Page, outlines: List<InkOutline>) {
+        val hl = ArrayList<DisplayItem>()
+        val content = ArrayList<DisplayItem>()
+        for (o in outlines) {
+            val items = o.paths.map { DisplayItem.Fill(it, o.paint) }
+            if (o.layer == dev.libreta.core.InkLayer.HIGHLIGHTER) hl += items else content += items
+        }
+        drawOnPage(c, page, hl, content)
     }
 
     private fun drawOverlays(canvas: Canvas, state: EditorModel.State) {
         // Eraser preview: the pieces that would remain of cut strokes.
-        erasePieces.forEach { (pageId, o) ->
+        for ((pageId, pieces) in erasePieces.groupBy({ it.first }, { it.second })) {
             val i = model.pageIndex(pageId)
-            if (i >= 0) withPage(canvas, i) { drawOutline(it, o, null) }
+            if (i >= 0) withPage(canvas, i) { drawOutlinesOnPage(it, state.pages[i], pieces) }
         }
         // Selection: its elements (drawn here, not in the tiles) with the live transform, then the box and handles.
         state.selection?.let { sel ->
@@ -492,16 +582,16 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
             if (i >= 0) {
                 val t = (gesture as? Gesture.SelectionDrag)?.transform ?: AffineTransform.identity
                 val els = model.selectedElements()
+                val ink = model.ink(sel.pageId)
                 withPage(canvas, i) { c ->
                     val hl = ArrayList<DisplayItem>()
                     val content = ArrayList<DisplayItem>()
                     for (e in els) {
-                        val (items, isHl) = PageRenderer.items(e)
-                        (if (isHl) hl else content) += items.map { DisplayListTransform.apply(t, it) }
+                        // Outlines come from the page's shared ink (not outlined again on every frame of a drag).
+                        val (items, isHl) = PageRenderer.items(e) { ink.outline(it) }
+                        (if (isHl) hl else content) += if (t == AffineTransform.identity) items else items.map { DisplayListTransform.apply(t, it) }
                     }
-                    val ctx = PaintContext(model.render.assets, scale.toFloat())
-                    DisplayListPainter.drawItems(c, hl, model.render.assets, ctx)
-                    DisplayListPainter.drawItems(c, content, model.render.assets, ctx)
+                    drawOnPage(c, state.pages[i], hl, content)
                 }
                 drawSelectionBox(canvas, i, sel.bounds, t)
             }
@@ -531,8 +621,9 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
             is Gesture.Ink -> if (!g.frontBuffered) {
                 val i = model.pageIndex(g.pageId)
                 if (i >= 0) withPage(canvas, i) { c ->
-                    // A highlighter is multiplied onto the page, as when committed (the front buffer cannot).
-                    if (g.tool == InkTool.HIGHLIGHTER) c.saveLayer(null, multiplyPaint)
+                    // A highlighter is composited as when committed (the front buffer cannot): multiplied onto the
+                    // page, but normal on dark paper without a background (`PageRenderer.highlighterBlend`).
+                    if (g.tool == InkTool.HIGHLIGHTER) c.saveLayer(null, highlighterPaint(model.state.value.pages.getOrNull(i)))
                     WetInk.draw(c, g.wet.frame(null, scale.toFloat()))
                     if (g.tool == InkTool.HIGHLIGHTER) c.restore()
                 }
@@ -792,6 +883,10 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
                     // Texto: a finger tap writes too (keyboard first); a drag still navigates.
                     finger && !settings.fingerDraws && settings.tool == EditorTool.TEXT && !isPalm(e, 0) -> startFingerTap(e)
                     finger && !settings.fingerDraws -> startNavigate(e)
+                    // A palm never draws, even when fingers do (it never navigates either).
+                    finger && (isPalm(e, 0) || isCanceled(e)) -> null
+                    // A drawing finger outside the paper pans instead (a pen there does nothing: no off-page ink).
+                    finger && settings.tool.inkTool != null && !isEraserInput(e) && offPaper(e) -> startNavigate(e)
                     else -> startTool(e, settings, isEraserInput(e))
                 }
             }
@@ -950,7 +1045,8 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
 
     /** Texto with a finger once a pen was seen: a tap that does not move writes (or edits) a box; a drag navigates. */
     private fun startFingerTap(e: MotionEvent): Gesture {
-        val hit = pageAt(e.x, e.y) ?: return startNavigate(e)
+        // Off the paper (the gray around and below the pages) a finger pans: a box there could not be seen or kept.
+        val hit = pageAt(e.x, e.y)?.takeIf { onPaper(it) } ?: return startNavigate(e)
         if (e.pointerCount == 1 && fingerMayLongPress(e)) scheduleLongPress(e.x, e.y)
         return Gesture.Tap(hit.pageId, hit.point, PointF(e.x, e.y), e.downTime, e.getPointerId(0), stylus = false)
     }
@@ -1122,9 +1218,15 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
             return Gesture.LassoDraw(hit.pageId, hit.index, s.lassoMode == LassoMode.RECTANGLE, pointer, downAt).also { it.points += hit.point }
         }
         if (s.tool == EditorTool.TEXT) {
+            // Text starts on the paper only, like ink (review round 5: a tap under the last page opened the keyboard
+            // for a box beyond the page's bottom that was never shown, and what was typed was lost).
+            if (!onPaper(hit)) return null
             return Gesture.Tap(hit.pageId, hit.point, PointF(ex, ey), downAt, pointer, isStylus(e, k))
         }
         val ink = s.tool.inkTool ?: return null
+        // Ink starts only on the paper (a small margin around it allowed): a stroke started in the gray around the pages
+        // used to be stored on the nearest page, off its paper (invisible, yet hit by the lasso and «Seleccionar todo»).
+        if (!onPaper(hit)) return null
         val page = model.state.value.pages[hit.index]
         val color = InkGeometry.storedColor(RGBAColor.parse(s.color(ink, page.paper.color)) ?: RGBAColor.black, ink)
         val stylus = isStylus(e, k)
@@ -1162,7 +1264,9 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
         if (!g.hasPressure) return StrokePoint(p.x, p.y, null, 0.0, 0.0, t.toDouble())
         val pressure = (if (h < 0) e.getPressure(k) else e.getHistoricalPressure(k, h)).toDouble().coerceIn(0.0, 1.0)
         val tilt = Math.toDegrees((if (h < 0) e.getAxisValue(MotionEvent.AXIS_TILT, k) else e.getHistoricalAxisValue(MotionEvent.AXIS_TILT, k, h)).toDouble())
-        val orientation = Math.toDegrees((if (h < 0) e.getAxisValue(MotionEvent.AXIS_ORIENTATION, k) else e.getHistoricalAxisValue(MotionEvent.AXIS_ORIENTATION, k, h)).toDouble())
+        val orientation = Math.toDegrees(
+            (PenOrientation.value(e, k, h) ?: if (h < 0) e.getAxisValue(MotionEvent.AXIS_ORIENTATION, k) else e.getHistoricalAxisValue(MotionEvent.AXIS_ORIENTATION, k, h)).toDouble(),
+        )
         // Android: orientation 0 = the pen points up, clockwise positive. Core: azimuth 0 = +x, clockwise (y down).
         // Highlighters store the barrel roll there instead (the S Pen has none: 0).
         val azimuth = if (g.tool == InkTool.HIGHLIGHTER) 0.0 else ((270 + orientation) % 360 + 360) % 360
@@ -1413,6 +1517,9 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
 
     private fun endTap(g: Gesture.Tap, e: MotionEvent) {
         if (Tools.state.value.tool != EditorTool.TEXT) return
+        val page = model.page(g.pageId) ?: return
+        val m = PAPER_MARGIN_DP * density / scale
+        if (g.point.x < -m || g.point.y < -m || g.point.x > page.paper.width + m || g.point.y > page.paper.height + m) return
         val target = model.tapTarget(g.pageId, g.point, 6 / scale * density, strokes = false)
         if (target?.content is ElementContent.Text) {
             editText(g.pageId, target.id)
@@ -1433,7 +1540,10 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
         val ink = dev.libreta.core.PaperPalette.colors(page.paper.color).defaultInk.hexRGB + "FF"
         val w = min(280.0, page.paper.width - at.x - 12).coerceAtLeast(80.0)
         val x = at.x.coerceIn(0.0, max(0.0, page.paper.width - w))
-        val data = TextData.of(Rect(x, at.y - 10, w, 24.0), markdown, color = ink)
+        // The box starts on the page, as x already did: y within 0 … height − the box's height.
+        val h = 24.0
+        val y = (at.y - 10).coerceIn(0.0, max(0.0, page.paper.height - h))
+        val data = TextData.of(Rect(x, y, w, h), markdown, color = ink)
         model.beginText(TextSession(null, pageId, data, caret))
     }
 
@@ -1447,6 +1557,11 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
     private fun syncEditor() {
         val session = model.state.value.text
         if (session == null) {
+            if (editorOverscroll != 0.0) {
+                editorOverscroll = 0.0
+                clampOffsets()
+                invalidate()
+            }
             editor?.let { ed ->
                 hideKeyboard(ed)
                 removeView(ed)
@@ -1586,6 +1701,8 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
         if (mathError.parent == null) addView(mathError, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         mathError.visibility = View.VISIBLE
         editor?.let(::placeMathError)
+        // The note must not hide under the keyboard's text bar either.
+        mathError.post { ensureEditorVisible() }
     }
 
     private fun placeMathError(ed: View) {
@@ -1597,21 +1714,51 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
         mathError.layoutParams = lp
     }
 
-    /** Keeps the box being edited above the keyboard. */
+    /** Room below the last page while a text box is edited (px; 0 otherwise). */
+    private var editorOverscroll = 0.0
+
+    /** Height of the note under the box being edited (TeX error, formula limit), measured; null when none. */
+    private fun noteHeight(ed: View): Int? {
+        if (mathError.parent == null || mathError.visibility != View.VISIBLE) return null
+        if (mathError.height > 0 && !mathError.isLayoutRequested) return mathError.height
+        val maxW = max(ed.width, (200 * density).roundToInt())
+        mathError.measure(View.MeasureSpec.makeMeasureSpec(maxW, View.MeasureSpec.AT_MOST), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        return mathError.measuredHeight
+    }
+
+    /**
+     * Keeps the box being edited, with the note under it, 16 dp above the canvas's bottom edge (the keyboard's text
+     * bar), as the iPad does (review round 5: near the bottom of the last page the note was cut by the bar, since the
+     * canvas could not scroll past the page). Past the last page the canvas gets the room it needs while editing.
+     */
     private fun ensureEditorVisible() {
         val ed = editor ?: return
         positionEditor()
         ed.post {
-            val bottom = ed.top + max(ed.height, (40 * density).roundToInt())
-            if (bottom > height) {
-                offY += bottom - height + 16 * density
+            if (editor !== ed) return@post
+            val margin = 16 * density
+            var bottom = (ed.top + max(ed.height, (40 * density).roundToInt())).toFloat()
+            noteHeight(ed)?.let { note -> bottom = max(bottom, ed.top + ed.height + 2 * density + note) }
+            if (bottom + margin > height) {
+                val target = offY + (bottom + margin - height)
+                val maxOff = max(0.0, contentH * scale - height)
+                if (target > maxOff + editorOverscroll) editorOverscroll = target - maxOff
+                offY = target
                 viewportChanged()
             } else if (ed.top < 0) {
-                offY += ed.top - 16 * density
+                offY += ed.top - margin
                 viewportChanged()
             }
         }
     }
+
+    /** Where the box being edited and its note end, in view pixels (tests). */
+    val editorBottomWithNote: Int?
+        get() {
+            val ed = editor ?: return null
+            val note = mathError.takeIf { it.parent != null && it.visibility == View.VISIBLE }
+            return max(ed.bottom, note?.bottom ?: 0)
+        }
 
     /** Saves the text being edited («Listo», a touch outside, back). */
     fun finishEditing() {
@@ -1659,7 +1806,48 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
         private val mathExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "libreta-tex-check").apply { isDaemon = true } }
         const val MAX_ZOOM = 8.0
 
+        /** How far outside the paper (screen dp) a stroke may still start (review round 4). */
+        const val PAPER_MARGIN_DP = 12f
+
         @Suppress("unused")
         private fun dist(a: PointF, b: PointF) = sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y))
+    }
+}
+
+/**
+ * `AXIS_ORIENTATION` of the stylus pointers of the event being dispatched, read by the activity before the view tree
+ * sees it. On Android 15 the value reaches a view inside Compose's `AndroidView` as 0 (the event that arrives is the
+ * same object, but its orientation no longer reads back), so every stroke stored azimuth 270° (review round 4). The
+ * values are kept only while that one event is dispatched (events are recycled), and only for that event object.
+ */
+object PenOrientation {
+    private var event: MotionEvent? = null
+    private var history = 0
+    private var values = FloatArray(0)
+
+    fun record(e: MotionEvent) {
+        event = null
+        val n = e.pointerCount
+        if ((0 until n).none { val t = e.getToolType(it); t == MotionEvent.TOOL_TYPE_STYLUS || t == MotionEvent.TOOL_TYPE_ERASER }) return
+        history = e.historySize
+        val size = n * (history + 1)
+        if (values.size < size) values = FloatArray(size)
+        for (k in 0 until n) {
+            for (h in 0 until history) values[k * (history + 1) + h] = e.getHistoricalAxisValue(MotionEvent.AXIS_ORIENTATION, k, h)
+            values[k * (history + 1) + history] = e.getAxisValue(MotionEvent.AXIS_ORIENTATION, k)
+        }
+        event = e
+    }
+
+    fun clear(e: MotionEvent) {
+        if (event === e) event = null
+    }
+
+    /** The orientation (radians) of pointer index [k] at historical index [h] (-1: current), when recorded for [e]. */
+    fun value(e: MotionEvent, k: Int, h: Int): Float? {
+        if (event !== e || e.historySize != history || k !in 0 until e.pointerCount) return null
+        val i = if (h < 0) history else h
+        if (i > history) return null
+        return values[k * (history + 1) + i]
     }
 }

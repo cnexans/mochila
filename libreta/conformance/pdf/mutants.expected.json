@@ -1,0 +1,4402 @@
+{
+  "results": [
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["", "Pagina 2", "Pagina 3", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3 Pagina 4", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [595.28, 419.53],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "", "Pagina 3", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3", "", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "Pagina 5", "", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89],
+            [792, 612],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["", "Pagina 2", "Pagina 3", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 7,
+          "pageSizes": [
+            [841.89, 595.28],
+            [595.28, 841.89],
+            [612, 792],
+            [540, 720],
+            [419.53, 595.28],
+            [1, 14400],
+            [420.53, 595.28]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "Pagina 5", "Pagina 6", "Pagina 7"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Hola\n12 ác😀ñ\nabȀ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Hola\n12 ác😀ñ\nabȀ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": [""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Hola\n12 ác😀ñ\nABC"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Hola\n12 ác😀ñ\nabȀ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["abȀ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Hola\n12 ác😀ñ\nabȀ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Hola\n12 ác😀ñ\nabȀ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Hola\n12 ác😀ñ\nabȀ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Hola\n12 ác😀ñ\ncQ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Hola\n12 ác😀ñ\nabȀ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": [""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Hola\n12 ác😀ñ\nabȀ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["abȀ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["abȀ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Hola\n12 ác😀ñ\nabȀ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["abȀ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Hola\n12 ác😀ñ\nabȀ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Hola\n12 ác😀ñ\nabȀ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Hola\n12 ác😀ñ\nabȀ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Hola\n12 ác😀ñ\nabȀ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": [""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Hola\n12 áñ\nabȀ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["abȀ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["abȀ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": [""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Hola\n12 ác😀ñ\nabȀ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Hola\n12 ác😀ñ\nabȀ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["!\"#\nabȀ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": [""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Hola\n12 ác😀ñ\nABC"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Hola\n12 ác😀ñ\nabȀ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": [""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á00\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: Æ\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n`A' á®·¤€û\nTrueType sin /Encoding: á€\nABá\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ Type /Font /Subtype /Type104😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ßTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Ma–ana a las 10: ‡Ž’—œÞ¥\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n⁄ß\nTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\nABá\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n`A' á®·¤€û\nTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\nA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Ma–ana a las 10: ‡Ž’—œÞ¥\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [612, 792]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\n€BÆ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\nA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\nABá\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Ma–ana a las 10: ‡Ž’—œÞ¥\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": [""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\nABÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [400, 300]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀A\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": null
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": null
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [300, 400],
+            [300, 400]
+          ],
+          "title": "Hoja de prueba"
+        },
+        "pageTexts": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columnaSnda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", ""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera\ncolumna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de FísicaMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de físicbreta fixtures"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSe÷al: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Aísica"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas dobles\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma lJnea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 2,
+          "pageSizes": [
+            [595.28, 841.89],
+            [595.28, 841.89]
+          ],
+          "title": "Apuntes de física"
+        },
+        "pageTexts": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma lnea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegundacasi igual\nx2 + y\nenerg4õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSeg 0000000000 65535undacasi igual\nx2 + y\nenerg\n´õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegunda\ncasi\nigual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ncero\ntama2 361o"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo\n+ y\ncero"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegunda\ncasi\nigual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": [""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegundacasi igual\nx2 + y\nenerg´\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSeundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ncerotamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\ncasi igual\n2 + y\nenerg´õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegundacasi igual\nx + y\nenerg´õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegunda9 00000 n 0000000068 00000 n casi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": [""]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Segundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": {
+          "pageCount": 1,
+          "pageSizes": [
+            [595.28, 841.89]
+          ],
+          "title": null
+        },
+        "pageTexts": ["Primera\nSegundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo"]
+      }
+    },
+    {
+      "fn": "pdf.mutant",
+      "out": {
+        "inspect": "error: El archivo no es un PDF que se pueda abrir",
+        "pageTexts": "error: El archivo no es un PDF que se pueda abrir"
+      }
+    }
+  ]
+}

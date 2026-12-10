@@ -4,6 +4,7 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.hypot
+import kotlin.math.sqrt
 
 /**
  * The shared geometry of «Escritura a texto» (docs/SPEC.md "Escritura a texto"): a line-for-line port of LibretaCore
@@ -106,8 +107,31 @@ object HandwritingLayout {
         val sizes = ink.map { swiftMax(it.b.w, it.b.h) }.sorted()
         val median = sizes[sizes.size / 2]
         fun isSmall(r: Rect) = swiftMax(r.w, r.h) < 0.45 * median
-        val main = ink.filter { !isSmall(it.b) }
-        val small = ink.filter { isSmall(it.b) }
+        // Straight flat strokes (bars) attached to a letter stroke are marks too (Swift `lines`, review round 5).
+        val bar = ink.map { i ->
+            if (isSmall(i.b) || !(i.b.h <= 0.25 * i.b.w)) return@map false
+            var length = 0.0
+            for (k in 1 until maxOf(1, i.pts.size)) {
+                val dx = i.pts[k].x - i.pts[k - 1].x
+                val dy = i.pts[k].y - i.pts[k - 1].y
+                length += sqrt(dx * dx + dy * dy)
+            }
+            length <= 1.3 * sqrt(i.b.w * i.b.w + i.b.h * i.b.h)
+        }
+        val stems = ink.indices.filter { !isSmall(ink[it].b) && !bar[it] }.map { ink[it].b }
+        val mark = BooleanArray(ink.size) { k ->
+            if (isSmall(ink[k].b)) return@BooleanArray true
+            if (!bar[k]) return@BooleanArray false
+            val f = ink[k].b
+            stems.any { s ->
+                val tol = 0.15 * s.h
+                val gap = swiftMax(swiftMax(0.0, s.minX - f.maxX), f.minX - s.maxX)
+                f.minY >= s.minY - tol && f.maxY <= s.maxY + tol && gap <= 0.5 * s.h
+            }
+        }
+        val markIds = java.util.IdentityHashMap<Ink, Boolean>().also { m -> ink.forEachIndexed { k, i -> m[i] = mark[k] } }
+        val main = ink.filterIndexed { k, _ -> !mark[k] }
+        val small = ink.filterIndexed { k, _ -> mark[k] }
         val bodies = main.ifEmpty { ink }
 
         val order = bodies.indices.sortedWith { i, j ->
@@ -161,7 +185,7 @@ object HandwritingLayout {
             val sorted = m.sortedWith { p, q ->
                 if (p.b.minX != q.b.minX) (if (p.b.minX < q.b.minX) -1 else 1) else utf16Compare(p.id, q.id)
             }
-            val bodyPts = sorted.filter { !isSmall(it.b) || main.isEmpty() }.flatMap { it.pts }
+            val bodyPts = sorted.filter { markIds[it] != true || main.isEmpty() }.flatMap { it.pts }
             val (baseline, xHeight) = metrics(bodyPts.ifEmpty { sorted.flatMap { it.pts } })
             val words = ArrayList<ArrayList<String>>()
             var reach = Double.NEGATIVE_INFINITY
@@ -486,7 +510,7 @@ object HandwritingLayout {
 fun OperationLog.replaceInkWithText(strokeIds: List<String>, text: TextData, pageId: String, keepInk: Boolean = false): Element =
     perform(OperationKind.EDIT_TEXT) {
         HandwritingLayout.checkInk(strokeIds, pageId, store)
-        if (text.markdown.isBlank()) throw LibretaException.invalid("No se reconoció ningún texto")
+        if (Unicode.trimSpacesAndNewlines(text.markdown).isEmpty()) throw LibretaException.invalid("No se reconoció ningún texto")
         if (keepInk) store.addElements(listOf(ElementContent.Text(text)), pageId)[0]
         else store.replaceElements(strokeIds, listOf(ElementContent.Text(text)), pageId)[0]
     }.value

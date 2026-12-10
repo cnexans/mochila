@@ -918,10 +918,10 @@
         },
         {
           "bounds": {
-            "h": 240,
-            "w": 20,
-            "x": 150,
-            "y": 40
+            "h": 120,
+            "w": 40,
+            "x": 140,
+            "y": 100
           },
           "data": {
             "assetId": "abababababababababababababababababababababababababababababababab",
@@ -932,10 +932,10 @@
               "y": 0
             },
             "frame": {
-              "h": 20,
-              "w": 240,
-              "x": 40,
-              "y": 150
+              "h": 40,
+              "w": 120,
+              "x": 100,
+              "y": 140
             },
             "rotation": 90
           },
@@ -1795,6 +1795,582 @@
         "error": {
           "code": "invalid",
           "message": "Trazo dañado: cabecera LBS1 ausente"
+        }
+      }
+    },
+    {
+      "fn": "lasso.transform",
+      "name": "image-axis-scale-rot90",
+      "out": [
+        {
+          "bounds": {
+            "h": 100,
+            "w": 100,
+            "x": 200,
+            "y": 275
+          },
+          "data": {
+            "assetId": "abababababababababababababababababababababababababababababababab",
+            "crop": {
+              "h": 5,
+              "w": 10,
+              "x": 0,
+              "y": 0
+            },
+            "frame": {
+              "h": 100,
+              "w": 100,
+              "x": 200,
+              "y": 275
+            },
+            "rotation": 90
+          },
+          "id": "img90",
+          "kind": "image"
+        }
+      ]
+    },
+    {
+      "fn": "lasso.transform",
+      "name": "image-axis-scale-rot-90",
+      "out": [
+        {
+          "bounds": {
+            "h": 100,
+            "w": 100,
+            "x": 200,
+            "y": 275
+          },
+          "data": {
+            "assetId": "abababababababababababababababababababababababababababababababab",
+            "crop": {
+              "h": 5,
+              "w": 10,
+              "x": 0,
+              "y": 0
+            },
+            "frame": {
+              "h": 100,
+              "w": 100,
+              "x": 200,
+              "y": 275
+            },
+            "rotation": -90
+          },
+          "id": "img-90",
+          "kind": "image"
+        }
+      ]
+    },
+    {
+      "fn": "lasso.transform",
+      "name": "image-axis-scale-rot270",
+      "out": [
+        {
+          "bounds": {
+            "h": 100,
+            "w": 100,
+            "x": 200,
+            "y": 275
+          },
+          "data": {
+            "assetId": "abababababababababababababababababababababababababababababababab",
+            "crop": {
+              "h": 5,
+              "w": 10,
+              "x": 0,
+              "y": 0
+            },
+            "frame": {
+              "h": 100,
+              "w": 100,
+              "x": 200,
+              "y": 275
+            },
+            "rotation": 270
+          },
+          "id": "img270",
+          "kind": "image"
+        }
+      ]
+    },
+    {
+      "fn": "lasso.transform",
+      "name": "image-axis-scale-rot180",
+      "out": [
+        {
+          "bounds": {
+            "h": 50,
+            "w": 200,
+            "x": 150,
+            "y": 300
+          },
+          "data": {
+            "assetId": "abababababababababababababababababababababababababababababababab",
+            "crop": {
+              "h": 5,
+              "w": 10,
+              "x": 0,
+              "y": 0
+            },
+            "frame": {
+              "h": 50,
+              "w": 200,
+              "x": 150,
+              "y": 300
+            },
+            "rotation": 180
+          },
+          "id": "img180",
+          "kind": "image"
+        }
+      ]
+    },
+    {
+      "fn": "lasso.transform",
+      "name": "image-axis-scale-rot0",
+      "out": [
+        {
+          "bounds": {
+            "h": 50,
+            "w": 200,
+            "x": 150,
+            "y": 300
+          },
+          "data": {
+            "assetId": "abababababababababababababababababababababababababababababababab",
+            "crop": {
+              "h": 5,
+              "w": 10,
+              "x": 0,
+              "y": 0
+            },
+            "frame": {
+              "h": 50,
+              "w": 200,
+              "x": 150,
+              "y": 300
+            },
+            "rotation": 0
+          },
+          "id": "img0",
+          "kind": "image"
+        }
+      ]
+    },
+    {
+      "fn": "lasso.transform",
+      "name": "image-axis-scale-rot45",
+      "out": [
+        {
+          "bounds": {
+            "h": 150,
+            "w": 150,
+            "x": 175,
+            "y": 250
+          },
+          "data": {
+            "assetId": "abababababababababababababababababababababababababababababababab",
+            "crop": {
+              "h": 5,
+              "w": 10,
+              "x": 0,
+              "y": 0
+            },
+            "frame": {
+              "h": 70.71,
+              "w": 141.42,
+              "x": 179.29,
+              "y": 289.64
+            },
+            "rotation": 45
+          },
+          "id": "img45",
+          "kind": "image"
+        }
+      ]
+    },
+    {
+      "fn": "lasso.transform",
+      "name": "image-axis-scale-rot30.5",
+      "out": [
+        {
+          "bounds": {
+            "h": 132.7,
+            "w": 157.74,
+            "x": 171.13,
+            "y": 258.65
+          },
+          "data": {
+            "assetId": "abababababababababababababababababababababababababababababababab",
+            "crop": {
+              "h": 5,
+              "w": 10,
+              "x": 0,
+              "y": 0
+            },
+            "frame": {
+              "h": 70.71,
+              "w": 141.42,
+              "x": 179.29,
+              "y": 289.64
+            },
+            "rotation": 30.5
+          },
+          "id": "img30.5",
+          "kind": "image"
+        }
+      ]
+    },
+    {
+      "fn": "lasso.transform",
+      "name": "image-axis-scale-rot90-y",
+      "out": [
+        {
+          "bounds": {
+            "h": 50,
+            "w": 50,
+            "x": 225,
+            "y": 300
+          },
+          "data": {
+            "assetId": "abababababababababababababababababababababababababababababababab",
+            "crop": {
+              "h": 5,
+              "w": 10,
+              "x": 0,
+              "y": 0
+            },
+            "frame": {
+              "h": 50,
+              "w": 50,
+              "x": 225,
+              "y": 300
+            },
+            "rotation": 90
+          },
+          "id": "imgy",
+          "kind": "image"
+        }
+      ]
+    },
+    {
+      "fn": "lasso.transform",
+      "name": "image-rot90-scale-and-turn",
+      "out": [
+        {
+          "bounds": {
+            "h": 100,
+            "w": 100,
+            "x": 200,
+            "y": 275
+          },
+          "data": {
+            "assetId": "abababababababababababababababababababababababababababababababab",
+            "crop": {
+              "h": 5,
+              "w": 10,
+              "x": 0,
+              "y": 0
+            },
+            "frame": {
+              "h": 100,
+              "w": 100,
+              "x": 200,
+              "y": 275
+            },
+            "rotation": 180
+          },
+          "id": "imgt",
+          "kind": "image"
+        }
+      ]
+    },
+    {
+      "fn": "lasso.transform",
+      "name": "image-rot60-uniform-scale",
+      "out": [
+        {
+          "bounds": {
+            "h": 164.3,
+            "w": 111.27,
+            "x": 194.37,
+            "y": 242.85
+          },
+          "data": {
+            "assetId": "abababababababababababababababababababababababababababababababab",
+            "crop": {
+              "h": 5,
+              "w": 10,
+              "x": 0,
+              "y": 0
+            },
+            "frame": {
+              "h": 75,
+              "w": 150,
+              "x": 175,
+              "y": 287.5
+            },
+            "rotation": 75
+          },
+          "id": "imgu",
+          "kind": "image"
+        }
+      ]
+    },
+    {
+      "fn": "lasso.transform",
+      "name": "image-rot30-shear",
+      "out": [
+        {
+          "bounds": {
+            "h": 93.3,
+            "w": 111.6,
+            "x": 356.7,
+            "y": 278.35
+          },
+          "data": {
+            "assetId": "abababababababababababababababababababababababababababababababab",
+            "crop": {
+              "h": 5,
+              "w": 10,
+              "x": 0,
+              "y": 0
+            },
+            "frame": {
+              "h": 50,
+              "w": 100,
+              "x": 362.5,
+              "y": 300
+            },
+            "rotation": 30
+          },
+          "id": "imgs",
+          "kind": "image"
+        }
+      ]
+    },
+    {
+      "fn": "lasso.duplicate",
+      "out": [
+        {
+          "bounds": {
+            "h": 4.8,
+            "w": 104.8,
+            "x": 12.6,
+            "y": 2.6
+          },
+          "data": {
+            "color": "#555555FF",
+            "grain": "1511f181185e9918",
+            "tool": "pencil",
+            "width": 1.6
+          },
+          "kind": "stroke",
+          "points": [
+            [15, 5, 0.502, 20.12, 350.16, 0],
+            [25, 5, 0.5294, 20.12, 350.16, 8],
+            [35, 5, 0.5608, 20.12, 350.16, 16],
+            [45, 5, 0.5882, 20.12, 350.16, 24],
+            [55, 5, 0.6196, 20.12, 350.16, 32],
+            [65, 5, 0.651, 20.12, 350.16, 40],
+            [75, 5, 0.6784, 20.12, 350.16, 48],
+            [85, 5, 0.7098, 20.12, 350.16, 56],
+            [95, 5, 0.7412, 20.12, 350.16, 64],
+            [105, 5, 0.7686, 20.12, 350.16, 72],
+            [115, 5, 0.8, 20.12, 350.16, 80]
+          ]
+        },
+        {
+          "bounds": {
+            "h": 4.8,
+            "w": 104.8,
+            "x": 12.6,
+            "y": 42.6
+          },
+          "data": {
+            "color": "#555555FF",
+            "grain": "00000000000000ff",
+            "tool": "pencil",
+            "width": 1.6
+          },
+          "kind": "stroke",
+          "points": [
+            [15, 45, 0.502, 20.12, 350.16, 0],
+            [25, 45, 0.5294, 20.12, 350.16, 8],
+            [35, 45, 0.5608, 20.12, 350.16, 16],
+            [45, 45, 0.5882, 20.12, 350.16, 24],
+            [55, 45, 0.6196, 20.12, 350.16, 32],
+            [65, 45, 0.651, 20.12, 350.16, 40],
+            [75, 45, 0.6784, 20.12, 350.16, 48],
+            [85, 45, 0.7098, 20.12, 350.16, 56],
+            [95, 45, 0.7412, 20.12, 350.16, 64],
+            [105, 45, 0.7686, 20.12, 350.16, 72],
+            [115, 45, 0.8, 20.12, 350.16, 80]
+          ]
+        },
+        {
+          "bounds": {
+            "h": 4.2,
+            "w": 104.2,
+            "x": 12.9,
+            "y": 82.9
+          },
+          "data": {
+            "color": "#1C1C1EFF",
+            "tool": "ballpoint",
+            "width": 1.4
+          },
+          "kind": "stroke",
+          "points": [
+            [15, 85, 0.502, 20.12, 350.16, 0],
+            [25, 85, 0.5294, 20.12, 350.16, 8],
+            [35, 85, 0.5608, 20.12, 350.16, 16],
+            [45, 85, 0.5882, 20.12, 350.16, 24],
+            [55, 85, 0.6196, 20.12, 350.16, 32],
+            [65, 85, 0.651, 20.12, 350.16, 40],
+            [75, 85, 0.6784, 20.12, 350.16, 48],
+            [85, 85, 0.7098, 20.12, 350.16, 56],
+            [95, 85, 0.7412, 20.12, 350.16, 64],
+            [105, 85, 0.7686, 20.12, 350.16, 72],
+            [115, 85, 0.8, 20.12, 350.16, 80]
+          ]
+        }
+      ]
+    },
+    {
+      "fn": "lasso.duplicate",
+      "out": [
+        {
+          "bounds": {
+            "h": 4.8,
+            "w": 104.8,
+            "x": -2.4,
+            "y": -2.4
+          },
+          "data": {
+            "color": "#555555FF",
+            "grain": "1511f181185e9918",
+            "tool": "pencil",
+            "width": 1.6
+          },
+          "kind": "stroke",
+          "points": [
+            [0, 0, 0.502, 20.12, 350.16, 0],
+            [10, 0, 0.5294, 20.12, 350.16, 8],
+            [20, 0, 0.5608, 20.12, 350.16, 16],
+            [30, 0, 0.5882, 20.12, 350.16, 24],
+            [40, 0, 0.6196, 20.12, 350.16, 32],
+            [50, 0, 0.651, 20.12, 350.16, 40],
+            [60, 0, 0.6784, 20.12, 350.16, 48],
+            [70, 0, 0.7098, 20.12, 350.16, 56],
+            [80, 0, 0.7412, 20.12, 350.16, 64],
+            [90, 0, 0.7686, 20.12, 350.16, 72],
+            [100, 0, 0.8, 20.12, 350.16, 80]
+          ]
+        }
+      ]
+    },
+    {
+      "fn": "lasso.pasteboard",
+      "out": {
+        "roundTrip": [
+          {
+            "bounds": {
+              "h": 4.8,
+              "w": 104.8,
+              "x": -2.4,
+              "y": -2.4
+            },
+            "data": {
+              "color": "#555555FF",
+              "grain": "1511f181185e9918",
+              "tool": "pencil",
+              "width": 1.6
+            },
+            "kind": "stroke",
+            "points": [
+              [0, 0, 0.502, 20.12, 350.16, 0],
+              [10, 0, 0.5294, 20.12, 350.16, 8],
+              [20, 0, 0.5608, 20.12, 350.16, 16],
+              [30, 0, 0.5882, 20.12, 350.16, 24],
+              [40, 0, 0.6196, 20.12, 350.16, 32],
+              [50, 0, 0.651, 20.12, 350.16, 40],
+              [60, 0, 0.6784, 20.12, 350.16, 48],
+              [70, 0, 0.7098, 20.12, 350.16, 56],
+              [80, 0, 0.7412, 20.12, 350.16, 64],
+              [90, 0, 0.7686, 20.12, 350.16, 72],
+              [100, 0, 0.8, 20.12, 350.16, 80]
+            ]
+          },
+          {
+            "bounds": {
+              "h": 4.8,
+              "w": 104.8,
+              "x": -2.4,
+              "y": 37.6
+            },
+            "data": {
+              "color": "#555555FF",
+              "grain": "00000000000000ff",
+              "tool": "pencil",
+              "width": 1.6
+            },
+            "kind": "stroke",
+            "points": [
+              [0, 40, 0.502, 20.12, 350.16, 0],
+              [10, 40, 0.5294, 20.12, 350.16, 8],
+              [20, 40, 0.5608, 20.12, 350.16, 16],
+              [30, 40, 0.5882, 20.12, 350.16, 24],
+              [40, 40, 0.6196, 20.12, 350.16, 32],
+              [50, 40, 0.651, 20.12, 350.16, 40],
+              [60, 40, 0.6784, 20.12, 350.16, 48],
+              [70, 40, 0.7098, 20.12, 350.16, 56],
+              [80, 40, 0.7412, 20.12, 350.16, 64],
+              [90, 40, 0.7686, 20.12, 350.16, 72],
+              [100, 40, 0.8, 20.12, 350.16, 80]
+            ]
+          }
+        ],
+        "text": "{\"elements\":[{\"data\":{\"color\":\"#555555FF\",\"grain\":\"1511f181185e9918\",\"tool\":\"pencil\",\"width\":1.6},\"kind\":\"stroke\",\"stroke\":\"TEJTMQsAAAAAAACAOfkAkAMAhzn5CJADAI85+QiQAwCWOfkIkAMAnjn5CJADAKY5+QiQAwCtOfkIkAMAtTn5CJADAL05+QiQAwDEOfkIkAMAzDn5CA==\"},{\"data\":{\"color\":\"#555555FF\",\"grain\":\"00000000000000ff\",\"tool\":\"pencil\",\"width\":1.6},\"kind\":\"stroke\",\"stroke\":\"TEJTMQsAAAAAAMAMgDn5AJADAIc5+QiQAwCPOfkIkAMAljn5CJADAJ45+QiQAwCmOfkIkAMArTn5CJADALU5+QiQAwC9OfkIkAMAxDn5CJADAMw5+Qg=\"}],\"format\":\"libreta-elements\",\"version\":1}"
+      }
+    },
+    {
+      "fn": "ink.grainSeed",
+      "out": "1511f181185e9918"
+    },
+    {
+      "fn": "ink.grainSeed",
+      "out": "00000000000000ff"
+    },
+    {
+      "fn": "ink.grainSeed",
+      "out": "ffffffffffffffff"
+    },
+    {
+      "fn": "ink.grainSeed",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "trazo: grain no es una semilla"
+        }
+      }
+    },
+    {
+      "fn": "ink.grainSeed",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "trazo: grain no es una semilla"
+        }
+      }
+    },
+    {
+      "fn": "ink.grainSeed",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "trazo: grain debe ser un texto"
         }
       }
     }

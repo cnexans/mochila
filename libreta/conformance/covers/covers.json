@@ -489,6 +489,13 @@
     {
       "fn": "cover.renderHash",
       "in": {}
-    }
+    },
+    {"fn": "cover.render", "in": {"cover": {"design": "classic-red"}, "title": "Introducción a la termodinámica estadística avanzada", "size": {"w": 190, "h": 268.7}}},
+    {"fn": "cover.render", "in": {"cover": {"design": "classic-red"}, "title": "Electroencefalografía", "size": {"w": 190, "h": 268.7}}},
+    {"fn": "cover.render", "in": {"cover": {"design": "classic-red"}, "title": "Otorrinolaringología pediátrica y neonatal", "size": {"w": 190, "h": 268.7}}},
+    {"fn": "cover.render", "in": {"cover": {"design": "classic-red"}, "title": "Apuntes de álgebra lineal", "size": {"w": 190, "h": 268.7}}},
+    {"fn": "cover.render", "in": {"cover": {"design": "classic-red"}, "title": "Supercalifragilisticoespialidosoextraordinario", "size": {"w": 190, "h": 268.7}}},
+    {"fn": "cover.render", "in": {"cover": {"design": "classic-red"}, "title": "Física II", "size": {"w": 190, "h": 268.7}}},
+    {"fn": "cover.render", "in": {"cover": {"design": "leather"}, "title": "Introducción a la termodinámica estadística avanzada", "size": {"w": 95, "h": 134.35}}}
   ]
 }

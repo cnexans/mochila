@@ -121,6 +121,9 @@ final class SQLiteDatabase: @unchecked Sendable {
         try exec("PRAGMA fullfsync=ON")
         try exec("PRAGMA checkpoint_fullfsync=ON")
         try exec("PRAGMA foreign_keys=ON")
+        // Apple's SQLite keeps up to 20 000 dirty pages (80 MB) of a transaction in memory before spilling them to
+        // the WAL; a large import (one transaction) would grow by that much. Spill once the 8 MB cache is full.
+        try exec("PRAGMA cache_spill=2000")
     }
 
     deinit {

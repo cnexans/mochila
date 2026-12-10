@@ -1,0 +1,57 @@
+%PDF-1.7
+%âãÏÓ
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<<  /Length 399 >>
+stream
+BT /F1 18 Tf 72 760 Td (Apuntes de F\355sica) Tj
+0 -24 Td /F1 11 Tf [(Mec) -20 (\341nica) -300 (cl\341sica)] TJ
+14 TL T* (Se\361al: 5 \200 y 3\211 \227 \223citas\224) Tj
+(L\355nea con ap\363strofo) '
+2 1 (L\355nea con comillas dobles) "
+120 0 Td (misma l\355nea) Tj
+ET
+BT 1 0 0 1 72 600 Tm (Primera) Tj 1 0 0 1 200 600 Tm ( columna) Tj
+1 0 0 1 72 580 Tm (Segunda\011l\355nea   con    espacios) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R >> >> /Content 4 0 R  >>
+endobj
+6 0 obj
+<<  /Length 125 >>
+stream
+BT /F1 12 Tf 72 700 Td (P\341gina dos: ecuaci\363n de segundo grado) Tj ET
+BT /F1 12 Tf 72 680 Td (\001A\177\201B\011C) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 3 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R >> >> /Contents 6 0 R  >>
+endobj
+8 0 obj
+<< /Title (Apuntes de f\355sica) /Producer (Libreta fixtures) >>
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000019 00000 n 
+0000000068 00000 n 
+0000000131 00000 n 
+0000000228 00000 n 
+0000000679 00000 n 
+0000000812 00000 n 
+0000000989 00000 n 
+0000001122 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R /Info 8 0 R >>
+startxref
+1202
+%%EOF

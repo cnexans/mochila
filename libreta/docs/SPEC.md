@@ -724,6 +724,41 @@ so; both cores follow them and `conformance/` pins them.
   an array drops it through the next `]`). A seeded mutation fuzz (`conformance/pdf/mutants.json`, 420 mutants) pins
   CoreGraphics' verdict for both cores, and the Kotlin tests run 2400 more mutants for robustness.
 
+### Cores, 2026-12-10 (review round 5)
+
+- **Sort keys are at most 4096 characters** (amends "Ids, sort keys"): longer keys are invalid (a `.libreta` with one is
+  refused: «página n: sortKey no válida»), and an insertion whose key would pass the cap fails with `invalid` «Clave de
+  orden demasiado larga (máximo 4096 caracteres)» instead of storing it; the user can still move the page or element
+  to either end. The midpoint is iterative and linear (a hostile 200 KB key used to take minutes in Swift and overflow
+  the stack in Kotlin). `conformance/pure/sort_keys.json`, `scenarios/exchange.json`.
+- **Undo never duplicates a sort key** (amends "Undo"): an undo or redo that would give a page a key another live page
+  of its notebook holds now, or an element a z key another element of its page holds (e.g. another session moved a
+  page into the gap this page's move left), is refused as a conflict («Otro cambio impide deshacer/rehacer») and
+  discarded, so order never becomes ambiguous. `scenarios/undo_sessions.json`.
+- **Formulas too large to store are left out** (amends "Math"): a formula whose width, height or depth at the text's
+  size is outside what a stored element accepts (e.g. `\rule{100000em}{1em}`) fails with «Fórmula demasiado grande»
+  and is drawn as TeX, like any failed formula; the text box saves. A cached formula that only grows out of range when
+  the text size grows is dropped the same way. `conformance/math/math.json`.
+- **U+200B is whitespace in both cores**: Kotlin's whitespace set is Foundation's (`CharacterSet.whitespaces` includes
+  ZERO WIDTH SPACE); titles, Markdown plain text, math spans and the blank check of handwriting conversion agree.
+- **Search quotes are removed by Unicode scalar**: a `"` followed by a combining mark (one Character) no longer
+  reaches FTS5 as a syntax error; the term is searched without it.
+- **Eraser cost follows the strokes it touches**: each stroke segment is tested only against the eraser segments
+  near it (bounding boxes in a 32 pt grid); exact (same result as the full scan). A 600-sample scrub over 2000 strokes
+  went from 15 s to 0.2 s per preview in a debug build. The apps' preview may still be made incremental (app side).
+- **PDF text objects continue lines** (amends "PDF · text extraction"): a `BT … ET` object placed on the line the
+  previous one ended on continues that line after one space; PDFs that write one object per word (Quartz) or per style
+  run (CoreGraphics, Libreta's own exports) no longer index one word per line, so phrase searches across styles hit.
+  `conformance/pdf/files/text-objects-*.pdf`, `libreta-export-gauss.pdf`. Some malformed-file goldens changed from
+  "a\nb" to "a b" accordingly.
+- **Retraced lines are lines** (amends "Shapes"): a closed stroke thinner across its principal axis than max(5 pt,
+  4 % of its length) is a line from its first sample to the farthest one (it was a 2 pt-tall ellipse or a sliver
+  polygon). Thin real ellipses (100 × 10) and rectangles (200 × 10) keep their kind. `conformance/ink/shapes_thin.json`.
+- **Bars of block capitals stay in their line** (amends "Handwriting to text"): a straight flat stroke (height ≤ 25 %
+  of width, path ≤ 1.3 × its diagonal) lying within a letter stroke's vertical extent and close to it is a mark of
+  that letter, like an accent: it joins the line and does not count for its metrics. «TL» is one line (it was three).
+- **CLI undo/redo print Spanish names**: «Deshecho: añadir página (#n)» instead of the raw kind `page.add`.
+
 ### Android app, 2026-12-10 (review round 3)
 
 - **Palms never navigate**: besides never opening the long-press menu or undoing, palm contacts (`TOOL_TYPE_PALM`,
@@ -775,6 +810,29 @@ so; both cores follow them and `conformance/` pins them.
   notebook opened at the empty thumbnails' height); the rail's «Todas / Marcadas» chips wrap as whole chips; radio
   choices («Aplicar a», «Después de esta página / Al final») are one selectable row with their label.
 
+### Android app, 2026-12-10 (review round 5)
+
+- **Heavy pages** (CA12): a page's outlines are shared by all its drawing versions (`PageInk`): a new stroke outlines
+  only itself, one display list per page is built at a time, jobs for superseded versions are dropped and their builds
+  stop, and render threads no longer swallow errors (`OutOfMemoryError` surfaces). Off-clip items are skipped and the
+  pencil grain is computed only where the stroke covers. A page with nothing rendered yet shows its paper (from the core's
+  geometry) at once, with a thin loading bar while its ink renders. docs/ANDROID_NOTES.md "Rendering a heavy page".
+- **The selection, eraser preview and pending strokes** are drawn as the tiles draw them: automatic ink resolved for
+  the page's paper and the highlighter layer with `PageRenderer.highlighterBlend` (a selected highlight vanished on
+  «Negra»).
+- **Text starts on the paper**: with «Texto» a tap off the paper starts no box (a finger pans); new boxes are clamped
+  into the page vertically too. While a box is edited, it and its TeX note stay 16 dp above the keyboard's text bar
+  (the canvas may scroll past the last page for that, as on iPad).
+- **A formula takes its run's size** (the cached SVG rescaled), so a formula in a heading is heading-sized, as in the
+  Apple drawer.
+- **Papelera** (follows «Permanent deletion»): every «Eliminar» there asks first, with the Apple apps' wording
+  («¿Eliminar «Noche» definitivamente?» …; «Vaciar Papelera» with «(n elementos)»), the button in the error color.
+  Rows are in sections (Libretas, Carpetas, Páginas) with the notebook's cover or the page's thumbnail, «Página n de
+  «…»» (its former position: live and trashed pages of the notebook sorted before it, plus one) and «Se elimina en n
+  días». Mac and iPad still lack the page number (open, App side).
+- **Library search** is shown while it holds a query: coming back from a hit shows the field with the query (Back or ×
+  clears it). Folder labels say «1 elemento» (Mac/iPad still say «1 elementos»: open, App side).
+
 ### Apple apps, 2026-12-09 (review round 3)
 
 - **Selection after «Convertir a texto»**: the new text box takes the converted strokes' place in the selection
@@ -805,3 +863,63 @@ so; both cores follow them and `conformance/` pins them.
 - **Wording**: hints are worded per platform (Mac «Hacé clic…», iPad «Tocá…», «Escribí con el Apple Pencil…»);
   instructions use voseo, as Android; accessibility hints describe the result in the third person («Abre la
   libreta»), VoiceOver's convention.
+
+### Apple apps, 2026-12-10 (review round 4)
+
+- **«Negra» paper on screen** (follows the cores' «Highlighter on dark paper» and day-ink resolution): the apps'
+  page scene maps every cached item through `PageRenderer.onPage` (day ink on black paper shows as its night
+  counterpart, the highlighter layer composites with `PageRenderer.highlighterBlend`), and so do the wet and pending
+  ink layers and the text-box editor's text color; they used to multiply the highlighter always and draw dark ink
+  as stored, so highlights and default ink were invisible on «Negra».
+- **Selection menu (iPad)** clears the rotate handle: it sits above the selection by at least the handle's distance
+  plus its touch tolerance (`PadSelectionMenuPlacement`), else below the box, and stays inside the canvas.
+- **Pencil strokes are never cancelled by a finger or palm** (amends round 2's palm rejection on iPad): while the
+  ink recognizer tracks the Pencil, other touches are ignored; a finger stroke is still cancelled by a second
+  finger (pan / zoom). A touch set that arrives together with the Pencil tracks the Pencil.
+- **Selection to another page**: while a selection is dragged the canvas auto-scrolls near its top or bottom edge
+  (56 pt band, up to 1100 pt/s, quadratic), keeping the source page loaded; a selection released over a page
+  thumbnail («Mover aquí») moves to that page in one undo step, in the same place, shifted only as much as needed to
+  stay on a smaller page, and the canvas goes there.
+- **Markdown blocks** (amends the round-3 Markdown rules for the Apple drawer): tables are laid out in columns with
+  a gap (≥ 1.2 em) and the separator's alignments, header bold with a rule under it; lists nest by indentation
+  (CommonMark-like content indent), numbers of any width hang («10.» aligns with «9.»); continuation lines keep the
+  item's indent; links show their text in the link color, underlined (no URL); `---` / `***` / `___` draw a
+  horizontal rule; quotes draw a bar at the left. A formula that does not typeset shows its TeX in red followed by
+  MathJax's message («(Undefined control sequence \foo)»), on screen, in thumbnails and in exported PDFs. The CLI's
+  drawer and Android's `TextBoxPainter` are to follow (open: outside the Apple apps).
+- **PDF export runs in the background** (amends "PDF · Export" for the apps): the PDF is written page by page into
+  the chosen file (Mac) or a temporary file then shared (iPad), off the main thread, with a progress banner
+  («Exportando PDF…», «n de N páginas», «Cancelar»); the file appears only when complete (written beside it and
+  moved into place), a cancelled or failed export leaves no file and keeps an existing one; one export at a time. Output is the core exporter's (same pages, text layer and budget rules; `PDFStreamExporter`).
+- **Chrome**: iPad: one sidebar toggle in the library (the system's is removed), the zoom chip at the bottom right,
+  the tool row shows a fade and a chevron («Más opciones» / «Volver al principio de la barra») on the side that hides
+  tools. Mac: the library sidebar's note «Biblioteca local de este dispositivo · Sin sincronización» is drawn under
+  the list (macOS `.sidebar` lists draw no section footers). Both: a «Portada» tile tops the page thumbnails; clicking
+  or tapping it opens «Cambiar portada» for the open notebook.
+- **Still open**: € exported as ¤ with re-embedded standard fonts (round 3, CoreGraphics) is unchanged.
+
+### Apple apps, 2026-12-10 (review round 5)
+
+- **«Escritura a texto» pause** (amends round 1's «When», now as Android's decision): the 0.8 s pause runs only between
+  strokes. Pen down stops it; the pen lifting (a stored stroke, a cancelled one, a gesture or a pen tap) starts it
+  again. A cursive word written in one long stroke no longer has the words before it recognized under the pen.
+- **No draw-and-hold in «Escritura a texto»**: shape snapping applies to the pens and to «Formas» without a chosen
+  shape, never to handwriting (a pen resting at the end of an «l» or an «O» stays a letter).
+- **Search rows read `text` + `matches`** (follows the cores' round-4 «Search hits carry ranges»): the library's
+  results and the editors' search on Mac and iPad draw `text` with the matched UTF-16 ranges in bold on yellow, and
+  VoiceOver reads `text`; the user's own « » are shown as typed. Android's `Snippet` is to follow (outside the Apple
+  apps).
+- **TeX error message upright** (amends round 4's rendered TeX errors for the Apple drawer): MathJax's message after
+  the red source is upright, and the TeX it quotes («\foo») is in the source's monospace; in italic sans the backslash
+  read as a bar («|foo»). Android's `TextBoxPainter` still draws the message in italics (open: outside the Apple apps).
+- **iPad input hint chip**: shown for 6 s when the editor opens or the input mode changes, gone at the first stroke,
+  and never takes touches (a stroke started on it reaches the canvas). The rail's «Seleccionar» and the width button
+  are 44 pt targets («Seleccionar» becomes a labeled icon at accessibility text sizes); the hint and the rail's page
+  numbers use the primary text color.
+- **Current page while typing**: «Página n de N» is the page of the text box being typed in, also when the iPad canvas
+  scrolls the box above the keyboard and the next page fills the view.
+- **Mac new-notebook sheet**: «Título» is not focused when the sheet opens; focused, macOS opened its contacts AutoFill
+  panel under it, over the cover colors and «Foto propia…» (AppKit has no content type that opts out).
+- **iPad UI tests and rotation**: a simulator that ignores rotation fails the portrait test with
+  `SIMULATOR-ORIENTATION-STUCK`; `make e2e-ipad` then reboots it and, when that was the only failure, runs that test
+  again.

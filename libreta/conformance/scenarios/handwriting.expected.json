@@ -1088,7 +1088,7 @@
       "out": {
         "error": {
           "code": "invalid",
-          "message": "Solo se puede convertir la escritura de esta página"
+          "message": "No se reconoció ningún texto"
         }
       },
       "step": 20
@@ -1107,18 +1107,18 @@
       "do": "replaceInkWithText",
       "out": {
         "error": {
-          "code": "not_found",
-          "message": "No se encontró el elemento: nosuchelementxyz"
+          "code": "invalid",
+          "message": "Solo se puede convertir la escritura de esta página"
         }
       },
       "step": 22
     },
     {
-      "do": "insertHandwriting",
+      "do": "replaceInkWithText",
       "out": {
         "error": {
-          "code": "invalid",
-          "message": "La escritura solo se puede añadir a un cuadro de texto"
+          "code": "not_found",
+          "message": "No se encontró el elemento: nosuchelementxyz"
         }
       },
       "step": 23
@@ -1128,10 +1128,20 @@
       "out": {
         "error": {
           "code": "invalid",
-          "message": "No hay escritura que convertir"
+          "message": "La escritura solo se puede añadir a un cuadro de texto"
         }
       },
       "step": 24
+    },
+    {
+      "do": "insertHandwriting",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "No hay escritura que convertir"
+        }
+      },
+      "step": 25
     },
     {
       "do": "elements",
@@ -1246,7 +1256,7 @@
           "zKey": "a4"
         }
       ],
-      "step": 25
+      "step": 26
     },
     {
       "do": "undoLog",
@@ -1369,7 +1379,7 @@
           "targetSeq": null
         }
       ],
-      "step": 26
+      "step": 27
     }
   ]
 }

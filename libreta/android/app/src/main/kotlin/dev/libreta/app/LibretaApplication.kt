@@ -15,5 +15,6 @@ class LibretaApplication : Application() {
         PdfImporter.thumbnailRenderer = PdfPages.thumbnailRenderer(this)
         Fonts.init(this)
         MathSupport.install(this)
+        HandwritingModel.install(this)
     }
 }

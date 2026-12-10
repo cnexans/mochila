@@ -71,8 +71,9 @@ final class PageView: NSView {
         baseLayer.contentsGravity = .resize
         detailLayer.contentsGravity = .resize
         previewImageLayer.contentsGravity = .resize
-        // Highlighter ink multiplies with what is under it (also while drawing).
-        wetHighlighterLayer.compositingFilter = "multiplyBlendMode"
+        // Highlighter ink blends like the page's highlighter layer: multiply, normal on «Negra» paper (also while
+        // drawing; `InkLayers.setWet` keeps it in step with the page).
+        InkLayers.setBlend(PageRenderer.highlighterBlend(page: page), on: wetHighlighterLayer)
         previewContainer.anchorPoint = .zero
         previewContainer.addSublayer(previewImageLayer)
         lassoLayer.fillColor = CGColor(srgbRed: 0.17, green: 0.35, blue: 0.76, alpha: 0.06)
@@ -274,13 +275,13 @@ final class PageView: NSView {
 
     /// Shows the stroke being drawn.
     func setWet(path: CGPath?, paint: Paint?) {
-        InkLayers.setWet(path: path, paint: paint, wet: wetLayer, highlighter: wetHighlighterLayer, grain: wetGrain,
+        InkLayers.setWet(path: path, paint: paint, page: page, wet: wetLayer, highlighter: wetHighlighterLayer, grain: wetGrain,
                          resolution: (canvas?.magnification ?? 1) * (canvas?.backing ?? 2))
     }
 
     /// Keeps a just-committed stroke visible until the base render containing it arrives.
     func addPending(path: CGPath, paint: Paint) {
-        pendingLayer.addSublayer(InkLayers.pending(path: path, paint: paint, frame: bounds, contentsScale: 1,
+        pendingLayer.addSublayer(InkLayers.pending(path: path, paint: paint, page: page, frame: bounds, contentsScale: 1,
                                                    actions: ["path": NSNull(), "contents": NSNull()],
                                                    resolution: (canvas?.magnification ?? 1) * (canvas?.backing ?? 2)))
     }

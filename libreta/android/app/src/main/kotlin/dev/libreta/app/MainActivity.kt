@@ -40,6 +40,19 @@ import java.io.File
  * «Guardar en Archivos»), the share sheet, and documents shared or opened from other apps (`.libreta`, PDF, images).
  */
 class MainActivity : ComponentActivity() {
+    /**
+     * The pen's orientation is read here, as the window received it: on its way down the view tree (Android 15) the
+     * event loses it, and the canvas would read 0 (review round 4). [PenOrientation] hands it to the canvas.
+     */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        PenOrientation.record(ev)
+        try {
+            return super.dispatchTouchEvent(ev)
+        } finally {
+            PenOrientation.clear(ev)
+        }
+    }
+
     val vm: AppViewModel by viewModels()
 
     private var onImage: ((Uri) -> Unit)? = null
@@ -109,6 +122,16 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (savedInstanceState == null) handleIntent(intent)
+    }
+
+    /**
+     * The activity is not recreated for a theme change (`uiMode` in `configChanges`), so the system bars' icons are set
+     * again for the new theme: dark icons on the light bars, light icons on the dark ones (review round 4: they kept the
+     * old theme's and became unreadable until the next launch).
+     */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        enableEdgeToEdge()
     }
 
     override fun onNewIntent(intent: Intent) {

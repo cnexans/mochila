@@ -1,0 +1,66 @@
+%PDF-1.7
+%âãÏÓ
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [11 0 R] /Count 1 /Resources << /Font << /M 3 0 R /W 4 0 R /D 5 0 R /S 6 0 R /T 7 0 R /E 8 0 R /N 9 0 R >> >> >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /TrueType /BaseFont /Helvetica /Encoding /MacRomanEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+5 0 o�j
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding << /Type /Encoding /BaseEncoding /MacRomanEncoding
+/Differences [1 /aacute /f_i /uni00F1 /a.sc /g123 /u1F600 /uni00410042 32 /space] >> >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>
+endobj
+7 0 obj
+<< /Type /Font /Subtype /TrueType /BaseFont /Arial >>
+endobj
+8 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding << /Differences [65 /Euro] >> >>
+endobj
+9 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /StandardEncoding >>
+endobj
+10 0 obj
+<<  /Length 392 >>
+stream
+BT /M 12 Tf 72 700 Td (Ma\226ana a las 10: \207\216\222\227\234\336\245) Tj
+0 -20 Td /W 12 Tf (Ma\361ana con WinAnsi: \341\351\355) Tj
+0 -20 Td /D 12 Tf (\001\002\003 \004\005\006\007A) Tj
+0 -20 Td /Z 12 Tf (sin fuente) Tj
+0 -20 Td /S 12 Tf (`A' \341\256\267\244\200\373) Tj
+0 -20 Td /T 12 Tf (TrueType sin /Encoding: \341\200) Tj
+0 -20 Td /E 12 Tf (AB\341) Tj
+0 -20 Td /N 12 Tf ('\361) Tj
+ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 300] /Contents 10 0 R >>
+endobj
+xref
+0 12
+0000000000 65535 f 
+0000000019 00050 n 
+0000000068 00000 n 
+0000000218 00000 n 
+0000000319 00000 n 
+0000000416 00000 n 
+0000000632 0~000 n 
+0000000704 00000 n 
+0000000773 00000 n 
+0000000885 00000 n 
+0000000985 00000 n 
+0000001430 00000 n 
+trailer
+<< /Size 12 /Root 1 0 R >>
+startxref
+1519
+%%EOF

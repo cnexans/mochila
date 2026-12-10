@@ -690,6 +690,14 @@
           "size": 28
         }
       }
-    }
+    },
+    {"fn": "math.typeset", "in": {"tex": "\\rule{100000em}{1em}", "display": false, "size": 14}},
+    {"fn": "math.typeset", "in": {"tex": "a\\hspace{80000em}b", "display": false, "size": 14}},
+    {"fn": "math.typeset", "in": {"tex": "\\rule{1em}{100000em}", "display": true, "size": 14}},
+    {"fn": "math.typeset", "in": {"tex": "\\rule{5000em}{1em}", "display": false, "size": 14}},
+    {"fn": "math.typeset", "in": {"tex": "\\rule{5000em}{1em}", "display": false, "size": 400}},
+    {"fn": "math.refresh", "in": {"text": {"frame": {"x": 0, "y": 0, "w": 100, "h": 50}, "markdown": "$\\rule{100000em}{1em}$ y $x$ y $$a\\kern{90000em}b$$", "size": 14}}},
+    {"fn": "math.refresh", "in": {"text": {"frame": {"x": 0, "y": 0, "w": 100, "h": 50}, "markdown": "$\\rule{5000em}{1em}$ y $x$", "size": 400}}},
+    {"fn": "math.spans", "in": {"text": "$$x^2 \u200b\u200b$$ y $\u200b a\u200b$ y $\u200b$"}}
   ]
 }

@@ -69,7 +69,9 @@ final class PadPageView: UIView {
         baseLayer.contentsGravity = .resize
         detailLayer.contentsGravity = .resize
         previewImageLayer.contentsGravity = .resize
-        wetHighlighterLayer.compositingFilter = "multiplyBlendMode"
+        // Highlighter ink blends like the page's highlighter layer: multiply, normal on «Negra» paper (also while
+        // drawing; `InkLayers.setWet` keeps it in step with the page).
+        InkLayers.setBlend(PageRenderer.highlighterBlend(page: page), on: wetHighlighterLayer)
         previewContainer.anchorPoint = .zero
         previewContainer.addSublayer(previewImageLayer)
         let blue = CGColor(srgbRed: 0.17, green: 0.35, blue: 0.76, alpha: 1)
@@ -266,7 +268,7 @@ final class PadPageView: UIView {
     // MARK: Wet ink
 
     func setWet(path: CGPath?, paint: Paint?) {
-        InkLayers.setWet(path: path, paint: paint, wet: wetLayer, highlighter: wetHighlighterLayer, grain: wetGrain,
+        InkLayers.setWet(path: path, paint: paint, page: page, wet: wetLayer, highlighter: wetHighlighterLayer, grain: wetGrain,
                          resolution: Double(wetLayer.contentsScale))
     }
 
@@ -274,7 +276,7 @@ final class PadPageView: UIView {
     var hasWetInk: Bool { wetLayer.path != nil || wetHighlighterLayer.path != nil }
 
     func addPending(path: CGPath, paint: Paint) {
-        pendingLayer.addSublayer(InkLayers.pending(path: path, paint: paint, frame: bounds, contentsScale: wetLayer.contentsScale,
+        pendingLayer.addSublayer(InkLayers.pending(path: path, paint: paint, page: page, frame: bounds, contentsScale: wetLayer.contentsScale,
                                                    actions: Self.noAnimation, resolution: Double(wetLayer.contentsScale)))
     }
 

@@ -7,7 +7,7 @@
 
 "Identically" = equal after normalization: ids become tokens assigned in an id-independent order (pages by sort key,
 elements by page and z key; asset ids are content hashes and stay), and per-library bookkeeping (timestamps, sort
-keys) is dropped. Everything else — titles, covers, papers, backgrounds, bookmarks, stroke blobs, text, math SVG,
+keys) is dropped; a pencil stroke's implicit grain (its id's seed) is made explicit. Everything else — titles, covers, papers, backgrounds, bookmarks, stroke blobs, text, math SVG,
 image frames and asset bytes — must match exactly.
 """
 import json
@@ -20,7 +20,25 @@ import tempfile
 DROP = {"createdAt", "updatedAt", "sortKey", "zKey", "deletedAt", "openedAt", "lastPageId", "folderId", "favorite"}
 
 
+def grain_seed(element_id):
+    """The implicit pencil grain seed of an element: FNV-1a 64 of its id's UTF-8 bytes, as 16 lowercase hex digits."""
+    h = 0xCBF29CE484222325
+    for b in element_id.encode("utf-8"):
+        h = ((h ^ b) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    return f"{h:016x}"
+
+
+def explicit_grain(element):
+    """A pencil stroke without `grain` draws with its id's seed; an imported copy (new id) carries that seed as `grain`
+    (docs/SPEC.md, cores review round 4), so it is made explicit before comparing."""
+    data = element.get("data")
+    if element.get("kind") == "stroke" and isinstance(data, dict) and data.get("tool") == "pencil" and "grain" not in data:
+        element = dict(element, data=dict(data, grain=grain_seed(element["id"])))
+    return element
+
+
 def normalize(archive):
+    archive = dict(archive, elements=[explicit_grain(e) for e in archive["elements"]])
     nb = archive["notebook"]
     tokens = {nb["id"]: "N"}
     pages = sorted(archive["pages"], key=lambda p: p["sortKey"])

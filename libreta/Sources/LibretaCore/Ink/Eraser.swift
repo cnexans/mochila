@@ -88,26 +88,40 @@ public enum Eraser {
     /// one page. Only strokes are affected (text and images never); `highlighterOnly` touches highlighter strokes
     /// only. Result ids follow the order of `elements` (z order).
     public static func erase(path: [Point], radius: Double, mode: EraserMode, elements: [Element]) throws -> EraseResult {
+        try erase(path: path, radius: radius, mode: mode, elements: elements, cull: true)
+    }
+
+    /// `cull: false` tests every stroke segment against every path segment (the reference the culling must match).
+    static func erase(path: [Point], radius: Double, mode: EraserMode, elements: [Element], cull: Bool) throws -> EraseResult {
         let cleanPath = path.filter { $0.x.isFinite && $0.y.isFinite }
         guard !cleanPath.isEmpty, radius.isFinite, radius >= 0, let pathBounds = Rect.bounding(cleanPath) else {
             return EraseResult()
         }
         var result = EraseResult()
+        let segments = PathSegments(cleanPath)
         for e in elements {
             guard case .stroke(let style, _) = e.content else { continue }
             if mode == .highlighterOnly && style.tool != .highlighter { continue }
             // Generous quick reject: stored bounds already include 1.5 × width around the points.
             guard e.bounds.intersects(pathBounds.outsetBy(radius)) else { continue }
+            // Only the path segments that come near the stroke can touch it (review round 5: a long scrub used to
+            // test every stroke segment against every path segment).
+            let near = cull ? segments.near(e.bounds.minX, e.bounds.minY, e.bounds.maxX, e.bounds.maxY, margin: radius + 1)
+                            : segments.all
+            if cleanPath.count > 1 && near.isEmpty { continue }
+            let path = PathSegments.Subset(segments: segments, indices: near, cull: cull)
             let points = try e.strokePoints()
             switch mode {
             case .stroke, .highlighterOnly:
-                if touches(points: points, style: style, path: cleanPath, radius: radius) { result.removedIds.append(e.id) }
+                if touches(points: points, style: style, path: path, radius: radius) { result.removedIds.append(e.id) }
             case .precise:
                 // Pieces of a pressure-less tapered stroke keep its taper as pressure (`taperedPressures`).
                 guard let pieces = cut(points: InkGeometry.taperedPressures(points, style: style), style: style,
-                                       path: cleanPath, radius: radius) else { continue }
+                                       path: path, radius: radius) else { continue }
                 var plain = style
                 plain.shape = nil
+                // The pieces keep the stroke's grain (they are new elements with ids of their own).
+                if style.tool == .pencil && style.grain == nil { plain.grain = InkGeometry.seed(forElementId: e.id) }
                 let contents = try pieces.map { try ElementContent.stroke(plain, points: $0) }
                 result.removedIds.append(e.id)
                 result.pieces.append(contentsOf: contents)
@@ -137,32 +151,129 @@ public enum Eraser {
     public static func split(points: [StrokePoint], style: StrokeStyle, path: [Point], radius: Double) -> [[StrokePoint]] {
         let cleanPath = path.filter { $0.x.isFinite && $0.y.isFinite }
         guard !cleanPath.isEmpty, radius.isFinite, radius >= 0 else { return [points] }
-        return cut(points: InkGeometry.taperedPressures(points, style: style), style: style, path: cleanPath, radius: radius) ?? [points]
+        let segments = PathSegments(cleanPath)
+        return cut(points: InkGeometry.taperedPressures(points, style: style), style: style,
+                   path: PathSegments.Subset(segments: segments, indices: segments.all, cull: true), radius: radius) ?? [points]
+    }
+
+    /// The eraser polyline with the bounding box of each segment, so a stroke segment is tested only against the
+    /// path segments whose box comes within its reach. Exact: a segment whose box is farther than the erasing
+    /// distance (plus a 1 pt margin) contributes no interval and is never the nearest; candidates are visited in
+    /// path order, as the full scan did.
+    struct PathSegments {
+        let path: [Point]
+        /// Boxes of segment j (path[j − 1] → path[j]) at index j − 1.
+        private let minX: [Double], minY: [Double], maxX: [Double], maxY: [Double]
+
+        /// A uniform grid of `cell` pt over the segments' boxes (segment indices per cell, ascending), so a stroke
+        /// finds its candidates without scanning the whole path. Segments spanning more than `maxCellsPerSegment`
+        /// cells (a fast jump) stay in `wide`, checked for every query.
+        private let cell: Double
+        private let originX: Double, originY: Double
+        private let columns: Int, rows: Int
+        private var grid: [[Int32]] = []
+        private var wide: [Int] = []
+        static let cellSize = 32.0
+        static let maxCells = 65_536
+        static let maxCellsPerSegment = 64
+
+        init(_ path: [Point]) {
+            self.path = path
+            let n = max(path.count - 1, 0)
+            var a = [Double](repeating: 0, count: n), b = a, c = a, d = a
+            var lx = Double.infinity, ly = Double.infinity, hx = -Double.infinity, hy = -Double.infinity
+            for j in 0..<n {
+                let p = path[j], q = path[j + 1]
+                a[j] = min(p.x, q.x); b[j] = min(p.y, q.y); c[j] = max(p.x, q.x); d[j] = max(p.y, q.y)
+                lx = min(lx, a[j]); ly = min(ly, b[j]); hx = max(hx, c[j]); hy = max(hy, d[j])
+            }
+            minX = a; minY = b; maxX = c; maxY = d
+            // Cells of at least 32 pt, larger when the path's box would need more than `maxCells` of them.
+            var size = Self.cellSize
+            if n > 0 {
+                while ((hx - lx) / size + 1) * ((hy - ly) / size + 1) > Double(Self.maxCells) { size *= 2 }
+            }
+            cell = size
+            originX = n > 0 ? lx : 0
+            originY = n > 0 ? ly : 0
+            columns = n > 0 ? Int((hx - lx) / size) + 1 : 0
+            rows = n > 0 ? Int((hy - ly) / size) + 1 : 0
+            guard n > 0 else { return }
+            grid = Array(repeating: [], count: columns * rows)
+            for i in 0..<n {
+                let c0 = Int((a[i] - originX) / size), c1 = Int((c[i] - originX) / size)
+                let r0 = Int((b[i] - originY) / size), r1 = Int((d[i] - originY) / size)
+                if (c1 - c0 + 1) * (r1 - r0 + 1) > Self.maxCellsPerSegment { wide.append(i + 1); continue }
+                for r in r0...r1 { for col in c0...c1 { grid[r * columns + col].append(Int32(i + 1)) } }
+            }
+        }
+
+        var all: [Int] { path.count > 1 ? Array(1..<path.count) : [] }
+
+        /// Segment indices j (ascending) whose box comes within `margin` of the box.
+        func near(_ x0: Double, _ y0: Double, _ x1: Double, _ y1: Double, margin: Double, among: [Int]? = nil) -> [Int] {
+            let lx = x0 - margin, ly = y0 - margin, hx = x1 + margin, hy = y1 + margin
+            func hit(_ j: Int) -> Bool {
+                let i = j - 1
+                return !(minX[i] > hx || maxX[i] < lx || minY[i] > hy || maxY[i] < ly)
+            }
+            if let among { return among.filter(hit) }
+            guard path.count > 1, lx.isFinite, ly.isFinite, hx.isFinite, hy.isFinite else {
+                return path.count > 1 ? (1..<path.count).filter(hit) : []
+            }
+            // Cells the query box covers (clamped to the grid; none when it misses the path's box).
+            let c0 = max(0, Int(((lx - originX) / cell).rounded(.down))), c1 = min(columns - 1, Int(((hx - originX) / cell).rounded(.down)))
+            let r0 = max(0, Int(((ly - originY) / cell).rounded(.down))), r1 = min(rows - 1, Int(((hy - originY) / cell).rounded(.down)))
+            var found = Set<Int>()
+            if c0 <= c1 && r0 <= r1 {
+                for r in r0...r1 { for col in c0...c1 { for j in grid[r * columns + col] { found.insert(Int(j)) } } }
+            }
+            for j in wide { found.insert(j) }
+            return found.sorted().filter(hit)
+        }
+
+        /// Some segments of the path (all of it when the path is one point).
+        struct Subset {
+            let segments: PathSegments
+            let indices: [Int]
+            /// False: `near` keeps every segment (reference for tests).
+            var cull = true
+            var path: [Point] { segments.path }
+
+            /// The candidates near the segment a–b within `rho` (+ 1 pt).
+            func near(_ a: Point, _ b: Point, rho: Double) -> Subset {
+                guard cull else { return self }
+                return Subset(segments: segments, indices: segments.near(min(a.x, b.x), min(a.y, b.y), max(a.x, b.x), max(a.y, b.y),
+                                                                         margin: rho + 1, among: indices))
+            }
+        }
     }
 
     /// True when the stroke eraser touches the stroke.
-    static func touches(points: [StrokePoint], style: StrokeStyle, path: [Point], radius: Double) -> Bool {
+    static func touches(points: [StrokePoint], style: StrokeStyle, path: PathSegments.Subset, radius: Double) -> Bool {
         guard let first = points.first else { return false }
         if points.count == 1 {
             let r = radius + InkGeometry.reach(first, style: style)
-            return distanceSquared(to: path, a: first.point, b: first.point) <= r * r
+            return distanceSquared(to: path.near(first.point, first.point, rho: r), a: first.point, b: first.point) <= r * r
         }
         var prevReach = InkGeometry.reach(first, style: style)
         for i in 1..<points.count {
             let rb = InkGeometry.reach(points[i], style: style)
             let r = radius + max(prevReach, rb)
             prevReach = rb
-            if distanceSquared(to: path, a: points[i - 1].point, b: points[i].point) <= r * r { return true }
+            let a = points[i - 1].point, b = points[i].point
+            if distanceSquared(to: path.near(a, b, rho: r), a: a, b: b) <= r * r { return true }
         }
         return false
     }
 
-    /// Squared distance from the segment a–b to the eraser polyline.
-    static func distanceSquared(to path: [Point], a: Point, b: Point) -> Double {
-        if path.count == 1 { return InkMath.segmentDistanceSquared(path[0].x, path[0].y, a.x, a.y, b.x, b.y) }
+    /// Squared distance from the segment a–b to the eraser polyline (its segments in `path`; infinity when none).
+    static func distanceSquared(to path: PathSegments.Subset, a: Point, b: Point) -> Double {
+        let pts = path.path
+        if pts.count == 1 { return InkMath.segmentDistanceSquared(pts[0].x, pts[0].y, a.x, a.y, b.x, b.y) }
         var best = Double.infinity
-        for j in 1..<path.count {
-            let d = InkMath.segmentSegmentDistanceSquared(a, b, path[j - 1], path[j])
+        for j in path.indices {
+            let d = InkMath.segmentSegmentDistanceSquared(a, b, pts[j - 1], pts[j])
             if d < best { best = d }
             if best == 0 { break }
         }
@@ -179,11 +290,11 @@ public enum Eraser {
     }
 
     /// The kept pieces, or nil when nothing of the stroke is erased.
-    static func cut(points: [StrokePoint], style: StrokeStyle, path: [Point], radius: Double) -> [[StrokePoint]]? {
+    static func cut(points: [StrokePoint], style: StrokeStyle, path: PathSegments.Subset, radius: Double) -> [[StrokePoint]]? {
         guard let first = points.first else { return nil }
         if points.count == 1 {
             let r = radius + InkGeometry.reach(first, style: style)
-            return distanceSquared(to: path, a: first.point, b: first.point) < r * r ? [] : nil
+            return distanceSquared(to: path.near(first.point, first.point, rho: r), a: first.point, b: first.point) < r * r ? [] : nil
         }
         var pieces: [[StrokePoint]] = []
         var current: [StrokePoint] = []
@@ -199,7 +310,8 @@ public enum Eraser {
             var ux = 1.0, uy = 0.0
             if len > 0 { ux = dx / len; uy = dy / len }
             let ext = max(extent(a, style: style, ux: ux, uy: uy), extent(b, style: style, ux: ux, uy: uy))
-            let erased = erasedIntervals(a: a.point, b: b.point, path: path, rho: radius + ext)
+            let rho = radius + ext
+            let erased = erasedIntervals(a: a.point, b: b.point, path: path.near(a.point, b.point, rho: rho), rho: rho)
             if !erased.isEmpty { touched = true }
             // Kept intervals = complement of the merged erased ones within [0, 1].
             var t = 0.0
@@ -222,7 +334,8 @@ public enum Eraser {
     }
 
     /// Sorted, merged parameter intervals of the segment a→b (t ∈ [0, 1]) that lie within `rho` of the polyline.
-    static func erasedIntervals(a: Point, b: Point, path: [Point], rho: Double) -> [(Double, Double)] {
+    static func erasedIntervals(a: Point, b: Point, path subset: PathSegments.Subset, rho: Double) -> [(Double, Double)] {
+        let path = subset.path
         var intervals: [(Double, Double)] = []
         let dx = b.x - a.x, dy = b.y - a.y
         let qa = dx * dx + dy * dy
@@ -232,7 +345,7 @@ public enum Eraser {
         }
         if qa == 0 {
             // Degenerate segment: erased entirely or not at all.
-            if distanceSquared(to: path, a: a, b: a) < rho * rho { return [(0, 1)] }
+            if distanceSquared(to: subset, a: a, b: a) < rho * rho { return [(0, 1)] }
             return []
         }
         let rho2 = rho * rho
@@ -249,7 +362,7 @@ public enum Eraser {
         if path.count == 1 {
             if let d = disc(path[0]) { add(d.0, d.1) }
         } else {
-            for j in 1..<path.count {
+            for j in subset.indices {
                 let c0 = path[j - 1], c1 = path[j]
                 var lo = Double.infinity, hi = -Double.infinity
                 if let d = disc(c0) { lo = min(lo, d.0); hi = max(hi, d.1) }

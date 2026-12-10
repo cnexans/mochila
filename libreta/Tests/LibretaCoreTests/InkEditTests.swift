@@ -17,6 +17,80 @@ final class EraserTests: LibretaTestCase {
         }
     }
 
+    /// Review round 5: the eraser tests each stroke segment only against the path segments near it. The result is
+    /// exactly the full scan's, for every mode, tool (chisel extents included), radius and path shape (dots, jumps,
+    /// scrubs, one-sample paths).
+    func test_culling_givesExactlyTheFullScansResult() throws {
+        var rng = InkFixtureSynth.Rng(state: 77)
+        var elements: [Element] = []
+        let tools: [InkTool] = [.ballpoint, .fountain, .pencil, .marker, .highlighter]
+        for k in 0..<300 {
+            let x = 400 * rng.unit(), y = 400 * rng.unit()
+            let n = 1 + Int(rng.unit() * 30)
+            let pts = (0..<n).map { i in
+                StrokePoint(x: x + Double(i) * 2 * rng.unit(), y: y + 8 * sin(Double(i) / 3) + rng.unit(), pressure: 0.3 + 0.5 * rng.unit(),
+                            tilt: 60 * rng.unit(), azimuth: 360 * rng.unit(), time: Double(i) * 8)
+            }
+            let tool = tools[k % tools.count]
+            let style = StrokeStyle(tool: tool, color: "#1C1C1EFF", width: InkGeometry.widthPresets(for: tool)[k % 3])
+            elements.append(try el("e\(k)", try .stroke(style, points: pts)))
+        }
+        var paths: [[Point]] = [[Point(200, 200)], [Point(10, 10), Point(390, 390)]]
+        for _ in 0..<6 {
+            var p: [Point] = []
+            var at = Point(400 * rng.unit(), 400 * rng.unit())
+            for i in 0..<(20 + Int(rng.unit() * 200)) {
+                // Mostly small steps, sometimes a jump across the page.
+                let jump = i % 37 == 36
+                at = Point(at.x + (jump ? 300 : 12) * (rng.unit() - 0.5), at.y + (jump ? 300 : 12) * (rng.unit() - 0.5))
+                p.append(at)
+            }
+            paths.append(p)
+        }
+        for path in paths {
+            for radius in [0.0, 3, 8, 18] {
+                for mode in EraserMode.allCases {
+                    let fast = try Eraser.erase(path: path, radius: radius, mode: mode, elements: elements)
+                    let full = try Eraser.erase(path: path, radius: radius, mode: mode, elements: elements, cull: false)
+                    XCTAssertEqual(fast, full, "\(mode) radius \(radius), \(path.count) samples")
+                }
+            }
+        }
+    }
+
+    /// Review round 4: a pencil stroke keeps its grain in every copy with a new id (eraser pieces, duplicates,
+    /// pastes, copied pages, imported notebooks): the seed travels in `data.grain`.
+    func test_pencilGrainSurvivesCopies() throws {
+        let style = StrokeStyle(tool: .pencil, color: "#555555FF", width: 1.6)
+        let original = try el("lapiz", .stroke(style, points: straight(0, 0, 100, 0)))
+        let seed = InkGeometry.seed(forElementId: "lapiz")
+        func grain(_ c: ElementContent) -> UInt64? { if case .stroke(let s, _) = c { return s.grain }; return nil }
+        let erased = try Eraser.erase(path: [Point(50, -10), Point(50, 10)], radius: 3, mode: .precise, elements: [original])
+        XCTAssertEqual(erased.pieces.map(grain), [seed, seed])
+        XCTAssertEqual(try Lasso.duplicate([original], dx: 10, dy: 0).map(grain), [seed])
+        XCTAssertEqual(try Lasso.contents(fromPasteboard: Lasso.pasteboardData([original])).map(grain), [seed])
+        // A copy of a copy keeps the first seed; other tools never get one.
+        let piece = try el("pieza", erased.pieces[0])
+        XCTAssertEqual(InkGeometry.grainSeed(of: piece), seed)
+        XCTAssertEqual(try Lasso.duplicate([piece], dx: 1, dy: 1).map(grain), [seed])
+        let ink = try el("boli", .stroke(StrokeStyle(tool: .ballpoint, color: "#000000FF", width: 2), points: straight(0, 0, 100, 0)))
+        XCTAssertEqual(try Lasso.duplicate([ink], dx: 1, dy: 1).map(grain), [nil])
+        XCTAssertEqual(try StrokeStyle(json: StrokeStyle(tool: .pencil, color: "#555555FF", width: 1.6, grain: .max).json).grain, .max)
+
+        // Store: duplicated pages and imported notebooks.
+        let n = try store.createNotebook(title: "Lápiz")
+        let page = try store.pages(notebookId: n.id)[0]
+        let stored = try store.addElements([.stroke(style, points: straight(0, 0, 100, 0))], pageId: page.id)[0]
+        let copy = try store.duplicatePage(page.id)
+        let copied = try store.elements(pageId: copy.id)
+        XCTAssertNotEqual(copied[0].id, stored.id)
+        XCTAssertEqual(InkGeometry.grainSeed(of: copied[0]), InkGeometry.seed(forElementId: stored.id))
+        let imported = try store.importNotebook(try store.exportNotebook(n.id))
+        let importedPage = try store.pages(notebookId: imported.notebook.id)[0]
+        XCTAssertEqual(InkGeometry.grainSeed(of: try store.elements(pageId: importedPage.id)[0]),
+                       InkGeometry.seed(forElementId: stored.id))
+    }
+
     func test_strokeMode_removesTouchedStrokesOnly() throws {
         let ink = try el("ink", .stroke(StrokeStyle(tool: .ballpoint, color: "#000000FF", width: 2), points: straight(0, 0, 100, 0)))
         let hl = try el("hl", .stroke(StrokeStyle(tool: .highlighter, color: "#FFE15A59", width: 12), points: straight(0, 40, 100, 40, n: 1)))
@@ -338,6 +412,24 @@ final class LassoTests: LibretaTestCase {
 }
 
 final class ShapeFitterTests: XCTestCase {
+    /// Review round 5: a line drawn to the right and back along y ≈ 102, then held, was a 2.3 pt-tall ellipse.
+    func test_retracedLine_isALine() throws {
+        var pts: [StrokePoint] = []
+        for i in 0...25 { pts.append(StrokePoint(x: 100 + 200 * Double(i) / 25, y: 100, pressure: 0.5, time: Double(i) * 8)) }
+        for i in 1...25 { pts.append(StrokePoint(x: 300 - 200 * Double(i) / 25, y: 102, pressure: 0.5, time: Double(25 + i) * 8)) }
+        let fit = try XCTUnwrap(ShapeFitter.fit(pts))
+        XCTAssertEqual(fit.kind, .line)
+        XCTAssertEqual(fit.params["x1"]?.doubleValue, 100)
+        XCTAssertEqual(fit.params["x2"]?.doubleValue, 300)
+        XCTAssertEqual(fit.params["y2"]?.doubleValue, 100)
+        // A real flat ellipse keeps its kind.
+        let ell = (0...72).map { k -> StrokePoint in
+            let a = Double(k) / 72 * 2 * Double.pi
+            return StrokePoint(x: 300 + 100 * cos(a), y: 300 + 12 * sin(a), pressure: 0.5, time: Double(k) * 8)
+        }
+        XCTAssertEqual(ShapeFitter.fit(ell)?.kind, .ellipse)
+    }
+
     func test_corpusShapes_fitTheIntendedKind() {
         for (name, expected, points) in InkFixtureSynth.shapeStrokes() {
             let fit = ShapeFitter.fit(points)

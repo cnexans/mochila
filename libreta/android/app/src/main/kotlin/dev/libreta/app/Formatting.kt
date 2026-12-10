@@ -33,6 +33,27 @@ object Formatting {
 
     fun pages(n: Int) = if (n == 1) "1 pág." else "$n pág."
 
+    /** «1 elemento» / «3 elementos» (folder chips, «Vaciar Papelera»). */
+    fun items(n: Int) = if (n == 1) "1 elemento" else "$n elementos"
+
+    /** A folder's accessibility label: «Carpeta «Física», 1 elemento». */
+    fun folderLabel(title: String, count: Int) = "Carpeta «$title», ${items(count)}"
+
+    /** Days the Papelera keeps something before purging it (docs/SPEC.md: purged after 30 days, at launch). */
+    const val TRASH_DAYS = 30
+
+    /** When something in the Papelera goes for good: «Se elimina en 29 días», «Se elimina mañana», «Se elimina hoy». */
+    fun purge(deletedAt: Long?, now: Long = System.currentTimeMillis()): String? {
+        if (deletedAt == null) return null
+        val day = 86_400_000L
+        val left = Math.floorDiv(deletedAt + TRASH_DAYS * day - now + day - 1, day).coerceAtLeast(0)
+        return when (left) {
+            0L -> "Se elimina hoy"
+            1L -> "Se elimina mañana"
+            else -> "Se elimina en $left días"
+        }
+    }
+
     /** A notebook card's subtitle, as on Mac and iPad: date · pages, plus « · PDF» when it starts with a PDF page. */
     fun notebookSubtitle(updatedAt: Long, pageCount: Int, pdf: Boolean, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()) =
         date(updatedAt, now, zone) + " · " + pages(pageCount) + if (pdf) " · PDF" else ""

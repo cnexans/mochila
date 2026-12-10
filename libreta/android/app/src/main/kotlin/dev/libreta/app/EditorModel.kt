@@ -118,6 +118,8 @@ class EditorModel(
     private val elementCache = HashMap<String, List<Element>>()
     private val loading = HashSet<String>()
     private val scenes = HashMap<String, PageScene>()
+    /** The ink of each page with a scene, shared by its successive scenes ([PageInk]). */
+    private val inks = HashMap<String, PageInk>()
     /** Strokes hidden while the eraser gesture runs (its preview), per page. */
     private var erasePreview: Pair<String, Set<String>>? = null
     private var openedMark: Job? = null
@@ -227,9 +229,19 @@ class EditorModel(
         val els = elements(pageId) ?: return null
         val v = version(pageId)
         scenes[pageId]?.let { if (it.version == v && it.page == page) return it }
-        val s = PageScene(page, els, excluded(pageId), v)
+        val s = PageScene(page, els, excluded(pageId), v, ink(pageId)) { render.isSuperseded(pageId, v) }
         scenes[pageId] = s
         return s
+    }
+
+    /** The page's shared ink: outlines reused by every scene, thumbnail and overlay of the page. */
+    fun ink(pageId: String): PageInk = inks.getOrPut(pageId) { render.pageInk(pageId) }
+
+    /** Lets go of the scenes (and their outlines) of pages other than `pageIds` (far from the visible ones). */
+    fun retainScenes(pageIds: Set<String>) {
+        if (scenes.keys.all { it in pageIds } && inks.keys.all { it in pageIds }) return
+        scenes.keys.retainAll(pageIds)
+        inks.keys.retainAll(pageIds)
     }
 
     private fun reloadElements(vararg pageIds: String, then: () -> Unit = {}) {
@@ -248,6 +260,7 @@ class EditorModel(
             val live = pages.map { it.id }.toSet()
             elementCache.keys.retainAll(live)
             scenes.keys.retainAll(live)
+            inks.keys.retainAll(live)
             val s = _state.value
             val current = s.currentPage?.id?.let { id -> pages.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
                 ?: s.currentIndex.coerceAtMost(pages.size - 1).coerceAtLeast(0)
