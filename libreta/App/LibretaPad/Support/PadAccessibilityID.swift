@@ -16,7 +16,6 @@ enum PadAccessibilityID {
     static let imagePhotos = "image.photos"
     static let imageCamera = "image.camera"
     static func export(_ kind: String) -> String { "export.\(kind)" }
-    static let hoverCursor = "pad.hover"
     static let toolPalette = "pad.toolPalette"
     static let widthPopover = "pad.widthPopover"
     static let thumbnailsSelect = "thumbnails.select"

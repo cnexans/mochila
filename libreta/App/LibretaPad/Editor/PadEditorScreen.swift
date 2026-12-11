@@ -85,7 +85,6 @@ struct PadEditorScreen: View {
             PadCanvasRepresentable(model: model, app: app, settings: settings, state: state)
                 .accessibilityElement(children: .contain)
             PadSelectionMenuOverlay(model: model, app: app, state: state)
-            PadHoverChip(state: state)
             PadToolPaletteAnchor(tools: model.tools, state: state, paper: model.currentPage?.paper.color ?? .organic)
         }
         .overlay(alignment: .bottomTrailing) {
@@ -489,27 +488,6 @@ enum PadSelectionMenuPlacement {
         let y = above >= 0 ? above : max(0, min(selection.maxY + clearanceBelow, container.height - h))
         let x = min(max(0, selection.midX - w / 2), max(0, container.width - w))
         return CGRect(x: x, y: y, width: w, height: h)
-    }
-}
-
-/// «Pencil en hover · bolígrafo 1,4» next to the Pencil's tip (docs/mockups/Main).
-struct PadHoverChip: View {
-    let state: PadEditorState
-
-    var body: some View {
-        GeometryReader { _ in
-            if let hover = state.hover {
-                Text(hover.label)
-                    .font(.caption)
-                    .foregroundStyle(Theme.secondaryText)
-                    .padding(.horizontal, 7).padding(.vertical, 3)
-                    .background(RoundedRectangle(cornerRadius: 6).fill(Theme.chrome).shadow(color: .black.opacity(0.15), radius: 2, y: 1))
-                    .fixedSize()
-                    .offset(x: hover.location.x + 18, y: hover.location.y - 10)
-                    .accessibilityIdentifier(PadAccessibilityID.hoverCursor)
-            }
-        }
-        .allowsHitTesting(false)
     }
 }
 

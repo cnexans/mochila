@@ -11,8 +11,6 @@ import UIKit
 final class PadEditorState {
     /// The selection box in the canvas view's coordinates (the floating menu goes above it); nil = no menu.
     var selectionRect: CGRect?
-    /// The Pencil hovering over a page: where (canvas coordinates) and what it would draw.
-    var hover: HoverInfo?
     /// Palettes requested by a Pencil double tap / squeeze.
     var showColors = false
     var showWidth = false
@@ -23,11 +21,6 @@ final class PadEditorState {
     /// Where the last Pencil squeeze happened (canvas coordinates), for the tool palette.
     var paletteAnchor: CGPoint?
     @ObservationIgnored weak var canvas: PadCanvasView?
-
-    struct HoverInfo: Equatable {
-        var location: CGPoint
-        var label: String
-    }
 }
 
 /// SwiftUI wrapper of the UIKit canvas.

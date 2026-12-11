@@ -210,7 +210,6 @@ extension PadCanvasView {
             guard let i = pageIndex(at: doc), let pv = pageView(at: i), !inputActive else { clearHover(); return }
             for v in pageViews.values where v !== pv { v.setCursor(center: nil, radius: 0) }
             let p = pagePoint(doc, i)
-            let pencil = r.zOffset > 0
             let tools = model.tools
             let paper = model.pages[i].paper.color
             if tools.tool == .eraser {
@@ -221,22 +220,12 @@ extension PadCanvasView {
             } else {
                 pv.setCursor(center: nil, radius: 0)
             }
-            if pencil, tools.tool.drawsInk || tools.tool == .eraser {
-                let detail = tools.tool == .eraser ? tools.eraserSize.displayName.lowercased()
-                    : ContextualToolRow.points(tools.currentWidth).replacingOccurrences(of: " pt", with: "")
-                let label = "Pencil en hover · \(tools.tool.displayName.lowercased()) \(detail)"
-                let loc = r.location(in: self)
-                state.hover = PadEditorState.HoverInfo(location: CGPoint(x: loc.x, y: loc.y), label: label)
-            } else {
-                state.hover = nil
-            }
         default:
             clearHover()
         }
     }
 
     func clearHover() {
-        if state.hover != nil { state.hover = nil }
         guard !inputActive else { return }
         for v in pageViews.values where v.cursorShown { v.setCursor(center: nil, radius: 0) }
     }

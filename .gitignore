@@ -4,3 +4,4 @@ site/dist/
 site/.astro/
 store/node_modules/
 .DS_Store
+.ipad-team

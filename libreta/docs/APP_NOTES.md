@@ -333,8 +333,8 @@ grain, page edge and «Escritura a texto» session). The first zoom fits the wid
   texto, Eliminar, Pegar, Seleccionar todo, Nuevo texto aquí).
 - **Apple Pencil**: double tap and squeeze (`UIPencilInteraction`) follow the system's preferred action: switch to the
   eraser and back, previous tool, color palette, width, or (squeeze) the tool palette next to the Pencil. Hover
-  (`UIHoverGestureRecognizer`) shows the nib under the tip (color and width, or the eraser's circle) and the chip
-  «Pencil en hover · bolígrafo 1,4».
+  (`UIHoverGestureRecognizer`) shows the nib under the tip (color and width, or the eraser's circle). No text label: the mockup's
+  «Pencil en hover · bolígrafo 0,5» was a design annotation, not UI (removed 2026-12-11 after the user's feedback).
 - **Text boxes**: a `UITextView` over the page in the scroll view's coordinates (font scaled by the zoom, so it stays
   sharp); Scribble writes into it with the Pencil; a TeX error shows MathJax's message under the box while typing;
   «Listo» on the keyboard bar, Esc / ⌘↩ or a tap outside ends editing. The canvas runs under the keyboard
