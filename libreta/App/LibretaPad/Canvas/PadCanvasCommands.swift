@@ -328,6 +328,7 @@ extension PadCanvasView: UIDropInteractionDelegate {
                 load(provider, type: UTType.image.identifier) { [weak self] data in
                     self?.model.insertImage(data: data, pageId: pageId, center: point)
                     self?.model.tools.tool = .lasso
+                    self?.toolChanged()
                 }
             }
         }

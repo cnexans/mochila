@@ -1,5 +1,7 @@
 package dev.libreta.app
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PanTool
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -84,10 +86,13 @@ object AppIcons {
     val addPage by lazy { icon("addPage", Part.P("M6 3h8l4 4v14H6z"), Part.P("M12 10v7M8.5 13.5h7")) }
     val export by lazy { icon("export", Part.P("M12 15V3M7 8l5-5 5 5"), Part.P("M5 13v7h14v-7")) }
     val more by lazy { icon("more", Part.Dot(5f, 12f, 1.8f), Part.Dot(12f, 12f, 1.8f), Part.Dot(19f, 12f, 1.8f)) }
+    /** «Mano»: Material's PanTool (the Apple apps use SF Symbol `hand.raised`; docs/SPEC.md "UI", **Mano**). */
+    val hand: ImageVector get() = Icons.Outlined.PanTool
     val folder by lazy { icon("folder", Part.P("M3 6h7l2 2h9v11H3z")) }
 
     /** The icon of each editor tool (the same drawing as on Mac and iPad). */
     fun tool(t: EditorTool): ImageVector = when (t) {
+        EditorTool.HAND -> hand
         EditorTool.BALLPOINT -> ballpoint
         EditorTool.FOUNTAIN -> fountain
         EditorTool.PENCIL -> pencil

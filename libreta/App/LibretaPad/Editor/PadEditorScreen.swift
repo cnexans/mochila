@@ -322,6 +322,7 @@ struct PadEditorScreen: View {
         guard let page = model.currentPage, let canvas = state.canvas else { return }
         let c = canvas.visibleCenter(on: model.currentPageIndex) ?? Point(page.paper.width / 2, page.paper.height / 3)
         model.tools.tool = .text
+        canvas.toolChanged()
         model.beginFormula(pageId: page.id, at: Point(max(8, c.x - 120), max(8, c.y - 20)))
         canvas.showTextEditor()
     }

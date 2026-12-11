@@ -101,6 +101,53 @@ final class EditorPadUITests: PadUITestCase {
         waitForElements(nb.id, count: 1)
     }
 
+    // MARK: Mano
+
+    /// «Mano» (docs/SPEC.md "UI", user request: "no puedes navegar un PDF con el lápiz"): the first tool; with it the
+    /// touch that draws (here a finger in «Dibujar con el dedo», the same input path as the Pencil) only scrolls —
+    /// nothing is created, selected or typed —, pinch zooms, and a pen draws again once picked.
+    func test_handToolOnlyScrollsAndZooms() throws {
+        let nb = try openSeeded(pages: 3) { nb in
+            _ = try self.addText(nb.id, "Hola mundo", at: (100, 100))
+        }
+        let hand = element(AccessibilityID.tool("hand"))
+        XCTAssertTrue(hand.waitForExistence(timeout: uiTimeout))
+        XCTAssertEqual(hand.label, "Mano: desplazar y ampliar")
+        XCTAssertLessThan(hand.frame.midX, element(AccessibilityID.tool("ballpoint")).frame.minX, "«Mano» comes first")
+        selectTool("hand")
+        XCTAssertTrue(waitUntil { hand.isSelected }, "«Mano» is not selected")
+
+        // A tap on the text box neither selects it nor starts typing.
+        pagePoint(1, 120, 110).tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        XCTAssertFalse(element(AccessibilityID.selectionMenu).exists, "the hand selected the text box")
+        XCTAssertFalse(app.textViews[AccessibilityID.textEditor].exists, "the hand started typing")
+
+        // Pinch zooms.
+        let zoom = element(AccessibilityID.zoomLabel)
+        let before = axText(zoom)
+        page(1).pinch(withScale: 0.5, velocity: -1)
+        XCTAssertTrue(waitUntil { self.axText(zoom) != before }, "pinch did not zoom with the hand (\(before))")
+        fitPage()
+
+        // A one-touch drag scrolls (with a pen it would ink: fingers draw here) and creates nothing.
+        let top = page(1).frame.minY
+        canvasPoint(0.5, 0.8).press(forDuration: 0.05, thenDragTo: canvasPoint(0.45, 0.2), withVelocity: 600, thenHoldForDuration: 0)
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        XCTAssertLessThan(page(1).frame.minY, top - 100, "the hand drag did not scroll")
+        XCTAssertEqual(elements(nb.id).count, 1, "the hand drag created an element")
+        XCTAssertEqual(elements(nb.id, page: 2).count, 0)
+        XCTAssertFalse(element(AccessibilityID.selectionMenu).exists)
+        XCTAssertTrue(hand.isSelected)
+
+        // A pen draws again.
+        selectTool("ballpoint")
+        tap(AccessibilityID.thumbnail(1))
+        fitPage()
+        drag(from: (100, 300), to: (400, 330))
+        waitForElements(nb.id, count: 2)
+    }
+
     // MARK: CA5
 
     /// CA5: stroke eraser, precise eraser (splits), lasso (rectangle, tap) to move, recolor, duplicate, delete,

@@ -44,13 +44,15 @@ keys in `project.yml`). `LIBRETA_HOME` overrides the library location (every tes
   (autosave is the database). It keeps an element cache per page and tells the canvas what changed through the
   `EditorCanvas` protocol (pages changed, page content changed, selection changed, scroll to page).
   External writes (the CLI, another window) are picked up every 2 s through SQLite's `data_version`.
-- `ToolState`: current tool, widths/colors per tool (color `nil` = the paper's default ink, so black paper draws
+- `ToolState`: current tool («Mano» first: `EditorTool.hand`, `navigatesOnly`), widths/colors per tool (color `nil` = the paper's default ink, so black paper draws
   white), favorite colors, recent colors, favorite pens, eraser/lasso/shape options, stabilization. Persisted in
   `UserDefaults` (`libreta.tools.v1`), except with `LIBRETA_UI_TESTING=1`. `snapTextToRules` («Ajustar a los
   renglones», on by default, a toggle in the text tool's options; optional in the stored JSON so older settings load):
   on ruled paper `EditorModel.beginNewText` moves a new box so its first baseline (`CoreTextBoxDrawer.
   firstBaselineOffset`) sits on the first rule at or below the tap, within one rule spacing (`EditorModel.ruledTop`).
   Only the first baseline: the line height stays the font's (a stored line pitch is open, docs/SPEC.md round 6).
+  Space held on a keyboard is a temporary «Mano» (`beginTemporaryHand` / `endTemporaryHand`, `heldTool`): the
+  stored tool and the previous tool stay the ones it replaced, and a tool picked while Space is down stays.
 - Messages: an error the editor reports while it closes (a refused text box: its page was trashed elsewhere) is moved
   to `AppModel.message` by `closeEditor` / `openNotebook`, so it is shown over the library instead of vanishing.
 - Search results (library, and the editor's search on Mac and iPad) draw the core's `text` with its `matches`
@@ -121,6 +123,18 @@ its text in `PaperPalette.resolved`. Regression tests: `CoreAdoptionTests` «Neg
 Renders go through `RenderService`: a serial queue with per-key tokens, so a burst of requests for the same page
 renders only the newest (every completion is called exactly once, `nil` when superseded). `StoreDisplayListAssets`
 is only touched on that queue.
+
+«Mano» (user request 2026-12-11, "no puedes navegar un PDF con el lápiz"; SF Symbol `hand.raised`, accessibility
+«Mano: desplazar y ampliar», `tool.hand`, no contextual options): every mouse / tablet-pen drag on the canvas is the
+⌥-drag pan (`beginPan`: no selection grab, no double-click editing, no ink, lasso or text box; a right click shows
+no menu and selects nothing); trackpad scrolling, pinch, ⌘-scroll and the zoom commands work as with any tool. The
+cursor is an open hand, closed while dragging. Holding Space picks it for a while (`keyDown`/`keyUp` with key code 49;
+repeats are swallowed; it also ends when the canvas loses the keyboard or the window stops being key). Tests:
+`HandToolTests` (tool state, temporary hand), `EditorUITests.test_handToolOnlyScrollsAndZooms` (real mouse drag
+scrolls with no new element, a click on a text box neither selects nor types, ⌘-scroll zooms, the ballpoint draws
+again, a Space press and release leaves the ballpoint on). Holding Space while dragging is not automated on the Mac:
+the sandboxed XCUITest runner cannot post a held key (`CGPreflightPostEventAccess` is false; XCUITest only types
+keys), so it is in "Manual checks".
 
 Input: mouse, trackpad and tablets (pressure, tilt, rotation from `NSEvent`; mouse samples have no pressure, so the
 core's taper applies). Mouse coalescing is turned off while inking. The `InkStabilizer` feeds the wet layer; on mouse up
@@ -233,7 +247,7 @@ line's strokes rasterized at 3×, black on white, highlighter excluded. Nothing 
 
 The page takes the keyboard as soon as a notebook opens and after a tool is picked in the bar
 (`CanvasDocumentView.claimKeyboardFocus`; never from a text field or text box being typed in), so the shortcuts work
-without clicking the page first. B F P M H (pens), E (goma), L (lazo), T (texto); ⌘Z / ⇧⌘Z (routed to the text view while typing); ⌘C ⌘X ⌘V ⌘D;
+without clicking the page first. B F P M H (pens), E (goma), L (lazo), T (texto), Space held («Mano» while held); ⌘Z / ⇧⌘Z (routed to the text view while typing); ⌘C ⌘X ⌘V ⌘D;
 ⌫ deletes the selection; Esc deselects; arrows nudge the selection (⇧: 10 pt) or, with nothing selected, ←/→ change
 page; ⌘↑/⌘↓ pages; ⌘+ ⌘− ⌘0 (100 %) ⌘9 (fit width); ⌘F search in the notebook; ⌘N new notebook; ⇧⌘N folder; ⌘O
 import; ⌥⌘N add page; ⌥⌘T thumbnails; ⇧⌘E export PDF; ⌘[ back to the library.
@@ -286,7 +300,7 @@ them). The camera usage string is the only privacy key.
 ### Editor (`LibretaPad/Editor`)
 
 Per docs/mockups/Main: top bar (‹ Biblioteca or the folder, title + «Página n de N», deshacer, rehacer, miniaturas,
-buscar, añadir página, exportar, más), tool row with 44 pt targets (the 10 tools, «Fórmula», «Imagen» = Fotos /
+buscar, añadir página, exportar, más), tool row with 44 pt targets (the 11 tools — «Mano» first —, «Fórmula», «Imagen» = Fotos /
 Archivos / Cámara) followed by the shared contextual row, the thumbnails rail (128 pt, «Portada» on top, «Seleccionar»
 for several pages — a 44 pt target, an icon at accessibility text sizes —, long press for the page menu, drag to
 reorder), the canvas, a hint chip (bottom left: «Solo el Pencil dibuja · doble toque: goma»; shown for 6 s when the
@@ -331,6 +345,13 @@ grain, page edge and «Escritura a texto» session). The first zoom fits the wid
   palm-sized contacts (`majorRadius` ≥ 40 pt) never count. In Pencil-only mode a finger tap selects a text box or image (or ends typing), a
   double tap edits a text box (or zooms), a long press opens the edit menu (Copiar, Cortar, Duplicar, Convertir a
   texto, Eliminar, Pegar, Seleccionar todo, Nuevo texto aquí).
+- **Mano** (`EditorTool.hand`): the drawing recognizer, the finger tap and the long press refuse every touch, the
+  scroll view's pan takes fingers, the Pencil and pointer drags with one contact (`AppliedTouchPolicy`, recomputed by
+  `applyTouchPolicy` when the tool or the setting changes), so the Pencil scrolls with the normal momentum and bounce,
+  pinch zooms, and a finger or Pencil double tap toggles the zoom (never edits a text box). No hover nib, no
+  contextual row (`PadToolRow`). Space held on a hardware keyboard picks it until released
+  (`CanvasScrollView.pressesBegan/Ended`, `PadCanvasView.spaceKey`). It is a normal tool for the Pencil's «previous
+  tool» and the tool palette.
 - **Apple Pencil**: double tap and squeeze (`UIPencilInteraction`) follow the system's preferred action: switch to the
   eraser and back, previous tool, color palette, width, or (squeeze) the tool palette next to the Pencil. Hover
   (`UIHoverGestureRecognizer`) shows the nib under the tip (color and width, or the eraser's circle). No text label: the mockup's
@@ -372,7 +393,8 @@ grain, page edge and «Escritura a texto» session). The first zoom fits the wid
    `conformance/ink/outlines.json` by `Scripts/make-pencil-fixture.py` — through `PencilMapping` / `WetStroke` and
    checks the stored points, byte-equal blobs and outlines (± 0.02 pt) against the conformance corpus;
    `InputPolicyTests` (palm rejection — a finger or palm never cancels the Pencil —, settings, Pencil actions,
-   shortcuts); `SelectionMenuPlacementTests` (menu vs. rotate handle, tool-row edge hints); `HandwritingTests` (Vision on the
+   shortcuts); `HandToolPadTests` («Mano» on a real `PadCanvasView`: the Pencil goes to the scroll view, never to the
+   drawing input or the taps; back to a pen it draws; Space held); `SelectionMenuPlacementTests` (menu vs. rotate handle, tool-row edge hints); `HandwritingTests` (Vision on the
    simulator, the mode); `PadPageViewTests` (detail invalidation, grain, edge, shimmer); `ArchiveExchangeTests` (imports
    `mac.libreta` the way the app does, compares it id-independently with `ArchiveCanonical`, exports `pad.libreta`);
    `NoNetworkPadTests`;
@@ -382,7 +404,9 @@ grain, page edge and «Escritura a texto» session). The first zoom fits the wid
    CA1 (new notebook with cover and paper), CA2 (the five pens, blobs equal after relaunch), CA4 (Pencil-only mode:
    a finger drag scrolls and does not ink, pinch zooms, «Dibujar con el dedo» inks, two-/three-finger taps
    undo/redo), CA5 (also the rotate handle of a mixed selection, below the menu, and a selection dropped on a page
-   thumbnail), CA6 (draw-and-hold snaps to a line), CA7 (keyboard text, formula typeset on commit, TeX error shown), CA8, CA10 (the CLI's file imported
+   thumbnail), CA6 (draw-and-hold snaps to a line), «Mano» (`test_handToolOnlyScrollsAndZooms`: the drawing
+   touch scrolls and creates nothing, a tap on a text box neither selects nor types, pinch zooms, the ballpoint draws
+   again), CA7 (keyboard text, formula typeset on commit, TeX error shown), CA8, CA10 (the CLI's file imported
    through the library and exported from the editor, both identical), CA11, CA12 (`PerformancePadUITests`, below), the
    editor's chrome at an accessibility text size, the input hint chip (lets strokes through, goes at the first
    stroke, fades by itself) with an accessibility audit of the round-5 targets and contrasts (run in portrait: in
@@ -429,6 +453,11 @@ switcher), so tests fit the page first.
 On the user's devices before a release, since neither the simulator nor CI has a Pencil:
 - iPad, Apple Pencil: in a text box being typed in, write a word with the Pencil (Scribble) — it is inserted at the
   caret; scratch it out — it is deleted. The Pencil starting on the box never draws ink on the page.
+- iPad, «Mano» with the Pencil: a Pencil drag on a PDF scrolls (with momentum, in both axes when zoomed) and never
+  inks; a Pencil double tap on the screen toggles the zoom; the Pencil's own double tap / squeeze «herramienta
+  anterior» goes back to the pen and the Pencil draws again.
+- Mac: with a pen, hold Space and drag — the page scrolls under a closed hand and nothing is drawn; release Space
+  and the pen draws again.
 - iPad, «Escritura a texto» with the Pencil: «hola mundo» in cursive and «HOLA» in block capitals become text.
 - iPad, Scribble outside text boxes: with the pen tool, writing on the page stays ink (Scribble never turns page ink
   into text); a box being typed in takes Scribble, and the Pencil on the box never inks the page beneath it.

@@ -201,6 +201,28 @@ object Stylus {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     }
 
+    /**
+     * A mouse drag with the primary button held (`TOOL_TYPE_MOUSE`, source mouse): what a mouse or a trackpad click-drag
+     * on a tablet sends.
+     */
+    fun mouseDrag(from: PointF, to: PointF, steps: Int = 12) {
+        val down = SystemClock.uptimeMillis()
+        val src = InputDevice.SOURCE_MOUSE
+        fun ev(action: Int, p: PointF, buttons: Int): MotionEvent {
+            val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_MOUSE })
+            val coords = arrayOf(MotionEvent.PointerCoords().apply { x = p.x; y = p.y; pressure = if (buttons != 0) 1f else 0f })
+            return MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, 1, props, coords, 0, buttons, 1f, 1f, 0, 0, src, 0)
+        }
+        inject(ev(MotionEvent.ACTION_DOWN, from, MotionEvent.BUTTON_PRIMARY))
+        for (k in 1..steps) {
+            Thread.sleep(12)
+            inject(ev(MotionEvent.ACTION_MOVE, PointF(from.x + (to.x - from.x) * k / steps, from.y + (to.y - from.y) * k / steps), MotionEvent.BUTTON_PRIMARY))
+        }
+        Thread.sleep(12)
+        inject(ev(MotionEvent.ACTION_UP, to, 0))
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+    }
+
     /** A finger tap (no movement). */
     fun fingerTap(p: PointF) = fingerHold(p, 60)
 

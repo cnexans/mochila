@@ -29,6 +29,19 @@ class ToolSettingsTest {
         assertEquals(s.lassoFilter.names, back.lassoFilter.names)
     }
 
+    /** «Mano» is a tool like the others: first in the bar, remembered, and a previous tool (docs/SPEC.md "UI", **Mano**). */
+    @Test
+    fun handIsAToolThatIsRemembered() {
+        assertEquals(EditorTool.HAND, EditorTool.values().first())
+        assertEquals("Mano", EditorTool.HAND.displayName)
+        assertEquals("Mano: desplazar y ampliar", EditorTool.HAND.accessibilityLabel)
+        assertNull("«Mano» draws nothing", EditorTool.HAND.inkTool)
+        for (s in listOf(ToolSettings(tool = EditorTool.HAND, previousTool = EditorTool.FOUNTAIN), ToolSettings(tool = EditorTool.MARKER, previousTool = EditorTool.HAND))) {
+            assertEquals(s, ToolSettings.fromJson(JsonValue.parse(s.json.toString().toByteArray())))
+        }
+        assertEquals(EditorTool.HAND, ToolSettings.fromJson(JsonValue.parse("{\"tool\":\"hand\"}".toByteArray())).tool)
+    }
+
     @Test
     fun garbageGivesTheDefaults() {
         assertEquals(ToolSettings(), ToolSettings.fromJson(JsonValue.parse("[1,2]".toByteArray())))

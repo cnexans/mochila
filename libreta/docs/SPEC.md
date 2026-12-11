@@ -234,10 +234,20 @@ rejects malformed input with Spanish errors; size caps like Lienzo's archive imp
 - New notebook sheet: live preview (cover + first page), title, 16 covers + color + photo, template (10), paper color (4),
   size (A4, Carta, A5, Legal), orientation. Default: classic green cover, ruled-medium, organic, A4 portrait.
 - Editor: top bar (volver, título, "Página n de N", deshacer, rehacer, miniaturas, buscar, añadir página, exportar, más);
-  tool bar (bolígrafo, pluma, lápiz, marcador, resaltador, goma, lazo, escritura a texto, formas, texto, fórmula, imagen) + contextual row
+  tool bar (mano, bolígrafo, pluma, lápiz, marcador, resaltador, goma, lazo, escritura a texto, formas, texto, fórmula, imagen) + contextual row
   (3 widths, favorite colors, palette); vertical continuous scroll (pages stacked, gap 16 pt), zoom 25–800 % (pinch,
   ⌘+/⌘−/⌘0, fit width/page); page add (template picker), duplicate, delete, reorder, bookmark, change paper (page / selected /
   all).
+- **Mano** (hand tool, added 2026-12-11 at the user's request: "no puedes navegar un PDF con el lápiz"): first tool in
+  the tool bar, icon a hand (SF Symbol `hand.raised` / Material `PanTool`), label «Mano», accessibility «Mano: desplazar y
+  ampliar». While it is the tool, EVERY pointer (Apple Pencil, S Pen, finger, mouse/trackpad drag) only navigates: drag
+  scrolls the continuous page stack in both axes with the platform's normal momentum and edge bounce, pinch zooms (same
+  25–800 % limits), double tap does the normal zoom toggle if the platform has one. It never creates, selects, moves or
+  edits anything (no ink, no lasso, no text box on tap, no hover nib; tapping an element does nothing). It has no
+  contextual row. It is a normal tool for persistence (remembered per app like the others), Pencil double tap /
+  squeeze "previous tool" and the S Pen button. Mac/iPad keyboard: holding Space switches to Mano temporarily and
+  releasing it returns to the previous tool (no single-letter shortcut: H is the highlighter). On Mac the cursor is
+  an open hand, closed while dragging.
 - Thumbnails: sidebar on Mac/iPad, bottom sheet / side rail (large screens) on Android; drag reorder, multi-select.
 - Mac shortcuts: B ballpoint, F fountain, P pencil, M marker, H highlighter, E eraser, L lasso, T text, ⌘Z / ⇧⌘Z, ⌘C/⌘V,
   ⌫ deletes selection, ⌘F search, ←/→ pages. iPad: same with hardware keyboard.

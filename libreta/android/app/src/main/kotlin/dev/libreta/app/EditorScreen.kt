@@ -437,7 +437,9 @@ private fun ToolBar(model: EditorModel, view: NotebookView, tools: ToolSettings,
                 ) {
                     for (t in EditorTool.values()) {
                         val selected = tools.tool == t
-                        ToolButton(toolIcon(t), t.displayName, selected, Modifier.testTag("tool:" + t.raw), tint = penTint(t, tools, paper), compact = compact) { Tools.select(t) }
+                        // «Mano» is `tool.hand` (the Apple apps' identifier); the others keep `tool:<raw>`.
+                        val tag = if (t == EditorTool.HAND) "tool.hand" else "tool:" + t.raw
+                        ToolButton(toolIcon(t), t.accessibilityLabel, selected, Modifier.testTag(tag), tint = penTint(t, tools, paper), compact = compact) { Tools.select(t) }
                     }
                 }
                 Box {
@@ -538,6 +540,8 @@ private fun ToolButton(
 @Composable
 private fun ContextRow(model: EditorModel, tools: ToolSettings, paper: PaperColor, onDialog: (EditorDialog) -> Unit, modifier: Modifier = Modifier.fillMaxWidth()) {
     androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+    // «Mano» has no contextual row (docs/SPEC.md "UI", **Mano**).
+    if (tools.tool == EditorTool.HAND) return@BoxWithConstraints
     if (tools.tool == EditorTool.HANDWRITING) {
         HandwritingRow(onDialog, Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp).testTag("contextRow"))
         return@BoxWithConstraints

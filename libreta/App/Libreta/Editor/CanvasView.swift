@@ -286,7 +286,15 @@ final class CanvasDocumentView: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         claimKeyboardFocus()
+        // Space released in another app never reaches us: a Space-held «Mano» ends when the window stops being key.
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didResignKeyNotification, object: nil)
+        if let window {
+            NotificationCenter.default.addObserver(self, selector: #selector(windowResignedKey),
+                                                   name: NSWindow.didResignKeyNotification, object: window)
+        }
     }
+
+    @objc private func windowResignedKey() { endTemporaryHand() }
 
     /// Makes the canvas the first responder as soon as a notebook is shown, so the tool shortcuts (B F P M H E L T,
     /// ← →, ⌫) work before the page was ever clicked (round 3: pressing H right after opening did nothing). Never
@@ -492,6 +500,11 @@ final class CanvasDocumentView: NSView {
             finishTextEditing()
             if model.tools.tool == .text { return }
         }
+        // «Mano»: the drag only scrolls (no selection grab, no double-click editing, nothing created).
+        if model.tools.tool.navigatesOnly {
+            beginPan(event)
+            return
+        }
         let index = pageIndex(at: doc)
         // Double click on a text box edits it (any tool).
         if event.clickCount == 2, let i = index {
@@ -510,7 +523,7 @@ final class CanvasDocumentView: NSView {
             }
         }
         if event.modifierFlags.contains(.option) || event.buttonNumber == 2 {
-            gesture = .pan(start: event.locationInWindow, origin: enclosingScrollView?.contentView.bounds.origin ?? .zero)
+            beginPan(event)
             return
         }
         guard let i = index else {
@@ -574,6 +587,7 @@ final class CanvasDocumentView: NSView {
                 updateAutoScroll()
             }
         case .pan(let start, let origin):
+            NSCursor.closedHand.set()
             guard let clip = enclosingScrollView?.contentView else { return }
             let dx = (event.locationInWindow.x - start.x) / CGFloat(magnification)
             let dy = (event.locationInWindow.y - start.y) / CGFloat(magnification)
@@ -587,8 +601,13 @@ final class CanvasDocumentView: NSView {
         let g = gesture
         gesture = .none
         switch g {
-        case .none, .pan:
+        case .none:
             break
+        case .pan:
+            host?.endInteraction()
+            scrollEnded()
+            window?.invalidateCursorRects(for: self)
+            if model.tools.tool.navigatesOnly { NSCursor.openHand.set() }
         case .ink(var ink):
             addInkSample(&ink, event: event, doc: doc)
             finishInk(ink)
@@ -613,8 +632,17 @@ final class CanvasDocumentView: NSView {
         }
     }
 
+    /// A drag that scrolls the pages («Mano», ⌥-drag, middle button), with the closed hand while it lasts.
+    private func beginPan(_ event: NSEvent) {
+        gesture = .pan(start: event.locationInWindow, origin: enclosingScrollView?.contentView.bounds.origin ?? .zero)
+        host?.beginInteraction()
+        NSCursor.closedHand.set()
+    }
+
     override func rightMouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
+        // «Mano» never selects: no context menu over the page either.
+        if model.tools.tool.navigatesOnly { return }
         let doc = convert(event.locationInWindow, from: nil)
         guard let i = pageIndex(at: doc) else { return }
         let p = pagePoint(doc, i)
@@ -847,6 +875,7 @@ final class CanvasDocumentView: NSView {
     override func resetCursorRects() {
         let cursor: NSCursor
         switch model.tools.tool {
+        case .hand: cursor = .openHand
         case .text: cursor = .iBeam
         case .lasso: cursor = .arrow
         default: cursor = .crosshair
@@ -1111,6 +1140,14 @@ extension CanvasDocumentView: EditorCanvas {
 extension CanvasDocumentView: NSMenuItemValidation {
     override func keyDown(with event: NSEvent) {
         let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        // Space held: «Mano» until it is released (docs/SPEC.md "UI"); key repeats are swallowed.
+        if event.keyCode == Self.spaceKeyCode, flags.isEmpty {
+            if !event.isARepeat {
+                model.tools.beginTemporaryHand()
+                toolChanged()
+            }
+            return
+        }
         switch event.keyCode {
         case 53: // Esc
             if model.selection != nil { model.clearSelection(); return }
@@ -1139,6 +1176,29 @@ extension CanvasDocumentView: NSMenuItemValidation {
             return
         }
         super.keyDown(with: event)
+    }
+
+    static let spaceKeyCode: UInt16 = 49
+
+    override func keyUp(with event: NSEvent) {
+        if event.keyCode == Self.spaceKeyCode {
+            endTemporaryHand()
+            return
+        }
+        super.keyUp(with: event)
+    }
+
+    /// Back from a Space-held «Mano» (key released, or the canvas lost the keyboard while it was held).
+    func endTemporaryHand() {
+        guard model.tools.heldTool != nil else { return }
+        model.tools.endTemporaryHand()
+        toolChanged()
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let resigned = super.resignFirstResponder()
+        if resigned { endTemporaryHand() }
+        return resigned
     }
 
     @objc func copy(_ sender: Any?) {

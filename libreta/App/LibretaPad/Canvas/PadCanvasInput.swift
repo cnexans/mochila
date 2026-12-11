@@ -150,14 +150,15 @@ extension PadCanvasView: UIGestureRecognizerDelegate {
         applyTouchPolicy()
     }
 
-    /// Fingers draw (one-finger pan off, two fingers pan) or pan (Pencil-only); recomputed when the setting changes.
+    /// Fingers draw (one-finger pan off, two fingers pan) or pan (Pencil-only); with «Mano» every pointer pans.
+    /// Recomputed when the setting or the tool changes.
     func applyTouchPolicy() {
-        let policy = settings.policy
-        guard policy != lastAppliedPolicy else { return }
-        lastAppliedPolicy = policy
-        scrollView.panGestureRecognizer.minimumNumberOfTouches = policy.panTouchesRequired
-        // The Pencil never scrolls; a trackpad scrolls with two fingers (scroll events) and drags like a mouse.
-        scrollView.panGestureRecognizer.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+        let applied = AppliedTouchPolicy(policy: settings.policy, hand: model.tools.tool.navigatesOnly)
+        guard applied != lastAppliedPolicy else { return }
+        lastAppliedPolicy = applied
+        scrollView.panGestureRecognizer.minimumNumberOfTouches = applied.panTouchesRequired
+        scrollView.panGestureRecognizer.allowedTouchTypes = applied.panTouchTypes.map { NSNumber(value: $0.rawValue) }
+        fingerDoubleTap.allowedTouchTypes = applied.doubleTapTouchTypes.map { NSNumber(value: $0.rawValue) }
     }
 
     /// True while a drawing / lasso / eraser / selection gesture runs (the one-finger pan waits).
@@ -169,11 +170,14 @@ extension PadCanvasView: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         if let editor = textEditor, let v = touch.view, v.isDescendant(of: editor) { return false }
         let kind = TouchKind(touch.type)
+        let hand = model.tools.tool.navigatesOnly
         if recognizer === inkRecognizer {
             if kind == .pencil {
                 settings.notePencil()
                 applyTouchPolicy()
             }
+            // «Mano»: nothing draws, erases, lassoes, types or grabs the selection; the scroll view takes the touch.
+            if hand { return false }
             // Palm rejection first: while the Pencil writes (and just after) or for a palm-sized contact, a finger
             // neither draws (also with «Dibujar con el dedo») nor grabs the selection, so it cannot cancel the stroke.
             if kind == .finger, !Self.inkAcceptsFinger(palm: palm, pencilTracked: inkRecognizer.tracked?.type == .pencil,
@@ -183,6 +187,11 @@ extension PadCanvasView: UIGestureRecognizerDelegate {
             if settings.policy.draws(kind) { return true }
             // Pencil-only: a finger still grabs the selection (move, scale, rotate).
             return selectionHit(at: touch.location(in: documentView)) != nil
+        }
+        if hand {
+            // «Mano»: taps do nothing (no selection, no text box, no edit menu); a double tap toggles the zoom.
+            if recognizer === fingerTap || recognizer === longPress { return false }
+            if recognizer === fingerDoubleTap { return kind != .pointer && palmAccepts(touch) }
         }
         if recognizer === fingerTap || recognizer === fingerDoubleTap || recognizer === longPress {
             return kind == .finger && !settings.fingersDraw && palmAccepts(touch)
@@ -681,10 +690,14 @@ extension PadCanvasView: UIGestureRecognizerDelegate {
         focusCanvas()
     }
 
-    /// Double tap with a finger on a text box edits it.
+    /// Double tap with a finger on a text box edits it; elsewhere (and always with «Mano») it toggles the zoom.
     @objc func handleFingerDoubleTap(_ r: UITapGestureRecognizer) {
         guard r.state == .ended else { return }
         let doc = r.location(in: documentView)
+        if model.tools.tool.navigatesOnly {
+            zoom(to: abs(magnification - 1) < 0.05 ? ZoomSteps.zoomIn(from: 1.5) : 1, around: doc, animated: true)
+            return
+        }
         guard let i = pageIndex(at: doc) else { return }
         if let e = model.tapTarget(pageId: model.pages[i].id, at: pagePoint(doc, i), tolerance: 6 / magnification), case .text = e.content {
             beginTextEditing(elementId: e.id, pageIndex: i)
@@ -766,8 +779,39 @@ extension PadCanvasView: UIGestureRecognizerDelegate {
 
     func toolChanged() {
         if model.tools.tool != .eraser { for v in pageViews.values where !v.cursorShown { v.setCursor(center: nil, radius: 0) } }
+        // «Mano» shows no hover nib.
+        if model.tools.tool.navigatesOnly { for v in pageViews.values where v.cursorShown { v.setCursor(center: nil, radius: 0) } }
         if model.tools.tool != .handwriting { handwriting.flush() }
+        applyTouchPolicy()
     }
+
+    /// Space on a hardware keyboard: held, «Mano» until released (docs/SPEC.md "UI").
+    func spaceKey(down: Bool) {
+        if down {
+            model.tools.beginTemporaryHand()
+        } else {
+            guard model.tools.heldTool != nil else { return }
+            model.tools.endTemporaryHand()
+        }
+        toolChanged()
+    }
+}
+
+/// How the scroll view and the taps take touches, from the touch policy and the tool.
+struct AppliedTouchPolicy: Equatable {
+    var policy: TouchPolicy
+    /// «Mano» is the tool.
+    var hand: Bool
+
+    /// One finger scrolls unless fingers draw; with «Mano» one contact of any kind scrolls.
+    var panTouchesRequired: Int { hand ? 1 : policy.panTouchesRequired }
+
+    /// The Pencil never scrolls (it draws) and a trackpad / mouse drag draws like the Mac's mouse — except with «Mano»,
+    /// where the Pencil and a pointer drag pan like a finger. (A trackpad's two-finger scroll always scrolls.)
+    var panTouchTypes: [UITouch.TouchType] { hand ? [.direct, .pencil, .indirectPointer] : [.direct] }
+
+    /// The double tap (zoom toggle) also takes the Pencil with «Mano».
+    var doubleTapTouchTypes: [UITouch.TouchType] { hand ? [.direct, .pencil] : [.direct] }
 }
 
 /// «Formas»: the shape the drag draws (line, arrow, rectangle, ellipse, triangle), as on macOS.

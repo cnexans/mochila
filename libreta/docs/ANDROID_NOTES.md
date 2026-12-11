@@ -221,6 +221,18 @@ stays text. A source the core cannot read falls back to a raster page.
   `Activity.dispatchTouchEvent` works, also for injected events), and every stroke stored azimuth 270°. Ink starts
   only on the paper (12 dp of slack): a pen landing in the gray around the pages stores nothing; `requestUnbufferedDispatch` for the pen. `BUTTON_STYLUS_PRIMARY`
   held or `TOOL_TYPE_ERASER` erases with the current eraser mode/size. Hovering shows the tool's cursor.
+- «Mano» (`EditorTool.HAND`, added 2026-12-11: «no puedes navegar un PDF con el lápiz»; docs/SPEC.md "UI", **Mano**):
+  first in the tool bar (Material `PanTool`, TalkBack «Mano: desplazar y ampliar», test tag `tool.hand` like the Apple
+  apps' identifier; the other tools keep `tool:<raw>`), no contextual row. While it is the tool, every pointer — S Pen,
+  finger (also with «Dibujar con el dedo»), mouse / trackpad click-drag — starts a `Gesture.Navigate(hand = true)` in
+  `NotebookView.onTouchEvent`: drag scrolls in both axes with the same fling and clamping as a finger, a second pointer
+  (finger or pen) joins the pinch (25–800 %), palms are left out as usual. A hand gesture never selects, never opens a
+  text box, never opens the long-press menu, and its taps (one, two or three fingers) do nothing (no select, no
+  undo / redo: «Mano» edits nothing); hovering shows no nib. Android has no double-tap zoom toggle, so there is none
+  here either. The S Pen's side button held and the eraser end still erase (the S Pen button is Android's deliberate
+  temporary switch to the eraser, as with every tool; the Pencil's double tap is the Apple equivalent). It is a normal
+  tool otherwise: persisted in the preferences JSON (`"tool": "hand"`), and it becomes `previousTool` when another tool
+  is chosen. Covered by `HandToolTest` and `ToolSettingsTest.handIsAToolThatIsRemembered`.
 - Fingers: once a stylus has been seen, one finger pans (with fling), two fingers pan and pinch-zoom (25–800 %), a
   finger tap selects a text box or image (double tap edits text; with «Texto» a finger tap writes a box), a long press
   opens «Pegar / Seleccionar todo / Nuevo texto aquí» (a non-modal menu: the pen keeps drawing while it is open), a
@@ -281,12 +293,13 @@ the Papelera's confirmation wording).
 
 Instrumented (`app/src/androidTest`, on `libreta_e2e`), each against a throwaway library (`TestLibrary`): the pen is
 real injected `MotionEvent`s (`Stylus.kt`: `UiAutomation.injectInputEvent`, stylus source, pressure, tilt,
-orientation, side button, eraser tool type, hover; fingers and two-finger pinches).
+orientation, side button, eraser tool type, hover; fingers and two-finger pinches; mouse drags).
 
 | Test | Covers |
 | --- | --- |
 | `LibraryTest` | CA1 (new notebook with cover + paper through the sheet, shown in the library), CA13 (folders, rename, move, duplicate, favorites, trash + restore, search over titles and typed text), Back through drawer → search → subfolder → folder → «Todas», the search field focused when it opens |
 | `InkTest` | CA2 (5 pens with pressure/tilt; blobs byte-equal after relaunch through a fresh connection), CA4 (fingers do not ink once a pen is seen; a pen writing with a resting palm; pinch zoom and two-finger pan; zoom limits), side button / eraser end, hover, the pen's orientation stored as azimuth (±90°, 45°, 180°), CA6 (the recorded `conformance/ink/shapes.json` strokes replayed with the pen and held: line, arrow, rectangle, ellipse, triangle) |
+| `HandToolTest` | «Mano» through the real tool bar: first tool, its TalkBack label, no contextual row; pen / finger taps select nothing and draw nothing; an S Pen drag, a finger drag, a mouse drag and a finger with «Dibujar con el dedo» each scroll the pages (the on-screen y of a page point moves > 100 px) with the element count unchanged; pinch in and out zoom; choosing «Bolígrafo» again draws (and «Mano» is the previous tool); the side button and eraser end still erase |
 | `EditTest` | CA5 (precise and stroke erasers; free-form lasso over stroke + highlighter + text with math + image; move, scale, rotate, recolor, width, copy/paste to another page, duplicate, delete — each undone in one step; rectangular lasso; tap select), CA8 (image insert, move, scale, rotate, crop, persistence, `.libreta` with its asset) |
 | `TextTest` | CA7 (Markdown + inline/display math typeset on the device; TeX error message under the box while typing and after the source once rendered), the keyboard insets (canvas ends at the text bar, the bar at the keyboard, the box stays visible) |
 | `HandwritingTest` | CA7 «Escritura a texto»: the mode with the pen (text on the ink's baseline, size from the x-height, one undo restores the ink), the consent dialog and «Ahora no», «Descargar» offline («Sin conexión…», «Reintentar», «Cancelar», no traffic), ML Kit reading the three Hershey phrases (≥ 90 %, no traffic while recognizing; the model is downloaded once — skipped without network), lasso «Convertir a texto» |

@@ -67,6 +67,40 @@ final class CanvasScrollView: UIScrollView {
 
     override var canBecomeFirstResponder: Bool { true }
 
+    // Space held on a hardware keyboard: «Mano» until released (key commands only report presses).
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if let canvas, presses.contains(where: Self.isPlainSpace) {
+            canvas.spaceKey(down: true)
+            let rest = presses.filter { !Self.isPlainSpace($0) }
+            if !rest.isEmpty { super.pressesBegan(rest, with: event) }
+            return
+        }
+        super.pressesBegan(presses, with: event)
+    }
+
+    override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if presses.contains(where: Self.isSpace) { canvas?.spaceKey(down: false) }
+        super.pressesEnded(presses, with: event)
+    }
+
+    override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if presses.contains(where: Self.isSpace) { canvas?.spaceKey(down: false) }
+        super.pressesCancelled(presses, with: event)
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let resigned = super.resignFirstResponder()
+        if resigned { canvas?.spaceKey(down: false) }
+        return resigned
+    }
+
+    private static func isSpace(_ press: UIPress) -> Bool { press.key?.keyCode == .keyboardSpacebar }
+
+    private static func isPlainSpace(_ press: UIPress) -> Bool {
+        guard let key = press.key, key.keyCode == .keyboardSpacebar else { return false }
+        return key.modifierFlags.intersection([.command, .alternate, .control, .shift]).isEmpty
+    }
+
     override var keyCommands: [UIKeyCommand]? { canvas?.canvasKeyCommands }
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
@@ -131,7 +165,7 @@ final class PadCanvasView: UIView {
     var autoScrollLink: CADisplayLink?
     var lastAutoScroll: CFTimeInterval = 0
     var pinnedPageId: String?
-    var lastAppliedPolicy: TouchPolicy?
+    var lastAppliedPolicy: AppliedTouchPolicy?
 
     var magnification: Double { Double(scrollView.zoomScale) }
     var backing: Double { Double(window?.screen.scale ?? traitCollection.displayScale) }

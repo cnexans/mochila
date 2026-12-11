@@ -342,6 +342,70 @@ final class EditorUITests: LibretaUITestCase {
         }, "the selection was not carried to a later page by scrolling")
     }
 
+    /// «Mano» (docs/SPEC.md "UI", user request: "no puedes navegar un PDF con el lápiz"): the first tool; with it a
+    /// drag only scrolls (nothing is created, selected or typed), ⌘-scroll still zooms, and a pen draws again once
+    /// picked. Space (a temporary hand) gives the pen back when released.
+    func test_handToolOnlyScrollsAndZooms() throws {
+        let nb = try openSeeded(pages: 3) { nb in
+            _ = try self.library.addText(nb.id, "Hola mundo", at: (100, 100))
+        }
+        func total() -> Int { (1...3).reduce(0) { $0 + (((try? self.library.elements(nb.id, page: $1)) ?? []).count) } }
+        let hand = element(AccessibilityID.tool("hand"))
+        XCTAssertTrue(hand.waitForExistence(timeout: uiTimeout))
+        XCTAssertEqual(hand.label, "Mano: desplazar y ampliar")
+        XCTAssertLessThan(hand.frame.midX, element(AccessibilityID.tool("ballpoint")).frame.minX, "«Mano» comes first")
+        selectTool("hand")
+        XCTAssertTrue(waitUntil { hand.isSelected }, "«Mano» is not selected")
+
+        // A click on the text box neither selects it nor starts typing.
+        pagePoint(1, 120, 110).click()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        XCTAssertFalse(element(AccessibilityID.selectionMenu).exists, "the hand selected the text box")
+        XCTAssertFalse(element(AccessibilityID.textEditor).exists, "the hand started typing")
+
+        // A drag scrolls the pages and creates nothing.
+        let window = app.windows.firstMatch
+        func windowPoint(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+        var top = page(1).frame.minY
+        windowPoint(0.6, 0.85).press(forDuration: 0.05, thenDragTo: windowPoint(0.55, 0.35), withVelocity: .default,
+                                     thenHoldForDuration: 0)
+        XCTAssertTrue(waitUntil { self.page(1).frame.minY < top - 150 }, "the hand drag did not scroll (\(top) → \(page(1).frame.minY))")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        XCTAssertEqual(total(), 1, "the hand drag created an element")
+        XCTAssertFalse(element(AccessibilityID.selectionMenu).exists)
+        top = page(1).frame.minY
+        windowPoint(0.6, 0.35).press(forDuration: 0.05, thenDragTo: windowPoint(0.6, 0.6), withVelocity: .default,
+                                     thenHoldForDuration: 0)
+        XCTAssertTrue(waitUntil { self.page(1).frame.minY > top + 100 }, "the hand drag did not scroll back up")
+
+        // ⌘-scroll (like a pinch) zooms with the hand.
+        let zoom = element(AccessibilityID.zoomLabel)
+        let before = axText(zoom)
+        // (On the canvas element: a scroll over the window does not reach the scroll view.)
+        let canvas = element(AccessibilityID.canvas)
+        XCUIElement.perform(withKeyModifiers: .command) { canvas.scroll(byDeltaX: 0, deltaY: 30) }
+        XCTAssertTrue(waitUntil { self.axText(zoom) != before }, "⌘-scroll did not zoom with the hand (\(before))")
+        XCTAssertTrue(hand.isSelected)
+        XCTAssertEqual(total(), 1)
+
+        // A pen draws again.
+        selectTool("ballpoint")
+        click(AccessibilityID.thumbnail(1))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        drag(from: (100, 300), to: (420, 330))
+        waitForElements(nb.id, page: 1, count: 2)
+
+        // Space pressed and released: the temporary hand ends with the key (never stuck on «Mano»). Holding Space
+        // while dragging needs a HID key event the sandboxed runner may not post (CGPreflightPostEventAccess is
+        // false): the hold is covered by HandToolTests (ToolState) and docs/APP_NOTES.md "Manual checks".
+        app.typeKey(" ", modifierFlags: [])
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        XCTAssertTrue(element(AccessibilityID.tool("ballpoint")).isSelected, "Space left the hand on")
+        XCTAssertFalse(hand.isSelected)
+        drag(from: (100, 200), to: (420, 230))
+        waitForElements(nb.id, page: 1, count: 3)
+    }
+
     /// CA11: changing the paper of a page and of the whole notebook keeps the content in place.
     func test_CA11_changePaperKeepsContentInPlace() throws {
         var stroke: Element!

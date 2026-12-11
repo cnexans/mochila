@@ -2,12 +2,14 @@ import SwiftUI
 
 /// The toolbar icons of the approved mockups (24 × 24 outline drawings, stroke 1.8), drawn from their SVG path data.
 enum AppIcon: String, CaseIterable {
-    case ballpoint, fountain, pencil, marker, highlighter, eraser, lasso, handwriting, shapes, text, formula, image
+    case hand, ballpoint, fountain, pencil, marker, highlighter, eraser, lasso, handwriting, shapes, text, formula, image
     case thumbnails, search, addPage, export, more, folder
 
     /// Path data (subset of SVG: M L H V C Z, absolute and relative) + extra primitives.
     fileprivate var parts: [IconPart] {
         switch self {
+        // «Mano» is the SF Symbol `hand.raised` (`systemSymbol`), the platforms' own hand.
+        case .hand: return []
         case .ballpoint: return [.path("M5 19l2-6 9-9 4 4-9 9z"), .path("M14 6l4 4")]
         case .fountain: return [.path("M12 3l5 7-5 11-5-11z"), .path("M12 10v5")]
         case .pencil: return [.path("M4 20l1-4L16 5l3 3L8 19z"), .path("M4 20l4-1")]
@@ -37,6 +39,11 @@ fileprivate enum IconPart {
     case dot(Double, Double, Double)
 }
 
+extension AppIcon {
+    /// Icons drawn with an SF Symbol instead of path data.
+    var systemSymbol: String? { self == .hand ? "hand.raised" : nil }
+}
+
 /// An `AppIcon` drawn at `size` with the current foreground style.
 struct IconView: View {
     let icon: AppIcon
@@ -44,6 +51,17 @@ struct IconView: View {
     var lineWidth: CGFloat = 1.8
 
     var body: some View {
+        if let symbol = icon.systemSymbol {
+            Image(systemName: symbol)
+                .font(.system(size: size * 0.82, weight: .regular))
+                .frame(width: size, height: size)
+                .accessibilityHidden(true)
+        } else {
+            drawn
+        }
+    }
+
+    private var drawn: some View {
         Canvas { ctx, canvasSize in
             let s = canvasSize.width / 24
             let t = CGAffineTransform(scaleX: s, y: s)

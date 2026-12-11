@@ -4,6 +4,7 @@ import SwiftUI
 extension EditorTool {
     var icon: AppIcon {
         switch self {
+        case .hand: return .hand
         case .ballpoint: return .ballpoint
         case .fountain: return .fountain
         case .pencil: return .pencil
@@ -70,6 +71,8 @@ struct ContextualToolRow: View {
     var body: some View {
         HStack(spacing: 4) {
             switch tools.tool {
+            // «Mano» has no options (docs/SPEC.md "UI": no contextual row).
+            case .hand: EmptyView()
             case .eraser: eraserOptions
             case .lasso: lassoOptions
             case .text: textOptions

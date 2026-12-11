@@ -1,7 +1,7 @@
 import LibretaCore
 import SwiftUI
 
-/// The iPad tool row (docs/mockups/Main): the 10 tools + «Fórmula» + «Imagen» (Fotos, Archivos, Cámara) as 44 pt
+/// The iPad tool row (docs/mockups/Main): the 11 tools («Mano» first) + «Fórmula» + «Imagen» (Fotos, Archivos, Cámara) as 44 pt
 /// targets, then the shared contextual options of the current tool. When the row is wider than the screen (the lasso's
 /// options on an 11-inch iPad in landscape, narrow windows) it scrolls sideways, and the hidden side fades out under a
 /// chevron button that scrolls there (round 4: «Seleccionar todo» sat past the edge with nothing to say so).
@@ -25,9 +25,12 @@ struct PadToolRow: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     toolGroup.id(Edge.leading)
-                    Rectangle().fill(Theme.border).frame(width: 1, height: 28).accessibilityHidden(true)
-                    ContextualToolRow(tools: tools, editor: editor, paper: paper)
-                        .fixedSize(horizontal: true, vertical: false)
+                    // «Mano» has no contextual options.
+                    if !tools.tool.navigatesOnly {
+                        Rectangle().fill(Theme.border).frame(width: 1, height: 28).accessibilityHidden(true)
+                        ContextualToolRow(tools: tools, editor: editor, paper: paper)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
                     Color.clear.frame(width: 1, height: 1).id(Edge.trailing).accessibilityHidden(true)
                 }
                 .padding(.horizontal, 12)

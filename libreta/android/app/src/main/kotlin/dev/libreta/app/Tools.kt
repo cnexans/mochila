@@ -21,10 +21,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Editor tools of the toolbar (docs/SPEC.md "UI": bolígrafo, pluma, lápiz, marcador, resaltador, goma, lazo,
+ * Editor tools of the toolbar (docs/SPEC.md "UI": mano, bolígrafo, pluma, lápiz, marcador, resaltador, goma, lazo,
  * escritura a texto, formas, texto, fórmula, imagen). Fórmula and Imagen are actions, not modes.
  */
 enum class EditorTool(val raw: String, val displayName: String) {
+    /**
+     * «Mano»: every pointer (S Pen, finger, mouse) only navigates — drag scrolls, pinch zooms; it never creates, selects,
+     * moves or edits anything (docs/SPEC.md "UI", **Mano**). First in the tool bar.
+     */
+    HAND("hand", "Mano"),
     BALLPOINT("ballpoint", "Bolígrafo"),
     FOUNTAIN("fountain", "Pluma"),
     PENCIL("pencil", "Lápiz"),
@@ -51,6 +56,9 @@ enum class EditorTool(val raw: String, val displayName: String) {
         }
 
     val drawsInk: Boolean get() = inkTool != null
+
+    /** What TalkBack reads for the tool's button (the label, or more for «Mano»). */
+    val accessibilityLabel: String get() = if (this == HAND) "Mano: desplazar y ampliar" else displayName
 
     companion object {
         fun of(raw: String?) = values().firstOrNull { it.raw == raw }

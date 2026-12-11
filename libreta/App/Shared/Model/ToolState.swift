@@ -2,9 +2,11 @@ import Foundation
 import LibretaCore
 import Observation
 
-/// Editor tools of the toolbar (docs/SPEC.md "UI": bolígrafo, pluma, lápiz, marcador, resaltador, goma, lazo,
+/// Editor tools of the toolbar (docs/SPEC.md "UI": mano, bolígrafo, pluma, lápiz, marcador, resaltador, goma, lazo,
 /// escritura a texto, formas, texto, fórmula, imagen). Fórmula and Imagen are actions, not modes.
 enum EditorTool: String, CaseIterable, Identifiable, Codable {
+    /// «Mano»: every pointer (Pencil, finger, mouse, trackpad) only scrolls and zooms; it never edits.
+    case hand
     case ballpoint, fountain, pencil, marker, highlighter, eraser, lasso, handwriting, shapes, text
 
     var id: String { rawValue }
@@ -30,8 +32,12 @@ enum EditorTool: String, CaseIterable, Identifiable, Codable {
         drawsInk && self != .handwriting && (self != .shapes || shapeKind == nil)
     }
 
+    /// «Mano»: navigation only (no ink, lasso, text box, selection or hover nib; no contextual row).
+    var navigatesOnly: Bool { self == .hand }
+
     var displayName: String {
         switch self {
+        case .hand: return "Mano"
         case .ballpoint: return "Bolígrafo"
         case .fountain: return "Pluma"
         case .pencil: return "Lápiz"
@@ -64,9 +70,11 @@ enum EditorTool: String, CaseIterable, Identifiable, Codable {
         allCases.first { $0.shortcut == Character(c.lowercased()) }
     }
 
-    /// Accessibility label: name plus shortcut ("Bolígrafo (B)").
+    /// Accessibility label: name plus shortcut ("Bolígrafo (B)"); «Mano» says what it does (no letter: H is the
+    /// highlighter; holding Space picks it for a while).
     var accessibilityLabel: String {
-        shortcut.map { "\(displayName) (\(String($0).uppercased()))" } ?? displayName
+        if self == .hand { return "Mano: desplazar y ampliar" }
+        return shortcut.map { "\(displayName) (\(String($0).uppercased()))" } ?? displayName
     }
 }
 
@@ -135,9 +143,42 @@ enum InkPalette {
 /// Current tool and its settings. Persisted in UserDefaults (except under UI tests, which start from defaults).
 @Observable
 final class ToolState {
-    var tool: EditorTool = .ballpoint { didSet { if tool != oldValue { previousTool = oldValue }; save() } }
+    var tool: EditorTool = .ballpoint {
+        didSet {
+            if tool != oldValue, !switchingTemporarily {
+                // A tool picked while Space holds «Mano»: the tool before it is the one Space replaced.
+                previousTool = heldTool ?? oldValue
+                heldTool = nil
+            }
+            save()
+        }
+    }
     /// The tool before the current one (double-tap / squeeze «herramienta anterior»).
     private(set) var previousTool: EditorTool = .eraser
+    /// While Space is held (temporary «Mano»): the tool to go back to on release; nil otherwise.
+    private(set) var heldTool: EditorTool?
+    @ObservationIgnored private var switchingTemporarily = false
+
+    /// Space pressed: «Mano» until it is released (the previous tool and the saved tool are left alone). Nothing to do
+    /// when «Mano» is already the tool.
+    func beginTemporaryHand() {
+        guard heldTool == nil, tool != .hand else { return }
+        heldTool = tool
+        switchingTemporarily = true
+        tool = .hand
+        switchingTemporarily = false
+    }
+
+    /// Space released: back to the tool it replaced — unless another tool was picked meanwhile.
+    func endTemporaryHand() {
+        guard let held = heldTool else { return }
+        heldTool = nil
+        guard tool == .hand else { return }
+        switchingTemporarily = true
+        tool = held
+        switchingTemporarily = false
+    }
+
     /// Width per ink tool (points).
     var widths: [String: Double] = [:] { didSet { save() } }
     /// Color per ink tool (`#RRGGBB`); nil = automatic (the paper's default ink: black, white on «Negra»).
@@ -288,7 +329,8 @@ final class ToolState {
 
     private func save() {
         guard !loading, let defaults else { return }
-        let s = Stored(tool: tool, widths: widths, colors: colors, favoriteColors: favoriteColors, recentColors: recentColors,
+        // A temporary «Mano» (Space held) is not remembered: the tool it replaced is.
+        let s = Stored(tool: heldTool ?? tool, widths: widths, colors: colors, favoriteColors: favoriteColors, recentColors: recentColors,
                        favoritePens: favoritePens, eraserMode: eraserMode.rawValue, eraserSize: eraserSize.rawValue,
                        lassoMode: lassoMode, lassoFilter: lassoFilter.rawValue, highlighterStraight: highlighterStraight,
                        shapeKind: shapeKind?.rawValue, stabilization: stabilization,

@@ -735,7 +735,8 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
         /** Text tool / tap on content: decided at the end (tap). */
         class Tap(val pageId: String, val point: Point, val screen: PointF, val downTime: Long, val pointerId: Int, val stylus: Boolean) : Gesture()
 
-        class Navigate : Gesture() {
+        /** Pan / zoom. `hand`: started by «Mano» (any pointer; taps and long presses do nothing). */
+        class Navigate(val hand: Boolean = false) : Gesture() {
             val start = HashMap<Int, PointF>()
             var lastFocus: PointF? = null
             var lastSpan = 0f
@@ -880,6 +881,9 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
                 predictor?.record(e)
                 val finger = !isStylus(e) && e.getToolType(0) != MotionEvent.TOOL_TYPE_MOUSE
                 gesture = when {
+                    // «Mano»: pen, finger and mouse only navigate (the S Pen's side button / eraser end still erase,
+                    // as with every tool: a deliberate temporary switch to the eraser).
+                    settings.tool == EditorTool.HAND && !isEraserInput(e) -> startNavigate(e, hand = true)
                     // Texto: a finger tap writes too (keyboard first); a drag still navigates.
                     finger && !settings.fingerDraws && settings.tool == EditorTool.TEXT && !isPalm(e, 0) -> startFingerTap(e)
                     finger && !settings.fingerDraws -> startNavigate(e)
@@ -894,7 +898,10 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
                 val g = gesture
                 val k = e.actionIndex
                 val fingerGesture = g != null && g !is Gesture.Navigate && !isStylus(e, 0)
-                if (isStylus(e, k) && (g == null || g is Gesture.Navigate || fingerGesture)) {
+                if (settings.tool == EditorTool.HAND && !isEraserInput(e, k) && (g == null || g is Gesture.Navigate)) {
+                    // «Mano»: whatever lands joins the pan / pinch (a pen and a finger pinch too).
+                    if (g is Gesture.Navigate) addNavigatePointers(g, e) else gesture = startNavigate(e, hand = true)
+                } else if (isStylus(e, k) && (g == null || g is Gesture.Navigate || fingerGesture)) {
                     // The pen lands while fingers (a resting palm) touch: the pen wins, the fingers are ignored.
                     Tools.stylusSeen()
                     gestureByPen = true
@@ -1002,6 +1009,8 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
                 val ink = s.tool.inkTool
                 hover = when {
                     eraser -> Hover(e.x, e.y, s.eraserSize.radius * scale, Color.GRAY)
+                    // «Mano» shows no nib.
+                    s.tool == EditorTool.HAND -> null
                     ink != null -> Hover(e.x, e.y, s.width(ink) * scale / 2, RGBAColor.parse(s.color(ink, paper))?.argb ?: Color.BLACK)
                     else -> Hover(e.x, e.y, 3.0 * density, 0xFF2B59C3.toInt())
                 }
@@ -1030,8 +1039,8 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
 
     // Navigation (pan / zoom / fling; finger taps)
 
-    private fun startNavigate(e: MotionEvent): Gesture.Navigate {
-        val g = Gesture.Navigate()
+    private fun startNavigate(e: MotionEvent, hand: Boolean = false): Gesture.Navigate {
+        val g = Gesture.Navigate(hand)
         scroller.forceFinished(true)
         g.startOffX = offX
         g.startOffY = offY
@@ -1039,7 +1048,7 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
         addNavigatePointers(g, e)
         velocity?.recycle()
         velocity = VelocityTracker.obtain().apply { addMovement(e) }
-        if (e.pointerCount == 1 && e.actionMasked == MotionEvent.ACTION_DOWN && fingerMayLongPress(e)) scheduleLongPress(e.x, e.y)
+        if (!hand && e.pointerCount == 1 && e.actionMasked == MotionEvent.ACTION_DOWN && fingerMayLongPress(e)) scheduleLongPress(e.x, e.y)
         return g
     }
 
@@ -1119,7 +1128,9 @@ class NotebookView(context: Context, val model: EditorModel) : FrameLayout(conte
     private fun endNavigate(g: Gesture.Navigate, e: MotionEvent) {
         velocity?.addMovement(e)
         val dt = SystemClock.uptimeMillis() - g.downTime
-        if (!g.moved && dt < 300) {
+        if (g.hand && !g.moved) {
+            // «Mano» never selects, edits, undoes or redoes: a tap does nothing.
+        } else if (!g.moved && dt < 300) {
             // Two- and three-finger taps undo / redo, unless a palm took part or the pen was just writing (a palm
             // touching down and lifting between strokes must not remove the last stroke).
             val handTap = !g.palm && !penRecentlyActive(g.downTime, 500)
