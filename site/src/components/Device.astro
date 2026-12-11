@@ -1,0 +1,27 @@
+---
+import type { Shot } from "../shots";
+interface Props { kind: "ipad" | "mac" | "phone"; shot?: Shot; alt: string; label: string; eager?: boolean; class?: string }
+const { kind, shot, alt, label, eager = false, class: cls = "" } = Astro.props;
+import fs from "node:fs";
+import path from "node:path";
+// Smaller variants (public/img/r/<name>-800.webp, -1400.webp) are used when present.
+let srcset: string | undefined;
+if (shot && shot.src.startsWith("/shots/")) {
+  const base = path.basename(shot.src).replace(/\.[a-z]+$/, "");
+  const v = [800, 1400].filter((w) => fs.existsSync(path.join(process.cwd(), "public", "img", "r", `${base}-${w}.webp`)));
+  if (v.length) srcset = v.map((w) => `/img/r/${base}-${w}.webp ${w}w`).join(", ") + (shot.w ? `, ${shot.src} ${shot.w}w` : "");
+}
+---
+<figure class={`device device--${kind} ${cls}`}>
+  <div class="device__body">
+    {kind === "mac" && <div class="device__bar" aria-hidden="true"><i></i><i></i><i></i></div>}
+    <div class="device__screen">
+      {shot ? (
+        <img src={shot.src} srcset={srcset} sizes="(max-width: 720px) 94vw, (max-width: 1480px) 88vw, 1300px" alt={shot.alt || alt} width={shot.w || 1600} height={shot.h || 1100} loading={eager ? "eager" : "lazy"} decoding="async" fetchpriority={eager ? "high" : "auto"} />
+      ) : (
+        <div class="device__ph" role="img" aria-label={alt}><span>{label}</span></div>
+      )}
+    </div>
+  </div>
+  {kind === "mac" && <div class="device__base" aria-hidden="true"></div>}
+</figure>

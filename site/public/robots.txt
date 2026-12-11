@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+# TODO: set the real origin before deploying
+Sitemap: https://mochila.example/sitemap.xml

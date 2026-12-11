@@ -1,0 +1,266 @@
+{
+  "generated": "2026-12-10",
+  "notes": "Real product output only. iPad shots: Libreta/Lienzo iPad apps in the iOS 26.2 'iPad Pro 11-inch (M5)' simulator (2420x1668 landscape, no device frame, status bar included at top, UI in Spanish) running on temporary libraries built with the apps' own CLIs. Page renders and covers: `libreta render` of the same temp library. Covers are transparent-background PNG->WebP (rounded corners). All WebP.",
+  "shots": [
+    {
+      "file": "/shots/libreta-ipad-library-light.webp",
+      "app": "libreta",
+      "platform": "iPadOS (iPad Pro 11\" simulator, landscape)",
+      "shows": "Library: sidebar (Todas las libretas, Favoritas, Recientes, folders Semestre 2026-2 / Personal, Papelera), 'Importar PDF…', grid of 14 notebooks with varied covers incl. a PDF-cover notebook",
+      "width": 2420,
+      "height": 1668,
+      "theme": "light",
+      "bytes": 210540
+    },
+    {
+      "file": "/shots/libreta-ipad-library-dark.webp",
+      "app": "libreta",
+      "platform": "iPadOS (iPad Pro 11\" simulator, landscape)",
+      "shows": "Same library in dark theme",
+      "width": 2420,
+      "height": 1668,
+      "theme": "dark",
+      "bytes": 203702
+    },
+    {
+      "file": "/shots/libreta-ipad-editor-handwriting.webp",
+      "app": "libreta",
+      "platform": "iPadOS (iPad Pro 11\" simulator, landscape)",
+      "shows": "Editor on 'Cálculo II': handwritten double integrals on grid paper (fountain pen title, ballpoint math, red box), full tool bar (pens, highlighter, eraser, lasso, shapes, text, math, image), page thumbnails, 150% zoom",
+      "width": 2420,
+      "height": 1668,
+      "theme": "light",
+      "bytes": 137958
+    },
+    {
+      "file": "/shots/libreta-ipad-editor-pdf.webp",
+      "app": "libreta",
+      "platform": "iPadOS (iPad Pro 11\" simulator, landscape)",
+      "shows": "Editor on an imported PDF ('Series de Fourier — Guía 3') annotated with highlighter and red pen circles/handwriting",
+      "width": 2420,
+      "height": 1668,
+      "theme": "light",
+      "bytes": 148472
+    },
+    {
+      "file": "/shots/libreta-ipad-editor-pdf-dark.webp",
+      "app": "libreta",
+      "platform": "iPadOS (iPad Pro 11\" simulator, landscape)",
+      "shows": "Same annotated PDF in dark theme (page stays white, chrome dark)",
+      "width": 2420,
+      "height": 1668,
+      "theme": "dark",
+      "bytes": 140352
+    },
+    {
+      "file": "/shots/libreta-page-calculo-p1.webp",
+      "app": "libreta",
+      "platform": "page render (libreta CLI `render`, 2x, A4)",
+      "shows": "Full handwritten page: 'Integrales dobles' on grid paper, ink + highlighter + sketches, plus a typed Markdown/LaTeX box (Teorema de Fubini)",
+      "width": 1191,
+      "height": 1684,
+      "theme": "light (paper)",
+      "bytes": 120322
+    },
+    {
+      "file": "/shots/libreta-page-fourier-pdf-p1.webp",
+      "app": "libreta",
+      "platform": "page render (libreta CLI `render`, 2x, A4)",
+      "shows": "Imported PDF page (Fourier series guide with plot) annotated: highlighter, red circle, 'Gibbs ~9%' / 'clave!' handwriting, check mark, pencil note",
+      "width": 1191,
+      "height": 1683,
+      "theme": "light (paper)",
+      "bytes": 134216
+    },
+    {
+      "file": "/shots/libreta-page-variable-compleja-p1.webp",
+      "app": "libreta",
+      "platform": "page render (libreta CLI `render`, 2x, A4)",
+      "shows": "Handwritten 'Funciones holomorfas' on cream (organic) paper with LaTeX Cauchy–Riemann box and vector sketch",
+      "width": 1191,
+      "height": 1684,
+      "theme": "light (cream paper)",
+      "bytes": 71630
+    },
+    {
+      "file": "/shots/libreta-page-fisica-p1.webp",
+      "app": "libreta",
+      "platform": "page render (libreta CLI `render`, 2x, A4)",
+      "shows": "Handwritten 'Ley de Gauss' on ruled paper with LaTeX box, field-lines sketch, highlighter, boxed result",
+      "width": 1191,
+      "height": 1684,
+      "theme": "light (paper)",
+      "bytes": 64276
+    },
+    {
+      "file": "/shots/lienzo-ipad-board.webp",
+      "app": "lienzo",
+      "platform": "iPadOS (iPad Pro 11\" simulator, landscape)",
+      "shows": "Board 'Tesis': columns (Lecturas, Por hacer), colored notes, labeled arrows, image card (a Libreta page), two sub-board cards, board tree sidebar and board map, minimap",
+      "width": 2420,
+      "height": 1668,
+      "theme": "light",
+      "bytes": 96090
+    },
+    {
+      "file": "/shots/lienzo-ipad-agent-live.webp",
+      "app": "lienzo",
+      "platform": "iPadOS (iPad Pro 11\" simulator, landscape)",
+      "shows": "Same board right after an AI agent (actor 'claude', via the lienzo CLI) added a note + connection: purple-highlighted card 'Claude · hace 2 s', banner 'Claude añadió 1 tarjeta y 1 conexión · Ver cambios · Deshacer todo', 'Claude conectado' pill",
+      "width": 2420,
+      "height": 1668,
+      "theme": "light",
+      "bytes": 111302
+    },
+    {
+      "file": "/shots/lienzo-ipad-agent-live-dark.webp",
+      "app": "lienzo",
+      "platform": "iPadOS (iPad Pro 11\" simulator, landscape)",
+      "shows": "Same live agent change in dark theme",
+      "width": 2420,
+      "height": 1668,
+      "theme": "dark",
+      "bytes": 105844
+    },
+    {
+      "file": "/shots/covers/cover-classic-blue.webp",
+      "app": "libreta",
+      "platform": "cover render (libreta CLI `render --cover`, 2x)",
+      "shows": "Notebook cover design 'classic-blue' with title label (one of the 16 covers), transparent background",
+      "width": 480,
+      "height": 679,
+      "theme": "n/a",
+      "bytes": 3732
+    },
+    {
+      "file": "/shots/covers/cover-classic-mustard.webp",
+      "app": "libreta",
+      "platform": "cover render (libreta CLI `render --cover`, 2x)",
+      "shows": "Notebook cover design 'classic-mustard' with title label (one of the 16 covers), transparent background",
+      "width": 480,
+      "height": 679,
+      "theme": "n/a",
+      "bytes": 4948
+    },
+    {
+      "file": "/shots/covers/cover-classic-pink.webp",
+      "app": "libreta",
+      "platform": "cover render (libreta CLI `render --cover`, 2x)",
+      "shows": "Notebook cover design 'classic-pink' with title label (one of the 16 covers), transparent background",
+      "width": 480,
+      "height": 679,
+      "theme": "n/a",
+      "bytes": 5086
+    },
+    {
+      "file": "/shots/covers/cover-dots.webp",
+      "app": "libreta",
+      "platform": "cover render (libreta CLI `render --cover`, 2x)",
+      "shows": "Notebook cover design 'dots' with title label (one of the 16 covers), transparent background",
+      "width": 480,
+      "height": 679,
+      "theme": "n/a",
+      "bytes": 43806
+    },
+    {
+      "file": "/shots/covers/cover-geometric.webp",
+      "app": "libreta",
+      "platform": "cover render (libreta CLI `render --cover`, 2x)",
+      "shows": "Notebook cover design 'geometric' with title label (one of the 16 covers), transparent background",
+      "width": 480,
+      "height": 679,
+      "theme": "n/a",
+      "bytes": 47256
+    },
+    {
+      "file": "/shots/covers/cover-gingham.webp",
+      "app": "libreta",
+      "platform": "cover render (libreta CLI `render --cover`, 2x)",
+      "shows": "Notebook cover design 'gingham' with title label (one of the 16 covers), transparent background",
+      "width": 480,
+      "height": 679,
+      "theme": "n/a",
+      "bytes": 25140
+    },
+    {
+      "file": "/shots/covers/cover-gradient.webp",
+      "app": "libreta",
+      "platform": "cover render (libreta CLI `render --cover`, 2x)",
+      "shows": "Notebook cover design 'gradient' with title label (one of the 16 covers), transparent background",
+      "width": 480,
+      "height": 679,
+      "theme": "n/a",
+      "bytes": 9832
+    },
+    {
+      "file": "/shots/covers/cover-kraft.webp",
+      "app": "libreta",
+      "platform": "cover render (libreta CLI `render --cover`, 2x)",
+      "shows": "Notebook cover design 'kraft' with title label (one of the 16 covers), transparent background",
+      "width": 480,
+      "height": 679,
+      "theme": "n/a",
+      "bytes": 28788
+    },
+    {
+      "file": "/shots/covers/cover-leather.webp",
+      "app": "libreta",
+      "platform": "cover render (libreta CLI `render --cover`, 2x)",
+      "shows": "Notebook cover design 'leather' with title label (one of the 16 covers), transparent background",
+      "width": 480,
+      "height": 679,
+      "theme": "n/a",
+      "bytes": 8274
+    },
+    {
+      "file": "/shots/covers/cover-linen.webp",
+      "app": "libreta",
+      "platform": "cover render (libreta CLI `render --cover`, 2x)",
+      "shows": "Notebook cover design 'linen' with title label (one of the 16 covers), transparent background",
+      "width": 480,
+      "height": 679,
+      "theme": "n/a",
+      "bytes": 11338
+    },
+    {
+      "file": "/shots/covers/cover-photo.webp",
+      "app": "libreta",
+      "platform": "cover render (libreta CLI `render --cover`, 2x)",
+      "shows": "Notebook cover design 'photo' with title label (one of the 16 covers), transparent background",
+      "width": 480,
+      "height": 679,
+      "theme": "n/a",
+      "bytes": 35810
+    },
+    {
+      "file": "/shots/covers/cover-stripes.webp",
+      "app": "libreta",
+      "platform": "cover render (libreta CLI `render --cover`, 2x)",
+      "shows": "Notebook cover design 'stripes' with title label (one of the 16 covers), transparent background",
+      "width": 480,
+      "height": 679,
+      "theme": "n/a",
+      "bytes": 63174
+    },
+    {
+      "file": "/shots/covers/cover-terrazzo.webp",
+      "app": "libreta",
+      "platform": "cover render (libreta CLI `render --cover`, 2x)",
+      "shows": "Notebook cover design 'terrazzo' with title label (one of the 16 covers), transparent background",
+      "width": 480,
+      "height": 679,
+      "theme": "n/a",
+      "bytes": 22088
+    },
+    {
+      "file": "/shots/covers/cover-waves.webp",
+      "app": "libreta",
+      "platform": "cover render (libreta CLI `render --cover`, 2x)",
+      "shows": "Notebook cover design 'waves' with title label (one of the 16 covers), transparent background",
+      "width": 480,
+      "height": 679,
+      "theme": "n/a",
+      "bytes": 32316
+    }
+  ]
+}

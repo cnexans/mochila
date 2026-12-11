@@ -1,0 +1,426 @@
+---
+import "../styles.css";
+import Device from "./Device.astro";
+import { dict, paths, type Lang } from "../i18n";
+import { links, site } from "../config";
+import { prefer, fallback, covers } from "../shots";
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = dict[lang];
+const other: Lang = lang === "en" ? "es" : "en";
+const canonical = new URL(paths[lang], site).href;
+
+const libIpad = prefer(["libreta-ipad-editor-handwriting", "libreta-ipad-library-light"], "libreta", ["ipad"]) || fallback.libretaIpad;
+const libSheet = prefer(["libreta-page-fourier-pdf", "libreta-page-calculo"], "__none__", []);
+const libLibrary = prefer(["libreta-ipad-library-light"], "__none__", [], [libIpad.src]);
+const lienzoMain = prefer(["lienzo-ipad-board"], "lienzo", ["mac", "ipad", "android"]);
+const lienzoAgent = prefer(["lienzo-ipad-agent-live.webp", "lienzo-ipad-agent-live"], "lienzo", ["ipad", "mac"]);
+const kindOf = (d?: string) => (d?.includes("mac") ? "mac" : d?.includes("android") ? "phone" : "ipad") as "mac" | "ipad" | "phone";
+const realCovers = covers();
+const coverList = realCovers.map((c) => c.replace("/shots/covers/", "/img/r/covers/"));
+const packCover = coverList.find((c) => c.includes("kraft")) || coverList[0];
+const priceHref = [links.github, links.store.libretaMac, links.donate];
+const tex = "$$\\int_0^1 x^2\\,dx = \\frac{1}{3}$$";
+const clone = "git clone https://github.com/cnexans/mochila";
+// receipt row -> handwritten margin note (localL index) and which side of the receipt it sits on
+const noteFor: Record<number, number> = { 1: 1, 2: 2, 4: 3, 5: 0 };
+const noteSide: Record<number, string> = { 1: "l", 2: "r", 4: "l", 5: "r" };
+---
+<!doctype html>
+<html lang={t.htmlLang} class="no-js">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{t.metaTitle}</title>
+  <meta name="description" content={t.metaDesc} />
+  <link rel="canonical" href={canonical} />
+  <link rel="alternate" hreflang="en" href={new URL("/", site).href} />
+  <link rel="alternate" hreflang="es" href={new URL("/es/", site).href} />
+  <link rel="alternate" hreflang="x-default" href={new URL("/", site).href} />
+  <meta name="theme-color" content="#f1ebdf" />
+  <meta name="color-scheme" content="light" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Mochila" />
+  <meta property="og:title" content={t.metaTitle} />
+  <meta property="og:description" content={t.metaDesc} />
+  <meta property="og:url" content={canonical} />
+  <meta property="og:locale" content={lang === "en" ? "en_US" : "es_419"} />
+  <meta property="og:image" content={new URL(lang === "en" ? "/og.png" : "/og-es.png", site).href} />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content={t.ogAlt} />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preload" href="/fonts/anybody-var.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin />
+  <script is:inline>document.documentElement.classList.replace("no-js","js")</script>
+</head>
+<body>
+  <a class="skip" href="#main">{t.skip}</a>
+
+  <header class="top">
+    <a class="brand" href={paths[lang]} aria-label="Mochila">
+      <svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true"><use href="#pack-glyph" /></svg>
+      <span>Mochila</span>
+    </a>
+    <nav aria-label="Main">
+      <a href="#libreta">{t.navLibreta}</a>
+      <a href="#lienzo">{t.navLienzo}</a>
+      <a href="#open">{t.navOpen}</a>
+    </nav>
+    <div class="top__end">
+      <a class="lang" href={paths[other]} hreflang={other}>{lang === "en" ? "ES" : "EN"}<span class="sr" lang={other}> · {t.switchLabel}</span></a>
+      <a class="gh" href={links.github}>{t.gh}<span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="pack-glyph" viewBox="0 0 32 32">
+      <path d="M11 8.5V7a5 5 0 0 1 10 0v1.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+      <rect x="5" y="8.5" width="22" height="20.5" rx="7" fill="currentColor"/>
+      <path d="M5 15.5c3.5 2.2 18.5 2.2 22 0" fill="none" stroke="var(--paper,#f1ebdf)" stroke-width="2"/>
+      <rect x="11" y="20" width="10" height="6" rx="2" fill="none" stroke="var(--paper,#f1ebdf)" stroke-width="1.8"/>
+    </symbol>
+  </svg>
+
+  <main id="main">
+    <!-- HERO: a sheet of paper you can write on -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="sheet" data-sheet>
+        <div class="sheet__margin" aria-hidden="true"></div>
+        <div class="zone" aria-hidden="true"><i></i><i></i><i></i><i></i><span class="zone__lbl mono">{t.zoneLabel}</span></div>
+        <canvas class="ink" data-ink aria-hidden="true"></canvas>
+        <div class="hero__copy">
+          <p class="kicker mono">Mochila <span class="ipa">/moˈtʃi.la/</span> · {t.heroKicker}</p>
+          <h1 id="hero-title" class="hero__title">
+            <span class="line"><span>{t.heroA}</span></span>
+            <span class="line line--carry"><span><em>{t.heroB}</em><svg class="scribble" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true"><path d="M6 28 C 70 12, 150 14, 230 20 S 360 30, 394 12" /></svg></span></span>
+            <span class="line"><span>{t.heroC}</span></span>
+          </h1>
+          <p class="hero__sub">{t.heroSub} <span class="hero__more">{t.heroSub2}</span></p>
+          <div class="hero__ctas">
+            <a class="btn btn--ink" href="#inside">{t.heroCta}<span aria-hidden="true">↓</span></a>
+            <a class="btn btn--line" href={links.github}>{t.heroCode}<span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+        <div class="pad">
+          <p class="sticky hand"><span class="tape" aria-hidden="true"></span><span class="pad__fine">{t.padNote}</span><span class="pad__coarse">{t.padNoteTouch}</span></p>
+          <div class="tools js-only" role="group" aria-label={t.toolsAria}>
+            <button type="button" class="tool tool--draw" data-ink-draw aria-pressed="false">✎ {t.drawMode}</button>
+            <button type="button" class="tool is-on" data-ink-color="#1b1a17" aria-pressed="true"><span class="sw" style="--c:#1b1a17"></span><span class="sr">{t.inkBlack}</span></button>
+            <button type="button" class="tool" data-ink-color="#2433ff" aria-pressed="false"><span class="sw" style="--c:#2433ff"></span><span class="sr">{t.inkBlue}</span></button>
+            <button type="button" class="tool" data-ink-color="hi" aria-pressed="false"><span class="sw sw--hi" style="--c:#ffd84a"></span><span class="sr">{t.inkHi}</span></button>
+            <button type="button" class="tool tool--clear" data-ink-clear>{t.clear}</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- THE BACKPACK -->
+    <section class="pack-sec" id="inside" aria-labelledby="pack-title">
+      <div class="pack-sec__pin">
+      <div class="pack-sec__text reveal">
+        <p class="kicker mono">{t.packKicker}</p>
+        <h2 id="pack-title" class="display">{t.packTitleA}<br /><em>{t.packTitleB}</em></h2>
+        <p class="lede">{t.packBody}</p>
+        <p class="mono small">{t.platforms}</p>
+      </div>
+      <div class="pack" data-pack aria-hidden="true">
+        <div class="pack__strap pack__strap--l"></div>
+        <div class="pack__strap pack__strap--r"></div>
+        <div class="pack__back"></div>
+        <div class="pack__items">
+          <a class="item item--libreta" href="#libreta" tabindex="-1">
+            {packCover ? <img src={packCover} alt="" width="480" height="679" loading="lazy" /> : <span class="nb" />}
+            <span class="item__tag mono">01 · Libreta</span>
+          </a>
+          <a class="item item--lienzo" href="#lienzo" tabindex="-1">
+            <span class="board"><i></i><i></i><i></i><b></b></span>
+            <span class="item__tag mono">02 · Lienzo</span>
+          </a>
+          <span class="item item--more hand">+ {t.packMore}</span>
+        </div>
+        <div class="pack__front"><div class="pack__pocket"><span class="pack__zip"></span></div><span class="pack__label mono">MOCHILA</span></div>
+        <div class="pack__flap"></div>
+      </div>
+      </div>
+      <ul class="pack-legend" role="list">
+        <li><a href="#libreta"><span class="mono">01</span> Libreta <span class="muted">· {t.packTagLibreta}</span></a></li>
+        <li><a href="#lienzo"><span class="mono">02</span> Lienzo <span class="muted">· {t.packTagLienzo}</span></a></li>
+        <li><span class="mono">0?</span> <span class="muted">{t.packMore}</span></li>
+      </ul>
+    </section>
+
+    <!-- LIBRETA -->
+    <section class="app app--libreta" id="libreta" aria-labelledby="libreta-title">
+      <header class="app__head">
+        <span class="app__num mono" aria-hidden="true">{t.libNum}</span>
+        <h2 id="libreta-title" class="app__name">{t.libName}</h2>
+        <p class="app__lede reveal">{t.libLede}</p>
+      </header>
+      <div class="app__stage">
+        <div class="slide-out pull pull--lib" data-slide data-pull>
+          <span class="pull__tag mono" aria-hidden="true">01 · Libreta</span>
+          <Device kind="ipad" shot={libIpad} alt={t.libIpadAlt} label={t.shotPlaceholder} />
+          {packCover && <img class="pull__cover" src={packCover} alt="" width="480" height="679" loading="lazy" decoding="async" aria-hidden="true" />}
+        </div>
+        {libSheet && (
+          <figure class="sheet-shot slide-out slide-out--second" data-slide>
+            <span class="tape" aria-hidden="true"></span>
+            <img src={libSheet.src.includes("fourier-pdf-p1") ? "/img/r/libreta-page-fourier-pdf-p1-700.webp" : libSheet.src} srcset={libSheet.src.includes("fourier-pdf-p1") ? "/img/r/libreta-page-fourier-pdf-p1-400.webp 400w, /img/r/libreta-page-fourier-pdf-p1-700.webp 700w" : undefined} sizes="(max-width: 720px) 40vw, 300px" alt={lang === "en" ? "An imported PDF page annotated in Libreta, exported as an image" : "Una página de PDF importada y anotada en Libreta, exportada como imagen"} width={libSheet.w || 1191} height={libSheet.h || 1684} loading="lazy" decoding="async" />
+          </figure>
+        )}
+        <aside class="stat reveal">
+          <span class="tape" aria-hidden="true"></span>
+          <strong class="stat__num">{t.libStatNum}</strong>
+          <span>{t.libStatLabel}</span>
+        </aside>
+      </div>
+      <p class="shot-cap shot-cap--lib mono">{t.realShots}</p>
+      <p class="app__body reveal">{t.libBody}</p>
+      <ol class="desk" role="list">
+        <li class="ix ix--pen reveal" style="--i:0">
+          <span class="ix__tab hand">01</span>
+          <div class="ix__txt"><h3>{t.libF[0][0]}</h3><p>{t.libF[0][1]}</p></div>
+          <div class="penpad" data-penpad>
+            <div class="rack js-only" role="group" aria-label={t.pensAria}>
+              {t.pens.map((name, k) => (
+                <button type="button" class={`pen pen--${k}${k === 1 ? " is-on" : ""}`} data-pen={k} aria-pressed={k === 1 ? "true" : "false"} aria-label={name}><span class="pen__body" aria-hidden="true"></span><span class="pen__name mono">{name}</span></button>
+              ))}
+            </div>
+            <canvas class="penpad__ink" data-penpad-ink aria-hidden="true"></canvas>
+            <p class="penpad__hint hand js-only" aria-hidden="true">{t.penHint}</p>
+          </div>
+        </li>
+        <li class="ix ix--lasso pin reveal" style="--i:1">
+          <span class="ix__tab hand">02</span>
+          <div class="ix__stage lasso" aria-hidden="true">
+            <span class="lasso__grp"><img src="/img/c/libreta-lasso.webp" alt="" width="630" height="252" loading="lazy" decoding="async" /><i class="lasso__h lasso__h--a"></i><i class="lasso__h lasso__h--b"></i><i class="lasso__h lasso__h--c"></i><i class="lasso__h lasso__h--d"></i></span>
+            <svg class="lasso__path" viewBox="0 0 320 150" preserveAspectRatio="none"><path pathLength="1" d="M28 24 C 90 2, 250 0, 300 18 C 330 40, 318 128, 270 140 C 190 152, 70 150, 26 132 C 2 112, 4 44, 34 22 L 46 30" /></svg>
+          </div>
+          <h3>{t.libF[1][0]}</h3><p>{t.libF[1][1]}</p>
+        </li>
+        <li class="ix ix--math pin reveal" style="--i:2">
+          <span class="ix__tab hand">03</span>
+          <div class="ix__stage tex" aria-hidden="true">
+            <code class="tex__src mono"><span class="tex__type">{tex}</span></code>
+            <span class="tex__out"><span class="tex__int">∫</span><span class="tex__lim"><sup>1</sup><sub>0</sub></span><span><i>x</i><sup class="tex__sq">2</sup>&#8201;d<i>x</i></span><span class="tex__eq">=</span><span class="tex__frac"><span>1</span><span>3</span></span></span>
+          </div>
+          <h3>{t.libF[2][0]}</h3><p>{t.libF[2][1]}</p>
+        </li>
+        <li class="ix ix--pdf pin reveal" style="--i:3">
+          <span class="ix__tab hand">04</span>
+          <div class="ix__stage pdf" aria-hidden="true">
+            <span class="pdf__page"><img src="/img/c/libreta-pdf-top.webp" alt="" width="824" height="540" loading="lazy" decoding="async" /><i class="pdf__hl"></i></span>
+            <span class="pdf__tag mono">PDF</span>
+          </div>
+          <h3>{t.libF[3][0]}</h3><p>{t.libF[3][1]}</p>
+        </li>
+        <li class="ix ix--hw pin reveal" style="--i:4">
+          <span class="ix__tab hand">05</span>
+          <div class="ix__stage hw" aria-hidden="true">
+            <img class="hw__ink" src="/img/c/libreta-hand-title.webp" alt="" width="590" height="110" loading="lazy" decoding="async" />
+            <span class="hw__arrow mono">↓ Vision · ML Kit</span>
+            <span class="hw__txt"><span>Integrales dobles</span></span>
+          </div>
+          <h3>{t.libF[4][0]}</h3><p>{t.libF[4][1]}</p>
+        </li>
+      </ol>
+      <p class="extras mono">{t.libExtras}</p>
+      {coverList.length > 0 && (<>
+      <div class="covers" data-covers>
+        <div class="covers__track">
+          {coverList.map((c) => (
+            <img src={c} alt="" width="300" height="424" loading="lazy" decoding="async" />
+          ))}
+          <span class="covers__dup" aria-hidden="true">{coverList.map((c) => (
+            <img src={c} alt="" width="300" height="424" loading="lazy" decoding="async" />
+          ))}</span>
+        </div>
+        <button type="button" class="covers__pause js-only" data-covers-pause aria-pressed="false">❚❚<span class="sr"> {t.pause}</span></button>
+      </div>
+      <div class="covers__cap"><p class="hand">{t.libCovers}</p><p class="covers__more"><strong>{t.libF[5][0]}.</strong> {t.libF[5][1]}</p></div>
+      </>)}
+      <p class="app__platforms mono">{t.platformsUi} · <a href={links.libretaSource}>libreta/ ↗</a></p>
+    </section>
+
+    <!-- LIENZO: the section is a board -->
+    <section class="app app--lienzo" id="lienzo" aria-labelledby="lienzo-title">
+      <div class="lzc" data-lz>
+        <svg class="lzc__wires" data-wires data-edges={JSON.stringify(t.lzEdges)} aria-hidden="true"><defs><marker id="lzhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker></defs></svg>
+        <header class="lzn lzn--title app__head" data-node="title">
+          <span class="app__num mono" aria-hidden="true">{t.lienzoNum} · Lienzo.app</span>
+          <h2 id="lienzo-title" class="app__name">{t.lienzoName}</h2>
+          <p class="app__lede">{t.lienzoLede}</p>
+        </header>
+        <p class="lzn lzn--body" data-node="body">{t.lienzoBody}</p>
+        <figure class="lzn lzn--demo demo pull pull--lz" data-demo data-node="demo" data-pull>
+          <span class="pull__tag pull__tag--lz mono" aria-hidden="true">02 · Lienzo</span>
+          <div class="demo__tabs">
+            <span class="demo__file mono">{t.demoFile}.lienzo</span>
+            <button type="button" class="demo__undo js-only" data-undo data-l-undo={t.demoUndo} data-l-redo={t.demoRedo}><svg class="demo__ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3 2 6l3 3M2.5 6H10a4 4 0 0 1 0 8H7"/></svg><span>{t.demoUndo}</span></button>
+          </div>
+          <p class="demo__hint hand" aria-hidden="true">{t.demoPan}</p>
+          <div class="demo__pan" data-pan>
+          <div class="demo__board">
+            <span class="card card--a">{t.demoNote1}</span>
+            <span class="card card--col"><span class="card__colh mono">{t.demoCol}</span><i>{t.demoColA}</i><i>{t.demoColB}</i><i>{t.demoColC}</i></span>
+            <span class="card card--link"><span class="card__thumb"></span><span class="card__url mono">arxiv.org ↗</span>{t.demoLink}</span>
+            <span class="card card--c">{t.demoNote3}</span>
+            <span class="card card--video"><span class="card__vthumb"><span class="card__play"></span><span class="card__dur mono">18:32</span></span><span class="card__url mono">YouTube</span>{t.demoVideo}</span>
+            <span class="card card--sub"><span class="card__stack"></span>{t.demoSub} <span aria-hidden="true">↘</span></span>
+            <svg class="demo__base" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M34 64 C 33 56, 36 46, 37 38" /></svg>
+            <span class="demo__cites hand" aria-hidden="true">{t.demoCites}</span>
+            <span class="demo__slot" aria-hidden="true"></span>
+            <span class="demo__batch" data-batch>
+              <span class="card card--agent"><span class="card__who">{t.demoWho}</span>{t.demoAgentNote}<span class="card__wiki">[[{t.demoNote3}]]</span></span>
+              <svg class="demo__arrow" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M60 4 C 50 40, 30 70, 4 92 M14 90 L4 92 L7 82" /></svg>
+              <span class="demo__label hand">{t.demoArrow}</span>
+              <span class="card card--agent2"><span class="card__who">{t.demoWho}</span>{t.demoAgentNote2}</span>
+            </span>
+            <span class="demo__cursor" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M2 2l6 16 2.5-6.5L17 9z"/></svg><span>claude</span></span>
+          </div>
+          </div>
+          <figcaption class="mono small" aria-live="polite">{t.demoCaption}</figcaption>
+        </figure>
+        <ol class="lzc__feats" role="list">
+          {t.lienzoF.map(([h, p], i) => (
+            <li class={`lzn lzn--f lzn--f${i}`} data-node={`f${i}`}><h3>{h}</h3><p>{p}</p></li>
+          ))}
+        </ol>
+        <div class="lzn lzn--ai" data-node="ai">
+          <h3 class="ai__title">{t.lienzoAiTitleA}<br /><em>{t.lienzoAiTitleB}</em></h3>
+          <p>{t.lienzoAiBody}</p>
+        </div>
+        <figure class="lzn lzn--shot" data-node="shot">
+          <div class="lzshot">
+            <Device kind="ipad" shot={{ src: "/shots/lienzo-ipad-agent-live.webp", w: 2420, h: 1668, alt: lang === "en" ? "A real Lienzo board on iPad right after Claude added a summary card and a connection, highlighted in purple, with a banner to undo the whole batch" : "Un tablero real de Lienzo en iPad justo después de que Claude agregó una tarjeta de resumen y una conexión, resaltadas en morado, con un aviso para deshacer todo el lote" }} alt="" label="" />
+            <svg class="lzshot__ring" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M44 60 C 44 56.5, 52 56, 57.5 57.5 C 60.5 58.5, 60 65, 57 66.5 C 52 68, 45 67.5, 44 64 C 43.6 62.5, 44.2 61, 46 59.6" /></svg>
+            <p class="loupe" aria-hidden="true"><span class="tape"></span><span class="loupe__img"></span><span class="loupe__cap hand">{t.agentZoom}</span></p>
+            <p class="lzshot__note hand"><span class="tape" aria-hidden="true"></span>{t.demoAgent}</p>
+          </div>
+          <figcaption class="shot-cap mono">{t.agentCap}</figcaption>
+        </figure>
+      </div>
+      <p class="app__platforms mono">{t.platformsUi} · <a href={links.lienzoSource}>lienzo/ ↗</a></p>
+    </section>
+
+    <!-- LOCAL FIRST -->
+    <section class="local" aria-labelledby="local-title">
+      <p class="kicker mono">{t.localKicker}</p>
+      <h2 id="local-title" class="display display--xl reveal">{t.localTitleA} <em>{t.localTitleB}</em></h2>
+      <div class="local__left">
+        <p class="lede reveal">{t.localBody}</p>
+        <svg class="offline" viewBox="0 0 220 150" aria-hidden="true">
+          <path class="offline__arc" d="M40 78 C 80 40, 140 40, 180 78" />
+          <path class="offline__arc" d="M64 100 C 92 76, 128 76, 156 100" />
+          <path class="offline__arc" d="M88 122 C 100 112, 120 112, 132 122" />
+          <circle cx="110" cy="138" r="5" class="offline__dot" />
+          <path class="offline__cross" d="M44 26 C 90 70, 140 110, 182 144" />
+        </svg>
+      </div>
+      <div class="receipt-wrap" data-reveal-host><span class="receipt-slot" aria-hidden="true"></span><div class="receipt">
+        <p class="receipt__head mono">{t.receiptTitle}<span aria-hidden="true"> · Mochila</span></p>
+        <dl>
+          {t.receipt.map(([k, v], i) => (
+            <div class="receipt__row" style={`--i:${i}`}>
+              <dt>{k}</dt><dd><span>{v}</span><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 21 L17 29 L33 9" /></svg>
+              {noteFor[i] !== undefined && (
+                <span class={`mnote hand mnote--${noteSide[i]}`}><span class="sr">{t.localL[noteFor[i]][0]}: </span>{t.localL[noteFor[i]][1]}<svg class="mnote__arrow" viewBox="0 0 60 30" aria-hidden="true"><path d="M2 20 C 18 6, 38 4, 56 14 M47 6 L57 14 L46 20" /></svg></span>
+              )}</dd>
+            </div>
+          ))}
+        </dl>
+        <p class="receipt__foot mono" aria-hidden="true">* * * {t.localKicker} * * *</p>
+      </div></div>
+    </section>
+
+    <!-- OPEN SOURCE + PRICING -->
+    <section class="price" id="open" aria-labelledby="price-title">
+      <p class="kicker mono">{t.priceKicker}</p>
+      <h2 id="price-title" class="display reveal">{t.priceTitleA} <em>{t.priceTitleB}</em></h2>
+      <p class="lede reveal">{t.priceBody}</p>
+<div class="tix">
+        {(() => {
+          const [c0, c1, c2] = t.priceCards;
+          const btn = (href: string, cta: string, cls = "btn--ink") => href
+            ? <a class={`btn ${cls}`} href={href}>{cta}<span aria-hidden="true">↗</span></a>
+            : <span class="btn btn--soon" aria-disabled="true">{cta}</span>;
+          return (<>
+            <article class="tix__stub reveal" aria-labelledby="tix-code">
+              <span class="mono tix__k">01 · {c0[0]}</span>
+              <h3 id="tix-code" class="tix__h">{c0[1]}</h3>
+              <p>{c0[2]}</p>
+              {btn(priceHref[0], c0[3])}
+              <span class="tix__mit mono" aria-hidden="true">MIT</span>
+            </article>
+            <article class="tix__main reveal" aria-labelledby="tix-app">
+              <span class="mono tix__k">02 · {c1[0]}</span>
+              <h3 id="tix-app" class="tix__h tix__h--big">{c1[1]}</h3>
+              <p>{c1[2]}</p>
+              {btn(priceHref[1], c1[3], "btn--light")}
+              {!priceHref[1] && <span class="stamp tix__stamp mono" aria-hidden="true">{t.soon}</span>}
+              <span class="tix__serial mono" aria-hidden="true">Nº 0001 · Libreta · Lienzo · ···</span>
+            </article>
+            <aside class="tix__jar hand reveal" aria-labelledby="tix-tip">
+              <span class="tape" aria-hidden="true"></span>
+              <span class="mono tix__k">03 · {c2[0]}</span>
+              <h3 id="tix-tip" class="tix__jarh">{c2[1]}</h3>
+              <p>{c2[2]}</p>
+              {btn(priceHref[2], c2[3])}
+            </aside>
+          </>);
+        })()}
+      </div>
+      <p class="today center">{t.storesSoon}</p>
+    </section>
+
+    <!-- GET THE CODE -->
+    <section class="code" aria-labelledby="code-title">
+      <div class="code__inner">
+      <div class="code__text">
+        <p class="kicker mono">{t.codeKicker}</p>
+        <h2 id="code-title" class="display">{t.codeTitle}</h2>
+        <p class="lede">{t.codeBody}</p>
+        <div class="code__ctas">
+          <a class="btn btn--accent" href={links.github}>{t.codeCta}<span aria-hidden="true">↗</span></a>
+          <a class="btn btn--line btn--light" href={links.license}>{t.mit}</a>
+        </div>
+        <p class="small muted-light">{t.uiNote}</p>
+        </div>
+      <div class="tty">
+        <div class="tty__bar" aria-hidden="true"><i></i><i></i><i></i><span class="mono">~/</span></div>
+        <div class="term">
+          <code><span class="term__p" aria-hidden="true">$</span> {clone}</code>
+          <button type="button" class="term__copy js-only" data-copy={clone} data-copied={t.copied}>{t.copy}</button>
+        </div>
+        <pre class="tree mono" role="img" aria-label={t.repoAria}><span class="term__p">$</span> ls mochila
+<span class="tree__hi">mochila/</span>
+├── libreta/   <span class="tree__dim">README · docs/SPEC · Makefile</span>
+├── lienzo/    <span class="tree__dim">README · docs/SPEC · Makefile</span>
+├── site/      <span class="tree__dim">Astro · package.json</span>
+├── README.md
+└── LICENSE    <span class="tree__dim">MIT</span></pre>
+      </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="foot__patch" aria-hidden="true"><span>Mochila</span></div>
+    <div class="foot__row">
+      <p>{t.footer}</p>
+      <p class="muted">{t.footerMade}</p>
+      <p><a href={links.github}>GitHub ↗</a> · <a href={links.license}>MIT</a> · <a href={paths[other]} hreflang={other} lang={other}>{t.switchLabel}</a></p>
+    </div>
+  </footer>
+
+  <script>
+    import "../scripts/main.ts";
+  </script>
+</body>
+</html>

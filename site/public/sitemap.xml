@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- TODO: replace https://mochila.example with the real origin before deploying (see src/config.ts). -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://mochila.example/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mochila.example/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://mochila.example/es/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mochila.example/"/>
+  </url>
+  <url>
+    <loc>https://mochila.example/es/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mochila.example/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://mochila.example/es/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mochila.example/"/>
+  </url>
+</urlset>
