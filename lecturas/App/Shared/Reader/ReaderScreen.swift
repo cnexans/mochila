@@ -249,14 +249,14 @@ struct PDFPagesArea: View {
                 }
             }
             .frame(width: area.width, height: area.height)
-            .contentShape(Rectangle())
-            // A resize can put the same finger over a margin or a different page.
-            // Both recognizers request the same final state, never two toggles.
-            .simultaneousGesture(SpatialTapGesture().onEnded { _ in
-                if reader.chromeHidden && notes.visible && notes.mode == .panel && reader.openSticky == nil {
-                    reader.tapToggleChrome(showOnly: true)
+            .background {
+                // Only the margins should handle this gesture. A recognizer on the
+                // entire viewport can cancel the native Pencil surface's touch.
+                if reader.chromeHidden && notes.visible && notes.mode == .panel {
+                    Color.clear.contentShape(Rectangle())
+                        .onTapGesture { reader.tapToggleChrome(showOnly: true) }
                 }
-            })
+            }
             .coordinateSpace(name: ZoomViewport.space)
             .environment(\.zoomViewportSize, area)
             .environment(\.pageTurner, continuous ? nil : turner)
