@@ -314,3 +314,20 @@ extension LibraryModelTests {
         XCTAssertEqual(FocusCarousel.snapSteps(actual: 0.1, predicted: 0.12), 0)
     }
 }
+
+#if DEBUG
+extension LibraryModelTests {
+    func testBridgeOnlyCorrectsSelectedGuidesOnce() throws {
+        let a = try t.addPDF("a.pdf", title: "A", author: "Autor", pages: 2, index: false)
+        let b = try t.addPDF("b.pdf", title: "B", author: "Autor", pages: 3, index: false)
+        let lib = t.library
+        _ = try lib.edit(a.id, BookEdit(category: "guias-practicas"))
+        _ = try lib.edit(b.id, BookEdit(category: "papers"))
+        let hashes = [a.sha256, b.sha256, a.sha256]
+        XCTAssertEqual(try LibraryModel.correctStagedGuides(hashes, in: lib), 1)
+        XCTAssertEqual(try LibraryModel.correctStagedGuides(hashes, in: lib), 0)
+        XCTAssertEqual(try lib.book(id: a.id)?.category.builtin, "libros")
+        XCTAssertEqual(try lib.book(id: b.id)?.category.builtin, "papers")
+    }
+}
+#endif

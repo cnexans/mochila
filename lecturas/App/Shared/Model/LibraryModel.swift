@@ -285,21 +285,42 @@ final class LibraryModel: ObservableObject {
         if ficha?.afterImport == true { ficha = nil }
     }
 
+    #if DEBUG
+    /// Apply explicit guide corrections by content hash. Never override a manual
+    /// reclassification or match a different edition with the same title.
+    nonisolated static func correctStagedGuides(_ hashes: [String], in library: Library) throws -> Int {
+        var changed = 0
+        for hash in Set(hashes) {
+            guard let book = try library.book(sha256: hash),
+                  let slug = book.category.builtin, Category.guideSlugs.contains(slug) else { continue }
+            _ = try library.edit(book.id, BookEdit(category: "libros"))
+            changed += 1
+        }
+        return changed
+    }
+    #endif
+
     #if DEBUG && os(iOS)
     /// Import a private, developer-staged batch without replacing a live database.
     func importStagedArchives(_ folder: String, finished: @escaping @MainActor @Sendable () -> Void) {
         let root = URL.cachesDirectory.appendingPathComponent(folder, isDirectory: true)
         let lib = worker
         workQueue.async { [weak self] in
-            var added = 0, skipped = 0, errors = 0
+            var added = 0, skipped = 0, errors = 0, corrected = 0
             let fm = FileManager.default
             func report(_ state: String) {
                 let free = (try? root.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity) ?? 0
-                let status = "\(state) added=\(added) existing=\(skipped) errors=\(errors) free=\(free)"
+                let status = "\(state) added=\(added) existing=\(skipped) errors=\(errors) corrected=\(corrected) free=\(free)"
                 try? status.write(to: root.appendingPathComponent("status.txt"), atomically: true, encoding: .utf8)
             }
             do {
                 let files = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+                let corrections = root.appendingPathComponent("guides-to-books.json")
+                if fm.fileExists(atPath: corrections.path) {
+                    let hashes = try JSONDecoder().decode([String].self, from: Data(contentsOf: corrections))
+                    corrected = try LibraryModel.correctStagedGuides(hashes, in: lib)
+                    try fm.removeItem(at: corrections)
+                }
                 for url in files where url.pathExtension == "lecturas" {
                     autoreleasepool {
                         do {
