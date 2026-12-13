@@ -206,6 +206,19 @@ final class NotesTests: XCTestCase {
 
     // MARK: Sticky notes and layout (D31)
 
+    func testStickyEraserPreservesOtherInkAndText() throws {
+        let b = try addPDF()
+        let n = try Annotations.addStickyNote(lib, bookId: b.id, page: 1, at: (30, 30), text: "Texto")
+        let ink = try Annotations.addStickyInk(lib, id: n.id, strokes: [
+            [StrokePoint(x: 10, y: 20), StrokePoint(x: 90, y: 20)],
+            [StrokePoint(x: 10, y: 80), StrokePoint(x: 90, y: 80)]
+        ])
+        try Annotations.eraseStickyInk(lib, id: n.id, path: [Point(50, 10), Point(50, 30)], radius: 6)
+        let result = try XCTUnwrap(lib.stickyNotes(bookId: b.id).first)
+        XCTAssertEqual(result.strokes.map(\.id), [ink.strokes[1].id])
+        XCTAssertEqual(result.text, "Texto")
+    }
+
     func testStickyNotes() throws {
         let b = try addPDF()
         let n = try Annotations.addStickyNote(lib, bookId: b.id, page: 1, at: (300, 200))
