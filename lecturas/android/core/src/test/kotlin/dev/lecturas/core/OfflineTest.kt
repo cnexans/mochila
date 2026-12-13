@@ -1,0 +1,26 @@
+package dev.lecturas.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.io.File
+
+class OfflineTest {
+    @Test fun coldStart() {
+        val text = "Álgebra lineal\nAutor: Laura Ruiz\nTrabajo práctico\nCalcular matrices y autovalores"
+        val o = OfflineOrganization.predict(text, BookMetadata(), 5)
+        assertEquals("guias-practicas", o.category)
+        assertEquals("Álgebra lineal", o.title)
+        assertEquals("Laura Ruiz", o.author)
+        assertEquals("Álgebra lineal", o.tags.first())
+        assertEquals(text, scanText(text, File("test"), 0) { _, _ -> error("unexpected OCR") })
+        assertEquals(text, scanText("1", File("test"), 0) { _, _ -> text })
+        assertEquals(null, OfflineOrganization.predict("", BookMetadata(), 1).category)
+    }
+
+    @Test fun consensus() {
+        val examples = listOf("Geometría proyectiva I" to listOf("Geometría"),
+            "Geometría proyectiva II" to listOf("Geometría", "Física"))
+        assertEquals(listOf("Geometría"), TopicClusters.infer("Geometría proyectiva III", examples))
+        assertEquals(emptyList<String>(), TopicClusters.infer("Literatura comparada", examples))
+    }
+}

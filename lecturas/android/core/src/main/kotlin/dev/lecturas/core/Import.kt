@@ -422,8 +422,12 @@ object Importer {
             val guess = OfflineOrganization.predict(prepared.sample, m, prepared.pageCount)
             prepared.metadata = m.copy(title = m.title.ifEmpty { guess.title.orEmpty() },
                 author = m.author.ifEmpty { guess.author.orEmpty() }, language = m.language.ifEmpty { guess.language.orEmpty() })
+            val vocabulary = offlineSeeds.map { it.first }.filterNot { it.startsWith("@") }.toSet()
+            val samples = library.loadBooks("b.deleted_at IS NULL ORDER BY b.added_at DESC, b.file_sha256 LIMIT 256")
+            val neighbors = samples.map { it.title to it.tags.filter(vocabulary::contains) }
+            val related = TopicClusters.infer(prepared.metadata.title, neighbors)
             options.copy(categoryId = options.categoryId ?: Category.builtins.firstOrNull { it.slug == guess.category }?.id,
-                tags = options.tags + guess.tags)
+                tags = options.tags + (guess.tags + related).distinct().take(3))
         } else options
         prepared.metadata = prepared.metadata.completed(file.name)
         val book = commit(library, file, sha, size, prepared, enriched, isCancelled)

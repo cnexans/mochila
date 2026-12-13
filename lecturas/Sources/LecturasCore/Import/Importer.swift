@@ -271,7 +271,12 @@ public enum Importer {
         if options.organizeOffline {
             let guess = OfflineOrganization.predict(prepared.sample, metadata: prepared.metadata, pages: prepared.pageCount)
             if options.categoryId == nil { options.categoryId = Category.builtins.first { $0.slug == guess.category }?.id }
-            options.tags += guess.tags
+            let vocabulary = Set(offlineSeeds.map { $0.0 }.filter { !$0.hasPrefix("@") })
+            let samples = (try? library.loadBooks(where: "b.deleted_at IS NULL ORDER BY b.added_at DESC, b.file_sha256 LIMIT 256", [])) ?? []
+            let neighbors = samples.map { ($0.title, $0.tags.filter { vocabulary.contains($0) }) }
+            let title = prepared.metadata.title.isEmpty ? guess.title ?? "" : prepared.metadata.title
+            let related = TopicClusters.infer(title, examples: neighbors).filter { !guess.tags.contains($0) }
+            options.tags += (guess.tags + related).prefix(3)
             if prepared.metadata.title.isEmpty { prepared.metadata.title = guess.title ?? "" }
             if prepared.metadata.author.isEmpty { prepared.metadata.author = guess.author ?? "" }
             if prepared.metadata.language.isEmpty { prepared.metadata.language = guess.language ?? "" }

@@ -1,0 +1,33 @@
+import XCTest
+@testable import LecturasCore
+
+final class OfflineTests: XCTestCase {
+    func testColdStart() {
+        let text = "Álgebra lineal\nAutor: Laura Ruiz\nTrabajo práctico\nCalcular matrices y autovalores"
+        let o = OfflineOrganization.predict(text, metadata: BookMetadata(), pages: 5)
+        XCTAssertEqual(o.category, "guias-practicas")
+        XCTAssertEqual(o.title, "Álgebra lineal")
+        XCTAssertEqual(o.author, "Laura Ruiz")
+        XCTAssertEqual(o.tags.first, "Álgebra lineal")
+        XCTAssertTrue(OfflineOCR.needsRecognition("1"))
+        XCTAssertFalse(OfflineOCR.needsRecognition(text))
+        XCTAssertNil(OfflineOrganization.predict("", metadata: BookMetadata(), pages: 1).category)
+    }
+
+    func testConsensus() {
+        let examples = [("Geometría proyectiva I", ["Geometría"]), ("Geometría proyectiva II", ["Geometría", "Física"])]
+        XCTAssertEqual(TopicClusters.infer("Geometría proyectiva III", examples: examples), ["Geometría"])
+        XCTAssertEqual(TopicClusters.infer("Literatura comparada", examples: examples), [])
+    }
+
+    func testImportRespectsEditsAndExplicitCategory() throws {
+        let temp = try TempLibrary()
+        let file = try temp.write("001.pdf", Fixtures.pdf(pages: [["Geometry and algebra", "Abstract", "Keywords and references", "A sufficiently long line for this example"]]))
+        let options = ImportOptions(categoryId: Category.defaultId, tags: ["Manual"], organizeOffline: true)
+        let book = try XCTUnwrap(Importer.run(temp.library, paths: [file], options: options).first?.book)
+        XCTAssertEqual(book.category.id, Category.defaultId)
+        XCTAssertEqual(book.tags.first, "Manual")
+        XCTAssertTrue(book.tags.contains("Geometría"))
+        XCTAssertEqual(Importer.run(temp.library, paths: [file], options: options).first?.status, .skipped)
+    }
+}
