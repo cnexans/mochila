@@ -466,9 +466,8 @@ class PolishTest : RoundThreeBase() {
         assertTrue("the ficha ($ficha) starts below the status bar ($top)", ficha.top >= top)
     }
 
-    /** CA18 too: the tag autocomplete offers the existing tag with its count, above the keyboard, and reuses it. */
     @Test
-    fun tagSuggestionsShowAndReuseTheExistingTag() {
+    fun fichaHidesTagControlsAndPreservesMetadata() {
         val a = importPdf("Etiquetado", 2)
         importPdf("Otro", 2)
         lib.edit(a, dev.lecturas.core.BookEdit(addTags = listOf("Juegos de Rol")))
@@ -479,16 +478,10 @@ class PolishTest : RoundThreeBase() {
         compose.onAllNodesWithText("Ficha")[0].performClick()
         waitUntil("the ficha") { hasTag("ficha") }
         compose.onAllNodesWithText("Editar")[0].performClick()
-        waitUntil("the tag field") { hasTag("tag-input") }
-        compose.onNodeWithTag("tag-input").performTextInput("juegos de ROL")
-        waitUntil("the suggestion") { hasTag("tag-suggestions") }
-        compose.onNodeWithTag("tag-suggestions").assertIsDisplayed()
-        assertTrue("the existing tag with its count", hasText("Juegos de Rol · 1"))
-        compose.onAllNodesWithText("Juegos de Rol · 1")[0].performClick()
-        waitUntil("the tag added") {
-            lib.books().any { it.tags.contains("Juegos de Rol") && it.id != a }
-        }
-        assertEquals("one tag, reused", 1, lib.tags().count { dev.lecturas.core.TagRules.key(it.tag.name) == dev.lecturas.core.TagRules.key("juegos de rol") })
+        compose.waitForIdle()
+        assertTrue(!hasTag("tag-input"))
+        assertTrue(!hasText("Etiquetas"))
+        assertTrue(lib.books().any { it.id == a && it.tags.contains("Juegos de Rol") })
     }
 }
 

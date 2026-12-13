@@ -111,7 +111,6 @@ fun FichaSheet(model: LibraryModel, bookId: String, onDismiss: () -> Unit, onRea
     var publisher by remember(b.id) { mutableStateOf(b.publisher) }
     var isbn by remember(b.id) { mutableStateOf(b.isbn) }
     var language by remember(b.id) { mutableStateOf(b.language) }
-    var tagInput by remember(b.id) { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
     var categoryOpen by remember { mutableStateOf(false) }
     var pageInput by remember { mutableStateOf<String?>(null) }
@@ -138,12 +137,6 @@ fun FichaSheet(model: LibraryModel, bookId: String, onDismiss: () -> Unit, onRea
         r.warnings.firstOrNull()?.let { model.say(it) }
     }
 
-    fun addTag(raw: String) {
-        val clean = TagRules.clean(raw)
-        if (clean.isEmpty()) return
-        tagInput = ""
-        run { model.library.edit(b.id, BookEdit(addTags = listOf(clean))) }
-    }
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) run {
@@ -164,7 +157,7 @@ fun FichaSheet(model: LibraryModel, bookId: String, onDismiss: () -> Unit, onRea
                     Text(b.title, fontFamily = Fonts.StixSemiBold, fontSize = 22.sp, color = p.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     if (b.author.isNotBlank()) Text(b.author, color = p.secondary, fontSize = 15.sp, fontFamily = Fonts.Inter)
                     Text(
-                        listOfNotNull(b.category.singularName, BookText.pagesAndLength(b), b.format.raw.uppercase()).joinToString(" · "),
+                        listOfNotNull(b.category.typeLabel, BookText.pagesAndLength(b), b.format.raw.uppercase()).joinToString(" · "),
                         color = p.secondary, fontSize = 13.sp, fontFamily = Fonts.Inter, modifier = Modifier.padding(top = 6.dp),
                     )
                     Text(BookText.readState(b), color = p.secondary, fontSize = 13.sp, fontFamily = Fonts.Inter)
@@ -204,15 +197,7 @@ fun FichaSheet(model: LibraryModel, bookId: String, onDismiss: () -> Unit, onRea
                 InfoRow("ISBN", b.isbn)
                 InfoRow("Idioma", b.language)
                 InfoRow(if (b.isPdf) "Páginas" else "Capítulos", if (b.isPdf) Format.number(b.pageCount) else BookText.pages(b))
-                InfoRow("Categoría", b.category.singularName)
-                if (b.tags.isNotEmpty()) {
-                    SectionCaption("Etiquetas", Modifier.padding(top = 12.dp, bottom = 6.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (t in b.tags) Surface(shape = RoundedCornerShape(14.dp), color = p.chip) {
-                            Text(t, fontSize = 13.sp, color = p.text, fontFamily = Fonts.Inter, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
-                        }
-                    }
-                }
+                InfoRow("Categoría", b.category.typeLabel)
                 Text(
                     "Cargado el ${Format.date(b.addedAt, java.time.ZoneId.systemDefault())} · Archivo original: ${b.originalName} · ${humanBytes(b.byteSize)}",
                     color = p.secondary, fontSize = 12.sp, fontFamily = Fonts.Inter, modifier = Modifier.padding(top = 12.dp),
@@ -237,59 +222,14 @@ fun FichaSheet(model: LibraryModel, bookId: String, onDismiss: () -> Unit, onRea
 
                 SectionCaption("Categoría", Modifier.padding(top = 16.dp, bottom = 6.dp))
                 Box {
-                    OutlinedButton(onClick = { categoryOpen = true }) { Text(b.category.name + " ▾") }
+                    OutlinedButton(onClick = { categoryOpen = true }) { Text(b.category.typeName + " ▾") }
                     val cats = remember(version) { runCatching { model.library.categories() }.getOrDefault(emptyList()) }
                     DropdownMenu(categoryOpen, { categoryOpen = false }) {
-                        for (c in cats) DropdownMenuItem(
-                            text = { Text((if (c.category.id == b.category.id) "✓ " else "") + c.category.name) },
+                        for (c in documentTypes(cats)) DropdownMenuItem(
+                            text = { Text((if (c.category.id == b.category.typeId) "✓ " else "") + c.category.name) },
                             onClick = { categoryOpen = false; run { model.library.edit(b.id, BookEdit(category = c.category.id)) } },
                         )
                     }
-                }
-
-                SectionCaption("Etiquetas", Modifier.padding(top = 16.dp, bottom = 6.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (t in b.tags) {
-                        Surface(shape = RoundedCornerShape(14.dp), color = p.chip) {
-                            Row(Modifier.padding(start = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(t, fontSize = 13.sp, color = p.text, fontFamily = Fonts.Inter)
-                                Box(
-                                    Modifier.size(32.dp).clickable { run { model.library.edit(b.id, BookEdit(removeTags = listOf(t))) } }
-                                        .semantics { contentDescription = "Quitar la etiqueta $t" },
-                                    contentAlignment = Alignment.Center,
-                                ) { Icon(Icons.Default.Close, null, Modifier.size(16.dp), tint = p.secondary) }
-                            }
-                        }
-                    }
-                }
-                val suggestions = remember(tagInput, version) {
-                    if (tagInput.isBlank()) emptyList() else runCatching { model.library.tagSuggestions(tagInput, 6) }.getOrDefault(emptyList())
-                        .filter { s -> b.tags.none { TagRules.key(it) == TagRules.key(s.tag.name) } }
-                }
-                OutlinedTextField(
-                    tagInput,
-                    { v -> if (v.endsWith(",")) addTag(v.dropLast(1)) else tagInput = v },
-                    placeholder = { Text("Agregar etiqueta (Enter o «,»)") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { addTag(tagInput) }),
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("tag-input"),
-                )
-                // Suggestions, then «Crear «…»» when the typed tag is new (review round 2: Enter was the only way).
-                val typed = TagRules.clean(tagInput)
-                val isNew = typed.isNotEmpty() && suggestions.none { TagRules.key(it.tag.name) == TagRules.key(typed) } &&
-                    b.tags.none { TagRules.key(it) == TagRules.key(typed) }
-                // The row is scrolled into view above the keyboard as it appears and changes (review round 3: it stayed
-                // under the keyboard until scrolled by hand).
-                val suggestionsView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-                val showSuggestions = suggestions.isNotEmpty() || isNew
-                LaunchedEffect(showSuggestions, suggestions.size, isNew) {
-                    if (showSuggestions) { kotlinx.coroutines.delay(60); runCatching { suggestionsView.bringIntoView() } }
-                }
-                if (showSuggestions) Row(
-                    Modifier.bringIntoViewRequester(suggestionsView).horizontalScroll(rememberScrollState()).padding(top = 6.dp).testTag("tag-suggestions"),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    for (s in suggestions) LChip("${s.tag.name} · ${s.books}", false, { addTag(s.tag.name) })
-                    if (isNew) LChip("Crear «$typed»", false, { addTag(typed) }, description = "Crear la etiqueta $typed")
                 }
 
                 SectionCaption("Portada", Modifier.padding(top = 20.dp, bottom = 6.dp))

@@ -123,7 +123,7 @@ object BookText {
     }
 
     fun accessibility(b: Book): String =
-        listOfNotNull(b.title, b.author.ifBlank { null }?.let { "de $it" }, b.category.singularName, pages(b), readState(b).lowercase())
+        listOfNotNull(b.title, b.author.ifBlank { null }?.let { "de $it" }, b.category.typeLabel, pages(b), readState(b).lowercase())
             .joinToString(", ")
 }
 
@@ -188,3 +188,30 @@ fun RowScopeSpacer() = Row {}
 fun Modifier.clickableNoRipple(onClick: () -> Unit) = this.clickable(
     interactionSource = androidx.compose.foundation.interaction.MutableInteractionSource(), indication = null, onClick = onClick,
 )
+
+internal val dev.lecturas.core.Category.typeName: String
+    get() = when (builtin) {
+        "guias-teoricas", "guias-practicas", "apuntes", "ejercicios" -> "Guías"
+        "novelas", "libros-de-texto" -> "Libros"
+        else -> name
+    }
+
+internal val dev.lecturas.core.Category.typeLabel: String
+    get() = when (typeName) {
+        "Guías" -> "Guía"
+        "Libros" -> "Libro"
+        else -> singularName
+    }
+
+internal val dev.lecturas.core.Category.typeId: String
+    get() = when (builtin) {
+        "guias-teoricas", "apuntes", "ejercicios" -> dev.lecturas.core.Category.builtins.first { it.slug == "guias-practicas" }.id
+        "novelas", "libros-de-texto" -> dev.lecturas.core.Category.defaultId
+        else -> id
+    }
+
+internal fun documentTypes(rows: List<dev.lecturas.core.CategoryCount>) =
+    rows.filter { it.category.id == it.category.typeId }.map { row ->
+        row.copy(category = row.category.copy(name = row.category.typeName),
+            books = rows.filter { it.category.typeId == row.category.id }.sumOf { it.books })
+    }

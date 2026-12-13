@@ -82,7 +82,7 @@ object ReadingSettings {
 }
 
 /**
- * Ajustes (docs/SPEC.md D17; Android: «⋯» → Ajustes): Lectura, Categorías, Etiquetas, Datos («Exportar toda la
+ * Ajustes (docs/SPEC.md D17; Android: «⋯» → Ajustes): Lectura, Categorías, Datos («Exportar toda la
  * biblioteca…», «Importar .lecturas…», «Importar una carpeta…», «Revisar biblioteca», space used) and Acerca de.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -101,19 +101,16 @@ fun SettingsSheet(model: LibraryModel, onDismiss: () -> Unit) {
     var calco by remember { mutableStateOf(prefs.getBoolean("calco", false)) }
 
     var categories by remember { mutableStateOf<List<dev.lecturas.core.CategoryCount>>(emptyList()) }
-    var tags by remember { mutableStateOf<List<dev.lecturas.core.TagCount>>(emptyList()) }
     var space by remember { mutableStateOf<Triple<Long, Long, Long>?>(null) }
     LaunchedEffect(version) {
         withContext(Dispatchers.IO) {
-            categories = runCatching { model.library.categories() }.getOrDefault(emptyList())
-            tags = runCatching { model.library.tags() }.getOrDefault(emptyList())
+            categories = runCatching { documentTypes(model.library.categories()) }.getOrDefault(emptyList())
         }
         space = model.spaceUsed()
     }
-    var rename by remember { mutableStateOf<Triple<String, String, Boolean>?>(null) } // id, name, isTag
-    var confirmDelete by remember { mutableStateOf<Triple<String, String, Boolean>?>(null) }
+    var rename by remember { mutableStateOf<Pair<String, String>?>(null) } // id, name, isTag
+    var confirmDelete by remember { mutableStateOf<Pair<String, String>?>(null) }
     var newCategory by remember { mutableStateOf<String?>(null) }
-    var tagQuery by remember { mutableStateOf("") }
     var checking by remember { mutableStateOf<String?>(null) }
     var licenses by remember { mutableStateOf<String?>(null) }
 
@@ -155,41 +152,13 @@ fun SettingsSheet(model: LibraryModel, onDismiss: () -> Unit) {
                     Text(c.category.name, color = p.text, fontSize = 15.sp, fontFamily = Fonts.Inter, modifier = Modifier.weight(1f))
                     Text(Format.number(c.books), color = p.secondary, fontSize = 13.sp, fontFamily = Fonts.Inter)
                     if (c.category.builtin == null) {
-                        TextButton(onClick = { rename = Triple(c.category.id, c.category.name, false) }) { Text("Renombrar") }
-                        TextButton(onClick = { confirmDelete = Triple(c.category.id, c.category.name, false) }) { Text("Borrar", color = Color(0xFFB3261E)) }
+                        TextButton(onClick = { rename = c.category.id to c.category.name }) { Text("Renombrar") }
+                        TextButton(onClick = { confirmDelete = c.category.id to c.category.name }) { Text("Borrar", color = Color(0xFFB3261E)) }
                     }
                 }
             }
             Caption("Las categorías de fábrica no se cambian.")
             TextButton(onClick = { newCategory = "" }) { Text("+ Nueva categoría") }
-
-            Section("Etiquetas")
-            if (tags.isEmpty()) Caption("Todavía no hay etiquetas.") else {
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 6.dp).height(44.dp).background(p.chip, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Default.Search, null, tint = p.secondary, modifier = Modifier.size(20.dp))
-                    Box(Modifier.weight(1f).padding(start = 8.dp)) {
-                        if (tagQuery.isEmpty()) Text("Buscar etiquetas", color = p.secondary, fontSize = 15.sp, fontFamily = Fonts.Inter)
-                        BasicTextField(tagQuery, { tagQuery = it }, singleLine = true, textStyle = TextStyle(color = p.text, fontSize = 15.sp, fontFamily = Fonts.Inter),
-                            cursorBrush = androidx.compose.ui.graphics.SolidColor(p.accent), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Buscar etiquetas" })
-                    }
-                }
-                val key = TagRules.key(tagQuery)
-                val shown = tags.filter { key.isEmpty() || TagRules.key(it.tag.name).contains(key) }.sortedByDescending { it.books }
-                for (t in shown.take(40)) {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(t.tag.name, color = p.text, fontSize = 15.sp, fontFamily = Fonts.Inter, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(Format.number(t.books), color = p.secondary, fontSize = 13.sp, fontFamily = Fonts.Inter)
-                        TextButton(onClick = { rename = Triple(t.tag.id, t.tag.name, true) }) { Text("Renombrar") }
-                        TextButton(onClick = { confirmDelete = Triple(t.tag.id, t.tag.name, true) }) { Text("Borrar", color = Color(0xFFB3261E)) }
-                    }
-                }
-                if (shown.size > 40) Caption("y ${Format.number(shown.size - 40)} más: buscá para encontrarlas.")
-                val unused = tags.count { it.books == 0 }
-                if (unused > 0) TextButton(onClick = { run { model.library.deleteUnusedTags() } }) { Text("Borrar las etiquetas sin libros ($unused)") }
-            }
 
             Section("Datos")
             val exp = exporting
@@ -225,43 +194,37 @@ fun SettingsSheet(model: LibraryModel, onDismiss: () -> Unit) {
         }
     }
 
-    rename?.let { (id, name, isTag) ->
+    rename?.let { (id, name) ->
         var v by remember(id) { mutableStateOf(name) }
         AlertDialog(
             onDismissRequest = { rename = null },
-            title = { Text(if (isTag) "Renombrar etiqueta" else "Renombrar categoría") },
+            title = { Text("Renombrar categoría") },
             text = { OutlinedTextField(v, { v = it }, singleLine = true) },
             confirmButton = {
                 TextButton(onClick = {
                     rename = null
                     run {
-                        if (!isTag) model.library.renameCategory(id, v)
-                        else {
-                            // An existing name merges the two tags (the prompt of D17 is this dialog's text).
-                            val exists = model.library.tags().any { it.tag.id != id && TagRules.key(it.tag.name) == TagRules.key(v) }
-                            model.library.renameTag(id, v, merge = exists)
-                        }
+                        model.library.renameCategory(id, v)
                     }
                 }) { Text("Guardar") }
             },
             dismissButton = { TextButton(onClick = { rename = null }) { Text("Cancelar") } },
         )
     }
-    confirmDelete?.let { (id, name, isTag) ->
-        val n = if (isTag) tags.firstOrNull { it.tag.id == id }?.books ?: 0 else categories.firstOrNull { it.category.id == id }?.books ?: 0
+    confirmDelete?.let { (id, name) ->
+        val n = categories.firstOrNull { it.category.id == id }?.books ?: 0
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
             title = { Text("¿Borrar «$name»?") },
             text = {
                 Text(
-                    if (isTag) "Se quita de ${Format.number(n)} ${if (n == 1) "libro" else "libros"}."
-                    else "Sus ${Format.number(n)} libros pasan a Libros.",
+                    "Sus ${Format.number(n)} libros pasan a Libros.",
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = null
-                    run { if (isTag) model.library.deleteTag(id) else model.library.deleteCategory(id) }
+                    run { model.library.deleteCategory(id) }
                 }) { Text("Borrar", color = Color(0xFFB3261E)) }
             },
             dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Cancelar") } },

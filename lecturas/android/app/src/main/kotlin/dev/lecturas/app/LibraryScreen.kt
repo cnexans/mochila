@@ -240,7 +240,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, modifier: Modi
         Icon(Icons.Default.Search, null, tint = p.secondary, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
         Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) Text("Título, autor, etiqueta o texto", color = p.secondary, fontSize = 15.sp, fontFamily = Fonts.Inter)
+            if (query.isEmpty()) Text("Título, autor o texto", color = p.secondary, fontSize = 15.sp, fontFamily = Fonts.Inter)
             BasicTextField(
                 query, onQuery, singleLine = true,
                 textStyle = TextStyle(color = p.text, fontSize = 15.sp, fontFamily = Fonts.Inter),
@@ -373,8 +373,6 @@ private fun ContinueChips(books: List<Book>, onRead: (Book) -> Unit) {
 private fun ChipRow(model: LibraryModel, state: LibraryState, leading: (@Composable () -> Unit)? = null) {
     val p = LocalPalette.current
     val f = state.filter
-    val guides = LibraryModel.guideIds(state.categories)
-    var tagsOpen by remember { mutableStateOf(false) }
     var sortOpen by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -385,24 +383,15 @@ private fun ChipRow(model: LibraryModel, state: LibraryState, leading: (@Composa
             Box(Modifier.width(1.dp).height(22.dp).background(p.border))
         }
         LChip("Todos", f.categoryIds.isEmpty(), model::clearCategories)
-        for (c in state.categories) {
-            if (c.category.id in guides) continue
-            if (c.books == 0 && c.category.id !in f.categoryIds) continue
-            LChip("${c.category.name} ${c.books}", c.category.id in f.categoryIds, { model.toggleCategories(setOf(c.category.id)) },
-                description = "${c.category.name}, ${c.books} ${if (c.books == 1) "libro" else "libros"}")
+        for (c in documentTypes(state.categories)) {
+            val ids = state.categories.filter { it.category.typeId == c.category.id }.map { it.category.id }.toSet()
+            if (c.books == 0 && !f.categoryIds.containsAll(ids)) continue
+            LChip("${c.category.name} ${c.books}", f.categoryIds.containsAll(ids), { model.toggleCategories(ids) })
         }
-        val guideCount = state.categories.filter { it.category.id in guides }.sumOf { it.books }
-        if (guideCount > 0) LChip("Guías $guideCount", guides.isNotEmpty() && f.categoryIds.containsAll(guides), { model.toggleCategories(guides) })
         Box(Modifier.width(1.dp).height(22.dp).background(p.border))
         for (l in LengthBucket.entries) {
             LChip(if (l in f.lengths) l.selectedLabel else l.label, l in f.lengths, { model.toggleLength(l) })
         }
-        // «Etiquetas ▾»: the chosen tags by name («Juegos de Rol, D&D 5e ▾»); the sheet searches 1 000+ tags lazily.
-        if (state.tags.isNotEmpty() || f.tags.isNotEmpty()) {
-            val label = if (f.tags.isEmpty()) "Etiquetas ▾" else ReaderFormat.ellipsize(f.tags.joinToString(", "), 32) + " ▾"
-            LChip(label, f.tags.isNotEmpty(), { tagsOpen = true }, description = if (f.tags.isEmpty()) "Etiquetas" else "Etiquetas: ${f.tags.joinToString(", ")}")
-        }
-        if (tagsOpen) TagFilterSheet(state, onToggle = model::toggleTag, onClear = { f.tags.forEach(model::toggleTag) }, onDismiss = { tagsOpen = false })
         Box {
             Surface(
                 onClick = { sortOpen = true }, shape = RoundedCornerShape(10.dp), color = Color.Transparent,
@@ -419,65 +408,6 @@ private fun ChipRow(model: LibraryModel, state: LibraryState, leading: (@Composa
                 )
                 HorizontalDivider()
                 DropdownMenuItem(text = { Text(if (state.reverse) "✓ Orden inverso" else "Orden inverso") }, onClick = { sortOpen = false; model.toggleReverse() })
-            }
-        }
-    }
-}
-
-/**
- * The tag filter (docs/SPEC.md «Library UI» «Etiquetas ▾»): a search field and a lazy list with counts, the chosen tags
- * first, then by count; multi-select (a book must carry every chosen tag).
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TagFilterSheet(state: LibraryState, onToggle: (String) -> Unit, onClear: () -> Unit, onDismiss: () -> Unit) {
-    val p = LocalPalette.current
-    var q by remember { mutableStateOf("") }
-    val chosen = state.filter.tags.map { dev.lecturas.core.TagRules.key(it) }.toSet()
-    val key = dev.lecturas.core.TagRules.key(q)
-    val rows = remember(state.tags, q, chosen) {
-        state.tags.filter { key.isEmpty() || dev.lecturas.core.TagRules.key(it.tag.name).contains(key) }
-            .sortedWith(
-                compareByDescending<dev.lecturas.core.TagCount> { dev.lecturas.core.TagRules.key(it.tag.name) in chosen }
-                    .thenByDescending { key.isNotEmpty() && dev.lecturas.core.TagRules.key(it.tag.name).startsWith(key) }
-                    .thenByDescending { it.books }.thenBy { dev.lecturas.core.TagRules.key(it.tag.name) },
-            )
-    }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = p.bar, modifier = Modifier.statusBarsPadding().testTag("tag-sheet")) {
-        Column(Modifier.padding(horizontal = 16.dp).fillMaxHeight(0.8f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Etiquetas", fontFamily = Fonts.InterSemiBold, fontSize = 17.sp, color = p.text, modifier = Modifier.weight(1f))
-                if (chosen.isNotEmpty()) TextButton(onClick = onClear) { Text("Quitar (${chosen.size})") }
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 8.dp).height(44.dp).background(p.chip, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Default.Search, null, tint = p.secondary, modifier = Modifier.size(20.dp))
-                Box(Modifier.weight(1f).padding(start = 8.dp)) {
-                    if (q.isEmpty()) Text("Buscar etiquetas", color = p.secondary, fontSize = 15.sp, fontFamily = Fonts.Inter)
-                    BasicTextField(q, { q = it }, singleLine = true, textStyle = TextStyle(color = p.text, fontSize = 15.sp, fontFamily = Fonts.Inter),
-                        cursorBrush = androidx.compose.ui.graphics.SolidColor(p.accent),
-                        modifier = Modifier.fillMaxWidth().testTag("tag-search").semantics { contentDescription = "Buscar etiquetas" })
-                }
-            }
-            if (rows.isEmpty()) Text(if (state.tags.isEmpty()) "Todavía no hay etiquetas" else "Ninguna etiqueta contiene «$q»",
-                color = p.secondary, fontFamily = Fonts.Inter, modifier = Modifier.padding(vertical = 16.dp))
-            LazyColumn(Modifier.fillMaxWidth().weight(1f).imePadding()) {
-                items(rows, key = { it.tag.id }) { t ->
-                    val on = dev.lecturas.core.TagRules.key(t.tag.name) in chosen
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (on) p.accentSoft else Color.Transparent)
-                            .clickable { onToggle(t.tag.name) }.padding(horizontal = 12.dp, vertical = 12.dp).testTag("tag-row")
-                            .semantics(mergeDescendants = true) { selected = on },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(t.tag.name, fontSize = 15.sp, color = if (on) p.accentText else p.text, fontFamily = Fonts.Inter, modifier = Modifier.weight(1f),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(Format.number(t.books), fontSize = 13.sp, color = p.secondary, fontFamily = Fonts.Inter)
-                        if (on) Text("  ✓", color = p.accentText, fontFamily = Fonts.InterSemiBold)
-                    }
-                }
             }
         }
     }
@@ -520,14 +450,14 @@ private fun SearchResultsList(
             item {
                 Text("Sin resultados para «$query»", fontFamily = Fonts.InterSemiBold, fontSize = 16.sp, color = p.text, modifier = Modifier.padding(top = 12.dp))
                 Text(
-                    "Busca en título, autor, etiquetas, editorial, ISBN y en el texto de cada página. Todo en este dispositivo.",
+                    "Busca en título, autor, editorial, ISBN y en el texto de cada página. Todo en este dispositivo.",
                     fontSize = 13.sp, color = p.secondary, fontFamily = Fonts.Inter, modifier = Modifier.padding(top = 6.dp),
                 )
             }
             return@LazyColumn
         }
         if (r.metadata.isNotEmpty()) {
-            item { SectionHeader("Por título, autor y etiquetas", "${Format.number(r.metadata.size)} ${if (r.metadata.size == 1) "libro" else "libros"}") }
+            item { SectionHeader("Por título y autor", "${Format.number(r.metadata.size)} ${if (r.metadata.size == 1) "libro" else "libros"}") }
             items(r.metadata, key = { "m" + it.book.id }) { h ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).combinedClickable(onLongClickLabel = "Ficha", onLongClick = { onFicha(h.book) }, onClick = { onRead(h.book) }).padding(vertical = 6.dp)
