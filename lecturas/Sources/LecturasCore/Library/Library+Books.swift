@@ -4,6 +4,7 @@ import Foundation
 /// Filters of the library (docs/SPEC.md «Library UI» chips; pinned by `scenarios/filters.json`): categories OR,
 /// lengths OR, tags AND (a book must carry every selected tag, compared by key), groups combined with AND.
 public struct BookFilter: Hashable, Sendable {
+    public var excludedIds: Set<String> = []
     public var categoryIds: Set<String>
     public var lengths: Set<LengthBucket>
     /// Tag names or keys; a book must carry all of them.
@@ -15,9 +16,10 @@ public struct BookFilter: Hashable, Sendable {
 
     public static let none = BookFilter()
 
-    public var isEmpty: Bool { categoryIds.isEmpty && lengths.isEmpty && tags.isEmpty }
+    public var isEmpty: Bool { excludedIds.isEmpty && categoryIds.isEmpty && lengths.isEmpty && tags.isEmpty }
 
     public func matches(_ book: Book) -> Bool {
+        if excludedIds.contains(book.id) { return false }
         if !categoryIds.isEmpty && !categoryIds.contains(book.category.id) { return false }
         if !lengths.isEmpty && !lengths.contains(book.length) { return false }
         if !tags.isEmpty {

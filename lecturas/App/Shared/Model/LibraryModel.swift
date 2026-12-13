@@ -65,6 +65,22 @@ final class LibraryModel: ObservableObject {
     /// Bumped whenever books change (views keyed on it refresh their caches).
     @Published private(set) var revision = 0
 
+    private var groupedIds: Set<String> = []
+    var hasGuideGroups: Bool { !groupedIds.isEmpty }
+    var showOriginals: Bool {
+        get { defaults.bool(forKey: "library.showOriginals") }
+        set { defaults.set(newValue, forKey: "library.showOriginals"); reload() }
+    }
+
+    // Keep the source PDFs and their notes accessible. Removing a compilation
+    // automatically makes its individual entries visible again.
+    func registerGuideGroups(_ groups: [String: [String]]) {
+        var saved = defaults.dictionary(forKey: "library.guideGroups") as? [String: [String]] ?? [:]
+        saved.merge(groups) { _, new in new }
+        defaults.set(saved, forKey: "library.guideGroups")
+        reload()
+    }
+
     private var lastDataVersion = -1
     private var pollTimer: Timer?
     private var searchWork: DispatchWorkItem?
@@ -92,10 +108,23 @@ final class LibraryModel: ObservableObject {
         do {
             // A worker may commit during this read. Leave its version for the next poll.
             let version = try? library.dataVersion()
-            allBooks = try library.books()
+            let raw = try library.books()
+            let groups = defaults.dictionary(forKey: "library.guideGroups") as? [String: [String]] ?? [:]
+            let guides = raw.filter { $0.category.builtin.map(Category.guideSlugs.contains) == true }
+            let sources = Set(guides.flatMap { groups[$0.sha256] ?? [] }).subtracting(groups.keys)
+            groupedIds = Set(guides.filter { sources.contains($0.sha256) }.map(\.id))
+            let hidden = showOriginals ? Set<String>() : groupedIds
+            allBooks = raw.filter { !hidden.contains($0.id) }
             categories = try library.categories()
             tagCounts = try library.tags()
-            continueReading = try library.continueReading(limit: 8)
+            if !hidden.isEmpty {
+                let counts = Dictionary(grouping: allBooks, by: { $0.category.id })
+                categories = categories.map { CategoryCount(category: $0.category, books: counts[$0.category.id]?.count ?? 0) }
+                let tags = Dictionary(grouping: allBooks.flatMap(\.tags), by: TagRules.key)
+                tagCounts = tagCounts.map { TagCount(tag: $0.tag, books: tags[TagRules.key($0.tag.name)]?.count ?? 0) }
+            }
+            continueReading = Array(try library.continueReading(limit: 8 + hidden.count)
+                .filter { !hidden.contains($0.id) }.prefix(8))
             lastDataVersion = version ?? lastDataVersion
             revision += 1
             applyFilters()
@@ -133,7 +162,11 @@ final class LibraryModel: ObservableObject {
         reload()
     }
 
-    var filter: BookFilter { BookFilter(categoryIds: selectedCategories, lengths: selectedLengths, tags: selectedTags) }
+    var filter: BookFilter {
+        var result = BookFilter(categoryIds: selectedCategories, lengths: selectedLengths, tags: selectedTags)
+        if !showOriginals { result.excludedIds = groupedIds }
+        return result
+    }
     var hasFilters: Bool { !filter.isEmpty }
 
     private func applyFilters() {
@@ -304,6 +337,11 @@ final class LibraryModel: ObservableObject {
     /// Import a private, developer-staged batch without replacing a live database.
     func importStagedArchives(_ folder: String, finished: @escaping @MainActor @Sendable () -> Void) {
         let root = URL.cachesDirectory.appendingPathComponent(folder, isDirectory: true)
+        let manifest = root.appendingPathComponent("guide-groups.json")
+        if let data = try? Data(contentsOf: manifest),
+           let groups = try? JSONDecoder().decode([String: [String]].self, from: data) {
+            registerGuideGroups(groups)
+        }
         let lib = worker
         workQueue.async { [weak self] in
             var added = 0, skipped = 0, errors = 0, corrected = 0

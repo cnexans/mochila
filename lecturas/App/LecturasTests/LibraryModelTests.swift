@@ -331,3 +331,24 @@ extension LibraryModelTests {
     }
 }
 #endif
+
+extension LibraryModelTests {
+    func testCompiledGuideCollapsesSourcesOnlyWhilePresent() throws {
+        let lib = t.library
+        let a = try t.addPDF("part.pdf", title: "Fragmento", author: "Ana", pages: 2, index: false)
+        let b = try t.addPDF("whole.pdf", title: "Compilación", author: "Ana", pages: 3, index: false)
+        for item in [a, b] { _ = try lib.edit(item.id, BookEdit(category: "guias-practicas")) }
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let model = try LibraryModel(library: lib, defaults: defaults)
+        model.registerGuideGroups([b.sha256: [a.sha256]])
+        XCTAssertEqual(model.books.map(\.id), [b.id])
+        XCTAssertEqual(model.categoryChips.first { $0.id == "guias" }?.count, 1)
+        XCTAssertTrue(try Search.run(lib, query: "Fragmento", filter: model.filter).metadata.isEmpty)
+        model.showOriginals = true
+        XCTAssertEqual(model.books.count, 2)
+        model.showOriginals = false
+        _ = try lib.remove(b.id)
+        model.reload()
+        XCTAssertEqual(model.books.map(\.id), [a.id])
+    }
+}

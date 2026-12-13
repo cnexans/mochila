@@ -551,6 +551,9 @@ struct SortMenu: View {
             .pickerStyle(.inline)
             Divider()
             Toggle("Invertir orden", isOn: $model.reverse)
+            if model.hasGuideGroups {
+                Toggle("Mostrar guías individuales", isOn: $model.showOriginals)
+            }
         } label: {
             HStack(spacing: 6) {
                 Text(model.sort.label).font(AppFont.ui(13, .medium))
