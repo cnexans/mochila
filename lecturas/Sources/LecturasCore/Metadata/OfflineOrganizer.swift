@@ -8,6 +8,16 @@ public struct OfflineOrganization: Equatable {
     public var author: String?
     public var language: String?
 
+    /// Some TeX fonts emit the accent glyph separately and use dotless i.
+    static func repair(_ raw: String) -> String {
+        guard raw.contains("´") || raw.contains("˜") else { return raw }
+        var text = raw
+        for (base, accented) in zip("aeiouıAEIOU", "áéíóúíÁÉÍÓÚ") {
+            text = text.replacingOccurrences(of: "´" + String(base), with: String(accented))
+        }
+        return text.replacingOccurrences(of: "˜n", with: "ñ").replacingOccurrences(of: "˜N", with: "Ñ")
+    }
+
     static func tokens(_ value: String) -> [String] {
         TextKey.key(value).split { !$0.isLetter }.map(String.init)
     }
@@ -23,12 +33,12 @@ public struct OfflineOrganization: Equatable {
     }
 
     public static func predict(_ text: String, metadata: BookMetadata, pages: Int) -> Self {
-        let lines = text.prefix(24000).split(whereSeparator: \.isNewline).map { TextKey.collapse(String($0)) }
+        let lines = repair(String(text.prefix(24000))).split(whereSeparator: \.isNewline).map { TextKey.collapse(String($0)) }
         let heading = lines.prefix(12).first { line in
             let words = tokens(line)
             return (5...120).contains(line.count) && (2...16).contains(words.count)
                 && !line.contains("@") && !line.contains("://") && !line.hasSuffix(".")
-                && !["universidad", "facultad", "departamento", "copyright", "profesor", "autor", "isbn"].contains(words[0])
+                && !["universidad", "facultad", "departamento", "escuela", "por", "prof", "by", "copyright", "profesor", "autor", "isbn"].contains(words[0])
         }
         let author = lines.prefix(15).compactMap { line -> String? in
             let parts = line.split(separator: ":", maxSplits: 1)
@@ -46,6 +56,8 @@ public struct OfflineOrganization: Equatable {
                     score += (head ? 4 : 0) + min(n, 3) + (term.contains(" ") ? 4 : 0)
                 }
             }
+            if label == "@guias-practicas" && ["t p", "tp", "trabajo practico", "guia practica"].contains(where: { lead[$0] != nil }) { score += 12 }
+            if label == "@apuntes" && body["nota de clase"] != nil { score += 12 }
             if label == "@papers" && pages > 100 { score /= 3 }
             if label == "@libros-de-texto" && pages < 60 { score /= 4 }
             if label == "@ejercicios" && pages > 90 { score /= 4 }

@@ -14,6 +14,13 @@ final class OfflineTests: XCTestCase {
         XCTAssertNil(OfflineOrganization.predict("", metadata: BookMetadata(), pages: 1).category)
     }
 
+    func testTypesetHeading() {
+        let result = OfflineOrganization.predict("Geometr´ıa T.P. 2\nCalcular el radio de una circunferencia", metadata: BookMetadata(), pages: 2)
+        XCTAssertEqual(result.title, "Geometría T.P. 2")
+        XCTAssertEqual(result.category, "guias-practicas")
+        XCTAssertEqual(result.tags.first, "Geometría")
+    }
+
     func testConsensus() {
         let examples = [("Geometría proyectiva I", ["Geometría"]), ("Geometría proyectiva II", ["Geometría", "Física"])]
         XCTAssertEqual(TopicClusters.infer("Geometría proyectiva III", examples: examples), ["Geometría"])

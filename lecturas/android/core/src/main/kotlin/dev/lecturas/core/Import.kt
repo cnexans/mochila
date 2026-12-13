@@ -720,7 +720,8 @@ class Indexer(val library: Library, val owner: String, private val scanReader: S
             val end = minOf(total, unit + BATCH_SIZE)
             val batch = (unit until end).map {
                 if (isCancelled()) { session.cancel(); throw Errors.cancelled }
-                (it + 1) to scanText(session.text(it), library.location.bookFile(book.fileName), it, scanReader)
+                val text = scanText(session.text(it), library.location.bookFile(book.fileName), it, scanReader)
+                (it + 1) to if (scanReader == null) text else OfflineOrganization.repair(text)
             }
             if (isCancelled()) throw Errors.cancelled
             commit(book.id, batch, end)

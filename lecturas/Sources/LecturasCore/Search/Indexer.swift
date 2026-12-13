@@ -149,7 +149,7 @@ public final class Indexer {
                 if isCancelled() { session.cancel(); throw LibretaErrorFactory.cancelled }
                 let native = session.text(i)
                 let text = recognizeScans ? OfflineOCR.text(native, document: doc, index: i) : native
-                batch.append((i + 1, text))
+                batch.append((i + 1, recognizeScans ? OfflineOrganization.repair(text) : text))
             }
             if isCancelled() { throw LibretaErrorFactory.cancelled }
             try commit(book.id, units: batch, doneUnits: end)

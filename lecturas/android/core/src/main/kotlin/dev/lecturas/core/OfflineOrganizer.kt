@@ -5,6 +5,13 @@ data class OfflineOrganization(
     val category: String?, val tags: List<String>, val title: String?, val author: String?, val language: String?,
 ) {
     companion object {
+        internal fun repair(raw: String): String {
+            if ('´' !in raw && '˜' !in raw) return raw
+            var text = raw
+            for ((base, accented) in "aeiouıAEIOU".zip("áéíóúíÁÉÍÓÚ")) text = text.replace("´$base", accented.toString())
+            return text.replace("˜n", "ñ").replace("˜N", "Ñ")
+        }
+
         private val separator = Regex("[^\\p{L}]+")
         private fun words(s: String) = TextKey.key(s).split(separator).filter { it.isNotEmpty() }
         private fun features(text: String): Map<String, Int> {
@@ -21,11 +28,11 @@ data class OfflineOrganization(
         }
 
         fun predict(text: String, metadata: BookMetadata, pages: Int): OfflineOrganization {
-            val lines = text.take(24000).lines().filter(String::isNotEmpty).map(TextKey::collapse)
+            val lines = repair(text.take(24000)).lines().filter(String::isNotEmpty).map(TextKey::collapse)
             val heading = lines.take(12).firstOrNull { line ->
                 val w = words(line)
                 line.length in 5..120 && w.size in 2..16 && '@' !in line && "://" !in line && !line.endsWith(".") &&
-                    w.first() !in listOf("universidad", "facultad", "departamento", "copyright", "profesor", "autor", "isbn")
+                    w.first() !in listOf("universidad", "facultad", "departamento", "escuela", "por", "prof", "by", "copyright", "profesor", "autor", "isbn")
             }
             val author = lines.take(15).firstNotNullOfOrNull { line ->
                 if (':' in line && TextKey.key(line.substringBefore(':')) in listOf("autor", "autora", "author", "autores", "authors"))
@@ -40,6 +47,8 @@ data class OfflineOrganization(
                     val head = term in lead
                     if (n > 0 || head) score += (if (head) 4 else 0) + minOf(n, 3) + (if (' ' in term) 4 else 0)
                 }
+                if (label == "@guias-practicas" && listOf("t p", "tp", "trabajo practico", "guia practica").any { it in lead }) score += 12
+                if (label == "@apuntes" && "nota de clase" in body) score += 12
                 if (label == "@papers" && pages > 100) score /= 3
                 if (label == "@libros-de-texto" && pages < 60) score /= 4
                 if (label == "@ejercicios" && pages > 90) score /= 4
