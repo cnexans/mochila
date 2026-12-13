@@ -352,3 +352,27 @@ extension LibraryModelTests {
         XCTAssertEqual(model.books.map(\.id), [a.id])
     }
 }
+
+extension LibraryModelTests {
+    func testSubjectSelectionCombinesWithDocumentTypesAndTags() throws {
+        let lib = t.library
+        let a = try t.addPDF("a.pdf", title: "Curso", author: "Ana", pages: 2, index: false)
+        let b = try t.addPDF("b.pdf", title: "Rol", author: "Luis", pages: 3, index: false)
+        _ = try lib.edit(a.id, BookEdit(category: "papers", addTags: ["Matemáticas", "Redes"]))
+        _ = try lib.edit(b.id, BookEdit(category: "libros", addTags: ["Juegos", "Dungeons & Dragons"]))
+        let m = t.app.libraryModel
+        m.reload()
+        m.selectedSubjects = ["Matemáticas"]
+        XCTAssertEqual(m.books.map(\.id), [a.id])
+        XCTAssertTrue(try Search.run(lib, query: "Rol", filter: m.filter).metadata.isEmpty)
+        m.selectedSubjects.insert("Juegos de rol")
+        XCTAssertEqual(m.books.count, 2)
+        m.toggleTag("Redes")
+        XCTAssertEqual(m.books.map(\.id), [a.id])
+        m.selectedCategories = [try XCTUnwrap(lib.book(id: b.id)).category.id]
+        XCTAssertTrue(m.books.isEmpty)
+        m.clearFilters()
+        XCTAssertEqual(m.books.count, 2)
+        XCTAssertFalse(m.hasFilters)
+    }
+}

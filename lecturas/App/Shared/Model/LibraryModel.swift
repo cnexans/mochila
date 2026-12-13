@@ -48,6 +48,8 @@ final class LibraryModel: ObservableObject {
     @Published var viewMode: ViewMode { didSet { defaults.set(viewMode.rawValue, forKey: "library.viewMode") } }
     @Published var selectedCategories: Set<String> = [] { didSet { applyFilters() } }
     @Published var selectedLengths: Set<LengthBucket> = [] { didSet { applyFilters() } }
+    @Published var selectedSubjects: Set<String> = [] { didSet { applyFilters() } }
+    private(set) var subjectBooks: [String: Set<String>] = [:]
     @Published var selectedTags: [String] = [] { didSet { applyFilters() } }
     @Published var sort: BookSort { didSet { defaults.set(sort.rawValue, forKey: "library.sort"); applyFilters() } }
     @Published var reverse: Bool { didSet { defaults.set(reverse, forKey: "library.reverse"); applyFilters() } }
@@ -115,6 +117,8 @@ final class LibraryModel: ObservableObject {
             groupedIds = Set(guides.filter { sources.contains($0.sha256) }.map(\.id))
             let hidden = showOriginals ? Set<String>() : groupedIds
             allBooks = raw.filter { !hidden.contains($0.id) }
+            subjectBooks = Dictionary(grouping: allBooks, by: Self.subject).mapValues { Set($0.map(\.id)) }
+            if !selectedSubjects.isSubset(of: subjectBooks.keys) { selectedSubjects.formIntersection(subjectBooks.keys) }
             categories = try library.categories()
             tagCounts = try library.tags()
             if !hidden.isEmpty {
@@ -162,12 +166,44 @@ final class LibraryModel: ObservableObject {
         reload()
     }
 
+    // WST's bridge writes the primary subject before topics and ordinary tags.
+    // Prefer that field so secondary matches don't move a book to another shelf.
+    nonisolated static func subject(_ book: Book) -> String {
+        let first = TagRules.key(book.tags.first ?? "")
+        switch first {
+        case "matematicas", "matematica", "mathematics": return "Matemáticas"
+        case "informatica", "referencias agentes", "computer science": return "Informática"
+        case "literatura": return "Literatura"
+        default: break
+        }
+        let tags = Set(book.tags.map(TagRules.key))
+        if !tags.isDisjoint(with: ["juegos de rol", "rol de mesa", "dungeons & dragons", "d&d", "aventuras de rol", "call of cthulhu"]) {
+            return "Juegos de rol"
+        }
+        if first == "juegos" { return "Juegos" }
+        if !tags.isDisjoint(with: ["algebra", "algebra lineal", "analisis complejo", "calculo", "geometria", "topologia", "probabilidad", "estadistica", "ecuaciones diferenciales", "matematicas"]) || ["topologia", "geometria", "algebra", "calculo"].contains(TagRules.key(book.title)) {
+            return "Matemáticas"
+        }
+        if !tags.isDisjoint(with: ["informatica", "programacion", "inteligencia artificial", "ingenieria de software", "algoritmos", "bases de datos", "redes"]) {
+            return "Informática"
+        }
+        for name in ["Literatura", "Física", "Química", "Biología", "Historia", "Economía", "Filosofía", "Educación", "Psicología"] where tags.contains(TagRules.key(name)) {
+            return name
+        }
+        return "Sin materia"
+    }
+
     var filter: BookFilter {
         var result = BookFilter(categoryIds: selectedCategories, lengths: selectedLengths, tags: selectedTags)
         if !showOriginals { result.excludedIds = groupedIds }
+        if !selectedSubjects.isEmpty {
+            for (name, ids) in subjectBooks where !selectedSubjects.contains(name) {
+                result.excludedIds.formUnion(ids)
+            }
+        }
         return result
     }
-    var hasFilters: Bool { !filter.isEmpty }
+    var hasFilters: Bool { !selectedSubjects.isEmpty || !selectedCategories.isEmpty || !selectedLengths.isEmpty || !selectedTags.isEmpty }
 
     private func applyFilters() {
         let f = filter
@@ -231,6 +267,7 @@ final class LibraryModel: ObservableObject {
     func isTagSelected(_ name: String) -> Bool { selectedTags.contains { TagRules.key($0) == TagRules.key(name) } }
 
     func clearFilters() {
+        selectedSubjects = []
         selectedCategories = []
         selectedLengths = []
         selectedTags = []

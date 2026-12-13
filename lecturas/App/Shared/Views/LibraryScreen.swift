@@ -55,6 +55,7 @@ struct LibraryScreen: View {
         .onChange(of: app.libraryShown) { _, shown in if !shown { searchFocused = false } }
         .onChange(of: model.selectedCategories) { _, _ in model.refreshSearch() }
         .onChange(of: model.selectedLengths) { _, _ in model.refreshSearch() }
+        .onChange(of: model.selectedSubjects) { _, _ in model.refreshSearch() }
         .onChange(of: model.selectedTags) { _, _ in model.refreshSearch() }
         .animation(.easeInOut(duration: 0.2), value: model.banner?.id)
         .sheet(item: Binding(get: { model.importBatch }, set: { if $0 == nil { model.dismissImport() } })) { batch in
@@ -495,24 +496,39 @@ struct ChipsRow: View {
     }
 
     private var categoryMenu: some View {
-        let active = !model.selectedCategories.isEmpty
+        let count = model.selectedSubjects.count + model.selectedCategories.count
+        let active = count > 0
         return Menu {
-            Button("Todas las categorías") { model.selectedCategories = [] }
-            Divider()
-            ForEach(model.categories.filter { $0.books > 0 || model.selectedCategories.contains($0.category.id) }, id: \.category.id) { row in
-                let id = row.category.id
-                Toggle("\(row.category.name) (\(row.books))", isOn: Binding(
-                    get: { model.selectedCategories.contains(id) },
-                    set: { value in
-                        if value { model.selectedCategories.insert(id) }
-                        else { model.selectedCategories.remove(id) }
-                    }))
+            Button("Todas las categorías") {
+                model.selectedSubjects = []
+                model.selectedCategories = []
+            }
+            Section("Materia") {
+                ForEach(model.subjectBooks.keys.sorted(), id: \.self) { name in
+                    Toggle("\(name) (\(model.subjectBooks[name]?.count ?? 0))", isOn: Binding(
+                        get: { model.selectedSubjects.contains(name) },
+                        set: { value in
+                            if value { model.selectedSubjects.insert(name) }
+                            else { model.selectedSubjects.remove(name) }
+                        }))
+                }
+            }
+            Section("Tipo de documento") {
+                ForEach(model.categories.filter { $0.books > 0 || model.selectedCategories.contains($0.category.id) }, id: \.category.id) { row in
+                    let id = row.category.id
+                    Toggle("\(row.category.name) (\(row.books))", isOn: Binding(
+                        get: { model.selectedCategories.contains(id) },
+                        set: { value in
+                            if value { model.selectedCategories.insert(id) }
+                            else { model.selectedCategories.remove(id) }
+                        }))
+                }
             }
         } label: {
             HStack(spacing: 4) {
-                if width >= 540 { Text("Categorías") }
+                if width >= 540 { Text(model.selectedSubjects.count == 1 ? model.selectedSubjects.first ?? "Categorías" : "Categorías") }
                 else { Image(systemName: "folder") }
-                if active { Text(String(model.selectedCategories.count)) }
+                if active && (model.selectedSubjects.count != 1 || width < 540) { Text(String(count)) }
                 Image(systemName: "chevron.down").font(.system(size: 10))
             }
             .font(AppFont.ui(13, .medium))

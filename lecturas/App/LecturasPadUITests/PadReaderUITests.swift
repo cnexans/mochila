@@ -159,6 +159,17 @@ final class PadReaderUITests: PadUITestCase {
 
 @MainActor
 final class PadLibraryUITests: PadUITestCase {
+    func testSubjectMenuSeparatesBooksOfSameType() throws {
+        try shared.addPDF("Aritmética", pages: 2, index: false, category: "libros", tags: ["Matemáticas"])
+        try shared.addPDF("Dragones", pages: 3, index: false, category: "libros", tags: ["Juegos", "Dungeons & Dragons"])
+        launch()
+        tap(AXID.chipCategories)
+        let role = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Juegos de rol")).firstMatch
+        XCTAssertTrue(role.waitForExistence(timeout: uiTimeout))
+        role.tap()
+        XCTAssertTrue(waitUntil { self.axText(self.element(AXID.focusTitle)) == "Dragones" })
+    }
+
     func testCategoryMenuFiltersFocus() throws {
         try shared.addPDF("Libro", pages: 2, index: false, category: "libros")
         try shared.addPDF("Artículo", pages: 3, index: false, category: "papers")
