@@ -17,7 +17,8 @@ class OfflineRecognitionTest {
     @Test fun readImageOnlyPage() {
         val file = File.createTempFile("scan", ".pdf", InstrumentationRegistry.getInstrumentation().targetContext.cacheDir)
         try {
-            PdfDocument().use { doc ->
+            val doc = PdfDocument()
+            try {
                 val page = doc.startPage(PdfDocument.PageInfo.Builder(640, 800, 1).create())
                 val bitmap = Bitmap.createBitmap(640, 800, Bitmap.Config.ARGB_8888)
                 Canvas(bitmap).apply {
@@ -27,7 +28,7 @@ class OfflineRecognitionTest {
                 page.canvas.drawBitmap(bitmap, 0f, 0f, null)
                 doc.finishPage(page)
                 file.outputStream().use { doc.writeTo(it) }
-            }
+            } finally { doc.close() }
             val text = AndroidImages.recognize(file, 0)
             assertTrue(text, text.contains("matrices", ignoreCase = true))
         } finally { file.delete() }
