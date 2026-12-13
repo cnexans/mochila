@@ -215,6 +215,7 @@ data class ImportOptions(
     val rasterizer: PageRasterizer = FakeImages,
     val decoder: ImageDecoder = FakeImages,
     val scanReader: ScanReader? = null,
+    val organizeOffline: Boolean = false,
 )
 
 enum class ImportStatus(val raw: String) { LOADING("loading"), ADDED("added"), SKIPPED("skipped"), REJECTED("rejected"), FAILED("failed"), CANCELLED("cancelled") }
@@ -360,6 +361,7 @@ object Importer {
         val pageLabels: JsonValue?,
         val cover: ByteArray?,
         val coverSource: BookCover.Source?,
+        val sample: String = "",
     )
 
     internal fun detect(file: File): Kind {
@@ -415,8 +417,16 @@ object Importer {
             }
         }
         check()
+        val enriched = if (options.organizeOffline) {
+            val m = prepared.metadata
+            val guess = OfflineOrganization.predict(prepared.sample, m, prepared.pageCount)
+            prepared.metadata = m.copy(title = m.title.ifEmpty { guess.title.orEmpty() },
+                author = m.author.ifEmpty { guess.author.orEmpty() }, language = m.language.ifEmpty { guess.language.orEmpty() })
+            options.copy(categoryId = options.categoryId ?: Category.builtins.firstOrNull { it.slug == guess.category }?.id,
+                tags = options.tags + guess.tags)
+        } else options
         prepared.metadata = prepared.metadata.completed(file.name)
-        val book = commit(library, file, sha, size, prepared, options, isCancelled)
+        val book = commit(library, file, sha, size, prepared, enriched, isCancelled)
         batchHashes[sha] = book.id to book.title
         return ImportResult(file.path, ImportStatus.ADDED, book)
     }
@@ -462,6 +472,7 @@ object Importer {
         return Prepared(
             BookFormat.PDF, metadata, count, null, PdfOutline.topLevelCount(pdf), PageLabels.read(pdf), cover,
             if (cover == null) null else BookCover.Source.PDF_PAGE,
+            if (options.organizeOffline) (0 until minOf(3, count)).joinToString("\n") { text(it).take(8000) } else "",
         )
     }
 
@@ -475,6 +486,7 @@ object Importer {
         }
         pkg.use {
             var letters = 0
+            val sample = StringBuilder()
             val spine = pkg.linearSpine
             var damaged = 0
             for (item in spine) {
@@ -482,6 +494,9 @@ object Importer {
                 val data = runCatching { pkg.data(item.path) }.getOrNull()
                 val doc = data?.let { d -> runCatching { EpubSanitizer.sanitize(d, "", null as Set<String>?) }.getOrNull() }
                 if (doc == null || doc.placeholder) { damaged++; continue }
+                if (options.organizeOffline && sample.length < 24000) {
+                    sample.appendLine(doc.blocks.joinToString("\n").take(24000 - sample.length))
+                }
                 letters += doc.blocks.sumOf { EpubText.letters(it) }
             }
             if (spine.isNotEmpty() && damaged == spine.size) throw Errors.invalid(DAMAGED_EPUB)
@@ -492,7 +507,7 @@ object Importer {
             if (data != null) cover = runCatching { options.decoder.coverJpeg(data, CoverRules.MAX_PIXELS) }.getOrNull()
             return Prepared(
                 BookFormat.EPUB, pkg.bookMetadata, EpubText.estimatedPages(letters), toc ?: spine.size, toc ?: 0, null, cover,
-                if (cover == null) null else BookCover.Source.EPUB,
+                if (cover == null) null else BookCover.Source.EPUB, sample.toString(),
             )
         }
     }

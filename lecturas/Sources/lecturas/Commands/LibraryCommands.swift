@@ -32,7 +32,7 @@ struct AddCommand: ParsableCommand {
         if live { Console.errLine(nil) }
         var final = results
         if index == "now" && !Interrupt.isSet {
-            let indexer = Indexer(library: library, owner: Indexer.cliOwner())
+            let indexer = Indexer(library: library, owner: Indexer.cliOwner(), recognizeScans: offline)
             try indexer.releaseStaleClaims()
             for (i, r) in results.enumerated() where r.status == .added {
                 guard let id = r.book?.id, !Interrupt.isSet else { continue }
