@@ -17,7 +17,9 @@ final class PadReaderUITests: PadUITestCase {
         XCTAssertTrue(element(AXID.readerNotes).waitForExistence(timeout: uiTimeout))
         let grip = app.buttons["Notas en pantalla completa"].firstMatch
         XCTAssertTrue(grip.waitForExistence(timeout: uiTimeout))
-        grip.swipeLeft()
+        let start = grip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -510, dy: 0)),
+                    withVelocity: 1500, thenHoldForDuration: 0)
         XCTAssertTrue(waitUntil { !self.page(1).exists })
         tapButton("Volver al panel")
         XCTAssertTrue(page(1).waitForExistence(timeout: uiTimeout))
@@ -266,9 +268,13 @@ final class PadPortraitPanelTests: PadUITestCase {
         tap(AXID.readerNotes)
         let grip = app.buttons["Notas en pantalla completa"].firstMatch
         XCTAssertTrue(grip.waitForExistence(timeout: uiTimeout))
-        grip.swipeUp()
+        let start = grip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -370)),
+                    withVelocity: 1500, thenHoldForDuration: 0)
         XCTAssertTrue(waitUntil { !self.page(1).exists })
-        app.buttons["Volver al panel"].firstMatch.swipeDown()
+        let back = app.buttons["Volver al panel"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        back.press(forDuration: 0.05, thenDragTo: back.withOffset(CGVector(dx: 0, dy: 180)),
+                   withVelocity: 1000, thenHoldForDuration: 0)
         XCTAssertTrue(page(1).waitForExistence(timeout: uiTimeout))
     }
 }
