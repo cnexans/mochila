@@ -223,7 +223,7 @@ fun ReaderScreen(bookId: String, start: Locator?, query: String?, onClose: () ->
             val chrome = model.chrome && !notes.expanded
             // On a short screen the bars float over the page instead of taking its height (review round 3: in a phone's
             // landscape they took 57 % of it): the page keeps its size whether they show or not.
-            val overlayChrome = shortHeight
+            val overlayChrome = shortHeight && !densePanel
             val safe = WindowInsets.systemBars.union(WindowInsets.displayCutout)
             // Without the bars (or under floating ones) the page stays clear of the status and navigation bars.
             Column(Modifier.fillMaxSize().then(if (!chrome || overlayChrome) Modifier.windowInsetsPadding(safe) else Modifier)) {

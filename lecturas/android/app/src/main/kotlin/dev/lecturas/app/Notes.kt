@@ -494,39 +494,45 @@ private fun SendNotesMenu(notes: NotesModel, send: (Book, LibretaPackages.Scope)
 }
 
 @Composable
+private fun NotesGrip(notes: NotesModel, compact: Boolean) {
+    val p = LocalPalette.current
+    val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.toFloat()
+    Box(
+        Modifier.fillMaxWidth().height(24.dp).testTag("notes-handle")
+            .clickable(onClickLabel = if (notes.expanded) "Volver al panel" else "Pantalla completa") {
+                notes.expanded = !notes.expanded
+            }
+            .pointerInput(notes, compact, screenH) {
+                var distance = 0f
+                var start = 0.5f
+                detectDragGestures(
+                    onDragStart = { distance = 0f; start = notes.heightFraction },
+                    onDragCancel = { notes.heightFraction = start },
+                    onDragEnd = {
+                        if (distance < -48 && notes.expanded) notes.expanded = false
+                        else if (distance > (if (compact) screenH * 0.22f else 64f)) {
+                            notes.heightFraction = start
+                            notes.expanded = true
+                        } else if (compact) notes.saveHeight()
+                    }
+                ) { change, delta ->
+                    change.consume()
+                    distance -= (if (compact) delta.y else delta.x) / density
+                    if (!notes.expanded && compact) notes.heightFraction = (start + distance / screenH).coerceIn(0.35f, 0.7f)
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) { Box(Modifier.width(48.dp).height(5.dp).background(p.border, RoundedCornerShape(3.dp))) }
+}
+
+@Composable
 fun NotesPanel(notes: NotesModel, send: (Book, LibretaPackages.Scope) -> Unit, modifier: Modifier, compact: Boolean, dense: Boolean = false) {
     if (dense) { DenseNotesPanel(notes, send, modifier); return }
     val p = LocalPalette.current
     var menu by remember { mutableStateOf(false) }
-    val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.toFloat()
     Surface(color = p.bar, modifier = modifier.testTag("notes-panel"), shadowElevation = 6.dp) {
         Column {
-            Box(
-                Modifier.fillMaxWidth().height(24.dp).testTag("notes-handle")
-                    .clickable(onClickLabel = if (notes.expanded) "Volver al panel" else "Pantalla completa") {
-                        notes.expanded = !notes.expanded
-                    }
-                    .pointerInput(notes, compact, screenH) {
-                        var distance = 0f
-                        var start = 0.5f
-                        detectDragGestures(
-                            onDragStart = { distance = 0f; start = notes.heightFraction },
-                            onDragCancel = { notes.heightFraction = start },
-                            onDragEnd = {
-                                if (distance < -48 && notes.expanded) notes.expanded = false
-                                else if (distance > (if (compact) screenH * 0.22f else 64f)) {
-                                    notes.heightFraction = start
-                                    notes.expanded = true
-                                } else if (compact) notes.saveHeight()
-                            }
-                        ) { change, delta ->
-                            change.consume()
-                            distance -= (if (compact) delta.y else delta.x) / density
-                            if (!notes.expanded && compact) notes.heightFraction = (start + distance / screenH).coerceIn(0.35f, 0.7f)
-                        }
-                    },
-                contentAlignment = Alignment.Center,
-            ) { Box(Modifier.width(48.dp).height(5.dp).background(p.border, RoundedCornerShape(3.dp))) }
+            NotesGrip(notes, compact)
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 SendNotesMenu(notes, send)
                 Spacer(Modifier.weight(1f))
@@ -587,7 +593,8 @@ private fun DenseNotesPanel(notes: NotesModel, send: (Book, LibretaPackages.Scop
     val p = LocalPalette.current
     var menu by remember { mutableStateOf(false) }
     Surface(color = p.bar, modifier = modifier.testTag("notes-panel"), shadowElevation = 6.dp) {
-        Column(Modifier.statusBarsPadding().navigationBarsPadding()) {
+        Column {
+            NotesGrip(notes, compact = false)
             SheetToolRow(notes, withHand = false, leading = {
                 Text("Notas", fontFamily = Fonts.InterSemiBold, fontSize = 14.sp, color = p.text, modifier = Modifier.padding(start = 4.dp, end = 4.dp))
             }, pinned = {
