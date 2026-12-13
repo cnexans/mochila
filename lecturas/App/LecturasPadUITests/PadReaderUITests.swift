@@ -159,6 +159,17 @@ final class PadReaderUITests: PadUITestCase {
 
 @MainActor
 final class PadLibraryUITests: PadUITestCase {
+    func testCategoryMenuFiltersFocus() throws {
+        try shared.addPDF("Libro", pages: 2, index: false, category: "libros")
+        try shared.addPDF("Artículo", pages: 3, index: false, category: "papers")
+        launch()
+        tap(AXID.chipCategories)
+        let papers = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Papers")).firstMatch
+        XCTAssertTrue(papers.waitForExistence(timeout: uiTimeout))
+        papers.tap()
+        XCTAssertTrue(waitUntil { self.axText(self.element(AXID.focusTitle)) == "Artículo" })
+    }
+
     func testMetadataHitOpensReaderWithoutLibraryKeyboard() throws {
         let book = try shared.addPDF("Manual del faro", pages: 4, index: false)
         launch()

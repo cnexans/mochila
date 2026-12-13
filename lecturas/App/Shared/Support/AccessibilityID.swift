@@ -18,6 +18,7 @@ enum AXID {
     static func chipCategory(_ id: String) -> String { "chip.category.\(id)" }
     static let chipGuides = "chip.guides"
     static func chipLength(_ l: String) -> String { "chip.length.\(l)" }
+    static let chipCategories = "chip.categories"
     static let chipTags = "chip.tags"
     static let chipSort = "chip.sort"
     static func chipActiveTag(_ t: String) -> String { "chip.activeTag.\(t)" }

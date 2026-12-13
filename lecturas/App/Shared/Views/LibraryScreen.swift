@@ -494,6 +494,40 @@ struct ChipsRow: View {
         })
     }
 
+    private var categoryMenu: some View {
+        let active = !model.selectedCategories.isEmpty
+        return Menu {
+            Button("Todas las categorías") { model.selectedCategories = [] }
+            Divider()
+            ForEach(model.categories.filter { $0.books > 0 || model.selectedCategories.contains($0.category.id) }, id: \.category.id) { row in
+                let id = row.category.id
+                Toggle("\(row.category.name) (\(row.books))", isOn: Binding(
+                    get: { model.selectedCategories.contains(id) },
+                    set: { value in
+                        if value { model.selectedCategories.insert(id) }
+                        else { model.selectedCategories.remove(id) }
+                    }))
+            }
+        } label: {
+            HStack(spacing: 4) {
+                if width >= 540 { Text("Categorías") }
+                else { Image(systemName: "folder") }
+                if active { Text(String(model.selectedCategories.count)) }
+                Image(systemName: "chevron.down").font(.system(size: 10))
+            }
+            .font(AppFont.ui(13, .medium))
+            .foregroundStyle(active ? Theme.accentText : Theme.text)
+            .padding(.horizontal, 10).frame(height: 32)
+            .background(Capsule().fill(active ? Theme.accentSoft : Theme.bar))
+            .overlay(Capsule().strokeBorder(active ? Theme.accent : Theme.chipBorder))
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("Categorías")
+        .accessibilityIdentifier(AXID.chipCategories)
+    }
+
     /// The active tags as removable chips, «Etiquetas ▾» and the sort menu: always visible, never scrolled away.
     @ViewBuilder private var tagControls: some View {
         let selected = model.selectedTags
@@ -517,11 +551,12 @@ struct ChipsRow: View {
                     }
                 }
             }
-            .frame(maxWidth: width >= Adaptive.chipsOneRow ? 260 : .infinity)
+            .frame(maxWidth: width >= Adaptive.chipsOneRow ? min(220, width * 0.2) : .infinity)
             .fixedSize(horizontal: width >= Adaptive.chipsOneRow, vertical: false)
         } else if width < Adaptive.chipsOneRow {
             Spacer(minLength: 0)
         }
+        categoryMenu
         Chip(title: selected.isEmpty ? "Etiquetas ▾" : "Etiquetas · \(selected.count) ▾", selected: !selected.isEmpty) { showTags.toggle() }
             .fixedSize()
             .accessibilityIdentifier(AXID.chipTags)
