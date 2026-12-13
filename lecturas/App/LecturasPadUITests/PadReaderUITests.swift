@@ -23,6 +23,34 @@ final class PadReaderUITests: PadUITestCase {
         XCTAssertTrue(page(1).waitForExistence(timeout: uiTimeout))
     }
 
+    func testExpandedStickyErasesAndCopies() throws {
+        let b = try shared.addPDF("Adhesiva", pages: 2, index: false)
+        launch(book: b.id, fingerAnnotates: true)
+        XCTAssertTrue(page(1).waitForExistence(timeout: 15))
+        tap(AXID.tool("sticky"))
+        pagePoint(1, 300, 350).tap()
+        tapButton("Ampliar nota")
+        let ink = element(AXID.stickyInk)
+        XCTAssertTrue(waitUntil { ink.frame.width > 400 })
+        func draw(_ y: CGFloat) {
+            ink.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: y))
+                .press(forDuration: 0.06, thenDragTo: ink.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: y)),
+                       withVelocity: 450, thenHoldForDuration: 0.05)
+        }
+        func count() -> Int? { try? shared.library.stickyNotes(bookId: b.id).first?.strokes.count }
+        draw(0.15)
+        draw(0.32)
+        XCTAssertTrue(waitUntil { count() == 2 })
+        tapButton("Borrar trazos")
+        draw(0.15)
+        XCTAssertTrue(waitUntil { count() == 1 })
+        tapButton("Más opciones de la nota")
+        tapButton("Copiar a una hoja de página")
+        XCTAssertTrue(element(AXID.notesCanvas).waitForExistence(timeout: uiTimeout))
+        XCTAssertEqual(count(), 1)
+        XCTAssertEqual(try shared.library.sheets(bookId: b.id).first?.refLabel, "p. 1")
+    }
+
     /// CA4: in Mano (every opening, D19) a Pencil drag turns the page and creates nothing; with another tool a finger
     /// still turns pages (fingers navigate unless «Anotar con el dedo», D29).
     func test_CA4_manoPencilDragTurnsThePageAndCreatesNothing() throws {
