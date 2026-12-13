@@ -59,7 +59,7 @@ final class ImportBatch: ObservableObject, Identifiable {
     func run(library: Library, queue: DispatchQueue, completion: @escaping ([ImportResult]) -> Void) {
         let files = rows.map { URL(fileURLWithPath: $0.path) }
         let flag = cancelFlag
-        let options = ImportOptions(rasterizer: CGPageRasterizer(), decoder: CGImageDecoder())
+        let options = ImportOptions(rasterizer: CGPageRasterizer(), decoder: CGImageDecoder(), organizeOffline: true)
         queue.async { [weak self] in
             var all = Importer.run(library, paths: files, options: options, progress: { i, r in
                 DispatchQueue.main.async { MainActor.assumeIsolated { self?.update(i, r) } }
@@ -163,7 +163,7 @@ final class IndexingService: @unchecked Sendable {
             lock.lock(); running -= 1; lock.unlock()
         }
         guard let lib = try? Library(location: location, clock: clock, maintenance: false) else { return }
-        let indexer = Indexer(library: lib, owner: owner)
+        let indexer = Indexer(library: lib, owner: owner, recognizeScans: true)
         while !stop.isSet {
             guard let id = (try? indexer.claimNext()) ?? nil else { return }
             var lastNotify = Date()

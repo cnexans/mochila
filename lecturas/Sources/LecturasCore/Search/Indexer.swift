@@ -14,9 +14,11 @@ public final class Indexer {
 
     public let library: Library
     public let owner: String
+    private let recognizeScans: Bool
 
     /// `owner` identifies this process (`app:<launch id>`, `cli:<pid>:<start>`).
-    public init(library: Library, owner: String) {
+    public init(library: Library, owner: String, recognizeScans: Bool = false) {
+        self.recognizeScans = recognizeScans
         self.library = library
         self.owner = owner
     }
@@ -143,7 +145,12 @@ public final class Indexer {
             if isCancelled() { session.cancel(); throw LibretaErrorFactory.cancelled }
             var batch: [(Int, String)] = []
             let end = min(total, unit + Self.batchSize)
-            for i in unit..<end { batch.append((i + 1, session.text(i))) }
+            for i in unit..<end {
+                if isCancelled() { session.cancel(); throw LibretaErrorFactory.cancelled }
+                let native = session.text(i)
+                let text = recognizeScans ? OfflineOCR.text(native, document: doc, index: i) : native
+                batch.append((i + 1, text))
+            }
             if isCancelled() { throw LibretaErrorFactory.cancelled }
             try commit(book.id, units: batch, doneUnits: end)
             unit = end

@@ -15,10 +15,12 @@ public struct ImportOptions: Sendable {
     public var minimumFreeBytes: Int64
     public var rasterizer: PageRasterizer
     public var decoder: ImageDecoder
+    public var organizeOffline = false
 
     public init(categoryId: String? = nil, tags: [String] = [], perFileSeconds: TimeInterval = 120,
                 minimumFreeBytes: Int64 = 1 << 30, rasterizer: PageRasterizer = CGPageRasterizer(),
-                decoder: ImageDecoder = CGImageDecoder()) {
+                decoder: ImageDecoder = CGImageDecoder(), organizeOffline: Bool = false) {
+        self.organizeOffline = organizeOffline
         self.categoryId = categoryId; self.tags = tags; self.perFileSeconds = perFileSeconds
         self.minimumFreeBytes = minimumFreeBytes; self.rasterizer = rasterizer; self.decoder = decoder
     }
@@ -289,7 +291,8 @@ public enum Importer {
         func text(_ i: Int) -> String {
             if stop() { session.cancel() }
             if let t = texts[i] { return t }
-            let t = session.text(i)
+            let native = session.text(i)
+            let t = options.organizeOffline && i < 3 && !stop() ? OfflineOCR.text(native, document: doc, index: i) : native
             texts[i] = t
             return t
         }
