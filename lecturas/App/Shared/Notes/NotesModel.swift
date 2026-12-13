@@ -64,6 +64,7 @@ final class NotesModel: ObservableObject {
     private var log: OperationLog?
 
     @Published var visible = false
+    @Published var expanded = false
     @Published var portraitSideBySide = false {
         didSet { defaults.set(portraitSideBySide, forKey: "notes.portraitSideBySide") }
     }
@@ -71,7 +72,7 @@ final class NotesModel: ObservableObject {
     static func supportsPortraitSplit(_ size: CGSize) -> Bool {
         size.width >= 700 && size.height > size.width
     }
-    @Published var mode: Mode { didSet { defaults.set(mode.rawValue, forKey: "notes.mode") } }
+    @Published var mode: Mode { didSet { if mode != .panel { expanded = false }; defaults.set(mode.rawValue, forKey: "notes.mode") } }
     @Published private(set) var current: Sheet?
     /// The ghost's reference (nil current): a sheet is created on the first stroke or text box (D34).
     @Published private(set) var ghost: SheetReference?
@@ -174,6 +175,7 @@ final class NotesModel: ObservableObject {
     }
 
     func hide() {
+        expanded = false
         leave()
         visible = false
     }
@@ -287,6 +289,7 @@ final class NotesModel: ObservableObject {
     }
 
     func goToReference() {
+        expanded = false
         guard let reader else { return }
         let json = current?.ref ?? ghost?.json
         guard let json else { return }
