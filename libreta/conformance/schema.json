@@ -481,6 +481,18 @@
       "type": "index"
     },
     {
+      "name": "notebook_links",
+      "sql": "CREATE TABLE notebook_links (\n    key TEXT PRIMARY KEY,\n    notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,\n    source TEXT NOT NULL,\n    created_at INTEGER NOT NULL,\n    updated_at INTEGER NOT NULL\n)",
+      "table": "notebook_links",
+      "type": "table"
+    },
+    {
+      "name": "notebook_links_notebook",
+      "sql": "CREATE INDEX notebook_links_notebook ON notebook_links(notebook_id)",
+      "table": "notebook_links",
+      "type": "index"
+    },
+    {
       "name": "notebooks",
       "sql": "CREATE TABLE notebooks (\n    id TEXT PRIMARY KEY NOT NULL,\n    folder_id TEXT REFERENCES folders(id) ON DELETE CASCADE,\n    title TEXT NOT NULL,\n    cover_json TEXT NOT NULL,\n    default_paper_json TEXT NOT NULL,\n    favorite INTEGER NOT NULL DEFAULT 0,\n    sort_key TEXT NOT NULL,\n    created_at INTEGER NOT NULL,\n    updated_at INTEGER NOT NULL,\n    opened_at INTEGER,\n    deleted_at INTEGER,\n    last_page_id TEXT REFERENCES pages(id) ON DELETE SET NULL\n)",
       "table": "notebooks",
@@ -520,6 +532,18 @@
       "name": "pages_notebook",
       "sql": "CREATE INDEX pages_notebook ON pages(notebook_id, sort_key)",
       "table": "pages",
+      "type": "index"
+    },
+    {
+      "name": "received_items",
+      "sql": "CREATE TABLE received_items (\n    notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,\n    item_key TEXT NOT NULL,\n    page_id TEXT REFERENCES pages(id) ON DELETE SET NULL,\n    received_at INTEGER NOT NULL,\n    PRIMARY KEY (notebook_id, item_key)\n)",
+      "table": "received_items",
+      "type": "table"
+    },
+    {
+      "name": "received_items_page",
+      "sql": "CREATE INDEX received_items_page ON received_items(page_id)",
+      "table": "received_items",
       "type": "index"
     },
     {
@@ -571,5 +595,5 @@
       "type": "table"
     }
   ],
-  "userVersion": 1
+  "userVersion": 2
 }

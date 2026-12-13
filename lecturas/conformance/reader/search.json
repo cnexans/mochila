@@ -1,0 +1,44 @@
+{"groups": [
+ {"fn": "search.phrase", "cases": [
+  {"in":{"query":"campo eléctrico","text":"El campo eléctrico y el CAMPO ELECTRICO."},"out":[[3,18],[24,39]]},
+  {"in":{"query":"campo elec","text":"campo\nelectrico campo magnetico"},"out":[[0,15]]},
+  {"in":{"query":"el año","text":"el año y el ano"},"out":[[0,6]]},
+  {"in":{"query":"a b","text":"a b a b"},"out":[[0,3],[4,7]]},
+  {"in":{"query":"uno","text":"uno"},"out":[]}
+ ]},
+ {"fn": "search.terms", "cases": [
+  {"in":{"query":"campo magn","text":"El campo eléctrico y el magnético."},"out":[[3,8],[24,33]]},
+  {"in":{"query":"campo magn","text":"El campo eléctrico."},"out":[]},
+  {"in":{"query":"año","text":"año, ano, AÑOS, Ano"},"out":[[0,3],[10,14]]},
+  {"in":{"query":"nino","text":"niño y nino"},"out":[[0,4],[7,11]]},
+  {"in":{"query":"oficina","text":"La oficina del flujo"},"out":[[3,10]]},
+  {"in":{"query":"fís","text":"Física física FÍSICA fisica"},"out":[[0,6],[7,13],[14,20],[21,27]]},
+  {"in":{"query":"ab abc","text":"ab abc abd"},"out":[[0,2],[3,6]]}
+ ]},
+ {"fn": "search.snippet", "cases": [
+  {"in":{"range":[0,5],"text":"corto"},"out":{"match":[0,5],"text":"corto"}},
+  {"in":{"range":[100,106],"text":"Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat."},"out":{"match":[61,67],"text":"…adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip…"}},
+  {"in":{"range":[24,29],"text":"línea uno\nlínea   dos\n\ncampo eléctrico\nfin"},"out":{"match":[21,26],"text":"línea uno línea dos campo eléctrico fin"}},
+  {"in":{"range":[78,83],"text":"😀😀😀 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx campo"},"out":{"match":[1,6],"text":"…campo"}}
+ ]},
+ {"fn": "search.place", "cases": [
+  {"in":{"exact":"campo","range":[3,8],"text":"El campo"},"out":[3,8]},
+  {"in":{"exact":"campo","range":[0,5],"text":"El campo y campo"},"out":[3,8]},
+  {"in":{"exact":"campo","range":[14,19],"text":"El campo y campo"},"out":[11,16]},
+  {"in":{"exact":"nada","range":[0,4],"text":"El campo"},"out":null},
+  {"in":{"exact":"","range":[0,0],"text":"x"},"out":null}
+ ]},
+ {"fn": "search.inBook", "cases": [
+  {"in":{"file":"columnas.pdf","query":"campo eléctrico"},"out":[{"label":"p. 1","matches":[[49,64]],"phrase":true,"quads":[[202.54,104,229.2,104,229.2,94,202.54,94],[72,117,106.43,117,106.43,107,72,107]],"range":[66,81],"text":"…en dos columnas El electromagnetismo estudia el campo eléctrico y el campo magnético como dos caras de un mismo fenómeno. La ley de Coulomb describe la fuerza…","unit":1},{"label":"p. 1","matches":[[60,75]],"phrase":true,"quads":[[72,195,135.59,195,135.59,185,72,185]],"range":[290,305],"text":"…. Faraday mostró que un campo magnético variable induce un campo eléctrico. Maxwell unificó estas leyes en cuatro ecuaciones. El campo eléctrico y el magnético se propagan…","unit":1},{"label":"p. 1","matches":[[56,71]],"phrase":true,"quads":[[370.26,117,433.85,117,433.85,107,370.26,107]],"range":[360,375],"text":"…. Maxwell unificó estas leyes en cuatro ecuaciones. El campo eléctrico y el magnético se propagan juntos como una onda a la velocidad de la luz. El electromagnetismo…","unit":1}]},
+  {"in":{"file":"columnas.pdf","indexed":false,"query":"campo eléctrico"},"out":[{"label":"p. 1","matches":[[49,64]],"phrase":true,"quads":[[202.54,104,229.2,104,229.2,94,202.54,94],[72,117,106.43,117,106.43,107,72,107]],"range":[66,81],"text":"…en dos columnas El electromagnetismo estudia el campo eléctrico y el campo magnético como dos caras de un mismo fenómeno. La ley de Coulomb describe la fuerza…","unit":1},{"label":"p. 1","matches":[[60,75]],"phrase":true,"quads":[[72,195,135.59,195,135.59,185,72,185]],"range":[290,305],"text":"…. Faraday mostró que un campo magnético variable induce un campo eléctrico. Maxwell unificó estas leyes en cuatro ecuaciones. El campo eléctrico y el magnético se propagan…","unit":1},{"label":"p. 1","matches":[[56,71]],"phrase":true,"quads":[[370.26,117,433.85,117,433.85,107,370.26,107]],"range":[360,375],"text":"…. Maxwell unificó estas leyes en cuatro ecuaciones. El campo eléctrico y el magnético se propagan juntos como una onda a la velocidad de la luz. El electromagnetismo…","unit":1}]},
+  {"in":{"file":"columnas.pdf","query":"electromag"},"out":[{"label":"p. 1","matches":[[0,17]],"phrase":false,"quads":[[72,65.2,208.93,65.2,208.93,49.2,72,49.2]],"range":[0,17],"text":"Electromagnetismo en dos columnas El electromagnetismo estudia el campo eléctrico y el campo magnético como dos caras…","unit":1},{"label":"p. 1","matches":[[37,54]],"phrase":false,"quads":[[83.39,104,159.49,104,159.49,94,83.39,94]],"range":[37,54],"text":"Electromagnetismo en dos columnas El electromagnetismo estudia el campo eléctrico y el campo magnético como dos caras de un mismo fenómeno. La ley de…","unit":1},{"label":"p. 1","matches":[[60,77]],"phrase":false,"quads":[[310,156,386.1,156,386.1,146,310,146]],"range":[453,470],"text":"…propagan juntos como una onda a la velocidad de la luz. El electromagnetismo explica la luz, la radio y los imanes de la cocina.","unit":1}]},
+  {"in":{"file":"columnas.pdf","query":"el"},"out":[]},
+  {"in":{"file":"ligaduras.pdf","query":"oficina"},"out":[{"label":"p. 1","matches":[[3,10]],"phrase":false,"quads":[[90.27,84.8,128.38,84.8,128.38,70.8,90.27,70.8]],"range":[3,10],"text":"La oficina del flujo es eficiente. Effecto official: suffijo.","unit":1}]},
+  {"in":{"file":"ligaduras.pdf","query":"efecto"},"out":[]},
+  {"in":{"file":"esquema.pdf","query":"motivación"},"out":[{"label":"p. 1","matches":[[54,64]],"phrase":false,"quads":[[95.35,244.8,162.26,244.8,162.26,230.8,95.35,230.8]],"range":[69,79],"text":"…El campo eléctrico se mide en voltios por metro. 1.1 Motivación La motivación aparece más abajo en la página.","unit":3},{"label":"p. 1","matches":[[59,69]],"phrase":false,"quads":[[91.46,264.8,158.37,264.8,158.37,250.8,91.46,250.8]],"range":[83,93],"text":"…eléctrico se mide en voltios por metro. 1.1 Motivación La motivación aparece más abajo en la página.","unit":3}]},
+  {"in":{"file":"muestra3.epub","query":"campo eléctrico"},"out":[{"end":{"offset":18,"path":[0,1]},"label":"Cap. 2","matches":[[28,43]],"phrase":true,"range":[28,43],"start":{"offset":3,"path":[0,1]},"text":"Capítulo 2 — La travesía El campo eléctrico de la tormenta crecía. Cruzamos el río al amanecer. 2.1 Detalle Un 漢kan y un emoji 😀 en el texto.…","unit":1},{"end":{"offset":63,"path":[1]},"label":"Epílogo","matches":[[56,71]],"phrase":true,"range":[56,71],"start":{"offset":48,"path":[1]},"text":"Epílogo El niño contó un año entero; el ano no aparece. Campo eléctrico, otra vez. Fin del campo eléctrico.","unit":2},{"end":{"offset":9,"path":[2,1]},"label":"Epílogo","matches":[[57,72]],"phrase":true,"range":[91,106],"start":{"offset":0,"path":[2,0]},"text":"…; el ano no aparece. Campo eléctrico, otra vez. Fin del campo eléctrico.","unit":2}]},
+  {"in":{"file":"muestra3.epub","indexed":false,"query":"campo eléctrico"},"out":[{"end":{"offset":18,"path":[0,1]},"label":"Cap. 2","matches":[[28,43]],"phrase":true,"range":[28,43],"start":{"offset":3,"path":[0,1]},"text":"Capítulo 2 — La travesía El campo eléctrico de la tormenta crecía. Cruzamos el río al amanecer. 2.1 Detalle Un 漢kan y un emoji 😀 en el texto.…","unit":1},{"end":{"offset":63,"path":[1]},"label":"Epílogo","matches":[[56,71]],"phrase":true,"range":[56,71],"start":{"offset":48,"path":[1]},"text":"Epílogo El niño contó un año entero; el ano no aparece. Campo eléctrico, otra vez. Fin del campo eléctrico.","unit":2},{"end":{"offset":9,"path":[2,1]},"label":"Epílogo","matches":[[57,72]],"phrase":true,"range":[91,106],"start":{"offset":0,"path":[2,0]},"text":"…; el ano no aparece. Campo eléctrico, otra vez. Fin del campo eléctrico.","unit":2}]},
+  {"in":{"file":"muestra3.epub","query":"año"},"out":[{"end":{"offset":31,"path":[1]},"label":"Cap. 1","matches":[[52,55]],"phrase":false,"range":[52,55],"start":{"offset":28,"path":[1]},"text":"Capítulo 1. El comienzo Había una vez un río — y un año de lluvias. Texto con a < b & c en CDATA. Ir a la sección 2 · enlace remoto · malo · arriba x al…","unit":0},{"end":{"offset":20,"path":[1]},"label":"Epílogo","matches":[[25,28]],"phrase":false,"range":[25,28],"start":{"offset":17,"path":[1]},"text":"Epílogo El niño contó un año entero; el ano no aparece. Campo eléctrico, otra vez. Fin del campo eléctrico.","unit":2}]},
+  {"in":{"file":"muestra2.epub","query":"insomnio"},"out":[{"end":{"offset":34,"path":[0]},"label":"Cap. II","matches":[[26,34]],"phrase":false,"range":[26,34],"start":{"offset":26,"path":[0]},"text":"Capítulo II. La peste del insomnio Aureliano él y José Arcadio. En el medio del capítulo.","unit":1}]}
+ ]}
+]}

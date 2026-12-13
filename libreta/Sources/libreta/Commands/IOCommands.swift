@@ -4,11 +4,17 @@ import LibretaCore
 
 struct ImportCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
-        commandName: "import", abstract: "Import a .libreta file (or a PDF) as a new notebook.")
+        commandName: "import", abstract: "Import a .libreta file (or a PDF) as a new notebook.",
+        discussion: """
+        A .libreta sent by another app (Lecturas) carries an `append` object: its pages are added at the end of the \
+        notebook that app keeps for it (created the first time; pages already received are skipped). --as-new \
+        imports such a file as a new notebook instead.
+        """)
 
     @OptionGroup var common: CommonOptions
     @Argument(help: "File: .libreta or .pdf.") var file: String
-    @Option(help: "Destination folder (id or title).") var folder: String?
+    @Option(help: "Destination folder (id or title); for a sent .libreta, only when its notebook is created.") var folder: String?
+    @Flag(help: "Import a sent .libreta as a new notebook (ignore its append object).") var asNew = false
 
     func run() throws {
         let ctx = CLIContext(common)
@@ -30,11 +36,23 @@ struct ImportCommand: ParsableCommand {
                      text: "PDF importado: \(r.notebook.title)  \(r.notebook.id) · \(r.pages.count) páginas")
             return
         }
-        // Streamed: carried assets are decoded into the library, never held in memory.
-        let r = try store.importNotebook(fileURL: url, folderId: folderId)
-        ctx.emit(json: .object(["notebook": r.notebook.json, "pageCount": .int(r.pageCount), "elementCount": .int(r.elementCount),
-                                "assetCount": .int(r.assetCount)]),
-                 text: "Libreta importada: \(r.notebook.title)  \(r.notebook.id) · \(r.pageCount) páginas")
+        // Streamed: carried assets are decoded into the library, never held in memory. Files sent by another app
+        // (`append`) are received into their notebook unless --as-new.
+        let opened: ArchiveOpenResult = asNew ? .imported(try store.importNotebook(fileURL: url, folderId: folderId))
+            : try store.openArchive(fileURL: url, folderId: folderId)
+        switch opened {
+        case .imported(let r):
+            ctx.emit(json: .object(["notebook": r.notebook.json, "pageCount": .int(r.pageCount), "elementCount": .int(r.elementCount),
+                                    "assetCount": .int(r.assetCount)]),
+                     text: "Libreta importada: \(r.notebook.title)  \(r.notebook.id) · \(r.pageCount) páginas")
+        case .received(let r):
+            ctx.emit(json: .object(["notebook": r.notebook.json,
+                                    "received": .object(["created": .bool(r.created), "appended": .int(r.appendedPageIds.count),
+                                                         "skipped": .int(r.skippedCount),
+                                                         "pages": .array(r.appendedPageIds.map(JSONValue.string)),
+                                                         "source": .string(r.source)])]),
+                     text: r.message)
+        }
     }
 }
 

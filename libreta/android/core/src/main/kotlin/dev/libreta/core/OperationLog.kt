@@ -62,9 +62,28 @@ data class OperationRecord(
  * Operation-based undo/redo for one open notebook (LibretaCore `OperationLog`): every `perform` is one transaction
  * and one persisted undo step; undo/redo per session.
  */
-class OperationLog(val store: LibretaStore, val notebookId: String, val sessionId: String = IdGenerator.make()) {
+class OperationLog(
+    val store: LibretaStore,
+    val notebookId: String,
+    val sessionId: String = IdGenerator.make(),
+    /** What the session may record (A13); Libreta's own sessions use [Scope.FULL]. */
+    val scope: Scope = Scope.FULL,
+) {
     init {
         store.requireNotebook(notebookId)
+    }
+
+    /** What a session may record (A13, «Core additions for Lecturas»; LibretaCore `OperationLog.Scope`). */
+    enum class Scope(val raw: String) {
+        /** Every page and element operation (Libreta's own sessions). */
+        FULL("full"),
+
+        /**
+         * Element operations, plus page changes that keep the page where it is (paper, bookmark): adding, deleting,
+         * trashing, restoring or moving a page is refused with [PAGE_OPERATION_REFUSED], so undo can never add or
+         * remove pages behind an embedding app's back (Lecturas' notes sheets, which it adds and deletes itself).
+         */
+        ELEMENTS_ONLY("elementsOnly"),
     }
 
     data class Result<T>(val value: T, val record: OperationRecord?)
@@ -212,8 +231,19 @@ class OperationLog(val store: LibretaStore, val notebookId: String, val sessionI
         for (c in changes) {
             val snapshot = c.after ?: c.before
             when (c.table) {
-                RowChange.Table.PAGES -> if (snapshot?.get("notebookId")?.stringValue != notebookId) {
-                    invalid("La operación cambia páginas de otra libreta")
+                RowChange.Table.PAGES -> {
+                    if (snapshot?.get("notebookId")?.stringValue != notebookId) invalid("La operación cambia páginas de otra libreta")
+                    if (scope == Scope.ELEMENTS_ONLY) {
+                        // Only in-place page changes: the page existed and stays live, in its notebook and place.
+                        val before = c.before
+                        val after = c.after
+                        if (before == null || after == null || before["sortKey"] != after["sortKey"] ||
+                            before["notebookId"] != after["notebookId"] ||
+                            !(before["deletedAt"]?.isNull ?: true) || !(after["deletedAt"]?.isNull ?: true)
+                        ) {
+                            invalid(PAGE_OPERATION_REFUSED)
+                        }
+                    }
                 }
                 RowChange.Table.ELEMENTS -> for (s in listOfNotNull(c.before, c.after)) {
                     val pid = s["pageId"]?.stringValue
@@ -237,6 +267,9 @@ class OperationLog(val store: LibretaStore, val notebookId: String, val sessionI
 
     companion object {
         const val UNDO_CONFLICT = "Otro cambio impide deshacer"
+
+        /** The refusal of a page operation in an [Scope.ELEMENTS_ONLY] session. */
+        const val PAGE_OPERATION_REFUSED = "Esta sesión solo cambia el contenido de las páginas"
         const val REDO_CONFLICT = "Otro cambio impide rehacer"
 
         /** Entries of a notebook (all sessions unless `sessionId`), newest first. */

@@ -1,7 +1,7 @@
 import XCTest
 import Foundation
 import CoreGraphics
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// MathJax typesetting, the SVG reader, PDF import (limits, errors, text) and PDF export.
 final class MathTests: LibretaTestCase {

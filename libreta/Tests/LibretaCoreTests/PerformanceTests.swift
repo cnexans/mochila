@@ -1,5 +1,5 @@
 import XCTest
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// Core timings behind docs/SPEC.md acceptance 12 (run by scripts/perf.sh; budgets are generous for debug builds
 /// and loaded CI machines, the real budgets are checked on release builds by the apps' perf runs).

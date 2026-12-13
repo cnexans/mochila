@@ -1,0 +1,389 @@
+name: Lecturas
+# XcodeGen project of the Apple apps (docs/SPEC.md «Architecture», D44, D51; docs/APP_NOTES.md). Generated into
+# App/Lecturas.xcodeproj by `make app` (not checked in).
+options:
+  bundleIdPrefix: dev.lecturas
+  deploymentTarget:
+    macOS: "14.0"
+    iOS: "17.0"
+  createIntermediateGroups: false
+  developmentLanguage: es
+  generateEmptyDirectories: true
+
+# Perf: Release optimization without the sandbox, honouring LECTURAS_HOME (PERF_UI), for `make perf-ui` only. The
+# Release build (`make install-app`, the store) stays sandboxed and always uses the default library.
+configs:
+  Debug: debug
+  Release: release
+  Perf: release
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    CODE_SIGN_IDENTITY: "-"
+    "CODE_SIGN_IDENTITY[sdk=iphoneos*]": "Apple Development"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+    # D51: Debug and test builds are neither sandboxed nor hardened (the network guard dylib must load).
+    ENABLE_HARDENED_RUNTIME: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SWIFT_STRICT_CONCURRENCY: minimal
+    DEAD_CODE_STRIPPING: YES
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+  configs:
+    Release:
+      ENABLE_HARDENED_RUNTIME: YES
+    Perf:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: PERF_UI
+
+packages:
+  LecturasPackage:
+    path: ..
+  LibretaPackage:
+    path: ../../libreta
+
+targets:
+  # ---------------------------------------------------------------------------------------------
+  # macOS app (SwiftUI + AppKit). Debug: no sandbox, no entitlements (shares ~/Library/Application Support/Lecturas
+  # with the CLI and honours LECTURAS_HOME). Release (Mac App Store, D44): App Sandbox with only user-selected files.
+  # Never a network entitlement or App Transport Security key: Lecturas makes no network requests (CA9).
+  Lecturas:
+    type: application
+    platform: macOS
+    sources:
+      - path: Lecturas
+        excludes:
+          - "Info.plist"
+          - "*.entitlements"
+      # Platform-neutral app code shared with the iPad app (docs/APP_NOTES.md «Layout»).
+      - path: Shared
+      # Inter, STIX Two Text (+ OFL), Caveat from Libreta (one copy in the monorepo), the EPUB paginator.
+      - path: ../shared/fonts
+        type: folder
+        buildPhase: resources
+      - path: ../../libreta/shared/fonts/Caveat-Variable.ttf
+        buildPhase: resources
+      - path: ../../libreta/shared/fonts/OFL-Caveat.txt
+        buildPhase: resources
+      - path: ../shared/epub/paginator.js
+        buildPhase: resources
+      - path: ../THIRD_PARTY_NOTICES.md
+        buildPhase: resources
+    dependencies:
+      - package: LecturasPackage
+        product: LecturasCore
+      - package: LibretaPackage
+        product: LibretaCore
+    info:
+      path: Lecturas/Info.plist
+      properties:
+        CFBundleDisplayName: Lecturas
+        CFBundleName: Lecturas
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleDevelopmentRegion: es
+        LSApplicationCategoryType: public.app-category.books
+        LSMinimumSystemVersion: "14.0"
+        NSHumanReadableCopyright: "© 2026 Carlos Nexans · MIT"
+        NSPrincipalClass: NSApplication
+        ITSAppUsesNonExemptEncryption: false
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: dev.lecturas.book
+            UTTypeDescription: Libro de Lecturas
+            UTTypeConformsTo:
+              - public.zip-archive
+              - public.data
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - lecturas
+              public.mime-type:
+                - application/vnd.lecturas+zip
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: dev.libreta.notebook
+            UTTypeDescription: Libreta
+            UTTypeConformsTo:
+              - public.json
+              - public.data
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - libreta
+              public.mime-type:
+                - application/vnd.libreta+json
+          - UTTypeIdentifier: org.idpf.epub-container
+            UTTypeDescription: Libro EPUB
+            UTTypeConformsTo:
+              - public.zip-archive
+              - public.composite-content
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - epub
+              public.mime-type:
+                - application/epub+zip
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Libro de Lecturas
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+            LSItemContentTypes:
+              - dev.lecturas.book
+          - CFBundleTypeName: Documento PDF
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - com.adobe.pdf
+          - CFBundleTypeName: Libro EPUB
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - org.idpf.epub-container
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.lecturas.Lecturas
+        PRODUCT_NAME: Lecturas
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        COMBINE_HIDPI_IMAGES: YES
+        ENABLE_APP_SANDBOX: NO
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
+      configs:
+        Release:
+          CODE_SIGN_ENTITLEMENTS: Lecturas/Lecturas.entitlements
+          ENABLE_APP_SANDBOX: YES
+          ENABLE_USER_SELECTED_FILES: readwrite
+    scheme:
+      testTargets:
+        - LecturasTests
+        - LecturasUITests
+      gatherCoverageData: false
+
+  # Logic tests of the app layer (models, tools, undo, filters, covers, launcher, EPUB serving). No test host: they
+  # run inside the xctest process and never launch the app UI. The app sources are compiled into the bundle (except
+  # the @main entry point).
+  LecturasTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: LecturasTests
+      - path: Lecturas
+        excludes:
+          - "Info.plist"
+          - "*.entitlements"
+          - "App/LecturasApp.swift"
+          - "Resources/**"
+      - path: Shared
+      - path: ../shared/epub/paginator.js
+        buildPhase: resources
+    dependencies:
+      - package: LecturasPackage
+        product: LecturasCore
+      - package: LibretaPackage
+        product: LibretaCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.lecturas.LecturasTests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: ""
+        BUNDLE_LOADER: ""
+
+  # XCUITest end-to-end suite (docs/SPEC.md acceptance criteria). Takes control of the mouse and keyboard: run it only
+  # on purpose (`make e2e-ui`, inside the GUI lock). LecturasCore is linked so the runner can seed and verify the
+  # temporary libraries it shares with the app (in /private/tmp, see the entitlements).
+  LecturasUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: LecturasUITests
+        excludes:
+          - "*.entitlements"
+      - path: Shared/Support/AccessibilityID.swift
+      - path: Shared/Support/PerfLog.swift
+      # The logic tests' synthetic PDFs and EPUBs (the runner seeds libraries with them).
+      - path: LecturasTests/Fixtures.swift
+    dependencies:
+      - target: Lecturas
+      - package: LecturasPackage
+        product: LecturasCore
+      - package: LibretaPackage
+        product: LibretaCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.lecturas.LecturasUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Lecturas
+        CODE_SIGN_ENTITLEMENTS: LecturasUITests/LecturasUITests.entitlements
+
+  # ---------------------------------------------------------------------------------------------
+  # iPad app (SwiftUI + UIKit): the shared library and reader (App/Shared) with the iPad's input (App/LecturasPad/Input:
+  # Pencil, palm rejection, double tap / squeeze, hover), document pickers, the share sheet and open-in to Libreta
+  # (docs/APP_NOTES.md «iPad»). Same bundle id as the Mac app (D44, Universal Purchase). No network: no ATS key and no
+  # entitlements.
+  LecturasPad:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: LecturasPad
+        excludes:
+          - "Info.plist"
+      - path: Shared
+      - path: ../shared/fonts
+        type: folder
+        buildPhase: resources
+      - path: ../../libreta/shared/fonts/Caveat-Variable.ttf
+        buildPhase: resources
+      - path: ../../libreta/shared/fonts/OFL-Caveat.txt
+        buildPhase: resources
+      - path: ../shared/epub/paginator.js
+        buildPhase: resources
+      - path: ../THIRD_PARTY_NOTICES.md
+        buildPhase: resources
+    dependencies:
+      - package: LecturasPackage
+        product: LecturasCore
+      - package: LibretaPackage
+        product: LibretaCore
+    info:
+      path: LecturasPad/Info.plist
+      properties:
+        CFBundleDisplayName: Lecturas
+        CFBundleName: Lecturas
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleDevelopmentRegion: es
+        LSApplicationCategoryType: public.app-category.books
+        UILaunchScreen: {}
+        UIRequiresFullScreen: false
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        ITSAppUsesNonExemptEncryption: false
+        LSSupportsOpeningDocumentsInPlace: false
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: dev.lecturas.book
+            UTTypeDescription: Libro de Lecturas
+            UTTypeConformsTo:
+              - public.zip-archive
+              - public.data
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - lecturas
+              public.mime-type:
+                - application/vnd.lecturas+zip
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: dev.libreta.notebook
+            UTTypeDescription: Libreta
+            UTTypeConformsTo:
+              - public.json
+              - public.data
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - libreta
+              public.mime-type:
+                - application/vnd.libreta+json
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Libro de Lecturas
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+            LSItemContentTypes:
+              - dev.lecturas.book
+          - CFBundleTypeName: Documento PDF
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - com.adobe.pdf
+          - CFBundleTypeName: Libro EPUB
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - org.idpf.epub-container
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.lecturas.Lecturas
+        PRODUCT_NAME: LecturasPad
+        TARGETED_DEVICE_FAMILY: "2"
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+    scheme:
+      testTargets:
+        - LecturasPadTests
+        - LecturasPadUITests
+      gatherCoverageData: false
+
+  # iPad logic tests (no UI is launched; no test host): the iPad input (touch routing, palm rejection, Pencil sample
+  # replay, Pencil actions, Space), the open-in launcher in test mode, and the platform-neutral app logic tests of the
+  # Mac (library, reader, notes, Libreta hand-offs) run on iPadOS.
+  LecturasPadTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: LecturasPadTests
+        excludes:
+          - "Fixtures/**"
+      - path: LecturasPadTests/Fixtures
+        type: folder
+        buildPhase: resources
+      - path: LecturasPad
+        excludes:
+          - "Info.plist"
+          - "App/LecturasPadApp.swift"
+          - "Resources/**"
+      - path: Shared
+      - path: LecturasTests/TestSupport.swift
+      - path: LecturasTests/Fixtures.swift
+      - path: LecturasTests/LibraryModelTests.swift
+      - path: LecturasTests/ReaderModelTests.swift
+      - path: LecturasTests/NotesAndLibretaTests.swift
+      - path: LecturasTests/ReviewRound1Tests.swift
+      - path: LecturasTests/ReviewRound2Tests.swift
+      - path: LecturasTests/PlatformTests.swift
+      - path: LecturasTests/ReviewRound3Tests.swift
+      - path: ../shared/epub/paginator.js
+        buildPhase: resources
+    dependencies:
+      - package: LecturasPackage
+        product: LecturasCore
+      - package: LibretaPackage
+        product: LibretaCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.lecturas.LecturasPadTests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "2"
+        TEST_HOST: ""
+        BUNDLE_LOADER: ""
+
+  # iPad XCUITests on the simulator 'iPad Pro 11-inch (M5)' (`make e2e-ipad`, UI phase inside the GUI lock). The runner
+  # seeds a fresh /private/tmp library through LecturasCore (synthetic PDFs of LecturasTests/Fixtures.swift) and the
+  # app opens it with LECTURAS_HOME. Fingers annotate through «Anotar con el dedo» (D29); Pencil-type touches come
+  # from the app's test hook (LECTURAS_UI_TEST_TOUCH_KIND=pencil, Debug only).
+  LecturasPadUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: LecturasPadUITests
+      - path: Shared/Support/AccessibilityID.swift
+      - path: Shared/Support/PerfLog.swift
+      - path: LecturasTests/Fixtures.swift
+      - path: LecturasUITests/Support/SharedLibrary.swift
+    dependencies:
+      - target: LecturasPad
+      - package: LecturasPackage
+        product: LecturasCore
+      - package: LibretaPackage
+        product: LibretaCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.lecturas.LecturasPadUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "2"
+        TEST_TARGET_NAME: LecturasPad

@@ -79,7 +79,28 @@ keys in `project.yml`). `LIBRETA_HOME` overrides the library location (every tes
   empty window over the cover colors and «Foto propia…»; on iPad it is focused, with the keyboard.
 - Files: `LibraryModel.importFile(_:)` is the one door for files from outside (open panels, Finder / Files, «Abrir
   en…», drag & drop): a PDF (by extension or its `%PDF-` header) becomes a notebook, anything else is read as a
-  streamed `.libreta` (`importNotebook(fileURL:)`). `.libreta` exports are streamed into the destination file
+  streamed `.libreta` through `openArchive(fileURL:)` (`LibraryModel.importLibreta`).
+- Receiving from Lecturas (docs/SPEC.md «Receiving notes from Lecturas»): a `.libreta` with an `append` object
+  (Lecturas' «Enviar notas» / «Enviar página actual»; Mac: `NSWorkspace.open(_:withApplicationAt:)`, Finder «Abrir con»,
+  double click; iPad: «Abrir en Libreta» / «Copiar en Libreta», Files, AirDrop → `onOpenURL`) goes into the notebook
+  that book keeps («Notas — <Título>», created the first time in the selected folder). `LibraryModel` keeps the result
+  in `lastReceive` and sets the notice banner to `ArchiveReceiveResult.message` («Se creó «Notas — X» con 2 páginas de
+  Lecturas», «Se agregaron 2 páginas de Lecturas a «Notas — X»», «Ya estaban en «Notas — X»: 3 páginas de Lecturas»);
+  `AppModel.open(urls:)` then opens the notebook at the first appended page (`pageToOpen(after:)`: its last live page
+  when everything had already arrived). If that notebook is already in the editor, `openNotebook` builds a new
+  `EditorModel`, and the root view keys the editor screen on that instance (`.id(ObjectIdentifier(editor))`, Mac and
+  iPad), so a fresh canvas and thumbnail column open at the chosen page exactly like a cold open (review round 3: keyed
+  on the notebook id, the old canvas stayed on the old page while «Página n de N» moved). The thumbnail column scrolls
+  to the current page when it appears; `CanvasHostView.attach` also asks for a layout, so a reused canvas scrolls too.
+  LibretaPad declares `LSSupportsOpeningDocumentsInPlace = false`, so iOS copies every file it opens into
+  Documents/Inbox: `LibraryModel.importFile` deletes the copy once it is imported (`inboxDirectory`, set on iOS only)
+  and `AppModel` sweeps the Inbox at launch (`LibraryModel.sweepInbox`: entries whose inode changed more than 10 minutes
+  ago, so the file this launch was started to open stays). Errors use the error banner like any import. Tests:
+  `ReceiveFromLecturasTests` (both logic bundles, through `AppModel.open(urls:)`; Inbox cleanup and sweep),
+  `ReceiveUITests` (Mac: the app opened with a package, then a later one while it is open, then one from the library
+  after a relaunch; checks that the canvas shows the received page and the thumbnail column its thumbnail, not only the
+  label), `ReceivePadUITests` (iPad: `LIBRETA_UI_TEST_OPEN_URLS` hands files to `AppModel.open(urls:)` as `onOpenURL`
+  does; the canvas shows the new page). `.libreta` exports are streamed into the destination file
   (`exportNotebook(_:to:)`; `PlatformServices.saveFile`, iPad `shareFile`), so a notebook with a large PDF is never
   held in memory whole.
 - PDF exports (`PDFExportJob.swift`) run in the background: `AppModel.exportPDF(notebookId:pageIds:to:)` writes the
@@ -295,7 +316,7 @@ runs its logic tests and its UI tests (below). Same models as the Mac (`AppModel
 sideways when the window is narrow), same undo log (session `ipad`). Like the Mac, the app has **no entitlements** and
 no App Transport Security keys; its Info.plist declares the `.libreta` type (`dev.libreta.notebook`) and opens
 `.libreta` and PDF files (Files, AirDrop, «Abrir en…» → `onOpenURL` → `AppModel.open(urls:)`, which imports and opens
-them). The camera usage string is the only privacy key.
+them; packages from Lecturas are received into their notebook, see "Models"). The camera usage string is the only privacy key.
 
 ### Editor (`LibretaPad/Editor`)
 
@@ -472,7 +493,7 @@ The core changes of the review rounds (docs/SPEC.md "Implementation decisions") 
 `App/Shared` (so on the Mac and the iPad), with regression tests in `LibretaTests/CoreAdoptionTests.swift` (compiled
 into both logic-test bundles):
 
-- `.libreta` is streamed both ways: `importNotebook(fileURL:)` (`LibraryModel.importFile`) and
+- `.libreta` is streamed both ways: `openArchive(fileURL:)` (`LibraryModel.importFile`, which imports or receives) and
   `exportNotebook(_:to:)` (`LibraryModel.exportLibreta(_:to:)`, `EditorModel.exportLibreta(to:)`); the `Data`
   variants are no longer used by the apps.
 - Tiles: `PageScene` passes the tile rect to `PaperGeometry.items(for:visibleRect:)`, so a detail tile at high zoom

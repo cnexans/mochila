@@ -2,7 +2,7 @@ import XCTest
 import Foundation
 import CoreGraphics
 import ImageIO
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// Opt-in visual check of the Ink corpus: `LIBRETA_INK_PREVIEW=/some/dir swift test --filter InkPreviewTests`
 /// writes one PNG per `ink.outline` case of conformance/ink/outlines.json (outline filled with its paint over the

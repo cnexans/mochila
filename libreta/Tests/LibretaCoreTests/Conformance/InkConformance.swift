@@ -1,6 +1,6 @@
 import XCTest
 import Foundation
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// Conformance hook of the Ink part of the core (owned by it): pure functions named `ink.*`, `eraser.*`, `lasso.*`,
 /// `shape.*`. Their fixtures live in `conformance/ink/` (run by `ConformanceTests.testInkCorpus`); outputs are

@@ -1,6 +1,6 @@
 import Foundation
 import CoreGraphics
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// A tiny PDF writer for hand-made fixtures (text operators, fonts, encodings, CMaps, boxes, filters): objects are
 /// written verbatim, the cross-reference table is computed.

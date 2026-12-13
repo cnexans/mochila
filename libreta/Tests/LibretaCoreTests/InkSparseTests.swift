@@ -1,5 +1,5 @@
 import XCTest
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// Regressions of the 2026-12-09 ink review: sparse samples were faceted, the precise eraser re-tapered pieces of
 /// pressure-less strokes, and the pencil ignored pressure along the stroke.

@@ -15,6 +15,8 @@ java {
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        // A0 (Libreta SPEC «Core additions for Lecturas»): internals exposed to Lecturas behind an opt-in.
+        optIn.add("dev.libreta.core.LibretaInternalApi")
     }
 }
 

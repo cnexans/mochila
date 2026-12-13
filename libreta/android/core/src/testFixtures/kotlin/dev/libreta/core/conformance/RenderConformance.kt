@@ -10,6 +10,12 @@ import dev.libreta.core.DisplayListJson
 import dev.libreta.core.DisplayListTransform
 import dev.libreta.core.Element
 import dev.libreta.core.ElementContent
+import dev.libreta.core.ExtractionLimits
+import dev.libreta.core.PdfLinks
+import dev.libreta.core.PdfMetadata
+import dev.libreta.core.PdfOutline
+import dev.libreta.core.PdfPageFacts
+import dev.libreta.core.session
 import dev.libreta.core.ElementKind
 import dev.libreta.core.InkLayer
 import dev.libreta.core.InkOutline
@@ -22,6 +28,8 @@ import dev.libreta.core.MathError
 import dev.libreta.core.MathSvg
 import dev.libreta.core.MathTypesetter
 import dev.libreta.core.Page
+import dev.libreta.core.PdfDocument
+import dev.libreta.core.PdfPageLabels
 import dev.libreta.core.PageBackground
 import dev.libreta.core.PageRenderer
 import dev.libreta.core.Paint
@@ -194,6 +202,31 @@ object RenderConformance {
             PdfImporter.notebookTitle(info, input["fileName"]?.stringValue ?: "").json
         }
         "pdf.clean" -> PdfTextExtractor.clean(input["text"]?.stringValue ?: "").json
+        // Positioned text, outline and links (A3–A5 of «Core additions for Lecturas»).
+        "pdf.positioned" -> {
+            val file = PdfImporter.open(pdfFile(input, root))
+            PdfTextExtractor.session(file, ExtractionLimits.LECTURAS).positioned(input["page"]?.intValue ?: 0).json
+        }
+        "pdf.outline" -> JsonValue.Arr(PdfOutline.read(PdfImporter.open(pdfFile(input, root))).map { it.json })
+        "pdf.links" -> JsonValue.Arr(PdfLinks.read(PdfImporter.open(pdfFile(input, root)), input["page"]?.intValue ?: 0).map { it.json })
+        // Page labels (A6 of «Core additions for Lecturas»).
+        // A7, A8, A2 (pdf/metadata.json, facts.json, session.json).
+        "pdf.metadata" -> PdfImporter.open(pdfFile(input, root)).use { PdfMetadata.read(it).json }
+        "pdf.facts" -> PdfImporter.open(pdfFile(input, root)).use { PdfPageFacts.facts(it, input["page"]?.intValue ?: 0).json }
+        "pdf.session" -> PdfImporter.open(pdfFile(input, root)).use { f ->
+            val s = PdfTextExtractor.session(f, if (input["limits"]?.stringValue == "lecturas") ExtractionLimits.LECTURAS else ExtractionLimits.LIBRETA)
+            jsonObj("pageCount" to s.pageCount.json, "pages" to JsonValue.Arr((0 until s.pageCount).map { s.text(it).json }))
+        }
+        "pdf.roman" -> PdfPageLabels.roman(input["n"]?.intValue ?: 0).json
+        "pdf.letters" -> PdfPageLabels.letters(input["n"]?.intValue ?: 0).json
+        "pdf.labels" -> {
+            val doc = PdfDocument.open(pdfFile(input, root)) ?: throw LibretaException.invalid("El archivo no es un PDF válido")
+            val r = PdfPageLabels.read(doc)
+            jsonObj(
+                "ranges" to JsonValue.Arr(r.map { it.json }),
+                "labels" to JsonValue.Arr((0 until (doc.pageCount() ?: 0)).map { i -> PdfPageLabels.label(r, i)?.json ?: JsonValue.Null }),
+            )
+        }
         "pdf.glyphText" -> PdfTextExtractor.glyphText(input["name"]?.stringValue ?: "").json
         "pdf.decodeSimple" -> {
             val bytes = bytes(input["bytes"])
@@ -218,7 +251,8 @@ object RenderConformance {
             val filters = (input["filters"]?.arrayValue ?: emptyList()).mapNotNull { it.stringValue }
             JsonValue.long(PdfBudget.worstCase(input["length"]?.longValue, filters))
         }
-        else -> null
+        // Object index and writer (A10 of «Core additions for Lecturas»).
+        else -> ObjectIndexConformance.run(fn, input, root)
     }
 
     // MARK: Helpers

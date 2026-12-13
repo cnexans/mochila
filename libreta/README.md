@@ -116,6 +116,17 @@ escriben el archivo por partes, así que una libreta con PDF grandes no necesita
 `.libreta` deben ser PNG o JPEG sin rotación y de hasta 4096 px de lado (como las que guarda la app); un archivo con
 otras imágenes se rechaza. Detalles en [docs/CORE_API.md](docs/CORE_API.md#exchange--exchangelibretaarchiveswift).
 
+### Notas desde Lecturas
+
+[Lecturas](../lecturas), la biblioteca de libros de Mochila, envía las notas de cada libro como un `.libreta` con un
+objeto extra, `append`. Libreta lo abre igual que cualquier `.libreta` (Abrir con en el Mac, «Abrir en Libreta» en el
+iPad, la intención de Android, `libreta import` en la terminal), pero en lugar de crear una libreta nueva cada vez
+agrega las páginas al final de **una libreta por libro**, «Notas — <Título>», que se crea la primera vez. Las páginas
+que ya habían llegado no se repiten, y nada de lo que hay en esa libreta se modifica. La app abre la libreta en la
+primera página nueva y avisa lo que pasó («Se agregaron 2 páginas de Lecturas a «Notas — …»»).
+`libreta import --as-new` importa el archivo como libreta nueva. Detalles en
+[docs/SPEC.md](docs/SPEC.md#receiving-notes-from-lecturas-added-2026-12-11).
+
 ## Licencia
 
 [MIT](LICENSE) © 2026 Carlos Nexans. Puedes usar, copiar, modificar y distribuir el código, también en productos

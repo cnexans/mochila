@@ -17,7 +17,8 @@ import kotlin.concurrent.withLock
  * True for SQLite errors. androidx.sqlite's `SQLiteException` is a class on the JVM but a typealias of
  * `android.database.SQLException` on Android, so code compiled once for both cannot name the type.
  */
-internal fun Throwable.isSqliteError(): Boolean {
+@LibretaInternalApi
+fun Throwable.isSqliteError(): Boolean {
     var c: Class<*>? = javaClass
     while (c != null) {
         if (c.name == "androidx.sqlite.SQLiteException" || c.name == "android.database.SQLException") return true
@@ -26,7 +27,8 @@ internal fun Throwable.isSqliteError(): Boolean {
     return false
 }
 
-internal sealed class SqlValue {
+@LibretaInternalApi
+sealed class SqlValue {
     object Null : SqlValue()
     data class IntV(val v: Long) : SqlValue()
     data class DoubleV(val v: Double) : SqlValue()
@@ -35,7 +37,8 @@ internal sealed class SqlValue {
 }
 
 /** One result row, columns by name (LibretaCore `SQLRow`). */
-internal class SqlRow(private val columns: Map<String, Int>, val values: List<SqlValue>) {
+@LibretaInternalApi
+class SqlRow(val columns: Map<String, Int>, val values: List<SqlValue>) {
     operator fun get(name: String): SqlValue = columns[name]?.let { values[it] } ?: SqlValue.Null
 
     fun string(name: String): String? = when (val v = this[name]) {
@@ -67,7 +70,8 @@ internal class SqlRow(private val columns: Map<String, Int>, val values: List<Sq
     fun blob(name: String): ByteArray? = (this[name] as? SqlValue.BlobV)?.v
 }
 
-internal fun clampToLong(d: Double): Long = when {
+@LibretaInternalApi
+fun clampToLong(d: Double): Long = when {
     d.isNaN() -> 0L
     d >= 9.2e18 -> Long.MAX_VALUE
     d <= -9.2e18 -> Long.MIN_VALUE
@@ -80,7 +84,8 @@ internal fun clampToLong(d: Double): Long = when {
  * cached prepared statements, a reentrant lock serializing access, `writeTransaction` (BEGIN IMMEDIATE; nested calls
  * become savepoints).
  */
-internal class SqliteDatabase(val path: String, busyTimeoutMs: Int = 5000) : AutoCloseable {
+@LibretaInternalApi
+class SqliteDatabase(val path: String, busyTimeoutMs: Int = 5000) : AutoCloseable {
     private val connection: SQLiteConnection
     val lock = ReentrantLock()
     private val statementCache = HashMap<String, SQLiteStatement>()

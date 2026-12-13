@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 import XCTest
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// Conformance of the Render / Paper / Covers / Math / PDF parts of the core: pure functions named `paper.*`
 /// (except `paper.normalize` / `paper.change`), `cover.*` (except `cover.normalize`), `render.*`, `math.*`, `pdf.*`.
@@ -143,7 +143,7 @@ enum RenderConformance {
             let filters = (input["filters"]?.arrayValue ?? []).compactMap(\.stringValue)
             return PDFBudget.worstCase(length: input["length"]?.intValue, filters: filters).map { JSONValue.int($0) } ?? .null
         default:
-            return nil
+            return try LecturasReaderConformance.run(fn, input, root: root)
         }
     }
 

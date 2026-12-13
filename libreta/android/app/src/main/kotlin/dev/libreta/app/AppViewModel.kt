@@ -35,7 +35,7 @@ import dev.libreta.core.deleteNotebookForever
 import dev.libreta.core.deletePagesForever
 import dev.libreta.core.duplicateNotebook
 import dev.libreta.core.importImage
-import dev.libreta.core.importNotebook
+import dev.libreta.core.openArchive
 import dev.libreta.core.importPdf
 import dev.libreta.core.moveFolder
 import dev.libreta.core.moveNotebook
@@ -305,8 +305,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun folderForImports(): String? = (_library.value.filter as? LibraryFilter.InFolder)?.folderId
 
     /**
-     * A `.libreta` or a PDF (by content), as a new notebook. Neither is read whole into memory here: the archive
-     * streams into the core, the PDF goes through a temporary file ([Documents]).
+     * A `.libreta` or a PDF (by content). Neither is read whole into memory here: the archive streams into the core,
+     * the PDF goes through a temporary file ([Documents]). A `.libreta` goes through the core's `openArchive`: with an
+     * `append` object (a package another app sends, e.g. Lecturas' notes) it is received into its linked notebook,
+     * which opens at the first appended page (its last page when nothing new arrived); otherwise it imports as a new
+     * notebook (docs/SPEC.md «Receiving notes from Lecturas»).
      */
     fun importDocument(uri: Uri, open: Boolean = true) {
         val name = displayName(uri) ?: "Documento"
@@ -318,22 +321,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     Documents.open(context, uri).use { input ->
                         if (Documents.isPdf(Documents.peek(input))) {
                             Documents.withTempCopy(context, input, "pdf", PdfLimits.MAX_BYTES.toLong(), PdfImporter.TOO_LARGE) { file ->
-                                store.importPdf(file, name, folder).notebook
+                                Opened(store.importPdf(file, name, folder).notebook)
                             }
                         } else {
-                            store.importNotebook(input, folder).notebook
+                            val opened = store.openArchive(input, folder)
+                            val received = opened.receive ?: return@use Opened(opened.notebook)
+                            val page = received.firstAppendedPageId ?: store.pages(received.notebook.id).lastOrNull()?.id
+                            Opened(received.notebook, received.message, page)
                         }
                     }
                 }
             }
             _busy.value = null
-            r.onSuccess { nb ->
-                message("Importada «${nb.title}»")
-                if (open) openNotebook(nb.id)
+            r.onSuccess { o ->
+                message(o.message ?: "Importada «${o.notebook.title}»")
+                if (open) openNotebook(o.notebook.id, o.pageId)
             }.onFailure { _messages.tryEmit(Formatting.error(it, "No se pudo importar «$name»")) }
             refresh()
         }
     }
+
+    /** What [importDocument] opens: the notebook, the confirmation of a receive, the page to show. */
+    private data class Opened(val notebook: Notebook, val message: String? = null, val pageId: String? = null)
 
     /** `.libreta` of a notebook written (streamed) to the exports directory (share sheet). */
     suspend fun exportLibreta(notebookId: String): File = withContext(Libraries.dispatcher) {

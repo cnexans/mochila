@@ -90,6 +90,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -298,7 +299,8 @@ fun EditorScreen(vm: AppViewModel, model: EditorModel, host: AppHost, snackbar: 
                 VerticalDivider()
             }
             Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
-                AndroidView({ view }, Modifier.fillMaxSize().clipToBounds().testTag("canvas"))
+                // One AndroidView per canvas: its factory runs once, so a new model needs a new node.
+                key(view) { AndroidView({ view }, Modifier.fillMaxSize().clipToBounds().testTag("canvas")) }
                 ExportProgressBar(vm, Modifier.align(Alignment.BottomCenter).padding(12.dp).fillMaxWidth())
                 zoomLabel?.let {
                     Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.85f),

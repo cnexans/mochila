@@ -1,5 +1,5 @@
 import Foundation
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// Pure functions of the storage half of the core (conformance/README.md "Pure functions").
 enum StoragePure {

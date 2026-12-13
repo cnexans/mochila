@@ -1,0 +1,116 @@
+{
+  "results": [
+    {
+      "fn": "pdf.session",
+      "out": {
+        "pageCount": 2,
+        "pages": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.session",
+      "out": {
+        "pageCount": 2,
+        "pages": ["", ""]
+      }
+    },
+    {
+      "fn": "pdf.session",
+      "out": {
+        "pageCount": 2,
+        "pages": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.session",
+      "out": {
+        "pageCount": 2,
+        "pages": ["Apuntes de Física\nMecánica clásica\nSeñal: 5 € y 3‰ — “citas”\nLínea con apóstrofo\nLínea con comillas doblesmisma línea\nPrimera columna\nSegunda línea con espacios", "Página dos: ecuación de segundo grado\nAB C"]
+      }
+    },
+    {
+      "fn": "pdf.session",
+      "out": {
+        "pageCount": 1,
+        "pages": ["Primera\nSegundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.session",
+      "out": {
+        "pageCount": 1,
+        "pages": ["Primera\nSegundacasi igual\nx2 + y\nenerg´õa\nVolteada\ndebajo\ncero\ntamaño"]
+      }
+    },
+    {
+      "fn": "pdf.session",
+      "out": {
+        "pageCount": 1,
+        "pages": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.session",
+      "out": {
+        "pageCount": 1,
+        "pages": ["Mañana a las 10: áéíóúfi•\nMañana con WinAnsi: áéí\náfiñ a😀ABA\nsin fuente\n‘A’ Æfi•⁄ß\nTrueType sin /Encoding: á€\n€BÆ\n’æ"]
+      }
+    },
+    {
+      "fn": "pdf.session",
+      "out": {
+        "pageCount": 2,
+        "pages": ["", "se lee"]
+      }
+    },
+    {
+      "fn": "pdf.session",
+      "out": {
+        "pageCount": 2,
+        "pages": ["", "se lee"]
+      }
+    },
+    {
+      "fn": "pdf.session",
+      "out": {
+        "pageCount": 1,
+        "pages": ["grande\nchica"]
+      }
+    },
+    {
+      "fn": "pdf.session",
+      "out": {
+        "pageCount": 1,
+        "pages": ["grande\nchica"]
+      }
+    },
+    {
+      "fn": "pdf.session",
+      "out": {
+        "pageCount": 1,
+        "pages": ["Uno\nDos\nA B"]
+      }
+    },
+    {
+      "fn": "pdf.session",
+      "out": {
+        "pageCount": 1,
+        "pages": ["Uno\nDos\nA B"]
+      }
+    },
+    {
+      "fn": "pdf.session",
+      "out": {
+        "pageCount": 1,
+        "pages": ["fifi𝄞"]
+      }
+    },
+    {
+      "fn": "pdf.session",
+      "out": {
+        "pageCount": 1,
+        "pages": ["fifi𝄞"]
+      }
+    }
+  ]
+}

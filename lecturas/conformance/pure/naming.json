@@ -1,0 +1,60 @@
+{"groups": [
+ {"fn": "author.split", "cases": [
+  {"in":"Churchill, Ruel V.","out":["Churchill, Ruel V."]},
+  {"in":"Ruel V. Churchill, James Brown","out":["Ruel V. Churchill","James Brown"]},
+  {"in":"Sears; Zemansky","out":["Sears","Zemansky"]},
+  {"in":"Sears & Zemansky","out":["Sears","Zemansky"]},
+  {"in":"Young y Freedman","out":["Young","Freedman"]},
+  {"in":"Cormen and Leiserson and Rivest and Stein","out":["Cormen","Leiserson","Rivest","Stein"]},
+  {"in":"","out":[]},
+  {"in":"  Ana  ","out":["Ana"]},
+  {"in":"García Márquez, Gabriel","out":["García Márquez, Gabriel"]},
+  {"in":"Sasquatch Game Studio / Wizards of the Coast (Richard Baker, Ed Greenwood, David Noonan, Thomas M. Reid)","out":["Sasquatch Game Studio / Wizards of the Coast (Richard Baker, Ed Greenwood, David Noonan, Thomas M. Reid)"]},
+  {"in":"Ana Paz (ed.); Luis Gómez","out":["Ana Paz (ed.)","Luis Gómez"]},
+  {"in":"Equipo [Ana López, Luis Paz], Otra Persona","out":["Equipo [Ana López, Luis Paz]","Otra Persona"]},
+  {"in":"Cierre) suelto, Ana Paz","out":["Cierre) suelto","Ana Paz"]}
+ ]},
+ {"fn": "author.isJunk", "cases": [
+  {"in":{"author":"Unknown"},"out":true},
+  {"in":{"author":"admin"},"out":true},
+  {"in":{"author":"a@b.com"},"out":true},
+  {"in":{"author":"Microsoft Word","creator":"Microsoft Word"},"out":true},
+  {"in":{"author":"Ana López"},"out":false},
+  {"in":{"author":" "},"out":true},
+  {"in":{"author":"Autor"},"out":true},
+  {"in":{"author":"Desconocido"},"out":true},
+  {"in":{"author":"autor desconocido"},"out":true},
+  {"in":{"author":"Anónimo"},"out":false},
+  {"in":{"author":"Sin autor"},"out":true},
+  {"in":{"author":"Anonymous"},"out":true},
+  {"in":{"author":"Desconocido, Ana"},"out":false}
+ ]},
+ {"fn": "filename.parse", "cases": [
+  {"in":"Ruel V. Churchill - Variable compleja (1960).pdf","out":{"author":"Ruel V. Churchill","title":"Variable compleja","year":1960}},
+  {"in":"Calculo_infinitesimal_2004.pdf","out":{"author":null,"title":"Calculo infinitesimal","year":2004}},
+  {"in":"Apuntes (0999).pdf","out":{"author":null,"title":"Apuntes","year":null}},
+  {"in":"Ana – Título.epub","out":{"author":"Ana","title":"Título","year":null}},
+  {"in":"sin autor.pdf","out":{"author":null,"title":"sin autor","year":null}},
+  {"in":" - raro.pdf","out":{"author":null,"title":"- raro","year":null}},
+  {"in":"a - b - c (2001).pdf","out":{"author":"a","title":"b - c","year":2001}},
+  {"in":"Libro (2001) .pdf","out":{"author":null,"title":"Libro (2001)","year":null}},
+  {"in":"é.pdf","out":{"author":null,"title":"é","year":null}},
+  {"in":"nombre.tar.gz","out":{"author":null,"title":"nombre.tar","year":null}}
+ ]},
+ {"fn": "filename.build", "cases": [
+  {"in":{"author":"Ruel V. Churchill","ext":"PDF","title":"Variable compleja","year":1960},"out":"Ruel V. Churchill - Variable compleja (1960).pdf"},
+  {"in":{"author":"Francis Sears; Mark Zemansky","ext":"pdf","title":"Física"},"out":"Sears, Zemansky - Física.pdf"},
+  {"in":{"author":"Ana Uno; Bea Dos; Ceci Tres; Dani Cuatro","ext":"pdf","title":"T"},"out":"Uno et al. - T.pdf"},
+  {"in":{"author":"","ext":"epub","title":"Qué: es/esto? <ya>","year":2000},"out":"Qué - es-esto ya (2000).epub"},
+  {"in":{"author":"","ext":"pdf","title":"...oculto"},"out":"oculto.pdf"},
+  {"in":{"author":"","ext":"pdf","title":"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"},"out":"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé….pdf"},
+  {"in":{"author":"Ana","ext":"pdf","title":"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"},"out":"Ana - ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé….pdf"},
+  {"in":{"author":"","ext":"pdf","title":""},"out":"Sin título.pdf"},
+  {"in":{"author":"Gabriel García Márquez; Mario Vargas Llosa","ext":"pdf","title":"Diálogo"},"out":"García Márquez, Vargas Llosa - Diálogo.pdf"},
+  {"in":{"author":"Ludwig van Beethoven; Ruel V. Churchill","ext":"pdf","title":"T"},"out":"van Beethoven, Churchill - T.pdf"},
+  {"in":{"author":"Wizards RPG Team; Ana Paz","ext":"pdf","title":"Manual"},"out":"Wizards RPG Team, Paz - Manual.pdf"},
+  {"in":{"author":"Thomas H Cormen; Edgar Allan Poe; Ana de la Cruz","ext":"epub","title":"X"},"out":"Cormen, Allan Poe, de la Cruz - X.epub"},
+  {"in":{"author":"Sasquatch Game Studio / Wizards of the Coast (Richard Baker, Ed Greenwood, David Noonan, Thomas M. Reid, Stephen Schubert, Steven Townshend, Jeff Ludwig, Robert J. Schwalb)","ext":"pdf","title":"Príncipes del Apocalipsis","year":2015},"out":"Sasquatch Game Studio - Wizards of the Coast (Richard Baker, Ed Greenwood, David Noonan, Thomas M. Reid, Stephen Schubert, Steven Townshend, Jeff Ludwig, Robert J. Schwalb) - Príncipes del Apocalipsis (2015).pdf"},
+  {"in":{"author":"Wizards of the Coast, Kobold Press, Ana María Paz","ext":"pdf","title":"Tomo"},"out":"Wizards of the Coast, Kobold Press, María Paz - Tomo.pdf"}
+ ]}
+]}

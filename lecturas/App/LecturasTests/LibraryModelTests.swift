@@ -1,0 +1,301 @@
+import XCTest
+@_spi(Lecturas) import LibretaCore
+import LecturasCore
+
+/// The library screen's model: loading (CA1, CA22), filters and chips (CA2), sort, Focus, search (CA3), the ficha
+/// (CA18, CA19), undoable deletion (CA26), and parity with the CLI's core calls (CA12).
+@MainActor
+final class LibraryModelTests: XCTestCase {
+    var t: TestApp!
+
+    override func setUp() async throws {
+        t = try TestApp()
+    }
+
+    override func tearDown() async throws {
+        t.app.libraryModel.stopWatching()
+        t = nil
+    }
+
+    // MARK: CA1, CA22 — loading through the app's batch
+
+    func test_CA1_batchLoadsCopiesAndSkipsDuplicates() throws {
+        var urls: [URL] = []
+        for i in 1...6 {
+            urls.append(try t.write("libro-\(i).pdf", Fixtures.pdf(pages: Fixtures.textPages(3 + i), title: "Libro \(i)", author: "Autora \(i)")))
+        }
+        let epub = t.inputs.appendingPathComponent("novela.epub")
+        try Fixtures.epub(at: epub, title: "Novela de prueba", author: "Ana Pérez", chapters: ["Uno dos tres.", "Cuatro cinco."])
+        urls.append(epub)
+        let dup = try t.write("copia.pdf", try Data(contentsOf: urls[0]))
+        urls.append(dup)
+        let junk = try t.write("notas.txt", Data("hola".utf8))
+        urls.append(junk)
+        let before = try urls.map { (try Data(contentsOf: $0), try FileManager.default.attributesOfItem(atPath: $0.path)[.modificationDate] as? Date) }
+
+        let model = t.app.libraryModel
+        model.load(urls)
+        let batch = try XCTUnwrap(model.importBatch)
+        waitUntil("the batch finishes", timeout: 60) { batch.finished }
+
+        XCTAssertEqual(batch.rows.count, urls.count)
+        let statuses = batch.rows.map { $0.status }
+        XCTAssertEqual(statuses.filter { $0 == .added }.count, 7)
+        XCTAssertEqual(statuses.filter { $0 == .skipped }.count, 1)
+        XCTAssertEqual(statuses.filter { $0 == .rejected }.count, 1)
+        XCTAssertTrue(batch.rows.first { $0.name == "copia.pdf" }?.label.hasPrefix("Omitido · ya está: Libro 1") == true)
+        XCTAssertTrue(batch.header.contains("7 cargados"), batch.header)
+        // The ficha walk starts with the new books (step 7).
+        XCTAssertEqual(model.ficha?.bookIds.count, 7)
+        XCTAssertEqual(model.ficha?.afterImport, true)
+        // Originals intact: same bytes and modification date.
+        for (u, (data, date)) in zip(urls, before) {
+            XCTAssertEqual(try Data(contentsOf: u), data, u.lastPathComponent)
+            XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: u.path)[.modificationDate] as? Date, date)
+        }
+        // Each book has a title, author, pages and a copy named «Autor - Título».
+        XCTAssertEqual(model.allBooks.count, 7)
+        for b in model.allBooks {
+            XCTAssertFalse(b.title.isEmpty)
+            XCTAssertFalse(b.author.isEmpty)
+            XCTAssertGreaterThan(b.pageCount, 0)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: t.library.location.bookURL(fileName: b.fileName).path))
+        }
+        XCTAssertNotNil(model.allBooks.first { $0.fileName == "Autora 3 - Libro 3.pdf" })
+    }
+
+    func test_CA22_cancelLeavesNoHalfCopiedBooks() throws {
+        var urls: [URL] = []
+        for i in 1...12 { urls.append(try t.write("c\(i).pdf", Fixtures.pdf(pages: Fixtures.textPages(40), title: "Cancelado \(i)", author: "X"))) }
+        let model = t.app.libraryModel
+        model.load(urls)
+        let batch = try XCTUnwrap(model.importBatch)
+        batch.cancel()
+        waitUntil("the batch finishes", timeout: 60) { batch.finished }
+        XCTAssertEqual(batch.title, "Carga cancelada")
+        let added = batch.rows.filter { $0.status == .added }.count
+        XCTAssertLessThan(added, 12)
+        XCTAssertTrue(batch.rows.contains { $0.status == .cancelled })
+        model.reload()
+        XCTAssertEqual(model.allBooks.count, added)
+        let files = try FileManager.default.contentsOfDirectory(atPath: t.library.location.booksURL.path)
+        XCTAssertEqual(files.filter { $0.hasSuffix(".pdf") }.count, added, "no file without its row")
+        XCTAssertEqual(try t.library.check().filter { $0.kind != "pending-deletion" }, [])
+    }
+
+    // MARK: CA2 — filters and chips
+
+    func test_CA2_filtersCombineCategoriesLengthsAndTags() throws {
+        let short = try t.addPDF("a.pdf", title: "Apunte corto", author: "Ana", pages: 5, index: false)
+        let medium = try t.addPDF("b.pdf", title: "Libro medio", author: "Beto", pages: 120, index: false)
+        let long = try t.addPDF("c.pdf", title: "Tratado largo", author: "Carla", pages: 320, index: false)
+        let lib = t.library
+        _ = try lib.edit(short.id, BookEdit(category: "apuntes", addTags: ["Física II", "Juegos de rol"]))
+        _ = try lib.edit(medium.id, BookEdit(category: "guias-teoricas", addTags: ["Física II"]))
+        _ = try lib.edit(long.id, BookEdit(category: "guias-practicas", addTags: ["juegos de ROL"]))
+        let m = t.app.libraryModel
+        m.reload()
+
+        XCTAssertEqual(Set(m.books.map(\.id)), [short.id, medium.id, long.id])
+        // «Guías» toggles both guide categories.
+        let guides = try XCTUnwrap(m.categoryChips.first { $0.name == "Guías" })
+        XCTAssertEqual(guides.count, 2)
+        m.toggle(guides)
+        XCTAssertEqual(Set(m.books.map(\.id)), [medium.id, long.id])
+        // Lengths OR, combined with categories by AND.
+        m.toggle(.largo)
+        XCTAssertEqual(m.books.map(\.id), [long.id])
+        m.toggle(.medio)
+        XCTAssertEqual(Set(m.books.map(\.id)), [medium.id, long.id])
+        m.clearFilters()
+        // Tags AND, matched by key («juegos de ROL» = «Juegos de rol»).
+        m.toggleTag("JUEGOS DE ROL")
+        XCTAssertEqual(Set(m.books.map(\.id)), [short.id, long.id])
+        m.toggleTag("física ii")
+        XCTAssertEqual(m.books.map(\.id), [short.id])
+        m.toggleTag("Juegos de rol")
+        XCTAssertEqual(Set(m.books.map(\.id)), [short.id, medium.id])
+        XCTAssertTrue(m.hasFilters)
+        m.clearFilters()
+        XCTAssertFalse(m.hasFilters)
+        // The chip of a category without books is hidden; built-ins with books show their count.
+        XCTAssertNil(m.categoryChips.first { $0.name == "Novelas" })
+        XCTAssertEqual(m.categoryChips.first { $0.name == "Apuntes" }?.count, 1)
+    }
+
+    func test_sortAndReverseAreRemembered() throws {
+        _ = try t.addPDF("a.pdf", title: "Zeta", author: "Ana", pages: 50, index: false)
+        _ = try t.addPDF("b.pdf", title: "Alfa", author: "Zoe", pages: 10, index: false)
+        let m = t.app.libraryModel
+        m.sort = .titulo
+        XCTAssertEqual(m.books.map(\.title), ["Alfa", "Zeta"])
+        m.reverse = true
+        XCTAssertEqual(m.books.map(\.title), ["Zeta", "Alfa"])
+        m.sort = .paginas
+        m.reverse = false
+        XCTAssertEqual(m.books.map(\.title), ["Alfa", "Zeta"])
+        XCTAssertEqual(UserDefaults.standard.string(forKey: "library.sort"), BookSort.paginas.rawValue)
+        let again = try LibraryModel(library: t.library)
+        XCTAssertEqual(again.sort, .paginas)
+    }
+
+    func test_focusNavigationClampsAndIsRemembered() throws {
+        for i in 1...4 { _ = try t.addPDF("f\(i).pdf", title: "Libro \(i)", author: "A", pages: 2, index: false) }
+        let m = t.app.libraryModel
+        m.sort = .titulo
+        m.focus(index: 0)
+        m.focusPrevious()
+        XCTAssertEqual(m.focusIndex, 0)
+        m.focusNext(); m.focusNext()
+        XCTAssertEqual(m.focusedBook?.title, "Libro 3")
+        m.focus(index: 99)
+        XCTAssertEqual(m.focusIndex, 3)
+        XCTAssertEqual(UserDefaults.standard.string(forKey: "library.focused"), m.focusedId)
+    }
+
+    // MARK: CA3 — search
+
+    func test_CA3_searchFindsThePhraseOnItsPage() throws {
+        let book = try t.addPDF("faro.pdf", title: "Manual del faro", author: "Rita", pages: 400,
+                                extra: [312: "el guardián encendió la linterna sumergida"])
+        _ = try t.addPDF("otro.pdf", title: "Otro libro", author: "Rita", pages: 20)
+        let m = t.app.libraryModel
+        m.query = "\"linterna sumergida\""
+        waitUntil("search results") { m.results != nil && !m.searching }
+        let r = try XCTUnwrap(m.results)
+        let first = try XCTUnwrap(r.text.first)
+        XCTAssertEqual(first.bookId, book.id)
+        XCTAssertEqual(first.unit, 312)
+        XCTAssertTrue(first.text.contains("linterna sumergida"), first.text)
+        // Opening the hit puts the reader on page 312 with the in-book search primed (CA3).
+        t.app.openReader(book.id, at: .pdf(page: first.unit, y: nil), search: m.query)
+        let reader = try XCTUnwrap(t.app.reader)
+        XCTAssertEqual(reader.page, 312)
+        waitUntil("in-book hits") { !reader.hits.isEmpty && !reader.searching }
+        XCTAssertEqual(reader.hits.first?.unit, 312)
+        XCTAssertEqual(reader.currentHit, 0)
+        XCTAssertFalse(reader.hits(on: 312).isEmpty)
+        // Metadata first: the title matches.
+        m.query = "faro"
+        waitUntil("metadata results") { m.results?.metadata.first?.book.id == book.id && !m.searching }
+    }
+
+    func test_shortQuerySearchesOnlyMetadata() throws {
+        _ = try t.addPDF("a.pdf", title: "Óp art y color", author: "Bo", pages: 3)
+        _ = try t.addPDF("b.pdf", title: "Óptica", author: "Bo", pages: 3)
+        let m = t.app.libraryModel
+        m.query = "op"
+        waitUntil("results") { m.results != nil && !m.searching }
+        XCTAssertEqual(m.results?.shortQuery, true)
+        XCTAssertEqual(m.results?.metadata.map(\.book.title), ["Óp art y color"], "terms of 1–2 letters are exact tokens (D15)")
+        XCTAssertTrue(m.results?.text.isEmpty ?? false)
+    }
+
+    // MARK: Ficha (CA18, CA19)
+
+    func test_CA19_fichaEditRenamesTheStoredFile() throws {
+        let b = try t.addPDF("x.pdf", title: "Titulo viejo", author: "Ana Gómez", pages: 3, index: false)
+        let original = t.inputs.appendingPathComponent("x.pdf")
+        let originalBytes = try Data(contentsOf: original)
+        let f = FichaModel(library: t.library, book: b)
+        f.title = "Circuitos eléctricos"
+        f.year = "2015"
+        XCTAssertEqual(f.saveAsName, "Ana Gómez - Circuitos eléctricos (2015).pdf")
+        XCTAssertTrue(f.save())
+        XCTAssertEqual(f.book.fileName, "Ana Gómez - Circuitos eléctricos (2015).pdf")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: t.library.location.bookURL(fileName: f.book.fileName).path))
+        XCTAssertEqual(try Data(contentsOf: original), originalBytes)
+        // A second book with the same metadata gets « (1)».
+        let c = try t.addPDF("y.pdf", title: "Otro", author: "Ana Gómez", pages: 4, index: false)
+        let g = FichaModel(library: t.library, book: c)
+        g.title = "Circuitos eléctricos"; g.year = "2015"
+        XCTAssertTrue(g.save())
+        XCTAssertEqual(g.book.fileName, "Ana Gómez - Circuitos eléctricos (2015) (1).pdf")
+    }
+
+    func test_fichaValidationAndISBNWarning() throws {
+        let b = try t.addPDF("x.pdf", title: "Libro", author: "A", pages: 2, index: false)
+        let f = FichaModel(library: t.library, book: b)
+        f.year = "dos mil"
+        XCTAssertFalse(f.save())
+        XCTAssertEqual(f.error, "El año tiene que ser un número entre 1000 y 2999")
+        f.year = "1999"
+        f.isbn = "978-0-00-000000-1"
+        XCTAssertTrue(f.save())
+        XCTAssertEqual(f.warning, "El ISBN no parece válido")
+    }
+
+    func test_CA18_tagAutocompleteReusesTheExistingSpelling() throws {
+        let a = try t.addPDF("a.pdf", title: "A", author: "A", pages: 2, index: false)
+        let b = try t.addPDF("b.pdf", title: "B", author: "B", pages: 2, index: false)
+        _ = try t.library.edit(a.id, BookEdit(addTags: ["Juegos de rol"]))
+        let f = FichaModel(library: t.library, book: b)
+        f.tagInput = "jueg"
+        XCTAssertEqual(f.suggestions.map(\.tag.name), ["Juegos de rol"])
+        XCTAssertFalse(f.canCreateTyped)
+        f.tagInput = "juegos de ROL, Física II"
+        f.commitTag()
+        XCTAssertEqual(f.tags, ["Juegos de rol", "Física II"])
+        XCTAssertTrue(f.save())
+        XCTAssertEqual(try t.library.tags().map(\.tag.name).sorted(), ["Física II", "Juegos de rol"])
+        f.tagInput = "Parc"
+        XCTAssertTrue(f.canCreateTyped)
+    }
+
+    // MARK: CA26 — delete and undo
+
+    func test_CA26_deleteThenUndoRestoresEverything() throws {
+        let b = try t.addPDF("d.pdf", title: "Para borrar", author: "A", pages: 3)
+        _ = try Annotations.addHighlight(t.library, bookId: b.id, page: 1, text: "Pagina 1")
+        let m = t.app.libraryModel
+        m.delete([b.id])
+        XCTAssertEqual(m.banner?.text, "Libro eliminado")
+        XCTAssertTrue(m.allBooks.isEmpty)
+        m.performBannerAction()
+        XCTAssertEqual(m.allBooks.map(\.id), [b.id])
+        XCTAssertEqual(try t.library.highlights(bookId: b.id).count, 1)
+    }
+
+    func test_CA26_deleteThenBannerClosesPurgesTheBook() throws {
+        let b = try t.addPDF("d.pdf", title: "Para borrar", author: "A", pages: 3)
+        let file = t.library.location.bookURL(fileName: b.fileName)
+        _ = try NotesNotebook.createSheet(t.library, bookId: b.id, reference: .pdf(page: 1, pageLabels: nil), paper: .rayado,
+                                          text: "nota")
+        let m = t.app.libraryModel
+        m.delete([b.id])
+        m.dismissBanner()
+        waitUntil("purge") { !FileManager.default.fileExists(atPath: file.path) }
+        XCTAssertNil(try t.library.book(id: b.id))
+        let notebookId = NotesNotebook.notebookId(bookSHA256: b.sha256)
+        // The notebook goes right after the file (same worker pass).
+        waitUntil("notebook purged") { (try? self.t.library.notesStore().notebook(notebookId)) ?? nil == nil }
+    }
+
+    // MARK: CA12 — the app's action and the CLI's core call see the same library
+
+    func test_CA12_appEditIsWhatTheCLIReads() throws {
+        let b = try t.addPDF("p.pdf", title: "Paridad", author: "Ana", pages: 2, index: false)
+        let m = t.app.libraryModel
+        try m.edit(b.id, BookEdit(category: "papers", addTags: ["Lógica"]))
+        // The CLI opens its own connection on the same home.
+        let cli = try Library(location: t.library.location, maintenance: false)
+        let seen = try XCTUnwrap(try BookRef.resolve(cli, "Paridad"))
+        XCTAssertEqual(seen.category.builtin, "papers")
+        XCTAssertEqual(seen.tags, ["Lógica"])
+        // And a CLI-side change shows up after the poll.
+        _ = try cli.edit(b.id, BookEdit(title: "Paridad editada"))
+        m.pollChanges()
+        XCTAssertEqual(m.book(b.id)?.title, "Paridad editada")
+    }
+
+    func test_continueReadingListsOpenedUnfinishedBooks() throws {
+        let a = try t.addPDF("a.pdf", title: "Abierto", author: "A", pages: 30, index: false)
+        _ = try t.addPDF("b.pdf", title: "Nunca abierto", author: "B", pages: 30, index: false)
+        let r = try t.open(a, at: .pdf(page: 7, y: nil))
+        r.saveProgressNow()
+        t.app.closeReader()
+        let m = t.app.libraryModel
+        XCTAssertEqual(m.continueReading.map(\.id), [a.id])
+        XCTAssertEqual(m.continueReading.first?.progress?.page, 7)
+    }
+}

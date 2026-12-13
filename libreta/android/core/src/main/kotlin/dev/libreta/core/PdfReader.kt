@@ -25,7 +25,15 @@ internal sealed class PdfObj {
     }
     data class Ref(val num: Int, val gen: Int) : PdfObj()
     /** `raw` is the encoded stream data (filters not applied). */
-    class Stream(val dict: Dict, val raw: ByteArray) : PdfObj()
+    /**
+     * A stream: its dictionary and raw (still encoded) bytes. A stream of a file source (A9) reads its bytes from the
+     * file each time [raw] is asked for, so parsed objects never hold stream data.
+     */
+    class Stream(val dict: Dict, private val load: () -> ByteArray) : PdfObj() {
+        constructor(dict: Dict, raw: ByteArray) : this(dict, { raw })
+
+        val raw: ByteArray get() = load()
+    }
     /** Content-stream operator or unknown keyword. */
     data class Op(val name: String) : PdfObj()
 }
@@ -51,11 +59,14 @@ internal class PdfSyntaxException : PdfNestingException("PDF syntax error")
  * Recursion is bounded either way.
  */
 internal class PdfLexer(
-    val b: ByteArray,
+    val b: PdfBytes,
     var pos: Int = 0,
     private val doc: PdfDocument? = null,
     private val contentStream: Boolean = false,
 ) {
+    constructor(bytes: ByteArray, pos: Int = 0, doc: PdfDocument? = null, contentStream: Boolean = false) :
+        this(PdfBytes(bytes), pos, doc, contentStream)
+
     companion object {
         /** Levels of nested arrays / dictionaries an object may have (CoreGraphics reads 512, not 513). */
         const val MAX_DEPTH = 512
@@ -66,7 +77,7 @@ internal class PdfLexer(
         fun isRegular(c: Int) = !isWhite(c) && !isDelim(c)
     }
 
-    private fun at(i: Int) = b[i].toInt() and 0xFF
+    private fun at(i: Int) = b.at(i)
     val atEnd: Boolean get() = pos >= b.size
 
     fun skipSpace() {
@@ -84,7 +95,7 @@ internal class PdfLexer(
         while (i < b.size && isWhite(at(i))) i++
         val start = i
         while (i < b.size && isRegular(at(i))) i++
-        return if (i > start) Pair(String(b, start, i - start, Charsets.ISO_8859_1), i) else null
+        return if (i > start) Pair(b.latin1(start, i - start), i) else null
     }
 
     /**
@@ -195,7 +206,7 @@ internal class PdfLexer(
                 val start = pos
                 while (pos < b.size && isRegular(at(pos))) pos++
                 if (pos == start) { pos++; return PdfObj.Op(c.toChar().toString()) }
-                val word = String(b, start, pos - start, Charsets.ISO_8859_1)
+                val word = b.latin1(start, pos - start)
                 val number = parseNumber(word)
                 if (number != null) {
                     if (refs && word.all { it in '0'..'9' }) {
@@ -306,25 +317,28 @@ internal class PdfLexer(
         return out.toByteArray()
     }
 
-    /** Raw stream bytes starting at `start`: `/Length` when it ends at `endstream`, else up to `endstream`. */
-    private fun streamData(dict: PdfObj.Dict, start: Int): ByteArray {
+    /**
+     * Raw stream bytes starting at `start`: `/Length` when it ends at `endstream`, else up to `endstream`. Copied from
+     * an array, read on demand from a file source (A9).
+     */
+    private fun streamData(dict: PdfObj.Dict, start: Int): () -> ByteArray {
         val length = (doc?.resolve(dict["Length"]) as? PdfObj.Num)?.value?.toLong()
         if (length != null && length >= 0 && start + length <= b.size) {
-            var e = (start + length).toInt()
+            val e = (start + length).toInt()
             var k = e
             while (k < b.size && isWhite(at(k))) k++
             if (matches(k, "endstream")) {
                 pos = k + 9
-                return b.copyOfRange(start, e)
+                return b.streamLoader(start, e)
             }
         }
         val end = indexOf("endstream", start)
-        if (end < 0) { pos = b.size; return b.copyOfRange(start, b.size) }
+        if (end < 0) { pos = b.size; return b.streamLoader(start, b.size) }
         var e = end
         if (e > start && at(e - 1) == 10) e--
         if (e > start && at(e - 1) == 13) e--
         pos = end + 9
-        return b.copyOfRange(start, e)
+        return b.streamLoader(start, e)
     }
 
     fun matches(i: Int, word: String): Boolean {
@@ -390,7 +404,7 @@ internal class PdfLexer(
 }
 
 /** A parsed PDF file: cross-reference table, trailer, objects (lazily parsed), decryption with an empty password. */
-internal class PdfDocument private constructor(val data: ByteArray) {
+internal class PdfDocument private constructor(val data: PdfBytes) {
     private sealed class Entry {
         /** `gen`: the entry's generation (a reference must name it, as CoreGraphics checks; 0 in object streams). */
         data class At(val offset: Int, val gen: Int = 0) : Entry()
@@ -410,6 +424,8 @@ internal class PdfDocument private constructor(val data: ByteArray) {
         /** Opens a PDF (`%PDF-` within the first 1024 bytes); null when it cannot be read. */
         fun open(data: ByteArray): PdfDocument? = (openChecked(data) as? Opened.Ok)?.doc
 
+        fun openChecked(data: ByteArray): Opened = openChecked(PdfSource.bytes(data))
+
         /** Outcome of [openChecked]. */
         sealed class Opened {
             class Ok(val doc: PdfDocument) : Opened()
@@ -424,10 +440,12 @@ internal class PdfDocument private constructor(val data: ByteArray) {
          * unreadable); only when there is none is it rebuilt from the `obj` keywords, and then the file needs a
          * `trailer` (or cross-reference stream) naming the catalog.
          */
-        fun openChecked(data: ByteArray): Opened = runCatching {
-            val head = String(data, 0, minOf(1024, data.size), Charsets.ISO_8859_1)
+        fun openChecked(source: PdfSource): Opened = runCatching {
+            // Positions are `Int`s: a source over 2 GiB − 1 bytes is past every limit anyway.
+            if (source.size > Int.MAX_VALUE) return Opened.Unreadable
+            val head = String(source.read(0, 1024), Charsets.ISO_8859_1)
             if (!head.contains("%PDF-")) return Opened.Unreadable
-            val doc = PdfDocument(data)
+            val doc = PdfDocument(PdfBytes.of(source))
             val readable = doc.readXref()
             // CoreGraphics refuses a cross-reference whose trailer has no integer `/Size` (a rebuilt one needs none).
             if (readable && (doc.trailer["Size"] as? PdfObj.Num)?.real != false) return Opened.Unreadable
@@ -443,7 +461,7 @@ internal class PdfDocument private constructor(val data: ByteArray) {
     // MARK: Cross-reference
 
     private fun readXref(): Boolean = runCatching {
-        val lx = PdfLexer(data)
+        val lx = PdfLexer(data.view())
         val sx = lastIndexOf("startxref", data.size - 1)
         if (sx < 0) return false
         lx.pos = sx + 9
@@ -461,7 +479,7 @@ internal class PdfDocument private constructor(val data: ByteArray) {
 
     /** One xref section (table or stream) merged into [xref] without overriding newer entries; returns its trailer. */
     private fun readSection(offset: Int): PdfObj.Dict? {
-        val lx = PdfLexer(data, offset, this)
+        val lx = PdfLexer(data.view(), offset, this)
         lx.skipSpace()
         if (lx.matches(lx.pos, "xref")) {
             lx.pos += 4
@@ -531,30 +549,30 @@ internal class PdfDocument private constructor(val data: ByteArray) {
         val n = data.size
         var lastTrailer: PdfObj.Dict? = null
         while (i < n) {
-            val c = data[i].toInt() and 0xFF
-            if (c == 'o'.code && i + 3 <= n && data[i + 1] == 'b'.code.toByte() && data[i + 2] == 'j'.code.toByte() &&
-                (i + 3 == n || !PdfLexer.isRegular(data[i + 3].toInt() and 0xFF))
+            val c = data.at(i)
+            if (c == 'o'.code && i + 3 <= n && data.at(i + 1) == 'b'.code && data.at(i + 2) == 'j'.code &&
+                (i + 3 == n || !PdfLexer.isRegular(data.at(i + 3)))
             ) {
                 // Walk back over `num gen `.
                 var j = i - 1
-                while (j >= 0 && PdfLexer.isWhite(data[j].toInt() and 0xFF)) j--
+                while (j >= 0 && PdfLexer.isWhite(data.at(j))) j--
                 val genEnd = j + 1
-                while (j >= 0 && data[j] in '0'.code.toByte()..'9'.code.toByte()) j--
+                while (j >= 0 && data.at(j) in '0'.code..'9'.code) j--
                 val genStart = j + 1
-                while (j >= 0 && PdfLexer.isWhite(data[j].toInt() and 0xFF)) j--
+                while (j >= 0 && PdfLexer.isWhite(data.at(j))) j--
                 val numEnd = j + 1
-                while (j >= 0 && data[j] in '0'.code.toByte()..'9'.code.toByte()) j--
+                while (j >= 0 && data.at(j) in '0'.code..'9'.code) j--
                 val numStart = j + 1
                 // `n g obj` stands on its own: `/Coun2 0 obj` is not an object (CoreGraphics, m364).
-                val bounded = numStart == 0 || !PdfLexer.isRegular(data[numStart - 1].toInt() and 0xFF)
+                val bounded = numStart == 0 || !PdfLexer.isRegular(data.at(numStart - 1))
                 if (bounded && genEnd > genStart && numEnd > numStart && genStart > numEnd) {
-                    val num = String(data, numStart, numEnd - numStart, Charsets.ISO_8859_1).toIntOrNull()
-                    val gen = String(data, genStart, genEnd - genStart, Charsets.ISO_8859_1).toIntOrNull() ?: 0
+                    val num = data.latin1(numStart, numEnd - numStart).toIntOrNull()
+                    val gen = data.latin1(genStart, genEnd - genStart).toIntOrNull() ?: 0
                     if (num != null) xref[num] = Entry.At(numStart, gen)
                 }
             }
-            if (c == 't'.code && i + 7 <= n && String(data, i, 7, Charsets.ISO_8859_1) == "trailer") {
-                runCatching { (PdfLexer(data, i + 7, this).next() as? PdfObj.Dict)?.let { lastTrailer = it } }
+            if (c == 't'.code && i + 7 <= n && data.latin1(i, 7) == "trailer") {
+                runCatching { (PdfLexer(data.view(), i + 7, this).next() as? PdfObj.Dict)?.let { lastTrailer = it } }
             }
             i++
         }
@@ -578,7 +596,7 @@ internal class PdfDocument private constructor(val data: ByteArray) {
         var i = minOf(from, data.size - word.length)
         while (i >= 0) {
             var k = 0
-            while (k < word.length && data[i + k].toInt() == word[k].code) k++
+            while (k < word.length && data.at(i + k) == word[k].code) k++
             if (k == word.length) return i
             i--
         }
@@ -604,7 +622,7 @@ internal class PdfDocument private constructor(val data: ByteArray) {
     }
 
     private fun parseAt(offset: Int, num: Int): PdfObj? {
-        val lx = PdfLexer(data, offset, this)
+        val lx = PdfLexer(data.view(), offset, this)
         val n = lx.next(refs = false) as? PdfObj.Num ?: return null
         val gen = (lx.next(refs = false) as? PdfObj.Num)?.value?.toInt() ?: return null
         if (lx.next(refs = false) != PdfObj.Op("obj")) return null
@@ -1479,7 +1497,7 @@ internal class PdfDecryptor private constructor(
             val type = (o.dict["Type"] as? PdfObj.Name)?.name
             if (type == "XRef") o else {
                 val dict = decryptObject(o.dict, num, gen) as PdfObj.Dict
-                PdfObj.Stream(dict, decryptBytes(o.raw, num, gen, streamMethod))
+                PdfObj.Stream(dict) { decryptBytes(o.raw, num, gen, streamMethod) }
             }
         }
         else -> o

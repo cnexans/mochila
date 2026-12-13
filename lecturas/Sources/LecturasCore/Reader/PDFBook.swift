@@ -1,0 +1,128 @@
+import Foundation
+import CoreGraphics
+@_spi(Lecturas) import LibretaCore
+
+/// A link on a PDF page for the reader (LibretaCore A5): its rectangle in displayed page space and where it goes.
+public struct ReaderLink: Hashable, Sendable {
+    public enum Target: Hashable, Sendable {
+        /// A page of the book (1-based) and the point to show, if the link says it.
+        case page(Int, x: Double?, y: Double?)
+        /// An external address: shown with «Copiar enlace», never opened (no network).
+        case uri(String)
+        case unsupported
+    }
+
+    /// `[x, y, w, h]`.
+    public var rect: [Double]
+    public var target: Target
+
+    public var json: JSONValue {
+        var o: [String: JSONValue] = ["rect": .array(rect.map(JSONValue.number))]
+        switch target {
+        case let .page(p, x, y):
+            o["page"] = .int(p)
+            o["point"] = x.map { x in .array([.number(x), .number(y ?? 0)]) } ?? .null
+        case .uri(let u): o["uri"] = .string(u)
+        case .unsupported: o["unsupported"] = .bool(true)
+        }
+        return .object(o)
+    }
+}
+
+/// An open PDF book for the reader: one CoreGraphics document and one extraction session (Lecturas' limits, D2), so
+/// positioned text, search geometry and the outline are read from the same parse. Positioned pages are cached (the
+/// last `cacheSize`). Not thread-safe: use one per reader (or per queue).
+public final class PDFBook {
+    public let document: CGPDFDocument
+    public let session: PDFExtractionSession
+    public var pageCount: Int { document.numberOfPages }
+    public static let cacheSize = 12
+
+    private var cache: [Int: PositionedText] = [:]
+    private var order: [Int] = []
+    private var outlineCache: [OutlineEntry]?
+    private var labelsCache: [PDFPageLabelRange]?
+
+    public init(document: CGPDFDocument) {
+        self.document = document
+        session = PDFTextExtractor.session(document: document, limits: .lecturas)
+    }
+
+    /// Opens a PDF file with Lecturas' limits (2 GiB, 10 000 pages).
+    public convenience init(url: URL) throws {
+        self.init(document: try PDFImporter.open(url: url, limits: Importer.pdfLimits))
+    }
+
+    /// Opens a stored PDF book of a library (`not_found` for unknown ids, `invalid` for EPUBs).
+    public convenience init(library: Library, bookId: String) throws {
+        let book = try library.requireBook(bookId)
+        guard book.format == .pdf else { throw LibretaError(.invalid, "«\(book.title)» no es un PDF") }
+        try self.init(url: library.location.bookURL(fileName: book.fileName))
+    }
+
+    /// The positioned text of page `page` (1-based): the indexed page text with one quad per UTF-16 unit. Empty out of
+    /// range.
+    public func positionedText(page: Int) -> PositionedText {
+        if let hit = cache[page] {
+            order.removeAll { $0 == page }
+            order.append(page)
+            return hit
+        }
+        let p = session.positioned(page - 1)
+        let t = PositionedText(text: p.text, quads: p.quads)
+        cache[page] = t
+        order.append(page)
+        if order.count > Self.cacheSize { cache[order.removeFirst()] = nil }
+        return t
+    }
+
+    /// The plain text of a page (the same string `positionedText` has, without geometry).
+    public func text(page: Int) -> String {
+        if let hit = cache[page] { return hit.text }
+        return session.text(page - 1)
+    }
+
+    /// Page size in displayed space (points, `/Rotate` applied), as Libreta reports it.
+    public func pageSize(page: Int) -> (width: Double, height: Double) {
+        guard let p = document.page(at: page) else { return (0, 0) }
+        let s = PDFImporter.pageSize(p)
+        return (s.width, s.height)
+    }
+
+    /// The outline (A4) as `OutlineEntry`s with PDF targets (1-based pages).
+    public func outline() -> [OutlineEntry] {
+        if let outlineCache { return outlineCache }
+        func map(_ e: PDFOutlineEntry) -> OutlineEntry {
+            OutlineEntry(title: e.title,
+                         target: e.pageIndex.map { .pdf(page: $0 + 1, x: e.point?[0], y: e.point?[1]) },
+                         level: e.level, children: e.children.map(map))
+        }
+        let o = PDFOutline.read(document: document).map(map)
+        outlineCache = o
+        return o
+    }
+
+    /// The links of a page (A5).
+    public func links(page: Int) -> [ReaderLink] {
+        PDFLinks.read(document: document, pageIndex: page - 1).map { l in
+            let t: ReaderLink.Target
+            switch l.target {
+            case .page(let d): t = .page(d.pageIndex + 1, x: d.point?[0], y: d.point?[1])
+            case .uri(let u): t = .uri(u)
+            case .unsupported: t = .unsupported
+            }
+            return ReaderLink(rect: l.rect, target: t)
+        }
+    }
+
+    /// The page label ranges (A6), empty when the book has none.
+    public func pageLabelRanges() -> [PDFPageLabelRange] {
+        if let labelsCache { return labelsCache }
+        let r = PDFPageLabels.read(document: document)
+        labelsCache = r
+        return r
+    }
+
+    /// Stops any extraction in progress (from any thread); later calls give empty text.
+    public func cancel() { session.cancel() }
+}

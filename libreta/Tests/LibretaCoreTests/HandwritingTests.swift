@@ -1,6 +1,6 @@
 import XCTest
 import Foundation
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// «Escritura a texto» in the core (`HandwritingLayout` + the two `OperationLog` edits): behavior on the Hershey
 /// handwriting fixtures (`conformance/handwriting/files/hershey.json`). Exact outputs are pinned by

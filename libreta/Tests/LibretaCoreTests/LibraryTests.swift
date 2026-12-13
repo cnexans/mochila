@@ -1,5 +1,5 @@
 import XCTest
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// Folders, notebooks, trash, schema and durability basics.
 final class LibraryTests: LibretaTestCase {

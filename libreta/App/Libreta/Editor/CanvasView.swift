@@ -103,9 +103,12 @@ final class CanvasHostView: NSView {
 
     deinit { NotificationCenter.default.removeObserver(self) }
 
+    /// A new editor in this canvas: the document view drops its pages and the next layout pass scrolls to the
+    /// editor's current page (`hostDidLayout`; nothing else would ask for a layout, so the old page stayed on screen).
     func attach(_ model: EditorModel) {
         self.model = model
         documentView.attach(model)
+        needsLayout = true
     }
 
     override func viewDidChangeEffectiveAppearance() {

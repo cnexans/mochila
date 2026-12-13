@@ -150,6 +150,12 @@ fun PagesPanel(model: EditorModel, rail: Boolean, onPick: (Int) -> Unit, onDialo
         }
         HorizontalDivider()
         val grid = rememberLazyGridState()
+        // Opened at a page other than the first (a package received from Lecturas, a search result): that page's
+        // thumbnail shows, not the top of the grid.
+        LaunchedEffect(grid) {
+            val at = shown.indexOfFirst { it.index == state.currentIndex }
+            if (at > 0) grid.scrollToItem(at)
+        }
         // Drag to reorder (docs/SPEC.md "Thumbnails"): long press lifts a page, dropping it on another thumbnail moves it
         // there (one undo step). A long press without moving picks the page («Páginas seleccionadas»).
         var dragging by remember { mutableStateOf<String?>(null) }

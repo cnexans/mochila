@@ -1,5 +1,5 @@
 import XCTest
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// Contracts of the APIs owned by the Ink / Render / Paper / Covers / Math / PDF parts of the core that the storage
 /// half relies on. They hold for the placeholder implementations and must keep holding for the real ones (the owning

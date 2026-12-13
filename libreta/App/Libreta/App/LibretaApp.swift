@@ -45,7 +45,10 @@ struct RootView: View {
                 .accessibilityIdentifier(AccessibilityID.errorBanner)
             } else if let editor = app.editor {
                 EditorScreen(model: editor, app: app)
-                    .id(editor.notebook.id)
+                    // Keyed on the editor instance, not the notebook id: reopening the notebook that is on screen (a
+                    // package from Lecturas arriving while it is open) builds a fresh canvas that opens at the page
+                    // `openNotebook` chose, exactly like a cold open.
+                    .id(ObjectIdentifier(editor))
             } else if let library = app.library {
                 LibraryScreen(library: library, app: app)
             }

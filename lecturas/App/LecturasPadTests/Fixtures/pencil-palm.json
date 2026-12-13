@@ -1,0 +1,897 @@
+{
+ "description": "Recorded-format Pencil stroke over the first text line of page 1 (scale 1.5) with a resting palm landing mid-stroke, a stray finger tap inside the palm grace, and a later finger tap. Generated (synthetic), in the shape the iPad surface records: surface points, UITouch timestamps.",
+ "scale": 1.5,
+ "events": [
+  {
+   "phase": "began",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 82.5,
+     "y": 87.0,
+     "timestamp": 10.0,
+     "kind": "pencil",
+     "force": 1.2,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "moved",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 87.031,
+     "y": 87.119,
+     "timestamp": 10.00417,
+     "kind": "pencil",
+     "force": 1.3046,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    },
+    {
+     "x": 91.562,
+     "y": 87.234,
+     "timestamp": 10.00833,
+     "kind": "pencil",
+     "force": 1.4088,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "moved",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 96.094,
+     "y": 87.339,
+     "timestamp": 10.0125,
+     "kind": "pencil",
+     "force": 1.5121,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    },
+    {
+     "x": 100.625,
+     "y": 87.43,
+     "timestamp": 10.01667,
+     "kind": "pencil",
+     "force": 1.6141,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "moved",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 105.156,
+     "y": 87.505,
+     "timestamp": 10.02083,
+     "kind": "pencil",
+     "force": 1.7143,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    },
+    {
+     "x": 109.688,
+     "y": 87.559,
+     "timestamp": 10.025,
+     "kind": "pencil",
+     "force": 1.8123,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "moved",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 114.219,
+     "y": 87.591,
+     "timestamp": 10.02917,
+     "kind": "pencil",
+     "force": 1.9077,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    },
+    {
+     "x": 118.75,
+     "y": 87.6,
+     "timestamp": 10.03333,
+     "kind": "pencil",
+     "force": 2.0,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "moved",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 123.281,
+     "y": 87.584,
+     "timestamp": 10.0375,
+     "kind": "pencil",
+     "force": 2.0889,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    },
+    {
+     "x": 127.812,
+     "y": 87.546,
+     "timestamp": 10.04167,
+     "kind": "pencil",
+     "force": 2.174,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "began",
+   "id": 2,
+   "kind": "finger",
+   "radius": 56,
+   "samples": [
+    {
+     "x": 420,
+     "y": 560,
+     "timestamp": 10.04267,
+     "kind": "finger",
+     "force": 0,
+     "maximumPossibleForce": 0,
+     "altitude": 1.5708,
+     "azimuth": 0,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "moved",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 132.344,
+     "y": 87.485,
+     "timestamp": 10.04583,
+     "kind": "pencil",
+     "force": 2.255,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    },
+    {
+     "x": 136.875,
+     "y": 87.405,
+     "timestamp": 10.05,
+     "kind": "pencil",
+     "force": 2.3314,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "moved",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 141.406,
+     "y": 87.309,
+     "timestamp": 10.05417,
+     "kind": "pencil",
+     "force": 2.4029,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    },
+    {
+     "x": 145.938,
+     "y": 87.201,
+     "timestamp": 10.05833,
+     "kind": "pencil",
+     "force": 2.4694,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "moved",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 150.469,
+     "y": 87.085,
+     "timestamp": 10.0625,
+     "kind": "pencil",
+     "force": 2.5304,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    },
+    {
+     "x": 155.0,
+     "y": 86.965,
+     "timestamp": 10.06667,
+     "kind": "pencil",
+     "force": 2.5856,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "moved",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 159.531,
+     "y": 86.847,
+     "timestamp": 10.07083,
+     "kind": "pencil",
+     "force": 2.635,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    },
+    {
+     "x": 164.062,
+     "y": 86.734,
+     "timestamp": 10.075,
+     "kind": "pencil",
+     "force": 2.6782,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "moved",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 168.594,
+     "y": 86.633,
+     "timestamp": 10.07917,
+     "kind": "pencil",
+     "force": 2.7151,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    },
+    {
+     "x": 173.125,
+     "y": 86.546,
+     "timestamp": 10.08333,
+     "kind": "pencil",
+     "force": 2.7455,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "moved",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 177.656,
+     "y": 86.477,
+     "timestamp": 10.0875,
+     "kind": "pencil",
+     "force": 2.7693,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    },
+    {
+     "x": 182.188,
+     "y": 86.429,
+     "timestamp": 10.09167,
+     "kind": "pencil",
+     "force": 2.7863,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "moved",
+   "id": 2,
+   "kind": "finger",
+   "radius": 58,
+   "samples": [
+    {
+     "x": 300,
+     "y": 565,
+     "timestamp": 10.09267,
+     "kind": "finger",
+     "force": 0,
+     "maximumPossibleForce": 0,
+     "altitude": 1.5708,
+     "azimuth": 0,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "moved",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 186.719,
+     "y": 86.404,
+     "timestamp": 10.09583,
+     "kind": "pencil",
+     "force": 2.7966,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    },
+    {
+     "x": 191.25,
+     "y": 86.402,
+     "timestamp": 10.1,
+     "kind": "pencil",
+     "force": 2.8,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "moved",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 195.781,
+     "y": 86.425,
+     "timestamp": 10.10417,
+     "kind": "pencil",
+     "force": 2.7966,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    },
+    {
+     "x": 200.312,
+     "y": 86.47,
+     "timestamp": 10.10833,
+     "kind": "pencil",
+     "force": 2.7863,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "moved",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 204.844,
+     "y": 86.536,
+     "timestamp": 10.1125,
+     "kind": "pencil",
+     "force": 2.7693,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    },
+    {
+     "x": 209.375,
+     "y": 86.621,
+     "timestamp": 10.11667,
+     "kind": "pencil",
+     "force": 2.7455,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "moved",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 213.906,
+     "y": 86.721,
+     "timestamp": 10.12083,
+     "kind": "pencil",
+     "force": 2.7151,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    },
+    {
+     "x": 218.438,
+     "y": 86.832,
+     "timestamp": 10.125,
+     "kind": "pencil",
+     "force": 2.6782,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "moved",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 222.969,
+     "y": 86.95,
+     "timestamp": 10.12917,
+     "kind": "pencil",
+     "force": 2.635,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    },
+    {
+     "x": 227.5,
+     "y": 87.07,
+     "timestamp": 10.13333,
+     "kind": "pencil",
+     "force": 2.5856,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "moved",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 232.031,
+     "y": 87.187,
+     "timestamp": 10.1375,
+     "kind": "pencil",
+     "force": 2.5304,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    },
+    {
+     "x": 236.562,
+     "y": 87.296,
+     "timestamp": 10.14167,
+     "kind": "pencil",
+     "force": 2.4694,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "moved",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 241.094,
+     "y": 87.394,
+     "timestamp": 10.14583,
+     "kind": "pencil",
+     "force": 2.4029,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    },
+    {
+     "x": 245.625,
+     "y": 87.476,
+     "timestamp": 10.15,
+     "kind": "pencil",
+     "force": 2.3314,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "moved",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 250.156,
+     "y": 87.539,
+     "timestamp": 10.15417,
+     "kind": "pencil",
+     "force": 2.255,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    },
+    {
+     "x": 254.688,
+     "y": 87.581,
+     "timestamp": 10.15833,
+     "kind": "pencil",
+     "force": 2.174,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "moved",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 259.219,
+     "y": 87.599,
+     "timestamp": 10.1625,
+     "kind": "pencil",
+     "force": 2.0889,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    },
+    {
+     "x": 263.75,
+     "y": 87.594,
+     "timestamp": 10.16667,
+     "kind": "pencil",
+     "force": 2.0,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "moved",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 268.281,
+     "y": 87.564,
+     "timestamp": 10.17083,
+     "kind": "pencil",
+     "force": 1.9077,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    },
+    {
+     "x": 272.812,
+     "y": 87.513,
+     "timestamp": 10.175,
+     "kind": "pencil",
+     "force": 1.8123,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "moved",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 277.344,
+     "y": 87.441,
+     "timestamp": 10.17917,
+     "kind": "pencil",
+     "force": 1.7143,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    },
+    {
+     "x": 281.875,
+     "y": 87.351,
+     "timestamp": 10.18333,
+     "kind": "pencil",
+     "force": 1.6141,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "moved",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 286.406,
+     "y": 87.247,
+     "timestamp": 10.1875,
+     "kind": "pencil",
+     "force": 1.5121,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    },
+    {
+     "x": 290.938,
+     "y": 87.134,
+     "timestamp": 10.19167,
+     "kind": "pencil",
+     "force": 1.4088,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "moved",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 295.469,
+     "y": 87.015,
+     "timestamp": 10.19583,
+     "kind": "pencil",
+     "force": 1.3046,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    },
+    {
+     "x": 300.0,
+     "y": 86.895,
+     "timestamp": 10.2,
+     "kind": "pencil",
+     "force": 1.2,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "ended",
+   "id": 1,
+   "kind": "pencil",
+   "radius": 1,
+   "samples": [
+    {
+     "x": 300.0,
+     "y": 86.895,
+     "timestamp": 10.2,
+     "kind": "pencil",
+     "force": 1.2,
+     "maximumPossibleForce": 4.166667,
+     "altitude": 1.01229,
+     "azimuth": 0.61087,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "ended",
+   "id": 2,
+   "kind": "finger",
+   "radius": 58,
+   "samples": [
+    {
+     "x": 290,
+     "y": 566,
+     "timestamp": 10.25,
+     "kind": "finger",
+     "force": 0,
+     "maximumPossibleForce": 0,
+     "altitude": 1.5708,
+     "azimuth": 0,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "began",
+   "id": 3,
+   "kind": "finger",
+   "radius": 20,
+   "samples": [
+    {
+     "x": 40,
+     "y": 400,
+     "timestamp": 10.35,
+     "kind": "finger",
+     "force": 0,
+     "maximumPossibleForce": 0,
+     "altitude": 1.5708,
+     "azimuth": 0,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "ended",
+   "id": 3,
+   "kind": "finger",
+   "radius": 20,
+   "samples": [
+    {
+     "x": 40,
+     "y": 400,
+     "timestamp": 10.4,
+     "kind": "finger",
+     "force": 0,
+     "maximumPossibleForce": 0,
+     "altitude": 1.5708,
+     "azimuth": 0,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "began",
+   "id": 4,
+   "kind": "finger",
+   "radius": 20,
+   "samples": [
+    {
+     "x": 440,
+     "y": 600,
+     "timestamp": 10.9,
+     "kind": "finger",
+     "force": 0,
+     "maximumPossibleForce": 0,
+     "altitude": 1.5708,
+     "azimuth": 0,
+     "predicted": false
+    }
+   ]
+  },
+  {
+   "phase": "ended",
+   "id": 4,
+   "kind": "finger",
+   "radius": 20,
+   "samples": [
+    {
+     "x": 441,
+     "y": 601,
+     "timestamp": 10.98,
+     "kind": "finger",
+     "force": 0,
+     "maximumPossibleForce": 0,
+     "altitude": 1.5708,
+     "azimuth": 0,
+     "predicted": false
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,22 @@
+.build/
+.swiftpm/
+DerivedData/
+e2e-artifacts/
+*.xcuserstate
+App/Lecturas.xcodeproj/
+App/.build/
+App/.build-pad/
+# Android (Gradle)
+android/.gradle/
+android/.kotlin/
+android/build/
+android/*/build/
+android/local.properties
+android/.idea/
+android/captures/
+*.apk
+*.aab
+# Python bytecode
+__pycache__/
+*.pyc
+node_modules/

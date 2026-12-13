@@ -1,0 +1,11 @@
+{"groups": [
+ {"fn": "length.bucket", "cases": [
+  {"in":0,"out":"corto"},
+  {"in":1,"out":"corto"},
+  {"in":99,"out":"corto"},
+  {"in":100,"out":"medio"},
+  {"in":300,"out":"medio"},
+  {"in":301,"out":"largo"},
+  {"in":10000,"out":"largo"}
+ ]}
+]}

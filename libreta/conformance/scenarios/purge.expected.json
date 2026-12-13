@@ -1,0 +1,600 @@
+{
+  "steps": [
+    {
+      "do": "createNotebookWithId",
+      "out": {
+        "firstPage": {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id1",
+          "notebookId": "@nb",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a0",
+          "updatedAt": "@t"
+        },
+        "notebook": {
+          "cover": {
+            "color": "#2F4A3A",
+            "design": "classic-green",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@nb",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a0",
+          "title": "Para borrar",
+          "updatedAt": "@t"
+        }
+      },
+      "step": 0
+    },
+    {
+      "do": "addPage",
+      "out": {
+        "op": null,
+        "page": {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p2",
+          "notebookId": "@nb",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a1",
+          "updatedAt": "@t"
+        }
+      },
+      "step": 1
+    },
+    {
+      "do": "addPage",
+      "out": {
+        "op": null,
+        "page": {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p3",
+          "notebookId": "@nb",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a2",
+          "updatedAt": "@t"
+        }
+      },
+      "step": 2
+    },
+    {
+      "do": "importImage",
+      "out": {
+        "byteSize": 163,
+        "createdAt": "@t",
+        "height": 3,
+        "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+        "mime": "image/png",
+        "pageCount": null,
+        "width": 4
+      },
+      "step": 3
+    },
+    {
+      "do": "addElements",
+      "out": {
+        "elements": [
+          {
+            "bounds": {
+              "h": 40,
+              "w": 300,
+              "x": 40,
+              "y": 40
+            },
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#1C1C1EFF",
+              "font": "system",
+              "frame": {
+                "h": 40,
+                "w": 300,
+                "x": 40,
+                "y": 40
+              },
+              "markdown": "borrame",
+              "math": [],
+              "mode": "plain",
+              "size": 16
+            },
+            "id": "@id2",
+            "kind": "text",
+            "pageId": "@p2",
+            "updatedAt": "@t",
+            "zKey": "a0"
+          }
+        ],
+        "op": {
+          "changeCount": 1,
+          "createdAt": "@t",
+          "elements": 1,
+          "entry": "op",
+          "kind": "add",
+          "notebookId": "@nb",
+          "pages": 0,
+          "seq": 1,
+          "sessionId": "s",
+          "state": "done",
+          "targetSeq": null
+        }
+      },
+      "step": 4
+    },
+    {
+      "do": "addElements",
+      "out": {
+        "elements": [
+          {
+            "bounds": {
+              "h": 50,
+              "w": 100,
+              "x": 0,
+              "y": 0
+            },
+            "createdAt": "@t",
+            "data": {
+              "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+              "frame": {
+                "h": 50,
+                "w": 100,
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0
+            },
+            "id": "@id3",
+            "kind": "image",
+            "pageId": "@p3",
+            "updatedAt": "@t",
+            "zKey": "a0"
+          }
+        ],
+        "op": null
+      },
+      "step": 5
+    },
+    {
+      "do": "purgePages",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "hint": "Para borrarla entera usá purgeNotebook",
+          "message": "Una libreta necesita al menos una página"
+        }
+      },
+      "step": 6
+    },
+    {
+      "do": "purgePages",
+      "out": null,
+      "step": 7
+    },
+    {
+      "do": "pages",
+      "out": [
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id1",
+          "notebookId": "@nb",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a0",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p3",
+          "notebookId": "@nb",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a2",
+          "updatedAt": "@t"
+        }
+      ],
+      "step": 8
+    },
+    {
+      "do": "search",
+      "out": [],
+      "step": 9
+    },
+    {
+      "do": "trash",
+      "out": {
+        "folders": [],
+        "notebooks": [],
+        "pages": []
+      },
+      "step": 10
+    },
+    {
+      "do": "undo",
+      "out": {
+        "error": {
+          "code": "conflict",
+          "message": "Otro cambio impide deshacer"
+        }
+      },
+      "step": 11
+    },
+    {
+      "do": "pages",
+      "out": [
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id1",
+          "notebookId": "@nb",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a0",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p3",
+          "notebookId": "@nb",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a2",
+          "updatedAt": "@t"
+        }
+      ],
+      "step": 12
+    },
+    {
+      "do": "purgePages",
+      "out": null,
+      "step": 13
+    },
+    {
+      "do": "assets",
+      "out": [],
+      "step": 14
+    },
+    {
+      "do": "addPage",
+      "out": {
+        "op": null,
+        "page": {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p4",
+          "notebookId": "@nb",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a1",
+          "updatedAt": "@t"
+        }
+      },
+      "step": 15
+    },
+    {
+      "do": "deletePages",
+      "out": {
+        "op": null
+      },
+      "step": 16
+    },
+    {
+      "do": "trash",
+      "out": {
+        "folders": [],
+        "notebooks": [],
+        "pages": ["@p4"]
+      },
+      "step": 17
+    },
+    {
+      "do": "purgePages",
+      "out": null,
+      "step": 18
+    },
+    {
+      "do": "trash",
+      "out": {
+        "folders": [],
+        "notebooks": [],
+        "pages": []
+      },
+      "step": 19
+    },
+    {
+      "do": "purgePages",
+      "out": {
+        "error": {
+          "code": "not_found",
+          "message": "No se encontró la página: zzzzzzzzzzzzzzzz"
+        }
+      },
+      "step": 20
+    },
+    {
+      "do": "purgePages",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "hint": "Para borrarla entera usá purgeNotebook",
+          "message": "Una libreta necesita al menos una página"
+        }
+      },
+      "step": 21
+    },
+    {
+      "do": "addElements",
+      "out": {
+        "elements": [
+          {
+            "bounds": {
+              "h": 40,
+              "w": 300,
+              "x": 40,
+              "y": 40
+            },
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#1C1C1EFF",
+              "font": "system",
+              "frame": {
+                "h": 40,
+                "w": 300,
+                "x": 40,
+                "y": 40
+              },
+              "markdown": "con historial",
+              "math": [],
+              "mode": "plain",
+              "size": 16
+            },
+            "id": "@id4",
+            "kind": "text",
+            "pageId": "@id1",
+            "updatedAt": "@t",
+            "zKey": "a0"
+          }
+        ],
+        "op": {
+          "changeCount": 1,
+          "createdAt": "@t",
+          "elements": 1,
+          "entry": "op",
+          "kind": "add",
+          "notebookId": "@nb",
+          "pages": 0,
+          "seq": 2,
+          "sessionId": "s",
+          "state": "done",
+          "targetSeq": null
+        }
+      },
+      "step": 22
+    },
+    {
+      "do": "undoLog",
+      "out": [
+        {
+          "changeCount": 1,
+          "createdAt": "@t",
+          "elements": 1,
+          "entry": "op",
+          "kind": "add",
+          "notebookId": "@nb",
+          "pages": 0,
+          "seq": 2,
+          "sessionId": "s",
+          "state": "done",
+          "targetSeq": null
+        },
+        {
+          "changeCount": 1,
+          "createdAt": "@t",
+          "elements": 1,
+          "entry": "op",
+          "kind": "add",
+          "notebookId": "@nb",
+          "pages": 0,
+          "seq": 1,
+          "sessionId": "s",
+          "state": "discarded",
+          "targetSeq": null
+        }
+      ],
+      "step": 23
+    },
+    {
+      "do": "createNotebook",
+      "out": {
+        "cover": {
+          "color": "#2F4A3A",
+          "design": "classic-green",
+          "showTitle": true
+        },
+        "createdAt": "@t",
+        "defaultPaper": {
+          "color": "organic",
+          "height": 841.89,
+          "margin": false,
+          "orientation": "portrait",
+          "size": "a4",
+          "template": "ruled-medium",
+          "width": 595.28
+        },
+        "deletedAt": null,
+        "favorite": false,
+        "folderId": null,
+        "id": "@t",
+        "lastPageId": null,
+        "openedAt": null,
+        "sortKey": "a1",
+        "title": "En la Papelera",
+        "updatedAt": "@t"
+      },
+      "step": 24
+    },
+    {
+      "do": "trashNotebook",
+      "out": null,
+      "step": 25
+    },
+    {
+      "do": "purgeNotebook",
+      "out": null,
+      "step": 26
+    },
+    {
+      "do": "trash",
+      "out": {
+        "folders": [],
+        "notebooks": [],
+        "pages": []
+      },
+      "step": 27
+    },
+    {
+      "do": "purgeNotebook",
+      "out": null,
+      "step": 28
+    },
+    {
+      "do": "notebook",
+      "out": {
+        "error": {
+          "code": "not_found",
+          "message": "No se encontró la libreta: cdefghijkmnpqrst"
+        }
+      },
+      "step": 29
+    },
+    {
+      "do": "undoLog",
+      "out": [],
+      "step": 30
+    },
+    {
+      "do": "purgeNotebook",
+      "out": {
+        "error": {
+          "code": "not_found",
+          "message": "No se encontró la libreta: cdefghijkmnpqrst"
+        }
+      },
+      "step": 31
+    },
+    {
+      "do": "notebooks",
+      "out": [],
+      "step": 32
+    },
+    {
+      "do": "assets",
+      "out": [],
+      "step": 33
+    },
+    {
+      "do": "maintenance",
+      "out": {
+        "deletedAssets": 0,
+        "prunedOperations": 0,
+        "purgedFolders": 0,
+        "purgedNotebooks": 0,
+        "purgedPages": 0
+      },
+      "step": 34
+    }
+  ]
+}

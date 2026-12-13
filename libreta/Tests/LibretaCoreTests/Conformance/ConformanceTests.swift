@@ -1,6 +1,6 @@
 import XCTest
 import Foundation
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// Runs the shared conformance corpus (`conformance/`, see conformance/README.md) against LibretaCore.
 ///

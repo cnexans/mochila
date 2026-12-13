@@ -6,8 +6,9 @@ import SQLite3
 
 private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-/// A value bound to or read from SQLite.
-enum SQLValue: Equatable {
+/// A value bound to or read from SQLite. Public (not SPI) because public types (`String`, `Int`…) conform to
+/// `SQLBindable`, which SPI protocols cannot have; the database itself is SPI (A0).
+public enum SQLValue: Equatable {
     case null
     case int(Int64)
     case double(Double)
@@ -16,32 +17,32 @@ enum SQLValue: Equatable {
 }
 
 /// Types that can be bound as statement parameters.
-protocol SQLBindable {
+public protocol SQLBindable {
     var sqlValue: SQLValue { get }
 }
 
-extension String: SQLBindable { var sqlValue: SQLValue { .text(self) } }
-extension Int: SQLBindable { var sqlValue: SQLValue { .int(Int64(self)) } }
-extension Int64: SQLBindable { var sqlValue: SQLValue { .int(self) } }
-extension Double: SQLBindable { var sqlValue: SQLValue { .double(self) } }
-extension Bool: SQLBindable { var sqlValue: SQLValue { .int(self ? 1 : 0) } }
-extension Data: SQLBindable { var sqlValue: SQLValue { .blob(self) } }
-extension SQLValue: SQLBindable { var sqlValue: SQLValue { self } }
+extension String: SQLBindable { public var sqlValue: SQLValue { .text(self) } }
+extension Int: SQLBindable { public var sqlValue: SQLValue { .int(Int64(self)) } }
+extension Int64: SQLBindable { public var sqlValue: SQLValue { .int(self) } }
+extension Double: SQLBindable { public var sqlValue: SQLValue { .double(self) } }
+extension Bool: SQLBindable { public var sqlValue: SQLValue { .int(self ? 1 : 0) } }
+extension Data: SQLBindable { public var sqlValue: SQLValue { .blob(self) } }
+extension SQLValue: SQLBindable { public var sqlValue: SQLValue { self } }
 extension Optional: SQLBindable where Wrapped: SQLBindable {
-    var sqlValue: SQLValue { self?.sqlValue ?? .null }
+    public var sqlValue: SQLValue { self?.sqlValue ?? .null }
 }
 
 /// One result row. Columns are addressable by name (case-sensitive, as written in the query).
-struct SQLRow {
-    let columns: [String: Int]
-    let values: [SQLValue]
+@_spi(Lecturas) public struct SQLRow {
+    @_spi(Lecturas) public let columns: [String: Int]
+    @_spi(Lecturas) public let values: [SQLValue]
 
-    subscript(_ name: String) -> SQLValue {
+    @_spi(Lecturas) public subscript(_ name: String) -> SQLValue {
         guard let i = columns[name] else { return .null }
         return values[i]
     }
 
-    func string(_ name: String) -> String? {
+    @_spi(Lecturas) public func string(_ name: String) -> String? {
         switch self[name] {
         case .text(let s): return s
         case .int(let i): return String(i)
@@ -51,7 +52,7 @@ struct SQLRow {
         }
     }
 
-    func double(_ name: String) -> Double? {
+    @_spi(Lecturas) public func double(_ name: String) -> Double? {
         switch self[name] {
         case .double(let d): return d
         case .int(let i): return Double(i)
@@ -60,7 +61,7 @@ struct SQLRow {
         }
     }
 
-    func int(_ name: String) -> Int? {
+    @_spi(Lecturas) public func int(_ name: String) -> Int? {
         switch self[name] {
         case .int(let i): return Int(i)
         case .double(let d): return Int(clamping: d)
@@ -69,9 +70,9 @@ struct SQLRow {
         }
     }
 
-    func bool(_ name: String) -> Bool { (int(name) ?? 0) != 0 }
+    @_spi(Lecturas) public func bool(_ name: String) -> Bool { (int(name) ?? 0) != 0 }
 
-    func int64(_ name: String) -> Int64? {
+    @_spi(Lecturas) public func int64(_ name: String) -> Int64? {
         switch self[name] {
         case .int(let i): return i
         case .double(let d): return Int64(Int(clamping: d))
@@ -80,30 +81,31 @@ struct SQLRow {
         }
     }
 
-    func blob(_ name: String) -> Data? {
+    @_spi(Lecturas) public func blob(_ name: String) -> Data? {
         if case .blob(let d) = self[name] { return d }
         return nil
     }
 
-    func date(_ name: String) -> Date {
+    @_spi(Lecturas) public func date(_ name: String) -> Date {
         Date(timeIntervalSince1970: double(name) ?? 0)
     }
 }
 
-/// Thin SQLite connection wrapper.
+/// Thin SQLite connection wrapper. Exposed to Lecturas as SPI (docs/SPEC.md «Core additions for Lecturas», A0):
+/// `@_spi(Lecturas) import LibretaCore`.
 ///
 /// One instance owns one connection. All access is serialized by a recursive lock so a
 /// connection can be shared between threads, and so a transaction body may issue nested
 /// queries on the same thread. Separate processes (app + CLI) coordinate through WAL mode,
 /// `busy_timeout` and `BEGIN IMMEDIATE` write transactions.
-final class SQLiteDatabase: @unchecked Sendable {
-    let path: String
+@_spi(Lecturas) public final class SQLiteDatabase: @unchecked Sendable {
+    @_spi(Lecturas) public let path: String
     private var handle: OpaquePointer?
     let lock = NSRecursiveLock()
     private var statementCache: [String: OpaquePointer] = [:]
     private(set) var transactionDepth = 0
 
-    init(path: String, busyTimeoutMs: Int32 = 5000) throws {
+    @_spi(Lecturas) public init(path: String, busyTimeoutMs: Int32 = 5000) throws {
         self.path = path
         let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX
         let rc = sqlite3_open_v2(path, &handle, flags, nil)
@@ -143,7 +145,7 @@ final class SQLiteDatabase: @unchecked Sendable {
     }
 
     /// Executes one or more statements without parameters.
-    func exec(_ sql: String) throws {
+    @_spi(Lecturas) public func exec(_ sql: String) throws {
         lock.lock(); defer { lock.unlock() }
         var err: UnsafeMutablePointer<CChar>?
         let rc = sqlite3_exec(handle, sql, nil, nil, &err)
@@ -189,7 +191,7 @@ final class SQLiteDatabase: @unchecked Sendable {
 
     /// Runs a statement that returns no rows. Returns the number of changed rows.
     @discardableResult
-    func run(_ sql: String, _ args: [SQLBindable] = []) throws -> Int {
+    @_spi(Lecturas) public func run(_ sql: String, _ args: [SQLBindable] = []) throws -> Int {
         lock.lock(); defer { lock.unlock() }
         let stmt = try prepared(sql)
         defer { sqlite3_reset(stmt) }
@@ -201,7 +203,7 @@ final class SQLiteDatabase: @unchecked Sendable {
     }
 
     /// Runs a query and returns all rows.
-    func query(_ sql: String, _ args: [SQLBindable] = []) throws -> [SQLRow] {
+    @_spi(Lecturas) public func query(_ sql: String, _ args: [SQLBindable] = []) throws -> [SQLRow] {
         lock.lock(); defer { lock.unlock() }
         let stmt = try prepared(sql)
         defer { sqlite3_reset(stmt) }
@@ -238,11 +240,11 @@ final class SQLiteDatabase: @unchecked Sendable {
         return rows
     }
 
-    func queryOne(_ sql: String, _ args: [SQLBindable] = []) throws -> SQLRow? {
+    @_spi(Lecturas) public func queryOne(_ sql: String, _ args: [SQLBindable] = []) throws -> SQLRow? {
         try query(sql, args).first
     }
 
-    func scalarInt(_ sql: String, _ args: [SQLBindable] = []) throws -> Int {
+    @_spi(Lecturas) public func scalarInt(_ sql: String, _ args: [SQLBindable] = []) throws -> Int {
         guard let row = try query(sql, args).first, let v = row.values.first else { return 0 }
         switch v {
         case .int(let i): return Int(i)
@@ -252,7 +254,7 @@ final class SQLiteDatabase: @unchecked Sendable {
         }
     }
 
-    var isInTransaction: Bool {
+    @_spi(Lecturas) public var isInTransaction: Bool {
         lock.lock(); defer { lock.unlock() }
         return transactionDepth > 0
     }
@@ -261,7 +263,7 @@ final class SQLiteDatabase: @unchecked Sendable {
     /// that concurrent writers (other processes) wait on the busy timeout up front instead of
     /// failing mid-transaction; nested calls use savepoints.
     @discardableResult
-    func writeTransaction<T>(_ body: () throws -> T) throws -> T {
+    @_spi(Lecturas) public func writeTransaction<T>(_ body: () throws -> T) throws -> T {
         lock.lock(); defer { lock.unlock() }
         if transactionDepth > 0 {
             let name = "sp\(transactionDepth)"
@@ -294,7 +296,7 @@ final class SQLiteDatabase: @unchecked Sendable {
     }
 
     /// Runs `body` inside a read transaction for a consistent snapshot across queries.
-    func readTransaction<T>(_ body: () throws -> T) throws -> T {
+    @_spi(Lecturas) public func readTransaction<T>(_ body: () throws -> T) throws -> T {
         lock.lock(); defer { lock.unlock() }
         if transactionDepth > 0 { return try body() }
         try exec("BEGIN DEFERRED")
@@ -306,16 +308,16 @@ final class SQLiteDatabase: @unchecked Sendable {
         return try body()
     }
 
-    var userVersion: Int {
+    @_spi(Lecturas) public var userVersion: Int {
         get { (try? scalarInt("PRAGMA user_version")) ?? 0 }
     }
 
-    func setUserVersion(_ v: Int) throws { try exec("PRAGMA user_version = \(v)") }
+    @_spi(Lecturas) public func setUserVersion(_ v: Int) throws { try exec("PRAGMA user_version = \(v)") }
 
     /// `PRAGMA data_version`: changes whenever another connection commits.
-    func dataVersion() throws -> Int { try scalarInt("PRAGMA data_version") }
+    @_spi(Lecturas) public func dataVersion() throws -> Int { try scalarInt("PRAGMA data_version") }
 
-    func integrityCheck() throws -> String {
+    @_spi(Lecturas) public func integrityCheck() throws -> String {
         try query("PRAGMA integrity_check").first?.string("integrity_check") ?? "unknown"
     }
 }

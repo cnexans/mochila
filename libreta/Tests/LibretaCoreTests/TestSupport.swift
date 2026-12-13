@@ -2,7 +2,7 @@ import XCTest
 import Foundation
 import CoreGraphics
 import ImageIO
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// A clock tests can move: starts at 2026-12-01 00:00 UTC, advances 1 ms per reading, `advance` jumps.
 final class ManualClock: @unchecked Sendable {

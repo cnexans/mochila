@@ -1,0 +1,103 @@
+{
+ "description": "A3 positioned text (docs/SPEC.md «Core additions for Lecturas»): PositionedPageText {text, quads} per page of the reader-*.pdf fixtures (Helvetica without /Widths, TrueType with /Widths and a descriptor, CID /W with a two-scalar glyph, U+FB01 and an astral character, Type3, /Rotate 90/180/270, a crop box, a scaled Form XObject with Ts and Tz, a vertical Identity-V font, inserted line breaks and TJ gaps). Quads: lower-left, lower-right, upper-right, upper-left in displayed page space, 0.01 half away from zero; null for inserted units.",
+ "cases": [
+  {
+   "fn": "pdf.positioned",
+   "in": {
+    "file": "pdf/files/reader-helvetica.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.positioned",
+   "in": {
+    "file": "pdf/files/reader-truetype.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.positioned",
+   "in": {
+    "file": "pdf/files/reader-cid.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.positioned",
+   "in": {
+    "file": "pdf/files/reader-type3.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.positioned",
+   "in": {
+    "file": "pdf/files/reader-rotate90.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.positioned",
+   "in": {
+    "file": "pdf/files/reader-rotate180.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.positioned",
+   "in": {
+    "file": "pdf/files/reader-rotate270.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.positioned",
+   "in": {
+    "file": "pdf/files/reader-cropped.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.positioned",
+   "in": {
+    "file": "pdf/files/reader-form.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.positioned",
+   "in": {
+    "file": "pdf/files/reader-vertical.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.positioned",
+   "in": {
+    "file": "pdf/files/reader-lines.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.positioned",
+   "in": {
+    "file": "pdf/files/reader-navigation.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.positioned",
+   "in": {
+    "file": "pdf/files/reader-navigation.pdf",
+    "page": 3
+   }
+  },
+  {
+   "fn": "pdf.positioned",
+   "in": {
+    "file": "pdf/files/latin.pdf",
+    "page": 0
+   }
+  }
+ ]
+}

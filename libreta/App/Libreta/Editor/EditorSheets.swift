@@ -33,6 +33,10 @@ struct ThumbnailSidebar: View {
                     guard model.pages.indices.contains(i) else { return }
                     withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(model.pages[i].id, anchor: .center) }
                 }
+                // A notebook that opens at a page other than the first (a package received from Lecturas, a search
+                // result, the last page read) shows that page's thumbnail too, not the top of the list.
+                .onAppear { scrollToCurrent(proxy) }
+                .onChange(of: ObjectIdentifier(model)) { scrollToCurrent(proxy) }
                 // Where a selection dragged out of the canvas can be dropped (`EditorModel.selectionDropTarget`).
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.thumbnailArea = $0 }
                 .onDisappear { model.thumbnailArea = .zero }
@@ -42,6 +46,14 @@ struct ThumbnailSidebar: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Miniaturas de páginas")
         .accessibilityIdentifier(AccessibilityID.thumbnails)
+    }
+
+    /// Brings the current page's thumbnail into view without animation (once the lazy list has laid out).
+    private func scrollToCurrent(_ proxy: ScrollViewProxy) {
+        let i = model.currentPageIndex
+        guard i > 0, model.pages.indices.contains(i) else { return }
+        let id = model.pages[i].id
+        DispatchQueue.main.async { proxy.scrollTo(id, anchor: .center) }
     }
 
     private func thumbnail(_ i: Int, _ page: Page) -> some View {

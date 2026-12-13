@@ -1,0 +1,4314 @@
+{
+  "steps": [
+    {
+      "do": "receiveArchive",
+      "out": {
+        "appendedPageIds": ["@id1", "@id2"],
+        "created": true,
+        "message": "Se creó «Notas — Física universitaria, vol. 2» con 2 páginas de Lecturas",
+        "notebook": {
+          "cover": {
+            "color": "#2E4A7D",
+            "design": "classic-blue",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@notas",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a0",
+          "title": "Notas — Física universitaria, vol. 2",
+          "updatedAt": "@t"
+        },
+        "skippedCount": 0,
+        "source": "Lecturas"
+      },
+      "step": 0
+    },
+    {
+      "do": "notebook",
+      "out": {
+        "cover": {
+          "color": "#2E4A7D",
+          "design": "classic-blue",
+          "showTitle": true
+        },
+        "createdAt": "@t",
+        "defaultPaper": {
+          "color": "white",
+          "height": 842,
+          "margin": false,
+          "orientation": "portrait",
+          "size": "custom",
+          "template": "blank",
+          "width": 595
+        },
+        "deletedAt": null,
+        "favorite": false,
+        "folderId": null,
+        "id": "@notas",
+        "lastPageId": null,
+        "openedAt": null,
+        "sortKey": "a0",
+        "title": "Notas — Física universitaria, vol. 2",
+        "updatedAt": "@t"
+      },
+      "step": 1
+    },
+    {
+      "do": "pages",
+      "out": [
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id1",
+          "notebookId": "@notas",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a0",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id2",
+          "notebookId": "@notas",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a1",
+          "updatedAt": "@t"
+        }
+      ],
+      "step": 2
+    },
+    {
+      "do": "elements",
+      "out": [
+        {
+          "bounds": {
+            "h": 60,
+            "w": 523,
+            "x": 36,
+            "y": 36
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#1C1C1EFF",
+            "font": "system",
+            "frame": {
+              "h": 60,
+              "w": 523,
+              "x": 36,
+              "y": 36
+            },
+            "markdown": "Campo de una esfera cargada",
+            "math": [],
+            "mode": "plain",
+            "size": 16
+          },
+          "id": "@id3",
+          "kind": "text",
+          "pageId": "@id2",
+          "updatedAt": "@t",
+          "zKey": "a0"
+        },
+        {
+          "bounds": {
+            "h": 90,
+            "w": 120,
+            "x": 300,
+            "y": 400
+          },
+          "createdAt": "@t",
+          "data": {
+            "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+            "frame": {
+              "h": 90,
+              "w": 120,
+              "x": 300,
+              "y": 400
+            },
+            "rotation": 0
+          },
+          "id": "@id4",
+          "kind": "image",
+          "pageId": "@id2",
+          "updatedAt": "@t",
+          "zKey": "a1"
+        },
+        {
+          "bounds": {
+            "h": 16,
+            "w": 300,
+            "x": 12,
+            "y": 6
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#6B6863FF",
+            "font": "system",
+            "frame": {
+              "h": 16,
+              "w": 300,
+              "x": 12,
+              "y": 6
+            },
+            "markdown": "Física universitaria, vol. 2 · p. 52",
+            "math": [],
+            "mode": "plain",
+            "size": 9
+          },
+          "id": "@id5",
+          "kind": "text",
+          "pageId": "@id2",
+          "updatedAt": "@t",
+          "zKey": "a2"
+        }
+      ],
+      "step": 3
+    },
+    {
+      "do": "links",
+      "out": {
+        "items": [
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@notas",
+            "pageId": "@id1"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@notas",
+            "pageId": "@id2"
+          }
+        ],
+        "links": [
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "notebookId": "@notas",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          }
+        ]
+      },
+      "step": 4
+    },
+    {
+      "do": "assets",
+      "out": [
+        {
+          "byteSize": 163,
+          "createdAt": "@t",
+          "height": 3,
+          "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+          "mime": "image/png",
+          "pageCount": null,
+          "width": 4
+        }
+      ],
+      "step": 5
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "appendedPageIds": [],
+        "created": false,
+        "message": "Ya estaban en «Notas — Física universitaria, vol. 2»: 2 páginas de Lecturas",
+        "notebook": {
+          "cover": {
+            "color": "#2E4A7D",
+            "design": "classic-blue",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@notas",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a0",
+          "title": "Notas — Física universitaria, vol. 2",
+          "updatedAt": "@t"
+        },
+        "skippedCount": 2,
+        "source": "Lecturas"
+      },
+      "step": 6
+    },
+    {
+      "do": "pages",
+      "out": [
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id1",
+          "notebookId": "@notas",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a0",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id2",
+          "notebookId": "@notas",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a1",
+          "updatedAt": "@t"
+        }
+      ],
+      "step": 7
+    },
+    {
+      "do": "addPage",
+      "out": {
+        "op": null,
+        "page": {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@mine",
+          "notebookId": "@notas",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a2",
+          "updatedAt": "@t"
+        }
+      },
+      "step": 8
+    },
+    {
+      "do": "addElements",
+      "out": {
+        "elements": [
+          {
+            "bounds": {
+              "h": 40,
+              "w": 300,
+              "x": 40,
+              "y": 40
+            },
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#1C1C1EFF",
+              "font": "system",
+              "frame": {
+                "h": 40,
+                "w": 300,
+                "x": 40,
+                "y": 40
+              },
+              "markdown": "Mi propia hoja",
+              "math": [],
+              "mode": "plain",
+              "size": 16
+            },
+            "id": "@id6",
+            "kind": "text",
+            "pageId": "@mine",
+            "updatedAt": "@t",
+            "zKey": "a0"
+          }
+        ],
+        "op": null
+      },
+      "step": 9
+    },
+    {
+      "do": "elements",
+      "out": [
+        {
+          "bounds": {
+            "h": 60,
+            "w": 523,
+            "x": 36,
+            "y": 36
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#1C1C1EFF",
+            "font": "system",
+            "frame": {
+              "h": 60,
+              "w": 523,
+              "x": 36,
+              "y": 36
+            },
+            "markdown": "Ley de Gauss: el flujo eléctrico",
+            "math": [],
+            "mode": "plain",
+            "size": 16
+          },
+          "id": "@id7",
+          "kind": "text",
+          "pageId": "@id1",
+          "updatedAt": "@t",
+          "zKey": "a0"
+        },
+        {
+          "bounds": {
+            "h": 22.999999999999986,
+            "w": 85.04999999999998,
+            "x": 69.9,
+            "y": 108.60000000000001
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#1C1C1EFF",
+            "tool": "fountain",
+            "width": 1.4
+          },
+          "id": "@id8",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI",
+          "updatedAt": "@t",
+          "zKey": "a1"
+        },
+        {
+          "bounds": {
+            "h": 16,
+            "w": 300,
+            "x": 12,
+            "y": 6
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#6B6863FF",
+            "font": "system",
+            "frame": {
+              "h": 16,
+              "w": 300,
+              "x": 12,
+              "y": 6
+            },
+            "markdown": "Física universitaria, vol. 2 · p. 47",
+            "math": [],
+            "mode": "plain",
+            "size": 9
+          },
+          "id": "@id9",
+          "kind": "text",
+          "pageId": "@id1",
+          "updatedAt": "@t",
+          "zKey": "a2"
+        }
+      ],
+      "step": 10
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "appendedPageIds": ["@id10", "@id11"],
+        "created": false,
+        "message": "Se agregaron 2 páginas de Lecturas a «Notas — Física universitaria, vol. 2»",
+        "notebook": {
+          "cover": {
+            "color": "#2E4A7D",
+            "design": "classic-blue",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@notas",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a0",
+          "title": "Notas — Física universitaria, vol. 2",
+          "updatedAt": "@t"
+        },
+        "skippedCount": 1,
+        "source": "Lecturas"
+      },
+      "step": 11
+    },
+    {
+      "do": "pages",
+      "out": [
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id1",
+          "notebookId": "@notas",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a0",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id2",
+          "notebookId": "@notas",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a1",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@mine",
+          "notebookId": "@notas",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a2",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id10",
+          "notebookId": "@notas",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a3",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id11",
+          "notebookId": "@notas",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a4",
+          "updatedAt": "@t"
+        }
+      ],
+      "step": 12
+    },
+    {
+      "do": "elements",
+      "out": [
+        {
+          "bounds": {
+            "h": 60,
+            "w": 523,
+            "x": 36,
+            "y": 36
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#1C1C1EFF",
+            "font": "system",
+            "frame": {
+              "h": 60,
+              "w": 523,
+              "x": 36,
+              "y": 36
+            },
+            "markdown": "Ley de Gauss: el flujo eléctrico",
+            "math": [],
+            "mode": "plain",
+            "size": 16
+          },
+          "id": "@id7",
+          "kind": "text",
+          "pageId": "@id1",
+          "updatedAt": "@t",
+          "zKey": "a0"
+        },
+        {
+          "bounds": {
+            "h": 22.999999999999986,
+            "w": 85.04999999999998,
+            "x": 69.9,
+            "y": 108.60000000000001
+          },
+          "createdAt": "@t",
+          "data": {
+            "color": "#1C1C1EFF",
+            "tool": "fountain",
+            "width": 1.4
+          },
+          "id": "@id8",
+          "kind": "stroke",
+          "pageId": "@id1",
+          "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI",
+          "updatedAt": "@t",
+          "zKey": "a1"
+        },
+        {
+          "bounds": {
+            "h": 16,
+            "w": 300,
+            "x": 12,
+            "y": 6
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#6B6863FF",
+            "font": "system",
+            "frame": {
+              "h": 16,
+              "w": 300,
+              "x": 12,
+              "y": 6
+            },
+            "markdown": "Física universitaria, vol. 2 · p. 47",
+            "math": [],
+            "mode": "plain",
+            "size": 9
+          },
+          "id": "@id9",
+          "kind": "text",
+          "pageId": "@id1",
+          "updatedAt": "@t",
+          "zKey": "a2"
+        }
+      ],
+      "step": 13
+    },
+    {
+      "do": "elements",
+      "out": [
+        {
+          "bounds": {
+            "h": 40,
+            "w": 300,
+            "x": 40,
+            "y": 40
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#1C1C1EFF",
+            "font": "system",
+            "frame": {
+              "h": 40,
+              "w": 300,
+              "x": 40,
+              "y": 40
+            },
+            "markdown": "Mi propia hoja",
+            "math": [],
+            "mode": "plain",
+            "size": 16
+          },
+          "id": "@id6",
+          "kind": "text",
+          "pageId": "@mine",
+          "updatedAt": "@t",
+          "zKey": "a0"
+        }
+      ],
+      "step": 14
+    },
+    {
+      "do": "elements",
+      "out": [
+        {
+          "bounds": {
+            "h": 60,
+            "w": 523,
+            "x": 36,
+            "y": 36
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#1C1C1EFF",
+            "font": "system",
+            "frame": {
+              "h": 60,
+              "w": 523,
+              "x": 36,
+              "y": 36
+            },
+            "markdown": "Campo de una esfera cargada (corregido)",
+            "math": [],
+            "mode": "plain",
+            "size": 16
+          },
+          "id": "@id12",
+          "kind": "text",
+          "pageId": "@id10",
+          "updatedAt": "@t",
+          "zKey": "a0"
+        },
+        {
+          "bounds": {
+            "h": 90,
+            "w": 120,
+            "x": 300,
+            "y": 400
+          },
+          "createdAt": "@t",
+          "data": {
+            "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+            "frame": {
+              "h": 90,
+              "w": 120,
+              "x": 300,
+              "y": 400
+            },
+            "rotation": 0
+          },
+          "id": "@id13",
+          "kind": "image",
+          "pageId": "@id10",
+          "updatedAt": "@t",
+          "zKey": "a1"
+        },
+        {
+          "bounds": {
+            "h": 16,
+            "w": 300,
+            "x": 12,
+            "y": 6
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#6B6863FF",
+            "font": "system",
+            "frame": {
+              "h": 16,
+              "w": 300,
+              "x": 12,
+              "y": 6
+            },
+            "markdown": "Física universitaria, vol. 2 · p. 52",
+            "math": [],
+            "mode": "plain",
+            "size": 9
+          },
+          "id": "@id14",
+          "kind": "text",
+          "pageId": "@id10",
+          "updatedAt": "@t",
+          "zKey": "a2"
+        }
+      ],
+      "step": 15
+    },
+    {
+      "do": "links",
+      "out": {
+        "items": [
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@notas",
+            "pageId": "@id1"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@notas",
+            "pageId": "@id2"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:5555eeee6666ffff",
+            "notebookId": "@notas",
+            "pageId": "@id10"
+          },
+          {
+            "key": "sheet:shs3222222222aaa:7777aaaa8888bbbb",
+            "notebookId": "@notas",
+            "pageId": "@id11"
+          }
+        ],
+        "links": [
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "notebookId": "@notas",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          }
+        ]
+      },
+      "step": 16
+    },
+    {
+      "do": "search",
+      "out": [
+        {
+          "elementId": "@id12",
+          "kind": "text",
+          "matches": [
+            [29, 38]
+          ],
+          "notebookId": "@notas",
+          "notebookTitle": "Notas — Física universitaria, vol. 2",
+          "pageId": "@id10",
+          "pageNumber": 4,
+          "snippet": "Campo de una esfera cargada («corregido»)",
+          "text": "Campo de una esfera cargada (corregido)"
+        }
+      ],
+      "step": 17
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "appendedPageIds": ["@id15"],
+        "created": false,
+        "message": "Se agregó 1 página de Lecturas a «Notas — Física universitaria, vol. 2»",
+        "notebook": {
+          "cover": {
+            "color": "#2E4A7D",
+            "design": "classic-blue",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@notas",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a0",
+          "title": "Notas — Física universitaria, vol. 2",
+          "updatedAt": "@t"
+        },
+        "skippedCount": 0,
+        "source": "Lecturas"
+      },
+      "step": 18
+    },
+    {
+      "do": "search",
+      "out": [
+        {
+          "elementId": null,
+          "kind": "pdf",
+          "matches": [
+            [12, 20]
+          ],
+          "notebookId": "@notas",
+          "notebookTitle": "Notas — Física universitaria, vol. 2",
+          "pageId": "@id15",
+          "pageNumber": 6,
+          "snippet": "Página dos: «ecuación» de segundo grado AB C",
+          "text": "Página dos: ecuación de segundo grado AB C"
+        }
+      ],
+      "step": 19
+    },
+    {
+      "do": "assets",
+      "out": [
+        {
+          "byteSize": 1458,
+          "createdAt": "@t",
+          "height": null,
+          "id": "3e2a34336a06615b9710e3f612e17fb00d88e64608d91af0b948ab1dd94f5210",
+          "mime": "application/pdf",
+          "pageCount": 2,
+          "width": null
+        },
+        {
+          "byteSize": 163,
+          "createdAt": "@t",
+          "height": 3,
+          "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+          "mime": "image/png",
+          "pageCount": null,
+          "width": 4
+        }
+      ],
+      "step": 20
+    },
+    {
+      "do": "deletePages",
+      "out": {
+        "op": null
+      },
+      "step": 21
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "appendedPageIds": [],
+        "created": false,
+        "message": "Ya estaban en «Notas — Física universitaria, vol. 2»: 2 páginas de Lecturas",
+        "notebook": {
+          "cover": {
+            "color": "#2E4A7D",
+            "design": "classic-blue",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@notas",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a0",
+          "title": "Notas — Física universitaria, vol. 2",
+          "updatedAt": "@t"
+        },
+        "skippedCount": 2,
+        "source": "Lecturas"
+      },
+      "step": 22
+    },
+    {
+      "do": "pages",
+      "out": [
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": "@t",
+          "id": "@id1",
+          "notebookId": "@notas",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a0",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id2",
+          "notebookId": "@notas",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a1",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@mine",
+          "notebookId": "@notas",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a2",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id10",
+          "notebookId": "@notas",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a3",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id11",
+          "notebookId": "@notas",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a4",
+          "updatedAt": "@t"
+        },
+        {
+          "background": {
+            "assetId": "3e2a34336a06615b9710e3f612e17fb00d88e64608d91af0b948ab1dd94f5210",
+            "kind": "pdf",
+            "pageIndex": 1
+          },
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id15",
+          "notebookId": "@notas",
+          "paper": {
+            "color": "white",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595.28
+          },
+          "sortKey": "a5",
+          "updatedAt": "@t"
+        }
+      ],
+      "step": 23
+    },
+    {
+      "do": "trashNotebook",
+      "out": null,
+      "step": 24
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "appendedPageIds": ["@id16", "@id17", "@id18"],
+        "created": true,
+        "message": "Se creó «Notas — Física universitaria, vol. 2» con 3 páginas de Lecturas",
+        "notebook": {
+          "cover": {
+            "color": "#2E4A7D",
+            "design": "classic-blue",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@notas2",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a1",
+          "title": "Notas — Física universitaria, vol. 2",
+          "updatedAt": "@t"
+        },
+        "skippedCount": 0,
+        "source": "Lecturas"
+      },
+      "step": 25
+    },
+    {
+      "do": "pages",
+      "out": [
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id16",
+          "notebookId": "@notas2",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a0",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id17",
+          "notebookId": "@notas2",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a1",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id18",
+          "notebookId": "@notas2",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a2",
+          "updatedAt": "@t"
+        }
+      ],
+      "step": 26
+    },
+    {
+      "do": "notebooks",
+      "out": [
+        {
+          "firstPage": "@id2",
+          "id": "@notas",
+          "pageCount": 5,
+          "title": "Notas — Física universitaria, vol. 2"
+        }
+      ],
+      "step": 27
+    },
+    {
+      "do": "pages",
+      "out": [
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": "@t",
+          "id": "@id1",
+          "notebookId": "@notas",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a0",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id2",
+          "notebookId": "@notas",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a1",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@mine",
+          "notebookId": "@notas",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a2",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id10",
+          "notebookId": "@notas",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a3",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id11",
+          "notebookId": "@notas",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a4",
+          "updatedAt": "@t"
+        },
+        {
+          "background": {
+            "assetId": "3e2a34336a06615b9710e3f612e17fb00d88e64608d91af0b948ab1dd94f5210",
+            "kind": "pdf",
+            "pageIndex": 1
+          },
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id15",
+          "notebookId": "@notas",
+          "paper": {
+            "color": "white",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595.28
+          },
+          "sortKey": "a5",
+          "updatedAt": "@t"
+        }
+      ],
+      "step": 28
+    },
+    {
+      "do": "links",
+      "out": {
+        "items": [
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@notas",
+            "pageId": "@id1"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@notas",
+            "pageId": "@id2"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:5555eeee6666ffff",
+            "notebookId": "@notas",
+            "pageId": "@id10"
+          },
+          {
+            "key": "sheet:shs3222222222aaa:7777aaaa8888bbbb",
+            "notebookId": "@notas",
+            "pageId": "@id11"
+          },
+          {
+            "key": "page:snd22222222222aa",
+            "notebookId": "@notas",
+            "pageId": "@id15"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@notas2",
+            "pageId": "@id16"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:5555eeee6666ffff",
+            "notebookId": "@notas2",
+            "pageId": "@id17"
+          },
+          {
+            "key": "sheet:shs3222222222aaa:7777aaaa8888bbbb",
+            "notebookId": "@notas2",
+            "pageId": "@id18"
+          }
+        ],
+        "links": [
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "notebookId": "@notas2",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          }
+        ]
+      },
+      "step": 29
+    },
+    {
+      "do": "restoreNotebook",
+      "out": null,
+      "step": 30
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "appendedPageIds": ["@id19"],
+        "created": false,
+        "message": "Se agregó 1 página de Lecturas a «Notas — Física universitaria, vol. 2»",
+        "notebook": {
+          "cover": {
+            "color": "#2E4A7D",
+            "design": "classic-blue",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@notas2",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a1",
+          "title": "Notas — Física universitaria, vol. 2",
+          "updatedAt": "@t"
+        },
+        "skippedCount": 0,
+        "source": "Lecturas"
+      },
+      "step": 31
+    },
+    {
+      "do": "links",
+      "out": {
+        "items": [
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@notas",
+            "pageId": "@id1"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@notas",
+            "pageId": "@id2"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:5555eeee6666ffff",
+            "notebookId": "@notas",
+            "pageId": "@id10"
+          },
+          {
+            "key": "sheet:shs3222222222aaa:7777aaaa8888bbbb",
+            "notebookId": "@notas",
+            "pageId": "@id11"
+          },
+          {
+            "key": "page:snd22222222222aa",
+            "notebookId": "@notas",
+            "pageId": "@id15"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@notas2",
+            "pageId": "@id16"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:5555eeee6666ffff",
+            "notebookId": "@notas2",
+            "pageId": "@id17"
+          },
+          {
+            "key": "sheet:shs3222222222aaa:7777aaaa8888bbbb",
+            "notebookId": "@notas2",
+            "pageId": "@id18"
+          },
+          {
+            "key": "page:snd22222222222aa",
+            "notebookId": "@notas2",
+            "pageId": "@id19"
+          }
+        ],
+        "links": [
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "notebookId": "@notas2",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          }
+        ]
+      },
+      "step": 32
+    },
+    {
+      "do": "trashNotebook",
+      "out": null,
+      "step": 33
+    },
+    {
+      "do": "deleteNotebookForever",
+      "out": null,
+      "step": 34
+    },
+    {
+      "do": "links",
+      "out": {
+        "items": [
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@notas",
+            "pageId": "@id1"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@notas",
+            "pageId": "@id2"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:5555eeee6666ffff",
+            "notebookId": "@notas",
+            "pageId": "@id10"
+          },
+          {
+            "key": "sheet:shs3222222222aaa:7777aaaa8888bbbb",
+            "notebookId": "@notas",
+            "pageId": "@id11"
+          },
+          {
+            "key": "page:snd22222222222aa",
+            "notebookId": "@notas",
+            "pageId": "@id15"
+          }
+        ],
+        "links": []
+      },
+      "step": 35
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "appendedPageIds": ["@id20", "@id21"],
+        "created": true,
+        "message": "Se creó «Notas — Física universitaria, vol. 2» con 2 páginas de Lecturas",
+        "notebook": {
+          "cover": {
+            "color": "#2E4A7D",
+            "design": "classic-blue",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@notas3",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a1",
+          "title": "Notas — Física universitaria, vol. 2",
+          "updatedAt": "@t"
+        },
+        "skippedCount": 0,
+        "source": "Lecturas"
+      },
+      "step": 36
+    },
+    {
+      "do": "links",
+      "out": {
+        "items": [
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@notas",
+            "pageId": "@id1"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@notas",
+            "pageId": "@id2"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:5555eeee6666ffff",
+            "notebookId": "@notas",
+            "pageId": "@id10"
+          },
+          {
+            "key": "sheet:shs3222222222aaa:7777aaaa8888bbbb",
+            "notebookId": "@notas",
+            "pageId": "@id11"
+          },
+          {
+            "key": "page:snd22222222222aa",
+            "notebookId": "@notas",
+            "pageId": "@id15"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@notas3",
+            "pageId": "@id20"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@notas3",
+            "pageId": "@id21"
+          }
+        ],
+        "links": [
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "notebookId": "@notas3",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          }
+        ]
+      },
+      "step": 37
+    },
+    {
+      "do": "createFolder",
+      "out": {
+        "createdAt": "@t",
+        "deletedAt": null,
+        "id": "@carpeta",
+        "parentId": null,
+        "sortKey": "a0",
+        "title": "Lecturas",
+        "updatedAt": "@t"
+      },
+      "step": 38
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "appendedPageIds": ["@id22"],
+        "created": true,
+        "message": "Se creó «Notas — Cálculo» con 1 página de Lecturas",
+        "notebook": {
+          "cover": {
+            "color": "#7A2E2E",
+            "design": "classic-red",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": "@carpeta",
+          "id": "@otro",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a0",
+          "title": "Notas — Cálculo",
+          "updatedAt": "@t"
+        },
+        "skippedCount": 0,
+        "source": "Lecturas"
+      },
+      "step": 39
+    },
+    {
+      "do": "notebooks",
+      "out": [
+        {
+          "firstPage": "@id22",
+          "id": "@otro",
+          "pageCount": 1,
+          "title": "Notas — Cálculo"
+        }
+      ],
+      "step": 40
+    },
+    {
+      "do": "duplicateNotebook",
+      "out": {
+        "cover": {
+          "color": "#2E4A7D",
+          "design": "classic-blue",
+          "showTitle": true
+        },
+        "createdAt": "@t",
+        "defaultPaper": {
+          "color": "white",
+          "height": 842,
+          "margin": false,
+          "orientation": "portrait",
+          "size": "custom",
+          "template": "blank",
+          "width": 595
+        },
+        "deletedAt": null,
+        "favorite": false,
+        "folderId": null,
+        "id": "@copia",
+        "lastPageId": null,
+        "openedAt": null,
+        "sortKey": "a2",
+        "title": "Notas — Física universitaria, vol. 2 (copia)",
+        "updatedAt": "@t"
+      },
+      "step": 41
+    },
+    {
+      "do": "renameNotebook",
+      "out": {
+        "cover": {
+          "color": "#2E4A7D",
+          "design": "classic-blue",
+          "showTitle": true
+        },
+        "createdAt": "@t",
+        "defaultPaper": {
+          "color": "white",
+          "height": 842,
+          "margin": false,
+          "orientation": "portrait",
+          "size": "custom",
+          "template": "blank",
+          "width": 595
+        },
+        "deletedAt": null,
+        "favorite": false,
+        "folderId": null,
+        "id": "@notas3",
+        "lastPageId": null,
+        "openedAt": null,
+        "sortKey": "a1",
+        "title": "Mis notas de física",
+        "updatedAt": "@t"
+      },
+      "step": 42
+    },
+    {
+      "do": "moveNotebook",
+      "out": {
+        "cover": {
+          "color": "#2E4A7D",
+          "design": "classic-blue",
+          "showTitle": true
+        },
+        "createdAt": "@t",
+        "defaultPaper": {
+          "color": "white",
+          "height": 842,
+          "margin": false,
+          "orientation": "portrait",
+          "size": "custom",
+          "template": "blank",
+          "width": 595
+        },
+        "deletedAt": null,
+        "favorite": false,
+        "folderId": "@carpeta",
+        "id": "@notas3",
+        "lastPageId": null,
+        "openedAt": null,
+        "sortKey": "a1",
+        "title": "Mis notas de física",
+        "updatedAt": "@t"
+      },
+      "step": 43
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "appendedPageIds": ["@id23", "@id24"],
+        "created": false,
+        "message": "Se agregaron 2 páginas de Lecturas a «Mis notas de física»",
+        "notebook": {
+          "cover": {
+            "color": "#2E4A7D",
+            "design": "classic-blue",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": "@carpeta",
+          "id": "@notas3",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a1",
+          "title": "Mis notas de física",
+          "updatedAt": "@t"
+        },
+        "skippedCount": 1,
+        "source": "Lecturas"
+      },
+      "step": 44
+    },
+    {
+      "do": "links",
+      "out": {
+        "items": [
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@notas",
+            "pageId": "@id1"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@notas",
+            "pageId": "@id2"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:5555eeee6666ffff",
+            "notebookId": "@notas",
+            "pageId": "@id10"
+          },
+          {
+            "key": "sheet:shs3222222222aaa:7777aaaa8888bbbb",
+            "notebookId": "@notas",
+            "pageId": "@id11"
+          },
+          {
+            "key": "page:snd22222222222aa",
+            "notebookId": "@notas",
+            "pageId": "@id15"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@notas3",
+            "pageId": "@id20"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@notas3",
+            "pageId": "@id21"
+          },
+          {
+            "key": "sheet:sho1222222222aaa:9999aaaa0000bbbb",
+            "notebookId": "@otro",
+            "pageId": "@id22"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:5555eeee6666ffff",
+            "notebookId": "@notas3",
+            "pageId": "@id23"
+          },
+          {
+            "key": "sheet:shs3222222222aaa:7777aaaa8888bbbb",
+            "notebookId": "@notas3",
+            "pageId": "@id24"
+          }
+        ],
+        "links": [
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752",
+            "notebookId": "@otro",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          },
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "notebookId": "@notas3",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          }
+        ]
+      },
+      "step": 45
+    },
+    {
+      "do": "exportNotebook",
+      "out": {
+        "assets": [],
+        "elements": [
+          {
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#1C1C1EFF",
+              "font": "system",
+              "frame": {
+                "h": 60,
+                "w": 523,
+                "x": 36,
+                "y": 36
+              },
+              "markdown": "Límites y continuidad",
+              "math": [],
+              "mode": "plain",
+              "size": 16
+            },
+            "id": "@id25",
+            "kind": "text",
+            "pageId": "@id22",
+            "updatedAt": "@t",
+            "zKey": "a0"
+          }
+        ],
+        "format": "libreta",
+        "link": {
+          "key": "lecturas-book:60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752",
+          "receivedItems": [
+            {
+              "key": "sheet:sho1222222222aaa:9999aaaa0000bbbb",
+              "pageId": "@id22"
+            }
+          ],
+          "source": "Lecturas"
+        },
+        "notebook": {
+          "cover": {
+            "color": "#7A2E2E",
+            "design": "classic-red",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "id": "@otro",
+          "title": "Notas — Cálculo",
+          "updatedAt": "@t"
+        },
+        "pages": [
+          {
+            "background": null,
+            "bookmarked": false,
+            "createdAt": "@t",
+            "id": "@id22",
+            "paper": {
+              "color": "white",
+              "height": 842,
+              "margin": false,
+              "orientation": "portrait",
+              "size": "custom",
+              "template": "blank",
+              "width": 595
+            },
+            "sortKey": "a0",
+            "updatedAt": "@t"
+          }
+        ],
+        "version": 1
+      },
+      "step": 46
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "assetCount": 1,
+        "elementCount": 6,
+        "notebook": {
+          "cover": {
+            "color": "#2E4A7D",
+            "design": "classic-blue",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@plano",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a3",
+          "title": "Notas — Física universitaria, vol. 2",
+          "updatedAt": "@t"
+        },
+        "pageCount": 2
+      },
+      "step": 47
+    },
+    {
+      "do": "openArchive",
+      "out": {
+        "imported": {
+          "assetCount": 2,
+          "elementCount": 5,
+          "notebook": {
+            "cover": {
+              "color": "#5A3A28",
+              "design": "leather",
+              "showTitle": true
+            },
+            "createdAt": "@t",
+            "defaultPaper": {
+              "color": "yellow",
+              "height": 792,
+              "margin": true,
+              "orientation": "portrait",
+              "size": "letter",
+              "template": "ruled-narrow",
+              "width": 612
+            },
+            "deletedAt": null,
+            "favorite": false,
+            "folderId": null,
+            "id": "@abierto",
+            "lastPageId": null,
+            "openedAt": null,
+            "sortKey": "a4",
+            "title": "Física II · apuntes",
+            "updatedAt": "@t"
+          },
+          "pageCount": 3
+        }
+      },
+      "step": 48
+    },
+    {
+      "do": "openArchive",
+      "out": {
+        "received": {
+          "appendedPageIds": [],
+          "created": false,
+          "message": "Ya estaban en «Notas — Cálculo»: 1 página de Lecturas",
+          "notebook": {
+            "cover": {
+              "color": "#7A2E2E",
+              "design": "classic-red",
+              "showTitle": true
+            },
+            "createdAt": "@t",
+            "defaultPaper": {
+              "color": "white",
+              "height": 842,
+              "margin": false,
+              "orientation": "portrait",
+              "size": "custom",
+              "template": "blank",
+              "width": 595
+            },
+            "deletedAt": null,
+            "favorite": false,
+            "folderId": "@carpeta",
+            "id": "@otro",
+            "lastPageId": null,
+            "openedAt": null,
+            "sortKey": "a0",
+            "title": "Notas — Cálculo",
+            "updatedAt": "@t"
+          },
+          "skippedCount": 1,
+          "source": "Lecturas"
+        }
+      },
+      "step": 49
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "appendedPageIds": ["@id26", "@id27"],
+        "created": true,
+        "message": "Se creó «Notas — Óptica» con 2 páginas de Lecturas",
+        "notebook": {
+          "cover": {
+            "color": "#2E4A7D",
+            "design": "classic-blue",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@id28",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a5",
+          "title": "Notas — Óptica",
+          "updatedAt": "@t"
+        },
+        "skippedCount": 0,
+        "source": "Lecturas"
+      },
+      "step": 50
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "appendedPageIds": ["@id29", "@id30"],
+        "created": true,
+        "message": "Se creó «Notas — Física universitaria, vol. 2» con 2 páginas de Lecturas",
+        "notebook": {
+          "cover": {
+            "color": "#2E4A7D",
+            "design": "classic-blue",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@id31",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a6",
+          "title": "Notas — Física universitaria, vol. 2",
+          "updatedAt": "@t"
+        },
+        "skippedCount": 0,
+        "source": "Lecturas"
+      },
+      "step": 51
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: append.notebookKey no es válido"
+        }
+      },
+      "step": 52
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: append.notebookKey no es válido"
+        }
+      },
+      "step": 53
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: append.notebookKey no es válido"
+        }
+      },
+      "step": 54
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: append.notebookKey no es válido"
+        }
+      },
+      "step": 55
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: append.title no es válido"
+        }
+      },
+      "step": 56
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: append.source no es válido"
+        }
+      },
+      "step": 57
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: append.source no es válido"
+        }
+      },
+      "step": 58
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: append.source no es válido"
+        }
+      },
+      "step": 59
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: append.items no coincide con las páginas del archivo"
+        }
+      },
+      "step": 60
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: append.items no coincide con las páginas del archivo"
+        }
+      },
+      "step": 61
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: append.items no coincide con las páginas del archivo"
+        }
+      },
+      "step": 62
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: append.items no coincide con las páginas del archivo"
+        }
+      },
+      "step": 63
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: append.items tiene claves repetidas"
+        }
+      },
+      "step": 64
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: append.items[1].key no es válida"
+        }
+      },
+      "step": 65
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: append.items[1].key no es válida"
+        }
+      },
+      "step": 66
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: append.items[1].key no es válida"
+        }
+      },
+      "step": 67
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "appendedPageIds": ["@id32", "@id33"],
+        "created": true,
+        "message": "Se creó «Notas — Física universitaria, vol. 2» con 2 páginas de Lecturas 2",
+        "notebook": {
+          "cover": {
+            "color": "#2E4A7D",
+            "design": "classic-blue",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@id34",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a7",
+          "title": "Notas — Física universitaria, vol. 2",
+          "updatedAt": "@t"
+        },
+        "skippedCount": 0,
+        "source": "Lecturas 2"
+      },
+      "step": 68
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: append no es un objeto"
+        }
+      },
+      "step": 69
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: falta append"
+        }
+      },
+      "step": 70
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "hint": "Actualiza Libreta",
+          "message": "El archivo .libreta es de una versión más nueva (2)"
+        }
+      },
+      "step": 71
+    },
+    {
+      "do": "links",
+      "out": {
+        "items": [
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@notas",
+            "pageId": "@id1"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@notas",
+            "pageId": "@id2"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:5555eeee6666ffff",
+            "notebookId": "@notas",
+            "pageId": "@id10"
+          },
+          {
+            "key": "sheet:shs3222222222aaa:7777aaaa8888bbbb",
+            "notebookId": "@notas",
+            "pageId": "@id11"
+          },
+          {
+            "key": "page:snd22222222222aa",
+            "notebookId": "@notas",
+            "pageId": "@id15"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@notas3",
+            "pageId": "@id20"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@notas3",
+            "pageId": "@id21"
+          },
+          {
+            "key": "sheet:sho1222222222aaa:9999aaaa0000bbbb",
+            "notebookId": "@otro",
+            "pageId": "@id22"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:5555eeee6666ffff",
+            "notebookId": "@notas3",
+            "pageId": "@id23"
+          },
+          {
+            "key": "sheet:shs3222222222aaa:7777aaaa8888bbbb",
+            "notebookId": "@notas3",
+            "pageId": "@id24"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@id28",
+            "pageId": "@id26"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@id28",
+            "pageId": "@id27"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@id31",
+            "pageId": "@id29"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@id31",
+            "pageId": "@id30"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@id34",
+            "pageId": "@id32"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@id34",
+            "pageId": "@id33"
+          }
+        ],
+        "links": [
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752",
+            "notebookId": "@otro",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          },
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "notebookId": "@notas3",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          },
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:sin-titulo",
+            "notebookId": "@id31",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          },
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:titulo",
+            "notebookId": "@id28",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          },
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:x",
+            "notebookId": "@id34",
+            "source": "Lecturas 2",
+            "updatedAt": "@t"
+          }
+        ]
+      },
+      "step": 72
+    },
+    {
+      "do": "notebooks",
+      "out": [
+        {
+          "firstPage": "@id35",
+          "id": "@abierto",
+          "pageCount": 3,
+          "title": "Física II · apuntes"
+        },
+        {
+          "firstPage": "@id20",
+          "id": "@notas3",
+          "pageCount": 4,
+          "title": "Mis notas de física"
+        },
+        {
+          "firstPage": "@id22",
+          "id": "@otro",
+          "pageCount": 1,
+          "title": "Notas — Cálculo"
+        },
+        {
+          "firstPage": "@id2",
+          "id": "@notas",
+          "pageCount": 5,
+          "title": "Notas — Física universitaria, vol. 2"
+        },
+        {
+          "firstPage": "@id36",
+          "id": "@plano",
+          "pageCount": 2,
+          "title": "Notas — Física universitaria, vol. 2"
+        },
+        {
+          "firstPage": "@id29",
+          "id": "@id31",
+          "pageCount": 2,
+          "title": "Notas — Física universitaria, vol. 2"
+        },
+        {
+          "firstPage": "@id32",
+          "id": "@id34",
+          "pageCount": 2,
+          "title": "Notas — Física universitaria, vol. 2"
+        },
+        {
+          "firstPage": "@id37",
+          "id": "@copia",
+          "pageCount": 2,
+          "title": "Notas — Física universitaria, vol. 2 (copia)"
+        },
+        {
+          "firstPage": "@id26",
+          "id": "@id28",
+          "pageCount": 2,
+          "title": "Notas — Óptica"
+        }
+      ],
+      "step": 73
+    },
+    {
+      "do": "exportNotebook",
+      "out": {
+        "assets": [
+          {
+            "data": "<163 bytes>",
+            "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+            "mime": "image/png"
+          }
+        ],
+        "elements": [
+          {
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#1C1C1EFF",
+              "font": "system",
+              "frame": {
+                "h": 60,
+                "w": 523,
+                "x": 36,
+                "y": 36
+              },
+              "markdown": "Ley de Gauss: el flujo eléctrico",
+              "math": [],
+              "mode": "plain",
+              "size": 16
+            },
+            "id": "@id38",
+            "kind": "text",
+            "pageId": "@id20",
+            "updatedAt": "@t",
+            "zKey": "a0"
+          },
+          {
+            "createdAt": "@t",
+            "data": {
+              "color": "#1C1C1EFF",
+              "tool": "fountain",
+              "width": 1.4
+            },
+            "id": "@id39",
+            "kind": "stroke",
+            "pageId": "@id20",
+            "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI",
+            "updatedAt": "@t",
+            "zKey": "a1"
+          },
+          {
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#6B6863FF",
+              "font": "system",
+              "frame": {
+                "h": 16,
+                "w": 300,
+                "x": 12,
+                "y": 6
+              },
+              "markdown": "Física universitaria, vol. 2 · p. 47",
+              "math": [],
+              "mode": "plain",
+              "size": 9
+            },
+            "id": "@id40",
+            "kind": "text",
+            "pageId": "@id20",
+            "updatedAt": "@t",
+            "zKey": "a2"
+          },
+          {
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#1C1C1EFF",
+              "font": "system",
+              "frame": {
+                "h": 60,
+                "w": 523,
+                "x": 36,
+                "y": 36
+              },
+              "markdown": "Campo de una esfera cargada",
+              "math": [],
+              "mode": "plain",
+              "size": 16
+            },
+            "id": "@id41",
+            "kind": "text",
+            "pageId": "@id21",
+            "updatedAt": "@t",
+            "zKey": "a0"
+          },
+          {
+            "createdAt": "@t",
+            "data": {
+              "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+              "frame": {
+                "h": 90,
+                "w": 120,
+                "x": 300,
+                "y": 400
+              },
+              "rotation": 0
+            },
+            "id": "@id42",
+            "kind": "image",
+            "pageId": "@id21",
+            "updatedAt": "@t",
+            "zKey": "a1"
+          },
+          {
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#6B6863FF",
+              "font": "system",
+              "frame": {
+                "h": 16,
+                "w": 300,
+                "x": 12,
+                "y": 6
+              },
+              "markdown": "Física universitaria, vol. 2 · p. 52",
+              "math": [],
+              "mode": "plain",
+              "size": 9
+            },
+            "id": "@id43",
+            "kind": "text",
+            "pageId": "@id21",
+            "updatedAt": "@t",
+            "zKey": "a2"
+          },
+          {
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#1C1C1EFF",
+              "font": "system",
+              "frame": {
+                "h": 60,
+                "w": 523,
+                "x": 36,
+                "y": 36
+              },
+              "markdown": "Campo de una esfera cargada (corregido)",
+              "math": [],
+              "mode": "plain",
+              "size": 16
+            },
+            "id": "@id44",
+            "kind": "text",
+            "pageId": "@id23",
+            "updatedAt": "@t",
+            "zKey": "a0"
+          },
+          {
+            "createdAt": "@t",
+            "data": {
+              "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+              "frame": {
+                "h": 90,
+                "w": 120,
+                "x": 300,
+                "y": 400
+              },
+              "rotation": 0
+            },
+            "id": "@id45",
+            "kind": "image",
+            "pageId": "@id23",
+            "updatedAt": "@t",
+            "zKey": "a1"
+          },
+          {
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#6B6863FF",
+              "font": "system",
+              "frame": {
+                "h": 16,
+                "w": 300,
+                "x": 12,
+                "y": 6
+              },
+              "markdown": "Física universitaria, vol. 2 · p. 52",
+              "math": [],
+              "mode": "plain",
+              "size": 9
+            },
+            "id": "@id46",
+            "kind": "text",
+            "pageId": "@id23",
+            "updatedAt": "@t",
+            "zKey": "a2"
+          },
+          {
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#1C1C1EFF",
+              "font": "system",
+              "frame": {
+                "h": 60,
+                "w": 523,
+                "x": 36,
+                "y": 36
+              },
+              "markdown": "Potencial: integral de línea del campo",
+              "math": [],
+              "mode": "plain",
+              "size": 16
+            },
+            "id": "@id47",
+            "kind": "text",
+            "pageId": "@id24",
+            "updatedAt": "@t",
+            "zKey": "a0"
+          },
+          {
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#6B6863FF",
+              "font": "system",
+              "frame": {
+                "h": 16,
+                "w": 300,
+                "x": 12,
+                "y": 6
+              },
+              "markdown": "Física universitaria, vol. 2 · p. 81",
+              "math": [],
+              "mode": "plain",
+              "size": 9
+            },
+            "id": "@id48",
+            "kind": "text",
+            "pageId": "@id24",
+            "updatedAt": "@t",
+            "zKey": "a1"
+          }
+        ],
+        "format": "libreta",
+        "link": {
+          "key": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+          "receivedItems": [
+            {
+              "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+              "pageId": "@id20"
+            },
+            {
+              "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+              "pageId": "@id21"
+            },
+            {
+              "key": "sheet:shs2222222222aaa:5555eeee6666ffff",
+              "pageId": "@id23"
+            },
+            {
+              "key": "sheet:shs3222222222aaa:7777aaaa8888bbbb",
+              "pageId": "@id24"
+            }
+          ],
+          "source": "Lecturas"
+        },
+        "notebook": {
+          "cover": {
+            "color": "#2E4A7D",
+            "design": "classic-blue",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "id": "@notas3",
+          "title": "Mis notas de física",
+          "updatedAt": "@t"
+        },
+        "pages": [
+          {
+            "background": null,
+            "bookmarked": false,
+            "createdAt": "@t",
+            "id": "@id20",
+            "paper": {
+              "color": "white",
+              "height": 842,
+              "margin": false,
+              "orientation": "portrait",
+              "size": "custom",
+              "template": "blank",
+              "width": 595
+            },
+            "sortKey": "a0",
+            "updatedAt": "@t"
+          },
+          {
+            "background": null,
+            "bookmarked": false,
+            "createdAt": "@t",
+            "id": "@id21",
+            "paper": {
+              "color": "white",
+              "height": 842,
+              "margin": false,
+              "orientation": "portrait",
+              "size": "custom",
+              "template": "blank",
+              "width": 595
+            },
+            "sortKey": "a1",
+            "updatedAt": "@t"
+          },
+          {
+            "background": null,
+            "bookmarked": false,
+            "createdAt": "@t",
+            "id": "@id23",
+            "paper": {
+              "color": "white",
+              "height": 842,
+              "margin": false,
+              "orientation": "portrait",
+              "size": "custom",
+              "template": "blank",
+              "width": 595
+            },
+            "sortKey": "a2",
+            "updatedAt": "@t"
+          },
+          {
+            "background": null,
+            "bookmarked": false,
+            "createdAt": "@t",
+            "id": "@id24",
+            "paper": {
+              "color": "white",
+              "height": 842,
+              "margin": false,
+              "orientation": "portrait",
+              "size": "custom",
+              "template": "blank",
+              "width": 595
+            },
+            "sortKey": "a3",
+            "updatedAt": "@t"
+          }
+        ],
+        "version": 1
+      },
+      "step": 74
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "assetCount": 1,
+        "elementCount": 11,
+        "notebook": {
+          "cover": {
+            "color": "#2E4A7D",
+            "design": "classic-blue",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@copiaSinEnlace",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a8",
+          "title": "Mis notas de física",
+          "updatedAt": "@t"
+        },
+        "pageCount": 4
+      },
+      "step": 75
+    },
+    {
+      "do": "links",
+      "out": {
+        "items": [
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@notas",
+            "pageId": "@id1"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@notas",
+            "pageId": "@id2"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:5555eeee6666ffff",
+            "notebookId": "@notas",
+            "pageId": "@id10"
+          },
+          {
+            "key": "sheet:shs3222222222aaa:7777aaaa8888bbbb",
+            "notebookId": "@notas",
+            "pageId": "@id11"
+          },
+          {
+            "key": "page:snd22222222222aa",
+            "notebookId": "@notas",
+            "pageId": "@id15"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@notas3",
+            "pageId": "@id20"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@notas3",
+            "pageId": "@id21"
+          },
+          {
+            "key": "sheet:sho1222222222aaa:9999aaaa0000bbbb",
+            "notebookId": "@otro",
+            "pageId": "@id22"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:5555eeee6666ffff",
+            "notebookId": "@notas3",
+            "pageId": "@id23"
+          },
+          {
+            "key": "sheet:shs3222222222aaa:7777aaaa8888bbbb",
+            "notebookId": "@notas3",
+            "pageId": "@id24"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@id28",
+            "pageId": "@id26"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@id28",
+            "pageId": "@id27"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@id31",
+            "pageId": "@id29"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@id31",
+            "pageId": "@id30"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@id34",
+            "pageId": "@id32"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@id34",
+            "pageId": "@id33"
+          }
+        ],
+        "links": [
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752",
+            "notebookId": "@otro",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          },
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "notebookId": "@notas3",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          },
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:sin-titulo",
+            "notebookId": "@id31",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          },
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:titulo",
+            "notebookId": "@id28",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          },
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:x",
+            "notebookId": "@id34",
+            "source": "Lecturas 2",
+            "updatedAt": "@t"
+          }
+        ]
+      },
+      "step": 76
+    },
+    {
+      "do": "trashNotebook",
+      "out": null,
+      "step": 77
+    },
+    {
+      "do": "deleteNotebookForever",
+      "out": null,
+      "step": 78
+    },
+    {
+      "do": "openArchive",
+      "out": {
+        "imported": {
+          "assetCount": 1,
+          "elementCount": 11,
+          "notebook": {
+            "cover": {
+              "color": "#2E4A7D",
+              "design": "classic-blue",
+              "showTitle": true
+            },
+            "createdAt": "@t",
+            "defaultPaper": {
+              "color": "white",
+              "height": 842,
+              "margin": false,
+              "orientation": "portrait",
+              "size": "custom",
+              "template": "blank",
+              "width": 595
+            },
+            "deletedAt": null,
+            "favorite": false,
+            "folderId": null,
+            "id": "@restaurado",
+            "lastPageId": null,
+            "openedAt": null,
+            "sortKey": "a9",
+            "title": "Mis notas de física",
+            "updatedAt": "@t"
+          },
+          "pageCount": 4
+        }
+      },
+      "step": 79
+    },
+    {
+      "do": "links",
+      "out": {
+        "items": [
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@notas",
+            "pageId": "@id1"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@notas",
+            "pageId": "@id2"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:5555eeee6666ffff",
+            "notebookId": "@notas",
+            "pageId": "@id10"
+          },
+          {
+            "key": "sheet:shs3222222222aaa:7777aaaa8888bbbb",
+            "notebookId": "@notas",
+            "pageId": "@id11"
+          },
+          {
+            "key": "page:snd22222222222aa",
+            "notebookId": "@notas",
+            "pageId": "@id15"
+          },
+          {
+            "key": "sheet:sho1222222222aaa:9999aaaa0000bbbb",
+            "notebookId": "@otro",
+            "pageId": "@id22"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@id28",
+            "pageId": "@id26"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@id28",
+            "pageId": "@id27"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@id31",
+            "pageId": "@id29"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@id31",
+            "pageId": "@id30"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@id34",
+            "pageId": "@id32"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@id34",
+            "pageId": "@id33"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@restaurado",
+            "pageId": "@id49"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@restaurado",
+            "pageId": "@id50"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:5555eeee6666ffff",
+            "notebookId": "@restaurado",
+            "pageId": "@id51"
+          },
+          {
+            "key": "sheet:shs3222222222aaa:7777aaaa8888bbbb",
+            "notebookId": "@restaurado",
+            "pageId": "@id52"
+          }
+        ],
+        "links": [
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752",
+            "notebookId": "@otro",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          },
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "notebookId": "@restaurado",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          },
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:sin-titulo",
+            "notebookId": "@id31",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          },
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:titulo",
+            "notebookId": "@id28",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          },
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:x",
+            "notebookId": "@id34",
+            "source": "Lecturas 2",
+            "updatedAt": "@t"
+          }
+        ]
+      },
+      "step": 80
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "appendedPageIds": [],
+        "created": false,
+        "message": "Ya estaban en «Mis notas de física»: 3 páginas de Lecturas",
+        "notebook": {
+          "cover": {
+            "color": "#2E4A7D",
+            "design": "classic-blue",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@restaurado",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a9",
+          "title": "Mis notas de física",
+          "updatedAt": "@t"
+        },
+        "skippedCount": 3,
+        "source": "Lecturas"
+      },
+      "step": 81
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "appendedPageIds": ["@id53"],
+        "created": false,
+        "message": "Se agregó 1 página de Lecturas a «Mis notas de física»",
+        "notebook": {
+          "cover": {
+            "color": "#2E4A7D",
+            "design": "classic-blue",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@restaurado",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a9",
+          "title": "Mis notas de física",
+          "updatedAt": "@t"
+        },
+        "skippedCount": 0,
+        "source": "Lecturas"
+      },
+      "step": 82
+    },
+    {
+      "do": "pages",
+      "out": [
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id49",
+          "notebookId": "@restaurado",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a0",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id50",
+          "notebookId": "@restaurado",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a1",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id51",
+          "notebookId": "@restaurado",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a2",
+          "updatedAt": "@t"
+        },
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id52",
+          "notebookId": "@restaurado",
+          "paper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "sortKey": "a3",
+          "updatedAt": "@t"
+        },
+        {
+          "background": {
+            "assetId": "3e2a34336a06615b9710e3f612e17fb00d88e64608d91af0b948ab1dd94f5210",
+            "kind": "pdf",
+            "pageIndex": 1
+          },
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id53",
+          "notebookId": "@restaurado",
+          "paper": {
+            "color": "white",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595.28
+          },
+          "sortKey": "a4",
+          "updatedAt": "@t"
+        }
+      ],
+      "step": 83
+    },
+    {
+      "do": "exportNotebook",
+      "out": {
+        "assets": [
+          {
+            "data": "<163 bytes>",
+            "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+            "mime": "image/png"
+          }
+        ],
+        "elements": [
+          {
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#1C1C1EFF",
+              "font": "system",
+              "frame": {
+                "h": 60,
+                "w": 523,
+                "x": 36,
+                "y": 36
+              },
+              "markdown": "Ley de Gauss: el flujo eléctrico",
+              "math": [],
+              "mode": "plain",
+              "size": 16
+            },
+            "id": "@id54",
+            "kind": "text",
+            "pageId": "@id55",
+            "updatedAt": "@t",
+            "zKey": "a0"
+          },
+          {
+            "createdAt": "@t",
+            "data": {
+              "color": "#1C1C1EFF",
+              "tool": "fountain",
+              "width": 1.4
+            },
+            "id": "@id56",
+            "kind": "stroke",
+            "pageId": "@id55",
+            "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI",
+            "updatedAt": "@t",
+            "zKey": "a1"
+          },
+          {
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#6B6863FF",
+              "font": "system",
+              "frame": {
+                "h": 16,
+                "w": 300,
+                "x": 12,
+                "y": 6
+              },
+              "markdown": "Física universitaria, vol. 2 · p. 47",
+              "math": [],
+              "mode": "plain",
+              "size": 9
+            },
+            "id": "@id57",
+            "kind": "text",
+            "pageId": "@id55",
+            "updatedAt": "@t",
+            "zKey": "a2"
+          },
+          {
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#1C1C1EFF",
+              "font": "system",
+              "frame": {
+                "h": 60,
+                "w": 523,
+                "x": 36,
+                "y": 36
+              },
+              "markdown": "Campo de una esfera cargada",
+              "math": [],
+              "mode": "plain",
+              "size": 16
+            },
+            "id": "@id58",
+            "kind": "text",
+            "pageId": "@id59",
+            "updatedAt": "@t",
+            "zKey": "a0"
+          },
+          {
+            "createdAt": "@t",
+            "data": {
+              "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+              "frame": {
+                "h": 90,
+                "w": 120,
+                "x": 300,
+                "y": 400
+              },
+              "rotation": 0
+            },
+            "id": "@id60",
+            "kind": "image",
+            "pageId": "@id59",
+            "updatedAt": "@t",
+            "zKey": "a1"
+          },
+          {
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#6B6863FF",
+              "font": "system",
+              "frame": {
+                "h": 16,
+                "w": 300,
+                "x": 12,
+                "y": 6
+              },
+              "markdown": "Física universitaria, vol. 2 · p. 52",
+              "math": [],
+              "mode": "plain",
+              "size": 9
+            },
+            "id": "@id61",
+            "kind": "text",
+            "pageId": "@id59",
+            "updatedAt": "@t",
+            "zKey": "a2"
+          },
+          {
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#1C1C1EFF",
+              "font": "system",
+              "frame": {
+                "h": 60,
+                "w": 523,
+                "x": 36,
+                "y": 36
+              },
+              "markdown": "Campo de una esfera cargada (corregido)",
+              "math": [],
+              "mode": "plain",
+              "size": 16
+            },
+            "id": "@id62",
+            "kind": "text",
+            "pageId": "@id63",
+            "updatedAt": "@t",
+            "zKey": "a0"
+          },
+          {
+            "createdAt": "@t",
+            "data": {
+              "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+              "frame": {
+                "h": 90,
+                "w": 120,
+                "x": 300,
+                "y": 400
+              },
+              "rotation": 0
+            },
+            "id": "@id64",
+            "kind": "image",
+            "pageId": "@id63",
+            "updatedAt": "@t",
+            "zKey": "a1"
+          },
+          {
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#6B6863FF",
+              "font": "system",
+              "frame": {
+                "h": 16,
+                "w": 300,
+                "x": 12,
+                "y": 6
+              },
+              "markdown": "Física universitaria, vol. 2 · p. 52",
+              "math": [],
+              "mode": "plain",
+              "size": 9
+            },
+            "id": "@id65",
+            "kind": "text",
+            "pageId": "@id63",
+            "updatedAt": "@t",
+            "zKey": "a2"
+          },
+          {
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#1C1C1EFF",
+              "font": "system",
+              "frame": {
+                "h": 60,
+                "w": 523,
+                "x": 36,
+                "y": 36
+              },
+              "markdown": "Potencial: integral de línea del campo",
+              "math": [],
+              "mode": "plain",
+              "size": 16
+            },
+            "id": "@id66",
+            "kind": "text",
+            "pageId": "@id67",
+            "updatedAt": "@t",
+            "zKey": "a0"
+          },
+          {
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#6B6863FF",
+              "font": "system",
+              "frame": {
+                "h": 16,
+                "w": 300,
+                "x": 12,
+                "y": 6
+              },
+              "markdown": "Física universitaria, vol. 2 · p. 81",
+              "math": [],
+              "mode": "plain",
+              "size": 9
+            },
+            "id": "@id68",
+            "kind": "text",
+            "pageId": "@id67",
+            "updatedAt": "@t",
+            "zKey": "a1"
+          }
+        ],
+        "format": "libreta",
+        "notebook": {
+          "cover": {
+            "color": "#2E4A7D",
+            "design": "classic-blue",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "id": "@copiaSinEnlace",
+          "title": "Mis notas de física",
+          "updatedAt": "@t"
+        },
+        "pages": [
+          {
+            "background": null,
+            "bookmarked": false,
+            "createdAt": "@t",
+            "id": "@id55",
+            "paper": {
+              "color": "white",
+              "height": 842,
+              "margin": false,
+              "orientation": "portrait",
+              "size": "custom",
+              "template": "blank",
+              "width": 595
+            },
+            "sortKey": "a0",
+            "updatedAt": "@t"
+          },
+          {
+            "background": null,
+            "bookmarked": false,
+            "createdAt": "@t",
+            "id": "@id59",
+            "paper": {
+              "color": "white",
+              "height": 842,
+              "margin": false,
+              "orientation": "portrait",
+              "size": "custom",
+              "template": "blank",
+              "width": 595
+            },
+            "sortKey": "a1",
+            "updatedAt": "@t"
+          },
+          {
+            "background": null,
+            "bookmarked": false,
+            "createdAt": "@t",
+            "id": "@id63",
+            "paper": {
+              "color": "white",
+              "height": 842,
+              "margin": false,
+              "orientation": "portrait",
+              "size": "custom",
+              "template": "blank",
+              "width": 595
+            },
+            "sortKey": "a2",
+            "updatedAt": "@t"
+          },
+          {
+            "background": null,
+            "bookmarked": false,
+            "createdAt": "@t",
+            "id": "@id67",
+            "paper": {
+              "color": "white",
+              "height": 842,
+              "margin": false,
+              "orientation": "portrait",
+              "size": "custom",
+              "template": "blank",
+              "width": 595
+            },
+            "sortKey": "a3",
+            "updatedAt": "@t"
+          }
+        ],
+        "version": 1
+      },
+      "step": 84
+    },
+    {
+      "do": "trashNotebook",
+      "out": null,
+      "step": 85
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "assetCount": 1,
+        "elementCount": 11,
+        "notebook": {
+          "cover": {
+            "color": "#2E4A7D",
+            "design": "classic-blue",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@otraVez",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "aA",
+          "title": "Mis notas de física",
+          "updatedAt": "@t"
+        },
+        "pageCount": 4
+      },
+      "step": 86
+    },
+    {
+      "do": "links",
+      "out": {
+        "items": [
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@notas",
+            "pageId": "@id1"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@notas",
+            "pageId": "@id2"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:5555eeee6666ffff",
+            "notebookId": "@notas",
+            "pageId": "@id10"
+          },
+          {
+            "key": "sheet:shs3222222222aaa:7777aaaa8888bbbb",
+            "notebookId": "@notas",
+            "pageId": "@id11"
+          },
+          {
+            "key": "page:snd22222222222aa",
+            "notebookId": "@notas",
+            "pageId": "@id15"
+          },
+          {
+            "key": "sheet:sho1222222222aaa:9999aaaa0000bbbb",
+            "notebookId": "@otro",
+            "pageId": "@id22"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@id28",
+            "pageId": "@id26"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@id28",
+            "pageId": "@id27"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@id31",
+            "pageId": "@id29"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@id31",
+            "pageId": "@id30"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@id34",
+            "pageId": "@id32"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@id34",
+            "pageId": "@id33"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@restaurado",
+            "pageId": "@id49"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@restaurado",
+            "pageId": "@id50"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:5555eeee6666ffff",
+            "notebookId": "@restaurado",
+            "pageId": "@id51"
+          },
+          {
+            "key": "sheet:shs3222222222aaa:7777aaaa8888bbbb",
+            "notebookId": "@restaurado",
+            "pageId": "@id52"
+          },
+          {
+            "key": "page:snd22222222222aa",
+            "notebookId": "@restaurado",
+            "pageId": "@id53"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@otraVez",
+            "pageId": "@id69"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@otraVez",
+            "pageId": "@id70"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:5555eeee6666ffff",
+            "notebookId": "@otraVez",
+            "pageId": "@id71"
+          },
+          {
+            "key": "sheet:shs3222222222aaa:7777aaaa8888bbbb",
+            "notebookId": "@otraVez",
+            "pageId": "@id72"
+          }
+        ],
+        "links": [
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752",
+            "notebookId": "@otro",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          },
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "notebookId": "@otraVez",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          },
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:sin-titulo",
+            "notebookId": "@id31",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          },
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:titulo",
+            "notebookId": "@id28",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          },
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:x",
+            "notebookId": "@id34",
+            "source": "Lecturas 2",
+            "updatedAt": "@t"
+          }
+        ]
+      },
+      "step": 87
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: link no es un objeto"
+        }
+      },
+      "step": 88
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: link.key no es válido"
+        }
+      },
+      "step": 89
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: link.key no es válido"
+        }
+      },
+      "step": 90
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: link.key no es válido"
+        }
+      },
+      "step": 91
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: link.source no es válido"
+        }
+      },
+      "step": 92
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: link.source no es válido"
+        }
+      },
+      "step": 93
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: link.receivedItems no es válido"
+        }
+      },
+      "step": 94
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: link.receivedItems[0].pageId no es una página del archivo"
+        }
+      },
+      "step": 95
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: link.receivedItems[0].key no es válida"
+        }
+      },
+      "step": 96
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: link.receivedItems[0].key no es válida"
+        }
+      },
+      "step": 97
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: link.receivedItems tiene claves repetidas"
+        }
+      },
+      "step": 98
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "assetCount": 1,
+        "elementCount": 6,
+        "notebook": {
+          "cover": {
+            "color": "#2E4A7D",
+            "design": "classic-blue",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "white",
+            "height": 842,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "custom",
+            "template": "blank",
+            "width": 595
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@extra",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "aB",
+          "title": "Notas — Física universitaria, vol. 2",
+          "updatedAt": "@t"
+        },
+        "pageCount": 2
+      },
+      "step": 99
+    },
+    {
+      "do": "links",
+      "out": {
+        "items": [
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@notas",
+            "pageId": "@id1"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@notas",
+            "pageId": "@id2"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:5555eeee6666ffff",
+            "notebookId": "@notas",
+            "pageId": "@id10"
+          },
+          {
+            "key": "sheet:shs3222222222aaa:7777aaaa8888bbbb",
+            "notebookId": "@notas",
+            "pageId": "@id11"
+          },
+          {
+            "key": "page:snd22222222222aa",
+            "notebookId": "@notas",
+            "pageId": "@id15"
+          },
+          {
+            "key": "sheet:sho1222222222aaa:9999aaaa0000bbbb",
+            "notebookId": "@otro",
+            "pageId": "@id22"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@id28",
+            "pageId": "@id26"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@id28",
+            "pageId": "@id27"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@id31",
+            "pageId": "@id29"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@id31",
+            "pageId": "@id30"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@id34",
+            "pageId": "@id32"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@id34",
+            "pageId": "@id33"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@restaurado",
+            "pageId": "@id49"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@restaurado",
+            "pageId": "@id50"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:5555eeee6666ffff",
+            "notebookId": "@restaurado",
+            "pageId": "@id51"
+          },
+          {
+            "key": "sheet:shs3222222222aaa:7777aaaa8888bbbb",
+            "notebookId": "@restaurado",
+            "pageId": "@id52"
+          },
+          {
+            "key": "page:snd22222222222aa",
+            "notebookId": "@restaurado",
+            "pageId": "@id53"
+          },
+          {
+            "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+            "notebookId": "@otraVez",
+            "pageId": "@id69"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+            "notebookId": "@otraVez",
+            "pageId": "@id70"
+          },
+          {
+            "key": "sheet:shs2222222222aaa:5555eeee6666ffff",
+            "notebookId": "@otraVez",
+            "pageId": "@id71"
+          },
+          {
+            "key": "sheet:shs3222222222aaa:7777aaaa8888bbbb",
+            "notebookId": "@otraVez",
+            "pageId": "@id72"
+          },
+          {
+            "key": "sheet:x",
+            "notebookId": "@extra",
+            "pageId": "@id73"
+          }
+        ],
+        "links": [
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752",
+            "notebookId": "@otro",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          },
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "notebookId": "@otraVez",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          },
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:extra",
+            "notebookId": "@extra",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          },
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:sin-titulo",
+            "notebookId": "@id31",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          },
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:titulo",
+            "notebookId": "@id28",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          },
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:x",
+            "notebookId": "@id34",
+            "source": "Lecturas 2",
+            "updatedAt": "@t"
+          }
+        ]
+      },
+      "step": 100
+    }
+  ]
+}

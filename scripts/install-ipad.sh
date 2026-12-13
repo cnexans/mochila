@@ -1,6 +1,6 @@
 #!/bin/bash
-# Compila e instala LibretaPad y LienzoPad en un iPad conectado, firmadas con un equipo personal (Apple ID gratuito).
-# Uso: scripts/install-ipad.sh [libreta|lienzo|all]
+# Compila e instala LibretaPad, LienzoPad y LecturasPad en un iPad conectado, firmadas con un equipo personal (Apple ID gratuito).
+# Uso: scripts/install-ipad.sh [libreta|lienzo|lecturas|all]
 # El equipo se lee de .ipad-team (no se sube a git): una línea con el Team ID, p. ej. ABCDE12345.
 # Con un equipo personal las apps caducan a los 7 días: reinstalar encima conserva los datos.
 # Las cuentas gratuitas no admiten App Groups, así que Lienzo se firma sin ellos: la extensión
@@ -29,3 +29,4 @@ build_install() { # app scheme project extra...
 }
 case "$WHAT" in libreta|all) build_install libreta LibretaPad App/Libreta.xcodeproj ;; esac
 case "$WHAT" in lienzo|all) build_install lienzo LienzoPad App/Lienzo.xcodeproj CODE_SIGN_ENTITLEMENTS="$EMPTY" ;; esac
+case "$WHAT" in lecturas|all) build_install lecturas LecturasPad App/Lecturas.xcodeproj ;; esac

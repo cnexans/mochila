@@ -1,0 +1,22 @@
+{"cases": [
+  {"file":"atributos.epub","out":{"label":"Cargado","status":"added"}},
+  {"file":"billion-laughs.epub","out":{"error":"invalid","label":"Falló · el paquete del EPUB no válido: DTD interna no permitida","status":"failed"}},
+  {"file":"bomba-mentirosa.epub","out":{"error":"invalid","label":"Falló · el EPUB está dañado","status":"failed"}},
+  {"file":"bomba-ratio.epub","out":{"error":"invalid","label":"Falló · la entrada «OEBPS/content.opf» se descomprime demasiado (posible bomba zip)","status":"failed"}},
+  {"file":"capitulos-rotos.epub","out":{"error":"invalid","label":"Falló · el EPUB está dañado","status":"failed"}},
+  {"file":"ciclo.pdf","out":{"label":"Cargado","status":"added"}},
+  {"file":"cifrado.pdf","out":{"error":"invalid","label":"Rechazado · PDF protegido con contraseña","status":"rejected"}},
+  {"file":"crc.epub","out":{"error":"invalid","label":"Falló · el EPUB está dañado","status":"failed"}},
+  {"file":"drm.epub","out":{"error":"invalid","label":"Rechazado · EPUB protegido (DRM)","status":"rejected"}},
+  {"file":"dtd-interno.epub","out":{"error":"invalid","label":"Falló · container.xml no válido: DTD interna no permitida","status":"failed"}},
+  {"file":"duplicados-mayusculas.epub","out":{"error":"invalid","label":"Rechazado · no es PDF ni EPUB","status":"rejected"}},
+  {"file":"duplicados-nfc.epub","out":{"error":"invalid","label":"Rechazado · no es PDF ni EPUB","status":"rejected"}},
+  {"file":"no-es-libro.pdf","out":{"error":"invalid","label":"Rechazado · no es PDF ni EPUB","status":"rejected"}},
+  {"file":"notas-largas.lecturas","out":{"error":"invalid","label":"nota adhesiva: text supera 64 KB","status":"failed"}},
+  {"file":"pila-profunda.epub","out":{"label":"Cargado","status":"added"}},
+  {"file":"pila.epub","out":{"label":"Cargado","status":"added"}},
+  {"file":"profundo.epub","out":{"label":"Cargado","status":"added"}},
+  {"file":"traversal.epub","out":{"error":"invalid","label":"Rechazado · no es PDF ni EPUB","status":"rejected"}},
+  {"file":"traversal.lecturas","out":{"error":"invalid","label":"El archivo .lecturas no es un zip válido: ruta no permitida «book/../../evil.pdf»","status":"failed"}},
+  {"file":"xmp-gigante.pdf","out":{"label":"Cargado","status":"added"}}
+]}

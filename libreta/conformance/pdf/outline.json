@@ -1,0 +1,17 @@
+{
+ "description": "A4 outline: PDFOutline.read (explicit, name-tree and /Dests destinations, GoTo actions, an integer page index, a cycle, whitespace in titles).",
+ "cases": [
+  {
+   "fn": "pdf.outline",
+   "in": {
+    "file": "pdf/files/reader-navigation.pdf"
+   }
+  },
+  {
+   "fn": "pdf.outline",
+   "in": {
+    "file": "pdf/files/reader-helvetica.pdf"
+   }
+  }
+ ]
+}

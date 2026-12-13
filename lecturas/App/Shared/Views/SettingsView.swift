@@ -1,0 +1,519 @@
+import LecturasCore
+import LibretaCore
+import SwiftUI
+
+/// Ajustes (docs/SPEC.md D17): Lectura, Categorías, Etiquetas, Datos, Acerca de. A sheet with a section list on the
+/// left (Mac and iPad landscape) and the section on the right.
+struct SettingsView: View {
+    @ObservedObject var app: AppModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var section: Section = .lectura
+
+    enum Section: String, CaseIterable, Identifiable {
+        case lectura, categorias, etiquetas, datos, acerca
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .lectura: return "Lectura"
+            case .categorias: return "Categorías"
+            case .etiquetas: return "Etiquetas"
+            case .datos: return "Datos"
+            case .acerca: return "Acerca de"
+            }
+        }
+        var symbol: String {
+            switch self {
+            case .lectura: return "book"
+            case .categorias: return "square.grid.2x2"
+            case .etiquetas: return "tag"
+            case .datos: return "externaldrive"
+            case .acerca: return "info.circle"
+            }
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Ajustes").font(AppFont.ui(17, .semibold))
+                Spacer()
+                Button("Listo") { dismiss() }
+                    .buttonStyle(AccentButtonStyle(height: 32))
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier(AXID.settingsDone)
+            }
+            .padding(.horizontal, 20)
+            .frame(height: 56)
+            .background(Theme.bar)
+            Divider().overlay(Theme.border)
+            GeometryReader { g in
+                if g.size.width >= Adaptive.settingsSidebar {
+                    HStack(spacing: 0) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            ForEach(Section.allCases) { s in sectionButton(s, compact: false) }
+                            Spacer()
+                        }
+                        .padding(12)
+                        .frame(width: 190)
+                        .background(Theme.surface)
+                        Divider().overlay(Theme.border)
+                        content(padding: 24)
+                    }
+                } else {
+                    // Narrow (iPad Split View, Slide Over): the sections above the section, wrapping (review round 3: a
+                    // scrolling row hid «Datos» and «Acerca de» past the edge at 400 pt).
+                    VStack(spacing: 0) {
+                        FlowLayout(spacing: 6) {
+                            ForEach(Section.allCases) { s in sectionButton(s, compact: true) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .background(Theme.surface)
+                        Divider().overlay(Theme.border)
+                        content(padding: 16)
+                    }
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 680, idealWidth: 760, minHeight: 520, idealHeight: 600)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AXID.settings)
+        #else
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AXID.settings)
+        .adaptiveSheet(width: 760, height: 640)
+        .narrowWindowForTests()
+        #endif
+    }
+
+    private func sectionButton(_ s: Section, compact: Bool) -> some View {
+        Button { section = s } label: {
+            Label(s.title, systemImage: s.symbol)
+                .font(AppFont.ui(13.5, section == s ? .semibold : .regular))
+                .foregroundStyle(section == s ? Theme.accentText : Theme.text)
+                .frame(maxWidth: compact ? nil : .infinity, alignment: .leading)
+                .fixedSize(horizontal: compact, vertical: false)
+                .padding(.horizontal, 12)
+                .frame(height: compact ? 36 : 34)
+                .background(RoundedRectangle(cornerRadius: 8).fill(section == s ? Theme.accentSoft : Color.clear))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(AXID.settingsSection(s.rawValue))
+        .accessibilityAddTraits(section == s ? .isSelected : [])
+    }
+
+    private func content(padding: CGFloat) -> some View {
+        ScrollView {
+            Group {
+                switch section {
+                case .lectura: ReadingSettings()
+                case .categorias: CategorySettings(model: app.libraryModel)
+                case .etiquetas: TagSettings(model: app.libraryModel)
+                case .datos: DataSettings(app: app)
+                case .acerca: AboutSettings()
+                }
+            }
+            .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(Theme.ground)
+    }
+}
+
+private struct SettingsGroup<Content: View>: View {
+    var title: String
+    var caption: String?
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title.uppercased()).font(AppFont.ui(11, .semibold)).tracking(0.6).foregroundStyle(Theme.text2)
+            VStack(alignment: .leading, spacing: 0) { content }
+                .padding(.vertical, 4)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.bar))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.border))
+            if let caption { Text(caption).font(AppFont.ui(12)).foregroundStyle(Theme.text2) }
+        }
+        .padding(.bottom, 18)
+    }
+}
+
+private struct SettingsRow<Trailing: View>: View {
+    var title: String
+    var detail: String?
+    @ViewBuilder var trailing: Trailing
+
+    /// The row's width: under 420 pt (Slide Over, narrow Split View) the control goes under the text instead of
+    /// squeezing it into a column of two words a line (review round 3).
+    @State private var width: CGFloat = 1000
+
+    private var text: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(AppFont.ui(13.5))
+            if let detail { Text(detail).font(AppFont.ui(12)).foregroundStyle(Theme.text2) }
+        }
+    }
+
+    var body: some View {
+        Group {
+            if width < 420 {
+                VStack(alignment: .leading, spacing: 8) {
+                    text.frame(maxWidth: .infinity, alignment: .leading)
+                    trailing
+                }
+                .padding(.vertical, 8)
+            } else {
+                HStack(spacing: 12) {
+                    text
+                    Spacer(minLength: 12)
+                    trailing
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(minHeight: 44)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
+
+// MARK: Lectura
+
+struct ReadingSettings: View {
+    @AppStorage("reader.continuous", store: AppDefaults.store) private var continuous = false
+    @AppStorage(PageTurnStyle.defaultsKey, store: AppDefaults.store) private var turnStyle = PageTurnStyle.slide.rawValue
+    @AppStorage("reader.twoPages", store: AppDefaults.store) private var twoPages = true
+    @AppStorage("settings.darkPages", store: AppDefaults.store) private var darkPages = false
+    @AppStorage("notes.mode", store: AppDefaults.store) private var notesMode = "panel"
+    #if os(iOS)
+    @AppStorage("settings.fingerAnnotates", store: AppDefaults.store) private var fingerAnnotates = false
+    #endif
+
+    var body: some View {
+        SettingsGroup(title: "Lectura", caption: "Se recuerdan en este dispositivo.") {
+            SettingsRow(title: "Pasar página", detail: PageTurnStyle.caption(continuous: continuous, style: turnStyle)) {
+                Segmented(options: PageTurnChoice.allCases.map { ($0, $0.title) },
+                          selection: Binding(get: { PageTurnChoice(continuous: continuous, style: turnStyle) },
+                                             set: { c in continuous = c == .scroll; if c != .scroll { turnStyle = c.style.rawValue } }),
+                          ids: [.slide: AXID.settingsTurnSlide, .curl: AXID.settingsTurnCurl, .scroll: AXID.settingsContinuous],
+                          label: "Pasar página")
+                    .fixedSize()
+            }
+            Divider().overlay(Theme.border).padding(.leading, 14)
+            SettingsRow(title: "Dos páginas en horizontal", detail: "En ventanas anchas se ven dos páginas juntas") {
+                Toggle("", isOn: $twoPages).labelsHidden().toggleStyle(.switch)
+                    .accessibilityLabel("Dos páginas en horizontal").accessibilityIdentifier(AXID.settingsTwoPages)
+            }
+            #if os(iOS)
+            Divider().overlay(Theme.border).padding(.leading, 14)
+            SettingsRow(title: "Anotar con el dedo", detail: "Un dedo usa la herramienta activa; dos dedos navegan") {
+                Toggle("", isOn: $fingerAnnotates).labelsHidden().toggleStyle(.switch).accessibilityLabel("Anotar con el dedo")
+            }
+            #endif
+            Divider().overlay(Theme.border).padding(.leading, 14)
+            SettingsRow(title: "Páginas PDF oscuras en modo oscuro", detail: "Invierte las páginas: texto claro sobre fondo oscuro") {
+                Toggle("", isOn: $darkPages).labelsHidden().toggleStyle(.switch)
+                    .accessibilityLabel("Páginas PDF oscuras en modo oscuro").accessibilityIdentifier(AXID.settingsDarkPages)
+            }
+            Divider().overlay(Theme.border).padding(.leading, 14)
+            SettingsRow(title: "Notas: abrir como", detail: nil) {
+                Segmented(options: [("panel", "Panel"), ("calco", "Calco")], selection: $notesMode)
+                    .frame(width: 180)
+                    .accessibilityIdentifier(AXID.settingsNotesMode)
+            }
+        }
+    }
+}
+
+// MARK: Categorías
+
+struct CategorySettings: View {
+    @ObservedObject var model: LibraryModel
+    @State private var renaming: LecturasCore.Category?
+    @State private var newName = ""
+    @State private var creating = false
+    @State private var deleting: CategoryCount?
+    @State private var error: String?
+
+    var body: some View {
+        SettingsGroup(title: "Categorías", caption: "Las categorías de fábrica no se cambian.") {
+            ForEach(Array(model.categories.enumerated()), id: \.element.category.id) { i, c in
+                if i > 0 { Divider().overlay(Theme.border).padding(.leading, 14) }
+                SettingsRow(title: c.category.name, detail: "\(Format.number(c.books)) \(c.books == 1 ? "libro" : "libros")") {
+                    if c.category.builtin == nil {
+                        Button("Renombrar") { renaming = c.category; newName = c.category.name }.buttonStyle(BorderedButtonStyle(height: 28))
+                        Button("Borrar") { deleting = c }.buttonStyle(BorderedButtonStyle(height: 28))
+                    } else {
+                        Image(systemName: "lock").foregroundStyle(Theme.text2).accessibilityLabel("De fábrica")
+                    }
+                }
+            }
+        }
+        Button("Nueva categoría") { creating = true; newName = "" }.buttonStyle(AccentButtonStyle(height: 32))
+        if let error { Text(error).font(AppFont.ui(12)).foregroundStyle(Theme.danger).padding(.top, 8) }
+        EmptyView()
+            .alert("Nueva categoría", isPresented: $creating) {
+                TextField("Nombre", text: $newName)
+                Button("Crear") { run { _ = try model.createCategory(newName) } }
+                Button("Cancelar", role: .cancel) {}
+            }
+            .alert("Renombrar categoría", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+                TextField("Nombre", text: $newName)
+                Button("Renombrar") { if let c = renaming { run { try model.renameCategory(c.id, to: newName) } } }
+                Button("Cancelar", role: .cancel) {}
+            }
+            .alert("¿Borrar «\(deleting?.category.name ?? "")»?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+                Button("Borrar", role: .destructive) { if let c = deleting { run { try model.deleteCategory(c.category.id) } } }
+                Button("Cancelar", role: .cancel) {}
+            } message: {
+                let n = deleting?.books ?? 0
+                Text(n == 0 ? "No tiene libros." : "Sus \(n) \(n == 1 ? "libro pasa" : "libros pasan") a Libros.")
+            }
+    }
+
+    private func run(_ body: () throws -> Void) {
+        do { try body(); error = nil } catch { self.error = UserFacing.message(error) }
+    }
+}
+
+// MARK: Etiquetas
+
+struct TagSettings: View {
+    @ObservedObject var model: LibraryModel
+    @State private var filter = ""
+    @State private var renaming: TagCount?
+    @State private var newName = ""
+    @State private var mergePrompt: (from: String, to: String)?
+    @State private var deleting: TagCount?
+    @State private var error: String?
+
+    private var shown: [TagCount] {
+        let k = TagRules.key(filter)
+        return k.isEmpty ? model.tagCounts : model.tagCounts.filter { TagRules.key($0.tag.name).contains(k) }
+    }
+
+    var body: some View {
+        TextField("Buscar etiquetas", text: $filter).textFieldStyle(.roundedBorder).frame(maxWidth: 320).padding(.bottom, 12)
+        SettingsGroup(title: "Etiquetas", caption: nil) {
+            if shown.isEmpty {
+                SettingsRow(title: model.tagCounts.isEmpty ? "Todavía no hay etiquetas" : "Ninguna etiqueta coincide", detail: nil) { EmptyView() }
+            }
+            ForEach(Array(shown.prefix(400).enumerated()), id: \.element.tag.id) { i, t in
+                if i > 0 { Divider().overlay(Theme.border).padding(.leading, 14) }
+                SettingsRow(title: t.tag.name, detail: "\(Format.number(t.books)) \(t.books == 1 ? "libro" : "libros")") {
+                    Button("Renombrar") { renaming = t; newName = t.tag.name }.buttonStyle(BorderedButtonStyle(height: 28))
+                    Button("Borrar") { deleting = t }.buttonStyle(BorderedButtonStyle(height: 28))
+                }
+            }
+        }
+        let unused = model.tagCounts.filter { $0.books == 0 }.count
+        if unused > 0 {
+            Button("Borrar las etiquetas sin libros (\(unused))") { run { _ = try model.deleteUnusedTags() } }
+                .buttonStyle(BorderedButtonStyle(height: 32))
+        }
+        if let error { Text(error).font(AppFont.ui(12)).foregroundStyle(Theme.danger).padding(.top, 8) }
+        EmptyView()
+            .alert("Renombrar etiqueta", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+                TextField("Nombre", text: $newName)
+                Button("Renombrar") { if let t = renaming { rename(t.tag.name, to: newName) } }
+                Button("Cancelar", role: .cancel) {}
+            }
+            .alert("Ya existe «\(mergePrompt?.to ?? "")»", isPresented: Binding(get: { mergePrompt != nil }, set: { if !$0 { mergePrompt = nil } })) {
+                Button("Unir") { if let m = mergePrompt { run { try model.renameTag(m.from, to: m.to, merge: true) } } }
+                Button("Cancelar", role: .cancel) {}
+            } message: { Text("¿Unir las dos etiquetas en una?") }
+            .alert("¿Borrar «\(deleting?.tag.name ?? "")»?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+                Button("Borrar", role: .destructive) { if let t = deleting { run { try model.deleteTag(t.tag.name) } } }
+                Button("Cancelar", role: .cancel) {}
+            } message: { Text("Se quita de \(deleting?.books ?? 0) \(deleting?.books == 1 ? "libro" : "libros").") }
+    }
+
+    private func rename(_ from: String, to: String) {
+        do {
+            try model.renameTag(from, to: to, merge: false)
+            error = nil
+        } catch let e as LibretaError where e.code == .conflict {
+            mergePrompt = (from, to)
+        } catch { self.error = UserFacing.message(error) }
+    }
+
+    private func run(_ body: () throws -> Void) {
+        do { try body(); error = nil } catch { self.error = UserFacing.message(error) }
+    }
+}
+
+// MARK: Datos
+
+struct DataSettings: View {
+    @ObservedObject var app: AppModel
+    @State private var exportProgress: (done: Int, total: Int)?
+    @State private var cancel = CancelFlag()
+    @State private var problems: [CheckProblem]?
+    @State private var usage: (books: Int64, covers: Int64, notes: Int64)?
+    @State private var status: String?
+
+    var body: some View {
+        SettingsGroup(title: "Datos", caption: "Exportar e importar no es sincronizar: cada .lecturas es una copia del libro con sus anotaciones y notas.") {
+            SettingsRow(title: "Exportar toda la biblioteca…", detail: exportDetail) {
+                if exportProgress != nil {
+                    Button("Cancelar") { cancel.set() }.buttonStyle(BorderedButtonStyle(height: 28))
+                } else {
+                    Button("Exportar…") { Task { await exportAll() } }.buttonStyle(BorderedButtonStyle(height: 28))
+                        .accessibilityIdentifier(AXID.settingsExportAll)
+                }
+            }
+            Divider().overlay(Theme.border).padding(.leading, 14)
+            SettingsRow(title: "Importar .lecturas…", detail: "Uno o varios paquetes, con sus anotaciones y notas") {
+                Button("Importar…") {
+                    Task {
+                        let urls = await app.services.chooseBooks()
+                        app.libraryModel.load(urls)
+                    }
+                }
+                .buttonStyle(BorderedButtonStyle(height: 28))
+                .accessibilityIdentifier(AXID.settingsImport)
+            }
+            Divider().overlay(Theme.border).padding(.leading, 14)
+            SettingsRow(title: "Revisar biblioteca", detail: checkDetail) {
+                if let p = problems, !p.isEmpty {
+                    Button("Reparar") { runCheck(repair: true) }.buttonStyle(AccentButtonStyle(height: 28))
+                }
+                Button("Revisar") { runCheck(repair: false) }.buttonStyle(BorderedButtonStyle(height: 28))
+                    .accessibilityIdentifier(AXID.settingsCheck)
+            }
+        }
+        if let p = problems, !p.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(Array(p.prefix(20).enumerated()), id: \.offset) { _, problem in
+                    Text("• \(problem.message)").font(AppFont.ui(12)).foregroundStyle(Theme.text2)
+                }
+            }
+            .padding(.bottom, 16)
+        }
+        SettingsGroup(title: "Espacio", caption: "Todo vive en este dispositivo: \(app.library.location.root.path)") {
+            SettingsRow(title: "Libros", detail: nil) { Text(size(usage?.books)).foregroundStyle(Theme.text2) }
+            Divider().overlay(Theme.border).padding(.leading, 14)
+            SettingsRow(title: "Portadas", detail: nil) { Text(size(usage?.covers)).foregroundStyle(Theme.text2) }
+            Divider().overlay(Theme.border).padding(.leading, 14)
+            SettingsRow(title: "Notas", detail: nil) { Text(size(usage?.notes)).foregroundStyle(Theme.text2) }
+        }
+        .task { await measure() }
+        if let status { Text(status).font(AppFont.ui(12)).foregroundStyle(Theme.text2) }
+    }
+
+    private var exportDetail: String {
+        if let p = exportProgress { return "Exportando \(p.done) de \(p.total)…" }
+        return "Un archivo .lecturas por libro, en la carpeta que elijas"
+    }
+
+    private var checkDetail: String {
+        guard let p = problems else { return "Integridad de la base, archivos y notas" }
+        return p.isEmpty ? "Todo en orden" : "\(p.count) \(p.count == 1 ? "problema" : "problemas")"
+    }
+
+    private func size(_ v: Int64?) -> String {
+        guard let v else { return "…" }
+        return ByteCountFormatter.string(fromByteCount: v, countStyle: .file)
+    }
+
+    private func measure() async {
+        let loc = app.library.location
+        let r = await Task.detached(priority: .utility) { () -> (Int64, Int64, Int64) in
+            func dirSize(_ url: URL) -> Int64 {
+                guard let e = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.totalFileAllocatedSizeKey, .fileSizeKey]) else { return 0 }
+                var total: Int64 = 0
+                for case let u as URL in e {
+                    let v = try? u.resourceValues(forKeys: [.totalFileAllocatedSizeKey, .fileSizeKey])
+                    total += Int64(v?.totalFileAllocatedSize ?? v?.fileSize ?? 0)
+                }
+                return total
+            }
+            return (dirSize(loc.booksURL), dirSize(loc.coversURL), dirSize(loc.notesURL))
+        }.value
+        usage = r
+    }
+
+    private func runCheck(repair: Bool) {
+        do {
+            problems = try app.library.check(deep: false, repair: repair)
+            if repair { problems = try app.library.check(deep: false, repair: false) }
+            app.libraryModel.reload()
+        } catch {
+            status = UserFacing.message(error)
+        }
+    }
+
+    private func exportAll() async {
+        guard let dir = await app.services.chooseFolder(prompt: "Exportar aquí") else { return }
+        let books = app.libraryModel.allBooks
+        cancel = CancelFlag()
+        let flag = cancel
+        exportProgress = (0, books.count)
+        var used = Set<String>()
+        var done = 0
+        for b in books {
+            if flag.isSet { break }
+            let stem = (b.fileName as NSString).deletingPathExtension
+            var name = stem + ".lecturas"
+            var n = 1
+            while used.contains(TextKey.fileNameKey(name)) || FileManager.default.fileExists(atPath: dir.appendingPathComponent(name).path) {
+                name = FileNaming.numbered(stem + ".lecturas", n)
+                n += 1
+            }
+            used.insert(TextKey.fileNameKey(name))
+            let url = dir.appendingPathComponent(name)
+            do {
+                try await app.libraryModel.onWorker { lib in
+                    _ = try LecturasArchive.export(lib, bookId: b.id, to: url, isCancelled: { flag.isSet })
+                }
+                done += 1
+                exportProgress = (done, books.count)
+            } catch {
+                if flag.isSet { try? FileManager.default.removeItem(at: url); break }
+                status = "No se pudo exportar «\(b.title)»: \(UserFacing.message(error))"
+            }
+        }
+        exportProgress = nil
+        status = flag.isSet ? "Exportación cancelada · \(done) de \(books.count) libros" : "\(done) libros exportados a \(dir.lastPathComponent)"
+    }
+}
+
+// MARK: Acerca de
+
+struct AboutSettings: View {
+    @State private var showNotices = false
+
+    var body: some View {
+        HStack(spacing: 14) {
+            LogoView(size: 56)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Lecturas").font(AppFont.serif(24))
+                Text("Versión \(LecturasVersion.current) · LibretaCore \(LecturasVersion.libretaCore)").font(AppFont.ui(12.5)).foregroundStyle(Theme.text2)
+            }
+        }
+        .padding(.bottom, 18)
+        SettingsGroup(title: "Privacidad", caption: nil) {
+            SettingsRow(title: "Lecturas no se conecta a internet", detail: "Tus libros, anotaciones y notas quedan en este dispositivo. Sin cuentas, sin IA, sin red.") {
+                Image(systemName: "wifi.slash").foregroundStyle(Theme.text2).accessibilityHidden(true)
+            }
+        }
+        SettingsGroup(title: "Licencias", caption: nil) {
+            SettingsRow(title: "Lecturas", detail: "MIT · © 2026 Carlos Nexans · parte de Mochila") { EmptyView() }
+            Divider().overlay(Theme.border).padding(.leading, 14)
+            SettingsRow(title: "Avisos de terceros", detail: "Inter, STIX Two Text y Caveat (OFL-1.1), LibretaCore (MIT)") {
+                Button(showNotices ? "Ocultar" : "Ver") { showNotices.toggle() }.buttonStyle(BorderedButtonStyle(height: 28))
+            }
+        }
+        if showNotices {
+            Text(Self.notices).font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.text2).textSelection(.enabled)
+        }
+    }
+
+    static var notices: String {
+        if let url = Bundle.main.url(forResource: "THIRD_PARTY_NOTICES", withExtension: "md"), let s = try? String(contentsOf: url, encoding: .utf8) {
+            return s
+        }
+        return "THIRD_PARTY_NOTICES.md no está en esta compilación."
+    }
+}

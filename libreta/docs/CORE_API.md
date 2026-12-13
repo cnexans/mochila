@@ -250,7 +250,11 @@ collects unreferenced assets).
   defaultPaper, createdAt, updatedAt}, pages:[{id, sortKey, paper, background, bookmarked, createdAt, updatedAt}],
   elements:[{id, pageId, kind, zKey, data, stroke?, createdAt, updatedAt}], assets:[{id, mime, data}]}`; live pages by
   sort key, elements by page then z key, assets by first use (cover, then per page: background, then elements); base64
-  is standard and padded. Same library state → same bytes on every platform.
+  is standard and padded. Same library state → same bytes on every platform. When the notebook is the live target of
+  a Lecturas link the root also has `link: {key, source, receivedItems:[{key, pageId}]}` (items whose page is
+  exported, in page order then key); `importNotebook` / `openArchive` validate it (malformed → `invalid` «El archivo
+  .libreta no es válido: link.… no es válido», nothing written) and restore the link and received keys when no live
+  notebook holds the key (`ArchiveLink`; SPEC «Implementation decisions»).
 - `exportNotebook(_ id:, to url:)` — the same bytes streamed to a file (temporary file in the destination's directory,
   then moved into place; assets are base64-encoded in 768 KB chunks): memory does not grow with the notebook.
   `exportNotebook(_:into: ArchiveOutput)` writes to any sink.
@@ -273,6 +277,39 @@ collects unreferenced assets).
   nueva (2)`, `El recurso … está dañado (su sha256 no coincide)`.
 - `LibretaArchive` constants: `format`, `uti` (`dev.libreta.notebook`), `mime` (`application/vnd.libreta+json`),
   `fileExtension`, caps.
+
+### Receiving from other apps — `Exchange/LibretaArchive+Receive.swift` (docs/SPEC.md «Receiving notes from Lecturas»)
+
+- **The `append` object** (`ArchiveAppend {notebookKey, title, source, items: [{pageId, key}]}`, parsed and validated
+  in `LibretaArchive+Senders.swift`): an optional top-level key of a format-1 `.libreta`. `notebookKey` 1–200 and
+  `items[].key` 1–300 characters of `A–Z a–z 0–9 . _ : @ -`, `source` 1–64 characters, one item per page of `pages` in
+  the same order, keys unique. Unknown keys inside `append` are ignored; anything else malformed is `invalid`
+  («El archivo .libreta no es válido: append.notebookKey no es válido», «… append.items no coincide con las páginas
+  del archivo», «… append.items tiene claves repetidas», «… append.items[3].key no es válida») and nothing is written.
+  `exportNotebook` never writes it; `importNotebook` ignores it.
+- `openArchive(fileURL:, folderId: nil) -> ArchiveOpenResult` (and `openArchive(_ data:)`) — **the entry point for
+  every `.libreta` from outside** (apps, CLI): one streamed read; `.received(ArchiveReceiveResult)` when the file has
+  `append`, `.imported(ArchiveImportResult)` (= `importNotebook`) otherwise. `result.notebook`, `result.receive`.
+- `receiveArchive(fileURL:, folderId: nil) -> ArchiveReceiveResult` (and `receiveArchive(_ data:)`) — validates the
+  whole file exactly as `importNotebook` plus the `append` rules before writing (a file without `append` is `invalid`
+  «… falta append»), then in one `BEGIN IMMEDIATE` transaction: finds the live notebook `notebook_links[notebookKey]`
+  points at, or creates one (title `append.title` sanitized → `notebook.title` → «Sin título»; cover and default paper
+  from the file; in `folderId`, last) when there is no link or the linked notebook is in the Papelera or gone, and
+  (re)points the link; skips the items whose key `received_items` already has for that notebook; appends the rest after
+  every page of the notebook (sort keys after the greatest one, Papelera included, so a restored page never collides),
+  new ids, element z keys and timestamps kept, assets once per sha256, page text indexed; records one
+  `received_items` row per appended page; bumps `updated_at` only when something was appended or created. When every
+  item was already there nothing is written (`appendedPageIds == []`, `skippedCount == items.count`). Not an
+  operation of the undo log.
+- `ArchiveReceiveResult {notebook, created, appendedPageIds, skippedCount, source}`; `firstAppendedPageId` (the page
+  the apps open; nil → the notebook's last live page); `message` (the confirmation the CLI and the apps show, identical
+  in both cores): «Se creó «Notas — X» con 2 páginas de Lecturas», «Se agregaron 2 páginas de Lecturas a «Notas — X»»
+  («Se agregó 1 página …»), «Ya estaban en «Notas — X»: 3 páginas de Lecturas»; `json` (with `message`).
+- `notebookLinks() -> [NotebookLink {key, notebookId, source, createdAt, updatedAt}]` (by key) and
+  `receivedItems(notebookId: nil) -> [ReceivedItem {notebookId, key, pageId?, receivedAt}]` (in the order received):
+  the two tables of schema version 2 (`notebook_links`, `received_items`; a version-1 library migrates on open; foreign keys cascade with the notebook,
+  `page_id` becomes null when the page is deleted for good, the record stays so a re-send does not bring it back).
+  Duplicating a linked notebook does not copy the link; renaming, moving and editing it keep it.
 
 ---
 
@@ -627,6 +664,156 @@ same list. Coordinates are y-down points, the page's top-left at (0, 0).
   `canRender` are left blank); `PageImageExporter.export(store:pageId:format:scale:textDrawer:)`,
   `render(_ list, assets:scale:opaque:textDrawer:) -> CGImage?` (≤ 64 Mpx), `encode(_:format:quality:)`.
 
+### Additions for Lecturas (`@_spi(Lecturas)` and public; additive, Swift only so far)
+
+Lecturas (`../lecturas`) reuses LibretaCore. These additions change nothing for Libreta (its defaults keep their
+values) and are pinned by `LecturasAdditionsTests` and `LecturasSenderTests`:
+
+- **A0 — SQLite SPI.** `SQLiteDatabase`, `SQLRow` (`string/int/int64/double/bool/blob/date`), `SQLValue`,
+  `SQLBindable` and `SchemaMigrator.migrate(_:migrations:…)` are visible to `@_spi(Lecturas) import LibretaCore`
+  (Libreta's own tests import the same way). Still internal to everybody else.
+- **A1 — `PDFLimits`** (`maxBytes`, `maxPages`; `.libreta` = 500 MB / 2000 pages) and
+  `PDFImporter.open(_ data:limits:)`, `open(url:limits:)` (memory-mapped), `inspect(document:limits:)`,
+  `pageSize(_:)` (SPI). The existing `open(_:)`/`inspect(_:)` use `.libreta`.
+- **A2 — `PDFExtractionSession`** (`PDFTextExtractor.session(document:limits:)`, `text(_ pageIndex)`,
+  `lastPageTimedOut`, `cancel()`), `ExtractionLimits` (`perPageSeconds`, `perDocumentSeconds`, `perPageCharacters`,
+  `perDocumentCharacters`; `.libreta` = today's budgets, `.lecturas` = 2 s per page, 600 s per document) and
+  `PDFTextExtractor.pageTexts(document:limits:)` (SPI). Same extraction rules; only the budgets differ.
+- **A3 — Positioned text** (`PDF/PDFPositionedText.swift`, public). `PDFTextExtractor.positionedText(document:
+  pageIndex:limits:)` and `PDFExtractionSession.positioned(_ pageIndex)` → `PositionedPageText {text, quads:
+  [[Double]?]}`: `text` is byte-identical to `text(_:)` (the geometry is computed beside the same operator walk and
+  never changes the text) and `quads[i]` belongs to UTF-16 unit `i`: `[x1,y1,x2,y2,x3,y3,x4,y4]` = lower-left,
+  lower-right, upper-right, upper-left of the glyph box in **displayed page space** (origin at the crop box's
+  top-left, `/Rotate` applied, points, y down), or `null` for units the extractor inserted (line breaks, word spaces,
+  the separators of a `TJ` gap). Rules (the Kotlin port must follow them literally):
+  - Text rendering matrix `Trm = [Tfs·Th, 0, 0, Tfs, 0, Trise] × Tm × CTM` (row-vector convention, as
+    `AffineTransform.concatenating`); `cm`, `TL`, `Ts`, `q`/`Q` (stack ≤ 1024; `Q` restores CTM, leading and rise, not
+    the font, as the text walk), Form XObjects with their `/Matrix`; `Tm` only with six numbers.
+  - Advance per glyph: `(w0 · Tfs + Tc + (Tw if the code is the single byte 32)) · Th`, `TJ` numbers move by
+    `−n/1000 · Tfs · Th`. Widths: simple fonts `/Widths` (`FirstChar`…), else `/MissingWidth`, else the core-14 AFM
+    width of the code's glyph name (`Generated/Core14Metrics.swift`, `scripts/core14-metrics.py`; a subset prefix
+    `ABCDEF+` is ignored; Symbol / ZapfDingbats use their built-in encodings), else 500; Type 0 `/W` else `/DW`
+    (1000); Type 3 widths × `FontMatrix[0]` × 1000.
+  - Glyph box: x from 0 to the advance; y from `Descent` to `Ascent` of the `FontDescriptor` (÷ 1000) when sane
+    (Ascent > Descent, both within ±2 em; Type 3: `/FontBBox` y range through `FontMatrix`), else 0.8 / −0.2 em. Vertical fonts (`WMode 1`,
+    Identity-V): box x ∈ [−w0/2000, w0/2000] em, y ∈ [v − 1, v] with v = `DW2[0]/1000` (0.88), advance
+    `W2`/`DW2[1]` (−1000) downwards.
+  - A glyph whose text has n UTF-16 units splits its quad into n equal parts along the baseline. Text cleaning keeps
+    quads aligned: a collapsed space run keeps its first quad, inserted units are `null`, a ligature U+FB00–FB06
+    expanded to its letters splits its quad equally.
+  - Display transform per `/Rotate` (crop box `(x0, y0, w, h)`): 0 → `(1, 0, 0, −1, −x0, y0 + h)`, 90 →
+    `(0, 1, 1, 0, −y0, −x0)`, 180 → `(−1, 0, 0, 1, x0 + w, −y0)`, 270 → `(0, −1, −1, 0, y0 + h, x0 + w)`.
+  - Numbers rounded to 0.01 **half away from zero**, `−0` → `0` (Kotlin: `Math.round` is half-up and
+    `BigDecimal.setScale(2, HALF_UP)` on the double's decimal string is not the same thing; use
+    `sign(x) · floor(abs(x) · 100 + 0.5) / 100`).
+  Pinned by `LecturasReaderAdditionsTests` (Helvetica AFM widths, TrueType `/Widths` + descriptor + `Tc`/`Tw`, the
+  four rotations, crop boxes, scaled forms with `Ts`/`Tz`, ligatures and astral characters through ToUnicode,
+  vertical Identity-V, Type 3, inserted units) and by an oracle over every `conformance/pdf/files` page against PDFKit:
+  ≥ 99 % of the glyph centres within 1 pt horizontally with PDFKit's centre inside our box vertically, ≥ 90 % of the
+  edges within 1 pt (PDFKit's boxes are ink boxes for punctuation and old-style figures, ours are advance × font
+  box, so an exact-edge comparison would test PDFKit, not us), and identical text for every page.
+- **A4 — Outline and destinations** (`PDF/PDFNavigation.swift`, public). `PDFOutline.read(document:)` →
+  `[PDFOutlineEntry {title, pageIndex?, point?, level, children}]` (≤ 10 000 entries, 16 levels, cycles cut; titles
+  PDFDocEncoding / UTF-16 decoded, whitespace collapsed); `PDFOutline.topLevelCount(document:)`.
+  `PDFDestinationResolver`: explicit arrays (`XYZ`, `Fit`, `FitH`, `FitV`, `FitR`, `FitB*`), names and strings through
+  the catalog's `/Dests` dictionary and the `/Names /Dests` name tree (≤ 16 levels, ≤ 100 000 names), `/D` of
+  dictionaries, `/Dest` or a `/GoTo` action, ≤ 4 indirections. `point` (displayed space) = (left ?? crop left,
+  top ?? crop top) when the destination gives a left or a top coordinate, else nil.
+- **A5 — Links** (public). `PDFLinks.read(document:pageIndex:)` → `[PDFLink {rect [x, y, w, h] displayed, target
+  .page(PDFDestination) | .uri(String ≤ 2048) | .unsupported}]` (≤ 1 000 per page): `/Dest`, `GoTo`, `URI`, `Named`
+  `NextPage` / `PrevPage` / `FirstPage` / `LastPage`. Libreta and Lecturas never open URIs.
+- **A6 — Page labels** (public). `PDFPageLabels.read(document:)` → `[PDFPageLabelRange {startIndex, style D | R | r | A
+  | a | none, prefix, first}]` (the `/PageLabels` number tree, ≤ 16 levels, ≤ 10 000 ranges, sorted, `St` ≤
+  1 000 000), `label(_:pageIndex:) -> String?` (nil when no range covers the page), `roman(_:)` (≤ 4 999, else
+  decimal), `letters(_:)` (A…Z, AA…ZZ, …; above 32 repeats, decimal). `json` / `init?(json:)` for storage.
+
+- **A7 — `PDFMetadata.read(document:)`**: Info dictionary (title, author, subject, keywords, creator, producer;
+  PDFDocEncoding / UTF-16 decoded) and the raw XMP packet (≤ 4 MiB) for the caller to parse.
+- **A8 — `PDFPageFacts.facts(document:pageIndex:text:limits:)`**: letters on the page, image count and the largest
+  image's share of the page (Lecturas' first-page-cover heuristic), within `PDFBudget`.
+
+- **A10 — PDF object index and writer** (`PDF/PDFObjectIndex.swift`, `PDF/PDFObjects.swift`, public).
+  `PDFObjectIndex.read(data:) throws -> PDFObjectIndex {trailer, size, startxref, lastSection (.table | .stream |
+  .hybrid), pages [PageEntry {number, generation, dictionary, annots, mediaBox, cropBox, rotate}], verified, problems,
+  hasEncryption}`: a bounded reader (last 4 KiB for `startxref`; classic tables — which win over `/XRefStm` in hybrid
+  files —, `/Prev` chains of at most 64 sections, xref streams with `/W` `/Index`, Flate (zlib, ≤ 16 MiB raw and
+  decoded) and PNG predictors, object streams; the page tree walked with inherited `MediaBox` / `CropBox` / `Rotate`, cycles and
+  depth bounded, 10 000 pages at most; an indirect `/Annots` array read and inlined). `verified` is true only when every
+  offset used pointed at `n g obj` (else `problems` says which; callers must not write an update then). Values are
+  `PDFObject {null, bool, int, real (source text), string (bytes, hex flag), name, array, dict, ref}` with
+  `PDFDictionary` (entries in source order; the subscript reads the first match, setting replaces it and drops
+  duplicates). Hostile numbers never trap: an offset outside the file (negative `/Prev`, `/XRefStm`, table or
+  object-stream offsets, overflowing sums) reads as "nothing there" and is reported; a subsection whose numbers would
+  pass 2³¹ − 1 makes its section broken; a name's `#` takes exactly two hex digits. `PDFObjectWriter`: `number(_:)`
+  (LibretaCore's 0.01 formatter, no exponent, `-0` → `0`, non-finite → `0`, magnitudes ≥ 10¹⁵ clamped to
+  ±999999999999999),
+  `serialize`, `string`, `indirectObject(number:generation:_:stream:)` (sets `/Length`); names escape `#XX` outside
+  `!`…`~` and for delimiters; strings are literal with `\` escapes unless flagged hex or holding non-printable bytes.
+  Pinned by `conformance/pdf/objindex.json` in both cores (`pdf.objindex` over `pdf/files/objindex-*.pdf` — table,
+  xref stream with Flate + PNG predictors over an object stream with indirect `/Length`, hybrid with `/Prev`, broken
+  table and object offsets, `/Prev` and page-tree cycles, a non-array `/Annots`, an unsupported xref filter, no
+  `startxref`, `/Encrypt` — and over committed real-world fixtures; `pdf.objwriter`, `pdf.objnumber`,
+  `pdf.objindirect`) and by `LecturasSenderTests` (including `testObjectIndexHostileNumbers`).
+- **A11 — Archives for senders** (`Exchange/LibretaArchive+Senders.swift`, public).
+  `exportPages(notebookId:pageIds:append:) -> Data` and `exportPages(…, to url:)` (atomic): `exportNotebook`'s format
+  with only the given live pages (any other id `not_found`), in notebook order, plus the top-level `append` object
+  (`ArchiveAppend {notebookKey, title, source, items [{pageId, key}]}`, validated first: keys `A–Z a–z 0–9 . _ : @ -`,
+  notebook key ≤ 200, item keys ≤ 300, source ≤ 64, items exactly the exported pages in order, no repeated keys;
+  messages «El archivo .libreta no es válido: append.…»). With every page and no `append` it is byte-identical to
+  `exportNotebook`. `importNotebook(_ data:, folderId:, idPolicy: ArchiveIdPolicy)` with `.fresh`, `.preserve` and
+  `.keepWhenFree` (every free id kept, taken ones replaced; timestamps kept; `idMap` old → new).
+  `appendPages(fromArchive:into:idPolicy:) -> [String: String]`: the archive's pages after every page of the notebook
+  (trashed ones included), with elements, assets and search rows, in one transaction; not an undo step.
+  `createNotebook(id:title:cover:paper:firstPageId:) -> (notebook, firstPage)`: a notebook with a caller-chosen id
+  (Lecturas' deterministic per-book notes notebook, D47) and first page id; `conflict` when either id is taken.
+- **A12 — Permanent deletion** (public): `purgePages(_ ids:)` (refuses to remove every live page of a notebook: «Una
+  libreta necesita al menos una página») and `purgeNotebook(_ id:)`: rows, search rows and operation log go at once,
+  no Papelera; unreferenced assets are collected.
+- **A13 — Operation-log scope** (public): `OperationLog(store:notebookId:sessionId:scope:)` with `scope: .full`
+  (default, Libreta) or `.elementsOnly`: page add / delete / move / duplicate are refused with
+  `OperationLog.pageOperationRefused` «Esta sesión solo cambia el contenido de las páginas»; in-place page changes
+  (paper, bookmark: same page, same notebook and sort key, live before and after) and element operations are allowed.
+
+Kotlin port status (Lecturas' Android core uses these):
+
+- Done, A0–A13 (Libreta's conformance runners pin `pdf/positioned.json` (A3 through a session with Lecturas'
+  limits), `outline.json`, `links.json`, `labels.json`, `session.json` (A2), `metadata.json` (A7), `facts.json` (A8),
+  `objindex.json` (A10), `scenarios/export_pages.json`, `import_policy.json` (A11), `purge.json` (A12) and
+  `log_scope.json` (A13) in both cores):
+  - A1: `PdfLimits` is a class (`maxBytes`, `maxPages`; `PdfLimits.LIBRETA`), `PdfImporter.open(data | file,
+    limits)`, `inspect(file, limits)`, and public page geometry `PdfImporter.pageSize / rotation / cropBox(file,
+    pageIndex)`;
+  - A2: `ExtractionLimits` (`LIBRETA`, `LECTURAS`), `PdfExtractionSession` (`PdfTextExtractor.session(file,
+    limits)`: `text`, `positioned`, `cancel`, `lastPageTimedOut`), `pageTexts(file, limits)`;
+  - A3: `PositionedPageText` with the CoreGraphics geometry rules (`PdfReading.kt`, `Core14Metrics` generated from
+    the Swift table);
+  - A4–A6: `PdfOutline.read / topLevelCount`, `PdfLinks.read`, `PdfPageLabels` (`PdfNavigation.kt`);
+  - A7, A8: `PdfMetadata.read`, `PdfPageFacts.facts` (`PdfReading.kt`).
+  - A11, in part: `LibretaStore.exportPages(notebookId, pageIds, append)` (bytes or an `OutputStream`, byte-identical
+    to Swift's), `ArchiveAppend` and `createNotebook(id, title, …, firstPageId)` with caller-chosen ids
+    (`Senders.kt`);
+  - A12: `purgePages(ids)` and `purgeNotebook(id)` (`Senders.kt`).
+  - A9: `PdfSource` (`PdfSource.bytes(array)`, `PdfSource.file(file)`: a `FileChannel` read through a 16 × 256 KiB
+    LRU cache, reopened after `close()`), `PdfImporter.open(source, limits)`, `PdfFile` is `Closeable`, stream bytes
+    are read when used (decrypted lazily), and `PdfComposer.compose(sources: List<PdfSource>, …)` copies pages
+    without loading whole files. `LargePdfSourceTest` opens, reads text, outline and images of, indexes (A10) and
+    composes from a 420 MiB PDF in a child JVM with `-Xmx256m` (`LIBRETA_SKIP_LARGE=1` skips it).
+  - A10: `PdfObjectIndex.read(source: PdfSource | data: ByteArray)` (`PdfObjects.kt`): the Swift reader ported step
+    for step (same bounds, same problems, same `verified`) over A9's random access, so a file larger than the heap is
+    indexed without being loaded; `PdfObject` (`Null`, `Bool`, `Integer` (Long), `Real` (source text), `Str` (bytes,
+    hex), `Name`, `Arr`, `Dict`, `Ref` (Long number and generation)), `PdfDictionary`, `PdfObjectWriter` (`number`,
+    `serialize`, `string`, `indirectObject`) with byte-identical output; `PageEntry.number` / `generation` are `Long`.
+    `PdfObjectIndex.parseObject(bytes)` (`@LibretaInternalApi`) parses one object for tests. Sources over 2 GiB are
+    refused («El PDF es demasiado grande»). `PdfObjectIndexTest` mirrors the Swift unit tests.
+  - The rest of A11: `importNotebook(data, folderId, idPolicy: ArchiveIdPolicy)` (`FRESH`, `PRESERVE`,
+    `KEEP_WHEN_FREE`) and `appendPages(fromArchive, into, idPolicy)` (`Senders.kt`; a staging import whose pages move
+    into the target; never restores a link).
+  - A13: `OperationLog(store, notebookId, sessionId, scope = Scope.ELEMENTS_ONLY)`, the same refusal text.
+  - The `.libreta` `link` object (`ArchiveLink.kt`; SPEC «Implementation decisions»), pinned by `scenarios/receive.json`.
+  Exercised through Lecturas' Kotlin notes store (`NotesWritesTest`, Lecturas' conformance `notes/` files).
+- Pending: nothing. Lecturas' own `notes/libreta/*.libreta` packages and `NotesWritesTest` (Lecturas SPEC CR11) still
+  exercise A11/A12 from the consumer side.
+
 ---
 
 ## Kotlin port — `android/core` (package `dev.libreta.core`)
@@ -642,7 +829,10 @@ map and the porting rules). Differences in shape, not behavior:
   `store.importNotebook(…)`, `store.exportNotebook(id)`), each one transaction like in Swift. Streaming exchange:
   `store.exportNotebook(id, file: File)` / `exportNotebook(id, out: OutputStream)`, `store.importNotebook(file: File)` /
   `importNotebook(input: InputStream)` (the ByteArray forms run the same parser); `store.write { }` groups
-  several. `LibretaStore(home: File, clock)` or `LibretaStore(LibraryLocation, clock)`; it is `AutoCloseable`.
+  several. Receiving (Receive.kt): `store.openArchive(file | input | data, folderId)` → `ArchiveOpenResult.Imported` /
+  `.Received` (`notebook`, `receive`), `store.receiveArchive(file | input | data, folderId)` →
+  `ArchiveReceiveResult` (same fields, `firstAppendedPageId`, `message`), `store.notebookLinks()`,
+  `store.receivedItems(notebookId)`. `LibretaStore(home: File, clock)` or `LibretaStore(LibraryLocation, clock)`; it is `AutoCloseable`.
   `OperationLog(store, notebookId, sessionId).perform(kind) { … }` returns `Result(value, record)`.
 - `UInt64` values (grain seeds, element seeds) are `Long` (same bits); `PagePosition` is a sealed class
   (`Start`, `End`, `After(id)`, `Before(id)`); `NotebookFilter.InFolder(id)` is Swift's `.folder(id)`.
@@ -690,6 +880,10 @@ pages: 1-based numbers. Errors: `{"error":{code,message,hint?}}` on stderr; exit
 found, 4 invalid, 5 io, 6 conflict. Writes that change pages or elements go through the operation log as session
 `cli` (`new stroke --random N` is one operation; `new stroke` without `--color` uses the paper's default ink, or
 #F4C842 for the highlighter, stored as the apps store it). `new text` typesets its formulas (`MathTypesetter.refreshIfNeeded`).
+`import <file.libreta>` opens through `openArchive`: a package sent by another app (`append`) is received into its
+notebook (`--json`: `{"notebook": {…}, "received": {"created", "appended", "skipped", "pages": [ids], "source"}}`; text:
+`ArchiveReceiveResult.message`), any other file imports as before; `--as-new` forces a plain import; `--folder` only
+places a notebook the receive creates.
 `import` takes a `.libreta` or a PDF (by content or `.pdf` extension). `export` without `--pdf`/`--png`/`--jpeg`/`--format`
 takes the format from `-o`'s extension (`.pdf`, `.png`, `.jpg`/`.jpeg`, `.libreta`; else `.libreta`), and refuses a
 format that contradicts it (`invalid`, review round 6). `export --pdf [--page N | --pages 1-3,7]`,

@@ -1,0 +1,92 @@
+{"groups": [
+ {"fn": "pageLabels.label", "cases": [
+  {"in":{"page":1,"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"r"},{"first":1,"prefix":"","startIndex":2,"style":"D"},{"first":1,"prefix":"Ap-","startIndex":5,"style":"A"}]},"out":"i"},
+  {"in":{"page":2,"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"r"},{"first":1,"prefix":"","startIndex":2,"style":"D"},{"first":1,"prefix":"Ap-","startIndex":5,"style":"A"}]},"out":"ii"},
+  {"in":{"page":3,"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"r"},{"first":1,"prefix":"","startIndex":2,"style":"D"},{"first":1,"prefix":"Ap-","startIndex":5,"style":"A"}]},"out":"1"},
+  {"in":{"page":4,"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"r"},{"first":1,"prefix":"","startIndex":2,"style":"D"},{"first":1,"prefix":"Ap-","startIndex":5,"style":"A"}]},"out":"2"},
+  {"in":{"page":5,"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"r"},{"first":1,"prefix":"","startIndex":2,"style":"D"},{"first":1,"prefix":"Ap-","startIndex":5,"style":"A"}]},"out":"3"},
+  {"in":{"page":6,"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"r"},{"first":1,"prefix":"","startIndex":2,"style":"D"},{"first":1,"prefix":"Ap-","startIndex":5,"style":"A"}]},"out":"Ap-A"},
+  {"in":{"page":7,"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"r"},{"first":1,"prefix":"","startIndex":2,"style":"D"},{"first":1,"prefix":"Ap-","startIndex":5,"style":"A"}]},"out":"Ap-B"},
+  {"in":{"page":3,"ranges":null},"out":"3"},
+  {"in":{"page":1,"ranges":[{"first":1,"prefix":"","startIndex":2,"style":"D"}]},"out":"1"},
+  {"in":{"page":2,"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"none"}]},"out":"2"},
+  {"in":{"page":2,"ranges":[{"first":27,"prefix":"","startIndex":0,"style":"a"}]},"out":"bb"}
+ ]},
+ {"fn": "goto.page", "cases": [
+  {"in":{"input":"#3","pageCount":6,"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"r"},{"first":1,"prefix":"","startIndex":2,"style":"D"},{"first":1,"prefix":"Ap-","startIndex":5,"style":"A"}]},"out":3},
+  {"in":{"input":"ii","pageCount":6,"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"r"},{"first":1,"prefix":"","startIndex":2,"style":"D"},{"first":1,"prefix":"Ap-","startIndex":5,"style":"A"}]},"out":2},
+  {"in":{"input":"II","pageCount":6,"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"r"},{"first":1,"prefix":"","startIndex":2,"style":"D"},{"first":1,"prefix":"Ap-","startIndex":5,"style":"A"}]},"out":2},
+  {"in":{"input":"1","pageCount":6,"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"r"},{"first":1,"prefix":"","startIndex":2,"style":"D"},{"first":1,"prefix":"Ap-","startIndex":5,"style":"A"}]},"out":3},
+  {"in":{"input":"3","pageCount":6,"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"r"},{"first":1,"prefix":"","startIndex":2,"style":"D"},{"first":1,"prefix":"Ap-","startIndex":5,"style":"A"}]},"out":5},
+  {"in":{"input":"Ap-A","pageCount":6,"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"r"},{"first":1,"prefix":"","startIndex":2,"style":"D"},{"first":1,"prefix":"Ap-","startIndex":5,"style":"A"}]},"out":6},
+  {"in":{"input":"ap-a","pageCount":6,"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"r"},{"first":1,"prefix":"","startIndex":2,"style":"D"},{"first":1,"prefix":"Ap-","startIndex":5,"style":"A"}]},"out":6},
+  {"in":{"input":"7","pageCount":6,"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"r"},{"first":1,"prefix":"","startIndex":2,"style":"D"},{"first":1,"prefix":"Ap-","startIndex":5,"style":"A"}]},"out":null},
+  {"in":{"input":"#7","pageCount":6,"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"r"},{"first":1,"prefix":"","startIndex":2,"style":"D"},{"first":1,"prefix":"Ap-","startIndex":5,"style":"A"}]},"out":null},
+  {"in":{"input":"#0","pageCount":6,"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"r"},{"first":1,"prefix":"","startIndex":2,"style":"D"},{"first":1,"prefix":"Ap-","startIndex":5,"style":"A"}]},"out":null},
+  {"in":{"input":"","pageCount":6,"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"r"},{"first":1,"prefix":"","startIndex":2,"style":"D"},{"first":1,"prefix":"Ap-","startIndex":5,"style":"A"}]},"out":null},
+  {"in":{"input":"xii","pageCount":6,"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"r"},{"first":1,"prefix":"","startIndex":2,"style":"D"},{"first":1,"prefix":"Ap-","startIndex":5,"style":"A"}]},"out":null},
+  {"in":{"input":" 2 ","pageCount":6,"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"r"},{"first":1,"prefix":"","startIndex":2,"style":"D"},{"first":1,"prefix":"Ap-","startIndex":5,"style":"A"}]},"out":4},
+  {"in":{"input":"5","pageCount":10,"ranges":null},"out":5},
+  {"in":{"input":"11","pageCount":10,"ranges":null},"out":null},
+  {"in":{"input":"#5","pageCount":10,"ranges":null},"out":5},
+  {"in":{"input":"v","pageCount":10,"ranges":null},"out":null}
+ ]},
+ {"fn": "goto.percent", "cases": [
+  {"in":"41 %","out":0.41},
+  {"in":"41%","out":0.41},
+  {"in":"41","out":0.41},
+  {"in":"12,5 %","out":0.125},
+  {"in":"100","out":1},
+  {"in":"101","out":null},
+  {"in":"-1","out":null},
+  {"in":"abc","out":null},
+  {"in":"","out":null},
+  {"in":"0.5 %","out":0.005}
+ ]},
+ {"fn": "format.pageOf", "cases": [
+  {"in":{"page":3,"pageCount":1012,"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"r"},{"first":1,"prefix":"","startIndex":2,"style":"D"},{"first":1,"prefix":"Ap-","startIndex":5,"style":"A"}]},"out":"p. 1 de 1 012"},
+  {"in":{"page":132,"pageCount":412,"ranges":null},"out":"p. 132 de 412"}
+ ]},
+ {"fn": "format.pageOfDetailed", "cases": [
+  {"in":{"page":1,"pageCount":1012,"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"r"},{"first":1,"prefix":"","startIndex":2,"style":"D"},{"first":1,"prefix":"Ap-","startIndex":5,"style":"A"}]},"out":"p. i (1 de 1 012)"},
+  {"in":{"page":3,"pageCount":1012,"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"r"},{"first":1,"prefix":"","startIndex":2,"style":"D"},{"first":1,"prefix":"Ap-","startIndex":5,"style":"A"}]},"out":"p. 1 (3 de 1 012)"},
+  {"in":{"page":47,"pageCount":1012,"ranges":null},"out":"p. 47 de 1 012"}
+ ]},
+ {"fn": "format.spreadOf", "cases": [
+  {"in":{"left":846,"pageCount":1012,"ranges":null,"right":847},"out":"p. 846–847 de 1 012"},
+  {"in":{"left":1,"pageCount":6,"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"r"},{"first":1,"prefix":"","startIndex":2,"style":"D"},{"first":1,"prefix":"Ap-","startIndex":5,"style":"A"}],"right":2},"out":"p. i–ii de 6"}
+ ]},
+ {"fn": "format.chapterLabel", "cases": [
+  {"in":"7. La peste del insomnio","out":{"full":"Cap. 7 · La peste del insomnio","short":"Cap. 7"}},
+  {"in":"Capítulo 7: La peste del insomnio","out":{"full":"Cap. 7 · La peste del insomnio","short":"Cap. 7"}},
+  {"in":"CAPÍTULO XII — El hielo","out":{"full":"Cap. XII · El hielo","short":"Cap. XII"}},
+  {"in":"Cap. 3","out":{"full":"Cap. 3","short":"Cap. 3"}},
+  {"in":"Chapter 10 The end","out":{"full":"Cap. 10 · The end","short":"Cap. 10"}},
+  {"in":"1.2.3 Sección profunda","out":{"full":"Cap. 1.2.3 · Sección profunda","short":"Cap. 1.2.3"}},
+  {"in":"Prólogo","out":{"full":"Prólogo","short":"Prólogo"}},
+  {"in":"Introducción a la mecánica cuántica relativista y sus aplicaciones","out":{"full":"Introducción a la mecánica cuántica relativista y sus aplicaciones","short":"Introducción a la mecán…"}},
+  {"in":"Parte I · Fundamentos","out":{"full":"Parte I · Fundamentos","short":"Parte I"}},
+  {"in":"  Capítulo   2   —  Métodos  ","out":{"full":"Cap. 2 · Métodos","short":"Cap. 2"}},
+  {"in":"2001: odisea","out":{"full":"2001: odisea","short":"2001: odisea"}},
+  {"in":"3D en la práctica","out":{"full":"3D en la práctica","short":"3D en la práctica"}},
+  {"in":"Capitulo IV","out":{"full":"Cap. IV","short":"Cap. IV"}},
+  {"in":"Capítulo","out":{"full":"Capítulo","short":"Capítulo"}},
+  {"in":"12","out":{"full":"Cap. 12","short":"Cap. 12"}},
+  {"in":"Chap. 5. Fin","out":{"full":"Cap. 5 · Fin","short":"Cap. 5"}},
+  {"in":"1984","out":{"full":"1984","short":"1984"}},
+  {"in":"Una historia muy larga que no tiene número pero sí muchas palabras, muchísimas más de ochenta caracteres en total, de verdad","out":{"full":"Una historia muy larga que no tiene número pero sí muchas palabras, muchísimas…","short":"Una historia muy larga…"}}
+ ]},
+ {"fn": "format.epubPosition", "cases": [
+  {"in":{"chapter":"Cap. 7","progression":0.4132},"out":"Cap. 7 · 41 %"},
+  {"in":{"chapter":null,"progression":0.999},"out":"99 %"},
+  {"in":{"chapter":"","progression":1.5},"out":"100 %"},
+  {"in":{"chapter":"Prólogo","progression":0},"out":"Prólogo · 0 %"}
+ ]},
+ {"fn": "format.ellipsize", "cases": [
+  {"in":{"max":4,"text":"abcdef"},"out":"abc…"},
+  {"in":{"max":3,"text":"abc"},"out":"abc"},
+  {"in":{"max":4,"text":"ab cdef"},"out":"ab…"},
+  {"in":{"max":5,"text":"café con leche"},"out":"caf…"},
+  {"in":{"max":1,"text":"x"},"out":"x"}
+ ]}
+]}

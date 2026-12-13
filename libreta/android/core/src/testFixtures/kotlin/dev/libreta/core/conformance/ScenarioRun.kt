@@ -108,8 +108,8 @@ class ScenarioRun(home: File, private val root: File) : AutoCloseable {
 
     /** label → id */
     private val labels = LinkedHashMap<String, String>()
-    private val archives = HashMap<String, ByteArray>()
-    private val logs = HashMap<String, OperationLog>()
+    internal val archives = HashMap<String, ByteArray>()
+    internal val logs = HashMap<String, OperationLog>()
 
     override fun close() = store.close()
 
@@ -135,7 +135,7 @@ class ScenarioRun(home: File, private val root: File) : AutoCloseable {
 
     fun optRef(v: JsonValue?): String? = if (v == null || v.isNull) null else ref(v)
 
-    private fun label(step: JsonValue, id: String) {
+    internal fun label(step: JsonValue, id: String) {
         step["as"]?.stringValue?.let { labels[it] = id }
     }
 
@@ -425,7 +425,11 @@ class ScenarioRun(home: File, private val root: File) : AutoCloseable {
                     "assetCount" to r.assetCount.json,
                 )
             }
-            else -> throw LibretaException.invalid("conformance: unknown step $d")
+            // Receiving from other apps (ReceiveConformance.kt).
+            else -> receiveStep(s, root, archives) { label(s, it) }
+                // Sending apps and permanent deletion (SendersConformance.kt).
+                ?: sendersStep(s, root)
+                ?: throw LibretaException.invalid("conformance: unknown step $d")
         }
     }
 
@@ -449,7 +453,7 @@ class ScenarioRun(home: File, private val root: File) : AutoCloseable {
     }
 
     /** Archive JSON with asset bytes replaced by their size. */
-    private fun summarize(archive: JsonValue): JsonValue {
+    internal fun summarize(archive: JsonValue): JsonValue {
         val o = archive.objectValue ?: return archive
         val assets = (o["assets"]?.arrayValue ?: emptyList()).map { a ->
             val x = LinkedHashMap(a.objectValue ?: emptyMap())

@@ -1,0 +1,10 @@
+{"groups": [
+ {"fn": "locator.parse", "cases": [
+  {"in":{"kind":"pdf","page":3,"y":120.5},"out":{"error":"invalid"}},
+  {"in":{"kind":"pdf","page":3,"y":0.5},"out":{"kind":"pdf","page":3,"y":0.5}},
+  {"in":{"kind":"pdf","page":10000},"out":{"kind":"pdf","page":10000}},
+  {"in":{"kind":"pdf","page":0,"y":0},"out":{"error":"invalid"}},
+  {"in":{"kind":"epub","offset":10,"path":[0,4],"progression":0.25,"spine":2},"out":{"kind":"epub","offset":10,"path":[0,4],"progression":0.25,"spine":2}},
+  {"in":{"kind":"otra"},"out":{"error":"invalid"}}
+ ]}
+]}

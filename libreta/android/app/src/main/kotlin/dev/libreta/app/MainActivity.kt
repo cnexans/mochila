@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -116,7 +117,10 @@ class MainActivity : ComponentActivity() {
                 val editor by vm.editor.collectAsState()
                 LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
                 val model = editor
-                if (screen is Screen.Editor && model != null) EditorScreen(vm, model, host, snackbar)
+                // Keyed on the editor instance: reopening the notebook that is on screen (a package from Lecturas
+                // arriving while it is open) composes a fresh editor and canvas that open at the page `openNotebook`
+                // chose, like a cold open (the AndroidView kept the first canvas, so the old page stayed on screen).
+                if (screen is Screen.Editor && model != null) key(model) { EditorScreen(vm, model, host, snackbar) }
                 else LibraryScreen(vm, host, snackbar)
                 ShareTargetDialog(vm)
             }

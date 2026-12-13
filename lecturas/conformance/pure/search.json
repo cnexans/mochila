@@ -1,0 +1,19 @@
+{"groups": [
+ {"fn": "search.ftsQuery", "cases": [
+  {"in":"historia","out":{"all":"\"historia\"*","phrase":null,"terms":["historia"],"text":true}},
+  {"in":"de la","out":{"all":"\"de\" AND \"la\"","phrase":"\"de la\"","terms":["de","la"],"text":false}},
+  {"in":"¿Año, teórico-práctico?","out":{"all":"\"Año\"* AND \"teórico\"* AND \"práctico\"*","phrase":"\"Año teórico práctico\"*","terms":["Año","teórico","práctico"],"text":true}},
+  {"in":"a","out":{"all":"\"a\"","phrase":null,"terms":["a"],"text":false}},
+  {"in":"isbn 978-84","out":{"all":"\"isbn\"* AND \"978\"* AND \"84\"","phrase":"\"isbn 978 84\"","terms":["isbn","978","84"],"text":true}},
+  {"in":"\"comillas\" OR NOT","out":{"all":"\"comillas\" AND \"OR\" AND \"NOT\"*","phrase":null,"terms":["comillas","OR","NOT"],"text":true}},
+  {"in":"ñandú azul","out":{"all":"\"ñandú\"* AND \"azul\"*","phrase":"\"ñandú azul\"*","terms":["ñandú","azul"],"text":true}},
+  {"in":"\"divergence theorem\"","out":{"all":"\"divergence theorem\"","phrase":null,"terms":["divergence","theorem"],"text":true}},
+  {"in":"\"divergence theorem\" stokes","out":{"all":"\"divergence theorem\" AND \"stokes\"*","phrase":null,"terms":["divergence","theorem","stokes"],"text":true}},
+  {"in":"“teorema de la divergencia”","out":{"all":"\"teorema de la divergencia\"","phrase":null,"terms":["teorema","de","la","divergencia"],"text":true}},
+  {"in":"«de la»","out":{"all":"\"de la\"","phrase":null,"terms":["de","la"],"text":true}},
+  {"in":"\"sin cerrar divergencia","out":{"all":"\"sin\"* AND \"cerrar\"* AND \"divergencia\"*","phrase":"\"sin cerrar divergencia\"*","terms":["sin","cerrar","divergencia"],"text":true}},
+  {"in":"\"a\" \"b\"","out":{"all":"\"a\" AND \"b\"","phrase":null,"terms":["a","b"],"text":false}},
+  {"in":"\"\" hola mundo","out":{"all":"\"hola\"* AND \"mundo\"*","phrase":"\"hola mundo\"*","terms":["hola","mundo"],"text":true}},
+  {"in":"física \"campo eléctrico\" «ley de gauss»","out":{"all":"\"campo eléctrico\" AND \"ley de gauss\" AND \"física\"*","phrase":null,"terms":["física","campo","eléctrico","ley","de","gauss"],"text":true}}
+ ]}
+]}

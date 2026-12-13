@@ -74,8 +74,9 @@ class PadUITestCase: XCTestCase {
     /// Launches on the test library; `notebook` opens it right away (else the library shows).
     /// `contentSize`: a `UIContentSizeCategory` raw value (e.g. `UICTContentSizeCategoryAccessibilityXL`) to run at
     /// that text size.
+    /// `waitFor`: an accessibility identifier to wait for instead (a launch that opens something else).
     func launch(notebook: String? = nil, open: [URL] = [], fingerDrawing: Bool = true, pencilSeen: Bool = false,
-                contentSize: String? = nil) {
+                contentSize: String? = nil, waitFor: String? = nil) {
         openNotebookId = notebook ?? openNotebookId
         app.launchEnvironment["LIBRETA_HOME"] = home.path
         app.launchEnvironment["LIBRETA_UI_TESTING"] = "1"
@@ -96,7 +97,9 @@ class PadUITestCase: XCTestCase {
             let f = self.app.windows.firstMatch.frame
             return f.width > 0 && (f.width > f.height) == landscape
         }
-        if notebook != nil {
+        if let waitFor {
+            XCTAssertTrue(element(waitFor).waitForExistence(timeout: 30), "\(waitFor) did not show")
+        } else if notebook != nil {
             XCTAssertTrue(page(1).waitForExistence(timeout: 30), "the notebook did not open")
         } else {
             XCTAssertTrue(element(AccessibilityID.libraryNew).waitForExistence(timeout: 30), "the library did not show")

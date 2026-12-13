@@ -1,0 +1,211 @@
+import LecturasCore
+@_spi(Lecturas) import LibretaCore
+import XCTest
+
+/// The iPad acceptance criteria on the simulator (docs/SPEC.md «Acceptance criteria»; docs/APP_NOTES.md «iPad tests»).
+@MainActor
+final class PadReaderUITests: PadUITestCase {
+    /// CA4: in Mano (every opening, D19) a Pencil drag turns the page and creates nothing; with another tool a finger
+    /// still turns pages (fingers navigate unless «Anotar con el dedo», D29).
+    func test_CA4_manoPencilDragTurnsThePageAndCreatesNothing() throws {
+        let b = try shared.addPDF("Pasar paginas", pages: 12, index: false)
+        launch(book: b.id, pencilTouches: true)
+        XCTAssertTrue(page(1).waitForExistence(timeout: 15))
+        let before = try counts(b.id)
+        drag(page: 1, from: (480, 420), to: (60, 430))
+        XCTAssertTrue(waitUntil { !self.page(1).exists }, "the Pencil drag in Mano did not turn the page")
+        XCTAssertTrue(try counts(b.id) == before, "Mano created something")
+        let shown = visiblePages(upTo: 12)
+        XCTAssertFalse(shown.isEmpty)
+
+        // Fingers, with «Resaltar texto» selected: the drag still turns (back) and nothing is created.
+        relaunch(book: "\(b.id)@3")
+        let start = visiblePages(upTo: 12)
+        XCTAssertFalse(start.isEmpty, "no page on screen")
+        tap(AXID.tool("highlight"))
+        let first = try XCTUnwrap(start.first)
+        drag(page: first, from: (80, 420), to: (520, 430))
+        XCTAssertTrue(waitUntil { !self.page(first).exists }, "a finger drag did not turn the page")
+        XCTAssertTrue(try counts(b.id) == before, "a finger annotated without «Anotar con el dedo»")
+        saveScreenshot("ca4-after-turn")
+    }
+
+    /// CA5: a highlight (dragged over the text), a free marker stroke, a sticky note with text and a bookmark survive
+    /// quitting and relaunching. Finger-driven with «Anotar con el dedo» on (D53; the Pencil path is CA4/CA7 and the
+    /// recorded Pencil + palm replay of the logic tests).
+    func test_CA5_annotationsSurviveRelaunch() throws {
+        let b = try shared.addPDF("Anotar y volver", pages: 3, index: false)
+        launch(book: b.id, fingerAnnotates: true)
+        XCTAssertTrue(page(1).waitForExistence(timeout: 15))
+
+        tap(AXID.tool("highlight"))
+        drag(page: 1, from: (48, 57), to: (300, 60), velocity: 300)
+        XCTAssertTrue(waitUntil { (try? self.shared.library.highlights(bookId: b.id).count) == 1 }, "no highlight")
+        let highlight = try XCTUnwrap(try shared.library.highlights(bookId: b.id).first)
+        XCTAssertTrue(highlight.text.contains("Pagina 1"), highlight.text)
+
+        tap(AXID.tool("marker"))
+        drag(page: 1, from: (100, 600), to: (420, 640), velocity: 300)
+        XCTAssertTrue(waitUntil { (try? self.shared.library.markerStrokeCount(bookId: b.id)) == 1 }, "no marker stroke")
+        let stroke = try XCTUnwrap(try shared.library.markerStrokes(bookId: b.id).first)
+        XCTAssertGreaterThan(stroke.stroke.count, 40, "the stroke kept its samples")
+
+        tap(AXID.tool("sticky"))
+        pagePoint(1, 450, 300).tap()
+        XCTAssertTrue(element(AXID.stickyCard).waitForExistence(timeout: uiTimeout), "the sticky card did not open")
+        tapButton("Escribir con teclado")
+        let text = element(AXID.stickyText)
+        XCTAssertTrue(text.waitForExistence(timeout: uiTimeout), "no text field in the sticky card")
+        text.tap()
+        text.typeText("Revisar la demostración")
+        tap(AXID.stickyClose)
+        XCTAssertTrue(waitUntil { (try? self.shared.library.stickyNotes(bookId: b.id).first?.text) == "Revisar la demostración" },
+                      "the sticky text was not stored")
+
+        tap(AXID.readerBookmark)
+        XCTAssertTrue(waitUntil { (try? self.shared.library.bookmarks(bookId: b.id).count) == 1 }, "no bookmark")
+        let stored = try counts(b.id)
+        XCTAssertTrue(stored == (1, 1, 1, 1), "\(stored)")
+        let sticky = try XCTUnwrap(try shared.library.stickyNotes(bookId: b.id).first)
+
+        relaunch(book: b.id)
+        XCTAssertTrue(page(1).waitForExistence(timeout: 15))
+        XCTAssertTrue(try counts(b.id) == stored)
+        XCTAssertTrue(element(AXID.stickyIcon(sticky.id)).waitForExistence(timeout: uiTimeout), "the sticky icon is not on the page")
+        XCTAssertTrue(element(AXID.readerRibbon(1)).exists, "the bookmark ribbon is not on the page")
+        saveScreenshot("ca5-after-relaunch")
+    }
+
+    /// CA7: a sheet started on page 47 carries «p. 47»; after reading on, its chip brings the reader back to page 47.
+    func test_CA7_sheetChipJumpsBackToItsPage() throws {
+        let b = try shared.addPDF("Notas en la 47", pages: 60, index: false)
+        launch(book: "\(b.id)@47", pencilTouches: true)
+        XCTAssertTrue(page(47).waitForExistence(timeout: 15))
+        tap(AXID.readerNotes)
+        let panel = element(AXID.notesPanel)
+        XCTAssertTrue(panel.waitForExistence(timeout: uiTimeout), "the notes panel did not open")
+        XCTAssertGreaterThan(panel.frame.width, app.windows.firstMatch.frame.width * 0.3, "the landscape panel is ~40 %")
+        let canvas = element(AXID.notesCanvas)
+        XCTAssertTrue(canvas.waitForExistence(timeout: uiTimeout), "no notes canvas")
+        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.25))
+            .press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.3)),
+                   withVelocity: 300, thenHoldForDuration: 0.05)
+        XCTAssertTrue(waitUntil { (try? self.shared.library.sheets(bookId: b.id).count) == 1 }, "the first stroke did not create the sheet")
+        XCTAssertEqual(try shared.library.sheets(bookId: b.id).first?.refLabel, "p. 47")
+        XCTAssertTrue(axText(element(AXID.notesRefChip)).contains("47"), axText(element(AXID.notesRefChip)))
+
+        // Read on (Mano: the Pencil turns pages), twice.
+        for _ in 0..<2 {
+            let shown = visiblePages(upTo: 60)
+            let p = try XCTUnwrap(shown.last, "no page on screen")
+            drag(page: p, from: (500, 420), to: (60, 430))
+            XCTAssertTrue(waitUntil { !self.page(p).exists }, "the drag did not turn from page \(p)")
+        }
+        XCTAssertFalse(page(47).exists)
+        XCTAssertTrue(axText(element(AXID.notesRefChip)).contains("47"), "the sheet stays while reading on (D35)")
+        tap(AXID.notesRefChip)
+        XCTAssertTrue(page(47).waitForExistence(timeout: uiTimeout), "the chip did not go back to page 47")
+        saveScreenshot("ca7-sheet-p47")
+    }
+}
+
+@MainActor
+final class PadLibraryUITests: PadUITestCase {
+    func testMetadataHitOpensReaderWithoutLibraryKeyboard() throws {
+        let book = try shared.addPDF("Manual del faro", pages: 4, index: false)
+        launch()
+        tap(AXID.searchField)
+        element(AXID.searchField).typeText("Manual")
+        tap(AXID.searchBook(book.id))
+        XCTAssertTrue(element(AXID.reader).waitForExistence(timeout: 15))
+        XCTAssertTrue(waitUntil { !self.app.keyboards.firstMatch.exists })
+    }
+
+    /// CA3: a text hit of the library search opens the book on its page.
+    func test_CA3_searchHitOpensThePage() throws {
+        let book = try shared.addPDF("Manual del faro", pages: 400, extra: [312: "el guardián encendió la linterna sumergida"])
+        try shared.addPDF("Otro libro", pages: 20)
+        launch()
+        let field = element(AXID.searchField)
+        XCTAssertTrue(field.waitForExistence(timeout: uiTimeout))
+        field.tap()
+        field.typeText("\"linterna sumergida\"")
+        let hit = element(AXID.searchHit(0))
+        XCTAssertTrue(hit.waitForExistence(timeout: 15), "no text hit")
+        XCTAssertTrue(axText(hit).contains("312"), axText(hit))
+        hit.tap()
+        XCTAssertTrue(element(AXID.reader).waitForExistence(timeout: 15), "the reader did not open")
+        XCTAssertTrue(page(312).waitForExistence(timeout: 15), "page 312 is not on screen")
+        XCTAssertTrue(waitUntil { self.axText(self.element(AXID.readerLocation)).contains("312") },
+                      axText(element(AXID.readerLocation)))
+        XCTAssertEqual(try shared.book(book.id)?.id, book.id)
+        saveScreenshot("ca3-page-312")
+    }
+
+    /// The Focus carousel follows a finger swipe (Pencil-first app, fingers navigate) and «Leer» opens the book.
+    func test_focusSwipeAndRead() throws {
+        try shared.addPDF("Primero", pages: 4, index: false)
+        try shared.addPDF("Segundo", pages: 4, index: false)
+        try shared.addPDF("Tercero", pages: 4, index: false)
+        launch()
+        let carousel = element(AXID.carousel)
+        XCTAssertTrue(carousel.waitForExistence(timeout: uiTimeout), "no Focus carousel")
+        let title = element(AXID.focusTitle)
+        XCTAssertTrue(title.waitForExistence(timeout: uiTimeout))
+        let first = axText(title)
+        carousel.swipeLeft()
+        XCTAssertTrue(waitUntil { self.axText(title) != first }, "the swipe did not move the carousel")
+        tap(AXID.focusRead)
+        XCTAssertTrue(element(AXID.reader).waitForExistence(timeout: 15), "«Leer» did not open the reader")
+        saveScreenshot("focus-read")
+    }
+
+    /// Review round 3 (perf-ipad): open a book from Focus, go back, open it again at once, three times.
+    func test_reopenFromFocusRightAfterGoingBack() throws {
+        let b = try shared.addPDF("Abrir otra vez", pages: 5, index: false)
+        launch()
+        for k in 0..<3 {
+            tap(AXID.focusRead)
+            XCTAssertTrue(page(1).waitForExistence(timeout: 20), "opening \(k + 1): the first page did not show")
+            tap(AXID.readerBack)
+            XCTAssertTrue(waitUntil { !self.element(AXID.reader).exists }, "the reader did not close")
+            XCTAssertTrue(element(AXID.focusRead).waitForExistence(timeout: uiTimeout))
+        }
+        XCTAssertNotNil(try shared.book(b.id)?.progress, "no reading progress recorded")
+    }
+
+    /// CA25 in the app (review round 3: only the core pinned page labels): a PDF with roman front matter (i–iv, then
+    /// 1, 2, …) shows its printed labels in the top bar and the scrubber, the Índice, the sheet's reference and the
+    /// in-book search hits.
+    func test_CA25_pageLabelsInTheReader() throws {
+        let pages = Fixtures.textPages(12, extra: [3: "una palabra singular", 7: "otra palabra singular"])
+        let url = try shared.write("etiquetas.pdf", Fixtures.pdf(pages: pages, title: "Con números romanos", author: "Prueba",
+                                                                  romanPages: 4, outline: [("Prefacio", 2), ("Capítulo uno", 5)]))
+        let b = try XCTUnwrap(try shared.add([url]).first)
+        launch(book: "\(b.id)@3")
+        XCTAssertTrue(page(3).waitForExistence(timeout: 15))
+        // «p. iii de 12», or «p. ii–iii de 12» where landscape shows spreads.
+        XCTAssertTrue(waitUntil { let t = self.axText(self.element(AXID.readerScrubberLabel)); return t.contains("iii de 12") && t.hasPrefix("p. ") },
+                      "scrubber: \(axText(element(AXID.readerScrubberLabel)))")
+        XCTAssertTrue(axText(element(AXID.readerLocation)).contains("iii"), axText(element(AXID.readerLocation)))
+        tap(AXID.readerTOC)
+        let prefacio = element(AXID.tocEntry("Prefacio")), uno = element(AXID.tocEntry("Capítulo uno"))
+        XCTAssertTrue(prefacio.waitForExistence(timeout: uiTimeout), "no outline entry")
+        XCTAssertTrue(axText(prefacio).contains("ii"), "Índice: \(axText(prefacio))")
+        XCTAssertTrue(axText(uno).hasSuffix("1") || axText(uno).contains(" 1"), "Índice: \(axText(uno))")
+        tap(AXID.readerTOC)
+        tap(AXID.readerNotes)
+        let chip = element(AXID.notesRefChip)
+        XCTAssertTrue(chip.waitForExistence(timeout: uiTimeout), "no sheet reference chip")
+        XCTAssertTrue(axText(chip).contains("p. ii"), "sheet (p. ii or iii in a spread): \(axText(chip))")
+        tap(AXID.readerNotes)
+        tap(AXID.readerSearch)
+        let field = element(AXID.inBookField)
+        XCTAssertTrue(field.waitForExistence(timeout: uiTimeout))
+        field.typeText("singular")
+        let hit = element(AXID.inBookHit(0)), second = element(AXID.inBookHit(1))
+        XCTAssertTrue(second.waitForExistence(timeout: 20), "no search hits")
+        XCTAssertTrue(axText(hit).contains("p. iii"), "hit: \(axText(hit))")
+        XCTAssertTrue(axText(second).contains("p. 3"), "hit: \(axText(second))")
+    }
+}

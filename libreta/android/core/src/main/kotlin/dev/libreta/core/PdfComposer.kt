@@ -19,8 +19,11 @@ import java.util.zip.Deflater
  * (decryption, object streams, budgets) and the output is a classic cross-reference PDF 1.7.
  */
 object PdfComposer {
-    /** Page `pageIndex` of `sources[source]` drawn over the whole output page. */
-    data class Layer(val source: Int, val pageIndex: Int)
+    /**
+     * Page `pageIndex` of `sources[source]` drawn over the whole output page, or (Lecturas, additive) inside `frame`
+     * = `[x, y, width, height]` in PDF space (points, y up) when given.
+     */
+    data class Layer(val source: Int, val pageIndex: Int, val frame: List<Double>? = null)
 
     /** An output page of `width` × `height` points; layers are drawn in order (the first at the bottom). */
     data class OutputPage(val width: Double, val height: Double, val layers: List<Layer>)
@@ -35,8 +38,21 @@ object PdfComposer {
     fun compose(
         sources: List<ByteArray>, pages: List<OutputPage>, out: OutputStream, title: String? = null,
         checkCancelled: () -> Unit = {},
+    ) = composeFiles(sources.map { PdfImporter.open(it) }, pages, out, title, checkCancelled)
+
+    /**
+     * [compose] over [PdfSource]s (A9): a file source is read at random, so a source larger than the heap can be
+     * composed. Sources are opened with `limits` (Lecturas passes its 2 GiB / 10 000 pages).
+     */
+    @JvmName("composeSources")
+    fun compose(
+        sources: List<PdfSource>, pages: List<OutputPage>, out: OutputStream, title: String? = null,
+        limits: PdfLimits = PdfLimits.LIBRETA, checkCancelled: () -> Unit = {},
+    ) = composeFiles(sources.map { PdfImporter.open(it, limits) }, pages, out, title, checkCancelled)
+
+    private fun composeFiles(
+        files: List<PdfFile>, pages: List<OutputPage>, out: OutputStream, title: String?, checkCancelled: () -> Unit,
     ) {
-        val files = sources.map { PdfImporter.open(it) }
         val w = Writer(out)
         val catalog = w.reserve()
         val pagesRoot = w.reserve()
@@ -48,14 +64,19 @@ object PdfComposer {
             val xobjects = LinkedHashMap<String, PdfObj>()
             val content = StringBuilder()
             page.layers.forEachIndexed { i, layer ->
-                val form = forms.getOrPut(layer) {
+                val form = forms.getOrPut(Layer(layer.source, layer.pageIndex)) {
                     val file = files.getOrNull(layer.source) ?: invalid("Falta un PDF de origen")
                     val src = file.pages.getOrNull(layer.pageIndex) ?: invalid("Falta la página ${layer.pageIndex + 1} del PDF")
                     formOf(file.doc, src, copiers[layer.source], w)
                 }
                 val name = "L$i"
                 xobjects[name] = PdfObj.Ref(form.num, 0)
-                val m = form.placement(page.width, page.height)
+                val f = layer.frame
+                val m = if (f != null && f.size == 4) {
+                    form.placement(f[2], f[3]).also { it[4] += f[0]; it[5] += f[1] }
+                } else {
+                    form.placement(page.width, page.height)
+                }
                 content.append("q ").append(m.joinToString(" ") { number(it) }).append(" cm /").append(name).append(" Do Q\n")
             }
             copiers.forEach { it.flush() }
@@ -158,7 +179,7 @@ object PdfComposer {
                 else PdfObj.Dict(o.map.filterKeys { it != "Parent" }.mapValues { copy(it.value) })
             }
             // The length is written anew (it may be an indirect object).
-            is PdfObj.Stream -> PdfObj.Stream(copy(PdfObj.Dict(o.dict.map - "Length")) as? PdfObj.Dict ?: PdfObj.Dict(emptyMap()), o.raw)
+            is PdfObj.Stream -> PdfObj.Stream(copy(PdfObj.Dict(o.dict.map - "Length")) as? PdfObj.Dict ?: PdfObj.Dict(emptyMap())) { o.raw }
             else -> o
         }
 

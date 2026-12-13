@@ -1,0 +1,218 @@
+{
+ "description": "A11 importNotebook idPolicy (fresh, preserve, keepWhenFree with its idMap), appendPages (after every page of the target, trashed ones included; search rows follow) and createNotebook with caller-chosen ids.",
+ "steps": [
+  {
+   "do": "importNotebook",
+   "file": "archives/basic.libreta",
+   "idPolicy": "keepWhenFree",
+   "as": "k1"
+  },
+  {
+   "do": "importNotebook",
+   "file": "archives/basic.libreta",
+   "idPolicy": "keepWhenFree",
+   "as": "k2"
+  },
+  {
+   "do": "importNotebook",
+   "file": "archives/basic.libreta",
+   "idPolicy": "preserve"
+  },
+  {
+   "do": "importNotebook",
+   "file": "archives/basic.libreta",
+   "idPolicy": "fresh",
+   "as": "k3"
+  },
+  {
+   "do": "createNotebook",
+   "title": "Dos hojas",
+   "as": "d"
+  },
+  {
+   "do": "addPage",
+   "notebook": "@d",
+   "as": "d2"
+  },
+  {
+   "do": "addElements",
+   "page": "@d/1",
+   "elements": [
+    {
+     "kind": "text",
+     "data": {
+      "align": "left",
+      "color": "#1C1C1EFF",
+      "font": "system",
+      "frame": {
+       "h": 40,
+       "w": 300,
+       "x": 40,
+       "y": 40
+      },
+      "markdown": "primera",
+      "math": [],
+      "mode": "plain",
+      "size": 16
+     }
+    }
+   ]
+  },
+  {
+   "do": "addElements",
+   "page": "@d2",
+   "elements": [
+    {
+     "kind": "text",
+     "data": {
+      "align": "left",
+      "color": "#1C1C1EFF",
+      "font": "system",
+      "frame": {
+       "h": 40,
+       "w": 300,
+       "x": 40,
+       "y": 40
+      },
+      "markdown": "segunda buscable",
+      "math": [],
+      "mode": "plain",
+      "size": 16
+     }
+    }
+   ]
+  },
+  {
+   "do": "exportNotebook",
+   "notebook": "@d",
+   "as": "y"
+  },
+  {
+   "do": "purgePages",
+   "pages": [
+    "@d2"
+   ]
+  },
+  {
+   "do": "importNotebook",
+   "archive": "y",
+   "idPolicy": "keepWhenFree",
+   "as": "y2"
+  },
+  {
+   "do": "pages",
+   "notebook": "@y2"
+  },
+  {
+   "do": "purgeNotebook",
+   "notebook": "@d"
+  },
+  {
+   "do": "purgeNotebook",
+   "notebook": "@y2"
+  },
+  {
+   "do": "importNotebook",
+   "archive": "y",
+   "idPolicy": "keepWhenFree"
+  },
+  {
+   "do": "importNotebook",
+   "archive": "y",
+   "idPolicy": "bogus"
+  },
+  {
+   "do": "deletePages",
+   "pages": [
+    "@k3/2"
+   ]
+  },
+  {
+   "do": "appendPages",
+   "archive": "y",
+   "into": "@k3",
+   "idPolicy": "fresh"
+  },
+  {
+   "do": "pages",
+   "notebook": "@k3",
+   "includeDeleted": true
+  },
+  {
+   "do": "search",
+   "query": "buscable"
+  },
+  {
+   "do": "appendPages",
+   "archive": "y",
+   "into": "zzzzzzzzzzzzzzzz"
+  },
+  {
+   "do": "appendPages",
+   "text": "no es json",
+   "into": "@k3"
+  },
+  {
+   "do": "appendPages",
+   "file": "archives/basic.libreta",
+   "into": "@k1",
+   "idPolicy": "preserve"
+  },
+  {
+   "do": "pages",
+   "notebook": "@k1"
+  },
+  {
+   "do": "createNotebookWithId",
+   "id": "abcdefghijkmnpqr",
+   "title": "  Notas — Física  ",
+   "firstPageId": "bcdefghijkmnpqrs",
+   "as": "w",
+   "paper": {
+    "color": "white",
+    "height": 500,
+    "margin": false,
+    "orientation": "portrait",
+    "size": "custom",
+    "template": "grid-5",
+    "width": 300
+   }
+  },
+  {
+   "do": "pages",
+   "notebook": "@w"
+  },
+  {
+   "do": "createNotebookWithId",
+   "id": "abcdefghijkmnpqr",
+   "title": "x"
+  },
+  {
+   "do": "createNotebookWithId",
+   "id": "cdefghijkmnpqrst",
+   "title": "x",
+   "firstPageId": "bcdefghijkmnpqrs"
+  },
+  {
+   "do": "createNotebookWithId",
+   "id": "NO",
+   "title": "x"
+  },
+  {
+   "do": "createNotebookWithId",
+   "id": "cdefghijkmnpqrst",
+   "title": "x",
+   "firstPageId": "cdefghijkmnpqrst"
+  },
+  {
+   "do": "exportNotebook",
+   "notebook": "@w",
+   "as": "wa"
+  },
+  {
+   "do": "importNotebook",
+   "archive": "wa",
+   "idPolicy": "keepWhenFree"
+  }
+ ]
+}
