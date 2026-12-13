@@ -5,6 +5,24 @@ import XCTest
 /// The iPad acceptance criteria on the simulator (docs/SPEC.md «Acceptance criteria»; docs/APP_NOTES.md «iPad tests»).
 @MainActor
 final class PadReaderUITests: PadUITestCase {
+    func testPanelRestoresChromeAndExpands() throws {
+        let b = try shared.addPDF("Panel", pages: 3, index: false)
+        launch(book: b.id)
+        XCTAssertTrue(page(1).waitForExistence(timeout: 15))
+        tap(AXID.readerNotes)
+        XCTAssertTrue(element(AXID.notesPanel).waitForExistence(timeout: uiTimeout))
+        pagePoint(1, 300, 420).tap()
+        XCTAssertTrue(waitUntil { !self.element(AXID.readerNotes).exists })
+        pagePoint(1, 300, 420).tap()
+        XCTAssertTrue(element(AXID.readerNotes).waitForExistence(timeout: uiTimeout))
+        let grip = app.buttons["Notas en pantalla completa"].firstMatch
+        XCTAssertTrue(grip.waitForExistence(timeout: uiTimeout))
+        grip.swipeLeft()
+        XCTAssertTrue(waitUntil { !self.page(1).exists })
+        tapButton("Volver al panel")
+        XCTAssertTrue(page(1).waitForExistence(timeout: uiTimeout))
+    }
+
     /// CA4: in Mano (every opening, D19) a Pencil drag turns the page and creates nothing; with another tool a finger
     /// still turns pages (fingers navigate unless «Anotar con el dedo», D29).
     func test_CA4_manoPencilDragTurnsThePageAndCreatesNothing() throws {
