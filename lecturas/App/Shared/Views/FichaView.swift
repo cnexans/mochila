@@ -49,6 +49,7 @@ struct FichaPane: View {
     @ObservedObject var model: LibraryModel
     @StateObject var ficha: FichaModel
     @State private var editing: Bool
+    @State private var suggestion: OfflineOrganization?
     @State private var previewPages: [Int: CGImage] = [:]
     @State private var confirmDelete = false
     @State private var newCategory = false
@@ -279,6 +280,7 @@ struct FichaPane: View {
             if let e = ficha.error { Label(e, systemImage: "exclamationmark.triangle.fill").font(AppFont.ui(12.5)).foregroundStyle(Theme.danger) }
             if let w = ficha.warning { Label(w, systemImage: "exclamationmark.circle").font(AppFont.ui(12.5)).foregroundStyle(Color.orange) }
             VStack(alignment: .leading, spacing: 8) {
+                if editing { offlineChoices }
                 label("Categoría")
                 FlowLayout(spacing: 8) {
                     ForEach(model.categories, id: \.category.id) { c in
@@ -341,6 +343,37 @@ struct FichaPane: View {
                     .accessibilityLabel("\(title): \(value.wrappedValue)")
                     .accessibilityIdentifier(id)
             }
+        }
+    }
+
+    @ViewBuilder private var offlineChoices: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let guess = suggestion {
+                let tags = guess.tags.filter { name in !ficha.tags.contains { TagRules.key($0) == TagRules.key(name) } }
+                let category = Category.builtins.first { $0.slug == guess.category && $0.id != ficha.categoryId }
+                if category != nil || !tags.isEmpty {
+                    label("Sugerencias sin conexión")
+                    FlowLayout(spacing: 6) {
+                        if let category {
+                            Chip(title: category.name, selected: false) { ficha.categoryId = category.id }
+                        }
+                        ForEach(tags, id: \.self) { tag in
+                            Chip(title: "+ " + tag, selected: false) {
+                                let pending = ficha.tagInput
+                                ficha.commitTag(tag)
+                                ficha.tagInput = pending
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .task(id: ficha.book.id) {
+            suggestion = nil
+            let book = ficha.book
+            let lib = model.worker
+            let result = await Task.detached(priority: .utility) { try? lib.offlineSuggestions(for: book) }.value
+            if !Task.isCancelled { suggestion = result }
         }
     }
 

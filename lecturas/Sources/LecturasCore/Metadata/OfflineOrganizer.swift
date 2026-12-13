@@ -1,7 +1,7 @@
 import Foundation
 
-/// Sparse multilingual prototypes. Only new imports use these predictions.
-public struct OfflineOrganization: Equatable {
+/// Sparse multilingual prototypes. New imports and optional suggestions for existing books.
+public struct OfflineOrganization: Equatable, Sendable {
     public var category: String?
     public var tags: [String]
     public var title: String?
@@ -78,5 +78,14 @@ public struct OfflineOrganization: Equatable {
         }.sorted { $0.1 > $1.1 }
         return Self(category: category, tags: tags, title: heading, author: author,
                     language: ranked[0].1 >= ranked[1].1 + 4 ? ranked[0].0 : nil)
+    }
+}
+
+extension Library {
+    /// Review existing imports (including WST archives) without replacing curated metadata.
+    public func offlineSuggestions(for book: Book) throws -> OfflineOrganization {
+        let rows = try db.query("SELECT substr(text, 1, 8000) AS sample FROM page_text WHERE book_id = ? ORDER BY unit LIMIT 3", [book.id])
+        let sample = rows.compactMap { $0.string("sample") }.joined(separator: "\n")
+        return OfflineOrganization.predict(sample, metadata: BookMetadata(title: book.title, author: book.author), pages: book.pageCount)
     }
 }

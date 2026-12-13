@@ -51,3 +51,17 @@ extension OfflineTests {
         XCTAssertEqual(try temp.library.setCover(book.id, CoverChange(generated: false)).cover.mode, .book)
     }
 }
+
+extension OfflineTests {
+    func testIndexedSuggestionsPreserveExistingMetadata() throws {
+        let temp = try TempLibrary()
+        let file = try temp.write("sample.pdf", Fixtures.pdf(pages: [["Abstract", "Keywords", "We propose a novel approach to machine learning and neural networks.", "References"]], title: "Study"))
+        let book = try XCTUnwrap(temp.add([file], options: ImportOptions(tags: ["Manual"], minimumFreeBytes: 0)).first?.book)
+        let guess = try temp.library.offlineSuggestions(for: book)
+        XCTAssertEqual(guess.category, "papers")
+        XCTAssertTrue(guess.tags.contains("Inteligencia artificial"))
+        let saved = try XCTUnwrap(temp.library.book(id: book.id))
+        XCTAssertEqual(saved.tags, ["Manual"])
+        XCTAssertEqual(saved.category, book.category)
+    }
+}
