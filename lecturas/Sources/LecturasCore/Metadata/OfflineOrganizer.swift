@@ -1,4 +1,5 @@
 import Foundation
+@_spi(Lecturas) import LibretaCore
 
 /// Sparse multilingual prototypes. New imports and optional suggestions for existing books.
 public struct OfflineOrganization: Equatable, Sendable {
