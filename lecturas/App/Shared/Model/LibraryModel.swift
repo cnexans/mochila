@@ -275,6 +275,48 @@ final class LibraryModel: ObservableObject {
         if ficha?.afterImport == true { ficha = nil }
     }
 
+    #if DEBUG && os(iOS)
+    /// Import a private, developer-staged batch without replacing a live database.
+    func importStagedArchives(_ folder: String, finished: @escaping @MainActor @Sendable () -> Void) {
+        let root = URL.cachesDirectory.appendingPathComponent(folder, isDirectory: true)
+        let lib = worker
+        workQueue.async { [weak self] in
+            var added = 0, skipped = 0, errors = 0
+            let fm = FileManager.default
+            func report(_ state: String) {
+                let free = (try? root.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity) ?? 0
+                let status = "\(state) added=\(added) existing=\(skipped) errors=\(errors) free=\(free)"
+                try? status.write(to: root.appendingPathComponent("status.txt"), atomically: true, encoding: .utf8)
+            }
+            do {
+                let files = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+                for url in files where url.pathExtension == "lecturas" {
+                    autoreleasepool {
+                        do {
+                            do {
+                                _ = try LecturasArchive.importArchive(lib, from: url)
+                                added += 1
+                            } catch let e as LibretaError where e.code == .conflict {
+                                skipped += 1
+                            }
+                            try fm.removeItem(at: url)
+                        } catch { errors += 1 }
+                    }
+                    report("running")
+                }
+            } catch { errors += 1 }
+            report("done")
+            let summary = "Importados: \(added) · Existentes: \(skipped) · Errores: \(errors)"
+            DispatchQueue.main.async { [weak self] in
+                self?.reload()
+                self?.indexing.poke()
+                self?.show(Banner(text: summary))
+                finished()
+            }
+        }
+    }
+    #endif
+
     /// `.lecturas` archives: imported (a conflict asks to merge).
     func importArchives(_ urls: [URL], merge: Bool = false) {
         let lib = worker

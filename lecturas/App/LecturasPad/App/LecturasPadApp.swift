@@ -73,6 +73,15 @@ final class PadAppHolder: ObservableObject {
         appeared = true
         app.libraryModel.startWatching()
         Self.cleanInbox()
+        #if DEBUG
+        if let folder = ProcessInfo.processInfo.environment["LECTURAS_IMPORT_CACHE"],
+           folder.range(of: "^Bridge-[0-9a-fA-F]+$", options: .regularExpression) != nil {
+            UIApplication.shared.isIdleTimerDisabled = true
+            app.libraryModel.importStagedArchives(folder) {
+                UIApplication.shared.isIdleTimerDisabled = false
+            }
+        }
+        #endif
         if !pendingOpen.isEmpty { open(pendingOpen); pendingOpen = [] }
         // UI tests and perf runs can start inside a book (`LECTURAS_UI_TEST_BOOK=<id>[@<page>]`).
         if let v = ProcessInfo.processInfo.environment["LECTURAS_UI_TEST_BOOK"], !v.isEmpty {
