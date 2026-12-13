@@ -342,6 +342,45 @@ final class NotesModel: ObservableObject {
                            width: inkWidth)
     }
 
+    /// Keep the original sticky at its anchor. The copy is a single undoable edit.
+    func copyToSheet(_ note: StickyNote, text: String) {
+        var ref = currentReference
+        if let page = note.anchor["page"]?.intValue { ref = .pdf(page: page, pageLabels: book.pageLabels) }
+        var contents: [ElementContent] = []
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+            .reduce(0) { $0 + max(1, ($1.count + 44) / 45) }
+        let textHeight = text.isEmpty ? 0.0 : Double(lines) * 24 + 16
+        guard textHeight <= 650 else {
+            reader?.message = "El texto es demasiado largo para una hoja. La nota se conserva."
+            return
+        }
+        if !text.isEmpty {
+            contents.append(.text(TextData(frame: Rect(x: 36, y: 30, w: 540, h: textHeight),
+                                           markdown: text, mode: .plain, font: .system, size: 16, color: "#1C1C1E")))
+        }
+        do {
+            let k = min(2, (720 - textHeight) / Double(StickyLayout.canvasHeight(note)))
+            for stroke in note.strokes {
+                let points = try StrokeBlob.decode(stroke.stroke).points.map { point in
+                    var p = point
+                    p.x = 36 + p.x * k
+                    p.y = 42 + textHeight + p.y * k
+                    return p
+                }
+                contents.append(try .stroke(Annotations.stickyInkStyle(), points: points))
+            }
+            let sheet = try NotesNotebook.createSheet(library, bookId: book.id, reference: ref, paper: .rayado, letter: true)
+            mode = .panel
+            select(sheet)
+            visible = true
+            expanded = true
+            reader?.closeSticky()
+            if !contents.isEmpty {
+                write { log, page in _ = try log.addElements(contents, pageId: page) }
+            }
+        } catch { reader?.message = UserFacing.message(error) }
+    }
+
     func addStroke(_ points: [StrokePoint]) {
         guard let style = strokeStyle, !points.isEmpty else { return }
         write { log, pageId in _ = try log.addElements([try ElementContent.stroke(style, points: points)], pageId: pageId) }

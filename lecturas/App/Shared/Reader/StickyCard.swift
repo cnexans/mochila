@@ -39,6 +39,11 @@ struct StickyCard: View {
                     }
                     .accessibilityLabel(erasing ? "Volver a escribir" : "Borrar trazos")
                     Menu {
+                        Button("Copiar a una hoja de página") {
+                            commitText()
+                            reader.notes.copyToSheet(note, text: text)
+                        }
+                        Divider()
                         ForEach(AnnotationColor.allCases, id: \.self) { c in
                             Button(c.displayName) { reader.updateSticky(note.id, text: nil, color: c) }
                         }
