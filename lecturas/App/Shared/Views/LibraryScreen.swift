@@ -496,12 +496,11 @@ struct ChipsRow: View {
     }
 
     private var categoryMenu: some View {
-        let count = model.selectedSubjects.count + model.selectedCategories.count
+        let count = model.selectedSubjects.count
         let active = count > 0
         return Menu {
             Button("Todas las categorías") {
                 model.selectedSubjects = []
-                model.selectedCategories = []
             }
             Section("Materia") {
                 ForEach(model.subjectBooks.keys.sorted(), id: \.self) { name in
@@ -510,17 +509,6 @@ struct ChipsRow: View {
                         set: { value in
                             if value { model.selectedSubjects.insert(name) }
                             else { model.selectedSubjects.remove(name) }
-                        }))
-                }
-            }
-            Section("Tipo de documento") {
-                ForEach(model.categories.filter { $0.books > 0 || model.selectedCategories.contains($0.category.id) }, id: \.category.id) { row in
-                    let id = row.category.id
-                    Toggle("\(row.category.name) (\(row.books))", isOn: Binding(
-                        get: { model.selectedCategories.contains(id) },
-                        set: { value in
-                            if value { model.selectedCategories.insert(id) }
-                            else { model.selectedCategories.remove(id) }
                         }))
                 }
             }

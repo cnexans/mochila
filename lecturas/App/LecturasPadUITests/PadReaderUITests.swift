@@ -170,15 +170,20 @@ final class PadLibraryUITests: PadUITestCase {
         XCTAssertTrue(waitUntil { self.axText(self.element(AXID.focusTitle)) == "Dragones" })
     }
 
-    func testCategoryMenuFiltersFocus() throws {
-        try shared.addPDF("Libro", pages: 2, index: false, category: "libros")
-        try shared.addPDF("Artículo", pages: 3, index: false, category: "papers")
+    func testClearingSubjectKeepsDocumentChip() throws {
+        try shared.addPDF("Libro", pages: 2, index: false, category: "libros", tags: ["Matemáticas"])
+        let article = try shared.addPDF("Artículo", pages: 3, index: false, category: "papers", tags: ["Matemáticas"])
         launch()
+        tap(AXID.chipCategory(article.category.id))
         tap(AXID.chipCategories)
-        let papers = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Papers")).firstMatch
-        XCTAssertTrue(papers.waitForExistence(timeout: uiTimeout))
-        papers.tap()
+        let math = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Matemáticas")).firstMatch
+        XCTAssertTrue(math.waitForExistence(timeout: uiTimeout))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Papers (")).firstMatch.exists)
+        math.tap()
+        tap(AXID.chipCategories)
+        app.buttons["Todas las categorías"].tap()
         XCTAssertTrue(waitUntil { self.axText(self.element(AXID.focusTitle)) == "Artículo" })
+        XCTAssertTrue(element(AXID.chipCategory(article.category.id)).isSelected)
     }
 
     func testMetadataHitOpensReaderWithoutLibraryKeyboard() throws {
