@@ -320,6 +320,36 @@ class NotesModel(val reader: ReaderModel) {
         syncCalco()
     }
 
+    fun copySticky(note: dev.lecturas.core.StickyNote, text: String, page: Int?) {
+        val ref = page?.let { SheetReference.pdf(it, reader.book.pageLabels) } ?: reference()
+        reader.scope.launch {
+            val id = withContext(io) {
+                runCatching {
+                    val contents = mutableListOf<ElementContent>()
+                    val h = if (text.isEmpty()) 0.0 else 16.0 + text.lines().sumOf { max(1, (it.length + 44) / 45) } * 24
+                    require(h <= 650) { "El texto es demasiado largo para una hoja." }
+                    if (text.isNotEmpty()) contents.add(ElementContent.Text(TextData(Rect(36.0, 30.0, 540.0, h),
+                        text, TextMode.PLAIN, TextFont.HAND, 16.0, "#1C1C1E")))
+                    val strokes = note.strokes.map { dev.libreta.core.StrokeBlob.decode(it.stroke).points }
+                    val k = min(2.0, (720.0 - h) / max(170.0, strokes.maxOfOrNull { pts -> pts.maxOf { it.y } } ?: 0.0))
+                    for (stroke in strokes) contents.add(ElementContent.stroke(dev.lecturas.core.Annotations.stickyInkStyle(),
+                        stroke.map { it.copy(x = 36 + it.x * k, y = 42 + h + it.y * k) }))
+                    val sheet = NotesSheets.createSheet(lib, reader.bookId, ref, SheetPaper.RAYADO, letter = true)
+                    if (contents.isNotEmpty()) {
+                        logOrCreate().addElements(contents, sheet.pageId)
+                        NotesSheets.sheetDidChange(lib, sheet.pageId)
+                    }
+                    sheet.pageId
+                }.onFailure { reader.message = LibraryModel.asLibreta(it).message }.getOrNull()
+            } ?: return@launch
+            showCalco(false)
+            open = true
+            expanded = true
+            select(id)
+            LecturasApp.changed()
+        }
+    }
+
     fun newSheet() {
         reader.scope.launch {
             val id = withContext(io) {

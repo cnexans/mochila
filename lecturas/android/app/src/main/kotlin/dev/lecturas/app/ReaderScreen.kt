@@ -327,7 +327,7 @@ fun ReaderScreen(bookId: String, start: Locator?, query: String?, onClose: () ->
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 56.dp))
     }
 
-    model.openSticky?.let { id -> StickyCard(model, id) }
+    model.openSticky?.let { id -> StickyCard(model, notes, id) }
     model.openHighlight?.let { id -> HighlightMenu(model, id) }
     if (textSettings) EpubTextSettings(onDismiss = { textSettings = false })
     if (goToOpen) GoToPageDialog(model) { goToOpen = false }
@@ -891,11 +891,13 @@ private fun SearchSheet(model: ReaderModel, collapsed: Boolean, onExpand: () -> 
  * (ink below, text above). «⋯» = Color, Borrar. The card scrolls when taller than 60 % of the screen.
  */
 @Composable
-private fun StickyCard(model: ReaderModel, id: String) {
+private fun StickyCard(model: ReaderModel, notes: NotesModel, id: String) {
     val note = model.stickies.firstOrNull { it.id == id } ?: return
     var text by remember(id) { mutableStateOf(note.text) }
     var typing by remember(id) { mutableStateOf(note.text.isNotEmpty()) }
     var menu by remember { mutableStateOf(false) }
+    var expanded by remember(id) { mutableStateOf(false) }
+    var erasing by remember(id) { mutableStateOf(false) }
     var inkHeight by remember(id) { mutableFloatStateOf(dev.lecturas.core.StickyLayout.CANVAS_MIN_HEIGHT.toFloat()) }
     val pg = note.anchor.objectValue?.get("page")?.intValue
     val ink = Color(0xFF1D1D1F)
@@ -903,17 +905,33 @@ private fun StickyCard(model: ReaderModel, id: String) {
         if (text != note.text) model.setStickyText(id, text)
         model.closeSticky(id)
     }
-    androidx.compose.ui.window.Dialog(onDismissRequest = { close() }) {
-        val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.6f).dp.coerceAtLeast(300.dp)
+    androidx.compose.ui.window.Dialog(onDismissRequest = { close() },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        val width = minOf((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 24).dp,
+            if (expanded) 620.dp else 290.dp)
+        val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * (if (expanded) 0.94f else 0.75f)).dp.coerceAtLeast(300.dp)
         Surface(shape = RoundedCornerShape(12.dp), color = hexColor(note.color.stickyNoteHex), shadowElevation = 8.dp,
-            modifier = Modifier.width(226.dp).heightIn(max = maxH).testTag("sticky-card")) {
+            modifier = Modifier.width(width).heightIn(max = maxH).testTag("sticky-card")) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Row(Modifier.padding(start = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Nota" + (pg?.let { " · " + ReaderFormat.pageLabel(it, model.book.pageLabels) } ?: ""), fontFamily = Fonts.InterSemiBold, fontSize = 14.sp,
                         color = ink, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { expanded = !expanded }) {
+                        Icon(if (expanded) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                            if (expanded) "Reducir nota" else "Ampliar nota", tint = ink)
+                    }
+                    IconButton(onClick = { erasing = !erasing }) {
+                        Icon(if (erasing) Icons.Default.Edit else Icons.Default.AutoFixNormal,
+                            if (erasing) "Volver a escribir" else "Borrar trazos", tint = ink)
+                    }
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Opciones de la nota", tint = ink) }
                         DropdownMenu(menu, { menu = false }) {
+                            DropdownMenuItem(text = { Text("Copiar a una hoja de página") }, onClick = {
+                                menu = false
+                                notes.copySticky(note, text, pg)
+                                close()
+                            })
                             for (c in highlightColors) DropdownMenuItem(text = { Text(c.displayName) }, onClick = { menu = false; model.setStickyColor(id, c) })
                             HorizontalDivider()
                             DropdownMenuItem(text = { Text("Borrar", color = Color(0xFFB3261E)) }, onClick = { menu = false; model.openSticky = null; model.deleteSticky(id) })
@@ -930,16 +948,16 @@ private fun StickyCard(model: ReaderModel, id: String) {
                         decorationBox = { inner -> Box { if (text.isEmpty()) Text("Escribí con el teclado…", color = Color(0x991D1D1F), fontSize = 15.sp); inner() } },
                     )
                 }
-                // The ink canvas: 226 pt = the card's width, 1 dp per point.
+                // Preserve the 226 point coordinate system when enlarged.
                 AndroidView(
                     factory = { c ->
-                        StickyInkView(c) { pts -> model.addStickyInk(id, listOf(pts)) }.apply {
+                        StickyInkView(c) { pts -> if (erasing) model.eraseStickyInk(id, pts) else model.addStickyInk(id, listOf(pts)) }.apply {
                             onHeight = { inkHeight = it.toFloat() }
                             tag = "sticky-ink"
                         }
                     },
-                    update = { v -> v.setNote(note) },
-                    modifier = Modifier.fillMaxWidth().height(inkHeight.dp).testTag("sticky-ink")
+                    update = { v -> v.erasing = erasing; v.setNote(note) },
+                    modifier = Modifier.fillMaxWidth().height(width * (inkHeight / 226f)).testTag("sticky-ink")
                         .semantics { contentDescription = if (note.strokes.isEmpty()) "Lienzo de la nota: escribí con el lápiz" else "Nota adhesiva manuscrita" },
                 )
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {

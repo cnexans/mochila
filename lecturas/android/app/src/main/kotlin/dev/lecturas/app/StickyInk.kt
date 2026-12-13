@@ -41,6 +41,7 @@ class StickyInkView(context: Context, private val onStroke: (List<StrokePoint>) 
     /** The canvas height in points for the current ink. */
     var heightPt: Double = StickyLayout.CANVAS_MIN_HEIGHT
         private set
+    var erasing = false
     var onHeight: (Double) -> Unit = {}
 
     init {
@@ -131,7 +132,7 @@ class StickyInkView(context: Context, private val onStroke: (List<StrokePoint>) 
                 wet = null
                 pointer = -1
                 if (pts.isNotEmpty()) {
-                    pending += InkGeometry.outline(pts, style, 0)
+                    if (!erasing) pending += InkGeometry.outline(pts, style, 0)
                     updateHeight()
                     onStroke(pts)
                 }

@@ -676,6 +676,16 @@ class ReaderModel(val context: Context, val bookId: String, start: Locator?) {
     fun setStickyText(id: String, text: String) = act(AnnotationOperation.STICKY_TEXT) { Annotations.updateStickyNote(lib, id, text, null) }
     fun setStickyColor(id: String, c: AnnotationColor) = act(AnnotationOperation.STICKY_COLOR) { Annotations.updateStickyNote(lib, id, null, c) }
     fun moveSticky(id: String, x: Double, y: Double) = act(AnnotationOperation.STICKY_MOVE) { Annotations.moveStickyNote(lib, id, x, y) }
+    fun eraseStickyInk(id: String, path: List<StrokePoint>) = act(AnnotationOperation.STICKY_INK) {
+        val elements = Annotations.requireStickyNote(lib, id).strokes.map { m ->
+            val content = dev.libreta.core.ElementContent.of(dev.libreta.core.ElementKind.STROKE, m.style, m.stroke)
+            dev.libreta.core.Element(m.id, id, "a0", content, content.bounds(), 0, 0)
+        }
+        val ids = dev.libreta.core.Eraser.erase(path.map { dev.libreta.core.Point(it.x, it.y) },
+            8.0, dev.libreta.core.EraserMode.STROKE, elements).removedIds
+        if (ids.isNotEmpty()) Annotations.removeStickyInk(lib, id, ids)
+    }
+
     fun addStickyInk(id: String, strokes: List<List<StrokePoint>>) = act(AnnotationOperation.STICKY_INK) { Annotations.addStickyInk(lib, id, strokes) }
     fun deleteSticky(id: String) = act(AnnotationOperation.STICKY_DELETE, { undoBanner = "Nota borrada" }) { Annotations.deleteStickyNote(lib, id) }
 
