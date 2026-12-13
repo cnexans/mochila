@@ -299,3 +299,14 @@ final class LibraryModelTests: XCTestCase {
         XCTAssertEqual(m.continueReading.first?.progress?.page, 7)
     }
 }
+
+extension LibraryModelTests {
+    func testFocusTracksLongDragsAndBoundsFlicksAndEdges() {
+        XCTAssertEqual(FocusCarousel.dragOffset(-7.2, focus: 0, count: 291), -7.2)
+        XCTAssertLessThan(FocusCarousel.dragOffset(12, focus: 0, count: 291), 0.25)
+        XCTAssertGreaterThan(FocusCarousel.dragOffset(-12, focus: 290, count: 291), -0.25)
+        XCTAssertEqual(FocusCarousel.snapSteps(actual: -0.2, predicted: -20), -1)
+        XCTAssertEqual(FocusCarousel.snapSteps(actual: 6.1, predicted: 20), 7)
+        XCTAssertEqual(FocusCarousel.snapSteps(actual: 0.1, predicted: 0.12), 0)
+    }
+}
