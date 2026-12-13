@@ -1,0 +1,99 @@
+{"groups": [
+ {"fn": "isbn.normalize", "cases": [
+  {"in":"978-84-376-0494-7","out":"9788437604947"},
+  {"in":"0-306-40615-x","out":"030640615X"},
+  {"in":"97884abc","out":null},
+  {"in":"03064X0615","out":null},
+  {"in":" 978 84 376 0494 7 ","out":"9788437604947"},
+  {"in":"","out":""},
+  {"in":"978_84","out":null}
+ ]},
+ {"fn": "isbn.valid", "cases": [
+  {"in":"9788437604947","out":true},
+  {"in":"9788437604948","out":false},
+  {"in":"0306406152","out":true},
+  {"in":"843760494X","out":true},
+  {"in":"84376049X4","out":false},
+  {"in":"123","out":false}
+ ]},
+ {"fn": "isbn.twins", "cases": [
+  {"in":"0306406152","out":["9780306406157"]},
+  {"in":"9780306406157","out":["0306406152"]},
+  {"in":"9798437604940","out":[]},
+  {"in":"843760494X","out":["9788437604947"]},
+  {"in":"9788437604948","out":[]}
+ ]},
+ {"fn": "isbn.find", "cases": [
+  {"in":"Copyright 2001. ISBN-13: 978-84-376-0494-7 Impreso","out":"9788437604947"},
+  {"in":"isbn 0 306 40615 2","out":"0306406152"},
+  {"in":"ISBN 1234567890123","out":null},
+  {"in":"MISBN 9788437604947","out":null},
+  {"in":"ISBN-10: 843760494X.","out":"843760494X"},
+  {"in":"sin número","out":null},
+  {"in":"ISBN: 979-0-2600-0043-8","out":"9790260000438"}
+ ]},
+ {"fn": "isbn.forEdit", "cases": [
+  {"in":"978-84-376-0494-8","out":{"isbn":"9788437604948","warning":"El ISBN no parece válido"}},
+  {"in":"97a","out":{"error":"invalid"}},
+  {"in":"","out":{"isbn":"","warning":null}},
+  {"in":"x","out":{"isbn":"X","warning":"El ISBN no parece válido"}}
+ ]},
+ {"fn": "metadata.language", "cases": [
+  {"in":"ES_ar","out":"es-ar"},
+  {"in":"español","out":""},
+  {"in":"en","out":"en"},
+  {"in":"zh-Hant-TW","out":"zh-hant-tw"},
+  {"in":"e","out":""}
+ ]},
+ {"fn": "metadata.yearIn", "cases": [
+  {"in":"c. 1899-05-01","out":1899},
+  {"in":"12345","out":null},
+  {"in":"2001","out":2001},
+  {"in":"año 0999 y 1001","out":1001}
+ ]},
+ {"fn": "metadata.completed", "cases": [
+  {"in":{"author":"","fileName":"Julio Ordóñez - Honor entre Ladrones (2023).pdf","title":"MOVIE"},"out":{"author":"Julio Ordóñez","isbn":"","language":"","publisher":"","title":"Honor entre Ladrones","year":2023}},
+  {"in":{"author":"","fileName":"movie.pdf","title":"MOVIE"},"out":{"author":"","isbn":"","language":"","publisher":"","title":"MOVIE","year":null}},
+  {"in":{"author":"Frank Herbert","fileName":"Frank Herbert - Dune.pdf","title":"DUNE"},"out":{"author":"Frank Herbert","isbn":"","language":"","publisher":"","title":"Dune","year":null}},
+  {"in":{"author":"","fileName":"Ana Paz - Álgebra lineal.pdf","title":"ÁLGEBRA"},"out":{"author":"Ana Paz","isbn":"","language":"","publisher":"","title":"Álgebra lineal","year":null}},
+  {"in":{"author":"","fileName":"Ana Paz - Otra.pdf","title":"La casa"},"out":{"author":"Ana Paz","isbn":"","language":"","publisher":"","title":"La casa","year":null}},
+  {"in":{"author":"","fileName":"Ana Paz - Otra.pdf","title":"X"},"out":{"author":"Ana Paz","isbn":"","language":"","publisher":"","title":"X","year":null}},
+  {"in":{"author":"","fileName":"Ana Paz - Otra (2001).pdf","title":"","year":1999},"out":{"author":"Ana Paz","isbn":"","language":"","publisher":"","title":"Otra","year":1999}},
+  {"in":{"author":"","fileName":"F1.pdf","title":"Física 1"},"out":{"author":"","isbn":"","language":"","publisher":"","title":"Física 1","year":null}}
+ ]},
+ {"fn": "metadata.pdfAuthor", "cases": [
+  {"in":{"info":"Gowers, Timothy.; Barrow-Green, June","xmp":[]},"out":"Timothy Gowers; June Barrow-Green"},
+  {"in":{"info":"López, Ana [libros.org.ar]; Administrator","xmp":["www.example.com"]},"out":"Ana López"},
+  {"in":{"xmp":["Churchill, Ruel V.","Redheffer, Raymond M."]},"out":"Ruel V. Churchill, Raymond M. Redheffer"},
+  {"in":{"info":"Smith, Jr.; Ana Paz, Bea Ruiz","xmp":[]},"out":"Smith, Jr.; Ana Paz, Bea Ruiz"},
+  {"in":{"creator":"Refactoring.doc - Microsoft Word","info":"Martin Fowler, Kent Beck, John Brant, William Opdyke, Don Roberts","xmp":["Administrator"]},"out":"Martin Fowler, Kent Beck, John Brant, William Opdyke, Don Roberts"},
+  {"in":{"creator":"OCRmyPDF 17.14.2","info":"Wizards of the Coast","xmp":["Desconocido"]},"out":"Wizards of the Coast"},
+  {"in":{"creator":"Adobe Acrobat 9.3.4","info":"Hwei P. Hsu","xmp":["Addison"]},"out":"Hwei P. Hsu"},
+  {"in":{"info":"Ana Paz","xmp":["Ana María Paz"]},"out":"Ana María Paz"},
+  {"in":{"info":"Ana Paz","xmp":["Paz","Gómez"]},"out":"Paz, Gómez"},
+  {"in":{"info":"Unknown","xmp":["Cervantes"]},"out":"Cervantes"},
+  {"in":{"info":"admin","xmp":["admin"]},"out":""},
+  {"in":{"creator":"Writer","xmp":["Writer","Ana Paz"]},"out":"Ana Paz"},
+  {"in":{"info":"Ana Paz","xmp":[]},"out":"Ana Paz"},
+  {"in":{"xmp":[]},"out":""}
+ ]},
+ {"fn": "metadata.authorClean", "cases": [
+  {"in":"Newman, Sam;","out":"Newman, Sam"},
+  {"in":"Sasquatch Game Studio / Wizards of the Coast (Richard Baker, Ed Greenwood) /","out":"Sasquatch Game Studio / Wizards of the Coast (Richard Baker, Ed Greenwood)"},
+  {"in":"; ,Ana Paz","out":"Ana Paz"},
+  {"in":", ","out":""},
+  {"in":"Ana; Luis","out":"Ana; Luis"}
+ ]},
+ {"fn": "epub.authorNames", "cases": [
+  {"in":"Newman, Sam;","out":["Sam Newman"]},
+  {"in":"Sam Newman","out":["Sam Newman"]},
+  {"in":"García Márquez, Gabriel","out":["Gabriel García Márquez"]},
+  {"in":"Churchill, Ruel V.","out":["Ruel V. Churchill"]},
+  {"in":"King, Martin Luther, Jr.","out":["King, Martin Luther, Jr."]},
+  {"in":"Gates, Jr.","out":["Gates, Jr."]},
+  {"in":"Sam Newman, Martin Fowler","out":["Sam Newman, Martin Fowler"]},
+  {"in":"Newman, Sam; Fowler, Martin","out":["Sam Newman","Martin Fowler"]},
+  {"in":"Wizards of the Coast (Baker, Ed)","out":["Wizards of the Coast (Baker, Ed)"]},
+  {"in":";","out":[]}
+ ]}
+]}

@@ -111,6 +111,8 @@ fun LibretaStore.exportNotebook(id: String, out: OutputStream) {
             if (a == null || !seen.add(a)) return
             assetOrder.add(a)
         }
+        // A notebook that is the live target of a link carries it (`link`, LibretaCore `exportLink`).
+        val link = exportLink(n, pages)
         use(n.cover.imageAssetId)
         for (p in pages) {
             use(p.background.assetId)
@@ -133,7 +135,13 @@ fun LibretaStore.exportNotebook(id: String, out: OutputStream) {
                 out.write(CanonicalJson.bytes(e.json))
             }
         }
-        text("],\"format\":${CanonicalJson.string(LibretaArchive.FORMAT.json)},\"notebook\":")
+        text("],\"format\":${CanonicalJson.string(LibretaArchive.FORMAT.json)},")
+        if (link != null) {
+            text("\"link\":")
+            out.write(CanonicalJson.bytes(link.json))
+            text(",")
+        }
+        text("\"notebook\":")
         out.write(CanonicalJson.bytes(LibretaArchive.notebookJson(n)))
         text(",\"pages\":[")
         pages.forEachIndexed { i, p ->
@@ -179,9 +187,17 @@ private fun LibretaStore.streamBase64(id: String, out: OutputStream) {
  * as a stream (carried assets are decoded into temporary files); prefer the [File] or [InputStream] variants for
  * large files.
  */
-fun LibretaStore.importNotebook(data: ByteArray, folderId: String? = null, preservingIds: Boolean = false): ArchiveImportResult {
+fun LibretaStore.importNotebook(data: ByteArray, folderId: String? = null, preservingIds: Boolean = false): ArchiveImportResult =
+    importNotebook(data, folderId, if (preservingIds) ArchiveIdPolicy.PRESERVE else ArchiveIdPolicy.FRESH)
+
+/**
+ * [importNotebook] with an explicit id policy (A11): `FRESH` and `PRESERVE` are `preservingIds` false / true;
+ * `KEEP_WHEN_FREE` keeps every id of the file that this library does not have (and the notebook's timestamps, as
+ * `PRESERVE`) and gives new ids to taken ones; `idMap` tells which.
+ */
+fun LibretaStore.importNotebook(data: ByteArray, folderId: String? = null, idPolicy: ArchiveIdPolicy): ArchiveImportResult {
     if (data.size > LibretaArchive.MAX_ARCHIVE_BYTES) invalid("El archivo .libreta es demasiado grande (máximo 1 GB)")
-    return importNotebook(java.io.ByteArrayInputStream(data), folderId, preservingIds)
+    return importNotebook(java.io.ByteArrayInputStream(data), folderId, idPolicy, null)
 }
 
 /** [importNotebook] reading a file as a stream (the way to import large files). */
@@ -196,16 +212,30 @@ fun LibretaStore.importNotebook(file: File, folderId: String? = null, preserving
 }
 
 /** [importNotebook] from a stream (e.g. a content URI), read once; the stream is not closed. */
-fun LibretaStore.importNotebook(input: InputStream, folderId: String? = null, preservingIds: Boolean = false): ArchiveImportResult {
+fun LibretaStore.importNotebook(input: InputStream, folderId: String? = null, preservingIds: Boolean = false): ArchiveImportResult =
+    importNotebook(input, folderId, if (preservingIds) ArchiveIdPolicy.PRESERVE else ArchiveIdPolicy.FRESH, null)
+
+/**
+ * [importNotebook] with the receive side's hooks (Receive.kt). `restoresLink` false: a staging import ([appendPages])
+ * never restores the file's `link`.
+ */
+internal fun LibretaStore.importNotebook(
+    input: InputStream, folderId: String?, idPolicy: ArchiveIdPolicy, hooks: ArchiveImportHooks?, restoresLink: Boolean = true,
+): ArchiveImportResult {
     val temp = location.makeTemporaryDir("import")
     try {
-        return importArchive(input, temp, folderId, preservingIds)
+        return importArchive(input, temp, folderId, idPolicy, hooks, restoresLink)
     } finally {
         temp.deleteRecursively()
     }
 }
 
-private fun LibretaStore.importArchive(input: InputStream, temp: File, folderId: String?, preservingIds: Boolean): ArchiveImportResult {
+private fun LibretaStore.importArchive(
+    input: InputStream, temp: File, folderId: String?, idPolicy: ArchiveIdPolicy, hooks: ArchiveImportHooks?,
+    restoresLink: Boolean,
+): ArchiveImportResult {
+    val preservingIds = idPolicy == ArchiveIdPolicy.PRESERVE
+    val keepsTimestamps = idPolicy != ArchiveIdPolicy.FRESH
     val parser = ArchiveJsonParser(
         ArchiveInput(input, LibretaArchive.MAX_ARCHIVE_BYTES.toLong()), temp,
         (LibretaArchive.MAX_ASSET_BYTES / 3 + 1).toLong() * 4,
@@ -237,10 +267,24 @@ private fun LibretaStore.importArchive(input: InputStream, temp: File, folderId:
     val cover = CoverSpec.fromJson(nbr.value("cover"))
     val defaultPaper = PaperSpec.fromJson(nbr.value("defaultPaper"))
     val oldNotebookId = nbr.string("id")
-    fun newId(old: String): String {
-        if (!preservingIds) return IdGenerator.make()
-        if (!IdGenerator.isId(old)) invalid("Id no válido en el archivo: $old")
-        return old
+    val assigned = HashSet<String>()
+    fun newId(old: String): String = when (idPolicy) {
+        ArchiveIdPolicy.FRESH -> IdGenerator.make()
+        ArchiveIdPolicy.PRESERVE -> {
+            if (!IdGenerator.isId(old)) invalid("Id no válido en el archivo: $old")
+            old
+        }
+        ArchiveIdPolicy.KEEP_WHEN_FREE -> {
+            if (IdGenerator.isId(old) && !assigned.contains(old) && !idIsTaken(old)) {
+                assigned.add(old)
+                old
+            } else {
+                var id = IdGenerator.make()
+                while (assigned.contains(id)) id = IdGenerator.make()
+                assigned.add(id)
+                id
+            }
+        }
     }
 
     val idMap = LinkedHashMap<String, String>()
@@ -264,6 +308,10 @@ private fun LibretaStore.importArchive(input: InputStream, temp: File, folderId:
     }
     if (pages.isEmpty()) invalid("El archivo .libreta no tiene páginas")
     val pageIds = pages.map { it.id }.toSet()
+    // The link of a moved received notebook (`link`), validated with the rest of the file.
+    val link = obj["link"]?.takeIf { !it.isNull }?.let { l ->
+        ArchiveLink.fromJson(l, pagesJson.mapNotNull { it["id"]?.stringValue }.toSet())
+    }
 
     // Elements, read back from the spool one at a time: validated and given their ids here, rebuilt (the same way)
     // when they are inserted, so the whole list is never in memory.
@@ -336,6 +384,9 @@ private fun LibretaStore.importArchive(input: InputStream, temp: File, folderId:
             invalid("Un recurso del archivo .libreta no es una imagen ni un PDF")
         }
     }
+    // The receive side (Receive.kt) checks `append` once the whole file is valid, before anything is stored; it may
+    // name the notebook to create.
+    val titleOverride = hooks?.inspect(obj, pagesJson.map { it["id"]?.stringValue ?: "" })
     for (a in toStore) storeAsset(a.file, a.id, a.mime, a.width, a.height, a.pageCount)
 
     val result = write {
@@ -355,10 +406,10 @@ private fun LibretaStore.importArchive(input: InputStream, temp: File, folderId:
         }
         val last = db.queryOne("SELECT MAX(sort_key) AS k FROM notebooks WHERE folder_id IS ?", folderId)?.string("k")
         val t = now()
-        val created = if (preservingIds) nbr.long("createdAt") else t
-        val updated = if (preservingIds) nbr.long("updatedAt") else t
+        val created = if (keepsTimestamps) nbr.long("createdAt") else t
+        val updated = if (keepsTimestamps) nbr.long("updatedAt") else t
         val n = Notebook(
-            notebookId, folderId, title, cover, defaultPaper, false, SortKey.between(last, null), created, updated,
+            notebookId, folderId, titleOverride ?: title, cover, defaultPaper, false, SortKey.between(last, null), created, updated,
             null, null, null,
         )
         insertNotebookRow(n)
@@ -378,10 +429,14 @@ private fun LibretaStore.importArchive(input: InputStream, temp: File, folderId:
             }
             insertElementRow(e)
         }
-        if (preservingIds) untouch(n.id)
-        ArchiveImportResult(requireNotebook(n.id), idMap, pages.size, elementIds.size, assetBlobs.size)
+        if (keepsTimestamps) untouch(n.id)
+        // Receive: the staged notebook's pages go where `append` says (inside this transaction).
+        val received = hooks?.finish(n, idMap)
+        // A plain import (not a receive) restores the link when no live notebook holds its key.
+        if (received == null && restoresLink && link != null) restoreLink(link, n.id, idMap)
+        ArchiveImportResult(requireNotebook(received ?: n.id), idMap, pages.size, elementIds.size, assetBlobs.size)
     }
-    reindexPdfText(result.notebook.id)
+    if (hooks?.reindexedInTransaction != true) reindexPdfText(result.notebook.id)
     return result
 }
 

@@ -1,0 +1,10 @@
+{"groups": [
+ {"fn": "pdf.coverFacts", "cases": [
+  {"in":"photo-cover.pdf","out":{"cover":true,"coverage":1,"ink":1,"letters":0,"needsInk":false}},
+  {"in":"title-over-image.pdf","out":{"cover":true,"coverage":0.5928,"ink":0.6325,"letters":32,"needsInk":false}},
+  {"in":"title-page.pdf","out":{"cover":false,"coverage":0,"ink":0.0231,"letters":54,"needsInk":true}},
+  {"in":"scanned-page.pdf","out":{"cover":false,"coverage":1,"ink":1,"letters":2319,"needsInk":false}},
+  {"in":"blank.pdf","out":{"cover":false,"coverage":0,"ink":0,"letters":0,"needsInk":true}},
+  {"in":"vector-cover.pdf","out":{"cover":true,"coverage":0,"ink":0.986,"letters":18,"needsInk":true}}
+ ]}
+]}

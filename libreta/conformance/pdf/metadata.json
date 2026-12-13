@@ -1,0 +1,59 @@
+{
+ "description": "A7 document metadata: PDFMetadata.read (Info + XMP; XMP bytes as their length).",
+ "cases": [
+  {
+   "fn": "pdf.metadata",
+   "in": {
+    "file": "pdf/files/generated.pdf"
+   }
+  },
+  {
+   "fn": "pdf.metadata",
+   "in": {
+    "file": "pdf/files/latin.pdf"
+   }
+  },
+  {
+   "fn": "pdf.metadata",
+   "in": {
+    "file": "pdf/files/boxes.pdf"
+   }
+  },
+  {
+   "fn": "pdf.metadata",
+   "in": {
+    "file": "pdf/files/libreta-export-gauss.pdf"
+   }
+  },
+  {
+   "fn": "pdf.metadata",
+   "in": {
+    "file": "pdf/files/forms-ocr.pdf"
+   }
+  },
+  {
+   "fn": "pdf.metadata",
+   "in": {
+    "file": "pdf/files/malformed-gen-catalog-entry.pdf"
+   }
+  },
+  {
+   "fn": "pdf.metadata",
+   "in": {
+    "file": "pdf/files/malformed-fuzz-m094.pdf"
+   }
+  },
+  {
+   "fn": "pdf.metadata",
+   "in": {
+    "file": "pdf/files/reader-navigation.pdf"
+   }
+  },
+  {
+   "fn": "pdf.metadata",
+   "in": {
+    "file": "pdf/files/reader-helvetica.pdf"
+   }
+  }
+ ]
+}

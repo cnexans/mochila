@@ -1,6 +1,6 @@
 import Foundation
 import CoreGraphics
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// Generated conformance fixtures (written only when recording and missing; then committed and never regenerated
 /// silently, so both cores keep reading the same bytes).

@@ -1,5 +1,5 @@
 import XCTest
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// Canonical JSON, parser, ids, sort keys, stroke blobs, Markdown → plain text, titles.
 final class PureTests: XCTestCase {

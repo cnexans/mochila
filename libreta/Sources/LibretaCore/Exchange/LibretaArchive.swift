@@ -113,9 +113,29 @@ extension LibretaStore {
     /// (`assets`, `elements`, `format`, `notebook`, `pages`, `version`), each asset's base64 encoded from its file
     /// in chunks while its sha256 is checked.
     func exportNotebook(_ id: String, into out: ArchiveOutput) throws {
+        try exportArchive(id, pageIds: nil, append: nil, into: out)
+    }
+
+    /// The archive writer shared by `exportNotebook` (every live page, no `append`) and `exportPages` (A11): the
+    /// given live pages in notebook order and, when `append` is given, the top-level `append` object (its root key
+    /// sorts first: `append` < `assets`).
+    func exportArchive(_ id: String, pageIds: [String]?, append: ArchiveAppend?, into out: ArchiveOutput) throws {
         try read {
             let n = try requireNotebook(id)
-            let pages = try pages(notebookId: id)
+            var pages = try pages(notebookId: id)
+            if let pageIds {
+                let live = Set(pages.map(\.id))
+                var wanted = Set<String>()
+                for pid in pageIds {
+                    guard live.contains(pid) else { throw LibretaError.notFound("la página", pid) }
+                    wanted.insert(pid)
+                }
+                pages = pages.filter { wanted.contains($0.id) }
+                guard !pages.isEmpty else { throw LibretaError(.invalid, "No hay páginas para exportar") }
+            }
+            if let append { try append.validate(pageIds: pages.map(\.id)) }
+            // A whole notebook that is the live target of a link carries it (`link`; never with `exportPages`).
+            let link = pageIds == nil && append == nil ? try exportLink(n, pages: pages) : nil
             // Assets by first use: cover photo, then per page its background and its elements.
             var assetOrder: [String] = []
             var seen = Set<String>()
@@ -130,7 +150,13 @@ extension LibretaStore {
                 for e in try self.elements(pageId: p.id) { use(e.content.assetId) }
             }
             func text(_ s: String) throws { try out.write(Data(s.utf8)) }
-            try text("{\"assets\":[")
+            if let append {
+                try text("{\"append\":")
+                try out.write(CanonicalJSON.data(append.json))
+                try text(",\"assets\":[")
+            } else {
+                try text("{\"assets\":[")
+            }
             for (i, a) in assetOrder.enumerated() {
                 let asset = try requireAsset(a)
                 try text(i == 0 ? "{\"data\":\"" : ",{\"data\":\"")
@@ -146,7 +172,13 @@ extension LibretaStore {
                     try out.write(CanonicalJSON.data(e.json))
                 }
             }
-            try text("],\"format\":\(CanonicalJSON.string(.string(LibretaArchive.format))),\"notebook\":")
+            try text("],\"format\":\(CanonicalJSON.string(.string(LibretaArchive.format))),")
+            if let link {
+                try text("\"link\":")
+                try out.write(CanonicalJSON.data(link.json))
+                try text(",")
+            }
+            try text("\"notebook\":")
             try out.write(CanonicalJSON.data(LibretaArchive.notebookJSON(n)))
             try text(",\"pages\":[")
             for (i, p) in pages.enumerated() {
@@ -204,7 +236,18 @@ extension LibretaStore {
         guard data.count <= LibretaArchive.maxArchiveBytes else {
             throw LibretaError(.invalid, "El archivo .libreta es demasiado grande (máximo 1 GB)")
         }
-        return try importNotebook(stream: InputStream(data: data), folderId: folderId, preservingIds: preservingIds)
+        return try importNotebook(stream: InputStream(data: data), folderId: folderId, idPolicy: preservingIds ? .preserve : .fresh)
+    }
+
+    /// `importNotebook` with an explicit id policy (A11): `.fresh` and `.preserve` are `preservingIds` false / true;
+    /// `.keepWhenFree` keeps every id of the file that this library does not have (and the notebook's timestamps,
+    /// as `.preserve`) and gives new ids to taken ones; `idMap` tells which.
+    @discardableResult
+    public func importNotebook(_ data: Data, folderId: String? = nil, idPolicy: ArchiveIdPolicy) throws -> ArchiveImportResult {
+        guard data.count <= LibretaArchive.maxArchiveBytes else {
+            throw LibretaError(.invalid, "El archivo .libreta es demasiado grande (máximo 1 GB)")
+        }
+        return try importNotebook(stream: InputStream(data: data), folderId: folderId, idPolicy: idPolicy)
     }
 
     /// `importNotebook` reading the file at `fileURL` as a stream (the way to import large files).
@@ -217,10 +260,13 @@ extension LibretaStore {
         guard size != nil, let stream = InputStream(url: fileURL) else {
             throw LibretaError(.io, "No se puede leer \(fileURL.lastPathComponent)")
         }
-        return try importNotebook(stream: stream, folderId: folderId, preservingIds: preservingIds)
+        return try importNotebook(stream: stream, folderId: folderId, idPolicy: preservingIds ? .preserve : .fresh)
     }
 
-    func importNotebook(stream: InputStream, folderId: String?, preservingIds: Bool) throws -> ArchiveImportResult {
+    func importNotebook(stream: InputStream, folderId: String?, idPolicy: ArchiveIdPolicy,
+                        hooks: ArchiveImportHooks? = nil, restoresLink: Bool = true) throws -> ArchiveImportResult {
+        let preservingIds = idPolicy == .preserve
+        let keepsTimestamps = idPolicy != .fresh
         let temp = try location.makeTemporaryDirectory(prefix: "import")
         defer { try? FileManager.default.removeItem(at: temp) }
         let parser = try ArchiveJSONParser(input: ArchiveInput(stream: stream, maxBytes: LibretaArchive.maxArchiveBytes),
@@ -260,10 +306,24 @@ extension LibretaStore {
         let cover = try CoverSpec(json: nbr.value("cover"))
         let defaultPaper = try PaperSpec(json: nbr.value("defaultPaper"))
         let oldNotebookId = try nbr.string("id")
+        var assigned = Set<String>()
         func newId(_ old: String) throws -> String {
-            guard preservingIds else { return IDGenerator.make() }
-            guard IDGenerator.isID(old) else { throw LibretaError(.invalid, "Id no válido en el archivo: \(old)") }
-            return old
+            switch idPolicy {
+            case .fresh:
+                return IDGenerator.make()
+            case .preserve:
+                guard IDGenerator.isID(old) else { throw LibretaError(.invalid, "Id no válido en el archivo: \(old)") }
+                return old
+            case .keepWhenFree:
+                if IDGenerator.isID(old), !assigned.contains(old), try !idIsTaken(old) {
+                    assigned.insert(old)
+                    return old
+                }
+                var id = IDGenerator.make()
+                while assigned.contains(id) { id = IDGenerator.make() }
+                assigned.insert(id)
+                return id
+            }
         }
 
         // Pages.
@@ -285,6 +345,8 @@ extension LibretaStore {
         }
         guard !pages.isEmpty else { throw LibretaError(.invalid, "El archivo .libreta no tiene páginas") }
         let pageIds = Set(pages.map(\.id))
+        // The link of a moved received notebook (`link`), validated with the rest of the file.
+        let link = try obj["link"].flatMap { $0.isNull ? nil : try ArchiveLink(json: $0, pageIds: Set(pagesJSON.compactMap { $0["id"]?.stringValue })) }
 
         // Elements, read back from the spool one at a time: validated and given their ids here, rebuilt (the same
         // way) when they are inserted, so the whole list is never in memory.
@@ -365,6 +427,9 @@ extension LibretaStore {
                 throw LibretaError(.invalid, "Un recurso del archivo .libreta no es una imagen ni un PDF")
             }
         }
+        // The receive side (LibretaArchive+Receive.swift) checks `append` once the whole file is valid, before
+        // anything is stored; it may name the notebook to create.
+        let titleOverride = try hooks?.inspect(obj, pagesJSON.map { $0["id"]?.stringValue ?? "" })
         for a in toStore {
             try storeAsset(movingFile: a.file, id: a.id, mime: a.mime, width: a.width, height: a.height, pageCount: a.pageCount)
         }
@@ -386,9 +451,9 @@ extension LibretaStore {
             }
             let last = try db.queryOne("SELECT MAX(sort_key) AS k FROM notebooks WHERE folder_id IS ?", [folderId])?.string("k")
             let t = now()
-            let created = preservingIds ? try nbr.int64("createdAt") : t
-            let updated = preservingIds ? try nbr.int64("updatedAt") : t
-            let n = Notebook(id: idMap[oldNotebookId]!, folderId: folderId, title: title, cover: cover, defaultPaper: defaultPaper,
+            let created = keepsTimestamps ? try nbr.int64("createdAt") : t
+            let updated = keepsTimestamps ? try nbr.int64("updatedAt") : t
+            let n = Notebook(id: idMap[oldNotebookId]!, folderId: folderId, title: titleOverride ?? title, cover: cover, defaultPaper: defaultPaper,
                              favorite: false, sortKey: try SortKey.between(last, nil), createdAt: created, updatedAt: updated,
                              openedAt: nil, deletedAt: nil, lastPageId: nil)
             try insertNotebookRow(n)
@@ -409,11 +474,15 @@ extension LibretaStore {
                 }
                 try insertElementRow(e)
             }
-            if preservingIds { untouch(notebook: n.id) }
-            return ArchiveImportResult(notebook: try requireNotebook(n.id), idMap: idMap, pageCount: pages.count,
+            if keepsTimestamps { untouch(notebook: n.id) }
+            // Receive: the staged notebook's pages go where `append` says (inside this transaction).
+            let received = try hooks?.finish(n, idMap)
+            // A plain import (not a receive) restores the link when no live notebook holds its key.
+            if received == nil, restoresLink, let link { try restoreLink(link, notebookId: n.id, idMap: idMap) }
+            return ArchiveImportResult(notebook: try requireNotebook(received ?? n.id), idMap: idMap, pageCount: pages.count,
                                        elementCount: elementIds.count, assetCount: assetBlobs.count)
         }
-        try reindexPDFText(notebookId: result.notebook.id)
+        if hooks?.reindexedInTransaction != true { try reindexPDFText(notebookId: result.notebook.id) }
         return result
     }
 

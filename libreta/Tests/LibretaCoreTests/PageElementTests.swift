@@ -1,5 +1,5 @@
 import XCTest
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// Pages and elements.
 final class PageElementTests: LibretaTestCase {

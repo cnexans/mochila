@@ -1,0 +1,475 @@
+import Combine
+import Foundation
+import LecturasCore
+import LibretaCore
+import SwiftUI
+
+/// The library screen's state (docs/SPEC.md «Library UI»): books, filters, sort, Focus position, search, loading
+/// batches, the ficha and the undo banner. Shared by the Mac and iPad apps.
+///
+/// Connections: `library` (main thread: listings and edits), a worker connection (imports, exports, purges) and the
+/// indexer's (background text indexing, `IndexingService`), all WAL, so the UI never waits on background writes.
+@MainActor
+final class LibraryModel: ObservableObject {
+    enum ViewMode: String, CaseIterable { case focus, grid }
+
+    struct Banner: Identifiable {
+        let id = UUID()
+        var text: String
+        var actionTitle: String?
+        var action: (() -> Void)?
+        /// Runs when the banner goes away without its action (expiry or replaced).
+        var onDismiss: (() -> Void)?
+        var seconds: Double = 10
+    }
+
+    /// What the ficha shows: one book (view mode from the library) or the walk after loading (editable).
+    struct FichaRequest: Identifiable, Equatable {
+        let id = UUID()
+        var bookIds: [String]
+        var index: Int
+        var afterImport: Bool
+        static func == (a: FichaRequest, b: FichaRequest) -> Bool { a.id == b.id && a.index == b.index }
+    }
+
+    let library: Library
+    let worker: Library
+    let indexing: IndexingService
+    private let workQueue = DispatchQueue(label: "dev.lecturas.work", qos: .userInitiated)
+    private let searchQueue = DispatchQueue(label: "dev.lecturas.search", qos: .userInitiated)
+    private let searchLibrary: Library
+    private let defaults: UserDefaults
+
+    @Published private(set) var allBooks: [Book] = []
+    @Published private(set) var books: [Book] = []
+    @Published private(set) var categories: [CategoryCount] = []
+    @Published private(set) var tagCounts: [TagCount] = []
+    @Published private(set) var continueReading: [Book] = []
+    @Published var viewMode: ViewMode { didSet { defaults.set(viewMode.rawValue, forKey: "library.viewMode") } }
+    @Published var selectedCategories: Set<String> = [] { didSet { applyFilters() } }
+    @Published var selectedLengths: Set<LengthBucket> = [] { didSet { applyFilters() } }
+    @Published var selectedTags: [String] = [] { didSet { applyFilters() } }
+    @Published var sort: BookSort { didSet { defaults.set(sort.rawValue, forKey: "library.sort"); applyFilters() } }
+    @Published var reverse: Bool { didSet { defaults.set(reverse, forKey: "library.reverse"); applyFilters() } }
+    @Published var focusedId: String? { didSet { if let focusedId { defaults.set(focusedId, forKey: "library.focused") } } }
+    @Published var query = "" { didSet { if query != oldValue { scheduleSearch() } } }
+    /// The query without surrounding whitespace: what decides between results and the shelf («Seguir leyendo», Focus).
+    var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+    @Published private(set) var results: SearchResults?
+    @Published private(set) var searching = false
+    @Published var banner: Banner?
+    @Published var importBatch: ImportBatch?
+    @Published var ficha: FichaRequest?
+    @Published var errorMessage: String?
+    @Published var gridSelection: Set<String> = []
+    /// Bumped whenever books change (views keyed on it refresh their caches).
+    @Published private(set) var revision = 0
+
+    private var lastDataVersion = -1
+    private var pollTimer: Timer?
+    private var searchWork: DispatchWorkItem?
+    private var searchToken = 0
+    private var bannerTimer: Timer?
+
+    init(library: Library, defaults: UserDefaults = AppDefaults.store) throws {
+        PerfLog.libraryOpening()
+        self.library = library
+        self.defaults = defaults
+        worker = try Library(location: library.location, clock: library.clock, maintenance: false)
+        searchLibrary = try Library(location: library.location, clock: library.clock, maintenance: false)
+        indexing = IndexingService(location: library.location, clock: library.clock)
+        viewMode = ViewMode(rawValue: defaults.string(forKey: "library.viewMode") ?? "") ?? .focus
+        sort = BookSort(rawValue: defaults.string(forKey: "library.sort") ?? "") ?? .default
+        reverse = defaults.bool(forKey: "library.reverse")
+        focusedId = defaults.string(forKey: "library.focused")
+        indexing.onChange = { [weak self] in self?.reload() }
+        reload()
+    }
+
+    // MARK: Loading
+
+    /// Re-reads the books, categories, tags and «Seguir leyendo».
+    func reload() {
+        do {
+            allBooks = try library.books()
+            categories = try library.categories()
+            tagCounts = try library.tags()
+            continueReading = try library.continueReading(limit: 8)
+            lastDataVersion = (try? library.dataVersion()) ?? lastDataVersion
+            revision += 1
+            applyFilters()
+            if !query.isEmpty { scheduleSearch(delay: 0) }
+        } catch {
+            errorMessage = UserFacing.message(error)
+        }
+    }
+
+    /// Starts watching for changes made by other connections (the CLI, the worker, the indexer).
+    func startWatching() {
+        pollTimer?.invalidate()
+        pollTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.pollChanges() }
+        }
+        indexing.start()
+    }
+
+    func stopWatching() {
+        pollTimer?.invalidate()
+        pollTimer = nil
+    }
+
+    func pollChanges() {
+        guard let v = try? library.dataVersion(), v != lastDataVersion else { return }
+        reload()
+    }
+
+    var filter: BookFilter { BookFilter(categoryIds: selectedCategories, lengths: selectedLengths, tags: selectedTags) }
+    var hasFilters: Bool { !filter.isEmpty }
+
+    private func applyFilters() {
+        let f = filter
+        books = sort.sorted(allBooks.filter(f.matches), reverse: reverse)
+        if focusedId == nil || !books.contains(where: { $0.id == focusedId }) { focusedId = books.first?.id }
+        gridSelection = gridSelection.filter { id in books.contains { $0.id == id } }
+    }
+
+    func book(_ id: String) -> Book? { allBooks.first { $0.id == id } ?? (try? library.book(id: id)) ?? nil }
+
+    // MARK: Chips
+
+    var guideCategoryIds: Set<String> {
+        Set(categories.filter { $0.category.builtin.map(Category.guideSlugs.contains) ?? false }.map(\.category.id))
+    }
+
+    /// Category chips in order: categories with books, the two guide categories as one «Guías» chip.
+    struct CategoryChip: Identifiable, Hashable {
+        let id: String
+        let name: String
+        let count: Int
+        let ids: Set<String>
+        let isUser: Bool
+    }
+
+    var categoryChips: [CategoryChip] {
+        var out: [CategoryChip] = []
+        var guidesAdded = false
+        let guides = guideCategoryIds
+        let guideCount = categories.filter { guides.contains($0.category.id) }.reduce(0) { $0 + $1.books }
+        for c in categories {
+            if guides.contains(c.category.id) {
+                if !guidesAdded && guideCount > 0 {
+                    out.append(CategoryChip(id: "guias", name: "Guías", count: guideCount, ids: guides, isUser: false))
+                    guidesAdded = true
+                }
+                continue
+            }
+            guard c.books > 0 || c.category.builtin == nil else { continue }
+            out.append(CategoryChip(id: c.category.id, name: c.category.name, count: c.books, ids: [c.category.id],
+                                    isUser: c.category.builtin == nil))
+        }
+        return out
+    }
+
+    func isSelected(_ chip: CategoryChip) -> Bool { !chip.ids.isEmpty && chip.ids.isSubset(of: selectedCategories) }
+
+    func toggle(_ chip: CategoryChip) {
+        if isSelected(chip) { selectedCategories.subtract(chip.ids) } else { selectedCategories.formUnion(chip.ids) }
+    }
+
+    func toggle(_ length: LengthBucket) {
+        if selectedLengths.contains(length) { selectedLengths.remove(length) } else { selectedLengths.insert(length) }
+    }
+
+    func toggleTag(_ name: String) {
+        let key = TagRules.key(name)
+        if let i = selectedTags.firstIndex(where: { TagRules.key($0) == key }) { selectedTags.remove(at: i) } else { selectedTags.append(name) }
+    }
+
+    func isTagSelected(_ name: String) -> Bool { selectedTags.contains { TagRules.key($0) == TagRules.key(name) } }
+
+    func clearFilters() {
+        selectedCategories = []
+        selectedLengths = []
+        selectedTags = []
+    }
+
+    // MARK: Focus
+
+    var focusIndex: Int { books.firstIndex { $0.id == focusedId } ?? 0 }
+    var focusedBook: Book? { books.first { $0.id == focusedId } ?? books.first }
+
+    func focus(index: Int) {
+        guard !books.isEmpty else { return }
+        focusedId = books[min(max(index, 0), books.count - 1)].id
+    }
+
+    func focusNext() { focus(index: focusIndex + 1) }
+    func focusPrevious() { focus(index: focusIndex - 1) }
+
+    // MARK: Search
+
+    private func scheduleSearch(delay: Double = 0.15) {
+        searchWork?.cancel()
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else {
+            results = nil
+            searching = false
+            return
+        }
+        searchToken += 1
+        let token = searchToken
+        let f = filter
+        searching = true
+        let lib = searchLibrary
+        let work = DispatchWorkItem { [weak self] in
+            let r = try? Search.run(lib, query: q, filter: f, limit: 200)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, token == self.searchToken else { return }
+                    self.results = r
+                    self.searching = false
+                }
+            }
+        }
+        searchWork = work
+        searchQueue.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    /// Re-runs the current search (after the filters change).
+    func refreshSearch() { if !query.isEmpty { scheduleSearch(delay: 0) } }
+
+    // MARK: Loading books (import)
+
+    /// Loads files and folders (PDF, EPUB; `.lecturas` archives are imported).
+    func load(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        let archives = urls.filter { $0.pathExtension.lowercased() == "lecturas" }
+        let others = urls.filter { $0.pathExtension.lowercased() != "lecturas" }
+        if !archives.isEmpty { importArchives(archives) }
+        guard !others.isEmpty else { return }
+        if let b = importBatch, !b.finished { b.enqueue(others); return }
+        let batch = ImportBatch(files: Importer.collect(others))
+        importBatch = batch
+        batch.run(library: worker, queue: workQueue) { [weak self] results in
+            guard let self else { return }
+            self.reload()
+            self.indexing.poke()
+            let added = results.compactMap { $0.status == .added ? $0.book?.id : nil }
+            if !added.isEmpty { self.ficha = FichaRequest(bookIds: added, index: 0, afterImport: true) }
+        }
+    }
+
+    /// «Guardar y siguiente»: the next book of the walk, or the end of the batch.
+    func advanceWalk() {
+        guard var req = ficha else { return }
+        if req.index + 1 < req.bookIds.count {
+            req.index += 1
+            ficha = req
+        } else {
+            dismissImport()
+        }
+    }
+
+    func dismissImport() {
+        importBatch = nil
+        if ficha?.afterImport == true { ficha = nil }
+    }
+
+    /// `.lecturas` archives: imported (a conflict asks to merge).
+    func importArchives(_ urls: [URL], merge: Bool = false) {
+        let lib = worker
+        workQueue.async { [weak self] in
+            var messages: [String] = []
+            var conflicts: [URL] = []
+            for url in urls {
+                do {
+                    let r = try LecturasArchive.importArchive(lib, from: url, merge: merge)
+                    messages.append(r.outcome == .merged ? "Anotaciones sumadas a «\(r.book.title)»" : "Importado «\(r.book.title)»")
+                } catch let e as LibretaError where e.code == .conflict {
+                    conflicts.append(url)
+                } catch {
+                    messages.append("No se pudo importar \(url.lastPathComponent): \(UserFacing.message(error))")
+                }
+            }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.reload()
+                    self.indexing.poke()
+                    if !messages.isEmpty { self.show(Banner(text: messages.joined(separator: " · "), seconds: 6)) }
+                    if !conflicts.isEmpty { self.pendingMerge = conflicts }
+                }
+            }
+        }
+    }
+
+    /// Archives whose book is already in the library: the app asks «Ya tenés este libro. ¿Sumar sus anotaciones y notas?».
+    @Published var pendingMerge: [URL] = []
+
+    // MARK: Editing
+
+    @discardableResult
+    func edit(_ id: String, _ change: BookEdit) throws -> BookEditResult {
+        let r = try library.edit(id, change)
+        reload()
+        return r
+    }
+
+    func setCover(_ id: String, _ change: CoverChange) throws {
+        try library.setCover(id, change)
+        reload()
+    }
+
+    func setCover(_ id: String, image url: URL) throws {
+        try library.setCover(id, image: url)
+        reload()
+    }
+
+    func setCover(_ id: String, fromPage page: Int) throws {
+        try library.setCover(id, fromPage: page)
+        reload()
+    }
+
+    func applyToBooks(_ ids: [String], category: String?, addTags: [String], removeTags: [String] = []) throws {
+        try library.apply(bookIds: ids, category: category, addTags: addTags, removeTags: removeTags)
+        reload()
+    }
+
+    func createCategory(_ name: String) throws -> LecturasCore.Category {
+        let c = try library.createCategory(name)
+        reload()
+        return c
+    }
+
+    func renameCategory(_ id: String, to name: String) throws {
+        try library.renameCategory(id, to: name)
+        reload()
+    }
+
+    func deleteCategory(_ id: String) throws {
+        try library.deleteCategory(id)
+        selectedCategories.remove(id)
+        reload()
+    }
+
+    func renameTag(_ name: String, to new: String, merge: Bool) throws {
+        try library.renameTag(name, to: new, merge: merge)
+        reload()
+    }
+
+    func deleteTag(_ name: String) throws {
+        try library.deleteTag(name)
+        selectedTags.removeAll { TagRules.key($0) == TagRules.key(name) }
+        reload()
+    }
+
+    func deleteUnusedTags() throws -> Int {
+        let n = try library.deleteUnusedTags()
+        reload()
+        return n
+    }
+
+    // MARK: Deleting (D16)
+
+    func delete(_ ids: [String]) {
+        guard !ids.isEmpty else { return }
+        do {
+            try library.markDeleted(ids)
+        } catch {
+            errorMessage = UserFacing.message(error)
+            return
+        }
+        gridSelection.subtract(ids)
+        if ficha.map({ ids.contains($0.bookIds[$0.index]) }) == true { ficha = nil }
+        reload()
+        let text = ids.count == 1 ? "Libro eliminado" : "\(ids.count) libros eliminados"
+        show(Banner(text: text, actionTitle: "Deshacer", action: { [weak self] in
+            guard let self else { return }
+            try? self.library.restore(ids)
+            self.reload()
+        }, onDismiss: { [weak self] in self?.purgeDeleted() }))
+    }
+
+    /// Removes books pending deletion for good (banner closed, app in the background, launch).
+    func purgeDeleted() {
+        let lib = worker
+        workQueue.async {
+            try? lib.purgeDeleted()
+            _ = try? NotesNotebook.purgeDeleted(lib)
+        }
+    }
+
+    // MARK: Banner
+
+    func show(_ b: Banner) {
+        if let old = banner { old.onDismiss?() }
+        bannerTimer?.invalidate()
+        banner = b
+        let id = b.id
+        bannerTimer = Timer.scheduledTimer(withTimeInterval: b.seconds, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.banner?.id == id else { return }
+                self.banner?.onDismiss?()
+                withAnimation(.easeOut(duration: 0.2)) { self.banner = nil }
+            }
+        }
+    }
+
+    func performBannerAction() {
+        guard let b = banner else { return }
+        bannerTimer?.invalidate()
+        b.action?()
+        withAnimation(.easeOut(duration: 0.2)) { banner = nil }
+    }
+
+    func dismissBanner() {
+        guard let b = banner else { return }
+        bannerTimer?.invalidate()
+        b.onDismiss?()
+        withAnimation(.easeOut(duration: 0.2)) { banner = nil }
+    }
+
+    // MARK: Export
+
+    /// Writes a `.lecturas` of a book to `url` (worker queue).
+    func exportArchive(_ id: String, to url: URL) async throws {
+        let lib = worker
+        try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
+            workQueue.async {
+                do { _ = try LecturasArchive.export(lib, bookId: id, to: url); c.resume() } catch { c.resume(throwing: error) }
+            }
+        }
+    }
+
+    /// Runs `body` with the worker connection on the worker queue.
+    func onWorker<T>(_ body: @escaping (Library) throws -> T) async throws -> T {
+        let lib = worker
+        return try await withCheckedThrowingContinuation { (c: CheckedContinuation<T, Error>) in
+            workQueue.async {
+                do { c.resume(returning: try body(lib)) } catch { c.resume(throwing: error) }
+            }
+        }
+    }
+
+    /// Counts shown in the ficha: «6 hojas · 12 resaltados · 3 notas adhesivas · 4 marcadores».
+    func annotationCounts(_ id: String) -> String {
+        let sheets = (try? library.sheets(bookId: id).count) ?? 0
+        let highlights = (try? library.highlights(bookId: id).count) ?? 0
+        let stickies = (try? library.stickyNotes(bookId: id).count) ?? 0
+        let marks = (try? library.bookmarks(bookId: id).count) ?? 0
+        func n(_ v: Int, _ one: String, _ many: String) -> String { "\(v) \(v == 1 ? one : many)" }
+        return [n(sheets, "hoja", "hojas"), n(highlights, "resaltado", "resaltados"), n(stickies, "nota adhesiva", "notas adhesivas"),
+                n(marks, "marcador", "marcadores")].joined(separator: " · ")
+    }
+}
+
+/// Spanish text for errors shown to the user.
+enum UserFacing {
+    static func message(_ error: Error) -> String {
+        if let e = error as? LibretaError {
+            if let h = e.hint, !h.isEmpty { return "\(e.message). \(h)" }
+            return e.message
+        }
+        return error.localizedDescription
+    }
+}

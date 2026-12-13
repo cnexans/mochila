@@ -1,0 +1,121 @@
+{
+  "results": [
+    {
+      "fn": "pdf.labels",
+      "out": {
+        "labels": ["i", "ii", "1", "Ap-AA"],
+        "ranges": [
+          {
+            "first": 1,
+            "prefix": "",
+            "startIndex": 0,
+            "style": "r"
+          },
+          {
+            "first": 1,
+            "prefix": "",
+            "startIndex": 2,
+            "style": "D"
+          },
+          {
+            "first": 27,
+            "prefix": "Ap-",
+            "startIndex": 3,
+            "style": "A"
+          }
+        ]
+      }
+    },
+    {
+      "fn": "pdf.labels",
+      "out": {
+        "labels": [null],
+        "ranges": []
+      }
+    },
+    {
+      "fn": "pdf.roman",
+      "out": "I"
+    },
+    {
+      "fn": "pdf.roman",
+      "out": "IV"
+    },
+    {
+      "fn": "pdf.roman",
+      "out": "IX"
+    },
+    {
+      "fn": "pdf.roman",
+      "out": "XIV"
+    },
+    {
+      "fn": "pdf.roman",
+      "out": "XL"
+    },
+    {
+      "fn": "pdf.roman",
+      "out": "XC"
+    },
+    {
+      "fn": "pdf.roman",
+      "out": "CD"
+    },
+    {
+      "fn": "pdf.roman",
+      "out": "MCMXCIV"
+    },
+    {
+      "fn": "pdf.roman",
+      "out": "MMMCMXCIX"
+    },
+    {
+      "fn": "pdf.roman",
+      "out": "MMMMCMXCIX"
+    },
+    {
+      "fn": "pdf.roman",
+      "out": "5000"
+    },
+    {
+      "fn": "pdf.roman",
+      "out": "0"
+    },
+    {
+      "fn": "pdf.roman",
+      "out": "-3"
+    },
+    {
+      "fn": "pdf.letters",
+      "out": "A"
+    },
+    {
+      "fn": "pdf.letters",
+      "out": "Z"
+    },
+    {
+      "fn": "pdf.letters",
+      "out": "AA"
+    },
+    {
+      "fn": "pdf.letters",
+      "out": "ZZ"
+    },
+    {
+      "fn": "pdf.letters",
+      "out": "AAA"
+    },
+    {
+      "fn": "pdf.letters",
+      "out": "ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ"
+    },
+    {
+      "fn": "pdf.letters",
+      "out": "833"
+    },
+    {
+      "fn": "pdf.letters",
+      "out": "0"
+    }
+  ]
+}

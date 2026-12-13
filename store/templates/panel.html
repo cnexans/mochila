@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Mochila store panel</title>
+<link rel="stylesheet" href="campaign.css">
+</head>
+<body>
+<div id="root"></div>
+<script>
+/*
+  One template for every store screenshot. The render script (render.mjs) opens this page with a JSON spec in
+  location.hash and screenshots it at the exact store size (design px x deviceScaleFactor).
+  Layouts: "portrait" (iPad portrait), "side" (iPad landscape, Play tablets, Mac), "phone" (Play phone), "feature" (Play feature graphic).
+  Every screen image is a real capture of the app; the loupe is a magnified crop of that same capture.
+*/
+const S = JSON.parse(decodeURIComponent(location.hash.slice(1)));
+const W = S.W, H = S.H;
+document.documentElement.style.setProperty('--W', W + 'px');
+document.documentElement.style.setProperty('--H', H + 'px');
+if (S.dark) document.body.classList.add('dark');
+document.documentElement.lang = S.lang;
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+// *word* -> italic serif accent with a hand-drawn underline
+const SCRIB = '<svg viewBox="0 0 100 10" preserveAspectRatio="none"><path d="M2 7 C 20 2, 38 9, 55 5 S 88 2, 98 6"/></svg>';
+const rich = s => esc(s).replace(/\*(.+?)\*/g, (_, w) => `<em>${w}${SCRIB}</em>`);
+
+// deterministic PRNG for the panoramic ink ribbon
+function rng(seed) { let x = seed >>> 0 || 1; return () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296); }
+function ribbonPath(n, seed, band, adjust) {
+  const r = rng(seed); const pts = [];
+  const step = W / 2.2;
+  for (let x = -W * .3; x <= W * n + W * .3; x += step) pts.push([x, H * (band[0] + r() * (band[1] - band[0]))]);
+  if (adjust) pts.forEach(p => adjust(p));
+  let d = `M${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 0; i < pts.length - 1; i++) { // catmull-rom -> bezier
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    d += ` C${p1[0] + (p2[0] - p0[0]) / 6} ${p1[1] + (p2[1] - p0[1]) / 6}, ${p2[0] - (p3[0] - p1[0]) / 6} ${p2[1] - (p3[1] - p1[1]) / 6}, ${p2[0]} ${p2[1]}`;
+  }
+  return d;
+}
+
+(async () => {
+await Promise.all(['800 80px Anybody','italic 400 80px "Instrument Serif"','400 26px "Schibsted Grotesk"','600 15px "JetBrains Mono"'].map(f => document.fonts.load(f)));
+const root = document.getElementById('root');
+const panel = document.createElement('div');
+panel.className = 'panel';
+root.appendChild(panel);
+const T = S.tokens || {};
+for (const k in T) document.documentElement.style.setProperty('--' + k, T[k]);
+panel.innerHTML = `<div class="paper"></div><div class="grain"></div>`;
+
+
+// ---------- caption ----------
+const cap = document.createElement('header');
+cap.className = 'cap';
+cap.innerHTML =
+  (S.hero ? `<div class="lockup"><img src="${S.icon}" alt=""><span>${esc(S.appName)}</span><small>${esc(S.by)}</small></div>` : '') +
+  `<div class="kicker"><span>${esc(S.kicker)}</span><i></i><b>${esc(S.count)}</b></div>` +
+  `<h1>${rich(S.headline)}</h1>` + (S.sub ? `<p class="sub">${rich(S.sub)}</p>` : '');
+panel.appendChild(cap);
+
+function addDevice(x, y, sw, sh, kind) {
+  const d = document.createElement('div');
+  d.className = 'device ' + kind;
+  const b = S.frame.bezel, sr = S.frame.screenR;
+  d.style.cssText = `left:${x}px;top:${y}px;width:${sw + 2 * b}px;height:${sh + 2 * b}px;--bezel:${b}px;--screenR:${sr}px;--outerR:${sr + b}px;` +
+    (S.frame.hole ? `--holeD:${S.frame.hole}px;--holeTop:${S.frame.holeTop}px;` : '');
+  d.innerHTML = `<div class="screen"><img src="${S.shot.src}" alt=""></div>` + (S.frame.hole ? '<i class="hole"></i>' : '');
+  panel.appendChild(d);
+  return { x, y, w: sw + 2 * b, h: sh + 2 * b, sw, sh };
+}
+
+function addLoupe(L, x, y) {
+  const [cx, cy, cw, ch] = L.crop; // fractions of the raw capture
+  const rw = S.shot.w, rh = S.shot.h;
+  const w = L.w, scale = w / (cw * rw), h = Math.round(ch * rh * scale);
+  const f = document.createElement('figure');
+  f.className = 'loupe';
+  f.style.cssText = `left:${x}px;top:${y}px;transform:rotate(${L.rot || 0}deg)`;
+  f.innerHTML = `<div class="crop" style="width:${w}px;height:${h}px;background-image:url('${S.shot.src}');background-size:${rw * scale}px ${rh * scale}px;background-position:${-cx * rw * scale}px ${-cy * rh * scale}px"></div>` +
+    `<figcaption><span>${esc(L.label || '')}</span><span>${esc(L.zoomLabel || '')}</span></figcaption>` +
+    `<i class="tape" style="top:-16px;left:${w * .5 - 50}px;transform:rotate(${L.tapeRot || 3}deg)"></i>`;
+  panel.appendChild(f);
+  return { w: w + 2 * (S.tokens?.lpPx || 12), h: h + 40 };
+}
+
+function addSticky(St, x, y, arrow) {
+  const s = document.createElement('div');
+  s.className = 'sticky';
+  s.style.cssText = `left:${x}px;top:${y}px;transform:rotate(${St.rot || -4}deg)`;
+  s.innerHTML = `<i class="tape"></i>${rich(St.text)}${St.small ? `<small>${esc(St.small)}</small>` : ''}`;
+  panel.appendChild(s);
+  if (arrow) {
+    const a = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    a.setAttribute('class', 'arrow');
+    a.setAttribute('viewBox', '0 0 100 80');
+    a.style.cssText = `left:${arrow.x}px;top:${arrow.y}px;width:${arrow.w}px;height:${arrow.w * .8}px;transform:scaleX(${arrow.flip ? -1 : 1}) rotate(${arrow.rot || 0}deg)`;
+    a.innerHTML = '<path d="M4 8 C 30 2, 62 10, 78 44 C 82 54, 84 62, 86 72"/><path d="M72 58 L 86 74 L 96 54"/>';
+    panel.appendChild(a);
+  }
+  return s;
+}
+
+const rawAR = S.shot.h / S.shot.w;
+const b = S.frame.bezel;
+const G = S.geo || {};
+
+if (S.layout === 'portrait' || S.layout === 'phone' || S.layout === 'top') {
+  if (S.hero && G.lockupTR) { const lk = cap.querySelector('.lockup'); lk.style.cssText = 'margin:0 1.1em 0 0;letter-spacing:-.01em;text-transform:none;color:var(--ink)'; const k = cap.querySelector('.kicker'); k.prepend(lk); k.style.marginBottom = 'calc(var(--kickGap, 22px) * .8)'; }
+  cap.style.cssText = `left:${G.capX}px;top:${G.capY}px;width:${G.capW}px`;
+  const capBottom = G.capY + cap.offsetHeight;
+  const top = capBottom + G.gap;
+  let sh = H - top - 2 * b + (G.bleed || 0);
+  let sw = sh / rawAR;
+  if (sw > G.maxSW) { sw = G.maxSW; sh = sw * rawAR; }
+  if (S.devW) { sw = S.devW; sh = sw * rawAR; }
+  const side = S.side || 'r'; // side where the loupe sits
+  let x = (W - sw - 2 * b) / 2 + (G.shift || 0) * (side === 'r' ? -1 : 1);
+  const dev = addDevice(x, top, sw, sh, S.frame.kind);
+  if (S.loupe) {
+    const lw = S.loupe.w;
+    const lx = side === 'r' ? W - lw - G.loupeEdge : G.loupeEdge;
+    addLoupe(S.loupe, lx, top + dev.h * (S.loupe.at ?? .5));
+  }
+  if (S.sticky && S.stickyTop) {
+    // rule: the note sits on the paper above the device and may overlap only the top bezel, never the app screen
+    const el = addSticky(S.sticky, 0, 0, null);
+    el.style.left = 'auto'; el.style.right = G.stickyEdge + 'px';
+    el.style.top = (top + b * .6 - el.offsetHeight) + 'px';
+  } else if (S.sticky) {
+    const sx = side === 'r' ? G.stickyEdge : W - G.stickyEdge - G.stickyW;
+    const sy = top + dev.h * (S.sticky.at ?? .16);
+    const el = addSticky(S.sticky, sx, sy, null);
+    if (side !== 'r') { el.style.left = 'auto'; el.style.right = G.stickyEdge + 'px'; }
+  }
+  if (S.stamp) {
+    panel.insertAdjacentHTML('beforeend', `<div class="stamp" style="${side === 'r' ? 'left' : 'right'}:${G.stickyEdge}px;top:${top + dev.h * (S.stamp.at ?? .2)}px">${S.stamp.lines.map(esc).join('<br>')}</div>`);
+  }
+} else if (S.layout === 'side') {
+  cap.style.cssText = `left:${G.capX}px;width:${G.capW}px;top:0`;
+  const devLeft = G.capX + G.capW + G.gap;
+  let sw = W - devLeft - G.right - 2 * b;
+  let sh = sw * rawAR;
+  const maxSH = H - 2 * G.vpad - 2 * b;
+  if (sh > maxSH) { sh = maxSH; sw = sh / rawAR; }
+  if (G.bleedVpad) { sh = H - 2 * G.bleedVpad - 2 * b; sw = sh / rawAR; } // window spans most of the height and runs off the right edge
+  const top = (H - sh - 2 * b) / 2 + (G.dy || 0);
+  const dev = addDevice(devLeft, top, sw, sh, S.frame.kind);
+  const ch = cap.offsetHeight;
+  cap.style.top = Math.max(G.capMinY, top + (G.capAt ?? 0.0) * dev.h) + 'px';
+  if (S.loupe && G.loupeBelow) {
+    const f = addLoupe(S.loupe, 0, 0); const el = panel.lastElementChild;
+    el.style.left = (devLeft + dev.w * (S.loupe.x ?? 0) - G.loupeOut) + 'px';
+    el.style.top = (top + dev.h - el.offsetHeight * (S.loupe.up ?? .62)) + 'px';
+  } else if (S.loupe) {
+    addLoupe(S.loupe, G.loupeX ?? (devLeft - S.loupe.w * .45), top + dev.h * (S.loupe.at ?? .5));
+  }
+  if (S.sticky && G.stickyBelow) {
+    // rule: the note sits on the paper under the window; its tape may touch the window edge, never the content
+    const el = addSticky(S.sticky, 0, top + dev.h - 6);
+    if (S.sticky.x != null) el.style.left = (devLeft + dev.w * S.sticky.x) + 'px';
+    else { el.style.left = 'auto'; el.style.right = G.stickyRight + 'px'; }
+  } else if (S.sticky) {
+    const el = addSticky(S.sticky, 0, top + dev.h * (S.sticky.at ?? .66));
+    el.style.left = 'auto'; el.style.right = G.stickyRight + 'px';
+  }
+  if (S.stamp) {
+    cap.insertAdjacentHTML('beforeend', `<div class="stamp inflow">${S.stamp.lines.map(esc).join('<br>')}</div>`);
+  }
+} else if (S.layout === 'feature') {
+  cap.style.cssText = `left:${G.capX}px;top:${G.capY}px;width:${G.capW}px`;
+  // tilted, taped capture card bleeding off the right edge
+  const card = document.createElement('div');
+  card.className = 'loupe';
+  // optional crop [x, y, w, h] (fractions of the capture) shows a legible part of the screen instead of all of it
+  const C = S.crop || [0, 0, 1, 1];
+  const cw = G.cardW, sc = cw / (C[2] * S.shot.w), chh = Math.round(C[3] * S.shot.h * sc);
+  card.style.cssText = `left:${G.cardX}px;top:${G.cardY}px;transform:rotate(${G.cardRot}deg);padding:10px`;
+  card.innerHTML = `<div class="crop" style="width:${cw}px;height:${chh}px;background:url('${S.shot.src}') ${-C[0] * S.shot.w * sc}px ${-C[1] * S.shot.h * sc}px/${S.shot.w * sc}px ${S.shot.h * sc}px"></div>` +
+    `<i class="tape" style="top:-14px;left:40px;transform:rotate(-6deg)"></i><i class="tape" style="top:-12px;right:60px;transform:rotate(5deg)"></i>`;
+  panel.appendChild(card);
+  if (S.cards) { card.remove(); for (const k of S.cards) {
+    const [x0, y0, w0, h0] = k.crop, kw = k.w, ks = kw / (w0 * S.shot.w), kh = Math.round(h0 * S.shot.h * ks);
+    const c = document.createElement('div'); c.className = 'loupe';
+    c.style.cssText = `left:${k.x}px;top:${k.y}px;transform:rotate(${k.rot}deg);padding:8px`;
+    c.innerHTML = `<div class="crop" style="width:${kw}px;height:${kh}px;background:url('${S.shot.src}') ${-x0 * S.shot.w * ks}px ${-y0 * S.shot.h * ks}px/${S.shot.w * ks}px ${S.shot.h * ks}px"></div>` +
+      `<i class="tape" style="top:-14px;left:${kw * .4}px;transform:rotate(${-k.rot * 2}deg)"></i>`;
+    panel.appendChild(c); } }
+  if (S.sticky) addSticky(S.sticky, S.sticky.fx ?? G.stickyX, S.sticky.fy ?? G.stickyY);
+}
+// ---------- fit the headline to its column (never run into the device) ----------
+const h1 = cap.querySelector('h1');
+const devEl = panel.querySelector('.device');
+const inkRect = el => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); };
+const colRight = S.layout === 'feature' ? Math.min(G.cardX - 50, G.capX + (G.colMax || 1e4)) : S.layout === 'side' && devEl ? devEl.getBoundingClientRect().left - 64 : Math.min(cap.getBoundingClientRect().right, W - 28);
+let hs = parseFloat(getComputedStyle(h1).fontSize);
+const lines = () => Math.round(h1.getBoundingClientRect().height / (hs * .9));
+for (let k = 0; k < 60 && (inkRect(h1).right > colRight || lines() > 4); k++) { hs -= 2; h1.style.fontSize = hs + 'px'; }
+if (S.layout === 'side') { // recentre the caption vertically after any change
+  const st = cap.querySelector('.stamp');
+  if (st && cap.getBoundingClientRect().bottom > H - 30) st.remove();
+}
+// ---------- panoramic ink ribbon: keep it at least 60 px clear of every text block ----------
+const textEls = [cap.querySelector('.lockup'), cap.querySelector('.kicker'), h1, cap.querySelector('.sub')].filter(Boolean);
+const zones = textEls.map(e => { const r = inkRect(e); return { l: r.left - 90, r: r.right + 90, t: r.top - 60, b: r.bottom + 60 }; });
+if (S.ribbon) {
+  const n = S.ribbon.n, i = S.ribbon.i, ox = i * W;
+  const adjust = p => { const x = p[0] - ox; for (const z of zones) if (x > z.l - W / 4 && x < z.r + W / 4 && p[1] > z.t && p[1] < z.b) p[1] = Math.min(z.b + 30, H - 24); };
+  panel.insertAdjacentHTML('beforeend',
+    `<svg class="ribbon" style="left:${-ox}px;width:${n * W}px" viewBox="0 0 ${n * W} ${H}"><path d="${ribbonPath(n, S.ribbon.seed, S.ribbon.band || [.62, .95], adjust)}" style="stroke-width:${S.ribbon.w || 6}px"/></svg>`);
+}
+// ---------- overlap check (render.mjs fails on any report) ----------
+{
+  const problems = [];
+  const R = (name, r) => ({ name, l: r.left, r: r.right, t: r.top, b: r.bottom });
+  const hit = (a, c, m = 0) => a.l < c.r + m && c.l < a.r + m && a.t < c.b + m && c.t < a.b + m;
+  const texts = [R('headline', inkRect(h1))];
+  const sub = cap.querySelector('.sub'); if (sub) texts.push(R('subline', inkRect(sub)));
+  const stamps = [...panel.querySelectorAll('.stamp')].map(e => R('stamp', e.getBoundingClientRect()));
+  const others = [...panel.querySelectorAll('.device')].map(e => R('device', e.getBoundingClientRect()))
+    .concat([...panel.querySelectorAll('.loupe')].map(e => R('loupe', e.getBoundingClientRect())))
+    .concat([...panel.querySelectorAll('.sticky')].map(e => R('sticky', e.getBoundingClientRect())));
+  for (const a of texts) for (const c of others) if (hit(a, c)) problems.push(a.name + '×' + c.name);
+  // a stamp may sit on a device like a sticker (closing panels), never on text, a loupe or a sticky note
+  for (const a of stamps) for (const c of others) if (c.name !== 'device' && hit(a, c)) problems.push('stamp×' + c.name);
+  for (const st of stamps) for (const a of texts) if (hit(a, st, 8)) problems.push(a.name + '×stamp');
+  for (const a of texts) if (a.r > W - 8 || a.l < 8) problems.push(a.name + '×edge');
+  const path = panel.querySelector('.ribbon path');
+  if (path) { const L = path.getTotalLength(), ox = S.ribbon.i * W;
+    for (let d = 0; d < L; d += 6) { const pt = path.getPointAtLength(d), x = pt.x - ox; if (x < 0 || x > W) continue;
+      for (const a of texts) if (x > a.l - 20 && x < a.r + 20 && pt.y > a.t - 40 && pt.y < a.b + 40) { problems.push(a.name + '×ribbon'); d = L; break; } } }
+  document.body.dataset.overlap = [...new Set(problems)].join(',');
+}
+await Promise.all([...document.images].map(i => i.decode().catch(() => {})));
+await document.fonts.ready;
+document.body.dataset.ready = '1';
+})();
+</script>
+</body>
+</html>

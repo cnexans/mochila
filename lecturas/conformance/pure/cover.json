@@ -1,0 +1,28 @@
+{"groups": [
+ {"fn": "cover.colorIndex", "cases": [
+  {"in":"","out":2},
+  {"in":"Sin título","out":2},
+  {"in":"Cien años de soledad","out":2},
+  {"in":"ΟΔΟΣ","out":7},
+  {"in":"Σοφία ΚΑΙ ΟΔΟΣ","out":5},
+  {"in":"İSTANBUL","out":9},
+  {"in":"Física","out":6},
+  {"in":"fisica","out":6},
+  {"in":"Introduction to Algorithms","out":6}
+ ]},
+ {"fn": "cover.looksLikeCover", "cases": [
+  {"in":{"coverage":1,"letters":0},"out":true},
+  {"in":{"coverage":0.5,"letters":400},"out":true},
+  {"in":{"coverage":1,"letters":401},"out":true},
+  {"in":{"coverage":0.4999,"letters":10},"out":false},
+  {"in":{"coverage":0,"ink":0.93,"letters":0},"out":true},
+  {"in":{"coverage":0,"ink":0.12,"letters":0},"out":false},
+  {"in":{"coverage":0.23,"ink":0.61,"letters":350},"out":true},
+  {"in":{"coverage":0,"ink":0.4,"letters":400},"out":true},
+  {"in":{"coverage":0,"ink":0.99,"letters":401},"out":false},
+  {"in":{"coverage":1,"letters":436},"out":true},
+  {"in":{"coverage":0.95,"letters":1200},"out":true},
+  {"in":{"coverage":1,"letters":1201},"out":false},
+  {"in":{"coverage":0.94,"letters":800},"out":false}
+ ]}
+]}

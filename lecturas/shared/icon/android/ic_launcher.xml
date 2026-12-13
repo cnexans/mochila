@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The open book with a highlight and a sticky note: the same artwork as the iPad and Mac icon
+     (shared/icon/icon-1024.png), downscaled to drawable-nodpi/ic_launcher_art.png. The art fills the 72 dp the
+     launcher mask shows (16 % inset of the 108 dp layer); the background repeats its terracota edge under the mask. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground>
+        <inset android:drawable="@drawable/ic_launcher_art" android:inset="16%" />
+    </foreground>
+</adaptive-icon>

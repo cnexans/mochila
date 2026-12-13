@@ -1,0 +1,19 @@
+{
+ "description": "A5 links: PDFLinks.read (XYZ destination, URI, Named NextPage, an unsupported Launch action; non-link annotations skipped).",
+ "cases": [
+  {
+   "fn": "pdf.links",
+   "in": {
+    "file": "pdf/files/reader-navigation.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.links",
+   "in": {
+    "file": "pdf/files/reader-navigation.pdf",
+    "page": 1
+   }
+  }
+ ]
+}

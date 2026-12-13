@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Test APK only (dev.libreta.app.test, never in the app): a content provider in another package than the app, the
+     way Lecturas' FileProvider hands a package to Libreta (ReceiveTest, docs/SPEC.md «Receiving notes from Lecturas»
+     LR7). It serves read-only copies of the conformance archives packaged as androidTest assets. Exported because the
+     app's instrumentation runs in the app's process (the app's uid cannot grant a URI it cannot read); the explicit
+     intent still carries FLAG_GRANT_READ_URI_PERMISSION, as Lecturas sends it. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <provider
+            android:name="dev.libreta.app.LecturasTestProvider"
+            android:authorities="dev.libreta.app.test.lecturas"
+            android:exported="true"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

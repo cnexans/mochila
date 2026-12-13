@@ -1,6 +1,6 @@
 import XCTest
 import Foundation
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// Conformance hook of «Escritura a texto» (`HandwritingLayout`): pure functions named `handwriting.*`, fixtures in
 /// `conformance/handwriting/` (run by `ConformanceTests.testHandwritingCorpus`). Geometry outputs are rounded to

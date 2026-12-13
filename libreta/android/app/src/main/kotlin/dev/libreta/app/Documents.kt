@@ -11,8 +11,9 @@ import java.io.InputStream
 
 /**
  * Documents handed to the app (system pickers, «Abrir con», «Compartir») read without holding them whole in memory:
- * a `.libreta` streams straight into the core (`importNotebook(input)`: parsed incrementally, assets decoded into
- * temporary files, docs/SPEC.md ".libreta streaming"); a PDF is copied to a temporary file first, so the core can
+ * a `.libreta` streams straight into the core (`openArchive(input)`: parsed incrementally, assets decoded into
+ * temporary files, docs/SPEC.md ".libreta streaming"; received into its linked notebook when it carries `append`,
+ * imported as a new notebook otherwise, «Receiving notes from Lecturas»); a PDF is copied to a temporary file first, so the core can
  * refuse one too large for this device's heap before reading it (`importPdf(file)`, `MemoryBudget`).
  */
 object Documents {

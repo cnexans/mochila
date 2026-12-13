@@ -6,10 +6,38 @@ import java.io.File
 // PDF import (docs/SPEC.md "PDF"), port of LibretaCore's PDFImporter / PDFTextExtractor over the core's own parser
 // (PdfReader.kt). Same rules, same outputs (conformance/pdf/).
 
-/** Limits of PDF import (docs/SPEC.md). */
-object PdfLimits {
-    const val MAX_BYTES = 500 * 1024 * 1024
-    const val MAX_PAGES = 2000
+/**
+ * Limits of PDF import (docs/SPEC.md). The constants are Libreta's own limits; an instance carries other limits for
+ * [PdfImporter.open] (A1 of «Core additions for Lecturas»: Lecturas opens books of up to 2 GiB and 10 000 pages).
+ * Libreta's defaults and messages do not change.
+ */
+data class PdfLimits(
+    /** Largest file accepted, in bytes. */
+    val maxBytes: Long,
+    /** Most pages accepted by `inspect`; `open` checks that every page can be read only up to this count. */
+    val maxPages: Int,
+) {
+    /** «El PDF supera el máximo de 500 MB» for Libreta's limits, else the same sentence with these limits. */
+    val tooLargeMessage: String
+        get() = if (this == LIBRETA) PdfImporter.TOO_LARGE else "El PDF supera el máximo de ${describe(maxBytes)}"
+
+    /** «El PDF tiene más de 2000 páginas» for Libreta's limits, else the same sentence with these limits. */
+    val tooManyPagesMessage: String
+        get() = if (this == LIBRETA) PdfImporter.TOO_MANY_PAGES else "El PDF tiene más de $maxPages páginas"
+
+    companion object {
+        const val MAX_BYTES = 500 * 1024 * 1024
+        const val MAX_PAGES = 2000
+
+        /** Libreta's limits (500 MB, 2000 pages). */
+        val LIBRETA = PdfLimits(MAX_BYTES.toLong(), MAX_PAGES)
+
+        /** «500 MB», «2 GB»: whole MB below 1 GiB, whole GB (2^30) from 1 GiB (Swift `PDFLimits.describe`). */
+        internal fun describe(bytes: Long): String {
+            if (bytes >= 1L shl 30 && bytes % (1L shl 30) == 0L) return "${bytes shr 30} GB"
+            return "${bytes / (1024 * 1024)} MB"
+        }
+    }
 }
 
 /** What an import needs to know about a PDF. */
@@ -24,13 +52,21 @@ data class PdfInfo(val pageCount: Int, val title: String?, val pageSizes: List<S
 
 data class PdfImportResult(val notebook: Notebook, val pages: List<Page>, val asset: Asset)
 
-/** An opened PDF: the document and its pages (page tree leaves in order). */
+/**
+ * An opened PDF: the document and its pages (page tree leaves in order). [close] releases a file source's descriptor
+ * (A9); reading again reopens it.
+ */
 class PdfFile internal constructor(
     internal val doc: PdfDocument,
     internal val pages: List<PdfObj.Dict>,
     /** The page tree's `/Count` (`pages` has them all when it is at most [PdfLimits.MAX_PAGES]). */
     val pageCount: Int = pages.size,
-)
+) : java.io.Closeable {
+    /** The bytes it was opened from. */
+    val source: PdfSource get() = doc.data.source
+
+    override fun close() = source.close()
+}
 
 /** Rendering of PDF pages is platform work (`android.graphics.pdf.PdfRenderer` in the app); the core only asks for it. */
 fun interface PdfThumbnailRenderer {
@@ -58,14 +94,26 @@ object PdfImporter {
      * policy of both cores, conformance/pdf `malformed-*`), the page count is the page tree's `/Count`, and a file with
      * at most 2000 pages one of which cannot be read is not a PDF that can be opened.
      */
-    fun open(data: ByteArray): PdfFile {
-        if (data.size > PdfLimits.MAX_BYTES) invalid(TOO_LARGE)
-        return when (val o = PdfDocument.openChecked(data)) {
+    fun open(data: ByteArray): PdfFile = open(data, PdfLimits.LIBRETA)
+
+    /**
+     * [open] with other limits (A1): the size check uses `limits.maxBytes`, the every-page-readable check runs up to
+     * `limits.maxPages`. Messages: [PdfLimits.tooLargeMessage].
+     */
+    fun open(data: ByteArray, limits: PdfLimits): PdfFile = open(PdfSource.bytes(data), limits)
+
+    /**
+     * [open] on any [PdfSource] (A9): a file source is parsed in place, never read whole, so the file need not fit the
+     * heap. Throws as [open].
+     */
+    fun open(source: PdfSource, limits: PdfLimits): PdfFile {
+        if (source.size > limits.maxBytes) invalid(limits.tooLargeMessage)
+        return when (val o = PdfDocument.openChecked(source)) {
             is PdfDocument.Companion.Opened.Ok -> {
                 val count = runCatching { o.doc.pageCount() }.getOrNull() ?: invalid(NOT_A_PDF)
-                if (count > PdfLimits.MAX_PAGES) {
+                if (count > limits.maxPages) {
                     // Refused by `inspect`; text extraction reads what it can.
-                    PdfFile(o.doc, runCatching { o.doc.readablePages(PdfLimits.MAX_PAGES + 1) }.getOrDefault(emptyList()), count)
+                    PdfFile(o.doc, runCatching { o.doc.readablePages(limits.maxPages + 1) }.getOrDefault(emptyList()), count)
                 } else {
                     PdfFile(o.doc, runCatching { o.doc.pages(count) }.getOrNull() ?: invalid(NOT_A_PDF), count)
                 }
@@ -75,12 +123,34 @@ object PdfImporter {
         }
     }
 
+    /**
+     * Opens a PDF file with other limits (A1). The size is checked from the file system first (a file that is not a
+     * regular file is not a PDF; one that cannot be read throws `io`). The file is read at random through
+     * [PdfSource.file] (A9): only the parts the parser needs are read, so a file larger than the heap opens. Close the
+     * result (or let it go: reads reopen the file) to release its descriptor.
+     */
+    fun open(file: File, limits: PdfLimits): PdfFile {
+        if (!file.isFile) invalid(NOT_A_PDF)
+        if (file.length() > limits.maxBytes) invalid(limits.tooLargeMessage)
+        if (!file.canRead()) throw LibretaException(LibretaErrorCode.IO, "No se puede leer ${file.name}")
+        val source = PdfSource.file(file)
+        try {
+            return open(source, limits)
+        } catch (e: Throwable) {
+            source.close()
+            throw e
+        }
+    }
+
     fun inspect(data: ByteArray): PdfInfo = inspect(open(data))
 
-    fun inspect(file: PdfFile): PdfInfo {
+    fun inspect(file: PdfFile): PdfInfo = inspect(file, PdfLimits.LIBRETA)
+
+    /** [inspect] with other limits (A0/A1): more than `limits.maxPages` pages throws [PdfLimits.tooManyPagesMessage]. */
+    fun inspect(file: PdfFile, limits: PdfLimits): PdfInfo {
         val count = file.pageCount
         if (count <= 0) invalid(NO_PAGES)
-        if (count > PdfLimits.MAX_PAGES) invalid(TOO_MANY_PAGES)
+        if (count > limits.maxPages) invalid(limits.tooManyPagesMessage)
         val sizes = file.pages.map { pageSize(file.doc, it) }
         val title = runCatching {
             val info = file.doc.dict(file.doc.trailer["Info"])
@@ -89,13 +159,19 @@ object PdfImporter {
         return PdfInfo(count, title, sizes)
     }
 
+    /** Displayed size of page `pageIndex` (0-based) as [inspect] reports it; null when there is no such page. */
+    fun pageSize(file: PdfFile, pageIndex: Int): Size? = file.pages.getOrNull(pageIndex)?.let { pageSize(file.doc, it) }
+
+    /** `/Rotate` of page `pageIndex` (0, 90, 180 or 270); null when there is no such page. */
+    fun rotation(file: PdfFile, pageIndex: Int): Int? = file.pages.getOrNull(pageIndex)?.let { rotation(file.doc, it) }
+
+    /** Crop box `[x0, y0, x1, y1]` of page `pageIndex` as CoreGraphics gives it; null when there is no such page. */
+    fun cropBox(file: PdfFile, pageIndex: Int): List<Double>? = file.pages.getOrNull(pageIndex)?.let { cropBox(file.doc, it).toList() }
+
     /** Crop box with the rotation applied, rounded to 0.01 pt, clamped to 1…14 400. */
     internal fun pageSize(doc: PdfDocument, page: PdfObj.Dict): Size {
         val box = cropBox(doc, page)
-        val rotate = (doc.inherited(page, "Rotate") as? PdfObj.Num)?.value ?: 0.0
-        val r = if (rotate.isFinite()) rotate.toLong() else 0L
-        var rotation = (((r % 360) + 360) % 360).toInt()
-        if (rotation % 90 != 0) rotation = 0
+        val rotation = rotation(doc, page)
         val sideways = rotation == 90 || rotation == 270
         val bw = box[2] - box[0]
         val bh = box[3] - box[1]
@@ -103,6 +179,14 @@ object PdfImporter {
         val h = if (sideways) bw else bh
         fun clamp(v: Double) = if (v.isFinite()) swiftMin(14_400.0, swiftMax(1.0, DisplayListJson.round2(v))) else 1.0
         return Size(clamp(w), clamp(h))
+    }
+
+    /** The page's `/Rotate` (inherited) as 0, 90, 180 or 270 (anything that is not a multiple of 90 is 0). */
+    internal fun rotation(doc: PdfDocument, page: PdfObj.Dict): Int {
+        val rotate = (doc.inherited(page, "Rotate") as? PdfObj.Num)?.value ?: 0.0
+        val r = if (rotate.isFinite()) rotate.toLong() else 0L
+        val rotation = (((r % 360) + 360) % 360).toInt()
+        return if (rotation % 90 != 0) 0 else rotation
     }
 
     /** x0, y0, x1, y1 of the crop box as CoreGraphics gives it (the media box when there is none or it is empty). */
@@ -301,11 +385,22 @@ object PdfTextExtractor {
     /** Plain text of every page; throws `invalid` (as [PdfImporter.open]) when the data is not a PDF that opens. */
     fun pageTexts(data: ByteArray): List<String> = pageTexts(PdfImporter.open(data))
 
-    fun pageTexts(file: PdfFile, deadlineMillis: Long = DEADLINE_MILLIS): List<String> {
+    fun pageTexts(file: PdfFile, deadlineMillis: Long = DEADLINE_MILLIS): List<String> =
+        pageTexts(file, deadlineMillis, MAX_PAGE_CHARACTERS, MAX_DOCUMENT_CHARACTERS)
+
+    /**
+     * [pageTexts] with other limits (A1): `perDocumentMillis` is the deadline of the whole run, `perPageCharacters` /
+     * `perDocumentCharacters` the caps (`perPageMillis` is a session's: see [session]).
+     */
+    fun pageTexts(file: PdfFile, limits: ExtractionLimits): List<String> =
+        pageTexts(file, limits.perDocumentMillis, limits.perPageCharacters, limits.perDocumentCharacters)
+
+    private fun pageTexts(file: PdfFile, deadlineMillis: Long, pageCharacters: Int, documentCharacters: Int): List<String> {
         val state = DocumentState(System.nanoTime() + deadlineMillis * 1_000_000)
+        state.pageCharacterCap = pageCharacters
         val out = ArrayList<String>(file.pages.size)
         for (page in file.pages) {
-            if (state.expired || state.characters >= MAX_DOCUMENT_CHARACTERS) {
+            if (state.expired || state.characters >= documentCharacters) {
                 out.add("")
                 continue
             }
@@ -316,15 +411,29 @@ object PdfTextExtractor {
         return out
     }
 
-    internal class DocumentState(private val deadline: Long) {
+    internal class DocumentState(
+        /** `System.nanoTime()` past which reading stops. */
+        var deadline: Long,
+        /** Set from any thread by `PdfExtractionSession.cancel()`; read between operators (A2). */
+        private val cancelFlag: java.util.concurrent.atomic.AtomicBoolean? = null,
+    ) {
         val cmapBytes = intArrayOf(0)
         val cmapEntries = intArrayOf(0)
         var characters = 0
         val decoders = java.util.IdentityHashMap<PdfObj.Dict, FontDecoder>()
+        /** Positioned text (A3): glyph metrics by font dictionary. */
+        val metrics = java.util.IdentityHashMap<PdfObj.Dict, GlyphMetrics>()
         var expired = false
+        /** Scalars a page may hold ([MAX_PAGE_CHARACTERS], or `ExtractionLimits.perPageCharacters`). */
+        var pageCharacterCap = MAX_PAGE_CHARACTERS
+        /**
+         * Extraction sessions (A2): every font's CMap is budgeted on its own (fresh byte and entry counters), so a
+         * decoder depends only on its font object and can be shared by every page whatever the order.
+         */
+        var perFontBudgets = false
 
         fun checkDeadline(): Boolean {
-            if (!expired && System.nanoTime() > deadline) expired = true
+            if (!expired && (System.nanoTime() > deadline || cancelFlag?.get() == true)) expired = true
             return expired
         }
     }
@@ -334,15 +443,55 @@ object PdfTextExtractor {
     /** Operands kept on the content stream's stack (the oldest go first): operators only look at the top few. */
     internal const val MAX_OPERANDS = 4_096
 
-    internal fun pageText(doc: PdfDocument, page: PdfObj.Dict, state: DocumentState): String {
-        val contentBytes = PdfBudget.textContentBytes(doc, page) ?: return ""
+    internal fun pageText(doc: PdfDocument, page: PdfObj.Dict, state: DocumentState): String =
+        collect(doc, page, state, positioned = false)?.text ?: ""
+
+    /** Text and quads of a page (A3). Same scan as [pageText], so `text` is the same string. */
+    internal fun positionedPageText(doc: PdfDocument, page: PdfObj.Dict, state: DocumentState): PositionedPageText {
+        val c = collect(doc, page, state, positioned = true) ?: return PositionedPageText.EMPTY
+        val g = c.geometry ?: return PositionedPageText.EMPTY
+        return g.result(c.text)
+    }
+
+    /**
+     * Scans one page. `positioned` also places every glyph ([PageCollector.geometry]). Null for pages whose content
+     * exceeds the budget.
+     */
+    internal fun collect(doc: PdfDocument, page: PdfObj.Dict, state: DocumentState, positioned: Boolean): PageCollector? {
+        val contentBytes = PdfBudget.textContentBytes(doc, page) ?: return null
         val c = PageCollector(state)
+        if (positioned) c.geometry = PageGeometry(displayTransform(doc, page))
         c.formBudget = PdfBudget.MAX_CONTENT_BYTES - contentBytes
         val bytes = contents(doc, page)
         c.decodedRoom = PdfBudget.MAX_CONTENT_TEXT_BYTES - bytes.size
         scan(doc, bytes, doc.dict(doc.inherited(page, "Resources")), c)
         c.newline()
-        return c.text
+        return c
+    }
+
+    /**
+     * The transform from a page's user space to displayed page space (A3): crop-box origin, `/Rotate` (clockwise, a
+     * multiple of 90) applied, origin top-left, y down.
+     */
+    internal fun displayTransform(doc: PdfDocument, page: PdfObj.Dict): AffineTransform {
+        val box = PdfImporter.cropBox(doc, page)
+        val x0 = box[0]
+        val y0 = box[1]
+        val w = box[2] - box[0]
+        val h = box[3] - box[1]
+        return when (PdfImporter.rotation(doc, page)) {
+            90 -> AffineTransform(0.0, 1.0, 1.0, 0.0, -y0, -x0)
+            180 -> AffineTransform(-1.0, 0.0, 0.0, 1.0, x0 + w, -y0)
+            270 -> AffineTransform(0.0, -1.0, -1.0, 0.0, y0 + h, x0 + w)
+            else -> AffineTransform(1.0, 0.0, 0.0, -1.0, -x0, y0 + h)
+        }
+    }
+
+    /** `v` rounded to 0.01 half away from zero, `-0` → 0 (A3 (f)); null when not finite. */
+    internal fun quadNumber(v: Double): Double? {
+        if (!v.isFinite()) return null
+        val r = DisplayListJson.roundHalfAway(v * 100) / 100
+        return if (r == 0.0) 0.0 else r
     }
 
     /**
@@ -379,6 +528,7 @@ object PdfTextExtractor {
                     if (!c.step()) return false
                     val size = popNumber() ?: 0.0
                     c.fontSize = if (size.isFinite()) Math.abs(size) else 0.0
+                    c.geometry?.fontSize = if (size.isFinite()) size else 0.0
                     (popObject() as? PdfObj.Name)?.let { c.setFont(doc, fonts, it.name) }
                 }
                 "Tj" -> {
@@ -390,6 +540,7 @@ object PdfTextExtractor {
                     if (!c.step()) return false
                     c.objectStart = false
                     c.newline(); c.lineY = null; c.unknownPosition()
+                    c.geometry?.nextLine()
                     (popObject() as? PdfObj.Str)?.let { c.show(it.bytes) }
                 }
                 "\"" -> {
@@ -400,6 +551,7 @@ object PdfTextExtractor {
                     // aw ac string ": the spacings are set before the string is shown.
                     popNumber()?.let { if (it.isFinite()) c.charSpacing = it }
                     popNumber()?.let { if (it.isFinite()) c.wordSpacing = it }
+                    c.geometry?.nextLine()
                     c.show(str.bytes)
                 }
                 "BT" -> {
@@ -410,6 +562,7 @@ object PdfTextExtractor {
                     c.lineY = 0.0
                     c.scaleY = 1.0
                     c.setMatrix(1.0, 0.0, 0.0, 0.0)
+                    c.geometry?.beginText()
                 }
                 "TJ" -> {
                     if (!c.step()) return false
@@ -419,8 +572,9 @@ object PdfTextExtractor {
                             when (item) {
                                 is PdfObj.Str -> c.show(item.bytes)
                                 is PdfObj.Num -> {
-                                    if (item.value < -200) c.current.append(' ')
+                                    if (item.value < -200) c.insert(" ")
                                     c.adjust(item.value)
+                                    if (item.value.isFinite()) c.geometry?.adjust(item.value, c.horizontalScale)
                                 }
                                 else -> {}
                             }
@@ -432,6 +586,11 @@ object PdfTextExtractor {
                     val ty = popNumber()
                     if (ty != null && ty.isFinite()) {
                         val tx = popNumber()?.takeIf { it.isFinite() }
+                        c.geometry?.let { g ->
+                            // `TD` also sets the leading to −ty.
+                            if (o.name == "TD") g.leading = -ty
+                            g.moveLine(tx ?: 0.0, ty)
+                        }
                         // After BT the matrix is the identity: the object's first line is at y = ty.
                         val judged = c.placeObject(ty, 1.0)
                         if (!judged && Math.abs(ty) > c.tolerance(1.0)) c.newline()
@@ -446,6 +605,7 @@ object PdfTextExtractor {
                     c.newline()
                     c.lineY = null
                     c.unknownPosition()
+                    c.geometry?.nextLine()
                 }
                 "Tm" -> {
                     if (!c.step()) return false
@@ -463,14 +623,26 @@ object PdfTextExtractor {
                         c.lineY = f
                         c.scaleY = d
                         if (a != null && b != null) c.setMatrix(a, b, cc, e) else c.unknownPosition()
+                        if (a != null && b != null && e.isFinite() && a.isFinite() && b.isFinite()) {
+                            c.geometry?.setMatrix(AffineTransform(a, b, cc, d, e, f))
+                        }
                         if (!judged) c.moved()
                     }
                 }
                 "Tc" -> popNumber()?.let { if (it.isFinite()) c.charSpacing = it }
                 "Tw" -> popNumber()?.let { if (it.isFinite()) c.wordSpacing = it }
                 "Tz" -> popNumber()?.let { if (it.isFinite()) c.horizontalScale = it / 100 }
-                "q" -> c.save()
-                "Q" -> c.restore()
+                "q" -> { c.save(); c.geometry?.save() }
+                "Q" -> { c.restore(); c.geometry?.restore() }
+                // Geometry only (A3): not counted as text operators, so the text scan is unchanged.
+                "cm" -> {
+                    val g = c.geometry ?: continue@scan
+                    val v = DoubleArray(6)
+                    for (k in 5 downTo 0) v[k] = popNumber()?.takeIf { it.isFinite() } ?: continue@scan
+                    g.ctm = AffineTransform(v[0], v[1], v[2], v[3], v[4], v[5]).concatenating(g.ctm)
+                }
+                "TL" -> c.geometry?.let { g -> popNumber()?.let { if (it.isFinite()) g.leading = it } }
+                "Ts" -> c.geometry?.let { g -> popNumber()?.let { if (it.isFinite()) g.rise = it } }
                 "Do" -> {
                     if (!c.step()) return false
                     (popObject() as? PdfObj.Name)?.let { if (!drawForm(doc, it.name, resources, c)) return false }
@@ -505,6 +677,15 @@ object PdfTextExtractor {
         val saved = c.snapshot()
         c.enterBlock()
         c.activeForms.add(form)
+        // Geometry (A3): the form runs with CTM = /Matrix × CTM; everything is restored after it.
+        val geo = c.geometry?.snapshot()
+        c.geometry?.let { g ->
+            val m = doc.resolve(form.dict["Matrix"]) as? PdfObj.Arr
+            if (m != null && m.items.size == 6) {
+                val v = m.items.mapNotNull { (doc.resolve(it) as? PdfObj.Num)?.value?.takeIf { x -> x.isFinite() } }
+                if (v.size == 6) g.ctm = AffineTransform(v[0], v[1], v[2], v[3], v[4], v[5]).concatenating(g.ctm)
+            }
+        }
         val going = if (bytes != null) {
             c.decodedRoom -= bytes.size
             scan(doc, bytes, formResources, c)
@@ -512,6 +693,7 @@ object PdfTextExtractor {
             true
         }
         c.activeForms.remove(form)
+        if (geo != null) c.geometry?.restoreSnapshot(geo)
         c.restoreSnapshot(saved)
         c.enterBlock()
         return going
@@ -579,6 +761,15 @@ object PdfTextExtractor {
         var decodedRoom = 0
         val activeForms: MutableSet<PdfObj.Stream> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap())
 
+        /** Positioned text (A3): null unless asked for. */
+        var geometry: PageGeometry? = null
+
+        /** Text the extractor adds (word gaps): no quad. */
+        fun insert(s: String) {
+            current.append(s)
+            geometry?.let { g -> repeat(s.length) { g.current.add(null) } }
+        }
+
         /**
          * The first placement of a text object at `y` (Swift `placeObject`): true when judged against the line before
          * its `BT` (a new line, or the line continued: the separator is decided when text is shown); false otherwise.
@@ -610,7 +801,7 @@ object PdfTextExtractor {
             } else {
                 kind == Pending.OBJECT
             }
-            if (apart) current.append(' ')
+            if (apart) insert(" ")
         }
 
         fun setMatrix(a: Double, b: Double, c: Double, e: Double) {
@@ -647,9 +838,10 @@ object PdfTextExtractor {
         val text: String
             get() {
                 val joined = lines.joinToString("\n")
+                val cap = state.pageCharacterCap
                 val count = joined.codePointCount(0, joined.length)
-                if (count <= MAX_PAGE_CHARACTERS) return joined
-                return joined.substring(0, joined.offsetByCodePoints(0, MAX_PAGE_CHARACTERS))
+                if (count <= cap) return joined
+                return joined.substring(0, joined.offsetByCodePoints(0, cap))
             }
 
         fun step(): Boolean {
@@ -664,19 +856,37 @@ object PdfTextExtractor {
             val raw = current.toString()
             current = StringBuilder()
             pending = null
+            val g = geometry
+            val rawQuads = g?.current?.let { ArrayList(it) }
+            g?.current?.clear()
             if (full) return
-            val line = clean(raw)
+            val line: String
+            if (g != null) {
+                val (l, q) = cleanPositioned(raw, rawQuads!!)
+                line = l
+                if (l.isNotEmpty()) g.lines.add(q)
+            } else {
+                line = clean(raw)
+            }
             if (line.isEmpty()) return
             lines.add(line)
             characters += line.codePointCount(0, line.length) + 1
-            if (characters > MAX_PAGE_CHARACTERS) full = true
+            if (characters > state.pageCharacterCap) full = true
         }
 
         /** Text shown with the current font: the separator owed first, then the text, and the pen moved past it. */
         fun show(bytes: ByteArray) {
             resolveGap()
             val d = decoder ?: FontDecoder.SIMPLE
-            current.append(d.decode(bytes))
+            val g = geometry
+            if (g != null) {
+                for (code in d.codes(bytes, g.metrics.compositeCodeBytes)) {
+                    current.append(code.text)
+                    g.current.addAll(g.glyph(code.code, code.length, code.text, charSpacing, wordSpacing, horizontalScale))
+                }
+            } else {
+                current.append(d.decode(bytes))
+            }
             val x = textX
             val w = if (x != null) d.advance(bytes, fontSize, charSpacing, wordSpacing) else null
             textX = if (x != null && w != null) (x + w * horizontalScale * tmA).takeIf { it.isFinite() } else null
@@ -685,9 +895,18 @@ object PdfTextExtractor {
 
         fun setFont(doc: PdfDocument, fonts: PdfObj.Dict?, name: String) {
             val font = doc.dict(fonts?.get(name))
-            if (font == null) { decoder = null; return }
+            if (font == null) {
+                decoder = null
+                geometry?.metrics = GlyphMetrics.UNKNOWN
+                return
+            }
+            geometry?.let { g -> g.metrics = state.metrics.getOrPut(font) { GlyphMetrics.read(doc, font) } }
             state.decoders[font]?.let { decoder = it; return }
-            val d = FontDecoder.forFont(doc, font, state.cmapBytes, state.cmapEntries)
+            val d = if (state.perFontBudgets) {
+                FontDecoder.forFont(doc, font, intArrayOf(0), intArrayOf(0))
+            } else {
+                FontDecoder.forFont(doc, font, state.cmapBytes, state.cmapEntries)
+            }
             state.decoders[font] = d
             decoder = d
         }
@@ -722,6 +941,62 @@ object PdfTextExtractor {
     private val ligatures = mapOf(0xFB00 to "ff", 0xFB01 to "fi", 0xFB02 to "fl", 0xFB03 to "ffi", 0xFB04 to "ffl", 0xFB05 to "st", 0xFB06 to "st")
 
     /** A line cleaned for search (LibretaCore `PDFTextExtractor.clean`). */
+    /**
+     * [clean] over a line with its quads (A3 (e)): every kept unit keeps its quad, a collapsed whitespace run keeps the
+     * quad of its first unit, dropped units vanish with theirs, a spelled-out ligature (U+FB00–U+FB06) splits its quad
+     * into equal parts along the baseline. The text is exactly `clean(s)`.
+     */
+    internal fun cleanPositioned(s: String, quads: List<DoubleArray?>): Pair<String, List<DoubleArray?>> {
+        val out = StringBuilder(s.length)
+        val outQuads = ArrayList<DoubleArray?>(s.length)
+        var pendingSpace = false
+        var inRun = false
+        var runQuad: DoubleArray? = null
+        var k = 0
+        var i = 0
+        while (i < s.length) {
+            val u = s.codePointAt(i)
+            val n = Character.charCount(u)
+            i += n
+            val q = if (k < quads.size) quads[k] else null
+            k += n
+            if (isSpace(u)) {
+                if (!inRun) { inRun = true; runQuad = q }
+                pendingSpace = out.isNotEmpty()
+                continue
+            }
+            if (isDropped(u)) continue
+            inRun = false
+            if (pendingSpace) { out.append(' '); outQuads.add(runQuad); pendingSpace = false }
+            val lig = ligatures[u]
+            if (lig != null) {
+                for (j in lig.indices) {
+                    out.append(lig[j])
+                    outQuads.add(q?.let { splitQuad(it, j, lig.length) })
+                }
+            } else {
+                out.appendCodePoint(u)
+                repeat(n) { outQuads.add(q) }
+            }
+        }
+        return out.toString() to outQuads
+    }
+
+    /** Part `j` of `n` of a quad cut into equal slices along its baseline (lower-left → lower-right), rounded again. */
+    internal fun splitQuad(q: DoubleArray, j: Int, n: Int): DoubleArray {
+        if (n <= 1 || q.size != 8) return q
+        fun lerp(a: Double, b: Double, t: Double) = a + (b - a) * t
+        val t0 = j.toDouble() / n
+        val t1 = (j + 1).toDouble() / n
+        val raw = doubleArrayOf(
+            lerp(q[0], q[2], t0), lerp(q[1], q[3], t0),
+            lerp(q[0], q[2], t1), lerp(q[1], q[3], t1),
+            lerp(q[6], q[4], t1), lerp(q[7], q[5], t1),
+            lerp(q[6], q[4], t0), lerp(q[7], q[5], t0),
+        )
+        return DoubleArray(8) { quadNumber(raw[it]) ?: 0.0 }
+    }
+
     fun clean(s: String): String {
         val out = StringBuilder(s.length)
         var pendingSpace = false
@@ -1175,6 +1450,44 @@ object PdfTextExtractor {
                 i += n
             }
             return total
+        }
+
+        /** One code of a shown string (A3). */
+        internal class Code(val code: Long, val length: Int, val text: String)
+
+        /**
+         * The codes of a shown string with each code's text (A3), segmented as [decode] reads them: codes of the
+         * ToUnicode CMap's width when the font has one; else one byte for simple fonts; a composite font without a usable
+         * CMap gives `compositeBytes`-byte codes with no text. The texts joined equal `decode(bytes)`.
+         */
+        internal fun codes(bytes: ByteArray, compositeBytes: Int): List<Code> {
+            val out = ArrayList<Code>()
+            fun code(from: Int, n: Int): Long {
+                var c = 0L
+                for (k in from until from + n) c = ((c shl 8) or (bytes[k].toLong() and 0xFF)) and 0xFFFF_FFFFL
+                return c
+            }
+            if (undecodable) {
+                val n = maxOf(1, compositeBytes)
+                var i = 0
+                while (i + n <= bytes.size) { out.add(Code(code(i, n), n, "")); i += n }
+                return out
+            }
+            if (!hasMap) {
+                val plain = differences.isEmpty() && base == SimpleEncoding.WIN_ANSI
+                for (x in bytes) {
+                    val b = x.toInt() and 0xFF
+                    out.add(Code(b.toLong(), 1, if (plain) cp1252(byteArrayOf(x)) else (differences[b] ?: base.text(b))))
+                }
+                return out
+            }
+            var i = 0
+            while (i + codeBytes <= bytes.size) {
+                val c = code(i, codeBytes)
+                out.add(Code(c, codeBytes, map[c] ?: ""))
+                i += codeBytes
+            }
+            return out
         }
 
         fun decode(bytes: ByteArray): String {

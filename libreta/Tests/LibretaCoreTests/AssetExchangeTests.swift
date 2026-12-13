@@ -1,5 +1,5 @@
 import XCTest
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// Image import and `.libreta` export/import.
 final class AssetExchangeTests: LibretaTestCase {

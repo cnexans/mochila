@@ -1,0 +1,6 @@
+Primera versión de Libreta.
+• Tinta real con S Pen o cualquier lápiz activo: cinco herramientas de tinta, presión e inclinación
+• Markdown y LaTeX junto a tu letra
+• PDFs para importar, buscar, anotar y exportar
+• De letra a texto, en el dispositivo
+Todo se queda en tu dispositivo.

@@ -1,0 +1,271 @@
+{
+ "description": "A10 object index and writer: pdf.objindex (PDFObjectIndex.read: trailer, page entries and annots as PDFObjectWriter text, boxes, rotation, verified, problems), pdf.objwriter (an object parsed by the index's lexer, written back), pdf.objnumber (PDFObjectWriter.number), pdf.objindirect (PDFObjectWriter.indirectObject). Files written by make-objindex-pdfs.py.",
+ "cases": [
+  {
+   "fn": "pdf.objindex",
+   "in": {
+    "file": "pdf/files/objindex-table.pdf"
+   }
+  },
+  {
+   "fn": "pdf.objindex",
+   "in": {
+    "file": "pdf/files/objindex-stream.pdf"
+   }
+  },
+  {
+   "fn": "pdf.objindex",
+   "in": {
+    "file": "pdf/files/objindex-hybrid.pdf"
+   }
+  },
+  {
+   "fn": "pdf.objindex",
+   "in": {
+    "file": "pdf/files/objindex-broken.pdf"
+   }
+  },
+  {
+   "fn": "pdf.objindex",
+   "in": {
+    "file": "pdf/files/objindex-shifted.pdf"
+   }
+  },
+  {
+   "fn": "pdf.objindex",
+   "in": {
+    "file": "pdf/files/objindex-prev-cycle.pdf"
+   }
+  },
+  {
+   "fn": "pdf.objindex",
+   "in": {
+    "file": "pdf/files/objindex-tree-cycle.pdf"
+   }
+  },
+  {
+   "fn": "pdf.objindex",
+   "in": {
+    "file": "pdf/files/objindex-annots-number.pdf"
+   }
+  },
+  {
+   "fn": "pdf.objindex",
+   "in": {
+    "file": "pdf/files/objindex-filter.pdf"
+   }
+  },
+  {
+   "fn": "pdf.objindex",
+   "in": {
+    "file": "pdf/files/objindex-no-startxref.pdf"
+   }
+  },
+  {
+   "fn": "pdf.objindex",
+   "in": {
+    "file": "pdf/files/objindex-encrypt.pdf"
+   }
+  },
+  {
+   "fn": "pdf.objindex",
+   "in": {
+    "file": "pdf/files/generated.pdf"
+   }
+  },
+  {
+   "fn": "pdf.objindex",
+   "in": {
+    "file": "pdf/files/latin.pdf"
+   }
+  },
+  {
+   "fn": "pdf.objindex",
+   "in": {
+    "file": "pdf/files/reader-navigation.pdf"
+   }
+  },
+  {
+   "fn": "pdf.objindex",
+   "in": {
+    "file": "pdf/files/forms-ocr.pdf"
+   }
+  },
+  {
+   "fn": "pdf.objindex",
+   "in": {
+    "file": "pdf/files/encrypted.pdf"
+   }
+  },
+  {
+   "fn": "pdf.objindex",
+   "in": {
+    "file": "pdf/files/libreta-export-gauss.pdf"
+   }
+  },
+  {
+   "fn": "pdf.objindex",
+   "in": {
+    "file": "pdf/files/malformed-fuzz-m004.pdf"
+   }
+  },
+  {
+   "fn": "pdf.objindex",
+   "in": {
+    "file": "pdf/files/malformed-flate-truncated.pdf"
+   }
+  },
+  {
+   "fn": "pdf.objindex",
+   "in": {
+    "file": "schema.json"
+   }
+  },
+  {
+   "fn": "pdf.objwriter",
+   "in": {
+    "pdf": "<< /Type /Annot /Subtype /Highlight /C [1 0.84 0.28] /Contents (Nota \\(con\\) \\\\ barra) /NM <feff0041> /P 3 0 R /F 4 /Odd#20 /a#20b#23#2F >>"
+   }
+  },
+  {
+   "fn": "pdf.objwriter",
+   "in": {
+    "pdf": "[1 +2 -3 .5 -.5 5. 0.000 -0 99999999999999999999 null true false /N#41me#4 /#e9t#C3#A9 <4 1 >]"
+   }
+  },
+  {
+   "fn": "pdf.objwriter",
+   "in": {
+    "pdf": "(\\101\\7\\0123 tab\\t\\r\\n\\b\\f \\\nsalto \\q (anidado (doble)) )"
+   }
+  },
+  {
+   "fn": "pdf.objwriter",
+   "in": {
+    "pdf": "<< /K 1 /K 2 /L << /M [ 1 0 R 2 0 R ] >> /Z 12 0 R >>"
+   }
+  },
+  {
+   "fn": "pdf.objwriter",
+   "in": {
+    "pdf": "<< /Unclosed 1"
+   }
+  },
+  {
+   "fn": "pdf.objwriter",
+   "in": {
+    "pdf": "<zz>"
+   }
+  },
+  {
+   "fn": "pdf.objwriter",
+   "in": {
+    "pdf": "12 0 obj"
+   }
+  },
+  {
+   "fn": "pdf.objnumber",
+   "in": {
+    "n": 12
+   }
+  },
+  {
+   "fn": "pdf.objnumber",
+   "in": {
+    "n": -3.456
+   }
+  },
+  {
+   "fn": "pdf.objnumber",
+   "in": {
+    "n": 0.005
+   }
+  },
+  {
+   "fn": "pdf.objnumber",
+   "in": {
+    "n": -0.001
+   }
+  },
+  {
+   "fn": "pdf.objnumber",
+   "in": {
+    "n": 1.1
+   }
+  },
+  {
+   "fn": "pdf.objnumber",
+   "in": {
+    "n": 0.1
+   }
+  },
+  {
+   "fn": "pdf.objnumber",
+   "in": {
+    "n": 595.276
+   }
+  },
+  {
+   "fn": "pdf.objnumber",
+   "in": {
+    "n": -0.0
+   }
+  },
+  {
+   "fn": "pdf.objnumber",
+   "in": {
+    "n": 100000000000000.25
+   }
+  },
+  {
+   "fn": "pdf.objnumber",
+   "in": {
+    "n": 1000000000000000.0
+   }
+  },
+  {
+   "fn": "pdf.objnumber",
+   "in": {
+    "n": -2e+300
+   }
+  },
+  {
+   "fn": "pdf.objnumber",
+   "in": {
+    "n": 123456.789
+   }
+  },
+  {
+   "fn": "pdf.objnumber",
+   "in": {
+    "n": 0.105
+   }
+  },
+  {
+   "fn": "pdf.objindirect",
+   "in": {
+    "number": 12,
+    "generation": 0,
+    "pdf": "<< /Type /XObject /Length 99 /Length 98 >>",
+    "stream": "q Q"
+   }
+  },
+  {
+   "fn": "pdf.objindirect",
+   "in": {
+    "number": 7,
+    "generation": 1,
+    "pdf": "[1 2]",
+    "stream": "ignored"
+   }
+  },
+  {
+   "fn": "pdf.objindirect",
+   "in": {
+    "number": 3,
+    "generation": 0,
+    "pdf": "<< /Type /Annot /Rect [0 0 1 1] >>"
+   }
+  }
+ ]
+}

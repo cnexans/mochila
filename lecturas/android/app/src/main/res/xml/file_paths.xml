@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Packages handed to Libreta (Libreta.kt) and exports handed to the share sheet (Exports.kt). -->
+    <cache-path name="outbox" path="outbox/" />
+    <cache-path name="share" path="share/" />
+</paths>

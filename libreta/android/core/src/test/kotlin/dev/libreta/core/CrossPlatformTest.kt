@@ -176,6 +176,63 @@ class CrossPlatformTest {
             assertEquals(CanonicalJson.string(swiftHits), CanonicalJson.string(JsonValue.Arr(store.search("óptica").map { it.json })))
         }
     }
+
+    // MARK: Receiving from Lecturas (docs/SPEC.md «Receiving notes from Lecturas», LR8)
+
+    /** Links and received items written by the Swift CLI are honoured by Kotlin, and the other way round. */
+    @Test
+    fun receivedNotebooksKeepTheirLinksAcrossCores() {
+        requireCli()
+        val a = File(root, "archives/lecturas-a.libreta")
+        val b = File(root, "archives/lecturas-b.libreta")
+        val page = File(root, "archives/lecturas-page.libreta")
+        // Swift receives first; Kotlin appends only the new sheets to the same notebook.
+        val home = temp("libreta-receive-swift-")
+        val first = JsonValue.parse(libreta(home, "import", a.path, "--json"))
+        val id = first["notebook"]?.get("id")?.stringValue ?: error("no id")
+        assertEquals(JsonValue.Bool(true), first["received"]?.get("created"))
+        val firstPages = first["received"]?.get("pages")?.arrayValue?.mapNotNull { it.stringValue } ?: error("no pages")
+        LibretaStore(home).use { store ->
+            assertEquals(listOf(id), store.notebookLinks().map { it.notebookId })
+            val r = store.receiveArchive(b)
+            assertEquals(id, r.notebook.id)
+            assertEquals(1, r.skippedCount)
+            assertEquals(2, r.appendedPageIds.size)
+            assertEquals(firstPages + r.appendedPageIds, store.pages(id).map { it.id })
+            assertEquals("ok", store.integrityCheck())
+        }
+        // Back in Swift: everything is there (nothing appended), then a new page arrives after Kotlin's ones.
+        val again = JsonValue.parse(libreta(home, "import", b.path, "--json"))
+        assertEquals(JsonValue.Num(0.0), again["received"]?.get("appended"))
+        assertEquals(JsonValue.Num(3.0), again["received"]?.get("skipped"))
+        val sent = JsonValue.parse(libreta(home, "import", page.path, "--json"))
+        assertEquals(id, sent["notebook"]?.get("id")?.stringValue)
+        assertEquals(JsonValue.Num(1.0), sent["received"]?.get("appended"))
+        // The same three receives in Kotlin alone give the same notebook (export bytes modulo ids and timestamps).
+        val swiftExport = File(temp("libreta-receive-out"), "s.libreta").also { libreta(home, "export", id, "--output", it.path) }
+        val kotlinExport = LibretaStore(temp("libreta-receive-kotlin-")).use { store ->
+            val n = store.receiveArchive(a).notebook.id
+            store.receiveArchive(b)
+            store.receiveArchive(page)
+            store.exportNotebook(n)
+        }
+        assertEquals(ArchiveCanon.pretty(swiftExport.readBytes()), ArchiveCanon.pretty(kotlinExport))
+    }
+
+    /** A library where Kotlin received a package: the Swift CLI skips the same keys and appends new ones after them. */
+    @Test
+    fun swiftCliHonoursKotlinReceives() {
+        requireCli()
+        val home = temp("libreta-receive-kotlin-lib-")
+        val id = LibretaStore(home).use { it.receiveArchive(File(root, "archives/lecturas-a.libreta")).notebook.id }
+        val again = JsonValue.parse(libreta(home, "import", File(root, "archives/lecturas-a.libreta").path, "--json"))
+        assertEquals(id, again["notebook"]?.get("id")?.stringValue)
+        assertEquals(JsonValue.Num(2.0), again["received"]?.get("skipped"))
+        val later = JsonValue.parse(libreta(home, "import", File(root, "archives/lecturas-b.libreta").path, "--json"))
+        assertEquals(id, later["notebook"]?.get("id")?.stringValue)
+        assertEquals(JsonValue.Num(2.0), later["received"]?.get("appended"))
+        libreta(home, "check")
+    }
 }
 
 /** The notebook the Kotlin → Swift cross-checks export: every kind of content the format carries. */

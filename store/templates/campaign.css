@@ -1,0 +1,95 @@
+/* Mochila store campaign — tokens copied from the website (site/src/styles.css). Fonts: OFL, see fonts/OFL-*.txt */
+@font-face { font-family: "Anybody"; src: url("fonts/anybody-var.woff2") format("woff2"); font-weight: 100 900; font-stretch: 50% 150%; }
+@font-face { font-family: "Instrument Serif"; src: url("fonts/instrument-serif.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Instrument Serif"; src: url("fonts/instrument-serif-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; }
+@font-face { font-family: "Schibsted Grotesk"; src: url("fonts/schibsted-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 400 900; }
+@font-face { font-family: "JetBrains Mono"; src: url("fonts/jetbrains-mono-var.woff2") format("woff2"); font-weight: 100 800; }
+
+:root {
+  --paper: #f1ebdf; --paper-2: #e9e1d1; --card: #fbf8f1;
+  --ink: #1b1a17; --ink-2: #4a463e;
+  --rule: rgba(43, 64, 140, .12); --margin: rgba(226, 84, 84, .42);
+  --accent: #2433ff; --accent-ink: #1a26d6; --hi: #ffd84a; --agent: #7a3cff;
+  --display: "Anybody", "Arial Narrow", sans-serif;
+  --serif: "Instrument Serif", Georgia, serif;
+  --sans: "Schibsted Grotesk", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .28 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+* { box-sizing: border-box; margin: 0; padding: 0; image-orientation: none; }
+html, body { width: var(--W); height: var(--H); overflow: hidden; background: var(--paper); }
+body { font-family: var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+
+.panel { position: relative; width: var(--W); height: var(--H); overflow: hidden; background: var(--paper); }
+.paper { position: absolute; inset: 0;
+  background-image: linear-gradient(var(--rule) 1.2px, transparent 1.2px);
+  background-size: 100% var(--ruleGap, 34px); background-position: 0 18px; }
+.paper::after { content: ""; position: absolute; top: 0; bottom: 0; left: var(--marginX, 44px); width: 1.6px; background: var(--margin); }
+.grain { position: absolute; inset: 0; background-image: var(--grain); background-size: 180px; opacity: .38; mix-blend-mode: multiply; pointer-events: none; z-index: 60; }
+
+.ribbon { position: absolute; top: 0; height: 100%; z-index: 2; pointer-events: none; overflow: visible; }
+.ribbon path { fill: none; stroke: var(--accent); stroke-linecap: round; stroke-linejoin: round; opacity: .9; }
+
+/* ---------- caption ---------- */
+.cap { position: absolute; z-index: 20; }
+.kicker { font: 600 var(--kick, 15px)/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--accent-ink);
+  display: flex; gap: .9em; align-items: center; margin-bottom: var(--kickGap, 22px); }
+.kicker b { font-weight: 600; color: var(--ink-2); opacity: .8; }
+.kicker i { display: inline-block; width: 2.6em; height: 1.5px; background: currentColor; opacity: .5; }
+h1 { font-family: var(--display); font-weight: 800; font-stretch: 112%; font-size: var(--hs, 84px); line-height: .9; letter-spacing: -.035em; text-wrap: balance; }
+h1 em { position: relative; display: inline-block; font-family: var(--serif); font-style: italic; font-weight: 400; font-stretch: 100%;
+  letter-spacing: -.015em; color: var(--accent); padding-right: .06em; font-size: 1.08em; line-height: .8; }
+h1 em svg { position: absolute; left: -2%; width: 104%; bottom: -.12em; height: .2em; overflow: visible; }
+h1 em svg path { fill: none; stroke: var(--accent); stroke-width: var(--scribW, 6px); stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.sub { font: 450 var(--ss, 26px)/1.32 var(--sans); color: var(--ink-2); margin-top: var(--subGap, 24px); max-width: var(--subMax, 30ch); text-wrap: pretty; }
+
+.lockup { display: flex; align-items: center; gap: .55em; font: 800 var(--lk, 30px)/1 var(--display); font-stretch: 125%; letter-spacing: -.01em; margin-bottom: var(--lkGap, 34px); }
+.lockup img { width: 1.9em; height: 1.9em; border-radius: .44em; box-shadow: 0 6px 14px -6px rgba(40,30,10,.45), 0 0 0 1px rgba(0,0,0,.06); }
+.lockup small { font: 500 .46em/1.25 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); margin-left: .2em; white-space: nowrap; }
+
+/* ---------- devices ---------- */
+.device { position: absolute; z-index: 10; background: #17171a; border-radius: var(--outerR);
+  padding: var(--bezel);
+  box-shadow: 0 0 0 calc(var(--bezel) * .09) #4a4a50 inset, 0 0 0 1px rgba(0,0,0,.35),
+    0 60px 90px -40px rgba(55, 40, 15, .55), 0 18px 34px -14px rgba(55, 40, 15, .35); }
+.device .screen { position: relative; width: 100%; height: 100%; border-radius: var(--screenR); overflow: hidden; background: #fff; }
+.device .screen img { display: block; width: 100%; height: 100%; }
+.device .hole { position: absolute; left: 50%; top: calc(var(--bezel) + var(--holeTop)); width: var(--holeD); height: var(--holeD); margin-left: calc(var(--holeD) / -2);
+  border-radius: 50%; background: #0b0b0d; box-shadow: 0 0 0 1.5px #1e1e22; z-index: 2; }
+.device.mac { background: transparent; padding: 0; box-shadow: 0 50px 90px -30px rgba(55,40,15,.55), 0 0 0 1px rgba(0,0,0,.18); border-radius: 12px; }
+
+/* ---------- loupe (zoomed crop of the same real capture) ---------- */
+.loupe { position: absolute; z-index: 30; background: var(--card); padding: var(--lp, 12px); border-radius: 4px;
+  box-shadow: 0 1px 0 rgba(0,0,0,.05), 0 34px 50px -24px rgba(55, 40, 15, .55), 0 10px 18px -10px rgba(55,40,15,.3); }
+.loupe .crop { background-repeat: no-repeat; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+.loupe figcaption { font: 600 var(--lcap, 12px)/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2);
+  display: flex; justify-content: space-between; padding-top: calc(var(--lp, 12px) * .9); }
+.loupe figcaption span:last-child { color: var(--accent-ink); }
+
+.tape { position: absolute; z-index: 40; width: var(--tw, 110px); height: var(--th, 34px); background: rgba(255, 253, 245, .62);
+  box-shadow: 0 1px 2px rgba(0,0,0,.08); border: 1px solid rgba(0,0,0,.04);
+  clip-path: polygon(0 6%, 4% 0, 9% 8%, 14% 1%, 20% 7%, 100% 0, 97% 50%, 100% 100%, 92% 93%, 85% 100%, 78% 94%, 0 100%, 3% 50%); }
+
+/* ---------- sticky note ---------- */
+.sticky { position: absolute; z-index: 35; background: var(--hi); color: var(--ink);
+  font: italic 400 var(--st, 32px)/1.02 var(--serif); padding: .55em .7em .6em; max-width: var(--stMax, 9.5em);
+  box-shadow: 0 18px 26px -16px rgba(80, 60, 0, .55), 0 2px 3px rgba(80,60,0,.12); }
+.sticky .tape { top: -.55em; left: 50%; margin-left: calc(var(--tw, 110px) / -2); transform: rotate(-4deg); }
+.sticky small { display: block; font: 600 .36em/1.3 var(--mono); font-style: normal; letter-spacing: .12em; text-transform: uppercase; margin-top: .7em; opacity: .7; }
+.arrow { position: absolute; z-index: 36; overflow: visible; }
+.arrow path { fill: none; stroke: var(--accent); stroke-width: 5px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+
+/* stamp for the closing panel */
+.stamp { position: absolute; z-index: 35; font: 700 var(--stp, 28px)/1.3 var(--mono); background: var(--paper); box-shadow: 0 20px 30px -18px rgba(0,0,0,.6); letter-spacing: .14em; text-transform: uppercase;
+  color: var(--accent); border: 2.5px solid currentColor; border-radius: 10px; padding: .8em 1em; transform: rotate(-6deg); text-align: center; }
+
+/* ---------- dark (closing) panel ---------- */
+.dark, .dark .panel { --paper: #191815; --ink: #f1ebdf; --ink-2: rgba(241,235,223,.72); --rule: rgba(160, 175, 255, .07);
+  --margin: rgba(226, 84, 84, .28); --accent: #7d87ff; --accent-ink: #9aa2ff; --card: #24221e; }
+.dark .grain { opacity: .5; mix-blend-mode: screen; filter: invert(1); opacity: .08; }
+.dark .device { box-shadow: 0 0 0 2px #55555c, 0 0 0 calc(var(--bezel) * .09) #4a4a50 inset, 0 60px 90px -40px rgba(0,0,0,.8); }
+.dark .loupe figcaption span:last-child { color: var(--accent-ink); }
+.dark .tape { background: rgba(255, 253, 245, .5); }
+.dark .sticky { color: #1b1813; }
+
+.stamp.inflow { position: relative; display: inline-block; margin-top: 44px; margin-left: 6px; font-size: var(--stp, 22px); }

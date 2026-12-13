@@ -113,19 +113,51 @@ enum Schema {
             INSERT INTO search_fts(rowid, body) VALUES (new.id, new.body);
         END;
         """,
+        // v2 (docs/SPEC.md «Receiving notes from Lecturas»): the notebook a sending app's key points at, and the
+        // items already received into each notebook (idempotency).
+        """
+        CREATE TABLE notebook_links (
+            key TEXT PRIMARY KEY,
+            notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+            source TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL
+        );
+        CREATE INDEX notebook_links_notebook ON notebook_links(notebook_id);
+
+        CREATE TABLE received_items (
+            notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+            item_key TEXT NOT NULL,
+            page_id TEXT REFERENCES pages(id) ON DELETE SET NULL,
+            received_at INTEGER NOT NULL,
+            PRIMARY KEY (notebook_id, item_key)
+        );
+        CREATE INDEX received_items_page ON received_items(page_id);
+        """,
     ]
 
     /// Applies pending migrations inside one immediate transaction (safe against concurrent openers). A library
     /// written by a newer version (user_version above ours) is refused instead of being damaged.
     static func migrate(_ db: SQLiteDatabase) throws {
+        try SchemaMigrator.migrate(db, migrations: migrations,
+                                   newer: { LibretaError(.invalid, "La biblioteca es de una versión más nueva de Libreta (esquema \($0))",
+                                                         hint: "Actualiza Libreta") })
+    }
+}
+
+/// Migration runner by `PRAGMA user_version` (A0 of «Core additions for Lecturas»; Libreta's own `Schema.migrate` uses
+/// it): `migrations[i]` takes the database from version i to i + 1. A database newer than `migrations.count` is refused
+/// with `newer(version)`; otherwise every missing step runs in one `BEGIN IMMEDIATE` transaction (re-checked inside
+/// it, so two processes opening a new library at once migrate it once) and `user_version` is set to the count.
+@_spi(Lecturas) public enum SchemaMigrator {
+    @_spi(Lecturas) public static func migrate(_ db: SQLiteDatabase, migrations: [String],
+                                               newer: (Int) -> LibretaError) throws {
         let v = db.userVersion
-        if v > migrations.count {
-            throw LibretaError(.invalid, "La biblioteca es de una versión más nueva de Libreta (esquema \(v))",
-                               hint: "Actualiza Libreta")
-        }
+        if v > migrations.count { throw newer(v) }
         if v == migrations.count { return }
         try db.writeTransaction {
             let current = db.userVersion
+            if current > migrations.count { throw newer(current) }
             guard current < migrations.count else { return }
             for i in current..<migrations.count {
                 try db.exec(migrations[i])

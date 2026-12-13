@@ -1,6 +1,6 @@
 import XCTest
 import Foundation
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// Eraser, lasso and shape fitting: geometry rules and their use through the store / operation log (one undo step
 /// per gesture).

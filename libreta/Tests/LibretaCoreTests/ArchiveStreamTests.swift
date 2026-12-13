@@ -1,5 +1,5 @@
 import XCTest
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// Streaming `.libreta` reading/writing (`ArchiveStream.swift`) and the carried-image rules.
 final class ArchiveStreamTests: LibretaTestCase {

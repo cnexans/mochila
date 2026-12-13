@@ -1,0 +1,11 @@
+{"groups": [
+ {"fn": "tint.background", "cases": [
+  {"in":"#2F5D50","out":"#22433A"},
+  {"in":"#B5532F","out":"#6F3D2A"},
+  {"in":"#D9B44A","out":"#6F5D2A"},
+  {"in":"#FFFFFF","out":"#4D4D4D"},
+  {"in":"#000000","out":"#242424"},
+  {"in":"#3A3A3C","out":"#2A2A2B"},
+  {"in":"#837A78","out":"#504A49"}
+ ]}
+]}

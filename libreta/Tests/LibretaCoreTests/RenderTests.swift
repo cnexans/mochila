@@ -2,7 +2,7 @@ import XCTest
 import Foundation
 import CoreGraphics
 import ImageIO
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// Paper geometry, covers, page display lists and the CoreGraphics renderer (pixels).
 final class RenderTests: LibretaTestCase {

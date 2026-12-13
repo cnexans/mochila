@@ -1,0 +1,99 @@
+{
+  "generated": "2026-12-10",
+  "device": "Android emulator, AVD libreta_e2e (Pixel 9 Pro XL system image, Android 14+), headless, host GPU",
+  "phone": "native display 1344x2992 portrait, density 480 (aspect 2.23:1: taller than Play's 2:1 max, so phone store shots must be cropped/composed, e.g. to 1080x1920 or 1242x2484 inside a frame)",
+  "tablet": "same emulator with `wm size 2560x1600` + `wm density 320` (landscape, 16:10, tablet layout of the app), reset afterwards",
+  "status_bar": "SystemUI demo mode: clock 10:50, full battery, wifi; notifications hidden",
+  "data": "Temporary library only: built with the app's own CLI in a /private/tmp mktemp dir, exported as .libreta/.lienzo and opened in the app with an ACTION_VIEW intent (the app's real import path) after `pm clear`. Apps uninstalled and temp libraries deleted afterwards. UI is the real app, in Spanish.",
+  "capture": "adb exec-out screencap -p (PNG, 32-bit RGBA; flatten to RGB/JPEG before upload: Play rejects alpha in some fields)",
+  "platform_rules": "Android captures: use ONLY in Google Play assets (never in App Store assets).",
+  "app": "lienzo",
+  "notes": [
+    "Agent changes: made with `lienzo --actor claude --intent ...` in the temp library on the Mac, then imported; Android shows them as 'Claude · importado (.lienzo)' (Provenance). On Android there is no local CLI/MCP: live agent edits are a Mac/iPad feature — caption accordingly.",
+    "Two layouts of the same board were made: portrait for phone shots, wide for tablet shots.",
+    "No link/YouTube cards (no network previews fetched).",
+    "Phone shots are 1344x2992 (2.23:1) — over Play's 2:1 limit; compose/crop before upload."
+  ],
+  "shots": [
+    {
+      "file": "phone-01-board-agent.png",
+      "class": "phone",
+      "orientation": "portrait",
+      "theme": "light",
+      "width": 1344,
+      "height": 2992,
+      "bytes": 461193,
+      "shows": "Board 'Tesis' (phone-friendly layout): yellow research question, 'Lecturas' column, green hypothesis, blue experiment design, labeled arrows, image card (a Libreta page render), sub-board cards; Claude's cards ('Síntesis de las lecturas', 'Próximos pasos' checklist column) outlined in purple with 'Claude · importado (.lienzo)'"
+    },
+    {
+      "file": "phone-02-tree.png",
+      "class": "phone",
+      "orientation": "portrait",
+      "theme": "light",
+      "width": 1344,
+      "height": 2992,
+      "bytes": 116140,
+      "shows": "'Tableros' tab: board tree (Ideas para la app de estudio; Parcial de Historia > Unidad 3; Tesis > Capítulo 1, Capítulo 2) with card counts"
+    },
+    {
+      "file": "phone-03-activity.png",
+      "class": "phone",
+      "orientation": "portrait",
+      "theme": "light",
+      "width": 1344,
+      "height": 2992,
+      "bytes": 222176,
+      "shows": "'Actividad' tab: import batches; Tesis batch 'Incluye 3 tarjetas de Claude (escritas en la Mac)' with 'Deshacer lote' and purple 'Quitar las de Claude'"
+    },
+    {
+      "file": "phone-04-board-dark.png",
+      "class": "phone",
+      "orientation": "portrait",
+      "theme": "dark",
+      "width": 1344,
+      "height": 2992,
+      "bytes": 436939,
+      "shows": "Board 'Tesis' in dark theme, Claude's cards in purple"
+    },
+    {
+      "file": "phone-05-tree-dark.png",
+      "class": "phone",
+      "orientation": "portrait",
+      "theme": "dark",
+      "width": 1344,
+      "height": 2992,
+      "bytes": 117217,
+      "shows": "Board tree in dark theme"
+    },
+    {
+      "file": "tablet-01-board-agent.png",
+      "class": "tablet",
+      "orientation": "landscape",
+      "theme": "light",
+      "width": 2560,
+      "height": 1600,
+      "bytes": 406571,
+      "shows": "Tablet: tree sidebar + board 'Tesis' (wide layout), Claude's cards outlined in purple, labeled arrows, image card"
+    },
+    {
+      "file": "tablet-02-activity.png",
+      "class": "tablet",
+      "orientation": "landscape",
+      "theme": "light",
+      "width": 2560,
+      "height": 1600,
+      "bytes": 157868,
+      "shows": "Tablet 'Actividad': batches with 'Deshacer lote' / 'Quitar las de Claude'"
+    },
+    {
+      "file": "tablet-03-board-dark.png",
+      "class": "tablet",
+      "orientation": "landscape",
+      "theme": "dark",
+      "width": 2560,
+      "height": 1600,
+      "bytes": 392368,
+      "shows": "Tablet board 'Tesis' in dark theme with tree sidebar"
+    }
+  ]
+}

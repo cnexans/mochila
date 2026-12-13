@@ -1,0 +1,104 @@
+{"groups": [
+ {"fn": "sticky.iconCenter", "cases": [
+  {"in":{"anchor":{"kind":"pdf","page":1,"pinned":false,"x":200,"y":300},"height":800,"width":600},"out":[27,300]},
+  {"in":{"anchor":{"kind":"pdf","page":1,"pinned":false,"x":400,"y":300},"height":800,"width":600},"out":[573,300]},
+  {"in":{"anchor":{"kind":"pdf","page":1,"pinned":false,"x":300,"y":300},"height":800,"width":600},"out":[27,300]},
+  {"in":{"anchor":{"kind":"pdf","page":1,"pinned":false,"x":301,"y":300},"height":800,"width":600},"out":[573,300]},
+  {"in":{"anchor":{"kind":"pdf","page":1,"pinned":false,"x":30,"y":300},"height":800,"width":600},"out":[30,300]},
+  {"in":{"anchor":{"kind":"pdf","page":1,"pinned":false,"x":40,"y":300},"height":800,"width":600},"out":[40,300]},
+  {"in":{"anchor":{"kind":"pdf","page":1,"pinned":false,"x":41,"y":300},"height":800,"width":600},"out":[27,300]},
+  {"in":{"anchor":{"kind":"pdf","page":1,"pinned":false,"x":570,"y":10},"height":800,"width":600},"out":[570,11]},
+  {"in":{"anchor":{"kind":"pdf","page":1,"pinned":true,"x":250,"y":5},"height":800,"width":600},"out":[250,11]},
+  {"in":{"anchor":{"kind":"pdf","page":1,"pinned":true,"x":250,"y":799},"height":800,"width":600},"out":[250,789]},
+  {"in":{"anchor":{"kind":"pdf","page":1,"pinned":true,"x":-5,"y":-5},"height":800,"width":600},"out":[11,11]},
+  {"in":{"anchor":{"kind":"epub","offset":3,"path":[0],"spine":1},"height":800,"width":600},"out":null},
+  {"in":{"anchor":{"kind":"pdf","page":1,"pinned":false,"x":100,"y":100},"height":20,"width":20},"out":[10,10]}
+ ]},
+ {"fn": "sticky.iconCenters", "cases": [
+  {"in":{"height":800,"notes":[{"id":"a","kind":"pdf","page":1,"pinned":false,"x":200,"y":100},{"id":"b","kind":"pdf","page":1,"pinned":false,"x":150,"y":110},{"id":"c","kind":"pdf","page":1,"pinned":false,"x":220,"y":790},{"id":"d","kind":"pdf","page":1,"pinned":true,"x":210,"y":112},{"id":"e","kind":"pdf","page":1,"pinned":false,"x":500,"y":105},{"createdAt":1,"id":"f","kind":"pdf","page":1,"pinned":false,"x":480,"y":105}],"width":600},"out":{"a":[27,100],"b":[27,126],"c":[27,789],"d":[210,112],"e":[573,105],"f":[573,131]}},
+  {"in":{"height":800,"notes":[{"id":"x","kind":"pdf","page":1,"pinned":false,"x":100,"y":780},{"id":"y","kind":"pdf","page":1,"pinned":false,"x":120,"y":785},{"id":"z","kind":"pdf","page":1,"pinned":false,"x":130,"y":790}],"width":600},"out":{"x":[27,780],"y":[27,789],"z":[27,789]}}
+ ]},
+ {"fn": "sticky.canvasHeight", "cases": [
+  {"in":null,"out":170},
+  {"in":0,"out":170},
+  {"in":145.99,"out":170},
+  {"in":146,"out":170},
+  {"in":146.01,"out":290},
+  {"in":266,"out":290},
+  {"in":267,"out":410},
+  {"in":800,"out":890},
+  {"in":965,"out":1010},
+  {"in":966,"out":1010},
+  {"in":5000,"out":1010}
+ ]},
+ {"fn": "notes.sheetSize", "cases": [
+  {"in":{"height":792,"width":612},"out":{"height":792,"scale":1,"width":612}},
+  {"in":{"height":841.89,"width":595.276},"out":{"height":841.89,"scale":1,"width":595.28}},
+  {"in":{"height":4000,"width":3000},"out":{"height":2000,"scale":0.5,"width":1500}},
+  {"in":{"height":150,"width":100},"out":{"height":300,"scale":2,"width":200}},
+  {"in":{"height":3000,"width":100},"out":{"height":2000,"scale":0.6666666666666666,"width":200}},
+  {"in":{"height":2000,"width":2000},"out":{"height":2000,"scale":1,"width":2000}},
+  {"in":{"height":180,"width":2400},"out":{"height":200,"scale":0.8333333333333334,"width":2000}},
+  {"in":{"height":150,"width":150},"out":{"height":200,"scale":1.3333333333333333,"width":200}},
+  {"in":{"height":10,"width":0},"out":{"height":595.28,"scale":1,"width":419.53}}
+ ]},
+ {"fn": "notes.referenceOrigin", "cases": [
+  {"in":{"elements":[],"height":800,"width":600},"out":[12,6]},
+  {"in":{"elements":[[0,0,600,30]],"height":800,"width":600},"out":[12,778]},
+  {"in":{"elements":[[0,0,200,800]],"height":800,"width":600},"out":[288,6]},
+  {"in":{"elements":[[0,0,600,800]],"height":800,"width":600},"out":[12,6]},
+  {"in":{"elements":[[13,7,1,1],[13,780,1,1]],"height":800,"width":600},"out":[288,6]},
+  {"in":{"elements":[[300,7,1,1]],"height":800,"width":600},"out":[12,778]},
+  {"in":{"elements":[[311,0,10,10]],"height":800,"width":600},"out":[12,778]}
+ ]},
+ {"fn": "notes.notebookId", "cases": [
+  {"in":"","out":"pu97acg35pwy7dji"},
+  {"in":"0000000000000000000000000000000000000000000000000000000000000000","out":"g4pzf8k36j7frxn8"},
+  {"in":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","out":"4haret5kw8mxaazx"}
+ ]},
+ {"fn": "notes.referenceText", "cases": [
+  {"in":{"label":"p. 47","title":"Física"},"out":"Física · p. 47"},
+  {"in":{"label":"Cap. 7 · La peste","title":"  Cien   años  "},"out":"Cien años · Cap. 7 · La peste"},
+  {"in":{"label":"","title":"Solo título"},"out":"Solo título"},
+  {"in":{"label":"p. 5","title":"Introducción a la teoría de la computación y los lenguajes formales: autómatas, gramáticas y complejidad"},"out":"Introducción a la teoría de la computación y los lenguaje… · p. 5"},
+  {"in":{"label":"Cap. 12 · Una sección con un nombre larguísimo que no entra en la banda de la página","title":"Física"},"out":"Física · Cap. 12 · Una sección con un nombre larguísimo que n…"},
+  {"in":{"label":"","title":"Introducción a la teoría de la computación y los lenguajes formales: autómatas, gramáticas y complejidad"},"out":"Introducción a la teoría de la computación y los lenguajes for…"}
+ ]},
+ {"fn": "notes.notebook", "cases": [
+  {"in":{"color":null,"title":"Física"},"out":{"cover":{"color":"#2F4A3A","design":"classic-green","showTitle":true},"title":"Notas — Física"}},
+  {"in":{"color":"verde","title":"Física"},"out":{"cover":{"color":"#2F4A3A","design":"classic-green","showTitle":true},"title":"Notas — Física"}},
+  {"in":{"color":"oliva","title":"X"},"out":{"cover":{"color":"#2F4A3A","design":"classic-green","showTitle":true},"title":"Notas — X"}},
+  {"in":{"color":"azul","title":"X"},"out":{"cover":{"color":"#23395B","design":"classic-blue","showTitle":true},"title":"Notas — X"}},
+  {"in":{"color":"marino","title":"X"},"out":{"cover":{"color":"#23395B","design":"classic-blue","showTitle":true},"title":"Notas — X"}},
+  {"in":{"color":"terracota","title":"X"},"out":{"cover":{"color":"#8E2C2C","design":"classic-red","showTitle":true},"title":"Notas — X"}},
+  {"in":{"color":"granate","title":"X"},"out":{"cover":{"color":"#8E2C2C","design":"classic-red","showTitle":true},"title":"Notas — X"}},
+  {"in":{"color":"ocre","title":"X"},"out":{"cover":{"color":"#C99A2E","design":"classic-mustard","showTitle":true},"title":"Notas — X"}},
+  {"in":{"color":"grafito","title":"X"},"out":{"cover":{"color":"#4A4A4F","design":"classic-gray","showTitle":true},"title":"Notas — X"}},
+  {"in":{"color":"topo","title":"X"},"out":{"cover":{"color":"#4A4A4F","design":"classic-gray","showTitle":true},"title":"Notas — X"}},
+  {"in":{"color":"ciruela","title":"X"},"out":{"cover":{"color":"#D99AA5","design":"classic-pink","showTitle":true},"title":"Notas — X"}},
+  {"in":{"color":"inexistente","title":"X"},"out":{"cover":{"color":"#C99A2E","design":"classic-mustard","showTitle":true},"title":"Notas — X"}},
+  {"in":{"color":null,"title":"TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"},"out":{"cover":{"color":"#23395B","design":"classic-blue","showTitle":true},"title":"Notas — TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"}}
+ ]},
+ {"fn": "notes.sheetReference", "cases": [
+  {"in":{"page":47},"out":{"json":{"kind":"pdf","page":47},"label":"p. 47","position":47}},
+  {"in":{"page":3,"pageLabels":[{"start":0,"style":"r"},{"first":1,"start":4,"style":"D"}]},"out":{"json":{"kind":"pdf","page":3},"label":"p. 3","position":3}},
+  {"in":{"chapter":"Capítulo 7: La peste del insomnio","progression":0.4123,"spine":7},"out":{"json":{"chapter":"Cap. 7 · La peste del insomnio","kind":"epub","spine":7},"label":"Cap. 7 · La peste del insomnio","position":412300}},
+  {"in":{"chapter":"Prólogo","progression":1.5,"spine":2},"out":{"json":{"chapter":"Prólogo","kind":"epub","spine":2},"label":"Prólogo","position":1000000}}
+ ]},
+ {"fn": "pdf.userPoint", "cases": [
+  {"in":{"cropBox":[10,20,610,820],"point":[5,7],"rotate":0},"out":[15,813]},
+  {"in":{"cropBox":[10,20,610,820],"point":[5,7],"rotate":90},"out":[17,25]},
+  {"in":{"cropBox":[10,20,610,820],"point":[5,7],"rotate":180},"out":[605,27]},
+  {"in":{"cropBox":[10,20,610,820],"point":[5,7],"rotate":270},"out":[603,815]},
+  {"in":{"cropBox":[10,20,610,820],"point":[5,7],"rotate":-90},"out":[603,815]},
+  {"in":{"cropBox":[10,20,610,820],"point":[5,7],"rotate":360},"out":[15,813]},
+  {"in":{"cropBox":[10,20,610,820],"point":[5,7],"rotate":450},"out":[17,25]},
+  {"in":{"cropBox":[610,820,10,20],"point":[0,0],"rotate":0},"out":[10,820]}
+ ]},
+ {"fn": "pdf.date", "cases": [
+  {"in":0,"out":"D:19700101000000Z"},
+  {"in":1800000000000,"out":"D:20270115080000Z"},
+  {"in":1700000000999,"out":"D:20231114221320Z"},
+  {"in":951782400000,"out":"D:20000229000000Z"}
+ ]}
+]}

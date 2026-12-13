@@ -1,0 +1,7173 @@
+{
+ "steps": [
+  {
+   "do": "receiveArchive",
+   "file": "archives/lecturas-a.libreta",
+   "as": "notas"
+  },
+  {
+   "do": "notebook",
+   "notebook": "@notas"
+  },
+  {
+   "do": "pages",
+   "notebook": "@notas"
+  },
+  {
+   "do": "elements",
+   "page": "@notas/2"
+  },
+  {
+   "do": "links"
+  },
+  {
+   "do": "assets"
+  },
+  {
+   "do": "receiveArchive",
+   "file": "archives/lecturas-a.libreta"
+  },
+  {
+   "do": "pages",
+   "notebook": "@notas"
+  },
+  {
+   "do": "addPage",
+   "notebook": "@notas",
+   "as": "mine"
+  },
+  {
+   "do": "addElements",
+   "page": "@mine",
+   "elements": [
+    {
+     "kind": "text",
+     "data": {
+      "align": "left",
+      "color": "#1C1C1EFF",
+      "font": "system",
+      "frame": {
+       "h": 40,
+       "w": 300,
+       "x": 40,
+       "y": 40
+      },
+      "markdown": "Mi propia hoja",
+      "math": [],
+      "mode": "plain",
+      "size": 16
+     }
+    }
+   ]
+  },
+  {
+   "do": "elements",
+   "page": "@notas/1"
+  },
+  {
+   "do": "receiveArchive",
+   "file": "archives/lecturas-b.libreta"
+  },
+  {
+   "do": "pages",
+   "notebook": "@notas"
+  },
+  {
+   "do": "elements",
+   "page": "@notas/1"
+  },
+  {
+   "do": "elements",
+   "page": "@notas/3"
+  },
+  {
+   "do": "elements",
+   "page": "@notas/4"
+  },
+  {
+   "do": "links"
+  },
+  {
+   "do": "search",
+   "query": "corregido"
+  },
+  {
+   "do": "receiveArchive",
+   "file": "archives/lecturas-page.libreta"
+  },
+  {
+   "do": "search",
+   "query": "ecuación"
+  },
+  {
+   "do": "assets"
+  },
+  {
+   "do": "deletePages",
+   "pages": [
+    "@notas/1"
+   ]
+  },
+  {
+   "do": "receiveArchive",
+   "file": "archives/lecturas-a.libreta"
+  },
+  {
+   "do": "pages",
+   "notebook": "@notas",
+   "includeDeleted": true
+  },
+  {
+   "do": "trashNotebook",
+   "notebook": "@notas"
+  },
+  {
+   "do": "receiveArchive",
+   "file": "archives/lecturas-b.libreta",
+   "as": "notas2"
+  },
+  {
+   "do": "pages",
+   "notebook": "@notas2"
+  },
+  {
+   "do": "notebooks",
+   "filter": "trash"
+  },
+  {
+   "do": "pages",
+   "notebook": "@notas",
+   "includeDeleted": true
+  },
+  {
+   "do": "links"
+  },
+  {
+   "do": "restoreNotebook",
+   "notebook": "@notas"
+  },
+  {
+   "do": "receiveArchive",
+   "file": "archives/lecturas-page.libreta"
+  },
+  {
+   "do": "links"
+  },
+  {
+   "do": "trashNotebook",
+   "notebook": "@notas2"
+  },
+  {
+   "do": "deleteNotebookForever",
+   "notebook": "@notas2"
+  },
+  {
+   "do": "links"
+  },
+  {
+   "do": "receiveArchive",
+   "file": "archives/lecturas-a.libreta",
+   "as": "notas3"
+  },
+  {
+   "do": "links"
+  },
+  {
+   "do": "createFolder",
+   "title": "Lecturas",
+   "as": "carpeta"
+  },
+  {
+   "do": "receiveArchive",
+   "file": "archives/lecturas-other.libreta",
+   "folder": "@carpeta",
+   "as": "otro"
+  },
+  {
+   "do": "notebooks",
+   "filter": "folder",
+   "folder": "@carpeta"
+  },
+  {
+   "do": "duplicateNotebook",
+   "notebook": "@notas3",
+   "as": "copia"
+  },
+  {
+   "do": "renameNotebook",
+   "notebook": "@notas3",
+   "title": "Mis notas de física"
+  },
+  {
+   "do": "moveNotebook",
+   "notebook": "@notas3",
+   "folder": "@carpeta"
+  },
+  {
+   "do": "receiveArchive",
+   "file": "archives/lecturas-b.libreta"
+  },
+  {
+   "do": "links"
+  },
+  {
+   "do": "exportNotebook",
+   "notebook": "@otro"
+  },
+  {
+   "do": "importArchive",
+   "file": "archives/lecturas-a.libreta",
+   "as": "plano"
+  },
+  {
+   "do": "openArchive",
+   "file": "archives/basic.libreta",
+   "as": "abierto"
+  },
+  {
+   "do": "openArchive",
+   "file": "archives/lecturas-other.libreta"
+  },
+  {
+   "do": "receiveArchive",
+   "json": {
+    "append": {
+     "items": [
+      {
+       "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+       "pageId": "pgsheet222222aaa"
+      },
+      {
+       "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+       "pageId": "pgsheet222222aab"
+      }
+     ],
+     "notebookKey": "lecturas-book:titulo",
+     "source": "Lecturas",
+     "title": "  Notas —\n\tÓptica  "
+    },
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1
+   }
+  },
+  {
+   "do": "receiveArchive",
+   "json": {
+    "append": {
+     "items": [
+      {
+       "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+       "pageId": "pgsheet222222aaa"
+      },
+      {
+       "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+       "pageId": "pgsheet222222aab"
+      }
+     ],
+     "notebookKey": "lecturas-book:sin-titulo",
+     "source": "Lecturas",
+     "title": ""
+    },
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1
+   }
+  },
+  {
+   "do": "receiveArchive",
+   "json": {
+    "append": {
+     "items": [
+      {
+       "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+       "pageId": "pgsheet222222aaa"
+      },
+      {
+       "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+       "pageId": "pgsheet222222aab"
+      }
+     ],
+     "notebookKey": "lecturas book",
+     "source": "Lecturas",
+     "title": "Notas — Física universitaria, vol. 2"
+    },
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1
+   }
+  },
+  {
+   "do": "receiveArchive",
+   "json": {
+    "append": {
+     "items": [
+      {
+       "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+       "pageId": "pgsheet222222aaa"
+      },
+      {
+       "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+       "pageId": "pgsheet222222aab"
+      }
+     ],
+     "notebookKey": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+     "source": "Lecturas",
+     "title": "Notas — Física universitaria, vol. 2"
+    },
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1
+   }
+  },
+  {
+   "do": "receiveArchive",
+   "json": {
+    "append": {
+     "items": [
+      {
+       "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+       "pageId": "pgsheet222222aaa"
+      },
+      {
+       "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+       "pageId": "pgsheet222222aab"
+      }
+     ],
+     "notebookKey": "",
+     "source": "Lecturas",
+     "title": "Notas — Física universitaria, vol. 2"
+    },
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1
+   }
+  },
+  {
+   "do": "receiveArchive",
+   "json": {
+    "append": {
+     "items": [
+      {
+       "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+       "pageId": "pgsheet222222aaa"
+      },
+      {
+       "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+       "pageId": "pgsheet222222aab"
+      }
+     ],
+     "source": "Lecturas",
+     "title": "Notas — Física universitaria, vol. 2"
+    },
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1
+   }
+  },
+  {
+   "do": "receiveArchive",
+   "json": {
+    "append": {
+     "items": [
+      {
+       "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+       "pageId": "pgsheet222222aaa"
+      },
+      {
+       "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+       "pageId": "pgsheet222222aab"
+      }
+     ],
+     "notebookKey": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+     "source": "Lecturas"
+    },
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1
+   }
+  },
+  {
+   "do": "receiveArchive",
+   "json": {
+    "append": {
+     "items": [
+      {
+       "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+       "pageId": "pgsheet222222aaa"
+      },
+      {
+       "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+       "pageId": "pgsheet222222aab"
+      }
+     ],
+     "notebookKey": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+     "title": "Notas — Física universitaria, vol. 2"
+    },
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1
+   }
+  },
+  {
+   "do": "receiveArchive",
+   "json": {
+    "append": {
+     "items": [
+      {
+       "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+       "pageId": "pgsheet222222aaa"
+      },
+      {
+       "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+       "pageId": "pgsheet222222aab"
+      }
+     ],
+     "notebookKey": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+     "source": "",
+     "title": "Notas — Física universitaria, vol. 2"
+    },
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1
+   }
+  },
+  {
+   "do": "receiveArchive",
+   "json": {
+    "append": {
+     "items": [
+      {
+       "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+       "pageId": "pgsheet222222aaa"
+      },
+      {
+       "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+       "pageId": "pgsheet222222aab"
+      }
+     ],
+     "notebookKey": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+     "source": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+     "title": "Notas — Física universitaria, vol. 2"
+    },
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1
+   }
+  },
+  {
+   "do": "receiveArchive",
+   "json": {
+    "append": {
+     "notebookKey": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+     "source": "Lecturas",
+     "title": "Notas — Física universitaria, vol. 2"
+    },
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1
+   }
+  },
+  {
+   "do": "receiveArchive",
+   "json": {
+    "append": {
+     "items": [
+      {
+       "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+       "pageId": "pgsheet222222aaa"
+      }
+     ],
+     "notebookKey": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+     "source": "Lecturas",
+     "title": "Notas — Física universitaria, vol. 2"
+    },
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1
+   }
+  },
+  {
+   "do": "receiveArchive",
+   "json": {
+    "append": {
+     "items": [
+      {
+       "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+       "pageId": "pgsheet222222aab"
+      },
+      {
+       "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+       "pageId": "pgsheet222222aaa"
+      }
+     ],
+     "notebookKey": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+     "source": "Lecturas",
+     "title": "Notas — Física universitaria, vol. 2"
+    },
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1
+   }
+  },
+  {
+   "do": "receiveArchive",
+   "json": {
+    "append": {
+     "items": [
+      {
+       "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+       "pageId": "pgsheet222222aaa"
+      },
+      {
+       "key": "sheet:x",
+       "pageId": "pgunknown2222aaa"
+      }
+     ],
+     "notebookKey": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+     "source": "Lecturas",
+     "title": "Notas — Física universitaria, vol. 2"
+    },
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1
+   }
+  },
+  {
+   "do": "receiveArchive",
+   "json": {
+    "append": {
+     "items": [
+      {
+       "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+       "pageId": "pgsheet222222aaa"
+      },
+      {
+       "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+       "pageId": "pgsheet222222aab"
+      }
+     ],
+     "notebookKey": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+     "source": "Lecturas",
+     "title": "Notas — Física universitaria, vol. 2"
+    },
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1
+   }
+  },
+  {
+   "do": "receiveArchive",
+   "json": {
+    "append": {
+     "items": [
+      {
+       "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+       "pageId": "pgsheet222222aaa"
+      },
+      {
+       "key": "sheet:espacio en la clave",
+       "pageId": "pgsheet222222aab"
+      }
+     ],
+     "notebookKey": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+     "source": "Lecturas",
+     "title": "Notas — Física universitaria, vol. 2"
+    },
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1
+   }
+  },
+  {
+   "do": "receiveArchive",
+   "json": {
+    "append": {
+     "items": [
+      {
+       "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+       "pageId": "pgsheet222222aaa"
+      },
+      {
+       "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+       "pageId": "pgsheet222222aab"
+      }
+     ],
+     "notebookKey": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+     "source": "Lecturas",
+     "title": "Notas — Física universitaria, vol. 2"
+    },
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1
+   }
+  },
+  {
+   "do": "receiveArchive",
+   "json": {
+    "append": {
+     "items": [
+      {
+       "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+       "pageId": "pgsheet222222aaa"
+      },
+      {
+       "pageId": "pgsheet222222aab"
+      }
+     ],
+     "notebookKey": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+     "source": "Lecturas",
+     "title": "Notas — Física universitaria, vol. 2"
+    },
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1
+   }
+  },
+  {
+   "do": "receiveArchive",
+   "json": {
+    "append": {
+     "items": [
+      {
+       "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+       "pageId": "pgsheet222222aaa"
+      },
+      {
+       "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+       "pageId": "pgsheet222222aab"
+      }
+     ],
+     "notebookKey": "lecturas-book:x",
+     "source": "Lecturas 2",
+     "title": "Notas — Física universitaria, vol. 2",
+     "extra": "ignorado"
+    },
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1
+   }
+  },
+  {
+   "do": "receiveArchive",
+   "json": {
+    "append": "no",
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1
+   }
+  },
+  {
+   "do": "receiveArchive",
+   "file": "archives/basic.libreta"
+  },
+  {
+   "do": "receiveArchive",
+   "json": {
+    "append": {
+     "items": [
+      {
+       "key": "sheet:shs1222222222aaa:1111aaaa2222bbbb",
+       "pageId": "pgsheet222222aaa"
+      },
+      {
+       "key": "sheet:shs2222222222aaa:3333cccc4444dddd",
+       "pageId": "pgsheet222222aab"
+      }
+     ],
+     "notebookKey": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+     "source": "Lecturas",
+     "title": "Notas — Física universitaria, vol. 2"
+    },
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 2
+   }
+  },
+  {
+   "do": "links"
+  },
+  {
+   "do": "notebooks",
+   "sort": "name"
+  },
+  {
+   "do": "exportNotebook",
+   "notebook": "@notas3",
+   "as": "movido"
+  },
+  {
+   "do": "importArchive",
+   "archive": "movido",
+   "as": "copiaSinEnlace"
+  },
+  {
+   "do": "links"
+  },
+  {
+   "do": "trashNotebook",
+   "notebook": "@notas3"
+  },
+  {
+   "do": "deleteNotebookForever",
+   "notebook": "@notas3"
+  },
+  {
+   "do": "openArchive",
+   "archive": "movido",
+   "as": "restaurado"
+  },
+  {
+   "do": "links"
+  },
+  {
+   "do": "receiveArchive",
+   "file": "archives/lecturas-b.libreta"
+  },
+  {
+   "do": "receiveArchive",
+   "file": "archives/lecturas-page.libreta"
+  },
+  {
+   "do": "pages",
+   "notebook": "@restaurado"
+  },
+  {
+   "do": "exportNotebook",
+   "notebook": "@copiaSinEnlace"
+  },
+  {
+   "do": "trashNotebook",
+   "notebook": "@restaurado"
+  },
+  {
+   "do": "importArchive",
+   "archive": "movido",
+   "as": "otraVez"
+  },
+  {
+   "do": "links"
+  },
+  {
+   "do": "importArchive",
+   "json": {
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1,
+    "link": "no"
+   }
+  },
+  {
+   "do": "importArchive",
+   "json": {
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1,
+    "link": {
+     "key": "lecturas book",
+     "source": "Lecturas",
+     "receivedItems": []
+    }
+   }
+  },
+  {
+   "do": "importArchive",
+   "json": {
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1,
+    "link": {
+     "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+     "source": "Lecturas",
+     "receivedItems": []
+    }
+   }
+  },
+  {
+   "do": "importArchive",
+   "json": {
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1,
+    "link": {
+     "source": "Lecturas",
+     "receivedItems": []
+    }
+   }
+  },
+  {
+   "do": "importArchive",
+   "json": {
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1,
+    "link": {
+     "key": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+     "source": "",
+     "receivedItems": []
+    }
+   }
+  },
+  {
+   "do": "importArchive",
+   "json": {
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1,
+    "link": {
+     "key": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+     "source": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+     "receivedItems": []
+    }
+   }
+  },
+  {
+   "do": "importArchive",
+   "json": {
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1,
+    "link": {
+     "key": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+     "source": "Lecturas"
+    }
+   }
+  },
+  {
+   "do": "importArchive",
+   "json": {
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1,
+    "link": {
+     "key": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+     "source": "Lecturas",
+     "receivedItems": [
+      {
+       "key": "sheet:x",
+       "pageId": "pgunknown2222aaa"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "do": "importArchive",
+   "json": {
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1,
+    "link": {
+     "key": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+     "source": "Lecturas",
+     "receivedItems": [
+      {
+       "key": "sheet espacio",
+       "pageId": "pgsheet222222aaa"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "do": "importArchive",
+   "json": {
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1,
+    "link": {
+     "key": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+     "source": "Lecturas",
+     "receivedItems": [
+      {
+       "pageId": "pgsheet222222aaa"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "do": "importArchive",
+   "json": {
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1,
+    "link": {
+     "key": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+     "source": "Lecturas",
+     "receivedItems": [
+      {
+       "key": "sheet:x",
+       "pageId": "pgsheet222222aaa"
+      },
+      {
+       "key": "sheet:x",
+       "pageId": "pgsheet222222aab"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "do": "importArchive",
+   "json": {
+    "assets": [
+     {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAABKADAAQAAAABAAAAAwAAAABUhAAoAAAAGUlEQVQIHWN0rL3GAANMMAaIZlqz1QvOBwBNJgNF1QSYhQAAAABJRU5ErkJggg==",
+      "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+      "mime": "image/png"
+     }
+    ],
+    "elements": [
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Ley de Gauss: el flujo eléctrico",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a01",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "color": "#1C1C1EFF",
+       "tool": "fountain",
+       "width": 1.4
+      },
+      "id": "etsheet222222a02",
+      "kind": "stroke",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a1",
+      "stroke": "TEJTMQwAAAAAwBbAJU05FQCmArYBWTwcCKYCigFmPiQJpgI8c0ErCKYCIYBEMgimAnWMRzkJpgKtAZlKQAimArsBpk1HCKYCmQGzT04IpgJTv1JVCaYCCMxVXAimAmDZWGQI"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 47",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a03",
+      "kind": "text",
+      "pageId": "pgsheet222222aaa",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#1C1C1EFF",
+       "font": "system",
+       "frame": {
+        "h": 60,
+        "w": 523,
+        "x": 36,
+        "y": 36
+       },
+       "markdown": "Campo de una esfera cargada",
+       "math": [],
+       "mode": "plain",
+       "size": 16
+      },
+      "id": "etsheet222222a04",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a0"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+       "crop": null,
+       "frame": {
+        "h": 90,
+        "w": 120,
+        "x": 300,
+        "y": 400
+       },
+       "rotation": 0
+      },
+      "id": "etsheet222222a05",
+      "kind": "image",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a1"
+     },
+     {
+      "createdAt": 1797000000030,
+      "data": {
+       "align": "left",
+       "color": "#6B6863FF",
+       "font": "system",
+       "frame": {
+        "h": 16,
+        "w": 300,
+        "x": 12,
+        "y": 6
+       },
+       "markdown": "Física universitaria, vol. 2 · p. 52",
+       "math": [],
+       "mode": "plain",
+       "size": 9
+      },
+      "id": "etsheet222222a06",
+      "kind": "text",
+      "pageId": "pgsheet222222aab",
+      "updatedAt": 1797000000031,
+      "zKey": "a2"
+     }
+    ],
+    "format": "libreta",
+    "notebook": {
+     "cover": {
+      "color": "#2E4A7D",
+      "design": "classic-blue",
+      "showTitle": true
+     },
+     "createdAt": 1797000000000,
+     "defaultPaper": {
+      "color": "white",
+      "height": 842,
+      "margin": false,
+      "orientation": "portrait",
+      "size": "custom",
+      "template": "blank",
+      "width": 595
+     },
+     "id": "acmdtw5zupxzyesu",
+     "title": "Notas — Física universitaria, vol. 2",
+     "updatedAt": 1797000000050
+    },
+    "pages": [
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000001,
+      "id": "pgsheet222222aaa",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a0",
+      "updatedAt": 1797000000020
+     },
+     {
+      "background": null,
+      "bookmarked": false,
+      "createdAt": 1797000000002,
+      "id": "pgsheet222222aab",
+      "paper": {
+       "color": "white",
+       "height": 842,
+       "margin": false,
+       "orientation": "portrait",
+       "size": "custom",
+       "template": "blank",
+       "width": 595
+      },
+      "sortKey": "a1",
+      "updatedAt": 1797000000021
+     }
+    ],
+    "version": 1,
+    "link": {
+     "key": "lecturas-book:extra",
+     "source": "Lecturas",
+     "extra": 1,
+     "receivedItems": [
+      {
+       "key": "sheet:x",
+       "pageId": "pgsheet222222aab",
+       "otra": 2
+      }
+     ]
+    }
+   },
+   "as": "extra"
+  },
+  {
+   "do": "links"
+  }
+ ]
+}

@@ -321,6 +321,275 @@ own Google Drive, so a new phone or a reinstall can get them back. This is backu
 - **Tests**: a fake Drive (in-memory implementation of the same interface) for unit and instrumented tests; no test
   ever talks to a real Google account.
 
+## Receiving notes from Lecturas (added 2026-12-11)
+
+Lecturas (`../lecturas`, the third Mochila app: an offline PDF/EPUB library and reader; its contract is
+`../lecturas/docs/SPEC.md` «Libreta integration») sends the notes of a book to Libreta, and all of them must land in
+**one notebook per book, «Notas — <Título>», created the first time and growing at the end** (Lecturas RFC, approved by
+the user on 2026-12-11). Lecturas writes an ordinary `.libreta` file (format 1) with one extra top-level object,
+`append`, and hands it to Libreta with the platform's mechanism. This section specifies what Libreta does with it.
+It is additive: every existing `.libreta` file and every existing library keeps working exactly as before.
+
+### The `append` object
+
+An optional top-level key of the `.libreta` JSON, next to `format`, `version`, `notebook`, `pages`, `elements` and
+`assets`. The file stays `version: 1` (readers ignore unknown top-level keys: a Libreta without this change imports
+such a file as a new notebook titled with `notebook.title`, which Lecturas also sets to «Notas — <Título>», so an old
+Libreta degrades gracefully). Libreta's app and CLI never write `append`: `exportNotebook` output is unchanged. The
+writer that can add it, `LibretaArchive.exportPages(…, append:)` («Core additions for Lecturas», A11), is library API
+for sending apps and is never called by Libreta's app or CLI.
+
+```json
+"append": {
+  "notebookKey": "lecturas-book:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+  "title": "Notas — Física universitaria, vol. 2",
+  "source": "Lecturas",
+  "items": [{"pageId": "<id of a page in pages[]>", "key": "sheet:k3x9…:5be1c0a93f2e4d71"}, …]
+}
+```
+
+- `notebookKey` (required): the stable identity of the destination notebook, chosen by the sender; 1–200 characters of
+  `A–Z a–z 0–9 . _ : @ -`. Lecturas uses `lecturas-book:<sha256 of the book file>`.
+- `title` (required): the title for the notebook **when it has to be created** (sanitized like any notebook title:
+  control and space runs collapsed, trimmed, ≤ 200 code points; empty → `notebook.title`, then «Sin título»). It
+  never renames an existing notebook (the user may have renamed it).
+- `source` (required): the sending app's display name, 1–64 characters, shown in messages.
+- `items` (required): exactly one entry per page of `pages`, in the same order; `pageId` names that page; `key`
+  identifies **that revision of that piece of content** for idempotency: 1–300 characters of the same set as
+  `notebookKey`; keys unique within the file. Lecturas uses `sheet:<sheet id>:<16 hex of the sheet's content hash>`
+  for notes sheets (a changed sheet has a new key, so it arrives as a new page), `page:<send id>` for «Enviar página
+  actual».
+- Unknown keys inside `append` are ignored (forward compatibility). Anything else malformed makes the whole import
+  `invalid` with a Spanish message and writes nothing: «El archivo .libreta no es válido: append.notebookKey no es
+  válido», «… append.items no coincide con las páginas del archivo», «… append.items tiene claves repetidas», «…
+  append.items[3].key no es válida».
+
+### What Libreta does (core: `LibretaStore.receiveArchive`)
+
+`receiveArchive(fileURL:, folderId: nil) -> ArchiveReceiveResult {notebook, created: Bool, appendedPageIds: [String],
+skippedCount: Int, source: String}` (Kotlin: `receiveArchive(file|input, folderId)` with the same result). It reads
+and validates the file exactly as `importNotebook` does (streaming parser, every cap, every page, element and asset,
+sha256 of the assets) plus the `append` rules, **before** writing anything; then, in one transaction:
+
+1. **Find or create the notebook.** Look up `notebook_links` by `notebookKey`. If there is no link, or the linked
+   notebook is in the Papelera (`deleted_at` not null), or it no longer exists, create a new notebook: title from
+   `append.title`, cover and default paper from the file's `notebook`, in `folderId` (the library root by default),
+   last in that folder, with a new id; and point the link at it (insert or replace). A trashed notebook is left in the
+   Papelera untouched (restoring it later gives an ordinary notebook; the link stays on the new one). A notebook
+   deleted forever drops its link and its received-items rows through foreign keys.
+2. **Skip what already arrived.** Pages whose `items[].key` is already recorded in `received_items` for that notebook
+   are skipped with their elements (idempotency: the same package delivered twice, or «send all» re-sending unchanged
+   sheets, adds nothing). The record stays even if the user later deleted or trashed that page: a deliberate deletion
+   is not undone by a re-send.
+3. **Append, never replace.** The remaining pages are added **after the notebook's last live page**, in file order
+   (sort keys `SortKey.between(last, nil)` successively), with new page and element ids, their elements' z keys and
+   timestamps kept, assets stored once per sha256 (reusing assets the library already has), page text indexed for
+   search. Existing pages and elements are never modified, moved or deleted; pages the user added meanwhile stay where
+   they are (the new ones come after them).
+4. **Record** one `received_items` row per appended page, and bump the notebook's `updated_at` (only when something
+   was appended or created).
+
+Receiving is not an operation of the undo log (like importing); the appended pages are ordinary pages afterwards
+(delete, move, edit, undo of later edits). When every item was skipped nothing is written and the result has
+`appendedPageIds = []`. The whole receive is one transaction: a failure leaves the library as it was. Two receives of
+the same key at once are serialized by the store (`BEGIN IMMEDIATE`); the second one sees the first one's link and
+records.
+
+**Schema** (one new migration, `PRAGMA user_version` + 1; `conformance/schema.json` re-recorded and reviewed):
+
+```sql
+CREATE TABLE notebook_links (
+  key TEXT PRIMARY KEY,
+  notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+  source TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL);
+CREATE INDEX notebook_links_notebook ON notebook_links(notebook_id);
+CREATE TABLE received_items (
+  notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+  item_key TEXT NOT NULL,
+  page_id TEXT NULL REFERENCES pages(id) ON DELETE SET NULL,
+  received_at INTEGER NOT NULL,
+  PRIMARY KEY (notebook_id, item_key));
+```
+
+Older libraries migrate on open (both tables empty). Duplicating a linked notebook does not copy its link; exporting
+it writes a `.libreta` without `append` that carries the link (Implementation decisions, «The link when Libreta moves
+to a new device»); importing that file elsewhere relinks the notebook when no live notebook holds the key, else it
+is imported unlinked.
+Renaming, moving, changing the cover or paper of a linked notebook, and editing or reordering its pages, keep the link.
+
+**Dispatch.** A new entry point `LibretaStore.openArchive(fileURL:, folderId:)` (both cores) receives when the file has
+an `append` object and imports (`importNotebook`) otherwise, returning which one it did; every place that opens a
+`.libreta` from outside (the apps, the CLI) calls it instead of `importNotebook`. Restores and conformance keep
+calling `importNotebook` (which ignores `append`).
+
+### How each platform receives it
+
+- **CLI**: `libreta import <file.libreta>` dispatches through `openArchive`. `--json` prints `{"notebook": {…},
+  "received": {"created": bool, "appended": n, "skipped": m, "pages": [ids], "source": "Lecturas"}}` for a receive (the
+  existing shape for a plain import); `--as-new` forces a plain import (ignores `append`). Human output: «Se creó
+  «Notas — …» con n páginas de Lecturas», «Se agregaron n páginas de Lecturas a «Notas — …»», «Ya estaban en
+  «Notas — …»: m páginas de Lecturas».
+- **Mac**: Lecturas calls `NSWorkspace.open([file], withApplicationAt: <Libreta.app>)` (bundle id
+  `dev.libreta.Libreta`); Finder «Abrir con → Libreta» and double click do the same. `AppModel.open(urls:)` calls
+  `openArchive`, then opens the notebook at the **first appended page** (or at its last page when nothing was
+  appended) and shows a confirmation banner with the CLI's wording. If the notebook is already open in a window, that
+  window reloads its pages (it already reloads changes from other processes).
+- **iPad**: Lecturas presents the open-in menu for the type `dev.libreta.notebook`; the user picks Libreta («Abrir en
+  Libreta» / «Copiar en Libreta»), Files and AirDrop work the same. `onOpenURL` → `AppModel.open(urls:)` (security
+  scoped access) → `openArchive`, same navigation and banner.
+- **Android**: Lecturas sends an explicit `Intent(ACTION_VIEW)` with `setPackage("dev.libreta.app")`, a `content://`
+  URI from its `FileProvider`, type `application/vnd.libreta+json` and `FLAG_GRANT_READ_URI_PERMISSION`. The existing
+  VIEW intent filter already matches it (no manifest change); `Documents.kt` streams the URI into the core's
+  `openArchive` (it no longer calls `importNotebook` directly), then the app opens the notebook at the first appended
+  page with a snackbar in the same wording. SEND («Compartir → Libreta») with such a file behaves the same.
+- Errors use the existing paths (Spanish message, nothing written). A newer `version` than Libreta knows is refused as
+  today.
+
+### Acceptance criteria (receiving from Lecturas)
+
+| Id | Criterion | Tests |
+| --- | --- | --- |
+| LR1 | A package with key K and 2 pages, into a library without K, creates «Notas — X» (title from `append.title`) with those 2 pages, cover and paper from the file, linked to K. | `conformance/scenarios/receive.json` (both cores) + `archives/lecturas-*.libreta` (committed, written by hand-checked scripts in `conformance/`, not by Lecturas) |
+| LR2 | Receiving the same file again appends nothing (`appended 0`, `skipped 2`) and writes nothing. | `receive.json`; `LibretaCLITests` |
+| LR3 | A later package with 1 known key and 2 new ones appends only the 2 new pages, after every live page (including pages the user added meanwhile); no existing page or element changes (row images compared). A changed sheet (new key) arrives as a new page; the older one stays. | `receive.json` |
+| LR4 | With the linked notebook in the Papelera, receiving creates a new notebook and relinks K; the trashed one is unchanged. After «Eliminar definitivamente», receiving creates a new one too. A user-deleted received page is not re-added by a re-send of the same key. | `receive.json` |
+| LR5 | Backward compatibility: files without `append` import exactly as before (`archives/basic.libreta` round trip byte-identical, every existing scenario unchanged); `exportNotebook` never writes `append`; a library from before the migration opens and migrates. | existing conformance; `receive.json` export step; migration test from a committed pre-migration database |
+| LR6 | Malformed `append` (bad key characters, too long, missing fields, item count or order not matching `pages`, unknown page id, repeated keys) is refused with the Spanish messages above and changes nothing. | `receive.json` (error steps) |
+| LR7 | Every way in reaches `openArchive`: CLI `libreta import` (and `--as-new`), the Mac app opened with a file (logic test through `AppModel.open(urls:)` + one XCUITest opening a package with `open -a`), iPad `onOpenURL` (logic test), Android explicit VIEW intent with a `content://` URI from another package (instrumented test using a test-only provider) and SEND; each opens the notebook at the first appended page and shows the confirmation. | `LibretaCLITests`, `LibretaTests`, `LibretaUITests`, `LibretaPadTests`, Android `ReceiveTest` |
+| LR8 | Swift and Kotlin receive identically (same notebook, pages, order, records), and a library written by one core is read by the other with its links. | conformance + Kotlin `CrossPlatformTest` with the Swift CLI |
+
+Conformance additions: scenario steps `receiveArchive` (`archive` label or `file`; output: the result with ids
+normalized) and `links` (lists `notebook_links` and `received_items`), documented in conformance/README.md; the
+cross-app test with the real Lecturas CLI lives in Lecturas (`make e2e-libreta`). docs/CORE_API.md documents
+`openArchive`, `receiveArchive`, `ArchiveReceiveResult` and the `append` object; the apps' notes (docs/APP_NOTES.md,
+docs/ANDROID_NOTES.md) document the banner and navigation.
+
+**Senders re-send everything (2026-12-11, spec review).** Lecturas puts **every non-empty sheet** of the book in each
+«Enviar notas» package, each with its stable key `sheet:<id>:<hash16>`; Libreta's idempotent skipping (step 2) is what
+makes only new or changed sheets arrive. So a notebook recreated after the linked one was trashed (LR4) receives all
+current sheets, and a package whose import failed on the Libreta side is repaired by the next send. Nothing changes in
+Libreta's behaviour; `receive.json` gets a step for it (a recreated notebook receiving 3 already-recorded keys of the
+old notebook appends all 3, because `received_items` are per notebook).
+
+## Core additions for Lecturas (added 2026-12-11)
+
+Lecturas (`../lecturas/docs/SPEC.md` «Architecture», «Implementation decisions») reuses LibretaCore and the Kotlin
+`dev.libreta.core` by path and needs the additions below. Rules for all of them: **additive** (every existing API,
+output, conformance file and golden stays byte-identical unless a line below says otherwise); implemented in **both
+cores with identical results**, pinned by new conformance files run by both runners (expected files recorded from the
+Swift core, reviewed, never re-recorded to make Kotlin pass); documented in docs/CORE_API.md; Libreta's suites
+(`make e2e-noui`, `conformance`, `android-core`) stay green. Libreta's apps and CLI do not call A0–A13 except where a
+line says so. Bounds use the existing `PDFBudget` machinery and fail with Spanish errors, never crash or hang.
+
+- **A0. Exposed for Lecturas (no behaviour change).** Swift: `@_spi(Lecturas) public` (Lecturas imports with
+  `@_spi(Lecturas) import LibretaCore`) on `SQLiteDatabase`, `SQLValue`, `SQLRow` and the migration runner
+  (`PRAGMA user_version` steps), `JSONReader`, `PDFImporter.open(_:limits:)`, `PDFImporter.inspect(document:)`, the
+  `PDFBudget` queries and walkers, and the types A1–A13 need. Kotlin: the same set made `public` and marked with a new
+  `@RequiresOptIn(level = ERROR) annotation class LibretaInternalApi`: `SqliteDatabase`, `PdfObj` (and subclasses),
+  `PdfDocument` (`resolve`, `streamBytes`, the trailer and page-tree accessors), `PdfLexer`, `MemoryBudget`. Swift
+  `package` access is not used (it does not cross packages); Kotlin `internal` does not cross a composite build.
+- **A1. Limits as parameters.** `PDFLimits(maxBytes, maxPages)` and `ExtractionLimits(perPageSeconds,
+  perDocumentSeconds, perPageCharacters, perDocumentCharacters)` accepted by `open`, `pageTexts` and A2/A3; the defaults
+  are today's constants, so Libreta's outputs do not move. Lecturas passes 2 GiB / 10 000 pages / 2 s / 10 min /
+  64 Ki / 32 Mi.
+- **A2. Extraction session.** `PDFTextExtractor.session(document:limits:) -> PDFExtractionSession` with `pageCount`,
+  `text(pageIndex) -> String`, `positioned(pageIndex) -> PositionedPageText`, `cancel()` / `isCancelled` (checked
+  between operators). State is **per page**: parsed CMaps are cached per font object and the CMap byte/entry caps apply
+  per font object (not per document); the character cap and the deadline apply per page, and the document budget is
+  the sum the caller enforces. So a page's output depends only on the file and the page index, whatever the call order
+  (tested by extracting forward, backward and in a seeded random order: identical results) and whether or not other
+  pages were extracted first (resume after a relaunch, on-demand pages at reading time). `pageTexts` is unchanged.
+  Invariant test: `session.text(i) == pageTexts[i]` for every page of every non-hostile PDF in Libreta's corpus; the
+  hostile fixtures where the document-wide budget of `pageTexts` is exhausted are listed in `pdf/session.json` with
+  both outputs.
+- **A3. Positioned text** (`PositionedPageText {text, quads}`; `text == session.text(i)`; `quads[k]` is the quad of
+  UTF-16 unit `k` as 8 numbers `[x1,y1,x2,y2,x3,y3,x4,y4]` = the glyph box's lower-left, lower-right, upper-right,
+  upper-left corners in glyph space, mapped to displayed page space, or `null`). Geometry rules, identical in both
+  cores:
+  (a) glyph origin: `Trm = [Tfs·Th, 0, 0, Tfs, 0, Trise] × Tm × CTM`, with the full CTM (`cm`, the `q`/`Q` stack, Form
+  XObject `/Matrix` and placement), then displayed page space: crop-box origin, `/Rotate` applied, y down, origin
+  top-left (Libreta's convention).
+  (b) advance width `w0` (thousandths of text space): simple fonts `/Widths[code − /FirstChar]`, else
+  `/FontDescriptor /MissingWidth`; CID fonts `/W`, else `/DW` (default 1000); Type3 `/Widths` × `/FontMatrix[0]` × 1000;
+  the standard 14 fonts without `/Widths` use built-in AFM widths by glyph name through the font's encoding (tables
+  generated by a script from Adobe's Core14 AFM files into Swift and Kotlin source, committed; notice in
+  THIRD_PARTY_NOTICES.md); anything else 500. `tx = (w0 ÷ 1000 × Tfs + Tc + Tw·[single-byte code 32]) × Th`.
+  (c) box height: from `D` to `A` em, `A = /FontDescriptor /Ascent ÷ 1000`, `D = /Descent ÷ 1000` when both exist,
+  `A > D` and `|A|, |D| ≤ 2`; else 0.8 and −0.2 (Type3: the `/FontBBox` through `/FontMatrix` when sane, else the
+  same fallback). Vertical fonts (WMode 1): box x ∈ [−w0 ÷ 2000, w0 ÷ 2000], y ∈ [v − 1, v] with `v = DW2[0] ÷ 1000`
+  (default 0.88), advance `/W2` per CID or `DW2[1]` (default −1000), downward.
+  (d) a glyph whose ToUnicode (or encoding) yields n scalars has its box split along the baseline into n equal parts,
+  one per scalar (ligatures: «ﬁ» → «f», «i»); both UTF-16 units of a surrogate pair carry their scalar's part.
+  (e) the quads travel through `clean`: each kept unit keeps its quad; a collapsed whitespace run keeps the quad of
+  its first unit; units the extractor inserts (word gaps, line breaks) are `null`; dropped units vanish with their
+  quads; the per-page character cap truncates both equally.
+  (f) every coordinate rounded to 0.01 (half away from zero), `-0` written as `0`.
+  Tests: the invariant `positioned(i).text == text(i)` and `quads.count == text.utf16.count` over the whole corpus;
+  `pdf/positioned.json` (fixtures: Helvetica without `/Widths`, TrueType with `/Widths`, CID with `/W`, Type3, a page
+  rotated 90°, a cropped page, a `cm`-scaled Form XObject, `Ts` superscript, `Tz` 50 %, an `ﬁ` ligature, an astral
+  character, a vertical CID font); a **geometry oracle** on the Mac: for every glyph of the horizontal fixtures the
+  quad's horizontal extent is within 1 pt of PDFKit `PDFPage.characterBounds(at:)` and its vertical center within 2 pt,
+  for ≥ 99 % of glyphs (the Kotlin quads equal the Swift ones byte for byte, so this covers both cores; on Android
+  `PdfRenderer.Page.getTextContents()` is used as a second oracle only where SDK extension 13 is present, else skipped
+  with a reason).
+- **A4. `PDFOutline.read(document:)`** → `[OutlineEntry {title, pageIndex?, point?, level, children}]` from
+  `/Outlines` (`/Dest` arrays, named destinations in `/Names /Dests` or `/Dests`, `/A` GoTo actions); ≤ 10 000
+  entries, depth ≤ 16, cycles and repeated nodes cut, titles cleaned like page text (≤ 500 characters).
+  `pdf/outline.json`.
+- **A5. `PDFLinks.read(document:pageIndex:)`** → `[PDFLink {rect, target: .page(index, point?) | .uri(String) |
+  .unsupported}]` from the page's `/Annots` `/Link` entries (`/Dest` or `/A` GoTo / URI / named), destination
+  resolution shared with A4; ≤ 1 000 links per page, URIs ≤ 2 048 characters. Lecturas uses it on every platform (not
+  PDFKit or `PdfRenderer`), so links behave the same on Android with minSdk 34. `pdf/links.json`.
+- **A6. `PDFPageLabels.read(document:)`** → ranges `[{startIndex, style: D|R|r|A|a|none, prefix, first}]` from the
+  catalog's `/PageLabels` number tree (≤ 10 000 ranges, depth ≤ 16, cycles cut, prefixes ≤ 32 characters cleaned
+  like page text, `/St` ≥ 1) and `PDFPageLabels.label(ranges, pageIndex) -> String?` (Roman numerals up to 4 999, then
+  decimal; letters A…Z, AA…ZZ, …). `pdf/labels.json`.
+- **A7. `PDFMetadata.read(document:)`** → Info strings (`/Title /Author /Subject /Keywords /Creator /Producer` and the
+  non-standard `/Publisher /ISBN`), catalog `/Lang`, and the catalog's `/Metadata` stream bytes (XMP, ≤ 4 MiB after
+  decoding). `pdf/metadata.json`.
+- **A8. `PDFPageFacts.facts(document:pageIndex:)`** → `{letters, images, largestImageCoverage}` (letters = Unicode L/N
+  scalars of the page text; image XObjects through `Do` and inline `BI…EI`, also inside Form XObjects, placed by the
+  CTM; area ∩ crop box ÷ crop-box area). `pdf/facts.json`.
+- **A9. Kotlin random-access PDF source (prerequisite of every Lecturas Android PDF feature).** `PdfSource` with
+  `PdfSource.file(path)` (a `FileChannel`, `Long` offsets, a bounded cache of 16 chunks of 256 KiB, no full read) and
+  `PdfSource.bytes(array)`; `PdfLexer`, `PdfDocument` and the text extractor run on it, streams are decoded on demand
+  within the existing budgets; `PdfComposer` takes sources instead of `List<ByteArray>`. Libreta's own import keeps its
+  limits and results (conformance unchanged); `MemoryBudget.loadWhole` is no longer on any PDF path. Test: a synthetic
+  PDF over 400 MB generated into a temp dir at test time (never committed) is opened, its outline, page 1 text and
+  facts read, and one page composed, on a JVM with `-Xmx256m` (`android-core` large test, tagged so `make test` can
+  skip it with `LIBRETA_SKIP_LARGE=1`).
+- **A10. `PDFObjectIndex.read(source:)`** (Swift: a new, bounded reader, because CGPDF exposes neither object numbers
+  nor raw bytes: classic xref tables, xref streams, object streams decoded with Flate through Compression, `/Prev`
+  chains, hybrid files with `/XRefStm`; Kotlin: the existing parser through A0/A9) → trailer (`/Size /Root /Info /ID
+  /Prev /Encrypt`), the last `startxref`, the kind of the last section (table, stream, hybrid), per page its object
+  number, generation and decoded page dictionary (keys in source order) with its existing `/Annots`, and a `verified`
+  flag: every offset used was checked to point at `n g obj`. Plus `PDFObjectWriter` (shared serializer: names, strings
+  and numbers formatted exactly alike in both cores; numbers with LibretaCore's 0.01 formatter). Used by Lecturas'
+  annotated-PDF writer. `pdf/objindex.json` (table, stream, hybrid, object-stream pages, broken offsets → not verified).
+- **A11. Archive APIs for senders and mergers.** `LibretaArchive.exportPages(notebookId:pageIds:append:into:)`: a
+  `.libreta` (format 1, canonical, same rules as `exportNotebook`) with only the given live pages and, when `append`
+  is given, the top-level `append` object of «Receiving notes from Lecturas» (validated with the same rules before
+  writing). `importNotebook(…, idPolicy: .fresh | .preserve | .keepWhenFree) -> ArchiveImportResult {…, idMap}`
+  (`preservingIds:` stays as a synonym of `.fresh`/`.preserve`; `.keepWhenFree` keeps every id that is free and gives
+  new ids to taken ones, returning the old → new map). `appendPages(fromArchive:into notebookId:idPolicy:)`: adds the
+  archive's pages after the notebook's last live page (sort keys as `receiveArchive`, assets once per sha256), returns
+  the id map; not an operation of the undo log. `scenarios/export_pages.json`, `scenarios/import_policy.json`.
+- **A12. Permanent deletion without the Papelera.** `purgePages(ids)` and `purgeNotebook(id)`: delete at once (rows,
+  search rows, unreferenced assets), with no trash step and no operation-log entry; refuse to remove a notebook's last
+  live page through `purgePages` (use `purgeNotebook`). Lecturas uses them for its notes store, which has no Papelera.
+  `scenarios/purge.json`.
+- **A13. Operation log scope for embedded notebooks.** `OperationLog` sessions may be restricted to element operations
+  (`OperationLog(session:, scope: .elementsOnly)`): page add / delete / move are then refused by the log (they are
+  done directly by the embedding app), so undo can never add or remove pages behind the embedder's back. Libreta's own
+  sessions keep the full scope.
+
+Conformance additions (both runners): `pdf/session.json`, `pdf/positioned.json`, `pdf/outline.json`, `pdf/links.json`,
+`pdf/labels.json`, `pdf/metadata.json`, `pdf/facts.json`, `pdf/objindex.json`, `scenarios/export_pages.json`,
+`scenarios/import_policy.json`, `scenarios/purge.json`, the large-file JVM test of A9, the PDFKit geometry oracle of A3
+in `LibretaCoreTests` (macOS only). Lecturas' own conformance only consumes these APIs; it never re-pins their outputs.
+
 ## Implementation decisions
 
 Decisions taken where the sections above leave room (storage half of the core, 2026-12-08). Both cores follow them;
@@ -804,6 +1073,17 @@ so; both cores follow them and `conformance/` pins them.
   CoreText drawer shows a TeX error as the apps do: the source in red followed by MathJax's message, upright, the TeX
   it quotes in monospace.
 
+### Cores, 2026-12-11 (Lecturas reader additions A3–A6)
+
+- **A3 geometry oracle, as implemented.** PDFKit's `characterBounds(at:)` are ink-like boxes for punctuation, some
+  capitals and old-style figures (Georgia), and its character indexes drift by one after each line break relative to
+  its own `string`; the oracle therefore aligns each of our glyphs with `page.characterIndex(at:)` of the glyph's
+  centre and requires, over the horizontal fixtures: ≥ 99 % of PDFKit centres within 1 pt of ours horizontally and
+  inside our box vertically, and ≥ 90 % of both horizontal edges within 1 pt (the SPEC's «extent within 1 pt for
+  ≥ 99 %» would test PDFKit's ink boxes, not our advance boxes). Text equality is still exact.
+- **A3–A6 conformance inputs** are `pdf/files/reader-*.pdf`, built from the same builders as
+  `LecturasReaderAdditionsTests` (`LecturasReaderConformance`), so the Kotlin runner reads committed files.
+
 ### Android app, 2026-12-10 (review round 3)
 
 - **Palms never navigate**: besides never opening the long-press menu or undoing, palm contacts (`TOOL_TYPE_PALM`,
@@ -1020,3 +1300,77 @@ so; both cores follow them and `conformance/` pins them.
 - **Scanned PDFs** (the user's book, OCR inside Form XObjects): the apps import through the core, so its words are
   found by the library and editor searches; `Round6Tests.testOCRTextInsideFormXObjectsIsSearchable` imports
   `conformance/pdf/files/forms-ocr.pdf` through `LibraryModel.importFile`.
+
+### Receiving notes from Lecturas, 2026-12-11
+
+Decisions taken where «Receiving notes from Lecturas» leaves room. Both cores follow them; `scenarios/receive.json`
+pins them.
+
+- **Schema**: the two tables are schema version 2 (the first migration after v1); `received_items` also gets an
+  index on `page_id` (the `ON DELETE SET NULL` of a page deleted for good would otherwise scan the table).
+- **Where appended pages go**: after the greatest sort key of the notebook's pages, Papelera included (as
+  `addPage(at: .end)` does), not only the live ones: visibly after the last live page, and a trashed page restored
+  later never shares a sort key with a received one.
+- **How**: the file is imported by the ordinary streaming import into a staged notebook inside the same transaction;
+  the `append` rules are checked once the whole file is valid and before any asset is stored; when every item had
+  already arrived the receive stops there (no asset stored, no transaction, nothing written). Otherwise the staged
+  pages that were already received are deleted, the others are moved into the target notebook (or the staged notebook
+  becomes the new one), and the staged notebook row is removed. The link's `source` and `updated_at` follow the last
+  receive.
+- **`receiveArchive` without `append`** is `invalid` «El archivo .libreta no es válido: falta append»; `openArchive`
+  imports such a file. `append: null` counts as absent.
+- **Message wording** (CLI human output, Mac/iPad notice banner, Android snackbar; `ArchiveReceiveResult.message`):
+  singular «1 página», «Se agregó 1 página de … a «…»»; `source` sanitized like a title (empty → «otra app»).
+- **Navigation**: the apps open the received notebook at its first appended page, at its last live page when nothing
+  was new; an editor already showing that notebook reloads its pages first.
+- **CLI `--folder`** only places a notebook the receive creates (an existing linked notebook is never moved).
+- **Android LR7 test**: the «other package» is the instrumentation's test APK (`dev.libreta.app.test`), whose
+  `LecturasTestProvider` (src/androidTest only) serves the conformance archives; the app's manifest is unchanged.
+- **Fixtures**: Libreta's corpus is written by `conformance/scenarios/make-receive.py` from this SPEC; the packages
+  Lecturas' writer produced (`../lecturas/conformance/notes/libreta/sheets.libreta`, `copy.libreta`) are received by
+  `ReceiveTests` in both cores when that checkout exists (skipped otherwise).
+
+### Receiving notes from Lecturas, 2026-12-11 (Lecturas core review, round 1)
+
+- **Assets of skipped items**: the streaming import stores a file's assets before its transaction, so a receive that
+  drops staged pages whose items had already arrived (or that loses a race and finds nothing new) could leave those
+  assets unreferenced until the next Papelera purge. Both cores now run `collectGarbage()` right after such a receive
+  (only then: a receive that stops at `inspect` stores nothing). Pinned by `ReceiveTests.test_skippedItemsLeaveNoOrphanAssets`
+  and Kotlin `ReceiveTest.skippedItemsLeaveNoOrphanAssets`.
+- **The link when Libreta moves to a new device (implemented 2026-12-12, both cores)**: a plain `.libreta` export does not
+  carry `notebook_links` / `received_items`, so after moving a received notebook by export and import the next send
+  from Lecturas creates a second «Notas — …» with every sheet. Decision: `exportNotebook` of a notebook that is the
+  live target of a link writes an optional top-level `link` object `{key, source, receivedItems: [{key, pageId}]}`
+  (page ids the file's own, only items whose page is exported); `importNotebook` / `openArchive` restore the link and
+  the received keys when no live notebook holds that key (otherwise the notebook is imported unlinked, as today). It
+  is additive like `append`; that older readers ignore it is to be checked in both cores when it is implemented. Falling back on title matching was rejected: titles change and repeat.
+  This must land in both cores, with `scenarios/receive.json` cases, before Lecturas ships any backup or restore of
+  notes (docs/RFC.md of Lecturas, «Propuesta: respaldo de libros»).
+  Implemented as decided (`ArchiveLink`, `LibretaArchive+Link.swift`, Kotlin `ArchiveLink.kt`): the link is written
+  for a whole live notebook (not for page exports or `append` packages); its source is the newest link row of the
+  key; items are listed in page order. On import it is validated strictly (a malformed `link` refuses the file with
+  `invalid`, «link.… no es válido», nothing written); extra keys inside it are ignored. It is restored only when no
+  live notebook holds the key; a trashed holder does not count. `appendPages` (A11) never restores a link. Older
+  readers ignore the unknown root key (both cores parse root objects field by field). Pinned by the last 27 steps of
+  `scenarios/receive.json` (both runners).
+
+### Core additions for Lecturas, 2026-12-12 (Libreta review, round 2: Kotlin A10 and the A10–A13 corpus)
+
+- **Kotlin A10** (`PdfObjects.kt`) is a step-for-step port of the Swift reader, not Lienzo's `PdfDocument` (whose
+  recovery rules differ), so both cores report the same `problems` and `verified`; it reads through A9's `PdfSource`, so
+  a file larger than the heap is indexed without being loaded (`LargePdfSourceTest` indexes the 420 MiB fixture under
+  `-Xmx256m`). Integers, object numbers and generations are `Long` in Kotlin (Swift `Int` on 64-bit). Sources over
+  2 GiB are refused there («El PDF es demasiado grande»).
+- **Hostile numbers in the object index** (both cores; they trapped in Swift): an offset outside the file (negative or
+  past the end `/Prev`, `/XRefStm`, table entry or object-stream offset, or a sum that overflows) reads as "nothing
+  there" and is reported like any wrong offset; an xref subsection or `/Index` range whose object numbers would pass
+  2³¹ − 1 makes its section broken; a stream `/Length` beyond the file falls back to `endstream`; xref and object
+  streams over 16 MiB raw are refused like those over 16 MiB decoded; a name's `#` takes exactly two hex digits (a
+  sign is no hex digit); `PDFObjectWriter.number` writes non-finite values as `0` and clamps magnitudes ≥ 10¹⁵ to
+  ±999999999999999. Valid files read exactly as before.
+- **Corpus**: `pdf/objindex.json` (A10), `scenarios/export_pages.json`, `import_policy.json` (A11), `purge.json`
+  (A12) and, beyond the list above, `log_scope.json` (A13), run by both runners. Scenario steps report `idMap` as
+  `[[old, new], …]` in archive order, since an object keyed by generated ids is named in a run-dependent order.
+- **Undo after `purgePages`**: an operation of a session whose page was purged is refused on undo with `conflict`
+  «Otro cambio impide deshacer» (the operation log keeps it; `purgeNotebook` removes the notebook's log). Pinned by
+  `purge.json`.

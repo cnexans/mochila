@@ -1,0 +1,23 @@
+{"groups": [
+ {"fn": "tag.clean", "cases": [
+  {"in":"  Física   teórica ","out":"Física teórica"},
+  {"in":"","out":{"error":"invalid"}},
+  {"in":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","out":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+  {"in":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","out":{"error":"invalid"}},
+  {"in":"Tab\there","out":"Tab here"},
+  {"in":"#cálculo","out":"cálculo"},
+  {"in":"ΟΔΟΣ","out":"ΟΔΟΣ"}
+ ]},
+ {"fn": "tag.key", "cases": [
+  {"in":"Física teórica","out":"fisica teorica"},
+  {"in":"fisica TEORICA","out":"fisica teorica"},
+  {"in":"año","out":"año"},
+  {"in":"ano","out":"ano"},
+  {"in":"Año","out":"año"},
+  {"in":"ñandú","out":"ñandu"},
+  {"in":"Ñandú","out":"ñandu"},
+  {"in":"ΟΔΟΣ","out":"οδοσ"},
+  {"in":"Straße","out":"straße"},
+  {"in":"é","out":"e"}
+ ]}
+]}

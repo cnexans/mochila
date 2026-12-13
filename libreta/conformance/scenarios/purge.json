@@ -1,0 +1,221 @@
+{
+ "description": "A12 purgePages / purgeNotebook: at once, no Papelera, no operation-log entry; a notebook keeps one live page; search rows, the notebook's operation log and unreferenced assets go too.",
+ "steps": [
+  {
+   "do": "createNotebookWithId",
+   "id": "cdefghijkmnpqrst",
+   "title": "Para borrar",
+   "firstPageId": "fghijkmnpqrstuvw",
+   "as": "nb"
+  },
+  {
+   "do": "addPage",
+   "notebook": "@nb",
+   "as": "p2"
+  },
+  {
+   "do": "addPage",
+   "notebook": "@nb",
+   "as": "p3"
+  },
+  {
+   "do": "importImage",
+   "file": "assets/pixel.png",
+   "as": "png"
+  },
+  {
+   "do": "addElements",
+   "page": "@p2",
+   "elements": [
+    {
+     "kind": "text",
+     "data": {
+      "align": "left",
+      "color": "#1C1C1EFF",
+      "font": "system",
+      "frame": {
+       "h": 40,
+       "w": 300,
+       "x": 40,
+       "y": 40
+      },
+      "markdown": "borrame",
+      "math": [],
+      "mode": "plain",
+      "size": 16
+     }
+    }
+   ],
+   "session": "s"
+  },
+  {
+   "do": "addElements",
+   "page": "@p3",
+   "elements": [
+    {
+     "kind": "image",
+     "data": {
+      "frame": {
+       "x": 0,
+       "y": 0,
+       "w": 100,
+       "h": 50
+      },
+      "rotation": 0,
+      "assetId": "@png"
+     }
+    }
+   ]
+  },
+  {
+   "do": "purgePages",
+   "pages": [
+    "@nb/1",
+    "@p2",
+    "@p3"
+   ]
+  },
+  {
+   "do": "purgePages",
+   "pages": [
+    "@p2"
+   ]
+  },
+  {
+   "do": "pages",
+   "notebook": "@nb",
+   "includeDeleted": true
+  },
+  {
+   "do": "search",
+   "query": "borrame"
+  },
+  {
+   "do": "trash"
+  },
+  {
+   "do": "undo",
+   "notebook": "@nb",
+   "session": "s"
+  },
+  {
+   "do": "pages",
+   "notebook": "@nb",
+   "includeDeleted": true
+  },
+  {
+   "do": "purgePages",
+   "pages": [
+    "@p3"
+   ]
+  },
+  {
+   "do": "assets"
+  },
+  {
+   "do": "addPage",
+   "notebook": "@nb",
+   "as": "p4"
+  },
+  {
+   "do": "deletePages",
+   "pages": [
+    "@p4"
+   ]
+  },
+  {
+   "do": "trash"
+  },
+  {
+   "do": "purgePages",
+   "pages": [
+    "@p4"
+   ]
+  },
+  {
+   "do": "trash"
+  },
+  {
+   "do": "purgePages",
+   "pages": [
+    "zzzzzzzzzzzzzzzz"
+   ]
+  },
+  {
+   "do": "purgePages",
+   "pages": [
+    "@nb/1"
+   ]
+  },
+  {
+   "do": "addElements",
+   "page": "@nb/1",
+   "elements": [
+    {
+     "kind": "text",
+     "data": {
+      "align": "left",
+      "color": "#1C1C1EFF",
+      "font": "system",
+      "frame": {
+       "h": 40,
+       "w": 300,
+       "x": 40,
+       "y": 40
+      },
+      "markdown": "con historial",
+      "math": [],
+      "mode": "plain",
+      "size": 16
+     }
+    }
+   ],
+   "session": "s"
+  },
+  {
+   "do": "undoLog",
+   "notebook": "@nb"
+  },
+  {
+   "do": "createNotebook",
+   "title": "En la Papelera",
+   "as": "t"
+  },
+  {
+   "do": "trashNotebook",
+   "notebook": "@t"
+  },
+  {
+   "do": "purgeNotebook",
+   "notebook": "@t"
+  },
+  {
+   "do": "trash"
+  },
+  {
+   "do": "purgeNotebook",
+   "notebook": "@nb"
+  },
+  {
+   "do": "notebook",
+   "notebook": "@nb"
+  },
+  {
+   "do": "undoLog",
+   "notebook": "@nb"
+  },
+  {
+   "do": "purgeNotebook",
+   "notebook": "@nb"
+  },
+  {
+   "do": "notebooks"
+  },
+  {
+   "do": "assets"
+  },
+  {
+   "do": "maintenance"
+  }
+ ]
+}

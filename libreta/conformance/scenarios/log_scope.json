@@ -1,0 +1,144 @@
+{
+ "description": "A13 operation-log scope: an elementsOnly session records element operations and in-place page changes (paper, bookmark) and refuses page add / delete / move / duplicate; full sessions are unchanged.",
+ "steps": [
+  {
+   "do": "createNotebook",
+   "title": "Notas del libro",
+   "as": "nb"
+  },
+  {
+   "do": "addPage",
+   "notebook": "@nb",
+   "as": "p2"
+  },
+  {
+   "do": "openLog",
+   "notebook": "@nb",
+   "session": "lecturas",
+   "scope": "elementsOnly"
+  },
+  {
+   "do": "addElements",
+   "page": "@nb/1",
+   "elements": [
+    {
+     "kind": "text",
+     "data": {
+      "align": "left",
+      "color": "#1C1C1EFF",
+      "font": "system",
+      "frame": {
+       "h": 40,
+       "w": 300,
+       "x": 40,
+       "y": 40
+      },
+      "markdown": "nota",
+      "math": [],
+      "mode": "plain",
+      "size": 16
+     }
+    }
+   ],
+   "session": "lecturas",
+   "as": [
+    "e1"
+   ]
+  },
+  {
+   "do": "setPaper",
+   "pages": [
+    "@nb/1"
+   ],
+   "change": {
+    "template": "grid-5"
+   },
+   "session": "lecturas"
+  },
+  {
+   "do": "setBookmarked",
+   "page": "@p2",
+   "value": true,
+   "session": "lecturas"
+  },
+  {
+   "do": "addPage",
+   "notebook": "@nb",
+   "session": "lecturas"
+  },
+  {
+   "do": "deletePages",
+   "pages": [
+    "@p2"
+   ],
+   "session": "lecturas"
+  },
+  {
+   "do": "movePages",
+   "pages": [
+    "@p2"
+   ],
+   "position": "start",
+   "session": "lecturas"
+  },
+  {
+   "do": "duplicatePage",
+   "page": "@p2",
+   "session": "lecturas"
+  },
+  {
+   "do": "pages",
+   "notebook": "@nb"
+  },
+  {
+   "do": "undo",
+   "notebook": "@nb",
+   "session": "lecturas"
+  },
+  {
+   "do": "undo",
+   "notebook": "@nb",
+   "session": "lecturas"
+  },
+  {
+   "do": "undo",
+   "notebook": "@nb",
+   "session": "lecturas"
+  },
+  {
+   "do": "redo",
+   "notebook": "@nb",
+   "session": "lecturas"
+  },
+  {
+   "do": "pages",
+   "notebook": "@nb"
+  },
+  {
+   "do": "elements",
+   "page": "@nb/1"
+  },
+  {
+   "do": "undoLog",
+   "notebook": "@nb",
+   "session": "lecturas"
+  },
+  {
+   "do": "openLog",
+   "notebook": "@nb",
+   "session": "mac"
+  },
+  {
+   "do": "addPage",
+   "notebook": "@nb",
+   "session": "mac",
+   "as": "p3"
+  },
+  {
+   "do": "openLog",
+   "notebook": "@nb",
+   "session": "x",
+   "scope": "bogus"
+  }
+ ]
+}

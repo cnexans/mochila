@@ -100,9 +100,15 @@ final class LibraryModel {
     private(set) var trash = TrashListing()
     private(set) var trashCount = 0
     var message: UserMessage?
+    /// What the last `importLibreta` did when the file was a package sent by another app (nil otherwise).
+    private(set) var lastReceive: ArchiveReceiveResult?
     /// Bumped on every reload (cover caches key on it).
     private(set) var revision = 0
     @ObservationIgnored private var lastDataVersion: Int?
+    /// LibretaPad's `Documents/Inbox` (nil on the Mac). With `LSSupportsOpeningDocumentsInPlace = false` iOS copies
+    /// every file opened with Libreta («Abrir en Libreta», a package Lecturas sends, a PDF from Files) into it and the
+    /// app must delete the copy: `importFile` does once the file is imported, `sweepInbox` at launch.
+    @ObservationIgnored var inboxDirectory: URL?
 
     init(store: LibretaStore) {
         self.store = store
@@ -293,11 +299,28 @@ final class LibraryModel {
 
     // MARK: Import / export
 
-    /// Imports a `.libreta` file as a new notebook in the selected folder. The archive is streamed from the file
-    /// (`importNotebook(fileURL:)`): memory does not grow with the assets it carries.
+    /// Opens a `.libreta` file through `openArchive` (docs/SPEC.md «Receiving notes from Lecturas»): a package sent
+    /// by another app (`append`) is received into the notebook that app keeps (created the first time, in the
+    /// selected folder; pages already received are skipped) and `lastReceive` / `message` say what happened; any
+    /// other file is imported as a new notebook in the selected folder. Streamed from the file: memory does not grow
+    /// with the assets it carries.
     @discardableResult
     func importLibreta(fileURL: URL) -> Notebook? {
-        run("No se pudo importar la libreta") { try store.importNotebook(fileURL: fileURL, folderId: currentFolderId).notebook }
+        lastReceive = nil
+        guard let opened = run("No se pudo importar la libreta", { try store.openArchive(fileURL: fileURL, folderId: currentFolderId) }) else {
+            return nil
+        }
+        if let received = opened.receive {
+            lastReceive = received
+            message = .notice(received.message)
+        }
+        return opened.notebook
+    }
+
+    /// The page to show for the last received package: its first appended page, else (nothing new) the notebook's
+    /// last live page.
+    func pageToOpen(after received: ArchiveReceiveResult) -> String? {
+        received.firstAppendedPageId ?? (try? store.pages(notebookId: received.notebook.id).last?.id)
     }
 
     /// Imports a file from outside (open panel, Finder, Files, drag & drop): a PDF (by extension or by its
@@ -305,6 +328,15 @@ final class LibraryModel {
     /// `message`; returns the new notebook.
     @discardableResult
     func importFile(_ url: URL) -> Notebook? {
+        let notebook = readFile(url)
+        // The Inbox copy is ours to delete once it is in the library (a failed one goes in the next launch's sweep).
+        if notebook != nil, let inboxDirectory, Self.isInside(url, directory: inboxDirectory) {
+            try? FileManager.default.removeItem(at: url)
+        }
+        return notebook
+    }
+
+    private func readFile(_ url: URL) -> Notebook? {
         let accessing = url.startAccessingSecurityScopedResource()
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
         guard FileManager.default.isReadableFile(atPath: url.path) else {
@@ -319,6 +351,32 @@ final class LibraryModel {
             return importPDF(data: data, fileName: url.lastPathComponent)
         }
         return importLibreta(fileURL: url)
+    }
+
+    /// True when `url` lies inside `directory` (symlinks resolved: `/var` is `/private/var` on iOS).
+    nonisolated static func isInside(_ url: URL, directory: URL) -> Bool {
+        let dir = directory.resolvingSymlinksInPath().standardizedFileURL.pathComponents
+        let file = url.resolvingSymlinksInPath().standardizedFileURL.pathComponents
+        return file.count > dir.count && Array(file.prefix(dir.count)) == dir
+    }
+
+    /// Launch sweep of the Inbox: deletes what an earlier run left there (a file that failed to import, a run that
+    /// ended before it was read). Entries whose inode changed less than `grace` ago are kept: iOS may have just
+    /// moved in the file this launch was started to open (`onOpenURL` comes after the app is up). The status-change
+    /// time is used because a copy cannot carry it over from the source, unlike the creation and modification dates.
+    /// Returns the deleted URLs.
+    @discardableResult
+    nonisolated static func sweepInbox(_ directory: URL, now: Date = Date(), grace: TimeInterval = 10 * 60) -> [URL] {
+        let fm = FileManager.default
+        let keys: [URLResourceKey] = [.attributeModificationDateKey]
+        guard let entries = try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: keys) else { return [] }
+        var removed: [URL] = []
+        for entry in entries {
+            let changed = (try? entry.resourceValues(forKeys: Set(keys)))?.attributeModificationDate ?? .distantPast
+            guard now.timeIntervalSince(changed) >= grace else { continue }
+            if (try? fm.removeItem(at: entry)) != nil { removed.append(entry) }
+        }
+        return removed
     }
 
     /// True when the first KiB of the file holds `%PDF-` (PDFs may start with junk before the header).

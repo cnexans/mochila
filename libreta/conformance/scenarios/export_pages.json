@@ -1,0 +1,356 @@
+{
+ "description": "A11 exportPages: chosen live pages in notebook order, the append object (validated first), canonical bytes, byte-identical to exportNotebook with every page and no append; importNotebook ignores append, receiveArchive uses it.",
+ "steps": [
+  {
+   "do": "createNotebook",
+   "title": "Notas — Física",
+   "as": "nb"
+  },
+  {
+   "do": "addPage",
+   "notebook": "@nb",
+   "as": "p2"
+  },
+  {
+   "do": "addPage",
+   "notebook": "@nb",
+   "as": "p3"
+  },
+  {
+   "do": "importImage",
+   "file": "assets/pixel.png",
+   "as": "png"
+  },
+  {
+   "do": "addElements",
+   "page": "@nb/1",
+   "elements": [
+    {
+     "kind": "text",
+     "data": {
+      "align": "left",
+      "color": "#1C1C1EFF",
+      "font": "system",
+      "frame": {
+       "h": 40,
+       "w": 300,
+       "x": 40,
+       "y": 40
+      },
+      "markdown": "uno",
+      "math": [],
+      "mode": "plain",
+      "size": 16
+     }
+    },
+    {
+     "kind": "stroke",
+     "style": {
+      "tool": "ballpoint",
+      "color": "#1C1C1EFF",
+      "width": 2
+     },
+     "points": [
+      [
+       10,
+       10,
+       0.5,
+       0,
+       0,
+       0
+      ],
+      [
+       100,
+       10.03,
+       0.6,
+       0,
+       0,
+       8
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "do": "addElements",
+   "page": "@p3",
+   "elements": [
+    {
+     "kind": "text",
+     "data": {
+      "align": "left",
+      "color": "#1C1C1EFF",
+      "font": "system",
+      "frame": {
+       "h": 40,
+       "w": 300,
+       "x": 40,
+       "y": 40
+      },
+      "markdown": "tres",
+      "math": [],
+      "mode": "plain",
+      "size": 16
+     }
+    },
+    {
+     "kind": "image",
+     "data": {
+      "frame": {
+       "x": 0,
+       "y": 0,
+       "w": 100,
+       "h": 50
+      },
+      "rotation": 0,
+      "assetId": "@png"
+     }
+    }
+   ]
+  },
+  {
+   "do": "exportPages",
+   "notebook": "@nb",
+   "pages": [
+    "@p3",
+    "@nb/1"
+   ],
+   "as": "a",
+   "append": {
+    "notebookKey": "lecturas-book:abc",
+    "title": "Notas — Física",
+    "source": "Lecturas",
+    "items": [
+     {
+      "page": "@nb/1",
+      "key": "hoja-1"
+     },
+     {
+      "page": "@p3",
+      "key": "hoja-3"
+     }
+    ]
+   }
+  },
+  {
+   "do": "exportPages",
+   "notebook": "@nb",
+   "pages": [
+    "@nb/1",
+    "@p2",
+    "@p3"
+   ]
+  },
+  {
+   "do": "exportPages",
+   "notebook": "@nb",
+   "pages": [
+    "@p2"
+   ],
+   "as": "solo2"
+  },
+  {
+   "do": "exportPages",
+   "notebook": "@nb",
+   "pages": [
+    "@nb/1",
+    "@p2",
+    "@p3"
+   ],
+   "append": {
+    "notebookKey": "k",
+    "title": "t",
+    "source": "L",
+    "items": [
+     {
+      "page": "@nb/1",
+      "key": "a"
+     },
+     {
+      "page": "@p2",
+      "key": "b"
+     },
+     {
+      "page": "@p3",
+      "key": "c"
+     }
+    ]
+   }
+  },
+  {
+   "do": "exportPages",
+   "notebook": "@nb",
+   "pages": [
+    "@nb/1"
+   ],
+   "append": {
+    "notebookKey": "bad key",
+    "title": "t",
+    "source": "L",
+    "items": [
+     {
+      "page": "@nb/1",
+      "key": "a"
+     }
+    ]
+   }
+  },
+  {
+   "do": "exportPages",
+   "notebook": "@nb",
+   "pages": [
+    "@nb/1"
+   ],
+   "append": {
+    "notebookKey": "k",
+    "title": "t",
+    "source": "",
+    "items": [
+     {
+      "page": "@nb/1",
+      "key": "a"
+     }
+    ]
+   }
+  },
+  {
+   "do": "exportPages",
+   "notebook": "@nb",
+   "pages": [
+    "@nb/1"
+   ],
+   "append": {
+    "notebookKey": "k",
+    "title": "t",
+    "source": "L",
+    "items": []
+   }
+  },
+  {
+   "do": "exportPages",
+   "notebook": "@nb",
+   "pages": [
+    "@nb/1"
+   ],
+   "append": {
+    "notebookKey": "k",
+    "title": "t",
+    "source": "L",
+    "items": [
+     {
+      "page": "@nb/1",
+      "key": "ñ"
+     }
+    ]
+   }
+  },
+  {
+   "do": "exportPages",
+   "notebook": "@nb",
+   "pages": [
+    "@nb/1",
+    "@p2"
+   ],
+   "append": {
+    "notebookKey": "k",
+    "title": "t",
+    "source": "L",
+    "items": [
+     {
+      "page": "@p2",
+      "key": "a"
+     },
+     {
+      "page": "@nb/1",
+      "key": "b"
+     }
+    ]
+   }
+  },
+  {
+   "do": "exportPages",
+   "notebook": "@nb",
+   "pages": [
+    "@nb/1",
+    "@p2"
+   ],
+   "append": {
+    "notebookKey": "k",
+    "title": "t",
+    "source": "L",
+    "items": [
+     {
+      "page": "@nb/1",
+      "key": "a"
+     },
+     {
+      "page": "@p2",
+      "key": "a"
+     }
+    ]
+   }
+  },
+  {
+   "do": "exportPages",
+   "notebook": "@nb",
+   "pages": [
+    "zzzzzzzzzzzzzzzz"
+   ]
+  },
+  {
+   "do": "exportPages",
+   "notebook": "@nb",
+   "pages": []
+  },
+  {
+   "do": "createNotebookWithId",
+   "id": "defghijkmnpqrstu",
+   "title": "Con Papelera",
+   "firstPageId": "efghijkmnpqrstuv",
+   "as": "t"
+  },
+  {
+   "do": "addPage",
+   "notebook": "@t"
+  },
+  {
+   "do": "deletePages",
+   "pages": [
+    "efghijkmnpqrstuv"
+   ]
+  },
+  {
+   "do": "exportPages",
+   "notebook": "@t",
+   "pages": [
+    "efghijkmnpqrstuv"
+   ]
+  },
+  {
+   "do": "importArchive",
+   "archive": "solo2",
+   "as": "copia"
+  },
+  {
+   "do": "pages",
+   "notebook": "@copia"
+  },
+  {
+   "do": "importArchive",
+   "archive": "a",
+   "as": "vieja"
+  },
+  {
+   "do": "elements",
+   "page": "@vieja/2"
+  },
+  {
+   "do": "receiveArchive",
+   "archive": "a",
+   "as": "recibida"
+  },
+  {
+   "do": "links"
+  }
+ ]
+}

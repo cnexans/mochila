@@ -256,6 +256,8 @@ targets:
       # «Escritura a texto» tests and fixtures, and the core-adoption tests, shared with the macOS logic tests.
       - path: LibretaTests/HandwritingTests.swift
       - path: LibretaTests/CoreAdoptionTests.swift
+      # Receiving packages from Lecturas through AppModel.open(urls:) (= onOpenURL), shared with the macOS logic tests.
+      - path: LibretaTests/ReceiveFromLecturasTests.swift
       - path: LibretaTests/Fixtures/handwriting-hershey.json
         buildPhase: resources
       - path: ../conformance/handwriting/files/hershey.json

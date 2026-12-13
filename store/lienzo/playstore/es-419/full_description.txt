@@ -1,0 +1,34 @@
+Tableros para ideas, tan grandes como lo que piensas.
+
+Lienzo es un lienzo infinito para todo lo que tienes entre manos: notas, enlaces con vista previa, videos de YouTube, imágenes, columnas y flechas con etiqueta. Los tableros se anidan, las tarjetas se referencian y los enlaces [[wiki]] lo conectan todo. Tu biblioteca vive en tu teléfono o tablet: sin cuenta, sin sincronización, sin rastreo de nuestra parte, sin anuncios.
+
+UN LIENZO INFINITO
+• Notas con Markdown
+• Pega un enlace y la tarjeta se completa sola: título, resumen, imagen
+• Los videos de YouTube se reproducen en el tablero, en el reproductor de privacidad mejorada de YouTube al darle play, o se abren en la app de YouTube
+• Imágenes, columnas para apilar tarjetas, flechas con etiqueta
+• Zoom con dos dedos, desplazamiento, tarjetas que arrastras
+• El S Pen funciona como puntero, con vista previa al pasar por encima donde se admite
+
+UN ÁRBOL DE TABLEROS
+• Subtableros dentro de tableros, con todos los niveles que necesites
+• Tarjetas de referencia que te llevan a otro tablero o tarjeta
+• Enlaces [[wiki]] entre tableros
+• Búsqueda en toda tu biblioteca
+• Diseños que se adaptan a teléfonos, tablets y plegables
+
+GUARDAR EN LIENZO
+• Comparte una página desde Chrome, un video desde YouTube, texto o imágenes desde cualquier app directo a un tablero
+• La tarjeta completa su vista previa sola
+
+TABLEROS DESDE TU COMPUTADORA
+• Abre archivos .lienzo hechos en tu computadora, con sus imágenes
+• Las tarjetas que escribe un agente de IA con la herramienta de línea de comandos lienzo, de código abierto, en una computadora conservan su marca morada; Actividad deshace un lote entero con un toque
+
+TUYO, EN TU DISPOSITIVO
+• Tu biblioteca es una base SQLite en tu dispositivo
+• Sin cuenta, sin servidores nuestros, sin analíticas, sin anuncios
+• Las vistas previas llegan directo de los sitios que agregas y se guardan con el tablero, así funcionan sin conexión
+• Comparte tableros como archivos .lienzo, con sus imágenes: se abren en Lienzo en cualquier dispositivo
+
+Lienzo es de código abierto (licencia MIT) y forma parte de Mochila: una mochila creciente de apps para estudiantes.

@@ -1,6 +1,7 @@
 ---
 import "../styles.css";
 import Device from "./Device.astro";
+import PostHog from "./PostHog.astro";
 import { dict, paths, type Lang } from "../i18n";
 import { links, site } from "../config";
 import { prefer, fallback, covers } from "../shots";
@@ -8,6 +9,16 @@ import { prefer, fallback, covers } from "../shots";
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const t = dict[lang];
+const es = lang === "es";
+const reading = es ? [
+    ["notes", "Anotá al margen", "Dejá una nota adhesiva en la página o escribí a mano en una hoja aparte. Enviá una hoja a Libreta o todas las que cambiaron.", "Dos páginas de un PDF con una nota adhesiva amarilla en el margen"],
+    ["search", "Volvé al párrafo", "Buscá una frase en toda tu biblioteca. Tocá una coincidencia para volver a la página exacta.", "Resultados de una búsqueda de la palabra teorema en tres libros"],
+    ["trace", "Calcá un diagrama", "Superponé tu hoja al libro y ajustá la opacidad para seguir un trazo sin modificar el original.", "Hoja de calco sobre la página derecha con un control de opacidad"],
+] : [
+    ["notes", "Write in the margins", "Leave a sticky note on the page or handwrite on a separate sheet. Send one sheet or all changed sheets to Libreta.", "A two-page PDF with a yellow sticky note in the margin"],
+    ["search", "Find that paragraph", "Search for a phrase across your library. Choose a match to return to the exact page.", "Search results for the word teorema across three books"],
+    ["trace", "Trace a diagram", "Lay a sheet over your book and adjust its opacity to trace a line without changing the original.", "Tracing paper over the right page with an opacity control"],
+];
 const other: Lang = lang === "en" ? "es" : "en";
 const canonical = new URL(paths[lang], site).href;
 
@@ -58,6 +69,7 @@ const noteSide: Record<number, string> = { 1: "l", 2: "r", 4: "l", 5: "r" };
   <link rel="preload" href="/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin />
   <script is:inline>document.documentElement.classList.replace("no-js","js")</script>
+  <PostHog />
 </head>
 <body>
   <a class="skip" href="#main">{t.skip}</a>
@@ -70,6 +82,7 @@ const noteSide: Record<number, string> = { 1: "l", 2: "r", 4: "l", 5: "r" };
     <nav aria-label="Main">
       <a href="#libreta">{t.navLibreta}</a>
       <a href="#lienzo">{t.navLienzo}</a>
+      <a href="#lecturas">Lecturas</a>
       <a href="#open">{t.navOpen}</a>
     </nav>
     <div class="top__end">
@@ -142,7 +155,7 @@ const noteSide: Record<number, string> = { 1: "l", 2: "r", 4: "l", 5: "r" };
             <span class="board"><i></i><i></i><i></i><b></b></span>
             <span class="item__tag mono">02 · Lienzo</span>
           </a>
-          <span class="item item--more hand">+ {t.packMore}</span>
+          <a class="item item--more hand" href="#lecturas">03 · Lecturas</a>
         </div>
         <div class="pack__front"><div class="pack__pocket"><span class="pack__zip"></span></div><span class="pack__label mono">MOCHILA</span></div>
         <div class="pack__flap"></div>
@@ -151,7 +164,7 @@ const noteSide: Record<number, string> = { 1: "l", 2: "r", 4: "l", 5: "r" };
       <ul class="pack-legend" role="list">
         <li><a href="#libreta"><span class="mono">01</span> Libreta <span class="muted">· {t.packTagLibreta}</span></a></li>
         <li><a href="#lienzo"><span class="mono">02</span> Lienzo <span class="muted">· {t.packTagLienzo}</span></a></li>
-        <li><span class="mono">0?</span> <span class="muted">{t.packMore}</span></li>
+        <li><a href="#lecturas"><span class="mono">03</span> Lecturas <span class="muted">· PDF / EPUB</span></a></li>
       </ul>
     </section>
 
@@ -309,6 +322,30 @@ const noteSide: Record<number, string> = { 1: "l", 2: "r", 4: "l", 5: "r" };
       <p class="app__platforms mono">{t.platformsUi} · <a href={links.lienzoSource}>lienzo/ ↗</a></p>
     </section>
 
+    <section class="app app--reading" id="lecturas" aria-labelledby="reading-title">
+      <header class="app__head">
+        <span class="app__num mono">03 · Lecturas.app</span>
+        <h2 id="reading-title" class="app__name">Lecturas</h2>
+        <p class="app__lede">{es ? "Del libro a tus apuntes, sin perder la página." : "From book to notebook, without losing your place."}</p>
+      </header>
+      <div class="reading-demo">
+        <div class="reading-copy">
+          <img src="/img/lecturas/icon.webp" width="72" height="72" alt="" loading="lazy" />
+          <p>{es ? "Abrí tus PDF y EPUB sin conexión. Al tocar un libro, seguís donde lo dejaste." : "Read your PDFs and EPUBs offline. Tap a book to pick up where you left off."}</p>
+          {reading.map(([key, title, description], i) => (
+            <details name="reading" open={i === 0}>
+              <summary><span class="mono">0{i + 1}</span>{title}</summary>
+              <p>{description}</p>
+            </details>
+          ))}
+        </div>
+        <figure>
+          {reading.map(([key,,,alt]) => <img width="1600" height="1103" src={`/img/lecturas/${key}.webp`} alt={alt} loading="lazy" />)}
+        </figure>
+      </div>
+      <p class="app__platforms mono">{t.platformsUi} · <a href={links.lecturasSource}>lecturas/ ↗</a></p>
+    </section>
+
     <!-- LOCAL FIRST -->
     <section class="local" aria-labelledby="local-title">
       <p class="kicker mono">{t.localKicker}</p>
@@ -402,6 +439,7 @@ const noteSide: Record<number, string> = { 1: "l", 2: "r", 4: "l", 5: "r" };
 <span class="tree__hi">mochila/</span>
 ├── libreta/   <span class="tree__dim">README · docs/SPEC · Makefile</span>
 ├── lienzo/    <span class="tree__dim">README · docs/SPEC · Makefile</span>
+├── lecturas/  <span class="tree__dim">README · docs/SPEC · Makefile</span>
 ├── site/      <span class="tree__dim">Astro · package.json</span>
 ├── README.md
 └── LICENSE    <span class="tree__dim">MIT</span></pre>

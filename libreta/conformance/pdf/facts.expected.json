@@ -1,0 +1,68 @@
+{
+  "results": [
+    {
+      "fn": "pdf.facts",
+      "out": {
+        "images": 1,
+        "largestImageCoverage": 0.5527,
+        "letters": 60
+      }
+    },
+    {
+      "fn": "pdf.facts",
+      "out": {
+        "images": 1,
+        "largestImageCoverage": 0,
+        "letters": 47
+      }
+    },
+    {
+      "fn": "pdf.facts",
+      "out": {
+        "images": 0,
+        "largestImageCoverage": 0,
+        "letters": 0
+      }
+    },
+    {
+      "fn": "pdf.facts",
+      "out": {
+        "images": 0,
+        "largestImageCoverage": 0,
+        "letters": 129
+      }
+    },
+    {
+      "fn": "pdf.facts",
+      "out": {
+        "images": 0,
+        "largestImageCoverage": 0,
+        "letters": 7
+      }
+    },
+    {
+      "fn": "pdf.facts",
+      "out": {
+        "images": 0,
+        "largestImageCoverage": 0,
+        "letters": 1
+      }
+    },
+    {
+      "fn": "pdf.facts",
+      "out": {
+        "images": 0,
+        "largestImageCoverage": 0,
+        "letters": 4
+      }
+    },
+    {
+      "fn": "pdf.facts",
+      "out": {
+        "images": 0,
+        "largestImageCoverage": 0,
+        "letters": 2
+      }
+    }
+  ]
+}

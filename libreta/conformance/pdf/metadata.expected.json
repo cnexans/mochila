@@ -1,0 +1,133 @@
+{
+  "results": [
+    {
+      "fn": "pdf.metadata",
+      "out": {
+        "author": null,
+        "creator": null,
+        "isbn": null,
+        "keywords": null,
+        "language": null,
+        "producer": "macOS Versión 26.6.2 (Fase 25G83) Quartz PDFContext",
+        "publisher": null,
+        "subject": null,
+        "title": "Hoja de prueba",
+        "xmpBytes": null
+      }
+    },
+    {
+      "fn": "pdf.metadata",
+      "out": {
+        "author": null,
+        "creator": null,
+        "isbn": null,
+        "keywords": null,
+        "language": null,
+        "producer": "Libreta fixtures",
+        "publisher": null,
+        "subject": null,
+        "title": "Apuntes de física",
+        "xmpBytes": null
+      }
+    },
+    {
+      "fn": "pdf.metadata",
+      "out": {
+        "author": null,
+        "creator": null,
+        "isbn": null,
+        "keywords": null,
+        "language": null,
+        "producer": null,
+        "publisher": null,
+        "subject": null,
+        "title": "Microsoft Word - informe.docx",
+        "xmpBytes": null
+      }
+    },
+    {
+      "fn": "pdf.metadata",
+      "out": {
+        "author": null,
+        "creator": "Libreta 0.1.0",
+        "isbn": null,
+        "keywords": null,
+        "language": null,
+        "producer": "macOS Version 26.6.2 (Build 25G83) Quartz PDFContext",
+        "publisher": null,
+        "subject": null,
+        "title": "Física II",
+        "xmpBytes": null
+      }
+    },
+    {
+      "fn": "pdf.metadata",
+      "out": {
+        "author": null,
+        "creator": null,
+        "isbn": null,
+        "keywords": null,
+        "language": null,
+        "producer": null,
+        "publisher": null,
+        "subject": null,
+        "title": null,
+        "xmpBytes": null
+      }
+    },
+    {
+      "fn": "pdf.metadata",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF que se pueda abrir"
+        }
+      }
+    },
+    {
+      "fn": "pdf.metadata",
+      "out": {
+        "author": null,
+        "creator": null,
+        "isbn": null,
+        "keywords": null,
+        "language": null,
+        "producer": "Libreta fixtures",
+        "publisher": null,
+        "subject": null,
+        "title": "Apuntes de física",
+        "xmpBytes": null
+      }
+    },
+    {
+      "fn": "pdf.metadata",
+      "out": {
+        "author": null,
+        "creator": null,
+        "isbn": null,
+        "keywords": null,
+        "language": null,
+        "producer": null,
+        "publisher": null,
+        "subject": null,
+        "title": null,
+        "xmpBytes": null
+      }
+    },
+    {
+      "fn": "pdf.metadata",
+      "out": {
+        "author": null,
+        "creator": null,
+        "isbn": null,
+        "keywords": null,
+        "language": null,
+        "producer": null,
+        "publisher": null,
+        "subject": null,
+        "title": null,
+        "xmpBytes": null
+      }
+    }
+  ]
+}

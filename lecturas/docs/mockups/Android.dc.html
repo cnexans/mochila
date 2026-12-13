@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Lecturas · biblioteca Focus en Android</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=STIX+Two+Text:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2B59C3}a:hover{color:#1E428F}
+.ib{width:48px;height:48px;border:0;border-radius:24px;background:transparent;color:#2b2b2e;display:flex;align-items:center;justify-content:center;padding:0}
+.chip{height:34px;padding:0 12px;border-radius:10px;border:1px solid #D6D0C5;background:#FBFAF7;color:#3a3a3c;font:500 13px Inter,sans-serif;white-space:nowrap;flex:none}
+.cv{position:absolute;box-sizing:border-box;border-radius:3px 7px 7px 3px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;font-family:'STIX Two Text',serif;box-shadow:0 14px 30px rgba(0,0,0,.35)}
+</style>
+</helmet>
+<div style="width:412px;height:915px;display:flex;flex-direction:column;background:#E9E6E0;font-family:Inter,system-ui,sans-serif;color:#1d1d1f;overflow:hidden;border-radius:28px">
+  <div style="height:64px;display:flex;align-items:center;gap:4px;padding:0 6px 0 18px;background:#FBFAF7">
+    <span style="font:600 22px 'STIX Two Text',serif">Lecturas</span>
+    <a href="Search.dc.html" class="ib" aria-label="Buscar" style="margin-left:auto"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="6"></circle><path d="M16 16l4 4"></path></svg></a>
+    <button class="ib" aria-label="Cambiar a cuadrícula"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1"></rect><rect x="13" y="4" width="7" height="7" rx="1"></rect><rect x="4" y="13" width="7" height="7" rx="1"></rect><rect x="13" y="13" width="7" height="7" rx="1"></rect></svg></button>
+    <button class="ib" aria-label="Más opciones"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg></button>
+  </div>
+
+  <a href="ReaderCalco.dc.html" style="margin:6px 16px 10px;display:flex;gap:12px;align-items:center;padding:10px;border-radius:16px;background:#FBFAF7;border:1px solid #E2DDD3;text-decoration:none;color:#1d1d1f">
+    <div style="width:40px;height:56px;border-radius:2px 4px 4px 2px;background:#B5532F;flex:none"></div>
+    <div style="flex:1;min-width:0">
+      <div style="font-size:11px;font-weight:600;letter-spacing:.6px;color:#5f5c58">SEGUIR LEYENDO</div>
+      <div style="font-size:14px;font-weight:600;margin-top:2px">Física universitaria, vol. 2</div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:6px"><div style="flex:1;height:4px;border-radius:2px;background:#E2DDD3"><div style="width:84%;height:4px;border-radius:2px;background:#2B59C3"></div></div><span style="font-size:12px;color:#5f5c58">p. 847</span></div>
+    </div>
+  </a>
+
+  <div style="display:flex;gap:8px;padding:0 16px 12px;overflow:hidden">
+    <button class="chip" style="background:#1d1d1f;color:#fff;border-color:#1d1d1f">Todos</button>
+    <button class="chip">Libros de texto</button>
+    <button class="chip">Papers</button>
+    <button class="chip">Largo</button>
+    <button class="chip">Guías</button>
+  </div>
+
+  <div style="flex:1;position:relative;background:#3D2A52;overflow:hidden">
+    <div style="position:absolute;left:0;right:0;top:34px;height:330px;perspective:900px">
+      <div class="cv" style="left:-58px;top:52px;width:150px;height:216px;background:#2F5D50;padding:12px;transform:rotateY(48deg);opacity:.75"><div style="font-size:14px;line-height:1.15">Variable compleja</div></div>
+      <div class="cv" style="left:96px;top:6px;width:220px;height:316px;background:#6B4C8A;padding:18px;outline:3px solid rgba(255,255,255,.9);outline-offset:5px">
+        <div><div style="font:600 10px Inter,sans-serif;letter-spacing:1.3px;opacity:.8;margin-bottom:10px">TERCERA EDICIÓN</div><div style="font-size:25px;line-height:1.1">Introducción a los algoritmos</div></div>
+        <div style="font:500 11px Inter,sans-serif;line-height:1.4;opacity:.9">CORMEN · LEISERSON<br>RIVEST · STEIN</div></div>
+      <div class="cv" style="left:320px;top:52px;width:150px;height:216px;background:#1F3B66;padding:12px;transform:rotateY(-48deg);opacity:.75"><div style="font-size:14px;line-height:1.15">Álgebra lineal</div></div>
+    </div>
+    <div style="position:absolute;left:0;right:0;top:384px;display:flex;flex-direction:column;align-items:center;color:#fff;text-align:center;padding:0 24px">
+      <div style="font:600 21px 'STIX Two Text',serif">Introducción a los algoritmos</div>
+      <div style="font-size:14px;opacity:.85;margin-top:2px">Cormen, Leiserson, Rivest, Stein · 2009</div>
+      <div style="display:flex;gap:6px;margin-top:10px;font-size:12px;flex-wrap:wrap;justify-content:center">
+        <span style="padding:3px 10px;border-radius:12px;background:rgba(255,255,255,.16)">Libro de texto</span>
+        <span style="padding:3px 10px;border-radius:12px;background:rgba(255,255,255,.16)">1 312 p. · Largo</span>
+        <span style="padding:3px 10px;border-radius:12px;background:rgba(255,255,255,.16)">Sin abrir</span>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:16px">
+        <a href="Reader.dc.html" style="height:44px;padding:0 26px;border-radius:22px;background:#fff;color:#1d1d1f;text-decoration:none;font:600 15px Inter,sans-serif;display:flex;align-items:center">Leer</a>
+        <a href="Ficha.dc.html" style="height:44px;padding:0 20px;border-radius:22px;border:1px solid rgba(255,255,255,.5);color:#fff;text-decoration:none;font:500 15px Inter,sans-serif;display:flex;align-items:center">Ficha</a>
+      </div>
+      <div style="margin-top:14px;font-size:12px;color:rgba(255,255,255,.7)">desliza para ver más · 1 de 15</div>
+    </div>
+    <a href="Ficha.dc.html" aria-label="Cargar libros" style="position:absolute;right:18px;bottom:22px;width:58px;height:58px;border-radius:18px;background:#2B59C3;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(0,0,0,.3)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":915}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

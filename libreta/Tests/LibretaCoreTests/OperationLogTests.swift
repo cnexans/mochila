@@ -1,5 +1,5 @@
 import XCTest
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// Operation-based undo/redo (docs/SPEC.md "Undo/redo").
 final class OperationLogTests: LibretaTestCase {

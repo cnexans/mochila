@@ -338,7 +338,9 @@ class RoundFiveTest : EditorTestBase() {
     fun folderWithOneItemIsSingular() {
         db {
             val f = library.store.createFolder("Física")
-            library.store.createNotebook("Mecánica", f.id)
+            // Named: with a non-null String second argument the call would resolve to the opt-in
+            // `createNotebook(id, title, …)` that LibretaCore exposes to Lecturas (Senders.kt).
+            library.store.createNotebook("Mecánica", folderId = f.id)
         }
         ui { vm.closeEditor(); vm.refresh() }
         eventually(what = "folder chip") {

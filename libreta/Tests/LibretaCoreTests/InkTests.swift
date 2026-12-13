@@ -1,7 +1,7 @@
 import XCTest
 import Foundation
 import CoreGraphics
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// Unit tests of the Ink part of the core: outlines, paint, grain, smoothing/stabilization, hit-testing. The eraser,
 /// lasso and shapes have their own files; the cross-platform pins are in conformance/ink.

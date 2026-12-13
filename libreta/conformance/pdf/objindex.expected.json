@@ -1,0 +1,572 @@
+{
+  "results": [
+    {
+      "fn": "pdf.objindex",
+      "out": {
+        "hasEncryption": false,
+        "lastSection": "table",
+        "pages": [
+          {
+            "annots": "[6 0 R]",
+            "cropBox": [10, 20, 590, 780],
+            "dictionary": "<</Type /Page /Parent 2 0 R /CropBox [10 20 590 780] /Annots 5 0 R /Contents 7 0 R /Resources <<>> /Odd#20Name (a\\(b\\)c\\\\) /Hex <FEFF0041> /Dup 1>>",
+            "generation": 0,
+            "mediaBox": [0, 0, 600, 800],
+            "number": 3,
+            "rotate": 90
+          },
+          {
+            "annots": "[]",
+            "cropBox": [0, 0, 595.276, 841.89],
+            "dictionary": "<</Type /Page /Parent 2 0 R /MediaBox [0 0 595.276 841.89] /Rotate -90 /CropBox [700 900 800 1000] /Contents 7 0 R>>",
+            "generation": 0,
+            "mediaBox": [0, 0, 595.276, 841.89],
+            "number": 4,
+            "rotate": 270
+          }
+        ],
+        "problems": [],
+        "size": 10,
+        "startxref": 751,
+        "trailer": "<</Size 10 /Root 1 0 R /Info 9 0 R /ID [<0123456789ABCDEF0123456789ABCDEF> <0123456789ABCDEF0123456789ABCDEF>]>>",
+        "verified": true
+      }
+    },
+    {
+      "fn": "pdf.objindex",
+      "out": {
+        "hasEncryption": false,
+        "lastSection": "stream",
+        "pages": [
+          {
+            "annots": "[9 0 R]",
+            "cropBox": [0, 0, 300, 400],
+            "dictionary": "<</Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Annots 11 0 R>>",
+            "generation": 0,
+            "mediaBox": [0, 0, 300, 400],
+            "number": 3,
+            "rotate": 0
+          },
+          {
+            "annots": "[]",
+            "cropBox": [0, 0, 150, 200],
+            "dictionary": "<</Type /Page /Parent 2 0 R /CropBox [0 0 150 200]>>",
+            "generation": 0,
+            "mediaBox": [0, 0, 612, 792],
+            "number": 4,
+            "rotate": 0
+          }
+        ],
+        "problems": [],
+        "size": 12,
+        "startxref": 480,
+        "trailer": "<</Type /XRef /Size 12 /W [1 4 2] /Index [0 12] /Root 1 0 R /Filter /FlateDecode /DecodeParms <</Predictor 12 /Columns 7>> /Length 65>>",
+        "verified": true
+      }
+    },
+    {
+      "fn": "pdf.objindex",
+      "out": {
+        "hasEncryption": false,
+        "lastSection": "hybrid",
+        "pages": [
+          {
+            "annots": "[7 0 R]",
+            "cropBox": [0, 0, 600, 800],
+            "dictionary": "<</Type /Page /Parent 2 0 R /Annots [7 0 R] /Rotate 180>>",
+            "generation": 0,
+            "mediaBox": [0, 0, 600, 800],
+            "number": 3,
+            "rotate": 180
+          },
+          {
+            "annots": "[]",
+            "cropBox": [0, 0, 595.276, 841.89],
+            "dictionary": "<</Type /Page /Parent 2 0 R /MediaBox [0 0 595.276 841.89]>>",
+            "generation": 0,
+            "mediaBox": [0, 0, 595.276, 841.89],
+            "number": 4,
+            "rotate": 0
+          }
+        ],
+        "problems": [],
+        "size": 9,
+        "startxref": 704,
+        "trailer": "<</Size 9 /Root 1 0 R /Prev 301 /XRefStm 604>>",
+        "verified": true
+      }
+    },
+    {
+      "fn": "pdf.objindex",
+      "out": {
+        "hasEncryption": false,
+        "lastSection": "table",
+        "pages": [],
+        "problems": ["sección xref rota en 301"],
+        "size": 0,
+        "startxref": 301,
+        "trailer": "<<>>",
+        "verified": false
+      }
+    },
+    {
+      "fn": "pdf.objindex",
+      "out": {
+        "hasEncryption": false,
+        "lastSection": "table",
+        "pages": [],
+        "problems": ["el objeto 1 no está donde dice la tabla", "sin /Root /Pages"],
+        "size": 5,
+        "startxref": 327,
+        "trailer": "<</Size 5 /Root 1 0 R>>",
+        "verified": false
+      }
+    },
+    {
+      "fn": "pdf.objindex",
+      "out": {
+        "hasEncryption": false,
+        "lastSection": "table",
+        "pages": [],
+        "problems": ["cadena /Prev con ciclos o demasiado larga"],
+        "size": 5,
+        "startxref": 464,
+        "trailer": "<</Size 5 /Root 1 0 R /Prev 464>>",
+        "verified": false
+      }
+    },
+    {
+      "fn": "pdf.objindex",
+      "out": {
+        "hasEncryption": false,
+        "lastSection": "table",
+        "pages": [
+          {
+            "annots": "[]",
+            "cropBox": [0, 0, 612, 792],
+            "dictionary": "<</Type /Page /Parent 2 0 R>>",
+            "generation": 0,
+            "mediaBox": [0, 0, 612, 792],
+            "number": 3,
+            "rotate": 0
+          }
+        ],
+        "problems": ["árbol de páginas con ciclos"],
+        "size": 4,
+        "startxref": 174,
+        "trailer": "<</Size 4 /Root 1 0 R>>",
+        "verified": false
+      }
+    },
+    {
+      "fn": "pdf.objindex",
+      "out": {
+        "hasEncryption": false,
+        "lastSection": "table",
+        "pages": [],
+        "problems": ["/Annots no es un arreglo"],
+        "size": 4,
+        "startxref": 178,
+        "trailer": "<</Size 4 /Root 1 0 R>>",
+        "verified": false
+      }
+    },
+    {
+      "fn": "pdf.objindex",
+      "out": {
+        "hasEncryption": false,
+        "lastSection": "table",
+        "pages": [],
+        "problems": ["sección xref rota en 110"],
+        "size": 0,
+        "startxref": 110,
+        "trailer": "<<>>",
+        "verified": false
+      }
+    },
+    {
+      "fn": "pdf.objindex",
+      "out": {
+        "hasEncryption": false,
+        "lastSection": "table",
+        "pages": [],
+        "problems": ["falta startxref"],
+        "size": 0,
+        "startxref": 0,
+        "trailer": "<<>>",
+        "verified": false
+      }
+    },
+    {
+      "fn": "pdf.objindex",
+      "out": {
+        "hasEncryption": true,
+        "lastSection": "table",
+        "pages": [
+          {
+            "annots": "[]",
+            "cropBox": [10, 20, 590, 780],
+            "dictionary": "<</Type /Page /Parent 2 0 R /CropBox [10 20 590 780]>>",
+            "generation": 0,
+            "mediaBox": [0, 0, 600, 800],
+            "number": 3,
+            "rotate": 0
+          },
+          {
+            "annots": "[]",
+            "cropBox": [0, 0, 595.276, 841.89],
+            "dictionary": "<</Type /Page /Parent 2 0 R /MediaBox [0 0 595.276 841.89]>>",
+            "generation": 0,
+            "mediaBox": [0, 0, 595.276, 841.89],
+            "number": 4,
+            "rotate": 0
+          }
+        ],
+        "problems": [],
+        "size": 6,
+        "startxref": 372,
+        "trailer": "<</Size 6 /Root 1 0 R /Encrypt 5 0 R>>",
+        "verified": true
+      }
+    },
+    {
+      "fn": "pdf.objindex",
+      "out": {
+        "hasEncryption": false,
+        "lastSection": "table",
+        "pages": [
+          {
+            "annots": "[]",
+            "cropBox": [0, 0, 300, 400],
+            "dictionary": "<</Type /Page /Parent 2 0 R /Resources 4 0 R /Contents 3 0 R>>",
+            "generation": 0,
+            "mediaBox": [0, 0, 300, 400],
+            "number": 1,
+            "rotate": 0
+          },
+          {
+            "annots": "[]",
+            "cropBox": [0, 0, 300, 400],
+            "dictionary": "<</Type /Page /Parent 2 0 R /Resources 9 0 R /Contents 8 0 R>>",
+            "generation": 0,
+            "mediaBox": [0, 0, 300, 400],
+            "number": 7,
+            "rotate": 0
+          }
+        ],
+        "problems": [],
+        "size": 12,
+        "startxref": 2295,
+        "trailer": "<</Size 12 /Root 10 0 R /Info 11 0 R /ID [<AEB15C15BC024D0FBE3D4E11FE3F91E8> <AEB15C15BC024D0FBE3D4E11FE3F91E8>]>>",
+        "verified": true
+      }
+    },
+    {
+      "fn": "pdf.objindex",
+      "out": {
+        "hasEncryption": false,
+        "lastSection": "table",
+        "pages": [
+          {
+            "annots": "[]",
+            "cropBox": [0, 0, 595.28, 841.89],
+            "dictionary": "<</Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources <</Font <</F1 3 0 R>>>> /Contents 4 0 R>>",
+            "generation": 0,
+            "mediaBox": [0, 0, 595.28, 841.89],
+            "number": 5,
+            "rotate": 0
+          },
+          {
+            "annots": "[]",
+            "cropBox": [0, 0, 595.28, 841.89],
+            "dictionary": "<</Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources <</Font <</F1 3 0 R>>>> /Contents 6 0 R>>",
+            "generation": 0,
+            "mediaBox": [0, 0, 595.28, 841.89],
+            "number": 7,
+            "rotate": 0
+          }
+        ],
+        "problems": [],
+        "size": 9,
+        "startxref": 1202,
+        "trailer": "<</Size 9 /Root 1 0 R /Info 8 0 R>>",
+        "verified": true
+      }
+    },
+    {
+      "fn": "pdf.objindex",
+      "out": {
+        "hasEncryption": false,
+        "lastSection": "table",
+        "pages": [
+          {
+            "annots": "[<</Type /Annot /Subtype /Link /Rect [100 700 200 720] /Dest [5 0 R /XYZ 50 600 0]>> <</Subtype /Link /Rect [100 650 300 670] /A <</S /URI /URI (https://example.org/a)>>>> <</Subtype /Link /Rect [0 0 10 10] /A <</S /Named /N /NextPage>>>> <</Subtype /Link /Rect [0 0 10 10] /A <</S /Launch /F (x)>>>> <</Subtype /Text /Rect [0 0 1 1]>>]",
+            "cropBox": [0, 0, 600, 800],
+            "dictionary": "<</Type /Page /Parent 2 0 R /Resources <</Font <</F1 7 0 R>>>> /Contents 8 0 R /Annots [<</Type /Annot /Subtype /Link /Rect [100 700 200 720] /Dest [5 0 R /XYZ 50 600 0]>> <</Subtype /Link /Rect [100 650 300 670] /A <</S /URI /URI (https://example.org/a)>>>> <</Subtype /Link /Rect [0 0 10 10] /A <</S /Named /N /NextPage>>>> <</Subtype /Link /Rect [0 0 10 10] /A <</S /Launch /F (x)>>>> <</Subtype /Text /Rect [0 0 1 1]>>]>>",
+            "generation": 0,
+            "mediaBox": [0, 0, 600, 800],
+            "number": 3,
+            "rotate": 0
+          },
+          {
+            "annots": "[]",
+            "cropBox": [0, 0, 600, 800],
+            "dictionary": "<</Type /Page /Parent 2 0 R /Resources <</Font <</F1 7 0 R>>>> /Contents 8 0 R>>",
+            "generation": 0,
+            "mediaBox": [0, 0, 600, 800],
+            "number": 4,
+            "rotate": 0
+          },
+          {
+            "annots": "[]",
+            "cropBox": [0, 0, 600, 800],
+            "dictionary": "<</Type /Page /Parent 2 0 R /Resources <</Font <</F1 7 0 R>>>> /Contents 8 0 R>>",
+            "generation": 0,
+            "mediaBox": [0, 0, 600, 800],
+            "number": 5,
+            "rotate": 0
+          },
+          {
+            "annots": "[]",
+            "cropBox": [0, 0, 600, 800],
+            "dictionary": "<</Type /Page /Parent 2 0 R /Resources <</Font <</F1 7 0 R>>>> /Contents 8 0 R>>",
+            "generation": 0,
+            "mediaBox": [0, 0, 600, 800],
+            "number": 6,
+            "rotate": 0
+          }
+        ],
+        "problems": [],
+        "size": 22,
+        "startxref": 2020,
+        "trailer": "<</Size 22 /Root 1 0 R>>",
+        "verified": true
+      }
+    },
+    {
+      "fn": "pdf.objindex",
+      "out": {
+        "hasEncryption": false,
+        "lastSection": "table",
+        "pages": [
+          {
+            "annots": "[]",
+            "cropBox": [0, 0, 612, 792],
+            "dictionary": "<</Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources <</XObject <</Fm0 5 0 R>>>> /Contents 4 0 R>>",
+            "generation": 0,
+            "mediaBox": [0, 0, 612, 792],
+            "number": 3,
+            "rotate": 0
+          }
+        ],
+        "problems": [],
+        "size": 11,
+        "startxref": 2900,
+        "trailer": "<</Size 11 /Root 1 0 R>>",
+        "verified": true
+      }
+    },
+    {
+      "fn": "pdf.objindex",
+      "out": {
+        "hasEncryption": true,
+        "lastSection": "table",
+        "pages": [
+          {
+            "annots": "[]",
+            "cropBox": [0, 0, 300, 400],
+            "dictionary": "<</Type /Page /Parent 2 0 R /Resources 4 0 R /Contents 3 0 R>>",
+            "generation": 0,
+            "mediaBox": [0, 0, 300, 400],
+            "number": 1,
+            "rotate": 0
+          },
+          {
+            "annots": "[]",
+            "cropBox": [0, 0, 300, 400],
+            "dictionary": "<</Type /Page /Parent 2 0 R /Resources 9 0 R /Contents 8 0 R>>",
+            "generation": 0,
+            "mediaBox": [0, 0, 300, 400],
+            "number": 7,
+            "rotate": 0
+          }
+        ],
+        "problems": [],
+        "size": 13,
+        "startxref": 2768,
+        "trailer": "<</Size 13 /Root 10 0 R /Encrypt 12 0 R /Info 11 0 R /ID [<6FBC22CEB17C75CFA361D5EC92B3F019> <6FBC22CEB17C75CFA361D5EC92B3F019>]>>",
+        "verified": true
+      }
+    },
+    {
+      "fn": "pdf.objindex",
+      "out": {
+        "hasEncryption": false,
+        "lastSection": "table",
+        "pages": [
+          {
+            "annots": "[]",
+            "cropBox": [0, 0, 595.28, 841.89],
+            "dictionary": "<</Type /Page /Parent 2 0 R /Resources 4 0 R /Contents 3 0 R /MediaBox [0 0 595.28 841.89]>>",
+            "generation": 0,
+            "mediaBox": [0, 0, 595.28, 841.89],
+            "number": 1,
+            "rotate": 0
+          }
+        ],
+        "problems": [],
+        "size": 18,
+        "startxref": 11473,
+        "trailer": "<</Size 18 /Root 10 0 R /Info 11 0 R /ID [<BE582A97C3B4DF57E2BE3D7F840E006F> <BE582A97C3B4DF57E2BE3D7F840E006F>]>>",
+        "verified": true
+      }
+    },
+    {
+      "fn": "pdf.objindex",
+      "out": {
+        "hasEncryption": false,
+        "lastSection": "table",
+        "pages": [],
+        "problems": ["sección xref rota en 1519"],
+        "size": 0,
+        "startxref": 1519,
+        "trailer": "<<>>",
+        "verified": false
+      }
+    },
+    {
+      "fn": "pdf.objindex",
+      "out": {
+        "hasEncryption": false,
+        "lastSection": "table",
+        "pages": [
+          {
+            "annots": "[]",
+            "cropBox": [0, 0, 612, 792],
+            "dictionary": "<</Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources <</Font <</F1 5 0 R>>>> /Contents 4 0 R>>",
+            "generation": 0,
+            "mediaBox": [0, 0, 612, 792],
+            "number": 3,
+            "rotate": 0
+          }
+        ],
+        "problems": [],
+        "size": 6,
+        "startxref": 545,
+        "trailer": "<</Size 6 /Root 1 0 R>>",
+        "verified": true
+      }
+    },
+    {
+      "fn": "pdf.objindex",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo no es un PDF"
+        }
+      }
+    },
+    {
+      "fn": "pdf.objwriter",
+      "out": "<</Type /Annot /Subtype /Highlight /C [1 0.84 0.28] /Contents (Nota \\(con\\) \\\\ barra) /NM <FEFF0041> /P 3 0 R /F 4 /Odd#20 /a#20b#23#2F>>"
+    },
+    {
+      "fn": "pdf.objwriter",
+      "out": "[1 2 -3 .5 -.5 5. 0.000 0 99999999999999999999 null true false /NAme#234 /#E9t#C3#A9 <41>]"
+    },
+    {
+      "fn": "pdf.objwriter",
+      "out": "<41070A3320746162090D0A080C2073616C746F20712028616E696461646F2028646F626C652929207F>"
+    },
+    {
+      "fn": "pdf.objwriter",
+      "out": "<</K 1 /L <</M [1 0 R 2 0 R]>> /Z 12 0 R>>"
+    },
+    {
+      "fn": "pdf.objwriter",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Objeto PDF ilegible"
+        }
+      }
+    },
+    {
+      "fn": "pdf.objwriter",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "Objeto PDF ilegible"
+        }
+      }
+    },
+    {
+      "fn": "pdf.objwriter",
+      "out": "12"
+    },
+    {
+      "fn": "pdf.objnumber",
+      "out": "12"
+    },
+    {
+      "fn": "pdf.objnumber",
+      "out": "-3.46"
+    },
+    {
+      "fn": "pdf.objnumber",
+      "out": "0.01"
+    },
+    {
+      "fn": "pdf.objnumber",
+      "out": "0"
+    },
+    {
+      "fn": "pdf.objnumber",
+      "out": "1.1"
+    },
+    {
+      "fn": "pdf.objnumber",
+      "out": "0.1"
+    },
+    {
+      "fn": "pdf.objnumber",
+      "out": "595.28"
+    },
+    {
+      "fn": "pdf.objnumber",
+      "out": "0"
+    },
+    {
+      "fn": "pdf.objnumber",
+      "out": "100000000000000.24"
+    },
+    {
+      "fn": "pdf.objnumber",
+      "out": "999999999999999"
+    },
+    {
+      "fn": "pdf.objnumber",
+      "out": "-999999999999999"
+    },
+    {
+      "fn": "pdf.objnumber",
+      "out": "123456.79"
+    },
+    {
+      "fn": "pdf.objnumber",
+      "out": "0.11"
+    },
+    {
+      "fn": "pdf.objindirect",
+      "out": "12 0 obj\n<</Type /XObject /Length 3>>\nstream\nq Q\nendstream\nendobj\n"
+    },
+    {
+      "fn": "pdf.objindirect",
+      "out": "7 1 obj\n[1 2]\nendobj\n"
+    },
+    {
+      "fn": "pdf.objindirect",
+      "out": "3 0 obj\n<</Type /Annot /Rect [0 0 1 1]>>\nendobj\n"
+    }
+  ]
+}

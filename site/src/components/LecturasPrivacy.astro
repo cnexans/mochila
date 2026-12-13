@@ -1,0 +1,35 @@
+---
+import en from "../../../store/lecturas/privacy/privacy-policy.en.md?raw";
+import es from "../../../store/lecturas/privacy/privacy-policy.es.md?raw";
+import { links } from "../config";
+const spanish = Astro.props.lang === "es";
+const [heading, ...body] = (spanish ? es : en).trim().split("\n\n");
+const title = heading.slice(2);
+---
+<!doctype html>
+<html lang={spanish ? "es" : "en"}>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{title} · Mochila</title>
+</head>
+<body>
+  <main>
+    <nav><a href={spanish ? "/es/#lecturas" : "/#lecturas"}>← Mochila</a>
+      <a href={spanish ? "/lecturas/privacy/" : "/es/lecturas/privacy/"}>{spanish ? "English" : "Español"}</a>
+    </nav>
+    <img src="/img/lecturas/icon.webp" width="84" height="84" alt="" />
+    <h1>{title}</h1>
+    {body.slice(0,-1).map(text => <p>{text}</p>)}
+    <a href={links.github}>GitHub · Mochila ↗</a>
+  </main>
+</body>
+</html>
+<style>
+  body { margin: 0; color: #211f19; background: #f9f5eb; font: 18px/1.6 system-ui, sans-serif; }
+  main { max-width: 65ch; margin: auto; padding: 3rem 6vw 5rem; }
+  nav { display: flex; justify-content: space-between; margin-bottom: 4rem; }
+  img { border-radius: 20%; }
+  a { color: #7f263f; text-underline-offset: .25em; }
+  h1 { font: bold clamp(36px, 7vw, 66px)/1 Georgia, serif; letter-spacing: -.04em; margin: .5em 0; }
+</style>

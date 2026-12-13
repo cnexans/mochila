@@ -1415,3 +1415,32 @@ body { background: var(--paper) url("/img/grain.webp") 0 0 / 256px 256px; }
 @media (min-width: 1001px) { .lzshot__note { top: 57%; } }
 @media (max-width: 860px) { .tix__stamp { top: 22px; bottom: auto; right: 18px; font-size: 13px; } }
 @media (max-width: 860px) { .tix__stamp { position: static; display: inline-block; align-self: flex-start; margin-top: 16px; transform: rotate(-6deg); } }
+
+/* Lecturas: book tabs and live examples from the iPad reader. */
+.app--reading .app__name { font-size: clamp(48px, 10vw, 184px); }
+.app--reading .app__num { color: #823142; border-color: currentColor; }
+.reading-demo { display: grid; grid-template-columns: 1fr 1.9fr; align-items: center; gap: clamp(24px, 5vw, 90px); }
+.reading-copy { font-size: clamp(17px, 1.35vw, 23px); line-height: 1.45; }
+.reading-copy > img { border-radius: 22%; }
+.reading-copy > p { margin: 16px 0 26px; }
+.reading-copy details { border-block-start: 1px solid currentColor; }
+.reading-copy summary { display: flex; align-items: center; gap: 14px; padding: 16px 0; cursor: pointer; font-weight: 700; }
+.reading-copy summary::-webkit-details-marker { display: none; }
+.reading-copy summary::after { content: "+"; margin-left: auto; }
+.reading-copy details[open] summary::after { content: "−"; }
+.reading-copy details[open] summary { color: #823142; }
+.reading-copy details p { padding-bottom: 22px; }
+.reading-demo figure { margin: 0; background: #231e1d; padding: 2%; border-radius: 5% / 7%; box-shadow: 0 24px 42px -20px #34161e88; }
+.reading-demo figure img { display: none; width: 100%; height: auto; border-radius: 3% / 4%; }
+.reading-demo figure img:first-child { display: block; }
+.reading-demo:has(details:nth-of-type(n+2)[open]) figure img:first-child { display: none; }
+.reading-demo:has(details:nth-of-type(2)[open]) figure img:nth-child(2),
+.reading-demo:has(details:nth-of-type(3)[open]) figure img:nth-child(3) { display: block; }
+@media (max-width: 850px) {
+  .top nav { display: none; }
+  .top__end { margin-left: auto; }
+  .reading-demo, .app--reading .app__head { grid-template-columns: 1fr; gap: 22px; }
+  .app--reading .app__lede { grid-column: 1; margin-top: 0; }
+  .app--reading .app__name { font-size: 15vw; }
+  .reading-copy > img { float: right; margin: 0 0 8px 14px; width: 56px; height: auto; }
+}

@@ -22,6 +22,11 @@ struct LibretaPadApp: App {
                 .onAppear {
                     if AppModel.isUITesting { UIView.setAnimationsEnabled(ProcessInfo.processInfo.environment["LIBRETA_UI_TEST_ANIMATIONS"] == "1") }
                     app.flushPendingOpens()
+                    // UI tests hand files to the app the way «Abrir en Libreta» does (`onOpenURL`):
+                    // `LIBRETA_UI_TEST_OPEN_URLS=<path>[:<path>…]`.
+                    if AppModel.isUITesting, let paths = ProcessInfo.processInfo.environment["LIBRETA_UI_TEST_OPEN_URLS"], !paths.isEmpty {
+                        app.open(urls: paths.split(separator: ":").map { URL(fileURLWithPath: String($0)) })
+                    }
                     // UI tests may start inside a notebook (`LIBRETA_UI_TEST_NOTEBOOK=<id>`).
                     if AppModel.isUITesting, let id = ProcessInfo.processInfo.environment["LIBRETA_UI_TEST_NOTEBOOK"], !id.isEmpty {
                         app.openNotebook(id)
@@ -53,7 +58,10 @@ struct PadRootView: View {
                 .accessibilityIdentifier(AccessibilityID.errorBanner)
             } else if let editor = app.editor {
                 PadEditorScreen(model: editor, app: app, settings: settings)
-                    .id(editor.notebook.id)
+                    // Keyed on the editor instance, not the notebook id: reopening the notebook that is on screen (a
+                    // package from Lecturas arriving while it is open) builds a fresh canvas that opens at the page
+                    // `openNotebook` chose, exactly like a cold open.
+                    .id(ObjectIdentifier(editor))
             } else if let library = app.library {
                 PadLibraryScreen(library: library, app: app)
             }

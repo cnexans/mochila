@@ -1,0 +1,61 @@
+{
+ "description": "A8 page facts: PDFPageFacts.facts (letters, images, largest image coverage of the crop box) with Libreta's limits.",
+ "cases": [
+  {
+   "fn": "pdf.facts",
+   "in": {
+    "file": "pdf/files/forms-ocr.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.facts",
+   "in": {
+    "file": "pdf/files/forms-resources.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.facts",
+   "in": {
+    "file": "pdf/files/generated.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.facts",
+   "in": {
+    "file": "pdf/files/latin.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.facts",
+   "in": {
+    "file": "pdf/files/boxes.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.facts",
+   "in": {
+    "file": "pdf/files/reader-cropped.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.facts",
+   "in": {
+    "file": "pdf/files/reader-form.pdf",
+    "page": 0
+   }
+  },
+  {
+   "fn": "pdf.facts",
+   "in": {
+    "file": "pdf/files/reader-rotate90.pdf",
+    "page": 0
+   }
+  }
+ ]
+}

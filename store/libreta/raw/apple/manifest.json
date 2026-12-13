@@ -1,0 +1,334 @@
+{
+  "generated": "2026-12-10",
+  "capture": "Real app running in the simulator on a throwaway library (/private/tmp/mochila-*.store*), driven by an XCUITest from a scratch copy of the project (no repo changes); full-screen XCUIScreen screenshots at native 2064x2752, landscape ones rotated to 2752x2064. No device frame. Content built with the apps' own CLIs (libreta / lienzo). Link previews fetched live from en.wikipedia.org.",
+  "mac": [
+    {
+      "file": "mac/libreta-mac-calculo-dark.png",
+      "size": [
+        2560,
+        1640
+      ],
+      "how": "Release build of the Mac app on a mktemp copy of the demo library (LIENZO_HOME/LIBRETA_HOME), window shot with screencapture -l, system appearance dark"
+    },
+    {
+      "file": "mac/libreta-mac-fisica-dark.png",
+      "size": [
+        2560,
+        1640
+      ],
+      "how": "Release build of the Mac app on a mktemp copy of the demo library (LIENZO_HOME/LIBRETA_HOME), window shot with screencapture -l, system appearance dark"
+    },
+    {
+      "file": "mac/libreta-mac-library-dark.png",
+      "size": [
+        2560,
+        1640
+      ],
+      "how": "Release build of the Mac app on a mktemp copy of the demo library (LIENZO_HOME/LIBRETA_HOME), window shot with screencapture -l, system appearance dark"
+    },
+    {
+      "file": "mac/libreta-mac-pdf-dark.png",
+      "size": [
+        2560,
+        1640
+      ],
+      "how": "Release build of the Mac app on a mktemp copy of the demo library (LIENZO_HOME/LIBRETA_HOME), window shot with screencapture -l, system appearance dark"
+    },
+    {
+      "file": "mac/libreta-mac-vc-dark.png",
+      "size": [
+        2560,
+        1640
+      ],
+      "how": "Release build of the Mac app on a mktemp copy of the demo library (LIENZO_HOME/LIBRETA_HOME), window shot with screencapture -l, system appearance dark"
+    }
+  ],
+  "shots": [
+    {
+      "file": "ipad/libreta-convert-to-text-landscape-light.png",
+      "app": "libreta",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "landscape",
+      "size": "2752x2064",
+      "theme": "light",
+      "shows": "Same selection after 'Convertir a texto': on-device recognition sheet with the recognized text (Mitosis / profase: se condensa la cromatina / metafasei... — real Vision output, two small recognition slips 'metafasei', 'anafasei') and 'Mantener la tinta' toggle",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/libreta-convert-to-text-portrait-light.png",
+      "app": "libreta",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "portrait",
+      "size": "2064x2752",
+      "theme": "light",
+      "shows": "Same selection after 'Convertir a texto': on-device recognition sheet with the recognized text (Mitosis / profase: se condensa la cromatina / metafasei... — real Vision output, two small recognition slips 'metafasei', 'anafasei') and 'Mantener la tinta' toggle",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/libreta-editor-calculo-landscape-dark.png",
+      "app": "libreta",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "landscape",
+      "size": "2752x2064",
+      "theme": "dark",
+      "shows": "Editor on 'Cálculo II': handwritten double integrals on grid paper (fountain-pen title, ballpoint math, red box), typed Markdown/LaTeX box (Teorema de Fubini), region sketch; full tool bar (pens, highlighter, eraser, lasso, handwriting-to-text, shapes, text, math, image), color palette, page thumbnails",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/libreta-editor-calculo-landscape-light.png",
+      "app": "libreta",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "landscape",
+      "size": "2752x2064",
+      "theme": "light",
+      "shows": "Editor on 'Cálculo II': handwritten double integrals on grid paper (fountain-pen title, ballpoint math, red box), typed Markdown/LaTeX box (Teorema de Fubini), region sketch; full tool bar (pens, highlighter, eraser, lasso, handwriting-to-text, shapes, text, math, image), color palette, page thumbnails",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/libreta-editor-calculo-portrait-dark.png",
+      "app": "libreta",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "portrait",
+      "size": "2064x2752",
+      "theme": "dark",
+      "shows": "Editor on 'Cálculo II': handwritten double integrals on grid paper (fountain-pen title, ballpoint math, red box), typed Markdown/LaTeX box (Teorema de Fubini), region sketch; full tool bar (pens, highlighter, eraser, lasso, handwriting-to-text, shapes, text, math, image), color palette, page thumbnails",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/libreta-editor-calculo-portrait-light.png",
+      "app": "libreta",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "portrait",
+      "size": "2064x2752",
+      "theme": "light",
+      "shows": "Editor on 'Cálculo II': handwritten double integrals on grid paper (fountain-pen title, ballpoint math, red box), typed Markdown/LaTeX box (Teorema de Fubini), region sketch; full tool bar (pens, highlighter, eraser, lasso, handwriting-to-text, shapes, text, math, image), color palette, page thumbnails",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/libreta-editor-fisica-landscape-light.png",
+      "app": "libreta",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "landscape",
+      "size": "2752x2064",
+      "theme": "light",
+      "shows": "'Física II' on ruled paper: 'Ley de Gauss' handwritten, LaTeX box (∮E·dA = Q/ε0), sphere with field-line arrows, highlighter, boxed result",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/libreta-editor-fisica-portrait-light.png",
+      "app": "libreta",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "portrait",
+      "size": "2064x2752",
+      "theme": "light",
+      "shows": "'Física II' on ruled paper: 'Ley de Gauss' handwritten, LaTeX box (∮E·dA = Q/ε0), sphere with field-line arrows, highlighter, boxed result",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/libreta-editor-pdf-landscape-dark.png",
+      "app": "libreta",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "landscape",
+      "size": "2752x2064",
+      "theme": "dark",
+      "shows": "Imported PDF 'Series de Fourier — Guía 3' annotated: yellow/blue highlighter, red pen circle and handwriting ('Gibbs ~9%', 'clave!'), check mark, pencil note; page thumbnails",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/libreta-editor-pdf-landscape-light.png",
+      "app": "libreta",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "landscape",
+      "size": "2752x2064",
+      "theme": "light",
+      "shows": "Imported PDF 'Series de Fourier — Guía 3' annotated: yellow/blue highlighter, red pen circle and handwriting ('Gibbs ~9%', 'clave!'), check mark, pencil note; page thumbnails",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/libreta-editor-pdf-portrait-dark.png",
+      "app": "libreta",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "portrait",
+      "size": "2064x2752",
+      "theme": "dark",
+      "shows": "Imported PDF 'Series de Fourier — Guía 3' annotated: yellow/blue highlighter, red pen circle and handwriting ('Gibbs ~9%', 'clave!'), check mark, pencil note; page thumbnails",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/libreta-editor-pdf-portrait-light.png",
+      "app": "libreta",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "portrait",
+      "size": "2064x2752",
+      "theme": "light",
+      "shows": "Imported PDF 'Series de Fourier — Guía 3' annotated: yellow/blue highlighter, red pen circle and handwriting ('Gibbs ~9%', 'clave!'), check mark, pencil note; page thumbnails",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/libreta-editor-variable-compleja-landscape-light.png",
+      "app": "libreta",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "landscape",
+      "size": "2752x2064",
+      "theme": "light",
+      "shows": "'Variable compleja' on cream (orgánica) dotted paper: handwritten 'Funciones holomorfas' with pink highlighter, LaTeX Cauchy–Riemann box, handwritten example and complex-plane vector sketch",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/libreta-editor-variable-compleja-portrait-light.png",
+      "app": "libreta",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "portrait",
+      "size": "2064x2752",
+      "theme": "light",
+      "shows": "'Variable compleja' on cream (orgánica) dotted paper: handwritten 'Funciones holomorfas' with pink highlighter, LaTeX Cauchy–Riemann box, handwritten example and complex-plane vector sketch",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/libreta-lasso-selection-landscape-light.png",
+      "app": "libreta",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "landscape",
+      "size": "2752x2064",
+      "theme": "light",
+      "shows": "'Biología celular' (Cornell paper): rectangular lasso selection around handwritten 'Mitosis' notes with highlighter; selection menu (Color, Grosor, Copiar, Cortar, Duplicar, Convertir a texto, Captura, Eliminar) and lasso mode row (Lazo libre / Rectangular, filters Trazos / Resaltador / Texto / Imágenes)",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/libreta-lasso-selection-portrait-light.png",
+      "app": "libreta",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "portrait",
+      "size": "2064x2752",
+      "theme": "light",
+      "shows": "'Biología celular' (Cornell paper): rectangular lasso selection around handwritten 'Mitosis' notes with highlighter; selection menu (Color, Grosor, Copiar, Cortar, Duplicar, Convertir a texto, Captura, Eliminar) and lasso mode row (Lazo libre / Rectangular, filters Trazos / Resaltador / Texto / Imágenes)",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/libreta-library-landscape-dark.png",
+      "app": "libreta",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "landscape",
+      "size": "2752x2064",
+      "theme": "dark",
+      "shows": "Library: sidebar (Todas las libretas, Favoritas, Recientes, folders Semestre 2026-2 / Personal, Papelera), grid of 14 notebooks with varied covers (classic, gingham, waves, terrazzo, kraft, leather...) incl. an imported-PDF notebook",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/libreta-library-landscape-light.png",
+      "app": "libreta",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "landscape",
+      "size": "2752x2064",
+      "theme": "light",
+      "shows": "Library: sidebar (Todas las libretas, Favoritas, Recientes, folders Semestre 2026-2 / Personal, Papelera), grid of 14 notebooks with varied covers (classic, gingham, waves, terrazzo, kraft, leather...) incl. an imported-PDF notebook",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/libreta-library-portrait-dark.png",
+      "app": "libreta",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "portrait",
+      "size": "2064x2752",
+      "theme": "dark",
+      "shows": "Library: sidebar (Todas las libretas, Favoritas, Recientes, folders Semestre 2026-2 / Personal, Papelera), grid of 14 notebooks with varied covers (classic, gingham, waves, terrazzo, kraft, leather...) incl. an imported-PDF notebook",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/libreta-library-portrait-light.png",
+      "app": "libreta",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "portrait",
+      "size": "2064x2752",
+      "theme": "light",
+      "shows": "Library: sidebar (Todas las libretas, Favoritas, Recientes, folders Semestre 2026-2 / Personal, Papelera), grid of 14 notebooks with varied covers (classic, gingham, waves, terrazzo, kraft, leather...) incl. an imported-PDF notebook",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/libreta-new-notebook-templates-landscape-light.png",
+      "app": "libreta",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "landscape",
+      "size": "2752x2064",
+      "theme": "light",
+      "shows": "'Nueva libreta' sheet: title 'Neurociencia', cover 'Ondas' selected among 16 designs, 10 paper templates (Cornell selected), paper colors, sizes A4/Carta/A5/Legal, orientation, margin line",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/libreta-new-notebook-templates-portrait-light.png",
+      "app": "libreta",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "portrait",
+      "size": "2064x2752",
+      "theme": "light",
+      "shows": "'Nueva libreta' sheet: title 'Neurociencia', cover 'Ondas' selected among 16 designs, 10 paper templates (Cornell selected), paper colors, sizes A4/Carta/A5/Legal, orientation, margin line",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    }
+  ]
+}

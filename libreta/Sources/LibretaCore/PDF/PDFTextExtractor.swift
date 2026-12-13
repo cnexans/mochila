@@ -52,11 +52,24 @@ public enum PDFTextExtractor {
 
     /// Text of every page of an open document.
     public static func pageTexts(document doc: CGPDFDocument, deadline seconds: TimeInterval = deadline) -> [String] {
+        pageTexts(document: doc, deadline: seconds, pageCharacters: maxPageCharacters, documentCharacters: maxDocumentCharacters)
+    }
+
+    /// `pageTexts` with other limits (A1): `perDocumentSeconds` is the deadline of the whole run,
+    /// `perPageCharacters` / `perDocumentCharacters` the caps (`perPageSeconds` is a session's: see `session`).
+    @_spi(Lecturas) public static func pageTexts(document doc: CGPDFDocument, limits: ExtractionLimits) -> [String] {
+        pageTexts(document: doc, deadline: limits.perDocumentSeconds, pageCharacters: limits.perPageCharacters,
+                  documentCharacters: limits.perDocumentCharacters)
+    }
+
+    static func pageTexts(document doc: CGPDFDocument, deadline seconds: TimeInterval, pageCharacters: Int,
+                          documentCharacters: Int) -> [String] {
         let state = DocumentState(deadline: Date().addingTimeInterval(seconds))
+        state.pageCharacterCap = pageCharacters
         var out: [String] = []
         out.reserveCapacity(doc.numberOfPages)
         for i in 0..<doc.numberOfPages {
-            guard !state.expired, state.characters < maxDocumentCharacters, let page = doc.page(at: i + 1) else {
+            guard !state.expired, state.characters < documentCharacters, let page = doc.page(at: i + 1) else {
                 out.append("")
                 continue
             }
@@ -73,23 +86,48 @@ public enum PDFTextExtractor {
         var cmapEntries = 0
         var characters = 0
         var decoders: [OpaquePointer: FontDecoder] = [:]
-        let deadline: Date
+        /// Positioned text (A3): glyph metrics by font dictionary.
+        var metrics: [OpaquePointer: GlyphMetrics] = [:]
+        var deadline: Date
         var expired = false
+        /// Scalars a page may hold (`maxPageCharacters`, or `ExtractionLimits.perPageCharacters`).
+        var pageCharacterCap = PDFTextExtractor.maxPageCharacters
+        /// Extraction sessions (A2): every font's CMap is budgeted on its own (fresh byte and entry counters), so a
+        /// decoder depends only on its font object and can be shared by every page whatever the order.
+        var perFontBudgets = false
+        /// Set from any thread by `PDFExtractionSession.cancel()`; read between operators.
+        let cancelFlag: PDFCancelFlag?
 
-        init(deadline: Date) { self.deadline = deadline }
+        init(deadline: Date, cancelFlag: PDFCancelFlag? = nil) {
+            self.deadline = deadline
+            self.cancelFlag = cancelFlag
+        }
 
         func checkDeadline() -> Bool {
-            if !expired && Date() > deadline { expired = true }
+            if !expired && (Date() > deadline || cancelFlag?.isSet == true) { expired = true }
             return expired
         }
     }
 
     static func pageText(_ page: CGPDFPage, state: DocumentState) -> String {
-        guard let contentBytes = PDFBudget.textContentBytes(page) else { return "" }
+        collect(page, state: state, positioned: false)?.text ?? ""
+    }
+
+    /// Text and quads of a page (A3). Same scan as `pageText`, so `text` is the same string.
+    static func positionedPageText(_ page: CGPDFPage, state: DocumentState) -> PositionedPageText {
+        guard let c = collect(page, state: state, positioned: true), let g = c.geometry else { return .empty }
+        return g.result(text: c.text)
+    }
+
+    /// Scans one page. `positioned` also places every glyph (`PageCollector.geometry`). nil for pages whose content
+    /// exceeds the budget or that cannot be scanned.
+    static func collect(_ page: CGPDFPage, state: DocumentState, positioned: Bool) -> PageCollector? {
+        guard let contentBytes = PDFBudget.textContentBytes(page) else { return nil }
         let collector = PageCollector(state: state)
+        if positioned { collector.geometry = PageGeometry(display: displayTransform(page)) }
         collector.formBudget = PDFBudget.maxContentBytes - contentBytes
         collector.resources = page.dictionary.flatMap { PDFBudget.inheritedResources($0) }
-        guard let table = CGPDFOperatorTableCreate() else { return "" }
+        guard let table = CGPDFOperatorTableCreate() else { return nil }
         defer { CGPDFOperatorTableRelease(table) }
         collector.table = table
         func me(_ info: UnsafeMutableRawPointer?) -> PageCollector? {
@@ -100,6 +138,7 @@ public enum PDFTextExtractor {
             var size: CGPDFReal = 0
             _ = CGPDFScannerPopNumber(scanner, &size)
             c.fontSize = size.isFinite ? abs(size) : 0
+            c.geometry?.fontSize = size.isFinite ? Double(size) : 0
             var name: UnsafePointer<CChar>?
             if CGPDFScannerPopName(scanner, &name), let name { c.setFont(name, scanner: scanner) }
         }
@@ -111,7 +150,9 @@ public enum PDFTextExtractor {
         CGPDFOperatorTableSetCallback(table, "'") { scanner, info in
             guard let c = me(info), c.step(scanner) else { return }
             c.objectStart = false
-            c.newline(); c.lineY = nil; c.unknownPosition(); c.show(scanner)
+            c.newline(); c.lineY = nil; c.unknownPosition()
+            c.geometry?.nextLine()
+            c.show(scanner)
         }
         CGPDFOperatorTableSetCallback(table, "\"") { scanner, info in
             guard let c = me(info), c.step(scanner) else { return }
@@ -123,6 +164,7 @@ public enum PDFTextExtractor {
             var ac: CGPDFReal = 0, aw: CGPDFReal = 0
             if CGPDFScannerPopNumber(scanner, &ac), ac.isFinite { c.charSpacing = ac }
             if CGPDFScannerPopNumber(scanner, &aw), aw.isFinite { c.wordSpacing = aw }
+            c.geometry?.nextLine()
             c.show(str)
         }
         CGPDFOperatorTableSetCallback(table, "BT") { scanner, info in
@@ -133,6 +175,7 @@ public enum PDFTextExtractor {
             c.lineY = 0
             c.scaleY = 1
             c.setMatrix(a: 1, b: 0, c: 0, e: 0)
+            c.geometry?.beginText()
         }
         CGPDFOperatorTableSetCallback(table, "TJ") { scanner, info in
             guard let c = me(info), c.step(scanner) else { return }
@@ -145,31 +188,38 @@ public enum PDFTextExtractor {
                 if CGPDFArrayGetString(array, i, &str), let str {
                     c.show(str)
                 } else if CGPDFArrayGetNumber(array, i, &num) {
-                    if num < -200 { c.current += " " }
+                    if num < -200 { c.insert(" ") }
                     c.adjust(num)
+                    if num.isFinite { c.geometry?.adjust(Double(num), horizontalScale: Double(c.horizontalScale)) }
                 }
             }
         }
-        for op in ["Td", "TD"] {
-            CGPDFOperatorTableSetCallback(table, op) { scanner, info in
-                guard let c = me(info), c.step(scanner) else { return }
-                var ty: CGPDFReal = 0, tx: CGPDFReal = 0
-                guard CGPDFScannerPopNumber(scanner, &ty), ty.isFinite else { return }
-                let hasX = CGPDFScannerPopNumber(scanner, &tx) && tx.isFinite
-                // After BT the matrix is the identity: the object's first line is at y = ty.
-                let judged = c.placeObject(y: ty, scale: 1)
-                if !judged, abs(ty) > c.tolerance(scale: 1) { c.newline() }
-                c.lineY = c.lineY.map { $0 + ty * c.scaleY }
-                c.moveLine(tx: hasX ? tx : nil, ty: ty)
-                if !judged { c.moved() }
+        /// `Td` / `TD` (`TD` also sets the leading to −ty).
+        func move(_ scanner: CGPDFScannerRef, _ info: UnsafeMutableRawPointer?, setsLeading: Bool) {
+            guard let c = me(info), c.step(scanner) else { return }
+            var ty: CGPDFReal = 0, tx: CGPDFReal = 0
+            guard CGPDFScannerPopNumber(scanner, &ty), ty.isFinite else { return }
+            let hasX = CGPDFScannerPopNumber(scanner, &tx) && tx.isFinite
+            if let g = c.geometry {
+                if setsLeading { g.leading = -Double(ty) }
+                g.moveLine(hasX ? Double(tx) : 0, Double(ty))
             }
+            // After BT the matrix is the identity: the object's first line is at y = ty.
+            let judged = c.placeObject(y: ty, scale: 1)
+            if !judged, abs(ty) > c.tolerance(scale: 1) { c.newline() }
+            c.lineY = c.lineY.map { $0 + ty * c.scaleY }
+            c.moveLine(tx: hasX ? tx : nil, ty: ty)
+            if !judged { c.moved() }
         }
+        CGPDFOperatorTableSetCallback(table, "Td") { scanner, info in move(scanner, info, setsLeading: false) }
+        CGPDFOperatorTableSetCallback(table, "TD") { scanner, info in move(scanner, info, setsLeading: true) }
         CGPDFOperatorTableSetCallback(table, "T*") { scanner, info in
             guard let c = me(info), c.step(scanner) else { return }
             c.objectStart = false
             c.newline()
             c.lineY = nil
             c.unknownPosition()
+            c.geometry?.nextLine()
         }
         CGPDFOperatorTableSetCallback(table, "Tm") { scanner, info in
             guard let c = me(info), c.step(scanner) else { return }
@@ -183,6 +233,9 @@ public enum PDFTextExtractor {
             c.lineY = f
             c.scaleY = d
             if hasAB { c.setMatrix(a: a, b: b, c: cc, e: e) } else { c.unknownPosition() }
+            if hasAB, e.isFinite, a.isFinite, b.isFinite {
+                c.geometry?.setMatrix(AffineTransform(a: Double(a), b: Double(b), c: Double(cc), d: Double(d), tx: Double(e), ty: Double(f)))
+            }
             if !judged { c.moved() }
         }
         CGPDFOperatorTableSetCallback(table, "Tc") { scanner, info in
@@ -200,8 +253,36 @@ public enum PDFTextExtractor {
             var v: CGPDFReal = 0
             if CGPDFScannerPopNumber(scanner, &v), v.isFinite { c.horizontalScale = v / 100 }
         }
-        CGPDFOperatorTableSetCallback(table, "q") { _, info in me(info)?.save() }
-        CGPDFOperatorTableSetCallback(table, "Q") { _, info in me(info)?.restore() }
+        CGPDFOperatorTableSetCallback(table, "q") { _, info in
+            guard let c = me(info) else { return }
+            c.save()
+            c.geometry?.save()
+        }
+        CGPDFOperatorTableSetCallback(table, "Q") { _, info in
+            guard let c = me(info) else { return }
+            c.restore()
+            c.geometry?.restore()
+        }
+        if positioned {
+            // Geometry only (A3): not counted as text operators, so the text scan is unchanged.
+            CGPDFOperatorTableSetCallback(table, "cm") { scanner, info in
+                guard let c = me(info), let g = c.geometry else { return }
+                var v = [CGPDFReal](repeating: 0, count: 6)
+                for k in (0..<6).reversed() { guard CGPDFScannerPopNumber(scanner, &v[k]), v[k].isFinite else { return } }
+                g.ctm = AffineTransform(a: Double(v[0]), b: Double(v[1]), c: Double(v[2]), d: Double(v[3]), tx: Double(v[4]), ty: Double(v[5]))
+                    .concatenating(g.ctm)
+            }
+            CGPDFOperatorTableSetCallback(table, "TL") { scanner, info in
+                guard let c = me(info), let g = c.geometry else { return }
+                var v: CGPDFReal = 0
+                if CGPDFScannerPopNumber(scanner, &v), v.isFinite { g.leading = Double(v) }
+            }
+            CGPDFOperatorTableSetCallback(table, "Ts") { scanner, info in
+                guard let c = me(info), let g = c.geometry else { return }
+                var v: CGPDFReal = 0
+                if CGPDFScannerPopNumber(scanner, &v), v.isFinite { g.rise = Double(v) }
+            }
+        }
         CGPDFOperatorTableSetCallback(table, "Do") { scanner, info in
             guard let c = me(info), c.step(scanner) else { return }
             var name: UnsafePointer<CChar>?
@@ -214,7 +295,7 @@ public enum PDFTextExtractor {
         defer { CGPDFScannerRelease(scanner) }
         CGPDFScannerScan(scanner)
         collector.newline()
-        return collector.text
+        return collector
     }
 
     /// Collects the lines of one page.
@@ -260,6 +341,14 @@ public enum PDFTextExtractor {
         /// Worst-case bytes the forms of this page may still decode (`PDFBudget.maxContentBytes` minus the page's own).
         var formBudget = 0
         var activeForms = Set<OpaquePointer>()
+        /// Positioned text (A3): nil unless asked for.
+        var geometry: PageGeometry?
+
+        /// Text the extractor adds (word gaps): no quad.
+        func insert(_ s: String) {
+            current += s
+            geometry?.current.append(contentsOf: Array(repeating: nil, count: s.utf16.count))
+        }
 
         /// The first placement of a text object at `y` (scale of the new matrix): true when it was judged against
         /// the line before its `BT` (a new line, or the same line continued: the separator is decided when text is
@@ -298,7 +387,7 @@ public enum PDFTextExtractor {
             } else {
                 apart = kind == .object
             }
-            if apart { current += " " }
+            if apart { insert(" ") }
         }
 
         func setMatrix(a: CGFloat, b: CGFloat, c: CGFloat, e: CGFloat) {
@@ -350,9 +439,9 @@ public enum PDFTextExtractor {
         var text: String {
             let joined = lines.joined(separator: "\n")
             let scalars = joined.unicodeScalars
-            guard scalars.count > maxPageCharacters else { return joined }
+            guard scalars.count > state.pageCharacterCap else { return joined }
             var out = String.UnicodeScalarView()
-            out.append(contentsOf: scalars.prefix(maxPageCharacters))
+            out.append(contentsOf: scalars.prefix(state.pageCharacterCap))
             return String(out)
         }
 
@@ -368,14 +457,21 @@ public enum PDFTextExtractor {
         }
 
         func newline() {
-            defer { current = ""; pending = nil }
+            defer { current = ""; pending = nil; geometry?.current.removeAll(keepingCapacity: true) }
             guard !full else { return }
-            let line = PDFTextExtractor.clean(current)
+            let line: String
+            if let g = geometry {
+                let (l, q) = PDFTextExtractor.cleanPositioned(current, g.current)
+                line = l
+                if !l.isEmpty { g.lines.append(q) }
+            } else {
+                line = PDFTextExtractor.clean(current)
+            }
             guard !line.isEmpty else { return }
             lines.append(line)
             // Lines plus their separators.
             characters += line.unicodeScalars.count + 1
-            if characters > maxPageCharacters { full = true }
+            if characters > state.pageCharacterCap { full = true }
         }
 
         func show(_ scanner: CGPDFScannerRef) {
@@ -392,7 +488,15 @@ public enum PDFTextExtractor {
         /// Text of a string shown with the current font, and the pen moved past it.
         func append(_ bytes: [UInt8]) {
             let d = decoder ?? FontDecoder.simple
-            current += d.decode(bytes)
+            if let g = geometry {
+                for (code, length, text) in d.codes(bytes, compositeBytes: g.metrics.compositeCodeBytes) {
+                    current += text
+                    g.current.append(contentsOf: g.glyph(code: code, length: length, text: text, charSpacing: Double(charSpacing),
+                                                         wordSpacing: Double(wordSpacing), horizontalScale: Double(horizontalScale)))
+                }
+            } else {
+                current += d.decode(bytes)
+            }
             if let x = textX, let w = d.advance(bytes, size: fontSize, charSpacing: charSpacing, wordSpacing: wordSpacing) {
                 let nx = x + w * horizontalScale * tmA
                 textX = nx.isFinite ? nx : nil
@@ -406,9 +510,25 @@ public enum PDFTextExtractor {
             let content = CGPDFScannerGetContentStream(scanner)
             var font: CGPDFDictionaryRef?
             guard let object = CGPDFContentStreamGetResource(content, "Font", name),
-                  CGPDFObjectGetValue(object, .dictionary, &font), let font else { decoder = nil; return }
+                  CGPDFObjectGetValue(object, .dictionary, &font), let font else {
+                decoder = nil
+                geometry?.metrics = .unknown
+                return
+            }
+            if let g = geometry {
+                if let m = state.metrics[font.rawValue] {
+                    g.metrics = m
+                } else {
+                    let m = GlyphMetrics(font: font)
+                    state.metrics[font.rawValue] = m
+                    g.metrics = m
+                }
+            }
             if let d = state.decoders[font.rawValue] { decoder = d; return }
-            let d = FontDecoder(font: font, cmapBytes: &state.cmapBytes, cmapEntries: &state.cmapEntries)
+            var ownBytes = 0, ownEntries = 0
+            let d = state.perFontBudgets
+                ? FontDecoder(font: font, cmapBytes: &ownBytes, cmapEntries: &ownEntries)
+                : FontDecoder(font: font, cmapBytes: &state.cmapBytes, cmapEntries: &state.cmapEntries)
             state.decoders[font.rawValue] = d
             decoder = d
         }
@@ -445,8 +565,24 @@ public enum PDFTextExtractor {
             enterBlock()
             activeForms.insert(stream.rawValue)
             resources = formResources
+            // Geometry (A3): the form runs with CTM = /Matrix × CTM; everything is restored after it.
+            let geo = geometry.map { g in (g.ctm, g.tm, g.tlm, g.leading, g.rise, g.fontSize, g.metrics, g.stack.count) }
+            if let g = geometry {
+                var m: CGPDFArrayRef?
+                if CGPDFDictionaryGetArray(dict, "Matrix", &m), let m, CGPDFArrayGetCount(m) == 6 {
+                    var v = [Double]()
+                    for k in 0..<6 { if let x = GlyphMetrics.number(m, k) { v.append(x) } }
+                    if v.count == 6 {
+                        g.ctm = AffineTransform(a: v[0], b: v[1], c: v[2], d: v[3], tx: v[4], ty: v[5]).concatenating(g.ctm)
+                    }
+                }
+            }
             CGPDFScannerScan(sub)
             activeForms.remove(stream.rawValue)
+            if let g = geometry, let geo {
+                (g.ctm, g.tm, g.tlm, g.leading, g.rise, g.fontSize, g.metrics) = (geo.0, geo.1, geo.2, geo.3, geo.4, geo.5, geo.6)
+                g.stack.removeLast(max(0, g.stack.count - geo.7))
+            }
             (decoder, fontSize, resources) = (saved.0, saved.1, saved.2)
             savedStates.removeLast(max(0, savedStates.count - saved.3))
             (charSpacing, wordSpacing, horizontalScale) = (saved.4, saved.5, saved.6)

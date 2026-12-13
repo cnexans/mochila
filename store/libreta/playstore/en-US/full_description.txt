@@ -1,0 +1,47 @@
+Notebooks that feel like paper and search like a computer.
+
+Write by hand with S Pen or any active stylus. Type with Markdown and LaTeX. Drop in images. Import a PDF and mark it up. Libreta is made for students, and everything stays on your phone or tablet: no account, no sync, no tracking, no ads.
+
+Heads-up: Libreta's interface is in Spanish for now.
+
+REAL INK
+• Ballpoint, fountain pen, pencil, marker and highlighter, with pressure and tilt
+• Low-latency ink with your stylus; the S Pen side button or the eraser end erases
+• Palm rejection: once the pen is seen, fingers pan and zoom
+• No pen? Draw with your finger
+• Two-finger tap to undo, three-finger tap to redo
+• Shapes you draw snap to clean geometry
+
+LASSO ANYTHING
+• The lasso picks up any element: strokes, text, images, shapes
+• Move, copy or delete a whole selection in one go
+
+MATH, TYPED
+• Text boxes with Markdown
+• LaTeX formulas typeset with MathJax on the device, right next to your handwriting
+
+PDFS YOU CAN WRITE ON
+• Import slides, problem sets and whole books, then annotate them
+• Search the text of your PDFs, including scanned books that carry an OCR text layer
+• Export any notebook to vector PDF or PNG
+
+HANDWRITING TO TEXT
+• Turn handwritten lines into typed Spanish text
+• Recognition runs on the device with Google ML Kit
+• The first time, Libreta asks before downloading the Spanish handwriting model (20 MB, once). After that it works offline
+
+YOUR KIND OF PAPER
+• 10 paper templates × 4 colors × 4 sizes
+• 16 covers, one per subject
+• Folders, favorites, recents, search and a trash can
+• Page thumbnails you reorder by dragging
+• Light and dark theme
+
+LOCAL-FIRST, FOR REAL
+• Your library is a SQLite database on your device
+• No account, no servers of ours, no analytics, no ads
+• Works offline: on the bus, in the basement lab, on a plane
+• Images from your gallery, the camera or any app that shares
+• Share notebooks as .libreta files: they open on every device that runs Libreta
+
+Libreta is open source under the MIT license, and part of Mochila: a growing backpack of apps for students.

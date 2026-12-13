@@ -1,5 +1,5 @@
 import Foundation
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// One scenario (conformance/README.md "Scenarios"): a fresh library, steps run in order, each step's output (or
 /// its error) recorded. Generated ids are named afterwards (`normalize`).
@@ -296,6 +296,10 @@ final class ScenarioRun {
             return .object(["notebook": r.notebook.json, "pageCount": .int(r.pageCount), "elementCount": .int(r.elementCount),
                             "assetCount": .int(r.assetCount)])
         default:
+            // Receiving from other apps (ReceiveConformance.swift).
+            if let v = try runReceive(s) { return v }
+            // Sending apps and permanent deletion (SendersConformance.swift).
+            if let v = try runSenders(s) { return v }
             throw LibretaError(.invalid, "conformance: unknown step \(d)")
         }
     }

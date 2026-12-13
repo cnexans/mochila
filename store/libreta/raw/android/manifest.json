@@ -1,0 +1,199 @@
+{
+  "generated": "2026-12-10",
+  "device": "Android emulator, AVD libreta_e2e (Pixel 9 Pro XL system image, Android 14+), headless, host GPU",
+  "phone": "native display 1344x2992 portrait, density 480 (aspect 2.23:1: taller than Play's 2:1 max, so phone store shots must be cropped/composed, e.g. to 1080x1920 or 1242x2484 inside a frame)",
+  "tablet": "same emulator with `wm size 2560x1600` + `wm density 320` (landscape, 16:10, tablet layout of the app), reset afterwards",
+  "status_bar": "SystemUI demo mode: clock 10:50, full battery, wifi; notifications hidden",
+  "data": "Temporary library only: built with the app's own CLI in a /private/tmp mktemp dir, exported as .libreta/.lienzo and opened in the app with an ACTION_VIEW intent (the app's real import path) after `pm clear`. Apps uninstalled and temp libraries deleted afterwards. UI is the real app, in Spanish.",
+  "capture": "adb exec-out screencap -p (PNG, 32-bit RGBA; flatten to RGB/JPEG before upload: Play rejects alpha in some fields)",
+  "platform_rules": "Android captures: use ONLY in Google Play assets (never in App Store assets).",
+  "app": "libreta",
+  "notes": [
+    "Handwriting is generated strokes (Hershey single-stroke fonts, jittered, with pressure) written through `libreta new stroke --points`; it is real ink rendered by the app's own engine, not a screenshot paste.",
+    "Folders do not travel in .libreta files, so the tablet sidebar shows 'Carpetas' empty.",
+    "Phone shots are 1344x2992 (2.23:1) — over Play's 2:1 limit; compose/crop before upload.",
+    "Live S Pen drawing was not recorded (adb cannot inject realistic multi-point pen strokes); the ink shown was imported."
+  ],
+  "shots": [
+    {
+      "file": "phone-01-library-light.png",
+      "class": "phone",
+      "orientation": "portrait",
+      "theme": "light",
+      "width": 1344,
+      "height": 2992,
+      "bytes": 825382,
+      "shows": "Library 'Todas las libretas': notebook grid with covers (Cálculo II classic-blue, Series de Fourier PDF cover, Variable compleja waves, Física II geometric, Inglés B2 gingham, Biología celular)"
+    },
+    {
+      "file": "phone-02-editor-calculo.png",
+      "class": "phone",
+      "orientation": "portrait",
+      "theme": "light",
+      "width": 1344,
+      "height": 2992,
+      "bytes": 639879,
+      "shows": "Editor, 'Cálculo II' p1 on grid paper: fountain-pen title 'Integrales dobles', handwritten double-integral math with red box around 11/3, typed Markdown+LaTeX box 'Teorema de Fubini', sketches of R and a type-I region with green highlighter; page 2 'Coordenadas polares' starts below (its 2π integral bound reads '2gp' — a seed-script glyph bug, crop it out); toolbar with ballpoint selected"
+    },
+    {
+      "file": "phone-03-pdf-annotated.png",
+      "class": "phone",
+      "orientation": "portrait",
+      "theme": "light",
+      "width": 1344,
+      "height": 2992,
+      "bytes": 703896,
+      "shows": "Imported PDF 'Series de Fourier — Guía 3' annotated: yellow/blue highlighter over PDF text, red ink circle and 'clave!', 'Gibbs ~ 9%' with arrow, pencil margin note, red check"
+    },
+    {
+      "file": "phone-04-editor-variable-compleja.png",
+      "class": "phone",
+      "orientation": "portrait",
+      "theme": "light",
+      "width": 1344,
+      "height": 2992,
+      "bytes": 396190,
+      "shows": "'Variable compleja' on organic (cream) dot paper: pink-highlighted handwritten title, typed Cauchy–Riemann equations (LaTeX), handwritten example with checks, green 'entera!' and complex-plane sketch"
+    },
+    {
+      "file": "phone-05-editor-fisica.png",
+      "class": "phone",
+      "orientation": "portrait",
+      "theme": "light",
+      "width": 1344,
+      "height": 2992,
+      "bytes": 303025,
+      "shows": "'Física II' on ruled paper: 'Ley de Gauss' title, typed Gauss-law box with LaTeX, sphere with field-line arrows and +q, boxed E formula '= ley de Coulomb', yellow highlighter"
+    },
+    {
+      "file": "phone-06-lasso-selection.png",
+      "class": "phone",
+      "orientation": "portrait",
+      "theme": "light",
+      "width": 1344,
+      "height": 2992,
+      "bytes": 158482,
+      "shows": "Lasso (rectangular) selecting the handwritten phrase 'Atreverse a pensar / por uno mismo' in 'Filosofía', with the selection action bar (convert to text, color, copy, cut, duplicate…)"
+    },
+    {
+      "file": "phone-07-handwriting-to-text-dialog.png",
+      "class": "phone",
+      "orientation": "portrait",
+      "theme": "light",
+      "width": 1344,
+      "height": 2992,
+      "bytes": 155109,
+      "shows": "'Convertir a texto' dialog: on-device ML Kit read the ink as 'Atreverse a pensar / por uno mismo' (real recognition, model downloaded with the app's consent dialog); option 'Mantener la tinta y añadir el texto debajo'"
+    },
+    {
+      "file": "phone-08-handwriting-to-text-result.png",
+      "class": "phone",
+      "orientation": "portrait",
+      "theme": "light",
+      "width": 1344,
+      "height": 2992,
+      "bytes": 204982,
+      "shows": "Result: handwritten lines kept, typed text 'Atreverse a pensar / por uno mismo' added below them; cursive notes 'sapere aude — Ilustracion'"
+    },
+    {
+      "file": "phone-09-library-dark.png",
+      "class": "phone",
+      "orientation": "portrait",
+      "theme": "dark",
+      "width": 1344,
+      "height": 2992,
+      "bytes": 1015601,
+      "shows": "Library in dark theme (Filosofía first, then Cálculo II, Fourier PDF, Variable compleja…)"
+    },
+    {
+      "file": "phone-10-editor-calculo-dark.png",
+      "class": "phone",
+      "orientation": "portrait",
+      "theme": "dark",
+      "width": 1344,
+      "height": 2992,
+      "bytes": 640254,
+      "shows": "'Cálculo II' editor in dark theme (page stays paper-white), fountain pen selected"
+    },
+    {
+      "file": "phone-11-pdf-dark.png",
+      "class": "phone",
+      "orientation": "portrait",
+      "theme": "dark",
+      "width": 1344,
+      "height": 2992,
+      "bytes": 703850,
+      "shows": "Annotated Fourier PDF in dark theme, fountain pen selected"
+    },
+    {
+      "file": "tablet-01-library-light.png",
+      "class": "tablet",
+      "orientation": "landscape",
+      "theme": "light",
+      "width": 2560,
+      "height": 1600,
+      "bytes": 551516,
+      "shows": "Tablet library: sidebar (Biblioteca: Todas las libretas, Favoritas, Recientes, Carpetas, Papelera, 'Biblioteca local de este dispositivo · Sin sincronización · se comparte con .libreta') + 4-column notebook grid"
+    },
+    {
+      "file": "tablet-02-editor-calculo.png",
+      "class": "tablet",
+      "orientation": "landscape",
+      "theme": "light",
+      "width": 2560,
+      "height": 1600,
+      "bytes": 459422,
+      "shows": "Tablet editor, 'Cálculo II' whole page (fit page) with page-thumbnail sidebar and one-row toolbar (pens, colors incl. yellow, widths)"
+    },
+    {
+      "file": "tablet-03-pdf-annotated.png",
+      "class": "tablet",
+      "orientation": "landscape",
+      "theme": "light",
+      "width": 2560,
+      "height": 1600,
+      "bytes": 467367,
+      "shows": "Tablet editor, annotated Fourier PDF page (fit page) with thumbnails"
+    },
+    {
+      "file": "tablet-04-editor-calculo-closeup.png",
+      "class": "tablet",
+      "orientation": "landscape",
+      "theme": "light",
+      "width": 2560,
+      "height": 1600,
+      "bytes": 446961,
+      "shows": "Tablet editor, 'Cálculo II' fit-to-width close-up: big handwritten double-integral math and red box (best 'real ink' hero)"
+    },
+    {
+      "file": "tablet-05-editor-calculo-dark.png",
+      "class": "tablet",
+      "orientation": "landscape",
+      "theme": "dark",
+      "width": 2560,
+      "height": 1600,
+      "bytes": 459210,
+      "shows": "Tablet editor, 'Cálculo II' in dark theme"
+    },
+    {
+      "file": "tablet-06-library-dark.png",
+      "class": "tablet",
+      "orientation": "landscape",
+      "theme": "dark",
+      "width": 2560,
+      "height": 1600,
+      "bytes": 549908,
+      "shows": "Tablet library in dark theme"
+    },
+    {
+      "file": "tablet-07-editor-variable-compleja.png",
+      "class": "tablet",
+      "orientation": "landscape",
+      "theme": "light",
+      "width": 2560,
+      "height": 1600,
+      "bytes": 292585,
+      "shows": "Tablet editor, 'Variable compleja' on cream dot paper"
+    }
+  ]
+}

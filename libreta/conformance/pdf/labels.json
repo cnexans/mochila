@@ -1,0 +1,143 @@
+{
+ "description": "A6 page labels: PDFPageLabels.read / label (r, D, prefixed A with /St 27), roman and letters.",
+ "cases": [
+  {
+   "fn": "pdf.labels",
+   "in": {
+    "file": "pdf/files/reader-navigation.pdf"
+   }
+  },
+  {
+   "fn": "pdf.labels",
+   "in": {
+    "file": "pdf/files/reader-helvetica.pdf"
+   }
+  },
+  {
+   "fn": "pdf.roman",
+   "in": {
+    "n": 1
+   }
+  },
+  {
+   "fn": "pdf.roman",
+   "in": {
+    "n": 4
+   }
+  },
+  {
+   "fn": "pdf.roman",
+   "in": {
+    "n": 9
+   }
+  },
+  {
+   "fn": "pdf.roman",
+   "in": {
+    "n": 14
+   }
+  },
+  {
+   "fn": "pdf.roman",
+   "in": {
+    "n": 40
+   }
+  },
+  {
+   "fn": "pdf.roman",
+   "in": {
+    "n": 90
+   }
+  },
+  {
+   "fn": "pdf.roman",
+   "in": {
+    "n": 400
+   }
+  },
+  {
+   "fn": "pdf.roman",
+   "in": {
+    "n": 1994
+   }
+  },
+  {
+   "fn": "pdf.roman",
+   "in": {
+    "n": 3999
+   }
+  },
+  {
+   "fn": "pdf.roman",
+   "in": {
+    "n": 4999
+   }
+  },
+  {
+   "fn": "pdf.roman",
+   "in": {
+    "n": 5000
+   }
+  },
+  {
+   "fn": "pdf.roman",
+   "in": {
+    "n": 0
+   }
+  },
+  {
+   "fn": "pdf.roman",
+   "in": {
+    "n": -3
+   }
+  },
+  {
+   "fn": "pdf.letters",
+   "in": {
+    "n": 1
+   }
+  },
+  {
+   "fn": "pdf.letters",
+   "in": {
+    "n": 26
+   }
+  },
+  {
+   "fn": "pdf.letters",
+   "in": {
+    "n": 27
+   }
+  },
+  {
+   "fn": "pdf.letters",
+   "in": {
+    "n": 52
+   }
+  },
+  {
+   "fn": "pdf.letters",
+   "in": {
+    "n": 53
+   }
+  },
+  {
+   "fn": "pdf.letters",
+   "in": {
+    "n": 832
+   }
+  },
+  {
+   "fn": "pdf.letters",
+   "in": {
+    "n": 833
+   }
+  },
+  {
+   "fn": "pdf.letters",
+   "in": {
+    "n": 0
+   }
+  }
+ ]
+}

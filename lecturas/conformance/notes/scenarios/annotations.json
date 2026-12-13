@@ -1,0 +1,18 @@
+{"steps": [
+  {"color":"yellow","note":"primera","op":"highlight","out":[[10,30,"yellow","primera"]],"range":[10,30]},
+  {"color":"yellow","note":"segunda","op":"highlight","out":[[10,30,"yellow","primera"],[50,60,"yellow","segunda"]],"range":[50,60]},
+  {"color":"yellow","note":"une","op":"highlight","out":[[10,60,"yellow","primera\nsegunda\nune"]],"range":[25,55]},
+  {"op":"undo","out":[[10,30,"yellow","primera"],[50,60,"yellow","segunda"]]},
+  {"op":"redo","out":[[10,60,"yellow","primera\nsegunda\nune"]]},
+  {"color":"blue","op":"highlight","out":[[10,40,"yellow","primera\nsegunda\nune"],[40,45,"blue",""],[45,60,"yellow",""]],"range":[40,45]},
+  {"color":"green","note":"recorta","op":"highlight","out":[[5,15,"green","recorta"],[15,40,"yellow","primera\nsegunda\nune"],[40,45,"blue",""],[45,60,"yellow",""]],"range":[5,15]},
+  {"color":"pink","note":"todo","op":"highlight","out":[[0,100,"pink","todo"]],"range":[0,100]},
+  {"op":"undo","out":[[5,15,"green","recorta"],[15,40,"yellow","primera\nsegunda\nune"],[40,45,"blue",""],[45,60,"yellow",""]]},
+  {"color":"blue","op":"highlight","out":[[5,15,"green","recorta"],[15,40,"yellow","primera\nsegunda\nune"],[40,45,"blue",""],[45,60,"yellow",""],[70,90,"blue",""]],"range":[70,90]},
+  {"color":"pink","op":"highlight","out":[[5,15,"green","recorta"],[15,40,"yellow","primera\nsegunda\nune"],[40,45,"blue",""],[45,60,"yellow",""],[70,75,"blue",""],[75,80,"pink",""],[80,90,"blue",""]],"range":[75,80]},
+  {"color":"green","index":1,"op":"recolor","out":[[5,15,"green","recorta"],[15,40,"green","primera\nsegunda\nune"],[40,45,"blue",""],[45,60,"yellow",""],[70,75,"blue",""],[75,80,"pink",""],[80,90,"blue",""]]},
+  {"index":0,"op":"delete","out":[[15,40,"green","primera\nsegunda\nune"],[40,45,"blue",""],[45,60,"yellow",""],[70,75,"blue",""],[75,80,"pink",""],[80,90,"blue",""]]},
+  {"op":"undo","out":[[5,15,"green","recorta"],[15,40,"green","primera\nsegunda\nune"],[40,45,"blue",""],[45,60,"yellow",""],[70,75,"blue",""],[75,80,"pink",""],[80,90,"blue",""]]},
+  {"color":"yellow","op":"highlight","out":[[5,15,"green","recorta"],[15,40,"green","primera\nsegunda\nune"],[40,45,"blue",""],[45,1253,"yellow",""]],"range":[58,100000]},
+  {"color":"yellow","op":"highlight","out":{"error":"invalid"},"range":[3,3]}
+]}

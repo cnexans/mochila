@@ -1,0 +1,263 @@
+{
+  "app": "lienzo",
+  "notes": [
+    "Order = story. Every set opens with the canvas and puts the AI agents second (Mac: the canvas leads only until the app fixes the badge offset and the duplicate title seen in the live-agent captures). Live agent sessions (the Claude conectado pill, the live toast with hace N s badges) appear ONLY in the Mac set: agents connect through the lienzo CLI / MCP server on the Mac. The iPad and Android AI panels show a .lienzo built by an agent and opened on the device: the ImportProvenance path, with purple outlines, 'Claude · importado (.lienzo)' badges and the 'Claude añadió… Deshacer todo' toast (iPad fix round 2 capture r7, within the 10 s highlight). Agent cards use the default card color, so the badge and outline, not the fill, are what mark them. Video cards use a self-made neutral thumbnail, never third-party content.",
+    "Headlines <= 6 words, sublines <= ~12 words. Apple sets never mention Android/S Pen; the Android set never mentions Apple/iPad/Mac/Safari.",
+    "Every screenshot must be a real capture of the app (temporary library). The UI is in Spanish in every locale.",
+    "No prices, 'free', rankings or ratings in any caption.",
+    "Round 4: platforms regenerated from templates/campaign.mjs so ids and order match the shipped files.",
+    "Round 5: platforms regenerated from templates/campaign.mjs (new captures r5).",
+    "Fix round 1: platforms regenerated from templates/campaign.mjs (new Lienzo iPad/Mac captures r6; agent panels moved to slot 4).",
+    "Fix round 2: platforms regenerated from templates/campaign.mjs (iPad AI recaptured via .lienzo import, r7; Lienzo sets reordered canvas → AI → activity)."
+  ],
+  "platforms": {
+    "ipad": [
+      {
+        "id": "01-canvas",
+        "shot": "raw/apple/ipad/lienzo-r6-tesis-light-portrait.png",
+        "en": {
+          "headline": "Think on an infinite canvas.",
+          "subline": "Notes, links, videos, images, columns and labeled arrows."
+        },
+        "es": {
+          "headline": "Piensa en un lienzo infinito.",
+          "subline": "Notas, enlaces, videos, imágenes, columnas y flechas con etiqueta."
+        }
+      },
+      {
+        "id": "02-ai",
+        "shot": "raw/apple/ipad/lienzo-r7-calculo-import-ai-light-portrait.png",
+        "en": {
+          "headline": "AI edits, marked.",
+          "subline": "Cards an AI agent added on your Mac show in purple."
+        },
+        "es": {
+          "headline": "Hecho por IA, y se nota.",
+          "subline": "Lo que un agente de IA agregó en tu Mac aparece en morado."
+        }
+      },
+      {
+        "id": "03-activity",
+        "shot": "raw/apple/ipad/lienzo-r5-calculo-activity-light-portrait.png",
+        "en": {
+          "headline": "Every change, undoable.",
+          "subline": "Every batch, yours or an agent’s, with its intent. Undo it in one tap."
+        },
+        "es": {
+          "headline": "Cada cambio, reversible.",
+          "subline": "Cada lote, tuyo o de un agente, con su intención. Deshazlo con un toque."
+        }
+      },
+      {
+        "id": "04-links",
+        "shot": "raw/apple/ipad/lienzo-r5-cap1-light-portrait.png",
+        "en": {
+          "headline": "Paste a link. Get a card.",
+          "subline": "Title, image and source fill in by themselves."
+        },
+        "es": {
+          "headline": "Pega un enlace. Sale una tarjeta.",
+          "subline": "Título, imagen y fuente se completan solos."
+        }
+      },
+      {
+        "id": "05-local-dark",
+        "shot": "raw/apple/ipad/lienzo-r5-cap1-dark-portrait.png",
+        "en": {
+          "headline": "Your boards stay yours.",
+          "subline": "On your device, not on our servers."
+        },
+        "es": {
+          "headline": "Tus tableros son tuyos.",
+          "subline": "En tu dispositivo, no en nuestros servidores."
+        }
+      }
+    ],
+    "android_phone": [
+      {
+        "id": "01-canvas",
+        "shot": "raw/android/phone-r5-01-board.png",
+        "en": {
+          "headline": "Think on an infinite canvas.",
+          "subline": "Notes, links, images, columns and labeled arrows."
+        },
+        "es": {
+          "headline": "Piensa en un lienzo infinito.",
+          "subline": "Notas, enlaces, imágenes, columnas y flechas con etiqueta."
+        }
+      },
+      {
+        "id": "02-ai",
+        "shot": "raw/android/phone-01-board-agent.png",
+        "en": {
+          "headline": "Made with AI? Still marked.",
+          "subline": "Open a .lienzo an AI agent built on your computer: its cards arrive marked."
+        },
+        "es": {
+          "headline": "¿Lo hizo una IA? Queda marcado.",
+          "subline": "Abre un .lienzo que armó un agente de IA en tu computadora: sus tarjetas llegan marcadas."
+        }
+      },
+      {
+        "id": "03-activity",
+        "shot": "raw/android/phone-r3-03-activity.png",
+        "en": {
+          "headline": "Every change, undoable.",
+          "subline": "Every import is a batch. Undo it in one tap."
+        },
+        "es": {
+          "headline": "Cada cambio, reversible.",
+          "subline": "Cada importación es un lote. Deshazla con un toque."
+        }
+      },
+      {
+        "id": "04-tree",
+        "shot": "raw/android/phone-r3-02-tree.png",
+        "en": {
+          "headline": "Boards inside boards.",
+          "subline": "Semesters, subjects, exams: a tree for everything."
+        },
+        "es": {
+          "headline": "Tableros dentro de tableros.",
+          "subline": "Semestres, materias, parciales: un árbol para todo."
+        }
+      },
+      {
+        "id": "05-local-dark",
+        "shot": "raw/android/phone-r5-04-board-dark.png",
+        "en": {
+          "headline": "Your boards stay yours.",
+          "subline": "On your device, not on our servers."
+        },
+        "es": {
+          "headline": "Tus tableros son tuyos.",
+          "subline": "En tu dispositivo, no en nuestros servidores."
+        }
+      }
+    ],
+    "android_tablet": [
+      {
+        "id": "01-canvas",
+        "shot": "raw/android/tablet-r5-01-board.png",
+        "en": {
+          "headline": "Think on an infinite canvas.",
+          "subline": "Notes, links, images and arrows."
+        },
+        "es": {
+          "headline": "Piensa en un lienzo infinito.",
+          "subline": "Notas, enlaces, imágenes y flechas."
+        }
+      },
+      {
+        "id": "02-ai",
+        "shot": "raw/android/tablet-01-board-agent.png",
+        "en": {
+          "headline": "Made with AI? Still marked.",
+          "subline": "Worked with an AI agent on your computer? Open the .lienzo here: its cards stay marked."
+        },
+        "es": {
+          "headline": "¿Lo hizo una IA? Queda marcado.",
+          "subline": "¿Trabajaste con un agente de IA en tu computadora? Abre el .lienzo aquí: sus tarjetas siguen marcadas."
+        }
+      },
+      {
+        "id": "03-activity",
+        "shot": "raw/android/tablet-r3-02-activity.png",
+        "en": {
+          "headline": "Every change, undoable.",
+          "subline": "Every import is a batch. Undo it in one tap."
+        },
+        "es": {
+          "headline": "Cada cambio, reversible.",
+          "subline": "Cada importación es un lote. Deshazla con un toque."
+        }
+      },
+      {
+        "id": "04-tree",
+        "shot": "raw/android/tablet-r5-01-board.png",
+        "en": {
+          "headline": "Boards inside boards.",
+          "subline": "Semesters, subjects, exams: a tree for everything, next to the board."
+        },
+        "es": {
+          "headline": "Tableros dentro de tableros.",
+          "subline": "Semestres, materias, parciales: un árbol para todo, junto al tablero."
+        }
+      },
+      {
+        "id": "05-local-dark",
+        "shot": "raw/android/tablet-r5-03-board-dark.png",
+        "en": {
+          "headline": "Your boards stay yours.",
+          "subline": "On your device, not on our servers."
+        },
+        "es": {
+          "headline": "Tus tableros son tuyos.",
+          "subline": "En tu dispositivo, no en nuestros servidores."
+        }
+      }
+    ],
+    "mac": [
+      {
+        "id": "01-canvas",
+        "shot": "raw/apple/mac/lienzo-mac-r6-metodo-light.png",
+        "en": {
+          "headline": "Think on an infinite canvas.",
+          "subline": "Notes, links, videos, images, columns and labeled arrows."
+        },
+        "es": {
+          "headline": "Piensa en un lienzo infinito.",
+          "subline": "Notas, enlaces, videos, imágenes, columnas y flechas con etiqueta."
+        }
+      },
+      {
+        "id": "02-agent-live",
+        "shot": "raw/apple/mac/lienzo-mac-r6-calculo-live-light.png",
+        "en": {
+          "headline": "An AI at the table.",
+          "subline": "Your AI agent edits your boards. You watch it, live, in purple."
+        },
+        "es": {
+          "headline": "Una IA en la mesa.",
+          "subline": "Tu agente de IA edita tus tableros. Tú lo ves, en vivo, en morado."
+        }
+      },
+      {
+        "id": "03-undo-batch",
+        "shot": "raw/apple/mac/lienzo-mac-r6-fisica-live-light.png",
+        "en": {
+          "headline": "Undo a whole batch.",
+          "subline": "Every agent batch carries its intent. One click takes it all back."
+        },
+        "es": {
+          "headline": "Deshaz un lote entero.",
+          "subline": "Cada lote del agente trae su intención. Un clic lo deshace todo."
+        }
+      },
+      {
+        "id": "04-links",
+        "shot": "raw/apple/mac/lienzo-mac-r6-marco-light.png",
+        "en": {
+          "headline": "Paste a link. Get a card.",
+          "subline": "Title, image and source fill in by themselves."
+        },
+        "es": {
+          "headline": "Pega un enlace. Sale una tarjeta.",
+          "subline": "Título, imagen y fuente se completan solos."
+        }
+      },
+      {
+        "id": "05-tree",
+        "shot": "raw/apple/mac/lienzo-mac-r6-parcial2-dark.png",
+        "en": {
+          "headline": "Boards inside boards.",
+          "subline": "Semesters, subjects, exams. No account, no ads, open source."
+        },
+        "es": {
+          "headline": "Tableros dentro de tableros.",
+          "subline": "Semestres, materias, parciales. Sin cuenta, sin anuncios, código abierto."
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,1 @@
+Notes, links, videos and images on an infinite canvas. AI agents edit your boards with you: every change shows live, in purple, and undoes in one click.

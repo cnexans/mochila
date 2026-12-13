@@ -1,0 +1,7 @@
+{
+  "name": "mochila-store-assets",
+  "private": true,
+  "description": "Renders the App Store / Google Play graphics in templates/ with headless Chrome.",
+  "scripts": { "render": "node templates/render.mjs", "check": "python3 scripts/check_metadata.py --readme && python3 templates/gallery.py" },
+  "devDependencies": { "playwright-core": "^1.49.0" }
+}

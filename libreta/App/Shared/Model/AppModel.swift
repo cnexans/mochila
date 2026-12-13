@@ -38,6 +38,15 @@ final class AppModel {
             render = RenderService(store: store)
             thumbnails = RenderService(store: store, label: "dev.libreta.thumbnails", qos: .utility)
             library = LibraryModel(store: store)
+            #if os(iOS)
+            // Files iOS copied into Documents/Inbox for us (LibraryModel.inboxDirectory): deleted once imported;
+            // what an earlier run left behind goes now.
+            if let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+                let inbox = documents.appendingPathComponent("Inbox", isDirectory: true)
+                library?.inboxDirectory = inbox
+                DispatchQueue.global(qos: .utility).async { LibraryModel.sweepInbox(inbox) }
+            }
+            #endif
             // Launch maintenance: trash older than 30 days, old undo history, unreferenced assets (off the main thread).
             DispatchQueue.global(qos: .utility).async {
                 _ = try? store.runMaintenance()
@@ -82,15 +91,20 @@ final class AppModel {
 
     // MARK: Files from outside (Finder, drag onto the Dock icon, share)
 
-    /// Imports `.libreta` and PDF files; opens the last imported notebook.
+    /// Imports `.libreta` and PDF files and opens the last notebook. A `.libreta` sent by another app (Lecturas'
+    /// «Enviar notas» / «Enviar página actual») is received into its notebook (`openArchive`), which opens at the
+    /// first appended page (at its last page when everything had already arrived) with the confirmation banner.
+    /// Opening the notebook that is already in the editor reloads it, so the new pages show.
     func open(urls: [URL]) {
         guard let library else { pendingOpenURLs += urls; return }
-        var last: Notebook?
+        var last: (notebook: Notebook, pageId: String?)?
         for url in urls {
-            last = library.importFile(url) ?? last
+            if let n = library.importFile(url) {
+                last = (n, library.lastReceive.flatMap { library.pageToOpen(after: $0) })
+            }
             if let m = library.message { message = m; library.message = nil }
         }
-        if let last { openNotebook(last.id) }
+        if let last { openNotebook(last.notebook.id, pageId: last.pageId) }
     }
 
     func flushPendingOpens() {

@@ -1,0 +1,25 @@
+{"groups": [
+ {"fn": "textkey.lower", "cases": [
+  {"in":"ΟΔΟΣ","out":"οδοσ"},
+  {"in":"Σοφία ΚΑΙ ΟΔΟΣ","out":"σοφία και οδοσ"},
+  {"in":"İSTANBUL","out":"i̇stanbul"},
+  {"in":"ÀÉÎÕÜ","out":"àéîõü"},
+  {"in":"Straße","out":"straße"},
+  {"in":"ǅungla","out":"ǆungla"},
+  {"in":"ＡＢＣ","out":"ａｂｃ"}
+ ]},
+ {"fn": "textkey.coverTitleKey", "cases": [
+  {"in":"  Ñandú   Azul ","out":"nandu azul"},
+  {"in":"","out":"sin titulo"},
+  {"in":"Cien años de soledad","out":"cien anos de soledad"},
+  {"in":"ΟΔΟΣ","out":"οδοσ"},
+  {"in":"İSTANBUL","out":"istanbul"},
+  {"in":"ﬁnal","out":"final"},
+  {"in":"Ⅻ capítulos","out":"xii capitulos"}
+ ]},
+ {"fn": "textkey.fileNameKey", "cases": [
+  {"in":"Ana - Título.pdf","out":"ana - título.pdf"},
+  {"in":"ANA - TÍTULO.PDF","out":"ana - título.pdf"},
+  {"in":"Σ.pdf","out":"σ.pdf"}
+ ]}
+]}

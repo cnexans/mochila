@@ -1,7 +1,7 @@
 import { defineConfig } from "astro/config";
 
 export default defineConfig({
-  site: "https://mochila.example",
+  site: "https://mochila.page",
   output: "static",
   trailingSlash: "ignore",
   build: { inlineStylesheets: "always" },

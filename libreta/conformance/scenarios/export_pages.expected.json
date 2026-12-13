@@ -1,0 +1,1197 @@
+{
+  "steps": [
+    {
+      "do": "createNotebook",
+      "out": {
+        "cover": {
+          "color": "#2F4A3A",
+          "design": "classic-green",
+          "showTitle": true
+        },
+        "createdAt": "@t",
+        "defaultPaper": {
+          "color": "organic",
+          "height": 841.89,
+          "margin": false,
+          "orientation": "portrait",
+          "size": "a4",
+          "template": "ruled-medium",
+          "width": 595.28
+        },
+        "deletedAt": null,
+        "favorite": false,
+        "folderId": null,
+        "id": "@nb",
+        "lastPageId": null,
+        "openedAt": null,
+        "sortKey": "a0",
+        "title": "Notas — Física",
+        "updatedAt": "@t"
+      },
+      "step": 0
+    },
+    {
+      "do": "addPage",
+      "out": {
+        "op": null,
+        "page": {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p2",
+          "notebookId": "@nb",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a1",
+          "updatedAt": "@t"
+        }
+      },
+      "step": 1
+    },
+    {
+      "do": "addPage",
+      "out": {
+        "op": null,
+        "page": {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@p3",
+          "notebookId": "@nb",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a2",
+          "updatedAt": "@t"
+        }
+      },
+      "step": 2
+    },
+    {
+      "do": "importImage",
+      "out": {
+        "byteSize": 163,
+        "createdAt": "@t",
+        "height": 3,
+        "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+        "mime": "image/png",
+        "pageCount": null,
+        "width": 4
+      },
+      "step": 3
+    },
+    {
+      "do": "addElements",
+      "out": {
+        "elements": [
+          {
+            "bounds": {
+              "h": 40,
+              "w": 300,
+              "x": 40,
+              "y": 40
+            },
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#1C1C1EFF",
+              "font": "system",
+              "frame": {
+                "h": 40,
+                "w": 300,
+                "x": 40,
+                "y": 40
+              },
+              "markdown": "uno",
+              "math": [],
+              "mode": "plain",
+              "size": 16
+            },
+            "id": "@id1",
+            "kind": "text",
+            "pageId": "@id2",
+            "updatedAt": "@t",
+            "zKey": "a0"
+          },
+          {
+            "bounds": {
+              "h": 6.050000000000001,
+              "w": 96,
+              "x": 7,
+              "y": 7
+            },
+            "createdAt": "@t",
+            "data": {
+              "color": "#1C1C1EFF",
+              "tool": "ballpoint",
+              "width": 2
+            },
+            "id": "@id3",
+            "kind": "stroke",
+            "pageId": "@id2",
+            "stroke": "TEJTMQIAAAAAkAOQA4AAAACQHAKZAAAI",
+            "updatedAt": "@t",
+            "zKey": "a1"
+          }
+        ],
+        "op": null
+      },
+      "step": 4
+    },
+    {
+      "do": "addElements",
+      "out": {
+        "elements": [
+          {
+            "bounds": {
+              "h": 40,
+              "w": 300,
+              "x": 40,
+              "y": 40
+            },
+            "createdAt": "@t",
+            "data": {
+              "align": "left",
+              "color": "#1C1C1EFF",
+              "font": "system",
+              "frame": {
+                "h": 40,
+                "w": 300,
+                "x": 40,
+                "y": 40
+              },
+              "markdown": "tres",
+              "math": [],
+              "mode": "plain",
+              "size": 16
+            },
+            "id": "@id4",
+            "kind": "text",
+            "pageId": "@p3",
+            "updatedAt": "@t",
+            "zKey": "a0"
+          },
+          {
+            "bounds": {
+              "h": 50,
+              "w": 100,
+              "x": 0,
+              "y": 0
+            },
+            "createdAt": "@t",
+            "data": {
+              "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+              "frame": {
+                "h": 50,
+                "w": 100,
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0
+            },
+            "id": "@id5",
+            "kind": "image",
+            "pageId": "@p3",
+            "updatedAt": "@t",
+            "zKey": "a1"
+          }
+        ],
+        "op": null
+      },
+      "step": 5
+    },
+    {
+      "do": "exportPages",
+      "out": {
+        "archive": {
+          "append": {
+            "items": [
+              {
+                "key": "hoja-1",
+                "pageId": "@id2"
+              },
+              {
+                "key": "hoja-3",
+                "pageId": "@p3"
+              }
+            ],
+            "notebookKey": "lecturas-book:abc",
+            "source": "Lecturas",
+            "title": "Notas — Física"
+          },
+          "assets": [
+            {
+              "data": "<163 bytes>",
+              "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+              "mime": "image/png"
+            }
+          ],
+          "elements": [
+            {
+              "createdAt": "@t",
+              "data": {
+                "align": "left",
+                "color": "#1C1C1EFF",
+                "font": "system",
+                "frame": {
+                  "h": 40,
+                  "w": 300,
+                  "x": 40,
+                  "y": 40
+                },
+                "markdown": "uno",
+                "math": [],
+                "mode": "plain",
+                "size": 16
+              },
+              "id": "@id1",
+              "kind": "text",
+              "pageId": "@id2",
+              "updatedAt": "@t",
+              "zKey": "a0"
+            },
+            {
+              "createdAt": "@t",
+              "data": {
+                "color": "#1C1C1EFF",
+                "tool": "ballpoint",
+                "width": 2
+              },
+              "id": "@id3",
+              "kind": "stroke",
+              "pageId": "@id2",
+              "stroke": "TEJTMQIAAAAAkAOQA4AAAACQHAKZAAAI",
+              "updatedAt": "@t",
+              "zKey": "a1"
+            },
+            {
+              "createdAt": "@t",
+              "data": {
+                "align": "left",
+                "color": "#1C1C1EFF",
+                "font": "system",
+                "frame": {
+                  "h": 40,
+                  "w": 300,
+                  "x": 40,
+                  "y": 40
+                },
+                "markdown": "tres",
+                "math": [],
+                "mode": "plain",
+                "size": 16
+              },
+              "id": "@id4",
+              "kind": "text",
+              "pageId": "@p3",
+              "updatedAt": "@t",
+              "zKey": "a0"
+            },
+            {
+              "createdAt": "@t",
+              "data": {
+                "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+                "frame": {
+                  "h": 50,
+                  "w": 100,
+                  "x": 0,
+                  "y": 0
+                },
+                "rotation": 0
+              },
+              "id": "@id5",
+              "kind": "image",
+              "pageId": "@p3",
+              "updatedAt": "@t",
+              "zKey": "a1"
+            }
+          ],
+          "format": "libreta",
+          "notebook": {
+            "cover": {
+              "color": "#2F4A3A",
+              "design": "classic-green",
+              "showTitle": true
+            },
+            "createdAt": "@t",
+            "defaultPaper": {
+              "color": "organic",
+              "height": 841.89,
+              "margin": false,
+              "orientation": "portrait",
+              "size": "a4",
+              "template": "ruled-medium",
+              "width": 595.28
+            },
+            "id": "@nb",
+            "title": "Notas — Física",
+            "updatedAt": "@t"
+          },
+          "pages": [
+            {
+              "background": null,
+              "bookmarked": false,
+              "createdAt": "@t",
+              "id": "@id2",
+              "paper": {
+                "color": "organic",
+                "height": 841.89,
+                "margin": false,
+                "orientation": "portrait",
+                "size": "a4",
+                "template": "ruled-medium",
+                "width": 595.28
+              },
+              "sortKey": "a0",
+              "updatedAt": "@t"
+            },
+            {
+              "background": null,
+              "bookmarked": false,
+              "createdAt": "@t",
+              "id": "@p3",
+              "paper": {
+                "color": "organic",
+                "height": 841.89,
+                "margin": false,
+                "orientation": "portrait",
+                "size": "a4",
+                "template": "ruled-medium",
+                "width": 595.28
+              },
+              "sortKey": "a2",
+              "updatedAt": "@t"
+            }
+          ],
+          "version": 1
+        },
+        "canonical": true,
+        "sameAsExportNotebook": false
+      },
+      "step": 6
+    },
+    {
+      "do": "exportPages",
+      "out": {
+        "archive": {
+          "assets": [
+            {
+              "data": "<163 bytes>",
+              "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+              "mime": "image/png"
+            }
+          ],
+          "elements": [
+            {
+              "createdAt": "@t",
+              "data": {
+                "align": "left",
+                "color": "#1C1C1EFF",
+                "font": "system",
+                "frame": {
+                  "h": 40,
+                  "w": 300,
+                  "x": 40,
+                  "y": 40
+                },
+                "markdown": "uno",
+                "math": [],
+                "mode": "plain",
+                "size": 16
+              },
+              "id": "@id1",
+              "kind": "text",
+              "pageId": "@id2",
+              "updatedAt": "@t",
+              "zKey": "a0"
+            },
+            {
+              "createdAt": "@t",
+              "data": {
+                "color": "#1C1C1EFF",
+                "tool": "ballpoint",
+                "width": 2
+              },
+              "id": "@id3",
+              "kind": "stroke",
+              "pageId": "@id2",
+              "stroke": "TEJTMQIAAAAAkAOQA4AAAACQHAKZAAAI",
+              "updatedAt": "@t",
+              "zKey": "a1"
+            },
+            {
+              "createdAt": "@t",
+              "data": {
+                "align": "left",
+                "color": "#1C1C1EFF",
+                "font": "system",
+                "frame": {
+                  "h": 40,
+                  "w": 300,
+                  "x": 40,
+                  "y": 40
+                },
+                "markdown": "tres",
+                "math": [],
+                "mode": "plain",
+                "size": 16
+              },
+              "id": "@id4",
+              "kind": "text",
+              "pageId": "@p3",
+              "updatedAt": "@t",
+              "zKey": "a0"
+            },
+            {
+              "createdAt": "@t",
+              "data": {
+                "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+                "frame": {
+                  "h": 50,
+                  "w": 100,
+                  "x": 0,
+                  "y": 0
+                },
+                "rotation": 0
+              },
+              "id": "@id5",
+              "kind": "image",
+              "pageId": "@p3",
+              "updatedAt": "@t",
+              "zKey": "a1"
+            }
+          ],
+          "format": "libreta",
+          "notebook": {
+            "cover": {
+              "color": "#2F4A3A",
+              "design": "classic-green",
+              "showTitle": true
+            },
+            "createdAt": "@t",
+            "defaultPaper": {
+              "color": "organic",
+              "height": 841.89,
+              "margin": false,
+              "orientation": "portrait",
+              "size": "a4",
+              "template": "ruled-medium",
+              "width": 595.28
+            },
+            "id": "@nb",
+            "title": "Notas — Física",
+            "updatedAt": "@t"
+          },
+          "pages": [
+            {
+              "background": null,
+              "bookmarked": false,
+              "createdAt": "@t",
+              "id": "@id2",
+              "paper": {
+                "color": "organic",
+                "height": 841.89,
+                "margin": false,
+                "orientation": "portrait",
+                "size": "a4",
+                "template": "ruled-medium",
+                "width": 595.28
+              },
+              "sortKey": "a0",
+              "updatedAt": "@t"
+            },
+            {
+              "background": null,
+              "bookmarked": false,
+              "createdAt": "@t",
+              "id": "@p2",
+              "paper": {
+                "color": "organic",
+                "height": 841.89,
+                "margin": false,
+                "orientation": "portrait",
+                "size": "a4",
+                "template": "ruled-medium",
+                "width": 595.28
+              },
+              "sortKey": "a1",
+              "updatedAt": "@t"
+            },
+            {
+              "background": null,
+              "bookmarked": false,
+              "createdAt": "@t",
+              "id": "@p3",
+              "paper": {
+                "color": "organic",
+                "height": 841.89,
+                "margin": false,
+                "orientation": "portrait",
+                "size": "a4",
+                "template": "ruled-medium",
+                "width": 595.28
+              },
+              "sortKey": "a2",
+              "updatedAt": "@t"
+            }
+          ],
+          "version": 1
+        },
+        "canonical": true,
+        "sameAsExportNotebook": true
+      },
+      "step": 7
+    },
+    {
+      "do": "exportPages",
+      "out": {
+        "archive": {
+          "assets": [],
+          "elements": [],
+          "format": "libreta",
+          "notebook": {
+            "cover": {
+              "color": "#2F4A3A",
+              "design": "classic-green",
+              "showTitle": true
+            },
+            "createdAt": "@t",
+            "defaultPaper": {
+              "color": "organic",
+              "height": 841.89,
+              "margin": false,
+              "orientation": "portrait",
+              "size": "a4",
+              "template": "ruled-medium",
+              "width": 595.28
+            },
+            "id": "@nb",
+            "title": "Notas — Física",
+            "updatedAt": "@t"
+          },
+          "pages": [
+            {
+              "background": null,
+              "bookmarked": false,
+              "createdAt": "@t",
+              "id": "@p2",
+              "paper": {
+                "color": "organic",
+                "height": 841.89,
+                "margin": false,
+                "orientation": "portrait",
+                "size": "a4",
+                "template": "ruled-medium",
+                "width": 595.28
+              },
+              "sortKey": "a1",
+              "updatedAt": "@t"
+            }
+          ],
+          "version": 1
+        },
+        "canonical": true,
+        "sameAsExportNotebook": false
+      },
+      "step": 8
+    },
+    {
+      "do": "exportPages",
+      "out": {
+        "archive": {
+          "append": {
+            "items": [
+              {
+                "key": "a",
+                "pageId": "@id2"
+              },
+              {
+                "key": "b",
+                "pageId": "@p2"
+              },
+              {
+                "key": "c",
+                "pageId": "@p3"
+              }
+            ],
+            "notebookKey": "k",
+            "source": "L",
+            "title": "t"
+          },
+          "assets": [
+            {
+              "data": "<163 bytes>",
+              "id": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+              "mime": "image/png"
+            }
+          ],
+          "elements": [
+            {
+              "createdAt": "@t",
+              "data": {
+                "align": "left",
+                "color": "#1C1C1EFF",
+                "font": "system",
+                "frame": {
+                  "h": 40,
+                  "w": 300,
+                  "x": 40,
+                  "y": 40
+                },
+                "markdown": "uno",
+                "math": [],
+                "mode": "plain",
+                "size": 16
+              },
+              "id": "@id1",
+              "kind": "text",
+              "pageId": "@id2",
+              "updatedAt": "@t",
+              "zKey": "a0"
+            },
+            {
+              "createdAt": "@t",
+              "data": {
+                "color": "#1C1C1EFF",
+                "tool": "ballpoint",
+                "width": 2
+              },
+              "id": "@id3",
+              "kind": "stroke",
+              "pageId": "@id2",
+              "stroke": "TEJTMQIAAAAAkAOQA4AAAACQHAKZAAAI",
+              "updatedAt": "@t",
+              "zKey": "a1"
+            },
+            {
+              "createdAt": "@t",
+              "data": {
+                "align": "left",
+                "color": "#1C1C1EFF",
+                "font": "system",
+                "frame": {
+                  "h": 40,
+                  "w": 300,
+                  "x": 40,
+                  "y": 40
+                },
+                "markdown": "tres",
+                "math": [],
+                "mode": "plain",
+                "size": 16
+              },
+              "id": "@id4",
+              "kind": "text",
+              "pageId": "@p3",
+              "updatedAt": "@t",
+              "zKey": "a0"
+            },
+            {
+              "createdAt": "@t",
+              "data": {
+                "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+                "frame": {
+                  "h": 50,
+                  "w": 100,
+                  "x": 0,
+                  "y": 0
+                },
+                "rotation": 0
+              },
+              "id": "@id5",
+              "kind": "image",
+              "pageId": "@p3",
+              "updatedAt": "@t",
+              "zKey": "a1"
+            }
+          ],
+          "format": "libreta",
+          "notebook": {
+            "cover": {
+              "color": "#2F4A3A",
+              "design": "classic-green",
+              "showTitle": true
+            },
+            "createdAt": "@t",
+            "defaultPaper": {
+              "color": "organic",
+              "height": 841.89,
+              "margin": false,
+              "orientation": "portrait",
+              "size": "a4",
+              "template": "ruled-medium",
+              "width": 595.28
+            },
+            "id": "@nb",
+            "title": "Notas — Física",
+            "updatedAt": "@t"
+          },
+          "pages": [
+            {
+              "background": null,
+              "bookmarked": false,
+              "createdAt": "@t",
+              "id": "@id2",
+              "paper": {
+                "color": "organic",
+                "height": 841.89,
+                "margin": false,
+                "orientation": "portrait",
+                "size": "a4",
+                "template": "ruled-medium",
+                "width": 595.28
+              },
+              "sortKey": "a0",
+              "updatedAt": "@t"
+            },
+            {
+              "background": null,
+              "bookmarked": false,
+              "createdAt": "@t",
+              "id": "@p2",
+              "paper": {
+                "color": "organic",
+                "height": 841.89,
+                "margin": false,
+                "orientation": "portrait",
+                "size": "a4",
+                "template": "ruled-medium",
+                "width": 595.28
+              },
+              "sortKey": "a1",
+              "updatedAt": "@t"
+            },
+            {
+              "background": null,
+              "bookmarked": false,
+              "createdAt": "@t",
+              "id": "@p3",
+              "paper": {
+                "color": "organic",
+                "height": 841.89,
+                "margin": false,
+                "orientation": "portrait",
+                "size": "a4",
+                "template": "ruled-medium",
+                "width": 595.28
+              },
+              "sortKey": "a2",
+              "updatedAt": "@t"
+            }
+          ],
+          "version": 1
+        },
+        "canonical": true,
+        "sameAsExportNotebook": false
+      },
+      "step": 9
+    },
+    {
+      "do": "exportPages",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: append.notebookKey no es válido"
+        }
+      },
+      "step": 10
+    },
+    {
+      "do": "exportPages",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: append.source no es válido"
+        }
+      },
+      "step": 11
+    },
+    {
+      "do": "exportPages",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: append.items no coincide con las páginas del archivo"
+        }
+      },
+      "step": 12
+    },
+    {
+      "do": "exportPages",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: append.items[0].key no es válida"
+        }
+      },
+      "step": 13
+    },
+    {
+      "do": "exportPages",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: append.items no coincide con las páginas del archivo"
+        }
+      },
+      "step": 14
+    },
+    {
+      "do": "exportPages",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "El archivo .libreta no es válido: append.items tiene claves repetidas"
+        }
+      },
+      "step": 15
+    },
+    {
+      "do": "exportPages",
+      "out": {
+        "error": {
+          "code": "not_found",
+          "message": "No se encontró la página: zzzzzzzzzzzzzzzz"
+        }
+      },
+      "step": 16
+    },
+    {
+      "do": "exportPages",
+      "out": {
+        "error": {
+          "code": "invalid",
+          "message": "No hay páginas para exportar"
+        }
+      },
+      "step": 17
+    },
+    {
+      "do": "createNotebookWithId",
+      "out": {
+        "firstPage": {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id6",
+          "notebookId": "@t",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a0",
+          "updatedAt": "@t"
+        },
+        "notebook": {
+          "cover": {
+            "color": "#2F4A3A",
+            "design": "classic-green",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@t",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a1",
+          "title": "Con Papelera",
+          "updatedAt": "@t"
+        }
+      },
+      "step": 18
+    },
+    {
+      "do": "addPage",
+      "out": {
+        "op": null,
+        "page": {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id7",
+          "notebookId": "@t",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a1",
+          "updatedAt": "@t"
+        }
+      },
+      "step": 19
+    },
+    {
+      "do": "deletePages",
+      "out": {
+        "op": null
+      },
+      "step": 20
+    },
+    {
+      "do": "exportPages",
+      "out": {
+        "error": {
+          "code": "not_found",
+          "message": "No se encontró la página: efghijkmnpqrstuv"
+        }
+      },
+      "step": 21
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "assetCount": 0,
+        "elementCount": 0,
+        "notebook": {
+          "cover": {
+            "color": "#2F4A3A",
+            "design": "classic-green",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@copia",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a2",
+          "title": "Notas — Física",
+          "updatedAt": "@t"
+        },
+        "pageCount": 1
+      },
+      "step": 22
+    },
+    {
+      "do": "pages",
+      "out": [
+        {
+          "background": null,
+          "bookmarked": false,
+          "createdAt": "@t",
+          "deletedAt": null,
+          "id": "@id8",
+          "notebookId": "@copia",
+          "paper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "sortKey": "a1",
+          "updatedAt": "@t"
+        }
+      ],
+      "step": 23
+    },
+    {
+      "do": "importArchive",
+      "out": {
+        "assetCount": 1,
+        "elementCount": 4,
+        "notebook": {
+          "cover": {
+            "color": "#2F4A3A",
+            "design": "classic-green",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@vieja",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a3",
+          "title": "Notas — Física",
+          "updatedAt": "@t"
+        },
+        "pageCount": 2
+      },
+      "step": 24
+    },
+    {
+      "do": "elements",
+      "out": [
+        {
+          "bounds": {
+            "h": 40,
+            "w": 300,
+            "x": 40,
+            "y": 40
+          },
+          "createdAt": "@t",
+          "data": {
+            "align": "left",
+            "color": "#1C1C1EFF",
+            "font": "system",
+            "frame": {
+              "h": 40,
+              "w": 300,
+              "x": 40,
+              "y": 40
+            },
+            "markdown": "tres",
+            "math": [],
+            "mode": "plain",
+            "size": 16
+          },
+          "id": "@id9",
+          "kind": "text",
+          "pageId": "@id10",
+          "updatedAt": "@t",
+          "zKey": "a0"
+        },
+        {
+          "bounds": {
+            "h": 50,
+            "w": 100,
+            "x": 0,
+            "y": 0
+          },
+          "createdAt": "@t",
+          "data": {
+            "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+            "frame": {
+              "h": 50,
+              "w": 100,
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0
+          },
+          "id": "@id11",
+          "kind": "image",
+          "pageId": "@id10",
+          "updatedAt": "@t",
+          "zKey": "a1"
+        }
+      ],
+      "step": 25
+    },
+    {
+      "do": "receiveArchive",
+      "out": {
+        "appendedPageIds": ["@id12", "@id13"],
+        "created": true,
+        "message": "Se creó «Notas — Física» con 2 páginas de Lecturas",
+        "notebook": {
+          "cover": {
+            "color": "#2F4A3A",
+            "design": "classic-green",
+            "showTitle": true
+          },
+          "createdAt": "@t",
+          "defaultPaper": {
+            "color": "organic",
+            "height": 841.89,
+            "margin": false,
+            "orientation": "portrait",
+            "size": "a4",
+            "template": "ruled-medium",
+            "width": 595.28
+          },
+          "deletedAt": null,
+          "favorite": false,
+          "folderId": null,
+          "id": "@recibida",
+          "lastPageId": null,
+          "openedAt": null,
+          "sortKey": "a4",
+          "title": "Notas — Física",
+          "updatedAt": "@t"
+        },
+        "skippedCount": 0,
+        "source": "Lecturas"
+      },
+      "step": 26
+    },
+    {
+      "do": "links",
+      "out": {
+        "items": [
+          {
+            "key": "hoja-1",
+            "notebookId": "@recibida",
+            "pageId": "@id12"
+          },
+          {
+            "key": "hoja-3",
+            "notebookId": "@recibida",
+            "pageId": "@id13"
+          }
+        ],
+        "links": [
+          {
+            "createdAt": "@t",
+            "key": "lecturas-book:abc",
+            "notebookId": "@recibida",
+            "source": "Lecturas",
+            "updatedAt": "@t"
+          }
+        ]
+      },
+      "step": 27
+    }
+  ]
+}

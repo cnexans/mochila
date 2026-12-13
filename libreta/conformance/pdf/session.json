@@ -1,0 +1,117 @@
+{
+ "description": "A2 extraction sessions: the text of every page through PDFTextExtractor.session with Lecturas' or Libreta's limits (budget fixtures included).",
+ "cases": [
+  {
+   "fn": "pdf.session",
+   "in": {
+    "file": "pdf/files/generated.pdf",
+    "limits": "lecturas"
+   }
+  },
+  {
+   "fn": "pdf.session",
+   "in": {
+    "file": "pdf/files/generated.pdf",
+    "limits": "libreta"
+   }
+  },
+  {
+   "fn": "pdf.session",
+   "in": {
+    "file": "pdf/files/latin.pdf",
+    "limits": "lecturas"
+   }
+  },
+  {
+   "fn": "pdf.session",
+   "in": {
+    "file": "pdf/files/latin.pdf",
+    "limits": "libreta"
+   }
+  },
+  {
+   "fn": "pdf.session",
+   "in": {
+    "file": "pdf/files/lines.pdf",
+    "limits": "lecturas"
+   }
+  },
+  {
+   "fn": "pdf.session",
+   "in": {
+    "file": "pdf/files/lines.pdf",
+    "limits": "libreta"
+   }
+  },
+  {
+   "fn": "pdf.session",
+   "in": {
+    "file": "pdf/files/encodings.pdf",
+    "limits": "lecturas"
+   }
+  },
+  {
+   "fn": "pdf.session",
+   "in": {
+    "file": "pdf/files/encodings.pdf",
+    "limits": "libreta"
+   }
+  },
+  {
+   "fn": "pdf.session",
+   "in": {
+    "file": "pdf/files/budget.pdf",
+    "limits": "lecturas"
+   }
+  },
+  {
+   "fn": "pdf.session",
+   "in": {
+    "file": "pdf/files/budget.pdf",
+    "limits": "libreta"
+   }
+  },
+  {
+   "fn": "pdf.session",
+   "in": {
+    "file": "pdf/files/forms-budget.pdf",
+    "limits": "lecturas"
+   }
+  },
+  {
+   "fn": "pdf.session",
+   "in": {
+    "file": "pdf/files/forms-budget.pdf",
+    "limits": "libreta"
+   }
+  },
+  {
+   "fn": "pdf.session",
+   "in": {
+    "file": "pdf/files/reader-lines.pdf",
+    "limits": "lecturas"
+   }
+  },
+  {
+   "fn": "pdf.session",
+   "in": {
+    "file": "pdf/files/reader-lines.pdf",
+    "limits": "libreta"
+   }
+  },
+  {
+   "fn": "pdf.session",
+   "in": {
+    "file": "pdf/files/reader-cid.pdf",
+    "limits": "lecturas"
+   }
+  },
+  {
+   "fn": "pdf.session",
+   "in": {
+    "file": "pdf/files/reader-cid.pdf",
+    "limits": "libreta"
+   }
+  }
+ ]
+}

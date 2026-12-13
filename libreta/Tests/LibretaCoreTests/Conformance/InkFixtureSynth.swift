@@ -1,5 +1,5 @@
 import Foundation
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// Synthesized stylus recordings for the Ink corpus (`conformance/ink/*.json`), written once when recording and
 /// missing, then committed: both cores read the stored samples, never this generator.

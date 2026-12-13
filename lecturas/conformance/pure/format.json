@@ -1,0 +1,15 @@
+{"groups": [
+ {"fn": "format.number", "cases": [
+  {"in":0,"out":"0"},
+  {"in":999,"out":"999"},
+  {"in":1000,"out":"1 000"},
+  {"in":12345,"out":"12 345"},
+  {"in":1234567,"out":"1 234 567"}
+ ]},
+ {"fn": "format.batchHeader", "cases": [
+  {"in":{"added":1,"failed":0,"files":1,"skipped":0},"out":"1 archivo · 1 cargado · 0 omitidos · 0 fallaron"},
+  {"in":{"added":2,"failed":1,"files":5,"skipped":2},"out":"5 archivos · 2 cargados · 2 omitidos · 1 falló"},
+  {"in":{"added":3,"failed":1,"files":5,"rejected":1,"skipped":0},"out":"5 archivos · 3 cargados · 0 omitidos · 1 falló · 1 rechazado"},
+  {"in":{"added":0,"failed":0,"files":2,"rejected":2,"skipped":0},"out":"2 archivos · 0 cargados · 0 omitidos · 0 fallaron · 2 rechazados"}
+ ]}
+]}

@@ -1,6 +1,6 @@
 import XCTest
 import Foundation
-@testable import LibretaCore
+@_spi(Lecturas) @testable import LibretaCore
 
 /// Ink timings (docs/SPEC.md "Ink"; budget: the outline of a 2000-point stroke in < 2 ms on a release build).
 /// Release numbers: `swift test -c release -Xswiftc -enable-testing --filter InkPerformanceTests` (recorded in

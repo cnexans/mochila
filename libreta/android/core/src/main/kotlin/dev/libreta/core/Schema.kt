@@ -115,20 +115,55 @@ internal object Schema {
             INSERT INTO search_fts(rowid, body) VALUES (new.id, new.body);
         END;
         """.trimIndent(),
+        // v2 (docs/SPEC.md «Receiving notes from Lecturas»): the notebook a sending app's key points at, and the
+        // items already received into each notebook (idempotency).
+        """
+        CREATE TABLE notebook_links (
+            key TEXT PRIMARY KEY,
+            notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+            source TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL
+        );
+        CREATE INDEX notebook_links_notebook ON notebook_links(notebook_id);
+
+        CREATE TABLE received_items (
+            notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+            item_key TEXT NOT NULL,
+            page_id TEXT REFERENCES pages(id) ON DELETE SET NULL,
+            received_at INTEGER NOT NULL,
+            PRIMARY KEY (notebook_id, item_key)
+        );
+        CREATE INDEX received_items_page ON received_items(page_id);
+        """.trimIndent(),
     )
 
     /** Applies pending migrations in one immediate transaction; a newer database is refused. */
     fun migrate(db: SqliteDatabase) {
-        val v = db.userVersion
-        if (v > migrations.size) {
-            throw LibretaException(
+        SchemaMigrator.migrate(db, migrations) { v ->
+            LibretaException(
                 LibretaErrorCode.INVALID, "La biblioteca es de una versión más nueva de Libreta (esquema $v)",
                 hint = "Actualiza Libreta",
             )
         }
+    }
+}
+
+/**
+ * Migration runner by `PRAGMA user_version` (A0 of «Core additions for Lecturas»; Libreta's own [Schema.migrate] uses
+ * it): `migrations[i]` takes the database from version i to i + 1. A database newer than `migrations.size` is refused
+ * with `newer(version)`; otherwise every missing step runs in one `BEGIN IMMEDIATE` transaction (re-checked inside it,
+ * so two processes opening a new library at once migrate it once) and `user_version` is set to the count.
+ */
+@LibretaInternalApi
+object SchemaMigrator {
+    fun migrate(db: SqliteDatabase, migrations: List<String>, newer: (Int) -> LibretaException) {
+        val v = db.userVersion
+        if (v > migrations.size) throw newer(v)
         if (v == migrations.size) return
         db.writeTransaction {
             val current = db.userVersion
+            if (current > migrations.size) throw newer(current)
             if (current < migrations.size) {
                 for (i in current until migrations.size) db.execScript(migrations[i])
                 db.setUserVersion(migrations.size)

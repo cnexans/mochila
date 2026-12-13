@@ -106,18 +106,34 @@ public struct OperationRecord: Hashable, Sendable {
 ///
 /// Not thread-safe by itself: use it from the editor's thread (the store underneath serializes database access).
 public final class OperationLog {
+    /// What a session may record (A13, «Core additions for Lecturas»).
+    public enum Scope: String, Hashable, Sendable {
+        /// Every page and element operation (Libreta's own sessions).
+        case full
+        /// Element operations, plus page changes that keep the page where it is (paper, bookmark): adding,
+        /// deleting, trashing, restoring or moving a page is refused, so undo can never add or remove pages behind
+        /// an embedding app's back (Lecturas' notes sheets, which it adds and deletes itself).
+        case elementsOnly
+    }
+
     public let store: LibretaStore
     public let notebookId: String
     public let sessionId: String
+    public let scope: Scope
 
     /// Opens a session for `notebookId`. `sessionId` defaults to a new random id (one per editor opening); the CLI
-    /// uses the fixed session `cli`.
-    public init(store: LibretaStore, notebookId: String, sessionId: String = IDGenerator.make()) throws {
+    /// uses the fixed session `cli`. `scope` (A13) restricts what the session may record; Libreta's own sessions
+    /// use `.full`.
+    public init(store: LibretaStore, notebookId: String, sessionId: String = IDGenerator.make(), scope: Scope = .full) throws {
         _ = try store.requireNotebook(notebookId)
         self.store = store
         self.notebookId = notebookId
         self.sessionId = sessionId
+        self.scope = scope
     }
+
+    /// The refusal of a page operation in an `.elementsOnly` session.
+    public static let pageOperationRefused = "Esta sesión solo cambia el contenido de las páginas"
 
     /// Runs `body` (any store page/element calls) as ONE undoable operation. Changes outside this notebook are
     /// refused (rolled back). Returns the body's value and the recorded entry (nil when nothing changed).
@@ -307,6 +323,14 @@ public final class OperationLog {
             case .pages:
                 guard snapshot?["notebookId"]?.stringValue == notebookId else {
                     throw LibretaError(.invalid, "La operación cambia páginas de otra libreta")
+                }
+                if scope == .elementsOnly {
+                    // Only in-place page changes: the page existed and stays live, in its notebook and place.
+                    guard let before = c.before, let after = c.after,
+                          before["sortKey"] == after["sortKey"], before["notebookId"] == after["notebookId"],
+                          before["deletedAt"]?.isNull ?? true, after["deletedAt"]?.isNull ?? true else {
+                        throw LibretaError(.invalid, Self.pageOperationRefused)
+                    }
                 }
             case .elements:
                 for s in [c.before, c.after].compactMap({ $0 }) {

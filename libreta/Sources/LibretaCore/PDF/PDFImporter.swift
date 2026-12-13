@@ -5,10 +5,41 @@ import ImageIO
 // PDF import (docs/SPEC.md "PDF"): new notebook from a PDF or pages inserted into a notebook; one page per PDF page
 // with background `{pdf, assetId, pageIndex}`, size from the PDF; text extracted for search (PDFTextExtractor).
 
-/// Limits of PDF import (docs/SPEC.md).
-public enum PDFLimits {
+/// Limits of PDF import (docs/SPEC.md). The static constants are Libreta's own limits; an instance carries other
+/// limits for `PDFImporter.open(_:limits:)` (A1 of «Core additions for Lecturas»: Lecturas opens books of up to 2 GiB
+/// and 10 000 pages). Libreta's defaults and messages do not change.
+public struct PDFLimits: Hashable, Sendable {
     public static let maxBytes = 500 * 1024 * 1024
     public static let maxPages = 2000
+
+    /// Largest file accepted, in bytes.
+    public var maxBytes: Int
+    /// Most pages accepted by `inspect`; `open` checks that every page can be read only up to this count.
+    public var maxPages: Int
+
+    public init(maxBytes: Int, maxPages: Int) {
+        self.maxBytes = maxBytes
+        self.maxPages = maxPages
+    }
+
+    /// Libreta's limits (500 MB, 2000 pages).
+    public static let libreta = PDFLimits(maxBytes: PDFLimits.maxBytes, maxPages: PDFLimits.maxPages)
+
+    /// «El PDF supera el máximo de 500 MB» for Libreta's limits, else the same sentence with these limits.
+    public var tooLargeMessage: String {
+        self == .libreta ? PDFImporter.tooLarge : "El PDF supera el máximo de \(Self.describe(bytes: maxBytes))"
+    }
+
+    /// «El PDF tiene más de 2000 páginas» for Libreta's limits, else the same sentence with these limits.
+    public var tooManyPagesMessage: String {
+        self == .libreta ? PDFImporter.tooManyPages : "El PDF tiene más de \(maxPages) páginas"
+    }
+
+    /// «500 MB», «2 GB»: whole MB below 1 GiB (10^6 bytes, as Libreta's message), whole GB (2^30) from 1 GiB.
+    static func describe(bytes: Int) -> String {
+        if bytes >= 1 << 30, bytes % (1 << 30) == 0 { return "\(bytes >> 30) GB" }
+        return "\(bytes / (1024 * 1024)) MB"
+    }
 }
 
 /// What an import needs to know about a PDF.
@@ -48,7 +79,13 @@ public enum PDFImporter {
     /// a bad kid or a `/Count` above its leaves is refused rather than imported with blank pages), protected by a
     /// password. The Android core follows the same rules (conformance/pdf `malformed-*`).
     static func open(_ data: Data) throws -> CGPDFDocument {
-        guard data.count <= PDFLimits.maxBytes else { throw LibretaError(.invalid, tooLarge) }
+        try open(data, limits: .libreta)
+    }
+
+    /// `open(_:)` with other limits (A1): the size check uses `limits.maxBytes`, the every-page-readable check runs up
+    /// to `limits.maxPages`. Messages: `PDFLimits.tooLargeMessage`.
+    @_spi(Lecturas) public static func open(_ data: Data, limits: PDFLimits) throws -> CGPDFDocument {
+        guard data.count <= limits.maxBytes else { throw LibretaError(.invalid, limits.tooLargeMessage) }
         guard data.prefix(1024).range(of: Data("%PDF-".utf8)) != nil,
               let provider = CGDataProvider(data: data as CFData), let doc = CGPDFDocument(provider) else {
             throw LibretaError(.invalid, notAPDF)
@@ -56,10 +93,32 @@ public enum PDFImporter {
         if doc.isEncrypted && !doc.isUnlocked { _ = doc.unlockWithPassword("") }
         guard doc.isUnlocked else { throw LibretaError(.invalid, encrypted) }
         let count = doc.numberOfPages
-        if count <= PDFLimits.maxPages, count > 0 {
+        if count <= limits.maxPages, count > 0 {
             for i in 1...count where doc.page(at: i) == nil { throw LibretaError(.invalid, notAPDF) }
         }
         return doc
+    }
+
+    /// Opens a PDF file without reading it whole (A1): the bytes are memory-mapped, so books larger than memory open
+    /// (CoreGraphics pages them in as it reads). The size is checked from the file system first. Same rules and
+    /// messages as `open(_:limits:)`; a file that cannot be read throws `io`.
+    @_spi(Lecturas) public static func open(url: URL, limits: PDFLimits) throws -> CGPDFDocument {
+        let size: Int
+        do {
+            let values = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+            guard values.isRegularFile == true else { throw LibretaError(.invalid, notAPDF) }
+            size = values.fileSize ?? 0
+        } catch let e as LibretaError {
+            throw e
+        } catch {
+            throw LibretaError(.io, "No se puede leer \(url.lastPathComponent): \(error.localizedDescription)")
+        }
+        guard size <= limits.maxBytes else { throw LibretaError(.invalid, limits.tooLargeMessage) }
+        let data: Data
+        do { data = try Data(contentsOf: url, options: .alwaysMapped) } catch {
+            throw LibretaError(.io, "No se puede leer \(url.lastPathComponent): \(error.localizedDescription)")
+        }
+        return try open(data, limits: limits)
     }
 
     /// Inspects PDF bytes. Throws `invalid` with a Spanish message: not a PDF, encrypted ("El PDF está protegido
@@ -70,9 +129,15 @@ public enum PDFImporter {
     }
 
     static func inspect(document doc: CGPDFDocument) throws -> PDFInfo {
+        try inspect(document: doc, limits: .libreta)
+    }
+
+    /// `inspect` with other limits (A0/A1): page count, usable title and page sizes; more than `limits.maxPages`
+    /// pages throws `limits.tooManyPagesMessage`.
+    @_spi(Lecturas) public static func inspect(document doc: CGPDFDocument, limits: PDFLimits) throws -> PDFInfo {
         let count = doc.numberOfPages
         guard count > 0 else { throw LibretaError(.invalid, noPages) }
-        guard count <= PDFLimits.maxPages else { throw LibretaError(.invalid, tooManyPages) }
+        guard count <= limits.maxPages else { throw LibretaError(.invalid, limits.tooManyPagesMessage) }
         var sizes: [Size] = []
         sizes.reserveCapacity(count)
         for i in 1...count {
@@ -90,7 +155,7 @@ public enum PDFImporter {
     }
 
     /// Crop box with rotation applied, rounded to 0.01 pt, clamped to 1…14 400.
-    static func pageSize(_ page: CGPDFPage) -> Size {
+    @_spi(Lecturas) public static func pageSize(_ page: CGPDFPage) -> Size {
         let box = page.getBoxRect(.cropBox)
         let rotation = ((Int(page.rotationAngle) % 360) + 360) % 360
         let sideways = rotation == 90 || rotation == 270

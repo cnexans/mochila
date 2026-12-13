@@ -120,6 +120,61 @@ Third review round (2026-12-09): `exchange_math.json` (written by `make-exchange
 over the reader's budget (600 levels deep, 100 001 elements) are dropped on `.libreta` import and on `addElements`;
 5000 unmatched close tags are read in linear time and kept.
 
+## Receiving (`scenarios/receive.json`, `archives/lecturas-*.libreta`)
+
+docs/SPEC.md «Receiving notes from Lecturas» (LR1–LR8). Steps: `receiveArchive` and `openArchive` (`archive` label,
+`file`, `text` or `json`; `folder`; `as` labels the notebook) output `ArchiveReceiveResult.json` (`notebook`, `created`,
+`appendedPageIds`, `skippedCount`, `source`, `message`) or, for `openArchive`, `{"imported": …}` / `{"received": …}`;
+`links` lists `notebook_links` (by key) and `received_items` (`notebookId`, `key`, `pageId`, in the order received;
+`receivedAt` left out). The Swift steps live in `Tests/LibretaCoreTests/Conformance/ReceiveConformance.swift`, the
+Kotlin ones in `android/core/src/testFixtures/…/conformance/ReceiveConformance.kt`.
+
+The archives are written by `scenarios/make-receive.py` (by hand from the SPEC, so the corpus does not depend on
+Lecturas; committed and reviewed, never regenerated to make a runner pass): `lecturas-a` (key K, 2 sheets with text,
+ink and an image), `lecturas-b` (K, 3 sheets: one already received, one changed = new key, one new), `lecturas-page`
+(K, «Enviar página actual» over page 2 of `pdf/files/latin.pdf`), `lecturas-other` (another key, empty
+`append.title`). The script also writes `receive.json`: creation, re-send (nothing written), growth after pages the
+user added, a changed sheet arriving as a new page, a user-deleted page not re-added, the linked notebook trashed
+(a new one is created and relinked; the trashed one unchanged) and deleted forever, a recreated notebook receiving
+keys the old one had, `folder`, duplicate/rename/move keeping the link, export without `append`, `openArchive`
+dispatch, and every malformed `append` (error steps, nothing written). The last 27 steps pin the `link` object of
+plain exports: an export of the linked notebook carries it, an unlinked copy and page exports do not, importing it
+after the linked notebook is gone restores the link (a later send goes to the restored notebook), importing while a
+live notebook holds the key imports it unlinked, and eleven malformed links are refused. `archives/library-v1.sqlite` is a library from
+before schema version 2 (migration test in both cores). The packages Lecturas' own writer produces
+(`../lecturas/conformance/notes/libreta/*.libreta`) are received by `ReceiveTests` (Swift and Kotlin) when that
+checkout is present; the end-to-end test with the real Lecturas CLI lives in Lecturas (`make e2e-libreta`).
+
+## Senders (`scenarios/export_pages.json`, `import_policy.json`, `purge.json`, `log_scope.json`)
+
+docs/SPEC.md «Core additions for Lecturas», A11–A13. Steps (Swift `Conformance/SendersConformance.swift`, Kotlin
+`conformance/SendersConformance.kt`): `exportPages` (`notebook`, `pages`, optional `append {notebookKey, title,
+source, items [{page, key}]}`; `as` keeps the bytes as an archive label) → `{archive, canonical, sameAsExportNotebook}`
+(the archive summarized like `exportNotebook`'s, whether its bytes are canonical JSON, whether they equal
+`exportNotebook`'s); `importNotebook` (`archive` label, `file`, `text` or `json`; `folder`; `idPolicy` fresh |
+preserve | keepWhenFree; `as`) → the import result plus `idMap`; `appendPages` (same sources, `into`, `idPolicy`) →
+`{idMap}`; `idMap` is `[[old, new], …]` in archive order (notebook, pages, elements), because an object keyed by
+generated ids would name them in an order that changes between runs; `purgePages {pages}`, `purgeNotebook {notebook}`
+→ null; `createNotebookWithId {id, title, cover?, paper?, firstPageId?, as}` → `{notebook, firstPage}`; `openLog
+{notebook, session, scope full | elementsOnly}` → `{scope}` starts the session that later steps naming it use.
+
+- `export_pages.json`: pages out of order come back in notebook order with `append`; every page without `append` is
+  `exportNotebook` byte for byte; one page; every `append` refusal (key syntax, source, item count, item order, item
+  key, repeated keys); unknown, trashed and no pages; an old-style import ignores `append` and `receiveArchive` uses it.
+- `import_policy.json`: `keepWhenFree` into a library without the ids (all kept), again (all new), `preserve` refused,
+  `fresh`; partial keep after `purgePages` (the purged page and its element keep their ids, the rest are new) and full
+  keep after `purgeNotebook`; `appendPages` after every page of the target (a trashed one included), its search rows
+  moving along, and its refusals; `createNotebook` with chosen ids (custom paper), and its conflicts and invalid ids.
+- `purge.json`: the last live page refused (with the hint), search rows and the Papelera untouched, undo of an
+  operation whose page was purged refused («Otro cambio impide deshacer»), assets collected at once, trashed pages and
+  notebooks purged, the operation log going with its notebook, unknown ids `not_found`.
+- `log_scope.json`: an `elementsOnly` session records elements, paper and bookmark (and undoes / redoes them) and
+  refuses add / delete / move / duplicate page with «Esta sesión solo cambia el contenido de las páginas»; a `full`
+  session in the same notebook still adds pages.
+
+Error messages that name an id use fixed ids (`createNotebookWithId`, `zzzzzzzzzzzzzzzz`), since generated ids inside
+messages are not normalized.
+
 ## Numbers
 
 Canonical JSON numbers (exports, `json.number`, error messages that quote a number): integral values with
@@ -183,6 +238,10 @@ Large outputs are compared through `sha256` of their canonical JSON (lowercase h
 | `math/math.json` | `math.spans {text}` → `[{tex, display, range: [from, to]}]` (UTF-16); `math.typeset {tex, display, size}` → MathCache JSON or `{"error": message}` (20 formulas, macros, mhchem, errors, empty, too long); `math.items {tex, display, size, origin, color}`; `math.svgItems {svg, width, height, depth}` (hand-written SVG: shapes, transforms, colors, arcs, garbage); `math.metrics {svg, size}`; `math.path {d}`; `math.transform {transform}` (6 numbers at 0.0001); `math.color {value}` (current color #010203); `math.refresh {text}`; `math.notice {text}` → the notice of a box with more than 500 distinct formulas, or null. |
 | `pdf/render_budget.json` | `pdf.canRender {file, page}` (operator budget, forms counted per use, form cycles, inline images and free operators; false when the importer refuses the file or the page does not exist) and `pdf.inspect` of page trees that repeat one leaf up to `/Count`, and of trailers with a missing, real or small `/Size` (files written by `make-render-budget-pdfs.py`, committed). |
 | `pdf/mutants.json` | `pdf.mutant {file, seed}` → `{inspect, pageTexts}` (each the value or `"error: <message>"`): a seeded mutation fuzz — both runners derive the same mutant from the seed (`PDFMutator` / `PdfMutator`: SplitMix64, 1–3 edits of replaced bytes, deleted or copied spans, cut tails) and must give CoreGraphics' verdict. 70 seeds × 6 fixtures. |
+| `pdf/positioned.json` | `pdf.positioned {file, page}` → `{text, quads}` (A3 positioned text, `quads[i]` the 8 numbers of UTF-16 unit `i` or null) over `pdf/files/reader-*.pdf`: Helvetica without `/Widths`, TrueType with `/Widths` + descriptor + `Tc`/`Tw`, CID `/W` with a two-scalar glyph, U+FB01 and an astral character, Type3, `/Rotate` 90/180/270, a crop box, a scaled Form XObject with `Ts` and `Tz`, Identity-V, inserted units. |
+| `pdf/metadata.json`, `pdf/facts.json`, `pdf/session.json` | `pdf.metadata {file}` (A7, `PDFMetadata.json` with `xmpBytes`), `pdf.facts {file, page}` (A8, `{letters, images, largestImageCoverage}`), `pdf.session {file, limits: "lecturas" \| "libreta"}` (A2, `{pageCount, pages}`: every page's `text` through one session, budget fixtures included) over committed `pdf/files/`. |
+| `pdf/objindex.json` | A10: `pdf.objindex {file}` → `{trailer, size, startxref, lastSection, verified, problems, hasEncryption, pages [{number, generation, dictionary, annots, mediaBox, cropBox, rotate}]}` (`PDFObjectIndex.read`; `trailer`, `dictionary` and `annots` as `PDFObjectWriter` text) over `pdf/files/objindex-*.pdf` (written by `pdf/make-objindex-pdfs.py`, committed: classic table with inherited boxes and rotation, an indirect `/Annots` and stream `/Length`, reals, `#` names, hex strings and a duplicate key; xref stream with Flate + PNG Up predictor over a Flate object stream holding the pages and an `/Annots` array; hybrid update with `/XRefStm` and `/Prev`; broken table offsets; broken object offsets; a `/Prev` cycle; a page tree containing itself; a numeric `/Annots`; an ASCIIHex xref stream; no `startxref`; `/Encrypt`) and over committed real-world files, plus a file that is not a PDF; `pdf.objwriter {pdf}` (one object parsed by the index's lexer, written back, or the error), `pdf.objnumber {n}` (`PDFObjectWriter.number`), `pdf.objindirect {number, generation, pdf, stream?}`. The Kotlin runner reads the files through `PdfSource.file` (A9). |
+| `pdf/outline.json`, `pdf/links.json`, `pdf/labels.json` | `pdf.outline {file}` (A4), `pdf.links {file, page}` (A5), `pdf.labels {file}` → `{ranges, labels}` (A6), `pdf.roman {n}`, `pdf.letters {n}` over `reader-navigation.pdf`. The `reader-*.pdf` inputs are written by `LecturasReaderConformance` (Swift tests) when recording and missing, then committed. |
 | `pdf/pdf.json` | `pdf.inspect {file}`; `pdf.pageTexts {file}`; `pdf.usableTitle {title}`; `pdf.notebookTitle {title, fileName}`; `pdf.clean {text}`; `pdf.glyphText {name}`; `pdf.decodeSimple {encoding, bytes}`; `pdf.parseCMap {cmap, composite, maxEntries?, decode}` → `{entries, codeBytes, cut, text}`; `pdf.worstCase {length, filters}`. |
 
 **Math.** Both cores run the same bundle, `shared/mathjax/mathjax-tex-svg.js` (MathJax 3.2.2, built by

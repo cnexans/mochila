@@ -1,0 +1,28 @@
+{"groups": [
+ {"fn": "pdf.size", "cases": [
+  {"in":{"file":"girado.pdf","page":1},"out":[555,782]},
+  {"in":{"file":"girado.pdf","page":2},"out":[842,595]},
+  {"in":{"file":"girado.pdf","page":3},"out":[595,842]},
+  {"in":{"file":"girado.pdf","page":4},"out":[842,595]},
+  {"in":{"file":"girado.pdf","page":5},"out":[595,842]},
+  {"in":{"file":"esquema.pdf","page":1},"out":[595,842]}
+ ]},
+ {"fn": "pdf.outline", "cases": [
+  {"in":{"file":"esquema.pdf"},"out":[{"children":[{"children":[{"children":[],"level":3,"target":{"kind":"pdf","page":3,"x":72,"y":302},"title":"1.1 Motivación"}],"level":2,"target":{"kind":"pdf","page":3,"x":72,"y":62},"title":"1. Introducción"},{"children":[],"level":2,"target":{"kind":"pdf","page":4,"x":0,"y":242},"title":"Capítulo 2: Métodos"}],"level":1,"target":{"kind":"pdf","page":1},"title":"Parte I · Fundamentos"},{"children":[{"children":[],"level":2,"target":{"kind":"pdf","page":6,"x":0,"y":142},"title":"Apéndice A"}],"level":1,"target":{"kind":"pdf","page":5},"title":"Parte II"},{"children":[],"level":1,"target":null,"title":"Sin destino aquí"}]},
+  {"in":{"file":"columnas.pdf"},"out":[]},
+  {"in":{"file":"girado.pdf"},"out":[]},
+  {"in":{"file":"ligaduras.pdf"},"out":[]},
+  {"in":{"file":"escaneado.pdf"},"out":[]}
+ ]},
+ {"fn": "pdf.links", "cases": [
+  {"in":{"file":"esquema.pdf","page":3},"out":[{"page":5,"point":null,"rect":[72,722,128,20]},{"rect":[72,692,128,20],"uri":"https://example.com/libro"},{"page":4,"point":null,"rect":[300,722,100,20]}]},
+  {"in":{"file":"esquema.pdf","page":1},"out":[]}
+ ]},
+ {"fn": "pdf.pageLabels", "cases": [
+  {"in":{"file":"esquema.pdf"},"out":{"labels":["i","ii","1","2","3","Ap-A"],"ranges":[{"first":1,"prefix":"","startIndex":0,"style":"r"},{"first":1,"prefix":"","startIndex":2,"style":"D"},{"first":1,"prefix":"Ap-","startIndex":5,"style":"A"}]}},
+  {"in":{"file":"columnas.pdf"},"out":{"labels":["1"],"ranges":null}},
+  {"in":{"file":"girado.pdf"},"out":{"labels":["1","2","3","4","5"],"ranges":null}},
+  {"in":{"file":"ligaduras.pdf"},"out":{"labels":["1"],"ranges":null}},
+  {"in":{"file":"escaneado.pdf"},"out":{"labels":["1","2"],"ranges":null}}
+ ]}
+]}

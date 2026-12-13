@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Store-icon proposal for Lienzo: same artwork as the app icon (cards, connectors, agent dot) on an
+       ultramarine wash with darker strokes so the silhouette holds at 48 px. -->
+  <defs>
+    <pattern id="dots" width="96" height="96" patternUnits="userSpaceOnUse" x="16" y="0">
+      <circle cx="48" cy="48" r="7" fill="#2433ff" fill-opacity="0.22"/>
+    </pattern>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#0b1170" flood-opacity="0.28"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" fill="#cfd6fb"/>
+  <rect width="1024" height="1024" fill="url(#dots)"/>
+  <g stroke="#1b1a17" stroke-linecap="round">
+    <line x1="470" y1="368" x2="575" y2="335" stroke-width="22"/>
+    <line x1="380" y1="552" x2="530" y2="642" stroke-width="22"/>
+  </g>
+  <g filter="url(#sh)" stroke="#1b1a17" stroke-width="12">
+    <rect x="150" y="264" width="330" height="260" rx="44" fill="#ffe98a"/>
+    <rect x="560" y="194" width="320" height="230" rx="44" fill="#ffffff"/>
+    <rect x="120" y="604" width="300" height="220" rx="44" fill="#d9c9ff"/>
+    <rect x="520" y="574" width="360" height="260" rx="44" fill="#b9ccff"/>
+  </g>
+  <g fill="#1b1a17">
+    <rect x="190" y="310" width="230" height="26" rx="6"/><rect x="190" y="362" width="180" height="26" rx="6"/>
+    <rect x="600" y="240" width="220" height="26" rx="6"/><rect x="600" y="288" width="170" height="26" rx="6"/>
+    <rect x="160" y="650" width="200" height="26" rx="6"/>
+    <rect x="560" y="620" width="250" height="26" rx="6"/><rect x="560" y="670" width="200" height="26" rx="6"/>
+  </g>
+  <circle cx="855" cy="589" r="44" fill="#6e4bd8" stroke="#1b1a17" stroke-width="12"/>
+</svg>

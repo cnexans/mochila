@@ -1,0 +1,6 @@
+Primera versión de Lienzo.
+• Un lienzo infinito para notas, enlaces, videos de YouTube, imágenes, columnas y flechas con etiqueta
+• Tableros dentro de tableros, tarjetas de referencia y enlaces [[wiki]]
+• Guardar en Lienzo desde Chrome, YouTube y otras apps
+• Comparte tableros como archivos .lienzo
+Todo se queda en tu dispositivo.

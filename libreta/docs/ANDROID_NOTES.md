@@ -37,11 +37,14 @@ guesses a location: `LibraryLocation.resolve` takes `$LIBRETA_HOME` or the direc
 | `Library.kt`, `Pages.kt`, `OperationLog.kt` | `Library/` (folders, notebooks, pages, elements, search, trash, undo/redo) |
 | `Assets.kt` | `Assets/` (sniffing, sha256 ids, image import, garbage collection) |
 | `Exchange.kt` | `Exchange/LibretaArchive.swift` (`.libreta`, byte-identical export) |
+| `Senders.kt` | `Exchange/LibretaArchive+Senders.swift`, the parts Lecturas uses (additive): `exportPages` (a `.libreta` of some pages, byte-identical with Swift), `createNotebook`, `idIsTaken`, `purgePages`, `purgeNotebook`, `importNotebook(idPolicy)` and `appendPages` |
+| `Receive.kt` | `Exchange/LibretaArchive+Receive.swift` (`openArchive`, `receiveArchive`, `notebook_links`, `received_items`; JVM `ReceiveTest` mirrors the Swift `ReceiveTests`) |
 | `Ink.kt`, `InkTools.kt` | `Ink/` (outlines, smoothing, stabilizer; eraser, lasso, shape fitting) |
 | `Handwriting.kt` | `Handwriting/HandwritingLayout.swift` («Escritura a texto» geometry, `replaceInkWithText`, `insertHandwriting`) |
 | `Render.kt`, `Covers.kt` | `Render/`, `Paper/`, `Covers/` (display lists, paper geometry, covers) |
 | `Math.kt` | `Math/` (spans, typesetter over a `MathEngine`, SVG → vector paths) |
 | `PdfReader.kt`, `Pdf.kt` | `PDF/` (parser adapted from Lienzo; import, page sizes, text extraction) |
+| `PdfObjects.kt` | `PDF/PDFObjects.swift`, `PDF/PDFObjectIndex.swift` (A10: `PdfObject`, `PdfDictionary`, `PdfObjectWriter`, `PdfObjectIndex` over a `PdfSource`; ported step for step, numbers as `Long`; JVM `PdfObjectIndexTest`) |
 
 Tests: `src/testFixtures/kotlin/dev/libreta/core/conformance/` holds the corpus runner (shared with the app's
 instrumented tests); `src/test/kotlin/dev/libreta/core/` the JVM tests (`ConformanceTest`, `CrossPlatformTest`,
@@ -154,7 +157,7 @@ logging is cut off (its CCT transport backend is unregistered in the manifest, s
 | `NotebookView.kt` | the canvas: layout, zoom, tiles, overlays, front-buffered wet ink, pen/finger/hover/mouse input, palm rejection, gesture-navigation exclusion, in-place text editing (TeX errors and the core's formula-limit notice under the box; the notice also under the selection menu of a selected box) |
 | `WetInk.kt` | wet ink built incrementally (settled pieces outlined once, only the live tail per sample; dirty-rect front-buffer redraws); looks like the committed ink (opacity layer, pencil pressure + grain, highlighter drawn in the view with the page's highlighter blend) |
 | `Handwriting.kt`, `HandwritingUi.kt` | «Escritura a texto»: ML Kit Digital Ink (Spanish model, consented download) and the mode's session (0.8 s pause, shimmer); consent dialog, contextual row, lasso «Convertir a texto» sheet. The geometry (lines, words, baseline/x-height, placement and frame, new-region trigger, insertion point, gestures over typed text) and the one-step edits are the core's since review round 2: `dev.libreta.core.HandwritingLayout` and `OperationLog.replaceInkWithText` / `insertHandwriting` (`core/.../Handwriting.kt`, pinned by `conformance/handwriting/`); the app only measures the text (`TextBoxPainter`) and recognizes |
-| `Documents.kt` | documents from other apps read without holding them in memory: PDF or `.libreta` told by content, `.libreta` streamed into the core, PDFs through a temporary file in the cache (removed after the import; leftovers older than a day at launch) |
+| `Documents.kt` | documents from other apps read without holding them in memory: PDF or `.libreta` told by content, `.libreta` streamed into the core's `openArchive` (a package from Lecturas is received into its notebook, see "Receiving from Lecturas"), PDFs through a temporary file in the cache (removed after the import; leftovers older than a day at launch) |
 | `Adaptive.kt` | window width classes (compact < 600 dp, medium < 840 dp, expanded) and what each gets (see "Layouts" below) |
 | `AppIcons.kt` | the toolbar icons of the mockups, from the same SVG paths as the Apple apps' `AppIcon` |
 | `RenderService.kt`, `DisplayListPainter.kt`, `TextBoxPainter.kt`, `Fonts.kt` | tile/preview/thumbnail/cover rendering on 2 background threads (page versions are process-wide, so the caches, which outlive an editor, never hand a reopened notebook its older tiles); one `PageInk` per page shares outlines and Android paths between its versions (see "Rendering a heavy page"); core display lists → `Canvas` (items outside the clip skipped; highlighter layer with its fills' blend: multiply, normal on dark paper; pencil grain computed only where the stroke covers); Markdown + math text boxes (`StaticLayout`, rules of the Apple drawer; a formula takes its run's size) |
@@ -210,7 +213,9 @@ Exports run in the app's scope (not the dialog's) on a single export thread, pag
 selectable text). A page whose background is a PDF is composed by the core's `PdfComposer` (Android only; not part of
 the conformance corpus): the source PDF page goes in as a Form XObject (its fonts and text kept, crop box and rotation
 respected) between the paper drawn under it and the ink/text drawn over it, so a PDF of a PDF stays small and its text
-stays text. A source the core cannot read falls back to a raster page.
+stays text. A source the core cannot read falls back to a raster page. A layer may carry a `frame` (x, y, w, h in output
+points; additive, used by Lecturas to stack an annotation overlay or to place one page): the source page is drawn
+inside it instead of over the whole output page.
 
 ### Input
 
@@ -278,6 +283,23 @@ stays text. A source the core cannot read falls back to a raster page.
   Later lines keep the font's own line height.
 - Mouse/trackpad: wheel scrolls, Ctrl + wheel zooms.
 
+### Receiving from Lecturas
+
+docs/SPEC.md «Receiving notes from Lecturas». Lecturas sends an explicit `Intent(ACTION_VIEW)` with
+`setPackage("dev.libreta.app")`, a `content://` URI of its `FileProvider`, type `application/vnd.libreta+json` and
+`FLAG_GRANT_READ_URI_PERMISSION`; the user may also share the file to Libreta (`ACTION_SEND`). The existing VIEW and
+SEND intent filters already match both (no manifest change, no new exported component: the activity only reads the
+URI it was granted). `AppViewModel.importDocument` streams it into `store.openArchive(input, folder)`: a package with
+`append` lands in «Notas — <Título>» (created the first time, in the folder the library shows), the snackbar shows
+`ArchiveReceiveResult.message` (the Apple wording) and the editor opens at the first appended page (its last page when
+everything had already arrived). An editor already showing that notebook gets a new `EditorModel`; `MainActivity`
+composes `EditorScreen` inside `key(model)` (and the canvas `AndroidView` is keyed on its `NotebookView`), so a fresh
+canvas opens at that page like a cold open (review round 3: the `AndroidView` kept the first canvas, so the received
+page was announced but page 1 stayed on screen); the pages grid scrolls to the current page when it appears.
+`ReceiveTest` (instrumented) sends both intents from another package: the test APK's `LecturasTestProvider`
+(src/androidTest only, never in the app) serves the conformance archives `archives/lecturas-*.libreta`; it checks
+that the canvas on screen belongs to the new editor and has the expected page in the middle of the view.
+
 ### Tests
 
 JVM (`app/src/test`): `FormattingTest`, `ToolSettingsTest`, `DocumentsTest` (PDF sniffing, bounded streaming copy),
@@ -313,6 +335,7 @@ orientation, side button, eraser tool type, hover; fingers and two-finger pinche
 | `RoundFourTest` | review round 4: a highlight on «Negra» reads yellow in tiles and thumbnails (and the wet highlighter's blend); the pages sheet of 1-, 2- and 3-page notebooks on a 448 dp phone with thumbnails held back; the pen-orientation recorder; system bar icons after `cmd uimode night yes/no`; dots / isometric / grid previews differ from «Lisa»; the rail's chips on one line; strokes starting off the paper store nothing; palms never draw with «Dibujar con el dedo»; labeled radio rows; a typed box stored on `ON_STOP` |
 | `RoundFiveTest` | review round 5: ten quick strokes on a 2000-stroke page (1000 ballpoint, 800 pencil, 200 highlighter) keep the Java heap under 70 % of the limit and outline only the new strokes, also while the page is still rendering for the first time; a cold open draws the paper's rules in its first frame (bar while the ink renders); «Texto» taps under the last page start nothing; the Papelera asks before deleting forever and shows covers, thumbnails, page numbers and days left; the search field keeps its query after opening a hit; «1 elemento». `RoundFourTest` also checks a selected (and dragged) highlight and day ink on «Negra»; `TextTest` a TeX note under a box at the bottom of the last page and a heading-sized formula |
 | `RoundSixTest` | review round 6: a «Texto» box on ruled paper writes on the rule of the line tapped while typing and once stored, and keeps it when restyled (a blank page unchanged); search rows show `text` with the matches bold (the user's « » as typed); a TeX error's message upright at the run's size, the TeX it quotes in monospace |
+| `ReceiveTest` | LR7: an explicit VIEW intent and a SEND from another package (`content://` of the test APK's `LecturasTestProvider`) resolve to `MainActivity` and go through `openArchive`: «Notas — …» created and opened at page 1, a later package appends 2 pages and opens at the first of them, a re-send opens the last page (each time the canvas on screen shows that page, not only `currentIndex`); snackbars with the core's wording |
 | `RealPdfOnDeviceTest` | opt-in (`make android-real-pdf`, skipped otherwise): a real PDF imported through the app, timed and searched (2026-12-10: the user's 446-page scanned book, OCR text in Form XObjects, 10.2 s on the emulator; «Cauchy-Riemann» 31 hits, «analítica» 50) |
 | `PerfTest` | CA12, informational, only with `make perf-android` (skipped otherwise): frame times panning and zooming a 2000-stroke page and while the pen writes, opening a 300-page notebook |
 

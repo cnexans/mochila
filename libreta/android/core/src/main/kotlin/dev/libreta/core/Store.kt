@@ -80,7 +80,8 @@ data class RowChange(val table: Table, val id: String, val before: JsonValue?, v
  * [write] groups several into one.
  */
 class LibretaStore(val location: LibraryLocation, val clock: LibretaClock = LibretaClock.system) : AutoCloseable {
-    internal val db: SqliteDatabase
+    @LibretaInternalApi
+    val db: SqliteDatabase
 
     private var writeDepth = 0
     private val pendingTouches = sortedSetOf<String>()
@@ -101,7 +102,8 @@ class LibretaStore(val location: LibraryLocation, val clock: LibretaClock = Libr
 
     override fun close() = db.close()
 
-    internal fun now(): Long = clock.now()
+    @LibretaInternalApi
+    fun now(): Long = clock.now()
 
     // MARK: Transactions
 

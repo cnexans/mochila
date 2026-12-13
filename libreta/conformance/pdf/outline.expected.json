@@ -1,0 +1,50 @@
+{
+  "results": [
+    {
+      "fn": "pdf.outline",
+      "out": [
+        {
+          "children": [
+            {
+              "children": [
+                {
+                  "children": [],
+                  "level": 3,
+                  "page": 1,
+                  "point": [0, 400],
+                  "title": "Sección 1.1"
+                }
+              ],
+              "level": 2,
+              "page": 1,
+              "point": null,
+              "title": "Capítulo 1"
+            },
+            {
+              "children": [],
+              "level": 2,
+              "page": 2,
+              "point": null,
+              "title": "Capítulo 2"
+            }
+          ],
+          "level": 1,
+          "page": 0,
+          "point": [0, 100],
+          "title": "Parte 1"
+        },
+        {
+          "children": [],
+          "level": 1,
+          "page": null,
+          "point": null,
+          "title": "Sin destino"
+        }
+      ]
+    },
+    {
+      "fn": "pdf.outline",
+      "out": []
+    }
+  ]
+}
