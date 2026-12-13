@@ -287,7 +287,7 @@ class LibraryModel(app: Application) : AndroidViewModel(app) {
                         null
                     } ?: continue
                     val r = if (isLecturasArchive(local)) importArchive(local) else Importer.run(
-                        library, listOf(local), ImportOptions(rasterizer = AndroidImages, decoder = AndroidImages),
+                        library, listOf(local), ImportOptions(rasterizer = AndroidImages, decoder = AndroidImages, scanReader = AndroidImages::recognize),
                         isCancelled = { cancelled.get() },
                     ).firstOrNull() ?: ImportResult(names[i], ImportStatus.REJECTED, error = Errors.invalid("No es un PDF ni un EPUB"))
                     rows[i] = ImportRow(names[i], r.status, r.label, r.book?.id)

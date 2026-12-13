@@ -1,6 +1,10 @@
 package dev.lecturas.app
 
 import android.app.Application
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Bitmap
@@ -105,7 +109,7 @@ class LecturasApp : Application() {
                 indexJob = scope.launch {
                     var last = 0L
                     runCatching {
-                        Indexer(lib, "android-${android.os.Process.myPid()}").runAll({ id, d, t ->
+                        Indexer(lib, "android-${android.os.Process.myPid()}", AndroidImages::recognize).runAll({ id, d, t ->
                             _indexing.value = IndexProgress(id, d, t)
                             val now = System.currentTimeMillis()
                             if (now - last > 1500 || d == t) {
@@ -124,12 +128,27 @@ class LecturasApp : Application() {
 
 /** The JPEGs and colors the core asks for (D7), drawn with `PdfRenderer` and decoded with `BitmapFactory`. */
 object AndroidImages : PageRasterizer, ImageDecoder {
+    private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
+
+    // Called on the import/index worker, never on the UI thread.
+    fun recognize(file: File, index: Int): String {
+        val bytes = render(file, index, 1680) ?: return ""
+        val image = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return ""
+        return try {
+            Tasks.await(recognizer.process(InputImage.fromBitmap(image, 0))).text
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw e
+        } catch (_: java.util.concurrent.ExecutionException) { "" }
+        finally { image.recycle() }
+    }
+
     override fun render(file: File, pageIndex: Int, heightPx: Int): ByteArray? = runCatching {
         ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
             PdfRenderer(fd).use { r ->
                 if (pageIndex !in 0 until r.pageCount) return@runCatching null
                 r.openPage(pageIndex).use { page ->
-                    val k = heightPx.toDouble() / max(1, page.height)
+                    val k = heightPx.toDouble() / max(1, max(page.width, page.height))
                     val w = max(1, (page.width * k).roundToInt())
                     val h = max(1, (page.height * k).roundToInt())
                     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)

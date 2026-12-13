@@ -200,6 +200,13 @@ object PdfBookMetadata {
 }
 
 /** Options of an import batch (Swift `ImportOptions`). */
+typealias ScanReader = (File, Int) -> String
+
+internal fun scanText(native: String, file: File, index: Int, read: ScanReader?): String {
+    if (read == null || native.asSequence().filter { it.isLetter() }.take(20).count() >= 20) return native
+    return read(file, index).takeIf { it.length > native.length } ?: native
+}
+
 data class ImportOptions(
     val categoryId: String? = null,
     val tags: List<String> = emptyList(),
@@ -207,6 +214,7 @@ data class ImportOptions(
     val minimumFreeBytes: Long = 1L shl 30,
     val rasterizer: PageRasterizer = FakeImages,
     val decoder: ImageDecoder = FakeImages,
+    val scanReader: ScanReader? = null,
 )
 
 enum class ImportStatus(val raw: String) { LOADING("loading"), ADDED("added"), SKIPPED("skipped"), REJECTED("rejected"), FAILED("failed"), CANCELLED("cancelled") }
@@ -435,7 +443,7 @@ object Importer {
         fun text(i: Int): String {
             if (stop()) session.cancel()
             texts[i]?.let { return it }
-            val t = session.text(i)
+            val t = scanText(session.text(i), file, i, if (i < 3 && !stop()) options.scanReader else null)
             texts[i] = t
             return t
         }
@@ -572,7 +580,7 @@ object Importer {
  * The full-text indexer (Swift `Indexer`; docs/SPEC.md «Import pipeline» step 7, D2, D9): books FIFO by `added_at`,
  * claimed so two processes never index the same book, written to `page_text` 25 units per transaction, resumable.
  */
-class Indexer(val library: Library, val owner: String) {
+class Indexer(val library: Library, val owner: String, private val scanReader: ScanReader? = null) {
     private class OwnershipLost : RuntimeException()
 
     /** Claims of dead owners (heartbeat older than 60 s) go back to `pending`. Returns how many. */
@@ -691,7 +699,10 @@ class Indexer(val library: Library, val owner: String) {
         while (unit < total) {
             if (isCancelled()) { session.cancel(); throw Errors.cancelled }
             val end = minOf(total, unit + BATCH_SIZE)
-            val batch = (unit until end).map { (it + 1) to session.text(it) }
+            val batch = (unit until end).map {
+                if (isCancelled()) { session.cancel(); throw Errors.cancelled }
+                (it + 1) to scanText(session.text(it), library.location.bookFile(book.fileName), it, scanReader)
+            }
             if (isCancelled()) throw Errors.cancelled
             commit(book.id, batch, end)
             unit = end
