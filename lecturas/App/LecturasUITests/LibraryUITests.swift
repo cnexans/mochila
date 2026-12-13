@@ -93,8 +93,7 @@ final class LibraryUITests: LecturasUITestCase {
         XCTAssertTrue(element(AXID.readerBack).waitForExistence(timeout: uiTimeout))
     }
 
-    /// CA18: the ficha's tag field suggests the existing spelling and reuses it.
-    func test_CA18_fichaTagAutocompleteReusesTheTag() throws {
+    func testFichaHidesTagsWithoutChangingStoredMetadata() throws {
         let tagged = try shared.addPDF("Con etiqueta", pages: 3, index: false, tags: ["Juegos de rol"])
         let plain = try shared.addPDF("Sin etiqueta", pages: 3, index: false)
         launch()
@@ -104,16 +103,7 @@ final class LibraryUITests: LecturasUITestCase {
         cell.rightClick()
         app.menuItems["Ficha"].firstMatch.click()
         XCTAssertTrue(element(AXID.ficha).waitForExistence(timeout: uiTimeout), "the ficha did not open")
-        let input = element(AXID.fichaTagInput)
-        XCTAssertTrue(input.waitForExistence(timeout: uiTimeout))
-        input.click()
-        input.typeText("juegos de")
-        let suggestion = element(AXID.fichaTagSuggestion(0))
-        XCTAssertTrue(suggestion.waitForExistence(timeout: uiTimeout), "no suggestion")
-        XCTAssertTrue(axText(suggestion).contains("Juegos de rol"), axText(suggestion))
-        suggestion.click()
-        XCTAssertTrue(waitUntil { (try? self.shared.book(plain.id))??.tags == ["Juegos de rol"] }, "the tag was not reused")
-        XCTAssertEqual(try shared.library.tags().count, 1, "no second spelling")
+        XCTAssertFalse(element(AXID.fichaTagInput).exists)
         XCTAssertEqual(try shared.book(tagged.id)?.tags, ["Juegos de rol"])
     }
 

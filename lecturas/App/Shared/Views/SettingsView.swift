@@ -2,7 +2,7 @@ import LecturasCore
 import LibretaCore
 import SwiftUI
 
-/// Ajustes (docs/SPEC.md D17): Lectura, Categorías, Etiquetas, Datos, Acerca de. A sheet with a section list on the
+/// Ajustes (docs/SPEC.md D17): Lectura, Categorías, Datos, Acerca de. A sheet with a section list on the
 /// left (Mac and iPad landscape) and the section on the right.
 struct SettingsView: View {
     @ObservedObject var app: AppModel
@@ -10,13 +10,12 @@ struct SettingsView: View {
     @State private var section: Section = .lectura
 
     enum Section: String, CaseIterable, Identifiable {
-        case lectura, categorias, etiquetas, datos, acerca
+        case lectura, categorias, datos, acerca
         var id: String { rawValue }
         var title: String {
             switch self {
             case .lectura: return "Lectura"
             case .categorias: return "Categorías"
-            case .etiquetas: return "Etiquetas"
             case .datos: return "Datos"
             case .acerca: return "Acerca de"
             }
@@ -25,7 +24,6 @@ struct SettingsView: View {
             switch self {
             case .lectura: return "book"
             case .categorias: return "square.grid.2x2"
-            case .etiquetas: return "tag"
             case .datos: return "externaldrive"
             case .acerca: return "info.circle"
             }
@@ -110,7 +108,6 @@ struct SettingsView: View {
                 switch section {
                 case .lectura: ReadingSettings()
                 case .categorias: CategorySettings(model: app.libraryModel)
-                case .etiquetas: TagSettings(model: app.libraryModel)
                 case .datos: DataSettings(app: app)
                 case .acerca: AboutSettings()
                 }
@@ -270,72 +267,6 @@ struct CategorySettings: View {
                 let n = deleting?.books ?? 0
                 Text(n == 0 ? "No tiene libros." : "Sus \(n) \(n == 1 ? "libro pasa" : "libros pasan") a Libros.")
             }
-    }
-
-    private func run(_ body: () throws -> Void) {
-        do { try body(); error = nil } catch { self.error = UserFacing.message(error) }
-    }
-}
-
-// MARK: Etiquetas
-
-struct TagSettings: View {
-    @ObservedObject var model: LibraryModel
-    @State private var filter = ""
-    @State private var renaming: TagCount?
-    @State private var newName = ""
-    @State private var mergePrompt: (from: String, to: String)?
-    @State private var deleting: TagCount?
-    @State private var error: String?
-
-    private var shown: [TagCount] {
-        let k = TagRules.key(filter)
-        return k.isEmpty ? model.tagCounts : model.tagCounts.filter { TagRules.key($0.tag.name).contains(k) }
-    }
-
-    var body: some View {
-        TextField("Buscar etiquetas", text: $filter).textFieldStyle(.roundedBorder).frame(maxWidth: 320).padding(.bottom, 12)
-        SettingsGroup(title: "Etiquetas", caption: nil) {
-            if shown.isEmpty {
-                SettingsRow(title: model.tagCounts.isEmpty ? "Todavía no hay etiquetas" : "Ninguna etiqueta coincide", detail: nil) { EmptyView() }
-            }
-            ForEach(Array(shown.prefix(400).enumerated()), id: \.element.tag.id) { i, t in
-                if i > 0 { Divider().overlay(Theme.border).padding(.leading, 14) }
-                SettingsRow(title: t.tag.name, detail: "\(Format.number(t.books)) \(t.books == 1 ? "libro" : "libros")") {
-                    Button("Renombrar") { renaming = t; newName = t.tag.name }.buttonStyle(BorderedButtonStyle(height: 28))
-                    Button("Borrar") { deleting = t }.buttonStyle(BorderedButtonStyle(height: 28))
-                }
-            }
-        }
-        let unused = model.tagCounts.filter { $0.books == 0 }.count
-        if unused > 0 {
-            Button("Borrar las etiquetas sin libros (\(unused))") { run { _ = try model.deleteUnusedTags() } }
-                .buttonStyle(BorderedButtonStyle(height: 32))
-        }
-        if let error { Text(error).font(AppFont.ui(12)).foregroundStyle(Theme.danger).padding(.top, 8) }
-        EmptyView()
-            .alert("Renombrar etiqueta", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-                TextField("Nombre", text: $newName)
-                Button("Renombrar") { if let t = renaming { rename(t.tag.name, to: newName) } }
-                Button("Cancelar", role: .cancel) {}
-            }
-            .alert("Ya existe «\(mergePrompt?.to ?? "")»", isPresented: Binding(get: { mergePrompt != nil }, set: { if !$0 { mergePrompt = nil } })) {
-                Button("Unir") { if let m = mergePrompt { run { try model.renameTag(m.from, to: m.to, merge: true) } } }
-                Button("Cancelar", role: .cancel) {}
-            } message: { Text("¿Unir las dos etiquetas en una?") }
-            .alert("¿Borrar «\(deleting?.tag.name ?? "")»?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
-                Button("Borrar", role: .destructive) { if let t = deleting { run { try model.deleteTag(t.tag.name) } } }
-                Button("Cancelar", role: .cancel) {}
-            } message: { Text("Se quita de \(deleting?.books ?? 0) \(deleting?.books == 1 ? "libro" : "libros").") }
-    }
-
-    private func rename(_ from: String, to: String) {
-        do {
-            try model.renameTag(from, to: to, merge: false)
-            error = nil
-        } catch let e as LibretaError where e.code == .conflict {
-            mergePrompt = (from, to)
-        } catch { self.error = UserFacing.message(error) }
     }
 
     private func run(_ body: () throws -> Void) {

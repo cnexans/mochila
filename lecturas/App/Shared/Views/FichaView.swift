@@ -57,7 +57,6 @@ struct FichaPane: View {
     var header: AnyView
     /// After loading: the walk's footer replaces the actions.
     var footer: AnyView?
-    @FocusState private var tagFocused: Bool
 
     init(model: LibraryModel, ficha: FichaModel, startEditing: Bool, header: AnyView, footer: AnyView?) {
         self.model = model
@@ -307,7 +306,6 @@ struct FichaPane: View {
                     .buttonStyle(.plain)
                 }
             }
-            tagsField
             VStack(alignment: .leading, spacing: 3) {
                 Text("Cargado el \(Format.date(ficha.book.addedAt, timeZone: .current))")
                 Text("Archivo original: \(ficha.book.originalName)")
@@ -348,24 +346,12 @@ struct FichaPane: View {
 
     @ViewBuilder private var offlineChoices: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let guess = suggestion {
-                let tags = guess.tags.filter { name in !ficha.tags.contains { TagRules.key($0) == TagRules.key(name) } }
-                let category = Category.builtins.first { $0.slug == guess.category && $0.id != ficha.categoryId }
-                if category != nil || !tags.isEmpty {
-                    label("Sugerencias sin conexión")
-                    FlowLayout(spacing: 6) {
-                        if let category {
-                            Chip(title: category.name, selected: false) { ficha.categoryId = category.id }
-                        }
-                        ForEach(tags, id: \.self) { tag in
-                            Chip(title: "+ " + tag, selected: false) {
-                                let pending = ficha.tagInput
-                                ficha.commitTag(tag)
-                                ficha.tagInput = pending
-                            }
-                        }
-                    }
-                }
+            if let guess = suggestion,
+               let match = Category.builtins.first(where: { $0.slug == guess.category }),
+               let category = model.documentTypes.first(where: { $0.category.id == Category.typeID(match.id) })?.category,
+               category.id != Category.typeID(ficha.categoryId) {
+                label("Sugerencia sin conexión")
+                Chip(title: category.name, selected: false) { ficha.categoryId = category.id }
             }
         }
         .task(id: ficha.book.id) {
@@ -375,76 +361,6 @@ struct FichaPane: View {
             let result = await Task.detached(priority: .utility) { try? lib.offlineSuggestions(for: book) }.value
             if !Task.isCancelled { suggestion = result }
         }
-    }
-
-    private var tagsField: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            label("Etiquetas")
-            FlowLayout(spacing: 6) {
-                ForEach(ficha.tags, id: \.self) { t in
-                    HStack(spacing: 4) {
-                        Text(t).font(AppFont.ui(13, .medium))
-                        Button { ficha.removeTag(t); if !editing { _ = ficha.save() } } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)) }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Quitar \(t)")
-                    }
-                    .foregroundStyle(Theme.accentText)
-                    .padding(.horizontal, 10).frame(height: 26)
-                    .background(Capsule().fill(Theme.accentSoft))
-                }
-                TextField(ficha.tags.isEmpty ? "Agregar etiqueta" : "", text: $ficha.tagInput)
-                    .textFieldStyle(.plain)
-                    .font(AppFont.ui(13.5))
-                    .frame(minWidth: 140)
-                    .focused($tagFocused)
-                    .onSubmit { commitTyped() }
-                    .onChange(of: ficha.tagInput) { _, v in if v.contains(",") { commitTyped() } }
-                    .accessibilityLabel("Agregar etiqueta")
-                    .accessibilityIdentifier(AXID.fichaTagInput)
-            }
-            .padding(8)
-            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 9).fill(Theme.paper))
-            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(tagFocused ? Theme.accent : Theme.chipBorder, lineWidth: tagFocused ? 1.5 : 1))
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier(AXID.fichaTags)
-            if !ficha.tagInput.isEmpty {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(ficha.suggestions.enumerated()), id: \.element.tag.id) { i, s in
-                        Button { ficha.commitTag(s.tag.name); if !editing { _ = ficha.save() } } label: {
-                            HStack {
-                                Text(s.tag.name).font(AppFont.ui(13.5)).foregroundStyle(Theme.text)
-                                Spacer()
-                                Text(s.books == 1 ? "1 libro" : "\(s.books) libros").font(AppFont.ui(12.5)).foregroundStyle(Theme.text2)
-                            }
-                            .padding(.horizontal, 10).frame(height: 32)
-                            .background(RoundedRectangle(cornerRadius: 7).fill(i == 0 ? Theme.chip : Color.clear))
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier(AXID.fichaTagSuggestion(i))
-                    }
-                    if ficha.canCreateTyped {
-                        Button { commitTyped() } label: {
-                            Text("Crear «\(TagRules.clean(ficha.tagInput))»").font(AppFont.ui(13.5)).foregroundStyle(Theme.accentText)
-                                .padding(.horizontal, 10).frame(height: 32).frame(maxWidth: .infinity, alignment: .leading)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(5)
-                .frame(width: 230)
-                .background(RoundedRectangle(cornerRadius: 10).fill(Theme.paper).shadow(color: .black.opacity(0.14), radius: 10, y: 4))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.border))
-            }
-        }
-    }
-
-    /// ⏎ or «,» commits what is typed: an existing tag with the same key is reused (its spelling wins), else created.
-    private func commitTyped() {
-        ficha.commitTag()
-        if !editing { _ = ficha.save() }
     }
 
     private func saveEdits() {

@@ -152,7 +152,6 @@ struct FocusCarousel: View {
     @ViewBuilder private func pills(_ book: Book) -> some View {
         DarkPill(text: book.category.typeLabel)
         DarkPill(text: Format.lengthChip(pages: book.pageCount, estimated: book.format == .epub))
-        if let t = book.tags.first { DarkPill(text: t) }
         DarkPill(text: ProgressText.state(book))
     }
 

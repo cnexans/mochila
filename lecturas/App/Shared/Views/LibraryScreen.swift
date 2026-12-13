@@ -56,7 +56,6 @@ struct LibraryScreen: View {
         .onChange(of: model.selectedCategories) { _, _ in model.refreshSearch() }
         .onChange(of: model.selectedLengths) { _, _ in model.refreshSearch() }
         .onChange(of: model.selectedSubjects) { _, _ in model.refreshSearch() }
-        .onChange(of: model.selectedTags) { _, _ in model.refreshSearch() }
         .animation(.easeInOut(duration: 0.2), value: model.banner?.id)
         .sheet(item: Binding(get: { model.importBatch }, set: { if $0 == nil { model.dismissImport() } })) { batch in
             ImportSheet(model: model, batch: batch)
@@ -394,10 +393,9 @@ enum ProgressText {
 
 struct ChipsRow: View {
     @ObservedObject var model: LibraryModel
-    /// The window's width: from `Adaptive.chipsOneRow` the chips scroll on one row with «Etiquetas» and the sort menu
+    /// The window's width: from `Adaptive.chipsOneRow` the chips scroll on one row with «Categorías» and the sort menu
     /// fixed at its end; below it they take a second row (the chips never run under the sort menu).
     var width: CGFloat = 1200
-    @State private var showTags = false
     @State private var newCategory = false
     @State private var newCategoryName = ""
     @State private var renaming: LibraryModel.CategoryChip?
@@ -409,14 +407,14 @@ struct ChipsRow: View {
             if width >= Adaptive.chipsOneRow {
                 HStack(spacing: 8) {
                     chipScroll
-                    tagControls.padding(.trailing, 20)
+                    filterControls.padding(.trailing, 20)
                 }
                 .frame(height: 52)
             } else {
                 VStack(spacing: 0) {
                     chipScroll.frame(height: 50)
                     HStack(spacing: 8) {
-                        tagControls
+                        filterControls
                     }
                     .padding(.horizontal, 12)
                     .frame(height: 44)
@@ -488,7 +486,7 @@ struct ChipsRow: View {
             .padding(.trailing, 16)
         }
         // A wide fade at the end: a chip running under it reads as «more to scroll», never as a word cut in half or a
-        // stray sliver (review round 3: «Medio» cut under «Etiquetas», a sliver beside an active tag).
+        // stray sliver (review round 3: «Medio» cut under «Categorías»).
         .mask(HStack(spacing: 0) {
             Color.black
             LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .leading, endPoint: .trailing).frame(width: 44)
@@ -532,50 +530,9 @@ struct ChipsRow: View {
         .accessibilityIdentifier(AXID.chipCategories)
     }
 
-    /// The active tags as removable chips, «Etiquetas ▾» and the sort menu: always visible, never scrolled away.
-    @ViewBuilder private var tagControls: some View {
-        let selected = model.selectedTags
-        if !selected.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(selected, id: \.self) { t in
-                        Button { model.toggleTag(t) } label: {
-                            HStack(spacing: 5) {
-                                Text(t).font(AppFont.ui(13, .medium)).lineLimit(1)
-                                Image(systemName: "xmark").font(.system(size: 9, weight: .bold))
-                            }
-                            .foregroundStyle(Theme.accentText)
-                            .padding(.horizontal, 11).frame(height: 30)
-                            .background(Capsule().fill(Theme.accentSoft))
-                            .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Quitar el filtro \(t)")
-                        .accessibilityIdentifier(AXID.chipActiveTag(t))
-                    }
-                }
-            }
-            .frame(maxWidth: width >= Adaptive.chipsOneRow ? min(220, width * 0.2) : .infinity)
-            .fixedSize(horizontal: width >= Adaptive.chipsOneRow, vertical: false)
-        } else if width < Adaptive.chipsOneRow {
-            Spacer(minLength: 0)
-        }
+    @ViewBuilder private var filterControls: some View {
+        if width < Adaptive.chipsOneRow { Spacer(minLength: 0) }
         categoryMenu
-        Chip(title: selected.isEmpty ? "Etiquetas ▾" : "Etiquetas · \(selected.count) ▾", selected: !selected.isEmpty) { showTags.toggle() }
-            .fixedSize()
-            .accessibilityIdentifier(AXID.chipTags)
-            #if os(iOS)
-            // A popover below the chips leaves very little room when the keyboard appears.
-            .sheet(isPresented: $showTags) {
-                TagFilterPopover(model: model)
-                    .presentationBackground(Theme.bar)
-            }
-            #else
-            .popover(isPresented: $showTags, arrowEdge: .bottom) {
-                TagFilterPopover(model: model)
-                    .presentationBackground(Theme.bar)
-            }
-            #endif
         SortMenu(model: model)
     }
 }
@@ -609,68 +566,6 @@ struct SortMenu: View {
         .fixedSize()
         .accessibilityLabel("Ordenar: \(model.sort.label)")
         .accessibilityIdentifier(AXID.chipSort)
-    }
-}
-
-struct TagFilterPopover: View {
-    @Environment(\.dismiss) private var dismiss
-    @ObservedObject var model: LibraryModel
-    @State private var filter = ""
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            #if os(iOS)
-            HStack {
-                Text("Etiquetas").font(.headline)
-                Spacer()
-                Button("Listo") { dismiss() }.frame(minHeight: 44).accessibilityIdentifier("tags.done")
-            }
-            #endif
-            TextField("Buscar etiquetas", text: $filter).textFieldStyle(.roundedBorder).font(AppFont.ui(13))
-            if model.tagCounts.isEmpty {
-                Text("Todavía no hay etiquetas").font(AppFont.ui(13)).foregroundStyle(Theme.text2).padding(.vertical, 12)
-            } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 2) {
-                        ForEach(shown, id: \.tag.id) { t in
-                            Button { model.toggleTag(t.tag.name) } label: {
-                                HStack {
-                                    Image(systemName: model.isTagSelected(t.tag.name) ? "checkmark.square.fill" : "square")
-                                        .foregroundStyle(model.isTagSelected(t.tag.name) ? Theme.accent : Theme.text2)
-                                    Text(t.tag.name).font(AppFont.ui(13)).foregroundStyle(Theme.text)
-                                    Spacer()
-                                    Text("\(t.books)").font(AppFont.ui(12)).foregroundStyle(Theme.text2)
-                                }
-                                .padding(.vertical, 5).padding(.horizontal, 6)
-                                #if os(iOS)
-                                .frame(minHeight: 44)
-                                #endif
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(model.isTagSelected(t.tag.name) ? .isSelected : [])
-                        }
-                    }
-                }
-                #if os(iOS)
-                .scrollDismissesKeyboard(.interactively)
-                #else
-                .frame(height: min(320, max(36, CGFloat(shown.count) * 29)))
-                #endif
-            }
-            if !model.selectedTags.isEmpty {
-                Button("Quitar etiquetas") { model.selectedTags = [] }.buttonStyle(.plain).foregroundStyle(Theme.accent).font(AppFont.ui(13, .medium))
-            }
-        }
-        .padding(14)
-        #if os(macOS)
-        .frame(width: 280)
-        #endif
-    }
-
-    var shown: [TagCount] {
-        let k = TagRules.key(filter)
-        return model.tagCounts.filter { k.isEmpty || TagRules.key($0.tag.name).contains(k) }.filter { $0.books > 0 || model.isTagSelected($0.tag.name) }
     }
 }
 
