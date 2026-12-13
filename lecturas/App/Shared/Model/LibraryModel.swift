@@ -392,7 +392,7 @@ final class LibraryModel: ObservableObject {
             }
             do {
                 let files = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
-                // Only replace the exact image included in a staged paper. Keep manual covers.
+                // Only replace the exact image included in a staged paper or guide. Keep manual covers.
                 let titles = root.appendingPathComponent("guide-titles.json")
                 if fm.fileExists(atPath: titles.path) {
                     let changes = try JSONDecoder().decode([String: [String]].self, from: Data(contentsOf: titles))
@@ -404,11 +404,11 @@ final class LibraryModel: ObservableObject {
                     }
                     try fm.removeItem(at: titles)
                 }
-                let covers = root.appendingPathComponent("paper-covers.json")
+                let covers = root.appendingPathComponent("default-covers.json")
                 if fm.fileExists(atPath: covers.path) {
                     let records = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: covers))
                     for (hash, original) in records {
-                        guard let book = try lib.book(sha256: hash), book.category.builtin == "papers",
+                        guard let book = try lib.book(sha256: hash), book.category.builtin.map({ Category.guideSlugs.contains($0) || ["papers", "apuntes", "ejercicios"].contains($0) }) == true,
                               book.cover.mode == .book, book.cover.color == nil, book.cover.showAuthor,
                               (try? Hashing.sha256(fileAt: lib.location.coverURL(bookId: book.id))) == original else { continue }
                         try lib.setCover(book.id, CoverChange(generated: true))

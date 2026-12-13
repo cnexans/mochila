@@ -65,3 +65,17 @@ extension OfflineTests {
         XCTAssertEqual(saved.category, book.category)
     }
 }
+
+extension OfflineTests {
+    func testBothGuideKindsDefaultToGeneratedWhileBooksKeepImage() throws {
+        for slug in ["guias-practicas", "guias-teoricas", "apuntes", "ejercicios", "libros"] {
+            let temp = try TempLibrary()
+            let file = try temp.write("material.pdf", Fixtures.pdf(pages: [["Material"]], imageCover: true))
+            let id = try XCTUnwrap(Category.builtins.first { $0.slug == slug }?.id)
+            let options = ImportOptions(categoryId: id, minimumFreeBytes: 0)
+            let b = try XCTUnwrap(Importer.run(temp.library, paths: [file], options: options).first?.book)
+            XCTAssertEqual(b.cover.mode, slug == "libros" ? .book : .generated)
+            XCTAssertEqual(b.cover.source, .pdfPage)
+        }
+    }
+}

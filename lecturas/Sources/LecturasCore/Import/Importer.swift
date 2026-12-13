@@ -407,9 +407,9 @@ public enum Importer {
         let coverURL = loc.coverURL(bookId: id)
         if let image = p.cover, let source = p.coverSource {
             if let color = try? CoverImages.store(image, at: coverURL) {
-                let paper = Category.builtins.contains { $0.slug == "papers" && $0.id == options.categoryId }
-                coverJSON = BookCover(mode: paper ? .generated : .book, source: source, page: source == .pdfPage ? 1 : nil)
-                if !paper { coverColor = color }
+                let generated = Category.builtins.contains { $0.id == options.categoryId && ($0.slug == "papers" || Category.guideSlugs.contains($0.slug) || ["apuntes", "ejercicios"].contains($0.slug)) }
+                coverJSON = BookCover(mode: generated ? .generated : .book, source: source, page: source == .pdfPage ? 1 : nil)
+                if !generated { coverColor = color }
             }
         }
         let m = p.metadata
