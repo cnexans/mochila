@@ -64,6 +64,7 @@ final class NotesModel: ObservableObject {
     private var log: OperationLog?
 
     @Published var visible = false
+    @Published var expanded = false
     @Published var portraitSideBySide = false {
         didSet { defaults.set(portraitSideBySide, forKey: "notes.portraitSideBySide") }
     }
@@ -71,7 +72,7 @@ final class NotesModel: ObservableObject {
     static func supportsPortraitSplit(_ size: CGSize) -> Bool {
         size.width >= 700 && size.height > size.width
     }
-    @Published var mode: Mode { didSet { defaults.set(mode.rawValue, forKey: "notes.mode") } }
+    @Published var mode: Mode { didSet { if mode != .panel { expanded = false }; defaults.set(mode.rawValue, forKey: "notes.mode") } }
     @Published private(set) var current: Sheet?
     /// The ghost's reference (nil current): a sheet is created on the first stroke or text box (D34).
     @Published private(set) var ghost: SheetReference?
@@ -174,6 +175,7 @@ final class NotesModel: ObservableObject {
     }
 
     func hide() {
+        expanded = false
         leave()
         visible = false
     }
@@ -287,6 +289,7 @@ final class NotesModel: ObservableObject {
     }
 
     func goToReference() {
+        expanded = false
         guard let reader else { return }
         let json = current?.ref ?? ghost?.json
         guard let json else { return }
@@ -337,6 +340,45 @@ final class NotesModel: ObservableObject {
         let hex = tool == .highlighter && color == "#1F2A44" ? "#F4C842" : color
         return StrokeStyle(tool: ink, color: InkGeometry.storedColor(RGBAColor(hex: hex) ?? RGBAColor(hex: "#1F2A44")!, for: ink),
                            width: inkWidth)
+    }
+
+    /// Keep the original sticky at its anchor. The copy is a single undoable edit.
+    func copyToSheet(_ note: StickyNote, text: String) {
+        var ref = currentReference
+        if let page = note.anchor["page"]?.intValue { ref = .pdf(page: page, pageLabels: book.pageLabels) }
+        var contents: [ElementContent] = []
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+            .reduce(0) { $0 + max(1, ($1.count + 44) / 45) }
+        let textHeight = text.isEmpty ? 0.0 : Double(lines) * 24 + 16
+        guard textHeight <= 650 else {
+            reader?.message = "El texto es demasiado largo para una hoja. La nota se conserva."
+            return
+        }
+        if !text.isEmpty {
+            contents.append(.text(TextData(frame: Rect(x: 36, y: 30, w: 540, h: textHeight),
+                                           markdown: text, mode: .plain, font: .system, size: 16, color: "#1C1C1E")))
+        }
+        do {
+            let k = min(2, (720 - textHeight) / Double(StickyLayout.canvasHeight(note)))
+            for stroke in note.strokes {
+                let points = try StrokeBlob.decode(stroke.stroke).points.map { point in
+                    var p = point
+                    p.x = 36 + p.x * k
+                    p.y = 42 + textHeight + p.y * k
+                    return p
+                }
+                contents.append(try .stroke(Annotations.stickyInkStyle(), points: points))
+            }
+            let sheet = try NotesNotebook.createSheet(library, bookId: book.id, reference: ref, paper: .rayado, letter: true)
+            mode = .panel
+            select(sheet)
+            visible = true
+            expanded = true
+            reader?.closeSticky()
+            if !contents.isEmpty {
+                write { log, page in _ = try log.addElements(contents, pageId: page) }
+            }
+        } catch { reader?.message = UserFacing.message(error) }
     }
 
     func addStroke(_ points: [StrokePoint]) {

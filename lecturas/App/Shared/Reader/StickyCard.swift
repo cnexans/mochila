@@ -7,6 +7,9 @@ import SwiftUI
 struct StickyCard: View {
     @ObservedObject var reader: ReaderModel
     let noteId: String
+    var availableWidth: CGFloat = 540
+    private var width: CGFloat { min(availableWidth, reader.stickyExpanded ? 620 : 290) }
+    @State private var erasing = false
     @State private var text = ""
     private var typing: Bool {
         get { reader.stickyTyping }
@@ -24,7 +27,23 @@ struct StickyCard: View {
                 HStack(spacing: 8) {
                     Text(title(note)).font(AppFont.ui(12.5, .semibold)).foregroundStyle(Color.black.opacity(0.75))
                     Spacer()
+                    Button { reader.stickyExpanded.toggle() } label: {
+                        Image(systemName: reader.stickyExpanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                            .frame(width: 36, height: 40)
+                    }
+                    .accessibilityLabel(reader.stickyExpanded ? "Reducir nota" : "Ampliar nota")
+                    Button { erasing.toggle(); typing = false; focused = false } label: {
+                        Image(systemName: erasing ? "eraser.fill" : "eraser")
+                            .frame(width: 36, height: 40)
+                            .background(erasing ? Color.black.opacity(0.18) : .clear, in: Circle())
+                    }
+                    .accessibilityLabel(erasing ? "Volver a escribir" : "Borrar trazos")
                     Menu {
+                        Button("Copiar a una hoja de página") {
+                            commitText()
+                            reader.notes.copyToSheet(note, text: text)
+                        }
+                        Divider()
                         ForEach(AnnotationColor.allCases, id: \.self) { c in
                             Button(c.displayName) { reader.updateSticky(note.id, text: nil, color: c) }
                         }
@@ -47,7 +66,12 @@ struct StickyCard: View {
                         .accessibilityIdentifier(AXID.stickyText)
                 }
                 // Typing a note without ink: no empty writing area under the text (review round 2).
-                if !(typing && note.strokes.isEmpty) { inkCanvas(note) }
+                if !(typing && note.strokes.isEmpty) {
+                    let scale = max(0.1, (width - 24) / 226)
+                    inkCanvas(note)
+                        .scaleEffect(scale, anchor: .topLeading)
+                        .frame(width: 226 * scale, height: CGFloat(StickyLayout.canvasHeight(note)) * scale, alignment: .topLeading)
+                }
                 HStack {
                     Button {
                         if typing { commitText(); typing = false } else { typing = true; focused = true }
@@ -66,7 +90,7 @@ struct StickyCard: View {
                 .foregroundStyle(Color.black.opacity(0.75))
             }
             .padding(12)
-            .frame(width: 226 + 24)
+            .frame(width: width)
             .background(tint)
             .onAppear {
                 // Rebuilt with a draft (the keyboard coming up): keep what was typed.
@@ -90,6 +114,16 @@ struct StickyCard: View {
         reader.updateSticky(note.id, text: text, color: nil)
     }
 
+    private func finish(_ points: [StrokePoint]) {
+        guard !points.isEmpty else { return }
+        if erasing {
+            reader.perform(.stickyInk) {
+                try Annotations.eraseStickyInk(reader.library, id: noteId,
+                                               path: points.map { Point($0.x, $0.y) }, radius: 8)
+            }
+        } else { reader.addStickyInk(noteId, strokes: [points]) }
+    }
+
     private func inkCanvas(_ note: StickyNote) -> some View {
         let h = CGFloat(StickyLayout.canvasHeight(note))
         return Canvas { ctx, _ in
@@ -110,8 +144,8 @@ struct StickyCard: View {
         .overlay {
             // The Pencil (and, in the card, the finger) writes the note's ink (Libreta's ballpoint).
             TouchSurface(policy: SurfacePolicy(handTool: false, fingerAlwaysTool: true),
-                         wet: WetInkSpec(style: Annotations.stickyInkStyle(), scale: 1),
-                         hover: .dot(color: "#1C1C1E", diameter: 3),
+                         wet: erasing ? nil : WetInkSpec(style: Annotations.stickyInkStyle(), scale: 1),
+                         hover: .dot(color: "#1C1C1E", diameter: erasing ? 16 : 3),
                          onEvent: { e in
                              if case .ended(let d) = e {
                                  let ink = TouchSurfaceView.inkPoints(d, wet: WetInkSpec(style: Annotations.stickyInkStyle(), scale: 1))
@@ -120,7 +154,7 @@ struct StickyCard: View {
                                          q.x = min(max(q.x, 0), 226); q.y = min(max(q.y, 0), 1010)
                                          return q
                                      }
-                                 if !ink.isEmpty { reader.addStickyInk(note.id, strokes: [ink]) }
+                                 finish(ink)
                              }
                          })
                 .accessibilityLabel("Escritura de la nota")
@@ -135,7 +169,7 @@ struct StickyCard: View {
             .onEnded { _ in
                 let pts = live.map { StrokePoint(x: Double(($0.x * 100).rounded() / 100), y: Double(($0.y * 100).rounded() / 100)) }
                 live = []
-                if !pts.isEmpty { reader.addStickyInk(note.id, strokes: [pts]) }
+                finish(pts)
             })
         #endif
         .accessibilityLabel("Escritura de la nota")
@@ -186,8 +220,9 @@ struct StickyCardOverlay: View {
             let icon = current ?? (lastIcon?.id == reader.openSticky ? lastIcon?.rect : nil)
             if let id = reader.openSticky, let icon {
                 let bounds = CGRect(origin: .zero, size: g.size)
+                let width = min(max(1, g.size.width - 24), reader.stickyExpanded ? 620 : 290)
                 let shownHeight = min(cardSize.height, max(g.size.height - 2 * StickyCardPlacement.margin, 120))
-                let o = StickyCardPlacement.origin(icon: icon, card: CGSize(width: 250, height: shownHeight), in: bounds)
+                let o = StickyCardPlacement.origin(icon: icon, card: CGSize(width: width, height: shownHeight), in: bounds)
                 ZStack(alignment: .topLeading) {
                     Color.black.opacity(0.001)
                         .contentShape(Rectangle())
@@ -195,7 +230,7 @@ struct StickyCardOverlay: View {
                         .accessibilityHidden(true)
                     ScrollView(.vertical, showsIndicators: false) {
                         // Inside the scroll view the card takes its natural height, measured here.
-                        StickyCard(reader: reader, noteId: id)
+                        StickyCard(reader: reader, noteId: id, availableWidth: width)
                             .id(id)
                             .background(GeometryReader { c in
                                 Color.clear
@@ -204,11 +239,12 @@ struct StickyCardOverlay: View {
                             })
                     }
                     .scrollBounceBehavior(.basedOnSize)
-                    .frame(width: 250, height: shownHeight)
+                    .frame(width: width, height: shownHeight)
                     .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                     .shadow(color: .black.opacity(0.25), radius: 12, y: 5)
                     .offset(x: o.x, y: o.y)
                 }
+                .animation(.easeInOut(duration: 0.2), value: reader.stickyExpanded)
                 .onAppear { if let current { lastIcon = (id, current) } }
                 .onChange(of: current) { _, r in if let r { lastIcon = (id, r) } }
                 .transition(.opacity)

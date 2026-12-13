@@ -330,6 +330,12 @@ struct PDFPageView: View {
 
     /// Opens what is under a tap: a highlight's menu, a link; else edge taps turn and the centre toggles the chrome.
     private func tap(at p: CGPoint, view: CGPoint) {
+        // With the panel open, hiding the bars can move a link, highlight or
+        // spread boundary under the same finger. Give recovery priority.
+        if reader.chromeHidden && reader.notes.visible && reader.notes.mode == .panel {
+            reader.tapToggleChrome(showOnly: true)
+            return
+        }
         if hitExisting(at: p, view: view) { return }
         if reader.effectiveTool == .hand {
             for link in reader.links(page) where link.rect.count == 4 {
@@ -344,7 +350,10 @@ struct PDFPageView: View {
                 }
             }
         }
-        guard paged else { return }
+        guard paged else {
+            reader.tapToggleChrome()
+            return
+        }
         let fx = view.x / size.width
         if reader.spreadActive && reader.visiblePages.count == 2 {
             // In a spread the outer 18 % of each side turns.

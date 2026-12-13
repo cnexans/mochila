@@ -575,6 +575,18 @@ public enum Annotations {
         return try requireStickyNote(library, id)
     }
 
+    /// Stroke eraser in the sticky's original coordinate space.
+    public static func eraseStickyInk(_ library: Library, id: String, path: [Point], radius: Double) throws {
+        guard !path.isEmpty else { return }
+        let elements = try requireStickyNote(library, id).strokes.map { stroke -> Element in
+            let content = try ElementContent(kind: .stroke, data: stroke.style, strokeBlob: stroke.stroke)
+            return Element(id: stroke.id, pageId: id, zKey: "a0", content: content,
+                           bounds: try content.bounds(), createdAt: 0, updatedAt: 0)
+        }
+        let ids = try Eraser.erase(path: path, radius: radius, mode: .stroke, elements: elements).removedIds
+        if !ids.isEmpty { try removeStickyInk(library, id: id, strokeIds: ids) }
+    }
+
     /// Removes ink strokes of a sticky note (the note's eraser).
     @discardableResult
     public static func removeStickyInk(_ library: Library, id: String, strokeIds: [String]) throws -> StickyNote {

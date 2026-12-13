@@ -23,7 +23,7 @@ struct ReaderScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if !reader.chromeHidden {
+            if !reader.chromeHidden && !notes.expanded {
                 ReaderTopBar(reader: reader).transition(.move(edge: .top).combined(with: .opacity))
                 ToolRow(reader: reader, notes: notes).transition(.move(edge: .top).combined(with: .opacity))
             }
@@ -31,31 +31,35 @@ struct ReaderScreen: View {
                 if notesBelow(geo.size) {
                     // Portrait iPad and compact widths: the notes panel takes the bottom half (35–70 %, resizable).
                     VStack(spacing: 0) {
-                        HStack(spacing: 0) {
-                            sidePanel
-                            pageArea
+                        if !notes.expanded {
+                            HStack(spacing: 0) {
+                                sidePanel
+                                pageArea
+                            }
                         }
                         if notes.visible && notes.mode == .panel {
                             PanelResizer(notes: notes, total: geo.size.height, vertical: true)
                             NotesPanel(reader: reader, notes: notes, below: true, allowSplit: NotesModel.supportsPortraitSplit(geo.size) && !compact)
-                                .frame(height: notes.panelHeight(total: geo.size.height))
+                                .frame(height: notes.expanded ? nil : notes.panelHeight(total: geo.size.height))
                                 .transition(notesTransition(.bottom))
                         }
                     }
                 } else {
                     HStack(spacing: 0) {
-                        sidePanel
-                        pageArea
+                        if !notes.expanded {
+                            sidePanel
+                            pageArea
+                        }
                         if notes.visible && notes.mode == .panel {
                             PanelResizer(notes: notes, total: geo.size.width)
                             NotesPanel(reader: reader, notes: notes, allowSplit: NotesModel.supportsPortraitSplit(geo.size) && !compact)
-                                .frame(width: notes.panelWidth(total: geo.size.width))
+                                .frame(width: notes.expanded ? nil : notes.panelWidth(total: geo.size.width))
                                 .transition(notesTransition(.trailing))
                         }
                     }
                 }
             }
-            if !reader.chromeHidden {
+            if !reader.chromeHidden && !notes.expanded {
                 Scrubber(reader: reader, cache: cache).transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -74,6 +78,7 @@ struct ReaderScreen: View {
             }
         }
         .animation(.easeInOut(duration: 0.22), value: reader.panelVisible)
+        .animation(notesAnimation, value: notes.expanded)
         .animation(notesAnimation, value: notes.visible)
         .animation(notesAnimation, value: notes.mode)
         .animation(notesAnimation, value: notes.portraitSideBySide)
@@ -175,37 +180,44 @@ struct PanelResizer: View {
     @State private var start: CGFloat?
 
     var body: some View {
-        if vertical {
-            Rectangle().fill(Theme.border).frame(height: 1)
-                .overlay(Capsule().fill(Theme.text2.opacity(0.5)).frame(width: 44, height: 5)
-                    .frame(maxWidth: .infinity).frame(height: 22).contentShape(Rectangle())
-                    .gesture(DragGesture(coordinateSpace: .global).onChanged { v in
-                        if start == nil { start = notes.panelHeight(total: total) }
-                        notes.setPanelHeight((start ?? 0) - v.translation.height, total: total)
-                    }.onEnded { _ in start = nil })
-                    .accessibilityElement()
-                    .accessibilityLabel("Cambiar el alto de las notas")
-                    .accessibilityAdjustableAction { d in
-                        let h = notes.panelHeight(total: total)
-                        notes.setPanelHeight(h + (d == .increment ? 40 : -40), total: total)
-                    })
-                .zIndex(2)
-        } else {
-            horizontal
-        }
+        Capsule().fill(Theme.text2.opacity(0.6))
+            .frame(width: vertical ? 48 : 5, height: vertical ? 5 : 48)
+            .frame(maxWidth: vertical ? .infinity : nil, maxHeight: vertical ? nil : .infinity)
+            .frame(width: vertical ? nil : 22, height: vertical ? 22 : nil)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 5, coordinateSpace: .global)
+                .onChanged { v in
+                    guard !notes.expanded else { return }
+                    if start == nil { start = extent }
+                    resize((start ?? extent) - axis(v.translation))
+                }
+                .onEnded { v in
+                    defer { start = nil }
+                    let delta = -axis(v.translation)
+                    let predicted = -axis(v.predictedEndTranslation)
+                    if notes.expanded {
+                        if delta < -32 { notes.expanded = false }
+                    } else if delta > 32 && ((start ?? extent) + delta >= total * 0.78 || predicted > total * 0.55) {
+                        if let start { resize(start) }
+                        notes.expanded = true
+                    }
+                })
+            .onTapGesture { notes.expanded.toggle() }
+            .accessibilityElement()
+            .accessibilityLabel(notes.expanded ? "Volver al panel" : "Notas en pantalla completa")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { notes.expanded.toggle() }
+            .accessibilityAdjustableAction { d in
+                if notes.expanded { notes.expanded = d == .increment }
+                else { resize(extent + (d == .increment ? 40 : -40)) }
+            }
     }
 
-    private var horizontal: some View {
-        Rectangle().fill(Theme.border).frame(width: 1)
-            .overlay(Rectangle().fill(Color.clear).frame(width: 8).contentShape(Rectangle())
-                .gesture(DragGesture(coordinateSpace: .global).onChanged { v in
-                    if start == nil { start = notes.panelWidth(total: total) }
-                    notes.setPanelWidth((start ?? 0) - v.translation.width, total: total)
-                }.onEnded { _ in start = nil })
-                #if os(macOS)
-                .onHover { $0 ? NSCursor.resizeLeftRight.push() : NSCursor.pop() }
-                #endif
-            )
+    private var extent: CGFloat { vertical ? notes.panelHeight(total: total) : notes.panelWidth(total: total) }
+    private func axis(_ size: CGSize) -> CGFloat { vertical ? size.height : size.width }
+    private func resize(_ size: CGFloat) {
+        if vertical { notes.setPanelHeight(size, total: total) }
+        else { notes.setPanelWidth(size, total: total) }
     }
 }
 
@@ -234,6 +246,15 @@ struct PDFPagesArea: View {
                     continuousView(area)
                 } else {
                     pagedView(area)
+                }
+            }
+            .frame(width: area.width, height: area.height)
+            .background {
+                // Only the margins should handle this gesture. A recognizer on the
+                // entire viewport can cancel the native Pencil surface's touch.
+                if reader.chromeHidden && notes.visible && notes.mode == .panel {
+                    Color.clear.contentShape(Rectangle())
+                        .onTapGesture { reader.tapToggleChrome(showOnly: true) }
                 }
             }
             .coordinateSpace(name: ZoomViewport.space)

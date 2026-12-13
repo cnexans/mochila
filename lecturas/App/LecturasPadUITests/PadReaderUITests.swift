@@ -5,6 +5,54 @@ import XCTest
 /// The iPad acceptance criteria on the simulator (docs/SPEC.md «Acceptance criteria»; docs/APP_NOTES.md «iPad tests»).
 @MainActor
 final class PadReaderUITests: PadUITestCase {
+    func testPanelRestoresChromeAndExpands() throws {
+        let b = try shared.addPDF("Panel", pages: 3, index: false)
+        launch(book: b.id)
+        XCTAssertTrue(page(1).waitForExistence(timeout: 15))
+        tap(AXID.readerNotes)
+        XCTAssertTrue(element(AXID.notesPanel).waitForExistence(timeout: uiTimeout))
+        pagePoint(1, 300, 420).tap()
+        XCTAssertTrue(waitUntil { !self.element(AXID.readerNotes).exists })
+        pagePoint(1, 300, 420).tap()
+        XCTAssertTrue(element(AXID.readerNotes).waitForExistence(timeout: uiTimeout))
+        let grip = app.buttons["Notas en pantalla completa"].firstMatch
+        XCTAssertTrue(grip.waitForExistence(timeout: uiTimeout))
+        let start = grip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -510, dy: 0)),
+                    withVelocity: 1500, thenHoldForDuration: 0)
+        XCTAssertTrue(waitUntil { !self.page(1).exists })
+        tapButton("Volver al panel")
+        XCTAssertTrue(page(1).waitForExistence(timeout: uiTimeout))
+    }
+
+    func testExpandedStickyErasesAndCopies() throws {
+        let b = try shared.addPDF("Adhesiva", pages: 2, index: false)
+        launch(book: b.id, fingerAnnotates: true)
+        XCTAssertTrue(page(1).waitForExistence(timeout: 15))
+        tap(AXID.tool("sticky"))
+        pagePoint(1, 300, 350).tap()
+        tapButton("Ampliar nota")
+        let ink = element(AXID.stickyInk)
+        XCTAssertTrue(waitUntil { ink.frame.width > 400 })
+        func draw(_ y: CGFloat) {
+            ink.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: y))
+                .press(forDuration: 0.06, thenDragTo: ink.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: y)),
+                       withVelocity: 450, thenHoldForDuration: 0.05)
+        }
+        func count() -> Int? { try? shared.library.stickyNotes(bookId: b.id).first?.strokes.count }
+        draw(0.15)
+        draw(0.32)
+        XCTAssertTrue(waitUntil { count() == 2 })
+        tapButton("Borrar trazos")
+        draw(0.15)
+        XCTAssertTrue(waitUntil { count() == 1 })
+        tapButton("Más opciones de la nota")
+        tapButton("Copiar a una hoja de página")
+        XCTAssertTrue(element(AXID.notesCanvas).waitForExistence(timeout: uiTimeout))
+        XCTAssertEqual(count(), 1)
+        XCTAssertEqual(try shared.library.sheets(bookId: b.id).first?.refLabel, "p. 1")
+    }
+
     /// CA4: in Mano (every opening, D19) a Pencil drag turns the page and creates nothing; with another tool a finger
     /// still turns pages (fingers navigate unless «Anotar con el dedo», D29).
     func test_CA4_manoPencilDragTurnsThePageAndCreatesNothing() throws {
@@ -207,5 +255,26 @@ final class PadLibraryUITests: PadUITestCase {
         XCTAssertTrue(second.waitForExistence(timeout: 20), "no search hits")
         XCTAssertTrue(axText(hit).contains("p. iii"), "hit: \(axText(hit))")
         XCTAssertTrue(axText(second).contains("p. 3"), "hit: \(axText(second))")
+    }
+}
+
+@MainActor
+final class PadPortraitPanelTests: PadUITestCase {
+    override var orientation: UIDeviceOrientation { .portrait }
+
+    func testSwipeUpAndDown() throws {
+        let b = try shared.addPDF("Vertical", pages: 3, index: false)
+        launch(book: b.id)
+        tap(AXID.readerNotes)
+        let grip = app.buttons["Notas en pantalla completa"].firstMatch
+        XCTAssertTrue(grip.waitForExistence(timeout: uiTimeout))
+        let start = grip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -370)),
+                    withVelocity: 1500, thenHoldForDuration: 0)
+        XCTAssertTrue(waitUntil { !self.page(1).exists })
+        let back = app.buttons["Volver al panel"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        back.press(forDuration: 0.05, thenDragTo: back.withOffset(CGVector(dx: 0, dy: 180)),
+                   withVelocity: 1000, thenHoldForDuration: 0)
+        XCTAssertTrue(page(1).waitForExistence(timeout: uiTimeout))
     }
 }

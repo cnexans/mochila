@@ -66,7 +66,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.platform.LocalContext
@@ -137,6 +137,7 @@ class NotesModel(val reader: ReaderModel) {
     private val session = IdGenerator.make()
     private var log: OperationLog? = null
 
+    var expanded by mutableStateOf(false)
     var open by mutableStateOf(false)
         private set
     var calco by mutableStateOf(prefs.getBoolean("calco", false))
@@ -285,6 +286,7 @@ class NotesModel(val reader: ReaderModel) {
     }
 
     fun toggle() {
+        expanded = false
         if (open) {
             flush()
             open = false
@@ -309,12 +311,43 @@ class NotesModel(val reader: ReaderModel) {
     }
 
     fun showCalco(v: Boolean) {
+        expanded = false
         calco = v
         prefs.edit().putBoolean("calco", v).apply()
         if (!v && tool == SheetTool.MANO) selectTool(previousTool.takeIf { it != SheetTool.MANO } ?: SheetTool.BOLIGRAFO)
         followed = null
         followPage()
         syncCalco()
+    }
+
+    fun copySticky(note: dev.lecturas.core.StickyNote, text: String, page: Int?) {
+        val ref = page?.let { SheetReference.pdf(it, reader.book.pageLabels) } ?: reference()
+        reader.scope.launch {
+            val id = withContext(io) {
+                runCatching {
+                    val contents = mutableListOf<ElementContent>()
+                    val h = if (text.isEmpty()) 0.0 else 16.0 + text.lines().sumOf { max(1, (it.length + 44) / 45) } * 24
+                    require(h <= 650) { "El texto es demasiado largo para una hoja." }
+                    if (text.isNotEmpty()) contents.add(ElementContent.Text(TextData(Rect(36.0, 30.0, 540.0, h),
+                        text, TextMode.PLAIN, TextFont.HAND, 16.0, "#1C1C1E")))
+                    val strokes = note.strokes.map { dev.libreta.core.StrokeBlob.decode(it.stroke).points }
+                    val k = min(2.0, (720.0 - h) / max(170.0, strokes.maxOfOrNull { pts -> pts.maxOf { it.y } } ?: 0.0))
+                    for (stroke in strokes) contents.add(ElementContent.stroke(dev.lecturas.core.Annotations.stickyInkStyle(),
+                        stroke.map { it.copy(x = 36 + it.x * k, y = 42 + h + it.y * k) }))
+                    val sheet = NotesSheets.createSheet(lib, reader.bookId, ref, SheetPaper.RAYADO, letter = true)
+                    if (contents.isNotEmpty()) {
+                        logOrCreate().addElements(contents, sheet.pageId)
+                        NotesSheets.sheetDidChange(lib, sheet.pageId)
+                    }
+                    sheet.pageId
+                }.onFailure { reader.message = LibraryModel.asLibreta(it).message }.getOrNull()
+            } ?: return@launch
+            showCalco(false)
+            open = true
+            expanded = true
+            select(id)
+            LecturasApp.changed()
+        }
     }
 
     fun newSheet() {
@@ -340,6 +373,7 @@ class NotesModel(val reader: ReaderModel) {
 
     /** «p. 132 · ir»: the reader jumps to the sheet's reference. */
     fun goToReference(s: Sheet) {
+        expanded = false
         val o = s.ref?.objectValue ?: return
         when (o["kind"]?.stringValue) {
             "pdf" -> o["page"]?.intValue?.let { reader.jumpTo(Locator.Pdf(it, null)) }
@@ -460,26 +494,45 @@ private fun SendNotesMenu(notes: NotesModel, send: (Book, LibretaPackages.Scope)
 }
 
 @Composable
+private fun NotesGrip(notes: NotesModel, compact: Boolean) {
+    val p = LocalPalette.current
+    val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.toFloat()
+    Box(
+        Modifier.fillMaxWidth().height(24.dp).testTag("notes-handle")
+            .clickable(onClickLabel = if (notes.expanded) "Volver al panel" else "Pantalla completa") {
+                notes.expanded = !notes.expanded
+            }
+            .pointerInput(notes, compact, screenH) {
+                var distance = 0f
+                var start = 0.5f
+                detectDragGestures(
+                    onDragStart = { distance = 0f; start = notes.heightFraction },
+                    onDragCancel = { notes.heightFraction = start },
+                    onDragEnd = {
+                        if (distance < -48 && notes.expanded) notes.expanded = false
+                        else if (distance > (if (compact) screenH * 0.22f else 64f)) {
+                            notes.heightFraction = start
+                            notes.expanded = true
+                        } else if (compact) notes.saveHeight()
+                    }
+                ) { change, delta ->
+                    change.consume()
+                    distance -= (if (compact) delta.y else delta.x) / density
+                    if (!notes.expanded && compact) notes.heightFraction = (start + distance / screenH).coerceIn(0.35f, 0.7f)
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) { Box(Modifier.width(48.dp).height(5.dp).background(p.border, RoundedCornerShape(3.dp))) }
+}
+
+@Composable
 fun NotesPanel(notes: NotesModel, send: (Book, LibretaPackages.Scope) -> Unit, modifier: Modifier, compact: Boolean, dense: Boolean = false) {
     if (dense) { DenseNotesPanel(notes, send, modifier); return }
     val p = LocalPalette.current
     var menu by remember { mutableStateOf(false) }
-    val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.toFloat()
     Surface(color = p.bar, modifier = modifier.testTag("notes-panel"), shadowElevation = 6.dp) {
         Column {
-            if (compact) {
-                // The resize handle (35–70 %).
-                Box(
-                    Modifier.fillMaxWidth().height(18.dp).testTag("notes-handle")
-                        .semantics { contentDescription = "Cambiar el alto de las notas" }
-                        .pointerInput(Unit) {
-                            detectVerticalDragGestures(onDragEnd = { notes.saveHeight() }) { _, dy ->
-                                notes.heightFraction = (notes.heightFraction - dy / density / screenH).coerceIn(0.35f, 0.70f)
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) { Box(Modifier.width(36.dp).height(4.dp).background(p.border, RoundedCornerShape(2.dp))) }
-            } else HorizontalDivider(color = p.border)
+            NotesGrip(notes, compact)
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 SendNotesMenu(notes, send)
                 Spacer(Modifier.weight(1f))
@@ -540,7 +593,8 @@ private fun DenseNotesPanel(notes: NotesModel, send: (Book, LibretaPackages.Scop
     val p = LocalPalette.current
     var menu by remember { mutableStateOf(false) }
     Surface(color = p.bar, modifier = modifier.testTag("notes-panel"), shadowElevation = 6.dp) {
-        Column(Modifier.statusBarsPadding().navigationBarsPadding()) {
+        Column {
+            NotesGrip(notes, compact = false)
             SheetToolRow(notes, withHand = false, leading = {
                 Text("Notas", fontFamily = Fonts.InterSemiBold, fontSize = 14.sp, color = p.text, modifier = Modifier.padding(start = 4.dp, end = 4.dp))
             }, pinned = {
