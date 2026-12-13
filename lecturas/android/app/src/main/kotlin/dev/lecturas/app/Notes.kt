@@ -66,7 +66,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.platform.LocalContext
@@ -137,6 +137,7 @@ class NotesModel(val reader: ReaderModel) {
     private val session = IdGenerator.make()
     private var log: OperationLog? = null
 
+    var expanded by mutableStateOf(false)
     var open by mutableStateOf(false)
         private set
     var calco by mutableStateOf(prefs.getBoolean("calco", false))
@@ -285,6 +286,7 @@ class NotesModel(val reader: ReaderModel) {
     }
 
     fun toggle() {
+        expanded = false
         if (open) {
             flush()
             open = false
@@ -309,6 +311,7 @@ class NotesModel(val reader: ReaderModel) {
     }
 
     fun showCalco(v: Boolean) {
+        expanded = false
         calco = v
         prefs.edit().putBoolean("calco", v).apply()
         if (!v && tool == SheetTool.MANO) selectTool(previousTool.takeIf { it != SheetTool.MANO } ?: SheetTool.BOLIGRAFO)
@@ -340,6 +343,7 @@ class NotesModel(val reader: ReaderModel) {
 
     /** «p. 132 · ir»: the reader jumps to the sheet's reference. */
     fun goToReference(s: Sheet) {
+        expanded = false
         val o = s.ref?.objectValue ?: return
         when (o["kind"]?.stringValue) {
             "pdf" -> o["page"]?.intValue?.let { reader.jumpTo(Locator.Pdf(it, null)) }
@@ -467,19 +471,32 @@ fun NotesPanel(notes: NotesModel, send: (Book, LibretaPackages.Scope) -> Unit, m
     val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.toFloat()
     Surface(color = p.bar, modifier = modifier.testTag("notes-panel"), shadowElevation = 6.dp) {
         Column {
-            if (compact) {
-                // The resize handle (35–70 %).
-                Box(
-                    Modifier.fillMaxWidth().height(18.dp).testTag("notes-handle")
-                        .semantics { contentDescription = "Cambiar el alto de las notas" }
-                        .pointerInput(Unit) {
-                            detectVerticalDragGestures(onDragEnd = { notes.saveHeight() }) { _, dy ->
-                                notes.heightFraction = (notes.heightFraction - dy / density / screenH).coerceIn(0.35f, 0.70f)
+            Box(
+                Modifier.fillMaxWidth().height(24.dp).testTag("notes-handle")
+                    .clickable(onClickLabel = if (notes.expanded) "Volver al panel" else "Pantalla completa") {
+                        notes.expanded = !notes.expanded
+                    }
+                    .pointerInput(notes, compact, screenH) {
+                        var distance = 0f
+                        var start = 0.5f
+                        detectDragGestures(
+                            onDragStart = { distance = 0f; start = notes.heightFraction },
+                            onDragCancel = { notes.heightFraction = start },
+                            onDragEnd = {
+                                if (distance < -48 && notes.expanded) notes.expanded = false
+                                else if (distance > (if (compact) screenH * 0.22f else 64f)) {
+                                    notes.heightFraction = start
+                                    notes.expanded = true
+                                } else if (compact) notes.saveHeight()
                             }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) { Box(Modifier.width(36.dp).height(4.dp).background(p.border, RoundedCornerShape(2.dp))) }
-            } else HorizontalDivider(color = p.border)
+                        ) { change, delta ->
+                            change.consume()
+                            distance -= (if (compact) delta.y else delta.x) / density
+                            if (!notes.expanded && compact) notes.heightFraction = (start + distance / screenH).coerceIn(0.35f, 0.7f)
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) { Box(Modifier.width(48.dp).height(5.dp).background(p.border, RoundedCornerShape(3.dp))) }
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 SendNotesMenu(notes, send)
                 Spacer(Modifier.weight(1f))

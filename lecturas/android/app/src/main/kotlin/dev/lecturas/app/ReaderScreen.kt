@@ -190,6 +190,7 @@ fun ReaderScreen(bookId: String, start: Locator?, query: String?, onClose: () ->
                 model.clearSearch()
             }
             panel != null -> panel = null
+            notes.expanded -> notes.expanded = false
             notes.open -> notes.toggle()
         }
     }
@@ -215,10 +216,10 @@ fun ReaderScreen(bookId: String, start: Locator?, query: String?, onClose: () ->
             // book; the bars hide while it is open and the panel folds into one tool row and one footer (review round 2).
             val shortHeight = maxHeight < 480.dp
             val densePanel = notes.open && !notes.calco && shortHeight
-            val chrome = model.chrome && !densePanel
+            val chrome = model.chrome && !notes.expanded
             // On a short screen the bars float over the page instead of taking its height (review round 3: in a phone's
             // landscape they took 57 % of it): the page keeps its size whether they show or not.
-            val overlayChrome = shortHeight && !densePanel
+            val overlayChrome = shortHeight
             val safe = WindowInsets.systemBars.union(WindowInsets.displayCutout)
             // Without the bars (or under floating ones) the page stays clear of the status and navigation bars.
             Column(Modifier.fillMaxSize().then(if (!chrome || overlayChrome) Modifier.windowInsetsPadding(safe) else Modifier)) {
@@ -232,31 +233,31 @@ fun ReaderScreen(bookId: String, start: Locator?, query: String?, onClose: () ->
                     }
                 }
                 Row(Modifier.weight(1f).fillMaxWidth()) {
-                    if (panel != null && wide) {
+                    if (panel != null && wide && !notes.expanded) {
                         SidePanel(model, notes, panel ?: 0, { panel = it }, Modifier.width(300.dp).fillMaxHeight(), onClose = { panel = null }, onSend = send)
                     }
                     val sheetBeside = notes.open && !notes.calco && (wide || shortHeight || (fullWidth >= 700.dp && panel == null))
                     val sheetBelow = notes.open && !notes.calco && !sheetBeside
-                    BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+                    if (!notes.expanded || sheetBelow) BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
                         // The sheet below the book never takes the book's whole height: its share is of this area (not
                         // of the screen) and the book keeps at least a third of it (review round 3: after a resize from a
                         // tablet to a phone the page was left 0 px tall under the sheet).
                         val sheetHeight = (fullHeight * notes.heightFraction).coerceAtMost(maxHeight - minOf(220.dp, maxHeight / 3)).coerceAtLeast(0.dp)
                         Column(Modifier.fillMaxSize()) {
-                            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().testTag("page-area")) {
+                            if (!notes.expanded) Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().testTag("page-area")) {
                                 if (model.isPdf) PdfPageArea(model) else EpubPageArea(model)
                                 if (notes.open && notes.calco) CalcoOverlay(notes, Modifier.fillMaxSize())
                                 model.backLabel?.let { label -> BackPill(label, Modifier.align(Alignment.BottomCenter).padding(bottom = if (overlayChrome && chrome) 60.dp else 12.dp)) { model.goBack() } }
                             }
                             androidx.compose.animation.AnimatedVisibility(visible = sheetBelow) {
-                                NotesPanel(notes, send, Modifier.fillMaxWidth().height(sheetHeight), compact = compact)
+                                NotesPanel(notes, send, if (notes.expanded) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(sheetHeight), compact = true)
                             }
                         }
                     }
                     androidx.compose.animation.AnimatedVisibility(visible = sheetBeside,
                         enter = androidx.compose.animation.expandHorizontally(expandFrom = Alignment.End),
                         exit = androidx.compose.animation.shrinkHorizontally(shrinkTowards = Alignment.End)) {
-                        NotesPanel(notes, send, Modifier.width((fullWidth * notes.widthFraction).coerceAtLeast(320.dp).coerceAtMost(fullWidth * 0.62f)).fillMaxHeight(),
+                        NotesPanel(notes, send, if (notes.expanded) Modifier.fillMaxSize() else Modifier.width((fullWidth * notes.widthFraction).coerceAtLeast(320.dp).coerceAtMost(fullWidth * 0.62f)).fillMaxHeight(),
                         compact = false, dense = densePanel)
                     }
                 }
