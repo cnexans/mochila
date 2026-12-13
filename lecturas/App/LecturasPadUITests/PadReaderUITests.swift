@@ -255,3 +255,20 @@ final class PadLibraryUITests: PadUITestCase {
         XCTAssertTrue(axText(second).contains("p. 3"), "hit: \(axText(second))")
     }
 }
+
+@MainActor
+final class PadPortraitPanelTests: PadUITestCase {
+    override var orientation: UIDeviceOrientation { .portrait }
+
+    func testSwipeUpAndDown() throws {
+        let b = try shared.addPDF("Vertical", pages: 3, index: false)
+        launch(book: b.id)
+        tap(AXID.readerNotes)
+        let grip = app.buttons["Notas en pantalla completa"].firstMatch
+        XCTAssertTrue(grip.waitForExistence(timeout: uiTimeout))
+        grip.swipeUp()
+        XCTAssertTrue(waitUntil { !self.page(1).exists })
+        app.buttons["Volver al panel"].firstMatch.swipeDown()
+        XCTAssertTrue(page(1).waitForExistence(timeout: uiTimeout))
+    }
+}
