@@ -9,7 +9,7 @@ final class LibraryUITests: LecturasUITestCase {
         let medium = try shared.addPDF("Guia media", pages: 120, index: false, category: "guias-teoricas")
         let long = try shared.addPDF("Practica larga", pages: 320, index: false, category: "guias-practicas")
         launch()
-        click(AXID.viewGrid)
+        click(AXID.viewToggle)
         for b in [short, medium, long] {
             XCTAssertTrue(element(AXID.gridItem(b.id)).waitForExistence(timeout: uiTimeout), b.title)
         }
@@ -88,7 +88,7 @@ final class LibraryUITests: LecturasUITestCase {
     func testGridClickResumesReading() throws {
         let book = try shared.addPDF("Lectura directa", pages: 3, index: false)
         launch()
-        click(AXID.viewGrid)
+        click(AXID.viewToggle)
         click(AXID.gridItem(book.id))
         XCTAssertTrue(element(AXID.readerBack).waitForExistence(timeout: uiTimeout))
     }
@@ -97,7 +97,7 @@ final class LibraryUITests: LecturasUITestCase {
         let tagged = try shared.addPDF("Con etiqueta", pages: 3, index: false, tags: ["Juegos de rol"])
         let plain = try shared.addPDF("Sin etiqueta", pages: 3, index: false)
         launch()
-        click(AXID.viewGrid)
+        click(AXID.viewToggle)
         let cell = element(AXID.gridItem(plain.id))
         XCTAssertTrue(cell.waitForExistence(timeout: uiTimeout))
         cell.rightClick()
@@ -126,8 +126,7 @@ final class LibraryUITests: LecturasUITestCase {
         }
         XCTAssertEqual(unlabeled(), [], "library")
         // Each option of a segmented control keeps its own name (review round 1: both read «Vista»).
-        XCTAssertEqual(element(AXID.viewFocus).label, "Focus")
-        XCTAssertEqual(element(AXID.viewGrid).label, "Cuadrícula")
+        XCTAssertEqual(element(AXID.viewToggle).label, "Ver en cuadrícula")
         click(AXID.focusRead)
         XCTAssertTrue(page(1).waitForExistence(timeout: 15))
         XCTAssertEqual(unlabeled(), [], "reader")
@@ -157,7 +156,7 @@ final class LibraryUITests: LecturasUITestCase {
             XCTAssertEqual(issues, [], "accessibility audit, \(screen):\n" + issues.joined(separator: "\n"))
         }
         try audit("Focus")
-        click(AXID.viewGrid)
+        click(AXID.viewToggle)
         XCTAssertTrue(element(AXID.gridItem(b.id)).waitForExistence(timeout: uiTimeout))
         try audit("Cuadrícula")
         // The reader is not audited on the Mac yet: the audit reports «Unknown role» for the scrubber (a custom

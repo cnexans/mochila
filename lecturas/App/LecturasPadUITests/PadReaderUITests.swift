@@ -159,6 +159,15 @@ final class PadReaderUITests: PadUITestCase {
 
 @MainActor
 final class PadLibraryUITests: PadUITestCase {
+    func testSingleViewButtonSwitchesBothWays() throws {
+        try shared.addPDF("Vista", pages: 2, index: false)
+        launch()
+        tap(AXID.viewToggle)
+        XCTAssertTrue(waitUntil { self.element(AXID.viewToggle).label.contains("Focus") })
+        tap(AXID.viewToggle)
+        XCTAssertTrue(element(AXID.carousel).waitForExistence(timeout: uiTimeout))
+    }
+
     func testSubjectMenuSeparatesBooksOfSameType() throws {
         try shared.addPDF("Aritmética", pages: 2, index: false, category: "libros", tags: ["Matemáticas"])
         try shared.addPDF("Dragones", pages: 3, index: false, category: "libros", tags: ["Juegos", "Dungeons & Dragons"])

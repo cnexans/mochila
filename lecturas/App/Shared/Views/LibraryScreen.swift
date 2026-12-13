@@ -157,8 +157,6 @@ struct LibraryHeader: View {
                         .accessibilityIdentifier(AXID.bookCount)
                 }
                 .frame(minWidth: 200, alignment: .leading)
-                Segmented(options: [(LibraryModel.ViewMode.focus, "Focus"), (.grid, "Cuadrícula")], selection: $model.viewMode,
-                          ids: [.focus: AXID.viewFocus, .grid: AXID.viewGrid], label: "Vista")
             } else {
                 LogoView()
                     .accessibilityLabel("Lecturas, \(countText)")
@@ -167,6 +165,11 @@ struct LibraryHeader: View {
                 }
             }
             SearchField(text: $model.query, focused: searchFocused, compact: !full, wide: width >= 1000)
+            IconButton(systemName: model.viewMode == .focus ? "square.grid.2x2" : "rectangle.stack",
+                       label: model.viewMode == .focus ? "Ver en cuadrícula" : "Ver en Focus", size: Adaptive.minHit) {
+                model.viewMode = model.viewMode == .focus ? .grid : .focus
+            }
+            .accessibilityIdentifier(AXID.viewToggle)
             if full {
                 Button { Task { model.load(await app.services.chooseBooks()) } } label: {
                     Label("Cargar", systemImage: "plus").labelStyle(.titleAndIcon)
@@ -177,11 +180,6 @@ struct LibraryHeader: View {
                 .accessibilityLabel("Cargar libros")
                 .accessibilityIdentifier(AXID.loadButton)
             } else {
-                IconButton(systemName: model.viewMode == .focus ? "square.grid.2x2" : "rectangle.stack",
-                           label: model.viewMode == .focus ? "Ver en cuadrícula" : "Ver en Focus", size: Adaptive.minHit) {
-                    model.viewMode = model.viewMode == .focus ? .grid : .focus
-                }
-                .accessibilityIdentifier(AXID.viewToggle)
                 Button { Task { model.load(await app.services.chooseBooks()) } } label: {
                     Image(systemName: "plus").font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.white)
                         .frame(width: 40, height: 40)
