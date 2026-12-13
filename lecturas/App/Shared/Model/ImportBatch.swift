@@ -118,8 +118,6 @@ final class IndexingService: @unchecked Sendable {
     private var started = false
     private let stop = CancelFlag()
     private var progressById: [String: (Int, Int)] = [:]
-    /// Called on the main queue when a book finished (or progressed noticeably).
-    var onChange: (@MainActor () -> Void)?
     static let workers = 2
 
     init(location: LecturasLocation, clock: LibretaClock) {
@@ -166,23 +164,11 @@ final class IndexingService: @unchecked Sendable {
         let indexer = Indexer(library: lib, owner: owner, recognizeScans: true)
         while !stop.isSet {
             guard let id = (try? indexer.claimNext()) ?? nil else { return }
-            var lastNotify = Date()
             try? indexer.index(id, progress: { [weak self] done, total in
                 guard let self else { return }
                 self.lock.lock(); self.progressById[id] = (done, total); self.lock.unlock()
-                if Date().timeIntervalSince(lastNotify) > 1.5 {
-                    lastNotify = Date()
-                    self.notify()
-                }
             }, isCancelled: { [stop] in stop.isSet })
             lock.lock(); progressById[id] = nil; lock.unlock()
-            notify()
-        }
-    }
-
-    private func notify() {
-        DispatchQueue.main.async { [weak self] in
-            MainActor.assumeIsolated { self?.onChange?() }
         }
     }
 }

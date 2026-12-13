@@ -284,7 +284,11 @@ final class LibraryModelTests: XCTestCase {
         XCTAssertEqual(seen.tags, ["Lógica"])
         // And a CLI-side change shows up after the poll.
         _ = try cli.edit(b.id, BookEdit(title: "Paridad editada"))
-        m.pollChanges()
+        let now = ContinuousClock.now
+        m.noteFocusMotion(now: now)
+        m.pollChanges(now: now + .milliseconds(100))
+        XCTAssertEqual(m.book(b.id)?.title, "Paridad")
+        m.pollChanges(now: now + .seconds(1))
         XCTAssertEqual(m.book(b.id)?.title, "Paridad editada")
     }
 

@@ -82,7 +82,6 @@ final class LibraryModel: ObservableObject {
         sort = BookSort(rawValue: defaults.string(forKey: "library.sort") ?? "") ?? .default
         reverse = defaults.bool(forKey: "library.reverse")
         focusedId = defaults.string(forKey: "library.focused")
-        indexing.onChange = { [weak self] in self?.reload() }
         reload()
     }
 
@@ -91,11 +90,13 @@ final class LibraryModel: ObservableObject {
     /// Re-reads the books, categories, tags and «Seguir leyendo».
     func reload() {
         do {
+            // A worker may commit during this read. Leave its version for the next poll.
+            let version = try? library.dataVersion()
             allBooks = try library.books()
             categories = try library.categories()
             tagCounts = try library.tags()
             continueReading = try library.continueReading(limit: 8)
-            lastDataVersion = (try? library.dataVersion()) ?? lastDataVersion
+            lastDataVersion = version ?? lastDataVersion
             revision += 1
             applyFilters()
             if !query.isEmpty { scheduleSearch(delay: 0) }
@@ -118,7 +119,16 @@ final class LibraryModel: ObservableObject {
         pollTimer = nil
     }
 
-    func pollChanges() {
+    // Coalesce both index workers via the existing one-second SQLite version poll.
+    // Extend a monotonic deadline so a cancelled gesture cannot suspend refresh forever.
+    private var resumePolling = ContinuousClock.now
+
+    func noteFocusMotion(now: ContinuousClock.Instant = .now) {
+        resumePolling = now + .milliseconds(450)
+    }
+
+    func pollChanges(now: ContinuousClock.Instant = .now) {
+        guard now >= resumePolling else { return }
         guard let v = try? library.dataVersion(), v != lastDataVersion else { return }
         reload()
     }

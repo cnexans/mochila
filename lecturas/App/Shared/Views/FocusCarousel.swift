@@ -205,6 +205,7 @@ struct FocusCarousel: View {
 
     /// One animated step of the Focus carousel from outside the view (arrow keys, perf sweep).
     @MainActor static func step(_ model: LibraryModel, by delta: Int) {
+        model.noteFocusMotion()
         FrameMeter.shared.motion()
         #if os(macOS)
         let reduced = AppEnvironment.forcedReduceMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -215,6 +216,7 @@ struct FocusCarousel: View {
     }
 
     private func move(_ delta: Int) {
+        model.noteFocusMotion()
         FrameMeter.shared.motion()
         withAnimation(animation) { model.focus(index: model.focusIndex + delta) }
     }
@@ -310,6 +312,7 @@ struct FocusCarousel: View {
         private func dragGesture(itemWidth: CGFloat) -> some Gesture {
             DragGesture(minimumDistance: 6)
                 .onChanged { v in
+                    model.noteFocusMotion()
                     FrameMeter.shared.motion()
                     shift = FocusCarousel.dragOffset(v.translation.width / itemWidth, focus: focus, count: model.books.count)
                 }
@@ -317,6 +320,7 @@ struct FocusCarousel: View {
                     let predicted = v.predictedEndTranslation.width / itemWidth
                     let steps = FocusCarousel.snapSteps(actual: v.translation.width / itemWidth, predicted: predicted)
                     let target = min(max(focus - steps, 0), max(model.books.count - 1, 0))
+                    model.noteFocusMotion()
                     FrameMeter.shared.motion()
                     withAnimation(animation) {
                         model.focus(index: target)
@@ -327,6 +331,7 @@ struct FocusCarousel: View {
 
         /// Two-finger horizontal trackpad scroll: follows the fingers, snaps to the nearest item when they lift.
         private func handleScroll(_ dx: CGFloat, ended: Bool, itemWidth: CGFloat) {
+            model.noteFocusMotion()
             FrameMeter.shared.motion()
             if ended {
                 let steps = Int((scrollAccum / itemWidth).rounded())
