@@ -78,7 +78,7 @@ struct BookGridView: View {
                 .font(AppFont.ui(13, .semibold))
             Spacer()
             Menu("Categoría") {
-                ForEach(model.categories, id: \.category.id) { c in
+                ForEach(model.documentTypes, id: \.category.id) { c in
                     Button(c.category.name) { try? model.applyToBooks(Array(model.gridSelection), category: c.category.id, addTags: []) }
                 }
             }
@@ -137,7 +137,7 @@ struct GridItemView: View {
     }
 
     var meta: String {
-        let first = book.tags.first ?? book.category.singularName
+        let first = book.tags.first ?? book.category.typeLabel
         return "\(first) · \(book.format == .epub ? "≈ " : "")\(Format.number(book.pageCount)) p."
     }
 }
@@ -172,12 +172,8 @@ struct FilterSidebar: View {
                 VStack(alignment: .leading, spacing: 8) {
                     SectionCaption(text: "Categoría")
                     check("Todas", count: nil, on: model.selectedCategories.isEmpty) { model.selectedCategories = [] }
-                    ForEach(model.categories.filter { $0.books > 0 }, id: \.category.id) { c in
-                        check(c.category.name, count: c.books, on: model.selectedCategories.contains(c.category.id)) {
-                            if model.selectedCategories.contains(c.category.id) { model.selectedCategories.remove(c.category.id) } else {
-                                model.selectedCategories.insert(c.category.id)
-                            }
-                        }
+                    ForEach(model.categoryChips) { chip in
+                        check(chip.name, count: chip.count, on: model.isSelected(chip)) { model.toggle(chip) }
                     }
                 }
                 VStack(alignment: .leading, spacing: 8) {
@@ -448,7 +444,7 @@ struct SearchResultsView: View {
         if hit.fields.contains("tags"), let t = b.tags.first(where: { TagRules.key($0).contains(TagRules.key(model.query.split(separator: " ").first.map(String.init) ?? "")) }) {
             parts.append(t)
         }
-        parts.append(b.category.singularName)
+        parts.append(b.category.typeLabel)
         parts.append("\(b.format == .epub ? "≈ " : "")\(Format.number(b.pageCount)) p.")
         return parts.joined(separator: " · ")
     }

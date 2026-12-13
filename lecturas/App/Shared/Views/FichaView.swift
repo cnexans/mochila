@@ -283,8 +283,8 @@ struct FichaPane: View {
                 if editing { offlineChoices }
                 label("Categoría")
                 FlowLayout(spacing: 8) {
-                    ForEach(model.categories, id: \.category.id) { c in
-                        let on = ficha.categoryId == c.category.id
+                    ForEach(model.documentTypes, id: \.category.id) { c in
+                        let on = LecturasCore.Category.typeID(ficha.categoryId) == c.category.id
                         Button {
                             ficha.categoryId = c.category.id
                             if !editing { _ = ficha.save() }

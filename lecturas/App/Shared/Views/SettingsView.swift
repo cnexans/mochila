@@ -238,7 +238,7 @@ struct CategorySettings: View {
 
     var body: some View {
         SettingsGroup(title: "Categorías", caption: "Las categorías de fábrica no se cambian.") {
-            ForEach(Array(model.categories.enumerated()), id: \.element.category.id) { i, c in
+            ForEach(Array(model.documentTypes.enumerated()), id: \.element.category.id) { i, c in
                 if i > 0 { Divider().overlay(Theme.border).padding(.leading, 14) }
                 SettingsRow(title: c.category.name, detail: "\(Format.number(c.books)) \(c.books == 1 ? "libro" : "libros")") {
                     if c.category.builtin == nil {

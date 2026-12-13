@@ -114,7 +114,7 @@ struct FocusCarousel: View {
     static func accessibilityLabel(_ b: Book) -> String {
         var parts = [b.title]
         if !b.author.isEmpty { parts.append("de \(b.author)") }
-        parts.append(b.category.singularName)
+        parts.append(b.category.typeLabel)
         parts.append(b.format == .pdf ? "\(Format.number(b.pageCount)) páginas" : "unas \(Format.number(b.pageCount)) páginas")
         parts.append(ProgressText.state(b).lowercased())
         return parts.joined(separator: ", ")
@@ -150,7 +150,7 @@ struct FocusCarousel: View {
     }
 
     @ViewBuilder private func pills(_ book: Book) -> some View {
-        DarkPill(text: book.category.singularName)
+        DarkPill(text: book.category.typeLabel)
         DarkPill(text: Format.lengthChip(pages: book.pageCount, estimated: book.format == .epub))
         if let t = book.tags.first { DarkPill(text: t) }
         DarkPill(text: ProgressText.state(book))

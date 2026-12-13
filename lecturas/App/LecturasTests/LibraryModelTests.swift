@@ -90,7 +90,7 @@ final class LibraryModelTests: XCTestCase {
         let medium = try t.addPDF("b.pdf", title: "Libro medio", author: "Beto", pages: 120, index: false)
         let long = try t.addPDF("c.pdf", title: "Tratado largo", author: "Carla", pages: 320, index: false)
         let lib = t.library
-        _ = try lib.edit(short.id, BookEdit(category: "apuntes", addTags: ["Física II", "Juegos de rol"]))
+        _ = try lib.edit(short.id, BookEdit(category: "papers", addTags: ["Física II", "Juegos de rol"]))
         _ = try lib.edit(medium.id, BookEdit(category: "guias-teoricas", addTags: ["Física II"]))
         _ = try lib.edit(long.id, BookEdit(category: "guias-practicas", addTags: ["juegos de ROL"]))
         let m = t.app.libraryModel
@@ -120,7 +120,12 @@ final class LibraryModelTests: XCTestCase {
         XCTAssertFalse(m.hasFilters)
         // The chip of a category without books is hidden; built-ins with books show their count.
         XCTAssertNil(m.categoryChips.first { $0.name == "Novelas" })
-        XCTAssertEqual(m.categoryChips.first { $0.name == "Apuntes" }?.count, 1)
+        XCTAssertEqual(m.categoryChips.first { $0.name == "Papers" }?.count, 1)
+        XCTAssertEqual(m.documentTypes.map(\.category.name), ["Libros", "Papers", "Guías"])
+        _ = try lib.edit(short.id, BookEdit(category: "apuntes"))
+        m.reload()
+        XCTAssertEqual(m.categoryChips.map(\.name), ["Guías"])
+        XCTAssertEqual(m.categoryChips.first?.count, 3)
     }
 
     func test_sortAndReverseAreRemembered() throws {

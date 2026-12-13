@@ -113,7 +113,7 @@ final class LibraryModel: ObservableObject {
             let raw = try library.books()
             let groups = defaults.dictionary(forKey: "library.guideGroups") as? [String: [String]] ?? [:]
             let guides = raw.filter { $0.category.builtin.map(Category.guideSlugs.contains) == true }
-            let sources = Set(guides.flatMap { groups[$0.sha256] ?? [] }).subtracting(groups.keys)
+            let sources = Set(guides.flatMap { book in (groups[book.sha256] ?? []).filter { $0 != book.sha256 } })
             groupedIds = Set(guides.filter { sources.contains($0.sha256) }.map(\.id))
             let hidden = showOriginals ? Set<String>() : groupedIds
             allBooks = raw.filter { !hidden.contains($0.id) }
@@ -229,24 +229,26 @@ final class LibraryModel: ObservableObject {
         let isUser: Bool
     }
 
-    var categoryChips: [CategoryChip] {
-        var out: [CategoryChip] = []
-        var guidesAdded = false
-        let guides = guideCategoryIds
-        let guideCount = categories.filter { guides.contains($0.category.id) }.reduce(0) { $0 + $1.books }
-        for c in categories {
-            if guides.contains(c.category.id) {
-                if !guidesAdded && guideCount > 0 {
-                    out.append(CategoryChip(id: "guias", name: "Guías", count: guideCount, ids: guides, isUser: false))
-                    guidesAdded = true
-                }
-                continue
-            }
-            guard c.books > 0 || c.category.builtin == nil else { continue }
-            out.append(CategoryChip(id: c.category.id, name: c.category.name, count: c.books, ids: [c.category.id],
-                                    isUser: c.category.builtin == nil))
+    // Keep legacy IDs on disk for round trips with older archives.
+    var documentTypes: [CategoryCount] {
+        categories.compactMap { row in
+            guard let slug = row.category.builtin else { return row }
+            guard ["libros", "papers", "guias-practicas"].contains(slug) else { return nil }
+            var result = row
+            if slug == "guias-practicas" { result.category.name = "Guías" }
+            result.books = categories.filter { $0.category.typeID == row.category.id }.reduce(0) { $0 + $1.books }
+            return result
         }
-        return out
+    }
+
+    var categoryChips: [CategoryChip] {
+        documentTypes.compactMap { row in
+            let c = row.category
+            guard row.books > 0 || c.builtin == nil else { return nil }
+            let ids = Set(categories.filter { $0.category.typeID == c.id }.map(\.category.id))
+            return CategoryChip(id: c.builtin == "guias-practicas" ? "guias" : c.id, name: c.name,
+                                count: row.books, ids: ids, isUser: c.builtin == nil)
+        }
     }
 
     func isSelected(_ chip: CategoryChip) -> Bool { !chip.ids.isEmpty && chip.ids.isSubset(of: selectedCategories) }
@@ -391,6 +393,17 @@ final class LibraryModel: ObservableObject {
             do {
                 let files = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
                 // Only replace the exact image included in a staged paper. Keep manual covers.
+                let titles = root.appendingPathComponent("guide-titles.json")
+                if fm.fileExists(atPath: titles.path) {
+                    let changes = try JSONDecoder().decode([String: [String]].self, from: Data(contentsOf: titles))
+                    for (hash, pair) in changes {
+                        guard pair.count == 2, let b = try lib.book(sha256: hash), b.title == pair[0],
+                              b.category.builtin.map(Category.guideSlugs.contains) == true else { continue }
+                        _ = try lib.edit(b.id, BookEdit(title: pair[1]))
+                        corrected += 1
+                    }
+                    try fm.removeItem(at: titles)
+                }
                 let covers = root.appendingPathComponent("paper-covers.json")
                 if fm.fileExists(atPath: covers.path) {
                     let records = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: covers))
@@ -632,5 +645,22 @@ enum UserFacing {
             return e.message
         }
         return error.localizedDescription
+    }
+}
+
+extension LecturasCore.Category {
+    static func typeID(_ id: String) -> String {
+        guard let slug = builtins.first(where: { $0.id == id })?.slug else { return id }
+        if ["novelas", "libros-de-texto"].contains(slug) { return defaultId }
+        if ["apuntes", "ejercicios", "guias-teoricas"].contains(slug) {
+            return builtins.first { $0.slug == "guias-practicas" }?.id ?? id
+        }
+        return id
+    }
+    var typeID: String { Self.typeID(id) }
+    var typeLabel: String {
+        if typeID == Self.defaultId { return "Libro" }
+        if Self.builtins.contains(where: { $0.id == typeID && $0.slug == "guias-practicas" }) { return "Guía" }
+        return singularName
     }
 }
