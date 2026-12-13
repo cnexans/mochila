@@ -447,16 +447,17 @@ final class ReaderModel: ObservableObject {
     private var chromeWork: DispatchWorkItem?
     /// A tap in the page's centre toggles the chrome. On touch screens it waits for a possible second tap (a double
     /// tap zooms instead).
-    func tapToggleChrome() {
+    func tapToggleChrome(showOnly: Bool = false) {
+        let hidden = showOnly ? false : !chromeHidden
         #if os(iOS)
         chromeWork?.cancel()
         let w = DispatchWorkItem { [weak self] in
-            MainActor.assumeIsolated { withAnimation(.easeInOut(duration: 0.2)) { self?.chromeHidden.toggle() } }
+            MainActor.assumeIsolated { withAnimation(.easeInOut(duration: 0.2)) { self?.chromeHidden = hidden } }
         }
         chromeWork = w
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: w)
         #else
-        withAnimation(.easeInOut(duration: 0.2)) { chromeHidden.toggle() }
+        withAnimation(.easeInOut(duration: 0.2)) { chromeHidden = hidden }
         #endif
     }
 

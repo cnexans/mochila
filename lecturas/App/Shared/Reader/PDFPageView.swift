@@ -344,7 +344,10 @@ struct PDFPageView: View {
                 }
             }
         }
-        guard paged else { return }
+        guard paged else {
+            reader.tapToggleChrome()
+            return
+        }
         let fx = view.x / size.width
         if reader.spreadActive && reader.visiblePages.count == 2 {
             // In a spread the outer 18 % of each side turns.

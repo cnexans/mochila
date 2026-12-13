@@ -236,6 +236,15 @@ struct PDFPagesArea: View {
                     pagedView(area)
                 }
             }
+            .frame(width: area.width, height: area.height)
+            .contentShape(Rectangle())
+            // A resize can put the same finger over a margin or a different page.
+            // Both recognizers request the same final state, never two toggles.
+            .simultaneousGesture(SpatialTapGesture().onEnded { _ in
+                if reader.chromeHidden && notes.visible && notes.mode == .panel && reader.openSticky == nil {
+                    reader.tapToggleChrome(showOnly: true)
+                }
+            })
             .coordinateSpace(name: ZoomViewport.space)
             .environment(\.zoomViewportSize, area)
             .environment(\.pageTurner, continuous ? nil : turner)
