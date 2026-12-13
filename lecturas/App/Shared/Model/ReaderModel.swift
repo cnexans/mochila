@@ -163,6 +163,7 @@ final class ReaderModel: ObservableObject {
         didSet {
             guard openSticky != oldValue else { return }
             stickyTyping = false
+            stickyExpanded = false
             commitStickyDraft()
         }
     }
@@ -172,6 +173,7 @@ final class ReaderModel: ObservableObject {
     /// The open note shows its keyboard field. Kept here, not in the card: the card can be rebuilt while the software
     /// keyboard comes up (the page area shrinks), and it must stay in typing mode (review round 2).
     @Published var stickyTyping = false
+    @Published var stickyExpanded = false
     @Published var highlightMenu: String?
     @Published var message: String?
 
