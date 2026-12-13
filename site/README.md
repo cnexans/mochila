@@ -44,3 +44,10 @@ Every font is self-hosted from `public/fonts/` under the SIL Open Font License (
 - The ink sheet is decorative (`role="img"` with a label). On touch screens only the lower part of the sheet takes ink, so the page still scrolls.
 - With `prefers-reduced-motion`, animations and the cover marquee are switched off.
 - Without JavaScript, everything is visible and the backpack is shown open.
+
+## Production
+
+Vercel builds `cnexans/mochila` on merges into `main`. Set the project root to
+`site` and allow source files outside that directory. The two privacy pages
+import Markdown from `store/lecturas/privacy`. Run `npm ci && npm run build`
+inside `site` to check the same static output locally.
