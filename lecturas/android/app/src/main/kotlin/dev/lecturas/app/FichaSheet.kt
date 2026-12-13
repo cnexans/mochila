@@ -1,5 +1,7 @@
 package dev.lecturas.app
 
+import androidx.compose.ui.graphics.asImageBitmap
+
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.produceState
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -319,6 +321,25 @@ fun FichaSheet(model: LibraryModel, bookId: String, onDismiss: () -> Unit, onRea
                     Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Mostrar autor", color = p.text, fontSize = 15.sp, modifier = Modifier.weight(1f), fontFamily = Fonts.Inter)
                         Switch(b.cover.showAuthor, { v -> run { model.library.setCover(b.id, CoverChange(showAuthor = v), AndroidImages) } })
+                    }
+                }
+                if (b.isPdf) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (page in 1..minOf(6, b.pageCount)) {
+                            val image by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, b.id, page) {
+                                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    AndroidImages.render(model.library.location.bookFile(b.fileName), page - 1, 220)?.let {
+                                        android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)
+                                    }
+                                }
+                            }
+                            image?.let { bitmap ->
+                                androidx.compose.foundation.Image(bitmap.asImageBitmap(), "Usar página $page como portada",
+                                    Modifier.size(66.dp, 86.dp).clickable {
+                                        run { model.library.setCoverFromPage(b.id, page, AndroidImages, AndroidImages); CoverBitmaps.evictAll() }
+                                    })
+                            }
+                        }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -49,6 +49,7 @@ struct FichaPane: View {
     @ObservedObject var model: LibraryModel
     @StateObject var ficha: FichaModel
     @State private var editing: Bool
+    @State private var previewPages: [Int: CGImage] = [:]
     @State private var confirmDelete = false
     @State private var newCategory = false
     @State private var newCategoryName = ""
@@ -156,6 +157,41 @@ struct FichaPane: View {
                 .checkboxStyle()
                 .font(AppFont.ui(13))
                 .accessibilityIdentifier(AXID.fichaShowAuthor)
+            }
+            if editing && ficha.book.format == .pdf {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(previewPages.keys.sorted(), id: \.self) { page in
+                            if let image = previewPages[page] {
+                                Button {
+                                    do {
+                                        try model.setCover(ficha.book.id, fromPage: page)
+                                        ficha.refresh()
+                                    } catch { ficha.error = UserFacing.message(error) }
+                                } label: {
+                                    VStack {
+                                        Image(decorative: image, scale: 1).resizable().scaledToFit()
+                                            .frame(width: 50, height: 66)
+                                        Text("p. \(page)").font(.caption)
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Usar página \(page) como portada")
+                            }
+                        }
+                    }
+                }
+                .task(id: ficha.book.id) {
+                    let url = model.library.location.bookURL(fileName: ficha.book.fileName)
+                    previewPages = await Task.detached(priority: .utility) {
+                        var previews: [Int: CGImage] = [:]
+                        guard let doc = CGPDFDocument(url as CFURL) else { return previews }
+                        for i in 0..<min(6, doc.numberOfPages) {
+                            previews[i + 1] = CGPageRasterizer().render(document: doc, pageIndex: i, height: 220)
+                        }
+                        return previews
+                    }.value
+                }
             }
             Menu {
                 if ficha.book.format == .pdf { Button("Usar la página 1") { try? model.setCover(ficha.book.id, fromPage: 1); ficha.refresh() } }
