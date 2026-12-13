@@ -1,0 +1,47 @@
+Notebooks that feel like paper and search like a computer.
+
+Write by hand with Apple Pencil. Type with Markdown and LaTeX. Drop in images. Import a PDF and mark it up. Libreta is made for students, and everything stays on your device: no account, no sync, no tracking, no ads.
+
+Heads-up: Libreta's interface is in Spanish for now.
+
+REAL INK
+• Ballpoint, fountain pen, pencil, marker and highlighter, with pressure and tilt
+• Libreta's own low-latency ink engine, at 120 Hz on iPad
+• Palm rejection, hover cursor, Apple Pencil double-tap and squeeze, Apple Pencil Pro barrel roll
+• Shapes you draw snap to clean geometry
+
+LASSO ANYTHING
+• The lasso picks up any element: strokes, text, images, shapes
+• Move, copy or delete a whole selection in one go
+
+MATH, TYPED
+• Text boxes with Markdown
+• LaTeX formulas typeset with MathJax on the device, right next to your handwriting
+
+PDFS YOU CAN WRITE ON
+• Import slides, problem sets and whole books, then annotate them
+• Search their text, including scanned books that carry an OCR text layer
+• Even a 446-page book imports in seconds, ready to search
+• Export notebooks to vector PDF, or any page as PNG or JPEG
+
+HANDWRITING TO TEXT
+• Turn handwritten lines into typed text, in Spanish or English
+• Recognition runs on the device with Apple's Vision framework. Nothing is sent anywhere
+
+YOUR KIND OF PAPER
+• 10 paper templates × 4 colors × 4 sizes
+• 16 covers, one per subject
+• Folders, favorites, recents, search and a trash can
+• Light and dark theme
+
+MADE FOR iPad
+• Keyboard shortcuts, drag and drop, Split View
+• Photos, Files and the camera on iPad
+• Share notebooks as .libreta files (AirDrop, Files, Mail)
+
+LOCAL-FIRST, FOR REAL
+• Your library is a SQLite database on your device
+• No account, no servers, no analytics, no ads
+• Works offline: on the train, in the basement lab, on a plane
+
+Libreta is open source under the MIT license, and part of Mochila: a growing backpack of apps for students.

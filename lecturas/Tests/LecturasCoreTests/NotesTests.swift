@@ -474,6 +474,18 @@ final class NotesTests: XCTestCase {
         XCTAssertTrue(AnnotatedPDF.PageSpace(cropBox: [10, 20, 610, 820], rotate: -90).user(5, 7) == (603, 815))
     }
 
+    func testLetterSheetStaysInAnnotatedPDFWithDifferentPageSize() throws {
+        let book = try addPDF(title: "Apuntes")
+        let ref = SheetReference.pdf(page: 1, pageLabels: nil)
+        let sheet = try NotesNotebook.createSheet(lib, bookId: book.id, reference: ref, text: "Anotación", letter: true)
+        let stored = try XCTUnwrap(try lib.notesStore().page(sheet.pageId))
+        XCTAssertEqual(stored.paper.width, 612)
+        XCTAssertEqual(stored.paper.height, 792)
+        let url = t.root.appendingPathComponent("carta.pdf")
+        let result = try AnnotatedPDF.write(lib, bookId: book.id, to: url, includeSheets: true)
+        XCTAssertEqual(result.items, 1)
+    }
+
     func testAnnotatedPDFIncrementalUpdate() throws {
         let b = try addPDF(title: "Física")
         let h = try Annotations.addHighlight(lib, bookId: b.id, page: 1, text: "Pagina 1", color: .yellow, note: "Título (¡ojo!)")

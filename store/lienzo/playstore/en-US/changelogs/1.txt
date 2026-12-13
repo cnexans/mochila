@@ -1,0 +1,6 @@
+First release of Lienzo.
+• An infinite canvas for notes, links, YouTube videos, images, columns and labeled arrows
+• Boards inside boards, reference cards and [[wiki]] links
+• Save to Lienzo from Chrome, YouTube and other apps
+• Share boards as .lienzo files
+Everything stays on your device. The interface is in Spanish for now.

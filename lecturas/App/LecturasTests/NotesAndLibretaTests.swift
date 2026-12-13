@@ -29,6 +29,12 @@ final class NotesAndLibretaTests: XCTestCase {
         notes.addStroke(stroke(60, 80))
         let sheet = try XCTUnwrap(notes.current)
         XCTAssertEqual(sheet.refLabel, "p. 47")
+        XCTAssertEqual(notes.paperSize, CGSize(width: 612, height: 792))
+        notes.mode = .calco
+        notes.reloadElements()
+        XCTAssertEqual(notes.paperSize, CGSize(width: 612, height: 792))
+        notes.mode = .panel
+        notes.reloadElements()
         XCTAssertEqual(notes.sheets.count, 1)
         // The chip goes back to page 47 from anywhere.
         r.jump(to: 3)

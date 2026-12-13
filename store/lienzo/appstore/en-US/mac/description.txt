@@ -1,0 +1,32 @@
+Boards for ideas, with room for an AI at the table.
+
+Lienzo is an infinite canvas for everything you're working through: notes, links with rich previews, YouTube videos, images, columns and arrows with labels. Boards nest inside boards, cards reference each other and [[wiki]] links tie it all together. Your library lives on your device: no account, no sync, no tracking by Lienzo, no ads.
+
+Heads-up: Lienzo's interface is in Spanish for now.
+
+AN INFINITE CANVAS
+• Notes with Markdown, edited right on the card
+• Paste a link and the card fills itself in: title, image, source
+• YouTube videos play right on the board, in YouTube's privacy-enhanced player when you press play
+• Images, columns to stack cards, arrows with labels
+• A minimap, trackpad pinch to zoom, and keyboard shortcuts
+
+A TREE OF BOARDS
+• Sub-boards inside boards, as deep as you need
+• Reference cards that jump to another board or card
+• Type [[ to link a board, or create a new sub-board on the spot
+• Search across your whole library
+
+AI-NATIVE, IN THE OPEN
+• AI agents like Claude Code read and edit the same local library through the lienzo command-line tool or its MCP server
+• Their changes land in under a second, highlighted in purple, with who made them and when
+• Each batch carries the agent's intent. Undo a whole batch in one click
+• Per board, you decide: agents edit freely, ask before each batch, or only read
+
+YOURS, ON YOUR DEVICE
+• Your library is a SQLite database on your device
+• No account, no servers of ours, no analytics, no ads
+• Link previews come straight from the sites you add and are saved with the board, so they work offline
+• Move boards between your Mac and iPad as .lienzo files, images included
+
+Lienzo is open source under the MIT license, and part of Mochila: a growing backpack of apps for students.

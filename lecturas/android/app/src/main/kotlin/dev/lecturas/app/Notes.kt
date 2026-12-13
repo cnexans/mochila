@@ -36,6 +36,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Close
@@ -300,7 +301,7 @@ class NotesModel(val reader: ReaderModel) {
             val id = withContext(io) {
                 runCatching {
                     val ref = reference()
-                    (NotesSheets.currentSheet(lib, reader.bookId, ref) ?: NotesSheets.createSheet(lib, reader.bookId, ref, if (calco) SheetPaper.LISO else SheetPaper.RAYADO)).pageId
+                    (NotesSheets.currentSheet(lib, reader.bookId, ref) ?: NotesSheets.createSheet(lib, reader.bookId, ref, if (calco) SheetPaper.LISO else SheetPaper.RAYADO, letter = !calco)).pageId
                 }.onFailure { reader.message = LibraryModel.asLibreta(it).message }.getOrNull()
             }
             reload(id)
@@ -322,7 +323,7 @@ class NotesModel(val reader: ReaderModel) {
                 runCatching {
                     current?.let { NotesSheets.discardIfEmpty(lib, it.pageId) }
                     // Sheets made from the calco are «Liso»; from the panel, «Rayado» (D35).
-                    NotesSheets.createSheet(lib, reader.bookId, reference(), if (calco) SheetPaper.LISO else SheetPaper.RAYADO).pageId
+                    NotesSheets.createSheet(lib, reader.bookId, reference(), if (calco) SheetPaper.LISO else SheetPaper.RAYADO, letter = !calco).pageId
                 }.onFailure { reader.message = LibraryModel.asLibreta(it).message }.getOrNull()
             }
             LecturasApp.changed()
@@ -437,18 +438,32 @@ class NotesModel(val reader: ReaderModel) {
 
 // MARK: Panel
 
-/**
- * The notes panel (docs/SPEC.md «Notes» Panel): header, the sheet tools, «+ Hoja en p. N», the sheet in its own area
- * (nothing is laid over it), «Otras hojas de este libro», and the footer «Enviar notas a Libreta» + caption below the
- * sheet. Below the book (phones, portrait) the top edge is a handle that resizes the panel between 35 and 70 % of the
- * height (remembered); on compact widths «Solo esta hoja» moves into the footer's «⋯».
- */
+@Composable
+private fun SendNotesMenu(notes: NotesModel, send: (Book, LibretaPackages.Scope) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }, modifier = Modifier.testTag("send-notes")) {
+            Icon(Icons.AutoMirrored.Filled.Send, "Enviar a Libreta")
+        }
+        DropdownMenu(expanded, { expanded = false }) {
+            Text(notes.caption, fontSize = 12.sp, modifier = Modifier.padding(16.dp).testTag("send-caption"))
+            DropdownMenuItem(text = { Text("Enviar notas a Libreta") }, onClick = {
+                expanded = false
+                send(notes.reader.book, LibretaPackages.Scope.Changed)
+            })
+            DropdownMenuItem(text = { Text("Solo esta hoja") }, enabled = notes.current != null, onClick = {
+                expanded = false
+                notes.current?.let { send(notes.reader.book, LibretaPackages.Scope.Sheets(listOf(it.pageId))) }
+            })
+        }
+    }
+}
+
 @Composable
 fun NotesPanel(notes: NotesModel, send: (Book, LibretaPackages.Scope) -> Unit, modifier: Modifier, compact: Boolean, dense: Boolean = false) {
     if (dense) { DenseNotesPanel(notes, send, modifier); return }
     val p = LocalPalette.current
     var menu by remember { mutableStateOf(false) }
-    var footerMenu by remember { mutableStateOf(false) }
     val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.toFloat()
     Surface(color = p.bar, modifier = modifier.testTag("notes-panel"), shadowElevation = 6.dp) {
         Column {
@@ -466,7 +481,7 @@ fun NotesPanel(notes: NotesModel, send: (Book, LibretaPackages.Scope) -> Unit, m
                 ) { Box(Modifier.width(36.dp).height(4.dp).background(p.border, RoundedCornerShape(2.dp))) }
             } else HorizontalDivider(color = p.border)
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Notas", fontFamily = Fonts.InterSemiBold, fontSize = 15.sp, color = p.text, modifier = Modifier.padding(start = 8.dp))
+                SendNotesMenu(notes, send)
                 Spacer(Modifier.weight(1f))
                 LChip("Panel", !notes.calco, { notes.showCalco(false) })
                 Spacer(Modifier.width(6.dp))
@@ -510,24 +525,7 @@ fun NotesPanel(notes: NotesModel, send: (Book, LibretaPackages.Scope) -> Unit, m
                 Text("Otras hojas de este libro", fontSize = 12.sp, color = p.secondary)
                 for (s in others) LChip(s.refLabel.ifEmpty { "Hoja" }, false, { notes.select(s.pageId) })
             }
-            HorizontalDivider(color = p.border)
-            Column(Modifier.padding(horizontal = 12.dp, vertical = if (compact) 4.dp else 8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = { send(notes.reader.book, LibretaPackages.Scope.Changed) }, modifier = Modifier.testTag("send-notes")) { Text("Enviar notas a Libreta") }
-                    if (!compact) notes.current?.let { c -> OutlinedButton(onClick = { send(notes.reader.book, LibretaPackages.Scope.Sheets(listOf(c.pageId))) }) { Text("Solo esta hoja") } }
-                    else notes.current?.let { c ->
-                        Box {
-                            IconButton(onClick = { footerMenu = true }) { Icon(Icons.Default.MoreVert, "Más opciones de envío") }
-                            DropdownMenu(footerMenu, { footerMenu = false }) {
-                                DropdownMenuItem(text = { Text("Solo esta hoja") }, onClick = { footerMenu = false; send(notes.reader.book, LibretaPackages.Scope.Sheets(listOf(c.pageId))) })
-                            }
-                        }
-                    }
-                }
-                // Two lines everywhere: «· Todo enviado» / «n nuevas» ends the caption and must show (review round 2).
-                Text(notes.caption, fontSize = 12.sp, color = p.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp).testTag("send-caption"))
-            }
+
         }
     }
 }
@@ -575,10 +573,8 @@ private fun DenseNotesPanel(notes: NotesModel, send: (Book, LibretaPackages.Scop
                     }
                 }
                 TextButton(onClick = { notes.newSheet() }, modifier = Modifier.testTag("new-sheet")) { Text("+ Hoja", maxLines = 1) }
-                Text(notes.caption, fontSize = 11.sp, color = p.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp).testTag("send-caption"))
-                Button(onClick = { send(notes.reader.book, LibretaPackages.Scope.Changed) }, contentPadding = PaddingValues(horizontal = 12.dp),
-                    modifier = Modifier.height(36.dp).testTag("send-notes")) { Text("Enviar a Libreta", maxLines = 1) }
+                Spacer(Modifier.weight(1f))
+                SendNotesMenu(notes, send)
             }
         }
     }
@@ -796,8 +792,9 @@ class SheetCanvasView(context: Context, private val notes: NotesModel, var calco
     private fun scale(): Float {
         val (w, h) = pageSize()
         val m = 12 * density
-        pageRect()?.let { return it.width() / w }
-        return if (calco) min((width - 2 * m) / w, (height - 2 * m) / h) else (width - 2 * m) / w * zoom
+        pageRect()?.let { return min(it.width() / w, it.height() / h) }
+        val fit = min((width - 2 * m) / w, (height - 2 * m) / h).coerceAtLeast(0.01f)
+        return if (calco) fit else fit * zoom
     }
 
     private fun matrix(): Matrix {

@@ -1,0 +1,6 @@
+First release of Libreta.
+• Real ink with S Pen or any active stylus: five pens, pressure and tilt
+• Markdown and LaTeX next to your handwriting
+• PDFs you can import, search, annotate and export
+• Handwriting to text, on the device
+Everything stays on your device. The interface is in Spanish for now.

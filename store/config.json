@@ -1,0 +1,53 @@
+{
+  "_comment": "Every external link the store listings need. Empty = not decided / does not exist yet. Fill these before submitting; nothing here is invented. Suggested values are in README.md.",
+  "privacy_policy_url": {
+    "libreta": {
+      "en": "",
+      "es": ""
+    },
+    "lienzo": {
+      "en": "",
+      "es": ""
+    },
+    "lecturas": {
+      "en": "https://mochila.page/lecturas/privacy/",
+      "es": "https://mochila.page/es/lecturas/privacy/"
+    }
+  },
+  "support_url": {
+    "libreta": "",
+    "lienzo": "",
+    "lecturas": "https://github.com/cnexans/mochila"
+  },
+  "marketing_url": {
+    "libreta": "",
+    "lienzo": "",
+    "lecturas": "https://mochila.page/#lecturas"
+  },
+  "contact_email": "",
+  "donate_url": "",
+  "store_listing_url": {
+    "libretaAppStore": "",
+    "libretaPlay": "",
+    "lienzoAppStore": "",
+    "lienzoPlay": "",
+    "lecturasAppStore": "",
+    "lecturasPlay": ""
+  },
+  "price": {
+    "libreta": "",
+    "lienzo": "",
+    "_note": "One-time purchase; tier/price not decided.",
+    "lecturas": ""
+  },
+  "trader_address": "",
+  "trader_phone": "",
+  "review_contact": {
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": ""
+  },
+  "copyright": "© 2026 Carlos Nexans",
+  "_comment_trader": "EU DSA trader details are shown publicly on both stores in the EU. Fill only with details you are willing to publish."
+}

@@ -159,8 +159,8 @@ class PadLayoutChecks: PadUITestCase {
         }
         XCTAssertGreaterThanOrEqual(c.minX, p.minX - 1, "the sheet is cut on the left: \(c) in \(p)")
         XCTAssertLessThanOrEqual(c.maxX, p.maxX + 1, "the sheet is cut on the right: \(c) in \(p)")
-        XCTAssertGreaterThan(c.width, p.width * 0.85, "the sheet does not take the panel's width: \(c) in \(p)")
-        XCTAssertEqual(c.height / c.width, 842.0 / 595.0, accuracy: 0.02, "the sheet is not at the paper's ratio: \(c)")
+        if orientation.isPortrait { XCTAssertGreaterThan(c.width, p.width * 0.85, "the sheet does not take the panel's width: \(c) in \(p)") }
+        XCTAssertEqual(c.height / c.width, 792.0 / 612.0, accuracy: 0.02, "the sheet is not at the paper's ratio: \(c)")
         saveScreenshot("layout-\(tag)-notes")
         // The foot of the sheet comes into the panel by scrolling.
         let start = panel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
@@ -169,6 +169,12 @@ class PadLayoutChecks: PadUITestCase {
         }
         XCTAssertLessThanOrEqual(canvas.frame.maxY, p.maxY + 1, "the foot of the sheet cannot be reached: \(canvas.frame) in \(p)")
         saveScreenshot("layout-\(tag)-notes-foot")
+        if orientation.isPortrait && window.width >= 700 {
+            tap("notes.placement")
+            XCTAssertTrue(waitUntil { panel.frame.minX > 250 && canvas.frame.maxY <= panel.frame.maxY + 1 })
+            XCTAssertEqual(canvas.frame.height / canvas.frame.width, 792.0 / 612.0, accuracy: 0.02)
+            tap("notes.placement")
+        }
     }
 
     /// Sticky notes at the left margin and low on the page: the card opens inside the page area (never over the bars or
@@ -262,7 +268,7 @@ class PadLayoutChecks: PadUITestCase {
         let panel = element(AXID.notesPanel), canvas = element(AXID.notesCanvas)
         XCTAssertTrue(panel.waitForExistence(timeout: uiTimeout))
         XCTAssertTrue(canvas.waitForExistence(timeout: uiTimeout))
-        for id in [AXID.notesModePanel, AXID.notesModeCalco, AXID.notesSend, AXID.notesNewSheet, AXID.sheetTool("ballpoint"),
+        for id in [AXID.notesModePanel, AXID.notesModeCalco, AXID.notesSendMenu, AXID.notesNewSheet, AXID.sheetTool("ballpoint"),
                    AXID.sheetTool("text")] {
             assertInside(element(id), panel.frame, id)
             assertInside(element(id), window, id)

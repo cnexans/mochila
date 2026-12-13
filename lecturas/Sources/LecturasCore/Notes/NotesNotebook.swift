@@ -122,7 +122,8 @@ public enum NotesNotebook {
 
     /// The paper of a new sheet: template, white, and the referenced PDF page's size (another PDF reference: page 1;
     /// EPUB: A5).
-    public static func paperSpec(_ library: Library, book: Book, reference: SheetReference?, paper: Paper) throws -> PaperSpec {
+    public static func paperSpec(_ library: Library, book: Book, reference: SheetReference?, paper: Paper, letter: Bool = false) throws -> PaperSpec {
+        if letter { return PaperSpec(template: paper.template, color: .white, width: 612, height: 792) }
         if book.format == .pdf {
             let page = reference?.pdfPage ?? 1
             let s = try PDFPageGeometry.size(library, book: book, page: page)
@@ -144,11 +145,11 @@ public enum NotesNotebook {
     /// and `randomStrokes` seeded ballpoint strokes (tests, `lecturas annotate sheet`).
     @discardableResult
     public static func createSheet(_ library: Library, bookId: String, reference: SheetReference?, paper: Paper = .rayado,
-                                   text: String? = nil, randomStrokes: Int = 0, seed: UInt64 = 1) throws -> Sheet {
+                                   text: String? = nil, randomStrokes: Int = 0, seed: UInt64 = 1, letter: Bool = false) throws -> Sheet {
         guard (0...10_000).contains(randomStrokes) else { throw LibretaError(.invalid, "--random entre 0 y 10000") }
         let book = try library.requireBook(bookId)
         if let page = reference?.pdfPage { try Annotations.checkPage(book, page) }
-        let spec = try paperSpec(library, book: book, reference: reference, paper: paper)
+        let spec = try paperSpec(library, book: book, reference: reference, paper: paper, letter: letter)
         let position = reference?.position ?? 0
         let store = try library.notesStore()
         let nbId = notebookId(bookSHA256: book.sha256)

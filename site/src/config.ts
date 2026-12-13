@@ -4,6 +4,7 @@
 export const links = {
   github: "https://github.com/cnexans/mochila",
   license: "https://github.com/cnexans/mochila/blob/main/LICENSE",
+  lecturasSource: "https://github.com/cnexans/mochila/tree/main/lecturas",
   libretaSource: "https://github.com/cnexans/mochila/tree/main/libreta",
   lienzoSource: "https://github.com/cnexans/mochila/tree/main/lienzo",
   // Ready-to-install apps (one-time payment). Empty = "coming soon".
@@ -21,4 +22,4 @@ export const links = {
 
 // TODO before deploying: canonical origin used for hreflang / OG tags, public/sitemap.xml and public/robots.txt.
 // Change it when the site gets a domain. Hosting: enable gzip/brotli and long cache headers for /fonts, /img, /shots.
-export const site = "https://mochila.example";
+export const site = "https://mochila.page";

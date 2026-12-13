@@ -1,0 +1,30 @@
+Tableros para ideas, con lugar para una IA en la mesa.
+
+Lienzo es un lienzo infinito para todo lo que tienes entre manos: notas, enlaces con vista previa, videos de YouTube, imágenes, columnas y flechas con etiqueta. Los tableros se anidan, las tarjetas se referencian y los enlaces [[wiki]] lo conectan todo. Tu biblioteca vive en tu dispositivo: sin cuenta, sin sincronización, sin rastreo de nuestra parte, sin anuncios.
+
+UN LIENZO INFINITO
+• Notas con Markdown, que editas sobre la misma tarjeta
+• Pega un enlace y la tarjeta se completa sola: título, imagen, fuente
+• Los videos de YouTube se reproducen en el tablero, en el reproductor de privacidad mejorada de YouTube al darle play
+• Imágenes, columnas para apilar tarjetas, flechas con etiqueta
+• Minimapa, zoom con el trackpad y atajos de teclado
+
+UN ÁRBOL DE TABLEROS
+• Subtableros dentro de tableros, con todos los niveles que necesites
+• Tarjetas de referencia que te llevan a otro tablero o tarjeta
+• Escribe [[ para enlazar un tablero o crear un subtablero en el momento
+• Búsqueda en toda tu biblioteca
+
+NATIVO PARA IA, A LA VISTA
+• Agentes de IA como Claude Code leen y editan la misma biblioteca local con la herramienta de línea de comandos lienzo o su servidor MCP
+• Sus cambios llegan en menos de un segundo, resaltados en morado, con quién los hizo y cuándo
+• Cada lote lleva la intención del agente. Deshaz un lote entero con un clic
+• En cada tablero decides tú: los agentes editan libremente, piden confirmación por lote o solo leen
+
+TUYO, EN TU DISPOSITIVO
+• Tu biblioteca es una base SQLite en tu dispositivo
+• Sin cuenta, sin servidores nuestros, sin analíticas, sin anuncios
+• Las vistas previas llegan directo de los sitios que agregas y se guardan con el tablero, así funcionan sin conexión
+• Lleva tableros entre la Mac y el iPad como archivos .lienzo, con sus imágenes
+
+Lienzo es de código abierto (licencia MIT) y forma parte de Mochila: una mochila creciente de apps para estudiantes.

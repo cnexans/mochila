@@ -1,5 +1,7 @@
 package dev.lecturas.app
 
+import androidx.compose.ui.test.assertIsDisplayed
+
 import android.graphics.Color
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -93,7 +95,10 @@ class LayoutTest : LecturasTestBase() {
         val panel = compose.onNodeWithTag("notes-panel").fetchSemanticsNode().boundsInWindow
         assertTrue("the sheet is ${h}px in a ${panel.height}px panel", h > 0 && h >= panel.height * 0.6f)
         assertInside("send-notes")
-        assertInside("send-caption")
+        compose.onNodeWithTag("send-notes").performClick()
+        waitUntil("send choices") { hasText("Solo esta hoja") && hasTag("send-caption") }
+        compose.onNodeWithTag("send-caption").assertIsDisplayed()
+        instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
     }
 
     @Test

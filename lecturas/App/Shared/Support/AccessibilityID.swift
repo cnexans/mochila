@@ -121,6 +121,7 @@ enum AXID {
     static let notesPanel = "notes.panel"
     static let notesNewSheet = "notes.newSheet"
     static let notesRefChip = "notes.refChip"
+    static let notesSendMenu = "notes.sendMenu"
     static let notesSend = "notes.send"
     static let notesSendOne = "notes.sendOne"
     static let notesCaption = "notes.caption"

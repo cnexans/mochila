@@ -64,10 +64,18 @@ final class NotesModel: ObservableObject {
     private var log: OperationLog?
 
     @Published var visible = false
+    @Published var portraitSideBySide = false {
+        didSet { defaults.set(portraitSideBySide, forKey: "notes.portraitSideBySide") }
+    }
+
+    static func supportsPortraitSplit(_ size: CGSize) -> Bool {
+        size.width >= 700 && size.height > size.width
+    }
     @Published var mode: Mode { didSet { defaults.set(mode.rawValue, forKey: "notes.mode") } }
     @Published private(set) var current: Sheet?
     /// The ghost's reference (nil current): a sheet is created on the first stroke or text box (D34).
     @Published private(set) var ghost: SheetReference?
+    private var ghostLetter = false
     @Published private(set) var ghostPaper: PaperSpec?
     @Published private(set) var sheets: [Sheet] = []
     @Published private(set) var elements: [Element] = []
@@ -111,6 +119,7 @@ final class NotesModel: ObservableObject {
         tool = t == .hand ? .ballpoint : t
         color = d.string(forKey: "notes.color") ?? "#1F2A44"
         calcoOpacity = d.object(forKey: "notes.opacity") as? Double ?? 0.62
+        portraitSideBySide = d.bool(forKey: "notes.portraitSideBySide")
         panelFraction = d.object(forKey: "notes.panel") as? Double ?? 0.4
         panelHeightFraction = d.object(forKey: "notes.panelBelow") as? Double ?? 0.5
     }
@@ -190,7 +199,9 @@ final class NotesModel: ObservableObject {
         leave()
         clearSelection()
         ghost = ref
-        ghostPaper = try? NotesNotebook.paperSpec(library, book: book, reference: ref, paper: mode == .calco ? .liso : .rayado)
+        ghostLetter = mode == .panel
+        ghostPaper = try? NotesNotebook.paperSpec(library, book: book, reference: ref,
+                                                 paper: mode == .calco ? .liso : .rayado, letter: ghostLetter)
         elements = []
         displayList = nil
         revision += 1
@@ -290,7 +301,7 @@ final class NotesModel: ObservableObject {
     /// The ghost becomes a real sheet (first stroke / text box).
     private func ensureSheet() throws -> Sheet {
         if let c = current { return c }
-        let s = try NotesNotebook.createSheet(library, bookId: book.id, reference: ghost, paper: mode == .calco ? .liso : .rayado)
+        let s = try NotesNotebook.createSheet(library, bookId: book.id, reference: ghost, paper: mode == .calco ? .liso : .rayado, letter: ghostLetter)
         current = s
         ghost = nil
         ghostPaper = nil

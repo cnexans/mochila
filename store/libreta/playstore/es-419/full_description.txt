@@ -1,0 +1,45 @@
+Cuadernos que se sienten como papel, con búsqueda al instante.
+
+Escribe a mano con S Pen o cualquier lápiz activo. Teclea en Markdown y LaTeX. Agrega imágenes. Importa un PDF y anótalo. Libreta está hecha para estudiantes y todo se queda en tu teléfono o tablet: sin cuenta, sin sincronización, sin rastreo, sin anuncios.
+
+TINTA DE VERDAD
+• Bolígrafo, pluma fuente, lápiz, marcador y resaltador, con presión e inclinación
+• Tinta de baja latencia con tu lápiz; el botón lateral del S Pen o la goma del lápiz borran
+• Rechazo de la palma: en cuanto detecta el lápiz, los dedos solo mueven y hacen zoom
+• ¿Sin lápiz? Dibuja con el dedo
+• Toca con dos dedos para deshacer y con tres para rehacer
+• Las figuras que dibujas se vuelven geometría limpia
+
+LAZO PARA TODO
+• El lazo selecciona cualquier elemento: trazos, texto, imágenes, figuras
+• Mueve, copia o borra toda la selección de una vez
+
+MATEMÁTICAS EN LATEX
+• Cuadros de texto con Markdown
+• Fórmulas LaTeX compuestas con MathJax en el dispositivo, justo al lado de tu letra
+
+PDFS PARA ESCRIBIR ENCIMA
+• Importa diapositivas, guías de ejercicios y libros enteros, y anótalos
+• Busca en el texto de tus PDFs, también en libros escaneados que traen su capa de texto OCR
+• Exporta cualquier libreta a PDF vectorial o PNG
+
+DE LETRA A TEXTO
+• Convierte líneas escritas a mano en texto en español
+• El reconocimiento corre en el dispositivo con Google ML Kit
+• La primera vez, Libreta te pide permiso para descargar una sola vez el modelo de escritura en español (20 MB). Después funciona sin conexión
+
+TU TIPO DE PAPEL
+• 10 plantillas × 4 colores × 4 tamaños
+• 16 portadas, una por materia
+• Carpetas, favoritas, recientes, búsqueda y papelera
+• Miniaturas de páginas que reordenas arrastrando
+• Tema claro y oscuro
+
+TUS APUNTES, EN TU DISPOSITIVO
+• Tu biblioteca es una base SQLite en tu dispositivo
+• Sin cuenta, sin servidores nuestros, sin analíticas, sin anuncios
+• Funciona sin conexión: en el transporte, en el laboratorio del sótano, en un avión
+• Imágenes de tu galería, de la cámara o de cualquier app que comparta
+• Comparte libretas como archivos .libreta: se abren en cualquier dispositivo con Libreta
+
+Libreta es de código abierto (licencia MIT) y forma parte de Mochila: una mochila creciente de apps para estudiantes.

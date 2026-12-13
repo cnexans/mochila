@@ -121,12 +121,12 @@ object NotesSheets {
      */
     fun createSheet(
         library: Library, bookId: String, reference: SheetReference?, paper: SheetPaper = SheetPaper.RAYADO, text: String? = null,
-        randomStrokes: Int = 0, seed: Long = 1,
+        randomStrokes: Int = 0, seed: Long = 1, letter: Boolean = false,
     ): Sheet {
         if (randomStrokes !in 0..10_000) throw Errors.invalid("--random entre 0 y 10000")
         val book = library.requireBook(bookId)
         reference?.pdfPage?.let { Annotations.checkPage(book, it) }
-        val spec = paperSpec(library, book, reference, paper)
+        val spec = if (letter) PaperSpec.custom(paper.template, PaperColor.WHITE, 612.0, 792.0) else paperSpec(library, book, reference, paper)
         val position = reference?.position ?: 0.0
         val store = library.notesStore()
         val nbId = NotesNotebook.notebookId(book.sha256)

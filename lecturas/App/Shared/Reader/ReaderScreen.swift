@@ -10,6 +10,7 @@ struct ReaderScreen: View {
     @ObservedObject var reader: ReaderModel
     @ObservedObject var notes: NotesModel
     let cache: PageImageCache?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
@@ -36,9 +37,9 @@ struct ReaderScreen: View {
                         }
                         if notes.visible && notes.mode == .panel {
                             PanelResizer(notes: notes, total: geo.size.height, vertical: true)
-                            NotesPanel(reader: reader, notes: notes, below: true)
+                            NotesPanel(reader: reader, notes: notes, below: true, allowSplit: NotesModel.supportsPortraitSplit(geo.size) && !compact)
                                 .frame(height: notes.panelHeight(total: geo.size.height))
-                                .transition(.move(edge: .bottom))
+                                .transition(notesTransition(.bottom))
                         }
                     }
                 } else {
@@ -47,9 +48,9 @@ struct ReaderScreen: View {
                         pageArea
                         if notes.visible && notes.mode == .panel {
                             PanelResizer(notes: notes, total: geo.size.width)
-                            NotesPanel(reader: reader, notes: notes)
+                            NotesPanel(reader: reader, notes: notes, allowSplit: NotesModel.supportsPortraitSplit(geo.size) && !compact)
                                 .frame(width: notes.panelWidth(total: geo.size.width))
-                                .transition(.move(edge: .trailing))
+                                .transition(notesTransition(.trailing))
                         }
                     }
                 }
@@ -61,7 +62,7 @@ struct ReaderScreen: View {
         .background(Theme.ground)
         .overlay(alignment: .bottom) {
             if let b = app.libraryModel.banner {
-                // Over the book, never over the notes panel (its «Enviar notas a Libreta» button is at its foot).
+                // Keep feedback over the book so the sheet stays unobstructed.
                 GeometryReader { g in
                     let inset = bannerInsets(g.size)
                     BannerView(text: b.text, actionTitle: b.actionTitle, action: { app.libraryModel.performBannerAction() },
@@ -73,7 +74,9 @@ struct ReaderScreen: View {
             }
         }
         .animation(.easeInOut(duration: 0.22), value: reader.panelVisible)
-        .animation(.easeInOut(duration: 0.22), value: notes.visible)
+        .animation(notesAnimation, value: notes.visible)
+        .animation(notesAnimation, value: notes.mode)
+        .animation(notesAnimation, value: notes.portraitSideBySide)
         .animation(.easeInOut(duration: 0.2), value: reader.chromeHidden)
         .sheet(isPresented: $reader.showGoTo) { GoToSheet(reader: reader) }
         .sheet(isPresented: Binding(get: { compact && reader.panelVisible }, set: { if !$0 { reader.panelVisible = false } })) {
@@ -105,9 +108,19 @@ struct ReaderScreen: View {
         return (0, 64)
     }
 
+    private var notesAnimation: Animation {
+        reduceMotion ? .easeOut(duration: 0.12) : .spring(duration: 0.36, bounce: 0.06)
+    }
+
+    private func notesTransition(_ edge: Edge) -> AnyTransition {
+        reduceMotion ? .opacity : .move(edge: edge).combined(with: .opacity)
+    }
+
     private func notesBelow(_ size: CGSize) -> Bool {
         #if os(iOS)
-        return compact || size.height > size.width
+        if compact { return true }
+        if NotesModel.supportsPortraitSplit(size) && notes.portraitSideBySide && !reader.panelVisible { return false }
+        return size.height > size.width
         #else
         return false
         #endif
@@ -185,7 +198,7 @@ struct PanelResizer: View {
     private var horizontal: some View {
         Rectangle().fill(Theme.border).frame(width: 1)
             .overlay(Rectangle().fill(Color.clear).frame(width: 8).contentShape(Rectangle())
-                .gesture(DragGesture().onChanged { v in
+                .gesture(DragGesture(coordinateSpace: .global).onChanged { v in
                     if start == nil { start = notes.panelWidth(total: total) }
                     notes.setPanelWidth((start ?? 0) - v.translation.width, total: total)
                 }.onEnded { _ in start = nil })

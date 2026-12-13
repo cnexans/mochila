@@ -235,7 +235,7 @@ fun ReaderScreen(bookId: String, start: Locator?, query: String?, onClose: () ->
                     if (panel != null && wide) {
                         SidePanel(model, notes, panel ?: 0, { panel = it }, Modifier.width(300.dp).fillMaxHeight(), onClose = { panel = null }, onSend = send)
                     }
-                    val sheetBeside = notes.open && !notes.calco && (wide || shortHeight)
+                    val sheetBeside = notes.open && !notes.calco && (wide || shortHeight || (fullWidth >= 700.dp && panel == null))
                     val sheetBelow = notes.open && !notes.calco && !sheetBeside
                     BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
                         // The sheet below the book never takes the book's whole height: its share is of this area (not
@@ -248,11 +248,17 @@ fun ReaderScreen(bookId: String, start: Locator?, query: String?, onClose: () ->
                                 if (notes.open && notes.calco) CalcoOverlay(notes, Modifier.fillMaxSize())
                                 model.backLabel?.let { label -> BackPill(label, Modifier.align(Alignment.BottomCenter).padding(bottom = if (overlayChrome && chrome) 60.dp else 12.dp)) { model.goBack() } }
                             }
-                            if (sheetBelow) NotesPanel(notes, send, Modifier.fillMaxWidth().height(sheetHeight), compact = compact)
+                            androidx.compose.animation.AnimatedVisibility(visible = sheetBelow) {
+                                NotesPanel(notes, send, Modifier.fillMaxWidth().height(sheetHeight), compact = compact)
+                            }
                         }
                     }
-                    if (sheetBeside) NotesPanel(notes, send, Modifier.width((fullWidth * notes.widthFraction).coerceAtLeast(320.dp).coerceAtMost(fullWidth * 0.62f)).fillMaxHeight(),
+                    androidx.compose.animation.AnimatedVisibility(visible = sheetBeside,
+                        enter = androidx.compose.animation.expandHorizontally(expandFrom = Alignment.End),
+                        exit = androidx.compose.animation.shrinkHorizontally(shrinkTowards = Alignment.End)) {
+                        NotesPanel(notes, send, Modifier.width((fullWidth * notes.widthFraction).coerceAtLeast(320.dp).coerceAtMost(fullWidth * 0.62f)).fillMaxHeight(),
                         compact = false, dense = densePanel)
+                    }
                 }
                 if (!overlayChrome) AnimatedVisibility(chrome, enter = slideInVertically { it }, exit = slideOutVertically { it }) { Scrubber(model, scrub, onGoTo = { goToOpen = true }) }
             }

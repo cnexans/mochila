@@ -423,17 +423,15 @@ struct SheetToolPicker: View {
 struct NotesPanel: View {
     @ObservedObject var reader: ReaderModel
     @ObservedObject var notes: NotesModel
-    /// Below the page (iPad portrait, narrow windows): the writing area comes first (review round 3: the header, two
-    /// option rows and the send footer left ~225 of 1180 pt to write on). The send actions move to the header («Enviar»
-    /// and the ··· menu, with the caption), «+ Hoja en p. 47» joins the tool row, and there is no footer.
     var below = false
+    var allowSplit = false
     /// The panel's width: under 360 pt (Slide Over) the header drops its «Notas» title so the controls stay inside.
     @State private var panelWidth: CGFloat = 400
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: panelWidth < 360 ? 6 : 8) {
-                if panelWidth >= 360 { Text("Notas").font(AppFont.ui(15, .semibold)).lineLimit(1).fixedSize() }
+                if panelWidth >= (allowSplit ? 480 : 410) { Text("Notas").font(AppFont.ui(15, .semibold)).lineLimit(1).fixedSize() }
                 Spacer(minLength: 4)
                 Segmented(options: [(NotesModel.Mode.panel, "Panel"), (.calco, "Calco")], selection: Binding(get: { notes.mode }, set: { m in
                     notes.mode = m
@@ -441,10 +439,9 @@ struct NotesPanel: View {
                     if m == .calco { notes.readerPageChanged() }
                 }), ids: [.panel: AXID.notesModePanel, .calco: AXID.notesModeCalco])
                 .frame(width: below ? 132 : 150)
-                if below {
-                    sendButton
-                    sheetMenu
-                }
+                if allowSplit && (panelWidth >= 390 || !below) { layoutButton }
+                sendButton
+                if below { sheetMenu }
                 IconButton(systemName: "xmark", label: "Cerrar notas", size: 32) { notes.hide() }
             }
             .padding(.horizontal, below ? 10 : 14).frame(height: below ? 44 : 48)
@@ -481,7 +478,7 @@ struct NotesPanel: View {
                             }
                             .frame(height: Self.captionHeight)
                         }
-                        let fit = Self.sheetFit(available: area.size, paper: notes.paperSize, whole: fitWhole,
+                        let fit = Self.sheetFit(available: area.size, paper: notes.paperSize, whole: below ? fitWhole : fitSide,
                                                 caption: below ? 0 : Self.captionHeight)
                         SheetCanvas(notes: notes, scale: fit.scale)
                             .overlay(alignment: .topLeading) { referenceChip.padding(6) }
@@ -493,10 +490,7 @@ struct NotesPanel: View {
                 }
             }
             .background(Theme.ground)
-            if !below {
-                Divider()
-                footer
-            }
+
         }
         .background(Theme.surface)
         .accessibilityElement(children: .contain)
@@ -531,24 +525,34 @@ struct NotesPanel: View {
         .accessibilityIdentifier(AXID.notesNewSheet)
     }
 
-    /// The compact panel's «Enviar»: the changed sheets to Libreta (the footer's main button).
+    private var layoutButton: some View {
+        IconButton(systemName: below ? "rectangle.split.2x1" : "rectangle.split.1x2",
+                   label: below ? "Hoja al lado del libro" : "Hoja debajo del libro", size: 32) {
+            if below { reader.panelVisible = false }
+            notes.portraitSideBySide = below
+        }.accessibilityIdentifier("notes.placement")
+    }
+
     private var sendButton: some View {
-        Button { notes.send(.changed) } label: {
-            ViewThatFits(in: .horizontal) {
-                Label("Enviar", systemImage: "paperplane").labelStyle(.titleAndIcon).lineLimit(1).fixedSize()
-                Image(systemName: "paperplane")
+        Menu {
+            Section(notes.caption) {
+                Button("Enviar notas a Libreta") { notes.send(.changed) }
+                    .accessibilityIdentifier(AXID.notesSend)
+                Button("Solo esta hoja") {
+                    if let c = notes.current { notes.send(.sheets([c.pageId])) }
+                }
+                .disabled(notes.current == nil)
+                .accessibilityIdentifier(AXID.notesSendOne)
             }
-            .font(AppFont.ui(12.5, .semibold)).foregroundStyle(Theme.accent)
-            .padding(.horizontal, 8).frame(height: 30)
-            .background(Capsule().fill(Theme.accentSoft))
-            .contentShape(Capsule())
+        } label: {
+            Image(systemName: "paperplane").foregroundStyle(Theme.accent)
+                .frame(width: 34, height: 34).background(Theme.accentSoft, in: Circle())
         }
-        .buttonStyle(.plain)
-        .layoutPriority(-1)
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
         .help(notes.caption)
-        .accessibilityLabel("Enviar notas a Libreta")
+        .accessibilityLabel("Enviar a Libreta")
         .accessibilityHint(notes.caption)
-        .accessibilityIdentifier(AXID.notesSend)
+        .accessibilityIdentifier(AXID.notesSendMenu)
     }
 
     static let padding: CGFloat = 14
@@ -570,6 +574,8 @@ struct NotesPanel: View {
 
     @AppStorage("notes.fitWhole", store: AppDefaults.store) private var fitWhole = false
 
+    @AppStorage("notes.fitSide", store: AppDefaults.store) private var fitSide = true
+
     private var referenceChip: some View {
         Group {
             if let label = notes.referenceLabel {
@@ -586,21 +592,13 @@ struct NotesPanel: View {
 
     private var sheetMenu: some View {
         Menu {
-            if below {
-                Section(notes.caption) {
-                    Button("Enviar notas a Libreta") { notes.send(.changed) }
-                    Button("Solo esta hoja") { if let c = notes.current { notes.send(.sheets([c.pageId])) } }
-                        .disabled(notes.current == nil)
-                }
-            }
             ForEach(NotesNotebook.Paper.allCases, id: \.self) { p in Button(p.displayName) { notes.setPaper(p) } }
             Divider()
-            Toggle("Ver la hoja entera", isOn: $fitWhole)
+            Toggle("Ver la hoja entera", isOn: below ? $fitWhole : $fitSide)
             Divider()
             Button("Pegar") { notes.paste() }.disabled(!notes.canPaste)
             if let c = notes.current {
                 Divider()
-                if !below { Button("Enviar a Libreta") { notes.send(.sheets([c.pageId])) } }
                 Button("Borrar hoja", role: .destructive) { notes.delete(c) }
             }
         } label: {
@@ -650,23 +648,6 @@ struct NotesPanel: View {
         case .never: return "Sin enviar"
         }
     }
-
-    private var footer: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Button("Enviar notas a Libreta") { notes.send(.changed) }
-                    .buttonStyle(AccentButtonStyle(height: 34))
-                    .accessibilityIdentifier(AXID.notesSend)
-                Button("Solo esta hoja") { if let c = notes.current { notes.send(.sheets([c.pageId])) } }
-                    .buttonStyle(BorderedButtonStyle(height: 34))
-                    .disabled(notes.current == nil)
-                    .accessibilityIdentifier(AXID.notesSendOne)
-            }
-            Text(notes.caption).font(AppFont.ui(11.5)).foregroundStyle(Theme.text2).lineLimit(2)
-                .accessibilityIdentifier(AXID.notesCaption)
-        }
-        .padding(14)
-    }
 }
 
 /// The calco over the page (D35, D36): the sheet scaled like the page, paper at the chosen opacity, dashed accent
@@ -681,8 +662,8 @@ struct CalcoOverlay: View {
     var body: some View {
         if !notes.calcoHidden {
             let sheet = notes.paperSize
-            // A sheet of the page's size overlays 1:1; else it is fitted to the page width.
-            let s = shown.width / max(sheet.width, 1) * (abs(sheet.width - pageSize.width) < 1 ? 1 : 1)
+            // Match the uniform fit used by annotated PDF export, including Letter on landscape pages.
+            let s = min(shown.width / max(sheet.width, 1), shown.height / max(sheet.height, 1))
             let offset = CGSize(width: (notes.current?.calcoDX ?? 0) * s + drag.width, height: (notes.current?.calcoDY ?? 0) * s + drag.height)
             ZStack(alignment: .topLeading) {
                 #if os(iOS)

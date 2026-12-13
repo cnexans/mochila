@@ -1,0 +1,321 @@
+{
+  "app": "libreta",
+  "notes": [
+    "Order = story. First 3 carry the listing (they show in search results): ink, PDFs, math.",
+    "Headlines <= 6 words, sublines <= ~12 words. Apple sets never mention Android/S Pen; the Android set never mentions Apple/iPad/Apple Pencil.",
+    "Every screenshot must be a real capture of the app (temporary library). The UI is in Spanish in every locale: the en captions sit around Spanish UI, which matches the 'interface in Spanish for now' note in the descriptions.",
+    "No prices, 'free', rankings or ratings in any caption.",
+    "Fix round 1: platforms regenerated from templates/campaign.mjs (new Lienzo iPad/Mac captures r6; agent panels moved to slot 4).",
+    "Fix round 2: platforms regenerated from templates/campaign.mjs (hero subline no longer claims pressure/tilt; Play 04 rebuilt from the conversion result)."
+  ],
+  "platforms": {
+    "ipad": [
+      {
+        "id": "01-ink",
+        "shot": "raw/apple/ipad/libreta-editor-calculo-portrait-light.png",
+        "en": {
+          "headline": "Paper that speaks math.",
+          "subline": "Ballpoint, fountain pen, pencil, marker, highlighter."
+        },
+        "es": {
+          "headline": "Papel que habla matemáticas.",
+          "subline": "Bolígrafo, pluma fuente, lápiz, marcador, resaltador."
+        }
+      },
+      {
+        "id": "02-pdf",
+        "shot": "raw/apple/ipad/libreta-editor-pdf-portrait-light.png",
+        "en": {
+          "headline": "Write on any PDF.",
+          "subline": "Import slides, problem sets, whole books. Mark them up."
+        },
+        "es": {
+          "headline": "Escribe sobre cualquier PDF.",
+          "subline": "Importa diapositivas, guías y libros enteros. Anótalos."
+        }
+      },
+      {
+        "id": "03-math",
+        "shot": "raw/apple/ipad/libreta-editor-fisica-portrait-light.png",
+        "en": {
+          "headline": "Math, typed beautifully.",
+          "subline": "Markdown and LaTeX, right next to your handwriting."
+        },
+        "es": {
+          "headline": "Fórmulas, bien escritas.",
+          "subline": "Markdown y LaTeX, justo al lado de tu letra."
+        }
+      },
+      {
+        "id": "05-lasso",
+        "shot": "raw/apple/ipad/libreta-lasso-selection-portrait-light.png",
+        "en": {
+          "headline": "Circle it, move it.",
+          "subline": "Select, recolor, convert, move."
+        },
+        "es": {
+          "headline": "Enciérralo, muévelo.",
+          "subline": "Selecciona, recolorea, convierte, mueve."
+        }
+      },
+      {
+        "id": "06-paper",
+        "shot": "raw/apple/ipad/libreta-new-notebook-templates-portrait-light.png",
+        "en": {
+          "headline": "Your kind of paper.",
+          "subline": "10 templates × 4 colors × 4 sizes, 16 covers."
+        },
+        "es": {
+          "headline": "Tu tipo de papel.",
+          "subline": "10 plantillas × 4 colores × 4 tamaños, 16 portadas."
+        }
+      },
+      {
+        "id": "07-handwriting-to-text",
+        "shot": "raw/apple/ipad/libreta-convert-to-text-portrait-light.png",
+        "en": {
+          "headline": "Your handwriting, now text.",
+          "subline": "Circle it with the lasso, convert it. Recognized on your iPad."
+        },
+        "es": {
+          "headline": "Tu letra, ahora texto.",
+          "subline": "Enciérrala con el lazo y conviértela. Se reconoce en tu iPad."
+        }
+      },
+      {
+        "id": "08-local-dark",
+        "shot": "raw/apple/ipad/libreta-library-portrait-dark.png",
+        "en": {
+          "headline": "Stays in your backpack.",
+          "subline": "Folders, favorites, search and trash. No account, no tracking."
+        },
+        "es": {
+          "headline": "Se queda en tu mochila.",
+          "subline": "Carpetas, favoritas, búsqueda y papelera. Sin cuenta, sin rastreo."
+        }
+      }
+    ],
+    "android_phone": [
+      {
+        "id": "01-ink",
+        "shot": "raw/android/phone-02-editor-calculo.png",
+        "en": {
+          "headline": "Paper that speaks math.",
+          "subline": "Ballpoint, fountain pen, pencil, marker, highlighter."
+        },
+        "es": {
+          "headline": "Papel que habla matemáticas.",
+          "subline": "Bolígrafo, pluma fuente, lápiz, marcador, resaltador."
+        }
+      },
+      {
+        "id": "02-pdf",
+        "shot": "raw/android/phone-03-pdf-annotated.png",
+        "en": {
+          "headline": "Write on any PDF.",
+          "subline": "Import slides, problem sets, whole books. Mark them up."
+        },
+        "es": {
+          "headline": "Escribe sobre cualquier PDF.",
+          "subline": "Importa diapositivas, guías y libros enteros. Anótalos."
+        }
+      },
+      {
+        "id": "03-math",
+        "shot": "raw/android/phone-05-editor-fisica.png",
+        "en": {
+          "headline": "Math, typed beautifully.",
+          "subline": "Markdown and LaTeX, right next to your handwriting."
+        },
+        "es": {
+          "headline": "Fórmulas, bien escritas.",
+          "subline": "Markdown y LaTeX, justo al lado de tu letra."
+        }
+      },
+      {
+        "id": "04-handwriting-to-text",
+        "shot": "raw/android/phone-08-handwriting-to-text-result.png",
+        "en": {
+          "headline": "Your handwriting, now text.",
+          "subline": "Lasso it, convert it. Recognized on your device."
+        },
+        "es": {
+          "headline": "Tu letra, ahora texto.",
+          "subline": "Enciérrala y conviértela. Se reconoce en tu dispositivo."
+        }
+      },
+      {
+        "id": "05-lasso",
+        "shot": "raw/android/phone-06-lasso-selection.png",
+        "en": {
+          "headline": "Circle it, move it.",
+          "subline": "Select, recolor, convert, move."
+        },
+        "es": {
+          "headline": "Enciérralo, muévelo.",
+          "subline": "Selecciona, recolorea, convierte, mueve."
+        }
+      },
+      {
+        "id": "06-paper",
+        "shot": "raw/android/phone-04-editor-variable-compleja.png",
+        "en": {
+          "headline": "Your kind of paper.",
+          "subline": "10 templates, 4 paper colors, 4 sizes, 16 covers."
+        },
+        "es": {
+          "headline": "Tu tipo de papel.",
+          "subline": "10 plantillas, 4 colores de papel, 4 tamaños, 16 portadas."
+        }
+      },
+      {
+        "id": "07-library",
+        "shot": "raw/android/phone-01-library-light.png",
+        "en": {
+          "headline": "One notebook per subject.",
+          "subline": "Folders, favorites, search and trash."
+        },
+        "es": {
+          "headline": "Una libreta por materia.",
+          "subline": "Carpetas, favoritas, búsqueda y papelera."
+        }
+      },
+      {
+        "id": "08-local-dark",
+        "shot": "raw/android/phone-09-library-dark.png",
+        "en": {
+          "headline": "Stays in your backpack.",
+          "subline": "No account. No tracking. No ads."
+        },
+        "es": {
+          "headline": "Se queda en tu mochila.",
+          "subline": "Sin cuenta. Sin rastreo. Sin anuncios."
+        }
+      }
+    ],
+    "android_tablet": [
+      {
+        "id": "01-ink",
+        "shot": "raw/android/tablet-04-editor-calculo-closeup.png",
+        "en": {
+          "headline": "Paper that speaks math.",
+          "subline": "Ballpoint, fountain pen, pencil, marker, highlighter."
+        },
+        "es": {
+          "headline": "Papel que habla matemáticas.",
+          "subline": "Bolígrafo, pluma fuente, lápiz, marcador, resaltador."
+        }
+      },
+      {
+        "id": "02-pdf",
+        "shot": "raw/android/tablet-r5-03-pdf-width.png",
+        "en": {
+          "headline": "Write on any PDF.",
+          "subline": "Import slides, problem sets, whole books. Mark them up."
+        },
+        "es": {
+          "headline": "Escribe sobre cualquier PDF.",
+          "subline": "Importa diapositivas, guías y libros enteros. Anótalos."
+        }
+      },
+      {
+        "id": "03-math",
+        "shot": "raw/android/tablet-r5-07-vc-width.png",
+        "en": {
+          "headline": "Math, typed beautifully.",
+          "subline": "Markdown and LaTeX, right next to your handwriting."
+        },
+        "es": {
+          "headline": "Fórmulas, bien escritas.",
+          "subline": "Markdown y LaTeX, justo al lado de tu letra."
+        }
+      },
+      {
+        "id": "04-library",
+        "shot": "raw/android/tablet-01-library-light.png",
+        "en": {
+          "headline": "One notebook per subject.",
+          "subline": "16 covers, 10 papers, folders and favorites."
+        },
+        "es": {
+          "headline": "Una libreta por materia.",
+          "subline": "16 portadas, 10 papeles, carpetas y favoritas."
+        }
+      },
+      {
+        "id": "05-local-dark",
+        "shot": "raw/android/tablet-05-editor-calculo-dark.png",
+        "en": {
+          "headline": "Stays in your backpack.",
+          "subline": "No account. No tracking. No ads."
+        },
+        "es": {
+          "headline": "Se queda en tu mochila.",
+          "subline": "Sin cuenta. Sin rastreo. Sin anuncios."
+        }
+      }
+    ],
+    "mac": [
+      {
+        "id": "01-ink",
+        "shot": "raw/apple/mac/libreta-mac-calculo-dark.png",
+        "en": {
+          "headline": "Paper that speaks math.",
+          "subline": "Handwriting, shapes and LaTeX on one page, on your Mac."
+        },
+        "es": {
+          "headline": "Papel que habla matemáticas.",
+          "subline": "Letra, figuras y LaTeX en una misma página, en tu Mac."
+        }
+      },
+      {
+        "id": "02-pdf",
+        "shot": "raw/apple/mac/libreta-mac-pdf-dark.png",
+        "en": {
+          "headline": "Write on any PDF.",
+          "subline": "Even a 446-page book imports in seconds, ready to search."
+        },
+        "es": {
+          "headline": "Escribe sobre cualquier PDF.",
+          "subline": "Incluso un libro de 446 páginas se importa en segundos, listo para buscar."
+        }
+      },
+      {
+        "id": "03-math",
+        "shot": "raw/apple/mac/libreta-mac-fisica-dark.png",
+        "en": {
+          "headline": "Math, typed beautifully.",
+          "subline": "Markdown and LaTeX, right next to your handwriting."
+        },
+        "es": {
+          "headline": "Fórmulas, bien escritas.",
+          "subline": "Markdown y LaTeX, justo al lado de tu letra."
+        }
+      },
+      {
+        "id": "04-paper",
+        "shot": "raw/apple/mac/libreta-mac-vc-dark.png",
+        "en": {
+          "headline": "Your kind of paper.",
+          "subline": "10 templates × 4 colors × 4 sizes, 16 covers."
+        },
+        "es": {
+          "headline": "Tu tipo de papel.",
+          "subline": "10 plantillas × 4 colores × 4 tamaños, 16 portadas."
+        }
+      },
+      {
+        "id": "05-library",
+        "shot": "raw/apple/mac/libreta-mac-library-dark.png",
+        "en": {
+          "headline": "Every class, one shelf.",
+          "subline": "Folders, favorites and a search that reads your PDFs."
+        },
+        "es": {
+          "headline": "Todas tus materias, un estante.",
+          "subline": "Carpetas, favoritas y una búsqueda que lee tus PDFs."
+        }
+      }
+    ]
+  }
+}

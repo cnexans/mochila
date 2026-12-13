@@ -91,10 +91,16 @@ public enum AnnotatedPDF {
                     let size = sizes[page] ?? pdf.pageSize(page: page)
                     sizes[page] = size
                     let fitted = NotesNotebook.sheetSize(pageWidth: size.width, pageHeight: size.height)
-                    guard abs(p.paper.width - fitted.size.width) <= 0.5, abs(p.paper.height - fitted.size.height) <= 0.5 else { continue }
+                    let scale: Double
+                    if p.paper.width == 612 && p.paper.height == 792 {
+                        scale = max(612 / size.width, 792 / size.height)
+                    } else {
+                        guard abs(p.paper.width - fitted.size.width) <= 0.5, abs(p.paper.height - fitted.size.height) <= 0.5 else { continue }
+                        scale = fitted.scale
+                    }
                     let els = try store.elements(pageId: s.pageId).filter { $0.content.kind != .image }
                     guard !els.isEmpty else { continue }
-                    c.sheets[page, default: []].append(SheetOnPage(sheet: s, scale: fitted.scale, elements: els))
+                    c.sheets[page, default: []].append(SheetOnPage(sheet: s, scale: scale, elements: els))
                     c.json.append(.object(["sheet": .string(s.pageId), "hash": .string(NotesNotebook.contentHash(paper: p.paper, background: p.background, elements: els)),
                                            "dx": .number(s.calcoDX), "dy": .number(s.calcoDY)]))
                 }

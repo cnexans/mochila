@@ -173,8 +173,13 @@ object AnnotatedPdf {
                             if (page < 1 || page > book.pageCount) continue
                             val p = store.page(s.pageId) ?: continue
                             val size = sizes.getOrPut(page) { pdf.pageSize(page) }
-                            val (fitted, scale) = NotesNotebook.sheetSize(size.first, size.second)
-                            if (Math.abs(p.paper.width - fitted.width) > 0.5 || Math.abs(p.paper.height - fitted.height) > 0.5) continue
+                            val (fitted, pageScale) = NotesNotebook.sheetSize(size.first, size.second)
+                            val scale = if (p.paper.width == 612.0 && p.paper.height == 792.0) {
+                                maxOf(612.0 / size.first, 792.0 / size.second)
+                            } else {
+                                if (Math.abs(p.paper.width - fitted.width) > 0.5 || Math.abs(p.paper.height - fitted.height) > 0.5) continue
+                                pageScale
+                            }
                             val els = store.elements(s.pageId).filter { it.content !is ElementContent.Image }
                             if (els.isEmpty()) continue
                             c.sheets.getOrPut(page) { ArrayList() }.add(SheetOnPage(s, scale, els))

@@ -1,0 +1,255 @@
+{
+  "generated": "2026-12-10",
+  "capture": "Real app running in the simulator on a throwaway library (/private/tmp/mochila-*.store*), driven by an XCUITest from a scratch copy of the project (no repo changes); full-screen XCUIScreen screenshots at native 2064x2752, landscape ones rotated to 2752x2064. No device frame. Content built with the apps' own CLIs (libreta / lienzo). Link previews fetched live from en.wikipedia.org.",
+  "mac": [
+    {
+      "file": "mac/lienzo-mac-01-canvas-dark.png",
+      "size": [
+        2560,
+        1640
+      ],
+      "how": "Release build of the Mac app on a mktemp copy of the demo library (LIENZO_HOME/LIBRETA_HOME), window shot with screencapture -l, system appearance dark"
+    },
+    {
+      "file": "mac/lienzo-mac-02-agent-live-dark.png",
+      "size": [
+        2560,
+        1640
+      ],
+      "how": "Release build of the Mac app on a mktemp copy of the demo library (LIENZO_HOME/LIBRETA_HOME), window shot with screencapture -l, system appearance dark"
+    },
+    {
+      "file": "mac/lienzo-mac-03-agent-batch-calculo-dark.png",
+      "size": [
+        2560,
+        1640
+      ],
+      "how": "Release build of the Mac app on a mktemp copy of the demo library (LIENZO_HOME/LIBRETA_HOME), window shot with screencapture -l, system appearance dark"
+    },
+    {
+      "file": "mac/lienzo-mac-04-links-dark.png",
+      "size": [
+        2560,
+        1640
+      ],
+      "how": "Release build of the Mac app on a mktemp copy of the demo library (LIENZO_HOME/LIBRETA_HOME), window shot with screencapture -l, system appearance dark"
+    },
+    {
+      "file": "mac/lienzo-mac-05-tree-fisica-dark.png",
+      "size": [
+        2560,
+        1640
+      ],
+      "how": "Release build of the Mac app on a mktemp copy of the demo library (LIENZO_HOME/LIBRETA_HOME), window shot with screencapture -l, system appearance dark"
+    }
+  ],
+  "shots": [
+    {
+      "file": "ipad/lienzo-agent-landscape-dark.png",
+      "app": "lienzo",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "landscape",
+      "size": "2752x2064",
+      "theme": "dark",
+      "shows": "Same board right after an AI agent (Claude, via the lienzo CLI) added a purple note 'Resumen para el comité' + 'resumido en' arrow and edited a note: purple highlights with 'Claude · hace N s' badges, toast 'Claude añadió 1 tarjeta y 1 conexión, modificó 1 tarjeta · Ver cambios · Deshacer todo', 'Claude conectado' pill",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/lienzo-agent-landscape-light.png",
+      "app": "lienzo",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "landscape",
+      "size": "2752x2064",
+      "theme": "light",
+      "shows": "Same board right after an AI agent (Claude, via the lienzo CLI) added a purple note 'Resumen para el comité' + 'resumido en' arrow and edited a note: purple highlights with 'Claude · hace N s' badges, toast 'Claude añadió 1 tarjeta y 1 conexión, modificó 1 tarjeta · Ver cambios · Deshacer todo', 'Claude conectado' pill",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/lienzo-agent-portrait-dark.png",
+      "app": "lienzo",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "portrait",
+      "size": "2064x2752",
+      "theme": "dark",
+      "shows": "Same board right after an AI agent (Claude, via the lienzo CLI) added a purple note 'Resumen para el comité' + 'resumido en' arrow and edited a note: purple highlights with 'Claude · hace N s' badges, toast 'Claude añadió 1 tarjeta y 1 conexión, modificó 1 tarjeta · Ver cambios · Deshacer todo', 'Claude conectado' pill",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/lienzo-agent-portrait-light.png",
+      "app": "lienzo",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "portrait",
+      "size": "2064x2752",
+      "theme": "light",
+      "shows": "Same board right after an AI agent (Claude, via the lienzo CLI) added a purple note 'Resumen para el comité' + 'resumido en' arrow and edited a note: purple highlights with 'Claude · hace N s' badges, toast 'Claude añadió 1 tarjeta y 1 conexión, modificó 1 tarjeta · Ver cambios · Deshacer todo', 'Claude conectado' pill",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/lienzo-board-landscape-light.png",
+      "app": "lienzo",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "landscape",
+      "size": "2752x2064",
+      "theme": "light",
+      "shows": "Board 'Tesis': columns Lecturas (note + Wikipedia link card) and Por hacer (checklist + red note with [[wiki]] link), yellow/green/blue notes, labeled arrows ('se responde con', 'se prueba con', 'ejemplo'), image card of a Libreta page, two sub-board cards, board tree sidebar (landscape) and board map, minimap",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/lienzo-board-portrait-light.png",
+      "app": "lienzo",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "portrait",
+      "size": "2064x2752",
+      "theme": "light",
+      "shows": "Board 'Tesis': columns Lecturas (note + Wikipedia link card) and Por hacer (checklist + red note with [[wiki]] link), yellow/green/blue notes, labeled arrows ('se responde con', 'se prueba con', 'ejemplo'), image card of a Libreta page, two sub-board cards, board tree sidebar (landscape) and board map, minimap",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false,
+      "note": "a selection ring is visible on the image card (setup tap); prefer the landscape version"
+    },
+    {
+      "file": "ipad/lienzo-calculo-landscape-light.png",
+      "app": "lienzo",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "landscape",
+      "size": "2752x2064",
+      "theme": "light",
+      "shows": "Board 'Cálculo II' (Semestre 2026-2 ›): column 'Parcial 2' with notes, image card of a Libreta page ('Coordenadas polares'), Wikipedia link card",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/lienzo-calculo-portrait-light.png",
+      "app": "lienzo",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "portrait",
+      "size": "2064x2752",
+      "theme": "light",
+      "shows": "Board 'Cálculo II' (Semestre 2026-2 ›): column 'Parcial 2' with notes, image card of a Libreta page ('Coordenadas polares'), Wikipedia link card",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/lienzo-links-landscape-dark.png",
+      "app": "lienzo",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "landscape",
+      "size": "2752x2064",
+      "theme": "dark",
+      "shows": "Sub-board 'Capítulo 1 — Marco teórico' (breadcrumb Tesis ›): rich link previews from Wikipedia (Hermann Ebbinghaus photo, Note-taking, Forgetting curve plot, Spacing effect), reference card ↗ to Tesis › Hipótesis, note with [[wiki]] link",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/lienzo-links-landscape-light.png",
+      "app": "lienzo",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "landscape",
+      "size": "2752x2064",
+      "theme": "light",
+      "shows": "Sub-board 'Capítulo 1 — Marco teórico' (breadcrumb Tesis ›): rich link previews from Wikipedia (Hermann Ebbinghaus photo, Note-taking, Forgetting curve plot, Spacing effect), reference card ↗ to Tesis › Hipótesis, note with [[wiki]] link",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/lienzo-links-portrait-dark.png",
+      "app": "lienzo",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "portrait",
+      "size": "2064x2752",
+      "theme": "dark",
+      "shows": "Sub-board 'Capítulo 1 — Marco teórico' (breadcrumb Tesis ›): rich link previews from Wikipedia (Hermann Ebbinghaus photo, Note-taking, Forgetting curve plot, Spacing effect), reference card ↗ to Tesis › Hipótesis, note with [[wiki]] link",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    },
+    {
+      "file": "ipad/lienzo-links-portrait-light.png",
+      "app": "lienzo",
+      "device": "iPad Pro 13-inch (M5) simulator, iPadOS 26.2 (Xcode simulator runtime)",
+      "store_class": "App Store iPad 13-inch",
+      "orientation": "portrait",
+      "size": "2064x2752",
+      "theme": "light",
+      "shows": "Sub-board 'Capítulo 1 — Marco teórico' (breadcrumb Tesis ›): rich link previews from Wikipedia (Hermann Ebbinghaus photo, Note-taking, Forgetting curve plot, Spacing effect), reference card ↗ to Tesis › Hipótesis, note with [[wiki]] link",
+      "ui_language": "es",
+      "status_bar": "9:41, full battery, Wi-Fi (simctl status_bar override)",
+      "has_alpha": false
+    }
+  ],
+  "ipad_round2": [
+    {
+      "file": "ipad/lienzo-r2-calculo-dark-portrait.png",
+      "size": [
+        2064,
+        2752
+      ],
+      "how": "iPad Pro 13-inch (M5) simulator, portrait, LienzoPad on a mktemp copy of the dense demo library (no agent writes, no agent pill), opened with lienzo:// deep links"
+    },
+    {
+      "file": "ipad/lienzo-r2-calculo-light-portrait.png",
+      "size": [
+        2064,
+        2752
+      ],
+      "how": "iPad Pro 13-inch (M5) simulator, portrait, LienzoPad on a mktemp copy of the dense demo library (no agent writes, no agent pill), opened with lienzo:// deep links"
+    },
+    {
+      "file": "ipad/lienzo-r2-cap1-light-portrait.png",
+      "size": [
+        2064,
+        2752
+      ],
+      "how": "iPad Pro 13-inch (M5) simulator, portrait, LienzoPad on a mktemp copy of the dense demo library (no agent writes, no agent pill), opened with lienzo:// deep links"
+    },
+    {
+      "file": "ipad/lienzo-r2-fisica-dark-portrait.png",
+      "size": [
+        2064,
+        2752
+      ],
+      "how": "iPad Pro 13-inch (M5) simulator, portrait, LienzoPad on a mktemp copy of the dense demo library (no agent writes, no agent pill), opened with lienzo:// deep links"
+    },
+    {
+      "file": "ipad/lienzo-r2-fisica-light-portrait.png",
+      "size": [
+        2064,
+        2752
+      ],
+      "how": "iPad Pro 13-inch (M5) simulator, portrait, LienzoPad on a mktemp copy of the dense demo library (no agent writes, no agent pill), opened with lienzo:// deep links"
+    },
+    {
+      "file": "ipad/lienzo-r2-tesis-light-portrait.png",
+      "size": [
+        2064,
+        2752
+      ],
+      "how": "iPad Pro 13-inch (M5) simulator, portrait, LienzoPad on a mktemp copy of the dense demo library (no agent writes, no agent pill), opened with lienzo:// deep links"
+    }
+  ]
+}

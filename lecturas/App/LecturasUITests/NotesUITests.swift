@@ -58,7 +58,8 @@ final class NotesUITests: LecturasUITestCase {
         _ = try NotesNotebook.createSheet(shared.library, bookId: b.id, reference: .pdf(page: 2, pageLabels: nil), text: "Idea")
         launch(book: "\(b.id)@2", environment: ["LECTURAS_TEST_NO_LIBRETA": "1"])
         app.typeKey("n", modifierFlags: [.command, .shift])
-        click(AXID.notesSend)
+        click(AXID.notesSendMenu)
+        app.menuItems["Enviar notas a Libreta"].firstMatch.click()
         let save = button("Guardar paquete .libreta…")
         XCTAssertTrue(save.waitForExistence(timeout: uiTimeout), "no «Guardar paquete .libreta…»")
         XCTAssertTrue(button("Exportar PDF…").exists, "no «Exportar PDF…»")
@@ -90,7 +91,8 @@ final class NotesUITests: LecturasUITestCase {
             if libreta.state != .notRunning { libreta.terminate() }
         }
         app.typeKey("n", modifierFlags: [.command, .shift])
-        click(AXID.notesSend)
+        click(AXID.notesSendMenu)
+        app.menuItems["Enviar notas a Libreta"].firstMatch.click()
         // Libreta creates its library on the first receive; the runner only reads it afterwards.
         let home = shared.libretaHome
         func received() -> (notebooks: Int, pages: Int) {
@@ -106,7 +108,8 @@ final class NotesUITests: LecturasUITestCase {
         drawOnSheet()
         XCTAssertTrue(waitUntil { (try? self.shared.library.sheets(bookId: b.id).count) == 3 })
         app.activate()
-        click(AXID.notesSend)
+        click(AXID.notesSendMenu)
+        app.menuItems["Enviar notas a Libreta"].firstMatch.click()
         XCTAssertTrue(waitUntil(timeout: 30) { received() == (1, 3) }, "the second send did not add exactly the new sheet: \(received())")
     }
 }

@@ -1,0 +1,146 @@
+{
+  "platforms": {
+    "ipad": [
+      {
+        "id": "01-sticky",
+        "shot": "raw/ipad-sticky.png",
+        "es": {
+          "headline": "Una idea. Una nota.",
+          "subline": "Deja una nota adhesiva en la página."
+        },
+        "en": {
+          "headline": "One thought. One note.",
+          "subline": "Stick a thought to the page."
+        }
+      },
+      {
+        "id": "02-trace",
+        "shot": "raw/ipad-trace.png",
+        "es": {
+          "headline": "Trazo a trazo.",
+          "subline": "Calca sobre una hoja transparente."
+        },
+        "en": {
+          "headline": "Line by line.",
+          "subline": "Trace on a transparent sheet."
+        }
+      },
+      {
+        "id": "03-search",
+        "shot": "raw/ipad-search.png",
+        "es": {
+          "headline": "Esa frase que leíste.",
+          "subline": "Busca en el texto de tus libros."
+        },
+        "en": {
+          "headline": "That line you read.",
+          "subline": "Search the text of your books."
+        }
+      }
+    ],
+    "mac": [
+      {
+        "id": "01-notes",
+        "shot": "raw/mac-notes.png",
+        "es": {
+          "headline": "Espacio para pensar.",
+          "subline": "Escribe a mano junto al libro."
+        },
+        "en": {
+          "headline": "Room to think.",
+          "subline": "Write by hand beside the book."
+        }
+      },
+      {
+        "id": "02-sticky",
+        "shot": "raw/mac-sticky.png",
+        "es": {
+          "headline": "Una idea. Una nota.",
+          "subline": "Deja una nota adhesiva en la página."
+        },
+        "en": {
+          "headline": "One thought. One note.",
+          "subline": "Stick a thought to the page."
+        }
+      }
+    ],
+    "android-phone": [
+      {
+        "id": "01-sticky",
+        "shot": "raw/android-sticky.png",
+        "es": {
+          "headline": "Una idea. Una nota.",
+          "subline": "Deja una nota adhesiva en la página."
+        },
+        "en": {
+          "headline": "One thought. One note.",
+          "subline": "Stick a thought to the page."
+        }
+      },
+      {
+        "id": "02-notes",
+        "shot": "raw/phone-notes.png",
+        "es": {
+          "headline": "Espacio para pensar.",
+          "subline": "Escribe a mano junto al libro."
+        },
+        "en": {
+          "headline": "Room to think.",
+          "subline": "Write by hand beside the book."
+        }
+      }
+    ],
+    "android-seven": [
+      {
+        "id": "01-sticky",
+        "shot": "raw/android-sticky.png",
+        "es": {
+          "headline": "Una idea. Una nota.",
+          "subline": "Deja una nota adhesiva en la página."
+        },
+        "en": {
+          "headline": "One thought. One note.",
+          "subline": "Stick a thought to the page."
+        }
+      },
+      {
+        "id": "02-notes",
+        "shot": "raw/tablet-notes.png",
+        "es": {
+          "headline": "Espacio para pensar.",
+          "subline": "Escribe a mano junto al libro."
+        },
+        "en": {
+          "headline": "Room to think.",
+          "subline": "Write by hand beside the book."
+        }
+      }
+    ],
+    "android-ten": [
+      {
+        "id": "01-notes",
+        "shot": "raw/tablet-notes.png",
+        "es": {
+          "headline": "Espacio para pensar.",
+          "subline": "Escribe a mano junto al libro."
+        },
+        "en": {
+          "headline": "Room to think.",
+          "subline": "Write by hand beside the book."
+        }
+      },
+      {
+        "id": "02-sticky",
+        "shot": "raw/android-sticky.png",
+        "es": {
+          "headline": "Una idea. Una nota.",
+          "subline": "Deja una nota adhesiva en la página."
+        },
+        "en": {
+          "headline": "One thought. One note.",
+          "subline": "Stick a thought to the page."
+        }
+      }
+    ]
+  }
+}

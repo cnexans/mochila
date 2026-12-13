@@ -4,7 +4,7 @@ const en = {
   htmlLang: "en",
   metaTitle: "Mochila: open-source apps for students",
   metaDesc:
-    "Mochila is a growing backpack of open-source native apps for students. Libreta for handwritten notebooks, Lienzo for visual boards. Local-first, no accounts, pay once.",
+    "Mochila is a growing backpack of open-source native apps for students. Libreta for handwritten notebooks, Lienzo for visual boards and Lecturas for PDF and EPUB books. Local-first, no accounts, pay once.",
   skip: "Skip to content",
   navLibreta: "Libreta",
   navLienzo: "Lienzo",
@@ -17,7 +17,7 @@ const en = {
   heroB: "you carry",
   heroC: "to class.",
   heroSub:
-    "A growing backpack of open-source apps for students: Libreta for handwritten notes, Lienzo for visual boards, on Mac, iPad and Android.",
+    "A growing backpack of open-source apps for students: Libreta for handwritten notes, Lienzo for visual boards and Lecturas for reading and annotating books on Mac, iPad and Android.",
   heroSub2:
     "The code is free. The ready-to-install app is a one-time purchase. Donations keep the backpack growing. No subscriptions, no accounts, no ads.",
   heroCta: "See what's inside",
@@ -41,7 +41,7 @@ const en = {
   clear: "Clear the page",
   packKicker: "What's in the bag",
   packTitleA: "One backpack.",
-  packTitleB: "Two apps today. More on the way.",
+  packTitleB: "Three apps today. More on the way.",
   packBody:
     "Mochila is a collection, not a suite. Each app is native, focused and lives on your device. You open the bag, take out what you need. Nothing phones home.",
   packMore: "More apps coming",
@@ -136,9 +136,9 @@ const en = {
   copy: "Copy",
   copied: "Copied",
   mit: "MIT licensed",
-  uiNote: "Both apps speak Spanish for now.",
+  uiNote: "All three apps currently use Spanish.",
   footer: "© 2026 Carlos Nexans. Code under the MIT license.",
-  footerMade: "Made for students. No cookies, no trackers on this page.",
+  footerMade: "Made for students. No cookies, only anonymous analytics.",
   shotPlaceholder: "Screenshot",
   ogAlt: "Mochila: everything you carry to class",
 };
@@ -149,7 +149,7 @@ const es: Dict = {
   htmlLang: "es",
   metaTitle: "Mochila: apps de código abierto para estudiantes",
   metaDesc:
-    "Mochila es una colección creciente de apps nativas y de código abierto para estudiantes. Libreta para cuadernos a mano, Lienzo para tableros visuales. Tus datos se quedan en tu dispositivo, sin cuentas, y la app se paga una sola vez.",
+    "Mochila es una colección creciente de apps nativas y de código abierto para estudiantes. Libreta para cuadernos a mano, Lienzo para tableros visuales y Lecturas para libros PDF y EPUB. Tus datos se quedan en tu dispositivo, sin cuentas, y la app se paga una sola vez.",
   skip: "Saltar al contenido",
   navLibreta: "Libreta",
   navLienzo: "Lienzo",
@@ -162,7 +162,7 @@ const es: Dict = {
   heroB: "que llevas",
   heroC: "a clase.",
   heroSub:
-    "Una mochila creciente de apps de código abierto para estudiantes: Libreta para tomar apuntes a mano y Lienzo para tableros visuales, en Mac, iPad y Android.",
+    "Una mochila creciente de apps de código abierto para estudiantes: Libreta para tomar apuntes a mano, Lienzo para tableros visuales y Lecturas para leer y anotar libros en Mac, iPad y Android.",
   heroSub2:
     "El código es gratis. La app lista para instalar se paga una sola vez. Las donaciones hacen crecer la mochila. Sin suscripciones, sin cuentas, sin anuncios.",
   heroCta: "Mira qué hay adentro",
@@ -186,7 +186,7 @@ const es: Dict = {
   clear: "Borrar la hoja",
   packKicker: "Qué hay en la mochila",
   packTitleA: "Una mochila.",
-  packTitleB: "Dos apps hoy. Vienen más.",
+  packTitleB: "Tres apps hoy. Vienen más.",
   packBody:
     "Mochila es una colección, no una suite. Cada app es nativa, hace una cosa bien y vive en tu dispositivo. Abres la mochila, sacas lo que necesitas. Nada sale de tu dispositivo.",
   packMore: "Vienen más apps",
@@ -281,9 +281,9 @@ const es: Dict = {
   copy: "Copiar",
   copied: "Copiado",
   mit: "Licencia MIT",
-  uiNote: "Por ahora, las dos apps están en español.",
+  uiNote: "Por ahora, las tres apps están en español.",
   footer: "© 2026 Carlos Nexans. Código bajo licencia MIT.",
-  footerMade: "Hecho para estudiantes. Sin cookies ni rastreadores en esta página.",
+  footerMade: "Hecho para estudiantes. Sin cookies, solo analítica anónima.",
   shotPlaceholder: "Captura",
   ogAlt: "Mochila: todo lo que llevas a clase",
 };

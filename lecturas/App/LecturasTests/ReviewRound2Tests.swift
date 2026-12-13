@@ -35,6 +35,15 @@ final class ReviewRound2Tests: XCTestCase {
         }
     }
 
+    func testPortraitNotesCanSitBesideBookWithoutClipping() {
+        XCTAssertTrue(NotesModel.supportsPortraitSplit(CGSize(width: 820, height: 1040)))
+        XCTAssertFalse(NotesModel.supportsPortraitSplit(CGSize(width: 590, height: 1040)))
+        let paper = CGSize(width: 612, height: 792)
+        let fit = NotesPanel.sheetFit(available: CGSize(width: 420, height: 480), paper: paper, whole: true)
+        XCTAssertLessThanOrEqual(fit.size.height + 68, 480)
+        XCTAssertEqual(fit.size.width / fit.size.height, 612.0 / 792, accuracy: 0.005)
+    }
+
     // MARK: Turn decision
 
     func test_turnDecision_distanceFlingAndCancel() {
