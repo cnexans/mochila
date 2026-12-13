@@ -353,6 +353,19 @@ final class LibraryModel: ObservableObject {
             }
             do {
                 let files = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+                // Only replace the exact image included in a staged paper. Keep manual covers.
+                let covers = root.appendingPathComponent("paper-covers.json")
+                if fm.fileExists(atPath: covers.path) {
+                    let records = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: covers))
+                    for (hash, original) in records {
+                        guard let book = try lib.book(sha256: hash), book.category.builtin == "papers",
+                              book.cover.mode == .book, book.cover.color == nil, book.cover.showAuthor,
+                              (try? Hashing.sha256(fileAt: lib.location.coverURL(bookId: book.id))) == original else { continue }
+                        try lib.setCover(book.id, CoverChange(generated: true))
+                        corrected += 1
+                    }
+                    try fm.removeItem(at: covers)
+                }
                 let corrections = root.appendingPathComponent("guides-to-books.json")
                 if fm.fileExists(atPath: corrections.path) {
                     let hashes = try JSONDecoder().decode([String].self, from: Data(contentsOf: corrections))

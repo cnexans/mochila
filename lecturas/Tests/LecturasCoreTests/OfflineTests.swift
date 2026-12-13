@@ -38,3 +38,16 @@ final class OfflineTests: XCTestCase {
         XCTAssertEqual(Importer.run(temp.library, paths: [file], options: options).first?.status, .skipped)
     }
 }
+
+extension OfflineTests {
+    func testPaperUsesGeneratedCoverButRetainsFirstPage() throws {
+        let temp = try TempLibrary()
+        let file = try temp.write("paper.pdf", Fixtures.pdf(pages: [["A research paper", "Abstract and keywords", "A long line of text for the test"]]))
+        let id = try XCTUnwrap(Category.builtins.first { $0.slug == "papers" }?.id)
+        let options = ImportOptions(categoryId: id, minimumFreeBytes: 0, organizeOffline: true)
+        let book = try XCTUnwrap(Importer.run(temp.library, paths: [file], options: options).first?.book)
+        XCTAssertEqual(book.cover.mode, .generated)
+        XCTAssertEqual(book.cover.source, .pdfPage)
+        XCTAssertEqual(try temp.library.setCover(book.id, CoverChange(generated: false)).cover.mode, .book)
+    }
+}

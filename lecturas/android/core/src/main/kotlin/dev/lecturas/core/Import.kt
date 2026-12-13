@@ -548,8 +548,10 @@ object Importer {
             if (image != null && src != null) {
                 val color = runCatching { CoverImages.store(image, coverFile, options.decoder) }.getOrNull()
                 if (color != null) {
-                    coverJson = BookCover(BookCover.Mode.BOOK, src, if (src == BookCover.Source.PDF_PAGE) 1 else null)
-                    coverColor = color
+                    val paper = Category.builtins.any { it.slug == "papers" && it.id == options.categoryId }
+                    val mode = if (paper) BookCover.Mode.GENERATED else BookCover.Mode.BOOK
+                    coverJson = BookCover(mode, src, if (src == BookCover.Source.PDF_PAGE) 1 else null)
+                    if (!paper) coverColor = color
                 }
             }
             val m = p.metadata
