@@ -1,0 +1,70 @@
+import Foundation
+
+/// Sparse multilingual prototypes. Only new imports use these predictions.
+public struct OfflineOrganization: Equatable {
+    public var category: String?
+    public var tags: [String]
+    public var title: String?
+    public var author: String?
+    public var language: String?
+
+    static func tokens(_ value: String) -> [String] {
+        TextKey.key(value).split { !$0.isLetter }.map(String.init)
+    }
+
+    static func features(_ words: [String]) -> [String: Int] {
+        var counts: [String: Int] = [:]
+        for i in words.indices {
+            for length in 1...min(4, words.count - i) {
+                counts[words[i..<(i + length)].joined(separator: " "), default: 0] += 1
+            }
+        }
+        return counts
+    }
+
+    public static func predict(_ text: String, metadata: BookMetadata, pages: Int) -> Self {
+        let lines = text.prefix(24000).split(whereSeparator: \.isNewline).map { TextKey.collapse(String($0)) }
+        let heading = lines.prefix(12).first { line in
+            let words = tokens(line)
+            return (5...120).contains(line.count) && (2...16).contains(words.count)
+                && !line.contains("@") && !line.contains("://") && !line.hasSuffix(".")
+                && !["universidad", "facultad", "departamento", "copyright", "profesor", "autor", "isbn"].contains(words[0])
+        }
+        let author = lines.prefix(15).compactMap { line -> String? in
+            let parts = line.split(separator: ":", maxSplits: 1)
+            guard parts.count == 2, ["autor", "autora", "author", "autores", "authors"].contains(TextKey.key(String(parts[0]))) else { return nil }
+            return TextKey.collapse(String(parts[1]))
+        }.first
+        let body = features(tokens(lines.joined(separator: " ")))
+        let lead = features(tokens(metadata.title + " " + lines.prefix(3).joined(separator: " ")))
+        var scores: [(String, Int)] = []
+        for (label, terms) in offlineSeeds {
+            var score = 0
+            for term in terms {
+                let n = body[term, default: 0], head = lead[term] != nil
+                if n > 0 || head {
+                    score += (head ? 4 : 0) + min(n, 3) + (term.contains(" ") ? 4 : 0)
+                }
+            }
+            if label == "@papers" && pages > 100 { score /= 3 }
+            if label == "@libros-de-texto" && pages < 60 { score /= 4 }
+            if label == "@ejercicios" && pages > 90 { score /= 4 }
+            if score >= 4 { scores.append((label, score)) }
+        }
+        scores.sort { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }
+        let classes = scores.filter { $0.0.hasPrefix("@") }
+        let category = classes.first.flatMap { first -> String? in
+            guard first.1 >= 5, first.1 > (classes.dropFirst().first?.1 ?? 0) else { return nil }
+            return String(first.0.dropFirst())
+        }
+        let tags = scores.filter { !$0.0.hasPrefix("@") }.prefix(3).map { $0.0 }
+        let langs = [("es", ["de", "el", "la", "que", "los", "las", "para", "una", "del"]),
+                     ("en", ["the", "of", "and", "to", "for", "is", "with", "are", "this"]),
+                     ("fr", ["les", "des", "est", "une", "dans", "pour", "avec", "sur", "du"])]
+        let ranked = langs.map { (lang, terms) in
+            (lang, terms.reduce(0) { $0 + body[$1, default: 0] })
+        }.sorted { $0.1 > $1.1 }
+        return Self(category: category, tags: tags, title: heading, author: author,
+                    language: ranked[0].1 >= ranked[1].1 + 4 ? ranked[0].0 : nil)
+    }
+}

@@ -208,6 +208,7 @@ public enum Importer {
         var pageLabels: JSONValue?
         var cover: CGImage?
         var coverSource: BookCover.Source?
+        var sample = ""
     }
 
     static func detect(_ url: URL) throws -> Kind {
@@ -266,6 +267,15 @@ public enum Importer {
             prepared = try prepareEPUB(file, options: options)
         }
         try check()
+        var options = options
+        if options.organizeOffline {
+            let guess = OfflineOrganization.predict(prepared.sample, metadata: prepared.metadata, pages: prepared.pageCount)
+            if options.categoryId == nil { options.categoryId = Category.builtins.first { $0.slug == guess.category }?.id }
+            options.tags += guess.tags
+            if prepared.metadata.title.isEmpty { prepared.metadata.title = guess.title ?? "" }
+            if prepared.metadata.author.isEmpty { prepared.metadata.author = guess.author ?? "" }
+            if prepared.metadata.language.isEmpty { prepared.metadata.language = guess.language ?? "" }
+        }
         prepared.metadata = prepared.metadata.completed(fileName: url.lastPathComponent)
         // 6. Copy and commit.
         let book = try commit(library, source: file, originalName: url.lastPathComponent, sha: sha, size: size, prepared: prepared, options: options, isCancelled: isCancelled)
@@ -311,7 +321,8 @@ public enum Importer {
         }
         return Prepared(format: .pdf, metadata: metadata, pageCount: count, chapterCount: nil,
                         tocCount: BookOutline.pdfTopLevelCount(document: doc), pageLabels: PageLabels.read(document: doc),
-                        cover: cover, coverSource: cover == nil ? nil : .pdfPage)
+                        cover: cover, coverSource: cover == nil ? nil : .pdfPage,
+                        sample: options.organizeOffline ? (0..<min(3, count)).map { String(text($0).prefix(8000)) }.joined(separator: "\n") : "")
     }
 
     static func prepareEPUB(_ url: URL, options: ImportOptions) throws -> Prepared {
@@ -322,12 +333,16 @@ public enum Importer {
             throw e
         }
         var letters = 0
+        var sample = ""
         var damaged = 0
         let spine = pkg.linearSpine
         for item in spine {
             // A chapter that cannot be read (zip error: CRC, size, ratio, missing) or recovered (placeholder) is damaged.
             guard let data = try? pkg.data(path: item.path),
                   let doc = try? EPUBSanitizer.sanitize(data, href: "", manifest: nil), !doc.placeholder else { damaged += 1; continue }
+            if options.organizeOffline && sample.count < 24000 {
+                sample += String(doc.blocks.joined(separator: "\n").prefix(24000 - sample.count)) + "\n"
+            }
             letters += doc.blocks.reduce(0) { $0 + EPUBText.letters($1) }
         }
         // Every linear chapter damaged: nothing of the book can be shown (Implementation decisions «Damaged EPUBs»).
@@ -339,7 +354,7 @@ public enum Importer {
         }
         return Prepared(format: .epub, metadata: pkg.bookMetadata, pageCount: EPUBText.estimatedPages(letters: letters),
                         chapterCount: toc ?? spine.count, tocCount: toc ?? 0, pageLabels: nil, cover: cover,
-                        coverSource: cover == nil ? nil : .epub)
+                        coverSource: cover == nil ? nil : .epub, sample: sample)
     }
 
     // MARK: Copy
