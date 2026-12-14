@@ -32,8 +32,17 @@ public enum LibraryTopics {
     }
 
     public static func discover(_ samples: [String: String]) -> [String: String] {
+        analyze(samples).assignments
+    }
+
+    public struct Analysis: Sendable {
+        public var assignments: [String: String] = [:]
+        public var evidence: [String: String] = [:]
+    }
+
+    public static func analyze(_ samples: [String: String]) -> Analysis {
         let ids = samples.keys.sorted()
-        guard ids.count >= 3 else { return [:] }
+        guard ids.count >= 3 else { return Analysis() }
         var df: [String: Int] = [:]
         let rows = ids.map { id in
             let row = counts(samples[id]!)
@@ -51,7 +60,7 @@ public enum LibraryTopics {
             return unit(v)
         }
         let valid = vectors.indices.filter { !vectors[$0].isEmpty }
-        guard valid.count >= 3 else { return [:] }
+        guard valid.count >= 3 else { return Analysis() }
         func center(_ members: [Int]) -> Vector {
             var sum: Vector = [:]
             for i in members {
@@ -75,7 +84,7 @@ public enum LibraryTopics {
         var assignments = Array(repeating: -1, count: ids.count)
         var scores = Array(repeating: 0.0, count: ids.count)
         for _ in 0..<15 {
-            if Task.isCancelled { return [:] }
+            if Task.isCancelled { return Analysis() }
             var changed = false
             for i in valid {
                 var best = 0, high = -1.0
@@ -89,7 +98,7 @@ public enum LibraryTopics {
             if !changed { break }
             for j in centers.indices { centers[j] = center(valid.filter { assignments[$0] == j }) }
         }
-        var output: [String: String] = [:]
+        var output = Analysis()
         for j in centers.indices {
             let members = valid.filter { assignments[$0] == j && scores[$0] >= 0.18 }
             guard members.count >= 3 else { continue }
@@ -110,13 +119,55 @@ public enum LibraryTopics {
             }
             guard let term = labels.keys.sorted().max(by: { labels[$0]! < labels[$1]! }) else { continue }
             let label = String(term.prefix(1)).uppercased() + term.dropFirst()
+            let terms = centroid.keys.sorted {
+                centroid[$0] == centroid[$1] ? $0 < $1 : centroid[$0]! > centroid[$1]!
+            }.prefix(8)
+            output.evidence[label] = terms.joined(separator: ", ")
             for i in members {
                 // Leave the document itself out when judging cohesion.
                 let projection = dot(vectors[i], sum)
                 let similarity = (projection - 1) / sqrt(max(1, normSquared - 2 * projection + 1))
-                if vectors[i][term] != nil || similarity >= 0.32 { output[ids[i]] = label }
+                if vectors[i][term] != nil || similarity >= 0.32 { output.assignments[ids[i]] = label }
             }
         }
         return output
+    }
+}
+
+/// The generator only sees centroid terms. No document IDs or imported metadata leave the classifier.
+public enum TopicNaming {
+    public static func suggest(evidence: [String: String], saved: [String: String],
+                               generate: (String) async -> String?) async -> [String: String] {
+        let terms = evidence.keys.sorted()
+        var names = Dictionary(uniqueKeysWithValues: terms.map { ($0, saved[$0] ?? spanishTopicNames[$0.lowercased()] ?? $0) })
+        let pending = terms.filter { saved[$0] == nil }
+        for start in stride(from: 0, to: pending.count, by: 6) {
+            if Task.isCancelled { return names }
+            let batch = Array(pending.dropFirst(start).prefix(6))
+            let rows = batch.enumerated().map { "\($0.offset)|\(evidence[$0.element]!)" }
+            let prompt = "Asigna una materia específica en español de dos a seis palabras a cada grupo de términos. Devuelve solo una línea por grupo en formato número|materia.\n" + rows.joined(separator: "\n")
+            guard let answer = await generate(prompt) else { continue }
+            for line in answer.split(whereSeparator: \.isNewline) {
+                let parts = line.split(separator: "|")
+                guard parts.count == 2, let i = Int(parts[0].trimmingCharacters(in: .whitespaces)), batch.indices.contains(i) else { continue }
+                let value = parts[1].trimmingCharacters(in: .whitespaces)
+                guard (2...60).contains(value.count), value.contains(where: \.isLetter),
+                      value.split(whereSeparator: \.isWhitespace).count <= 7 else { continue }
+                names[batch[i]] = value
+            }
+        }
+        guard terms.count > 1, !pending.isEmpty, !Task.isCancelled else { return names }
+        let rows = terms.enumerated().map { "\($0.offset)|\($0.element)|\(names[$0.element]!)" }
+        let prompt = "Cada fila contiene número, término original y materia propuesta. Une únicamente traducciones o sinónimos exactos del mismo tema, nunca temas solo relacionados. Devuelve pares de índices origen|destino, uno por línea. Si no hay equivalencias devuelve NINGUNO.\n" + rows.joined(separator: "\n")
+        if let answer = await generate(prompt) {
+            for line in answer.split(whereSeparator: \.isNewline) {
+                let pair = line.split(separator: "|").map { Int($0.trimmingCharacters(in: .whitespaces)) }
+                guard pair.count == 2, let i = pair[0], let j = pair[1], terms.indices.contains(i),
+                      terms.indices.contains(j), saved[terms[i]] == nil else { continue }
+                let old = names[terms[i]]
+                for term in pending where names[term] == old { names[term] = names[terms[j]] }
+            }
+        }
+        return names
     }
 }

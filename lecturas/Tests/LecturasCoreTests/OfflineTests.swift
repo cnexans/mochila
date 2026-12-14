@@ -112,3 +112,17 @@ extension OfflineTests {
         XCTAssertTrue(LibraryTopics.discover(["1": "cold fusion", "2": "cold fusion"]).isEmpty)
     }
 }
+
+extension OfflineTests {
+    func testTopicNamingUnifiesTranslationsAndProtectsEdits() async {
+        let evidence = ["Solar energy": "solar panels", "Energía solar": "paneles solares", "Music": "music"]
+        let names = await TopicNaming.suggest(evidence: evidence, saved: ["Music": "Música"]) { prompt in
+            prompt.contains("paneles solares") ? "0|Energía solar\n1|Energía fotovoltaica\n9|Ruido" : "2|0\n1|0\n99|1"
+        }
+        XCTAssertEqual(names["Energía solar"], "Energía solar")
+        XCTAssertEqual(names["Solar energy"], "Energía solar")
+        XCTAssertEqual(names["Music"], "Música")
+        let offline = await TopicNaming.suggest(evidence: evidence, saved: [:]) { _ in nil }
+        XCTAssertEqual(offline["Solar energy"], offline["Energía solar"])
+    }
+}

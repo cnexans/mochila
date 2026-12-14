@@ -721,7 +721,8 @@ extension LecturasCore.Category {
 actor SubjectScanner {
     private var samples: [String: String] = [:]
 
-    func topics() -> [String: String] { LibraryTopics.discover(samples) }
+    func analysis() -> LibraryTopics.Analysis { LibraryTopics.analyze(samples) }
+    func topics() -> [String: String] { analysis().assignments }
 
     private let library: Library
     private let indexer: Indexer
