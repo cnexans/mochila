@@ -79,3 +79,20 @@ extension OfflineTests {
         }
     }
 }
+
+extension OfflineTests {
+    func testSubjectUsesIndexedBodyNotImportedLabels() throws {
+        let temp = try TempLibrary()
+        let file = try temp.write("geometry.pdf", Fixtures.pdf(pages: [
+            ["This is an introduction to the course."],
+            ["Saving throw and hit points. The dungeon master checks armor class."]
+        ], title: "Álgebra lineal"))
+        let options = ImportOptions(tags: ["Matemáticas", "Física"], minimumFreeBytes: 0)
+        let b = try XCTUnwrap(temp.add([file], options: options).first?.book)
+        XCTAssertEqual(try temp.library.indexedSubject(b), "Juegos de rol")
+        XCTAssertEqual(OfflineOrganization.subject(text: "Machine learning and neural networks"), "Informática")
+        XCTAssertEqual(OfflineOrganization.subject(text: "Álgebra lineal y espacios vectoriales"), "Matemáticas")
+        XCTAssertNil(OfflineOrganization.subject(text: "Página 1 de 20"))
+        XCTAssertNil(OfflineOrganization.subject(text: "Machine learning. Saving throw."))
+    }
+}

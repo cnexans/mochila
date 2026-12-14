@@ -22,3 +22,24 @@ for name, data in [('Sources/LecturasCore/Metadata/OfflineSeeds.swift', swift + 
             sys.exit(f'Stale {name}')
     else:
         (root / name).write_text(data)
+
+# The subject pass sees document text only. Keep topic labels out of the UI.
+subjects = {}
+for line in Path(__file__).with_name("subjects.tsv").read_text().splitlines():
+    name, topics, *terms = line.split("|")
+    for topic in filter(None, topics.split(",")):
+        terms.extend(json.loads(rows[topic]))
+    subjects[name] = json.dumps(list(dict.fromkeys(terms)), ensure_ascii=False)
+for lang, name in [('swift', 'Sources/LecturasCore/Metadata/OfflineSubjects.swift'),
+                   ('kt', 'android/core/src/main/kotlin/dev/lecturas/core/OfflineSubjects.kt')]:
+    if lang == 'swift':
+        data = header + 'let subjectSeeds: [(String, [String])] = [\n'
+        data += ''.join(f'    ("{k}", {v}),\n' for k, v in subjects.items()) + ']\n'
+    else:
+        data = header + 'package dev.lecturas.core\n\ninternal val subjectSeeds = listOf(\n'
+        data += ''.join(f'    "{k}" to listOf({v[1:-1]}),\n' for k, v in subjects.items()) + ')\n'
+    if '--check' in sys.argv:
+        if (root / name).read_text() != data:
+            sys.exit(f'Stale {name}')
+    else:
+        (root / name).write_text(data)

@@ -90,3 +90,34 @@ extension Library {
         return OfflineOrganization.predict(sample, metadata: BookMetadata(title: book.title, author: book.author), pages: book.pageCount)
     }
 }
+
+extension OfflineOrganization {
+    /// Deliberately independent of file names, imported subjects, titles and tags.
+    public static func subject(text: String) -> String? {
+        let counts = features(tokens(repair(String(text.prefix(24000)))))
+        var best: String?
+        var high = 0, second = 0
+        for (name, terms) in subjectSeeds {
+            var score = 0
+            for term in terms {
+                guard let n = counts[term] else { continue }
+                score += min(n, 5) + (term.contains(" ") ? 5 : 1)
+            }
+            if score > high { second = high; high = score; best = name }
+            else { second = max(second, score) }
+        }
+        return high >= 6 && high - second >= 2 ? best : nil
+    }
+}
+
+extension Library {
+    /// Sample the opening and the body, skipping blank scan pages. Bounded even for long books.
+    public func indexedSubject(_ book: Book) throws -> String? {
+        let rows = try db.query("""
+            SELECT substr(text, 1, 2400) AS sample FROM page_text
+            WHERE book_id = ? AND (unit < 5 OR unit % ? = 0) AND length(trim(text)) >= 20
+            ORDER BY unit LIMIT 10
+            """, [book.id, max(1, book.textUnitsDone / 7)])
+        return OfflineOrganization.subject(text: rows.compactMap { $0.string("sample") }.joined(separator: "\n"))
+    }
+}

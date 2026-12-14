@@ -27,6 +27,17 @@ data class OfflineOrganization(
             return counts
         }
 
+        fun subject(text: String): String? {
+            val counts = features(repair(text.take(24000)))
+            val ranked = subjectSeeds.map { (name, terms) ->
+                name to terms.sumOf { term ->
+                    val n = counts[term] ?: 0
+                    if (n == 0) 0 else minOf(n, 5) + if (' ' in term) 5 else 1
+                }
+            }.sortedByDescending { it.second }
+            return ranked[0].takeIf { it.second >= 6 && it.second - ranked[1].second >= 2 }?.first
+        }
+
         fun predict(text: String, metadata: BookMetadata, pages: Int): OfflineOrganization {
             val lines = repair(text.take(24000)).lines().filter(String::isNotEmpty).map(TextKey::collapse)
             val heading = lines.take(12).firstOrNull { line ->
@@ -67,4 +78,13 @@ data class OfflineOrganization(
                 langs.first().first.takeIf { langs.first().second >= langs[1].second + 4 })
         }
     }
+}
+
+fun Library.indexedSubject(book: Book): String? {
+    val rows = db.query(
+        "SELECT substr(text,1,2400) AS sample FROM page_text WHERE book_id = ? " +
+            "AND (unit < 5 OR unit % ? = 0) AND length(trim(text)) >= 20 ORDER BY unit LIMIT 10",
+        book.id, maxOf(1, book.textUnitsDone / 7),
+    )
+    return OfflineOrganization.subject(rows.joinToString("\n") { it.string("sample").orEmpty() })
 }

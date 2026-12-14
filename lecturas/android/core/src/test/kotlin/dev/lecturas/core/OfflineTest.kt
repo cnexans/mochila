@@ -23,4 +23,11 @@ class OfflineTest {
         assertEquals(listOf("Geometría"), TopicClusters.infer("Geometría proyectiva III", examples))
         assertEquals(emptyList<String>(), TopicClusters.infer("Literatura comparada", examples))
     }
+
+    @Test fun subjectFromContent() {
+        assertEquals("Informática", OfflineOrganization.subject("Machine learning and neural networks"))
+        assertEquals("Juegos de rol", OfflineOrganization.subject("Saving throw and hit points"))
+        assertEquals("Matemáticas", OfflineOrganization.subject("Álgebra lineal y espacios vectoriales"))
+        assertEquals(null, OfflineOrganization.subject("Machine learning. Saving throw."))
+    }
 }
