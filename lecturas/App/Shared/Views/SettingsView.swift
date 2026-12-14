@@ -541,9 +541,10 @@ private struct SubjectReview: View {
                 }
             }
             suggestions = results
+            let existing = Set(model.subjectBooks.keys)
             func order(_ book: Book) -> String {
                 guard let name = results[book.sha256] else { return "2" }
-                return (model.subjectBooks[name] == nil ? "0" : "1") + name
+                return (existing.contains(name) ? "1" : "0") + name
             }
             books.sort { order($0) < order($1) }
             finished = true
