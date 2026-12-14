@@ -349,6 +349,14 @@ final class LibraryModel: ObservableObject {
     }
 
     #if DEBUG
+    nonisolated static func removeStaged(_ expected: [String: String], in library: Library) throws -> Int {
+        for (id, hash) in expected {
+            guard try library.requireBook(id).sha256 == hash else { throw CocoaError(.fileReadCorruptFile) }
+        }
+        try library.markDeleted(Array(expected.keys))
+        return expected.count
+    }
+
     /// Apply explicit guide corrections by content hash. Never override a manual
     /// reclassification or match a different edition with the same title.
     nonisolated static func correctStagedGuides(_ hashes: [String], in library: Library) throws -> Int {
@@ -378,6 +386,13 @@ final class LibraryModel: ObservableObject {
             }
             do {
                 let files = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+                let removal = root.appendingPathComponent("remove.json")
+                if ProcessInfo.processInfo.environment["LECTURAS_REMOVE_CACHE"] == folder,
+                   fm.fileExists(atPath: removal.path) {
+                    let expected = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: removal))
+                    corrected = try LibraryModel.removeStaged(expected, in: lib)
+                    try fm.removeItem(at: removal)
+                }
                 // Only replace the exact image included in a staged paper or guide. Keep manual covers.
                 let covers = root.appendingPathComponent("default-covers.json")
                 if fm.fileExists(atPath: covers.path) {

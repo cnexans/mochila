@@ -385,3 +385,16 @@ extension LibraryModelTests {
         XCTAssertFalse(m.hasFilters)
     }
 }
+
+#if DEBUG
+extension LibraryModelTests {
+    func testRemovalRequiresEveryHashToMatch() throws {
+        let a = try t.addPDF("a.pdf", title: "A", author: "Autor", pages: 2, index: false)
+        let b = try t.addPDF("b.pdf", title: "B", author: "Autor", pages: 3, index: false)
+        XCTAssertThrowsError(try LibraryModel.removeStaged([a.id: a.sha256, b.id: a.sha256], in: t.library))
+        XCTAssertEqual(try t.library.books().count, 2)
+        XCTAssertEqual(try LibraryModel.removeStaged([a.id: a.sha256], in: t.library), 1)
+        XCTAssertEqual(try t.library.books().map(\.id), [b.id])
+    }
+}
+#endif
