@@ -457,3 +457,18 @@ extension LibraryModelTests {
         XCTAssertEqual(reopened.subjectBooks["Coral reefs"]?.count, 4)
     }
 }
+
+extension LibraryModelTests {
+    func testEditedTopicNameOnlyAppliesToConfirmedBooks() throws {
+        let a = try t.addPDF("a.pdf", title: "", author: "", pages: 1)
+        let b = try t.addPDF("b.pdf", title: "", author: "", pages: 2)
+        let prefs = UserDefaults(suiteName: UUID().uuidString)!
+        let model = try LibraryModel(library: t.library, defaults: prefs)
+        model.applySubjects([a.sha256: "Coral reefs"], names: ["Coral reefs": "  Biología marina  ", "Other": "Otra"])
+        let reopened = try LibraryModel(library: t.library, defaults: prefs)
+        XCTAssertEqual(reopened.topicNames, ["Coral reefs": "Biología marina"])
+        XCTAssertEqual(reopened.subjectBooks["Biología marina"], [a.id])
+        XCTAssertFalse(reopened.subjectBooks["Biología marina"]!.contains(b.id))
+        XCTAssertEqual(spanishTopicNames["coral reefs"], "Arrecifes de coral")
+    }
+}

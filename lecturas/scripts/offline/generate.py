@@ -43,6 +43,11 @@ for lang, name in [('swift', 'Sources/LecturasCore/Metadata/OfflineSubjects.swif
         data += f'let topicStopWords = Set("{stop}".split(separator: " ").map(String.init))\n'
     else:
         data += f'internal val topicStopWords = "{stop}".split(" ").toSet()\n'
+    names = dict(line.split('|') for line in Path(__file__).with_name('topic-names.tsv').read_text().splitlines())
+    if lang == 'swift':
+        data += 'public let spanishTopicNames = [\n' + ''.join(f'    "{k}": "{v}",\n' for k,v in names.items()) + ']\n'
+    else:
+        data += 'val spanishTopicNames = mapOf(\n' + ''.join(f'    "{k}" to "{v}",\n' for k,v in names.items()) + ')\n'
     if '--check' in sys.argv:
         if (root / name).read_text() != data:
             sys.exit(f'Stale {name}')

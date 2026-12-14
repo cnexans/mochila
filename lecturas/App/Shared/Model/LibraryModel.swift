@@ -102,7 +102,17 @@ final class LibraryModel: ObservableObject {
         defaults.dictionary(forKey: "library.localSubjects") as? [String: String] ?? [:]
     }
 
-    func applySubjects(_ subjects: [String: String]) {
+    var topicNames: [String: String] {
+        defaults.dictionary(forKey: "library.topicNames") as? [String: String] ?? [:]
+    }
+
+    func applySubjects(_ subjects: [String: String], names: [String: String] = [:]) {
+        let used = Set(subjects.values)
+        let cleaned = names.filter { used.contains($0.key) }.mapValues { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.value.isEmpty }
+        let aliases = topicNames.merging(cleaned) { _, new in new }
+        defaults.set(aliases, forKey: "library.topicNames")
+        let subjects = subjects.mapValues { aliases[$0] ?? $0 }
         defaults.set(localSubjects.merging(subjects) { _, new in new }, forKey: "library.localSubjects")
         selectedSubjects = []
         reload()

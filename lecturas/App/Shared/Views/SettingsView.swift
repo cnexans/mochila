@@ -1,3 +1,6 @@
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
 import LecturasCore
 import LibretaCore
 import SwiftUI
@@ -462,39 +465,75 @@ private struct SubjectReview: View {
     @Environment(\.dismiss) private var dismiss
     @State private var progress = 0
     @State private var books: [Book] = []
-    @State private var unchanged = 0
+    @State private var newTerms = Set<String>()
+    @State private var initial = Set<String>()
+    @State private var names: [String: String] = [:]
     @State private var suggestions: [String: String] = [:]
     @State private var skipped = Set<String>()
     @State private var failures = Set<String>()
     @State private var finished = false
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Indexar y categorizar sin conexión").font(.title2.bold())
-            Text("Lecturas analiza el texto en este dispositivo y usa OCR al indexar escaneos. Solo se guardan las materias que confirmes.").foregroundStyle(.secondary)
-            if finished {
-                let newNames = Set(suggestions.values).subtracting(model.subjectBooks.keys)
-                Text("\(newNames.count) materias nuevas · \(suggestions.count) cambios · \(unchanged) sin cambios · \(books.count - suggestions.count - failures.count - unchanged) sin propuesta · \(failures.count) pendientes")
-                List(books, id: \.id) { book in
-                    let hash = book.sha256
-                    let current = model.subjectBooks.first { $0.value.contains(book.id) }?.key ?? "Sin materia"
-                    if let name = suggestions[hash] {
-                        Toggle(isOn: Binding(get: { !skipped.contains(hash) }, set: { enabled in
-                            if enabled { skipped.remove(hash) } else { skipped.insert(hash) }
-                        })) {
-                            VStack(alignment: .leading) {
-                                Text(book.title)
-                                Text("\(current) → \(name)").foregroundStyle(.secondary)
-                                if newNames.contains(name) { Text("Materia nueva").font(.caption).foregroundStyle(Color.accentColor) }
-                            }
-                        }
-                    } else {
-                        VStack(alignment: .leading) {
-                            Text(book.title)
-                            Text(failures.contains(hash) ? "Pendiente · \(current)" : "Se conserva · \(current)").foregroundStyle(.secondary)
+    private func group(_ term: String, _ members: [Book]) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: 4) {
+                TextField("Nombre de la materia", text: Binding(
+                    get: { names[term] ?? term }, set: { value in
+                        names[term] = String(value.prefix(80))
+                        for b in members where initial.remove(b.sha256) != nil { skipped.remove(b.sha256) }
+                    }
+                ))
+                .textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier("topic.name." + term)
+                Text("\(term) · \(members.count) documentos").font(.caption).foregroundStyle(.secondary)
+            }
+            ForEach(members, id: \.id) { book in
+                Toggle(isOn: Binding(get: { !skipped.contains(book.sha256) }, set: { enabled in
+                    initial.remove(book.sha256)
+                    if enabled { skipped.remove(book.sha256) } else { skipped.insert(book.sha256) }
+                })) {
+                    VStack(alignment: .leading) {
+                        Text(book.title)
+                        let current = model.subjectBooks.first { $0.value.contains(book.id) }?.key ?? "Sin materia"
+                        Text("Actual: \(current)").foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
+    private var selected: [String: String] {
+        suggestions.filter { !skipped.contains($0.key) && names[$0.value]?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false }
+    }
+
+    private var review: some View {
+        let groups = Dictionary(grouping: books, by: { suggestions[$0.sha256] ?? "" })
+        let added = Set(selected.values.compactMap { names[$0] }).subtracting(model.subjectBooks.keys)
+        return VStack(alignment: .leading) {
+            Text("\(added.count) materias nuevas · \(books.count - suggestions.count - failures.count) sin propuesta · \(failures.count) pendientes")
+            List {
+                ForEach(groups.keys.filter { !$0.isEmpty }.sorted { a, b in
+                    let x = newTerms.contains(a), y = newTerms.contains(b)
+                    return x == y ? a < b : x
+                }, id: \.self) { term in
+                    group(term, groups[term] ?? [])
+                }
+                if let others = groups[""] {
+                    Section("Se conserva la materia actual") {
+                        ForEach(others, id: \.id) { book in
+                            Text(book.title + (failures.contains(book.sha256) ? " · Pendiente" : ""))
                         }
                     }
                 }
+            }
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Indexar y categorizar sin conexión").font(.title2.bold())
+            Text(finished ? "Editá el nombre de cada grupo. Solo se aplicará a los documentos marcados. Al renombrar se incluyen también los que ya coincidían, salvo los que desmarques." : "Lecturas analiza el texto y usa OCR en los escaneos pendientes.").foregroundStyle(.secondary)
+            if finished {
+                review
             } else {
                 ProgressView(value: Double(progress), total: Double(max(1, books.count)))
                 Text(progress == books.count ? "Agrupando documentos por tema…" : "\(progress) de \(books.count)")
@@ -504,12 +543,12 @@ private struct SubjectReview: View {
                 Button("Cancelar") { dismiss() }
                 Spacer()
                 if finished {
-                    Button("Aplicar (\(suggestions.count - skipped.count))") {
-                        model.applySubjects(suggestions.filter { !skipped.contains($0.key) })
+                    Button("Aplicar (\(selected.count))") {
+                        model.applySubjects(selected, names: names)
                         dismiss()
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(skipped.count == suggestions.count)
+                    .disabled(selected.isEmpty)
                     .accessibilityIdentifier("subjects.apply")
                 }
             }
@@ -532,22 +571,41 @@ private struct SubjectReview: View {
                 catch { failures.insert(book.sha256) }
                 progress += 1
             }
-            results.merge(await scanner.topics()) { _, topic in topic }
-            if Task.isCancelled { return }
-            for book in books {
-                if let proposed = results[book.sha256], model.subjectBooks[proposed]?.contains(book.id) == true {
-                    results.removeValue(forKey: book.sha256)
-                    unchanged += 1
+            let topics = await scanner.topics()
+            results.merge(topics) { _, topic in topic }
+            let saved = model.topicNames
+            for term in Set(results.values).sorted() {
+                if Task.isCancelled { return }
+                if let known = saved[term] ?? spanishTopicNames[term.lowercased()] {
+                    names[term] = known
+                } else if topics.values.contains(term) {
+                    names[term] = await spanishName(term)
+                } else {
+                    names[term] = term
                 }
             }
-            suggestions = results
-            let existing = Set(model.subjectBooks.keys)
-            func order(_ book: Book) -> String {
-                guard let name = results[book.sha256] else { return "2" }
-                return (existing.contains(name) ? "1" : "0") + name
+            for book in books {
+                if let term = results[book.sha256], let proposed = names[term],
+                   model.subjectBooks[proposed]?.contains(book.id) == true { skipped.insert(book.sha256) }
             }
-            books.sort { order($0) < order($1) }
+            newTerms = Set(names.filter { model.subjectBooks[$0.value] == nil }.keys)
+            initial = skipped
+            suggestions = results
             finished = true
         }
+    }
+
+    private func spanishName(_ term: String) async -> String {
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, macOS 26.0, *), SystemLanguageModel.default.isAvailable {
+            let session = LanguageModelSession(instructions: "Traduce la expresión a un nombre de materia breve en español. Si ya está en español, consérvala. Responde solo con el nombre, sin explicaciones.")
+            if let response = try? await session.respond(to: term) {
+                let name = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
+                if (2...60).contains(name.count), name.split(whereSeparator: \.isWhitespace).count <= 7,
+                   !name.contains("\n") { return name }
+            }
+        }
+        #endif
+        return term
     }
 }
