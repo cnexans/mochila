@@ -14,6 +14,18 @@ class OfflineTest {
         }
     }
 
+    @Test fun unsupervisedTopics() {
+        val samples = mutableMapOf("empty" to "", "noise" to "unrelated story")
+        repeat(4) {
+            samples["a$it"] = "coral reefs and coral reefs"
+            samples["b$it"] = "energía solar y energía solar"
+        }
+        val topics = LibraryTopics.discover(samples)
+        assertEquals(8, topics.size)
+        assertEquals("Coral reefs", topics["a0"])
+        assertEquals("Energía solar", topics["b1"])
+    }
+
     @Test fun coldStart() {
         val text = "Álgebra lineal\nAutor: Laura Ruiz\nTrabajo práctico\nCalcular matrices y autovalores"
         val o = OfflineOrganization.predict(text, BookMetadata(), 5)

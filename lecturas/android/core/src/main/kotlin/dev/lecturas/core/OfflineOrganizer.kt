@@ -80,11 +80,13 @@ data class OfflineOrganization(
     }
 }
 
-fun Library.indexedSubject(book: Book): String? {
+fun Library.topicSample(book: Book): String {
     val rows = db.query(
         "SELECT substr(text,1,2400) AS sample FROM page_text WHERE book_id = ? " +
             "AND (unit < 5 OR unit % ? = 0) AND length(trim(text)) >= 20 ORDER BY unit LIMIT 10",
         book.id, maxOf(1, book.textUnitsDone / 7),
     )
-    return OfflineOrganization.subject(rows.joinToString("\n") { it.string("sample").orEmpty() })
+    return OfflineOrganization.repair(rows.joinToString("\n") { it.string("sample").orEmpty() })
 }
+
+fun Library.indexedSubject(book: Book) = OfflineOrganization.subject(topicSample(book))

@@ -1,0 +1,115 @@
+package dev.lecturas.core
+
+import kotlin.math.ln
+import kotlin.math.sqrt
+
+private typealias Vector = Map<String, Double>
+
+/** Sparse spherical K-means, matching LecturasCore.LibraryTopics. */
+object LibraryTopics {
+    private val separator = Regex("[^\\p{L}]+")
+    private fun counts(text: String): Map<String, Int> {
+        val result = mutableMapOf<String, Int>()
+        fun add(term: String) { result[term] = (result[term] ?: 0) + 1 }
+        var prev = ""
+        var before = ""
+        for (raw in text.split(separator)) {
+            if (raw.isEmpty()) continue
+            val word = raw.lowercase()
+            if (word.length !in 3..28 || TextKey.key(word) in topicStopWords) {
+                prev = ""
+                before = ""
+                continue
+            }
+            add(word)
+            val usable = raw.first().isLowerCase() || raw.all { it.isUpperCase() }
+            if (usable && prev.isNotEmpty() && prev != word) {
+                add("$prev $word")
+                if (before.isNotEmpty()) add("$before $prev $word")
+            }
+            before = prev
+            prev = if (usable) word else ""
+        }
+        return result.filterValues { it >= 2 }
+    }
+
+    private fun dot(a: Vector, b: Vector) = a.entries.sumOf { (key, w) -> w * (b[key] ?: 0.0) }
+    private fun unit(v: Vector): Vector {
+        val norm = sqrt(dot(v, v))
+        return if (norm > 0) v.mapValues { it.value / norm } else emptyMap()
+    }
+
+    fun discover(samples: Map<String, String>, cancelled: () -> Boolean = { false }): Map<String, String> {
+        val ids = samples.keys.sorted()
+        if (ids.size < 3) return emptyMap()
+        val rows = ids.map {
+            if (cancelled()) return emptyMap()
+            counts(samples.getValue(it))
+        }
+        val df = rows.flatMap { it.keys }.groupingBy { it }.eachCount()
+        val vectors = rows.map { row ->
+            unit(row.filterKeys { df.getValue(it) in 2..maxOf(3, ids.size * 2 / 3) }.mapValues { (term, n) ->
+                val idf = 1 + ln((ids.size + 1.0) / (df.getValue(term) + 1))
+                (1 + ln(n.toDouble())) * idf * (if (' ' in term) 1.8 else 1.0)
+            })
+        }
+        val valid = ids.indices.filter { vectors[it].isNotEmpty() }
+        if (valid.size < 3) return emptyMap()
+        fun sum(members: List<Int>): Vector {
+            val result = mutableMapOf<String, Double>()
+            for (i in members) for ((term, w) in vectors[i]) result[term] = (result[term] ?: 0.0) + w
+            return result
+        }
+        val mean = unit(sum(valid))
+        val density = vectors.map { sqrt(sqrt(dot(it, mean))) }
+        val priority = density.toMutableList()
+        val centers = mutableListOf<Vector>()
+        val k = sqrt(2.0 * valid.size).toInt().coerceIn(2, 32)
+        for (step in 0 until k) {
+            val i = valid.maxBy { priority[it] }
+            if (priority[i] <= 0.00001) break
+            centers.add(vectors[i])
+            for (j in valid) {
+                val distance = 1 - dot(vectors[j], vectors[i])
+                priority[j] = minOf(priority[j], density[j] * distance * distance)
+            }
+        }
+        val assignments = IntArray(ids.size) { -1 }
+        val scores = DoubleArray(ids.size)
+        for (iteration in 0 until 15) {
+            if (cancelled()) return emptyMap()
+            var changed = false
+            for (i in valid) {
+                var high = -1.0
+                var best = 0
+                for (j in centers.indices) {
+                    val score = dot(vectors[i], centers[j])
+                    if (score > high + 1e-9) { best = j; high = score }
+                }
+                scores[i] = high
+                if (assignments[i] != best) { assignments[i] = best; changed = true }
+            }
+            if (!changed) break
+            for (j in centers.indices) centers[j] = unit(sum(valid.filter { assignments[it] == j }))
+        }
+        val output = mutableMapOf<String, String>()
+        for (j in centers.indices) {
+            val members = valid.filter { assignments[it] == j && scores[it] >= 0.18 }
+            if (members.size < 3) continue
+            val sum = sum(members)
+            val normSquared = dot(sum, sum)
+            val support = members.flatMap { vectors[it].keys }.groupingBy { it }.eachCount()
+            val term = sum.keys.filter { ' ' in it && support.getValue(it) >= maxOf(3, members.size / 4) }
+                .sorted().maxByOrNull {
+                    sum.getValue(it) * sqrt(support.getValue(it).toDouble() / df.getValue(it)) *
+                        (if (it.count { ch -> ch == ' ' } == 2) 1.6 else 1.0)
+                } ?: continue
+            for (i in members) {
+                val projection = dot(vectors[i], sum)
+                val similarity = (projection - 1) / sqrt(maxOf(1.0, normSquared - 2 * projection + 1))
+                if (term in vectors[i] || similarity >= 0.32) output[ids[i]] = term.replaceFirstChar { it.uppercase() }
+            }
+        }
+        return output
+    }
+}

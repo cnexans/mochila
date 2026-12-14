@@ -3,21 +3,12 @@ import Foundation
 /// Spherical K-means on sparse TF-IDF vectors. Keys are opaque document IDs.
 public enum LibraryTopics {
     private typealias Vector = [String: Double]
-    private static let stop = Set("""
-    task specific batch size open domain continuously news article conference annual workshop section appendix pages baselines experiments experiments dataset datasets benchmark
-    she had him they was were them his her said did not then than too just have seen never back away before again went could been
-    all any among because before book books can com copyright did don edition end even every example figure find get good his her however https include including introduction isbn its like make many much must need now number only over possible press provide same set should show since suppose time two way well where would chapter free page pdf publisher publishing series theorem proof prove let example figure
-    hasta pero tiempo páginas mediante número ejemplo teorema demostrar tenemos puede caso siendo dado cada ejercicios problema luego ahora tanto ello hecho hace están sido estaba serán puede pues serán tienen menos será precio com net libre pdf ejemplo
-    about after also among and are arxiv based been before between both but can chapter could data each else et figure first for from given has have here how http https into its like may more most new not one only other our out over page pages paper press proceedings results section see shown some such table than that the their them then there these they this through two under use used using was were what when where which while will with within without work www you your doi university copyright rights reserved isbn edition volume international journal conference author authors
-    como con cuando del desde donde dos esta este estos estas entre para por que las los una uno unos unas sus han hay mas muy nos pues sea ser sin son sobre tambien todo todos tiene caso cada mismo puede asi tal otro otra forma ejemplo siguiente parte entonces si solo todos pag pagina capitulo universidad facultad departamento curso practico trabajo edicion autor libro derechos reservados
-    """.split(whereSeparator: \.isWhitespace).map(String.init))
-
     private static func counts(_ text: String) -> [String: Int] {
         var result: [String: Int] = [:]
         var prev = "", before = ""
         for raw in text.split(whereSeparator: { !$0.isLetter }) {
             let word = raw.lowercased()
-            guard (3...28).contains(word.count), !stop.contains(TextKey.key(word)) else { prev = ""; before = ""; continue }
+            guard (3...28).contains(word.count), !topicStopWords.contains(TextKey.key(word)) else { prev = ""; before = ""; continue }
             result[word, default: 0] += 1
             // Mixed-case names and credits may inform similarity but should not name a topic.
             let usable = raw.first?.isLowercase == true || raw.allSatisfy(\.isUppercase)

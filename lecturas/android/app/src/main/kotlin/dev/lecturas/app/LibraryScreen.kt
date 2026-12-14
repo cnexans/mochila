@@ -99,7 +99,9 @@ import androidx.compose.ui.unit.sp
 import dev.lecturas.core.Book
 import dev.lecturas.core.books
 import dev.lecturas.core.requireBook
-import dev.lecturas.core.indexedSubject
+import dev.lecturas.core.topicSample
+import dev.lecturas.core.LibraryTopics
+import dev.lecturas.core.OfflineOrganization
 import dev.lecturas.core.Indexer
 import dev.lecturas.core.TextState
 import kotlinx.coroutines.Dispatchers
@@ -603,6 +605,7 @@ internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
     var progress by remember { mutableStateOf(0) }
     var done by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(0) }
+    var unchanged by remember { mutableStateOf(0) }
     val proposals = remember { androidx.compose.runtime.mutableStateMapOf<Book, String>() }
     val skipped = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
     LaunchedEffect(model) {
@@ -610,6 +613,7 @@ internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
             val lib = withContext(Dispatchers.IO) { model.library }
             val books = withContext(Dispatchers.IO) { lib.books() }
             total = books.size
+            val samples = mutableMapOf<String, String>()
             val scanner = Indexer(lib, "android-${java.util.UUID.randomUUID()}", AndroidImages::recognize)
             for (book in books) {
                 try {
@@ -626,13 +630,23 @@ internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
                         }
                         val indexed = lib.requireBook(id)
                         check(indexed.textState == TextState.DONE || indexed.textState == TextState.NONE)
-                        lib.indexedSubject(indexed)
+                        val text = lib.topicSample(indexed)
+                        samples[book.sha256] = text
+                        OfflineOrganization.subject(text)
                     }
                     if (name != null) proposals[book] = name
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (_: Exception) { failed++ }
                 progress++
+            }
+            val topics = withContext(Dispatchers.Default) { LibraryTopics.discover(samples) { !isActive } }
+            for (book in books) {
+                topics[book.sha256]?.let { proposals[book] = it }
+                if (proposals[book] != null && proposals[book] == model.state.value.subjects[book.sha256]) {
+                    proposals.remove(book)
+                    unchanged++
+                }
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -644,9 +658,11 @@ internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
             Column {
                 if (!done) Text("Analizando texto y escaneos en este dispositivo · $progress de $total")
                 else {
-                    Text("${proposals.size} propuestas · ${(total - proposals.size - failed).coerceAtLeast(0)} sin propuesta · $failed pendientes")
+                    val existing = model.state.value.subjects.values.toSet()
+                    val added = proposals.values.toSet() - existing
+                    Text("${added.size} materias nuevas · ${proposals.size} cambios · $unchanged sin cambios · ${(total - proposals.size - failed - unchanged).coerceAtLeast(0)} sin propuesta · $failed pendientes")
                     LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                        items(proposals.keys.sortedBy { it.title }, key = { it.id }) { book ->
+                        items(proposals.keys.sortedBy { (if (proposals[it] in added) "0" else "1") + proposals[it] }, key = { it.id }) { book ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 androidx.compose.material3.Checkbox(book.id !in skipped, { enabled ->
                                     if (enabled) skipped.remove(book.id) else skipped[book.id] = true

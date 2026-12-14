@@ -38,6 +38,11 @@ for lang, name in [('swift', 'Sources/LecturasCore/Metadata/OfflineSubjects.swif
     else:
         data = header + 'package dev.lecturas.core\n\ninternal val subjectSeeds = listOf(\n'
         data += ''.join(f'    "{k}" to listOf({v[1:-1]}),\n' for k, v in subjects.items()) + ')\n'
+    stop = " ".join(Path(__file__).with_name("stop.txt").read_text().split())
+    if lang == 'swift':
+        data += f'let topicStopWords = Set("{stop}".split(separator: " ").map(String.init))\n'
+    else:
+        data += f'internal val topicStopWords = "{stop}".split(" ").toSet()\n'
     if '--check' in sys.argv:
         if (root / name).read_text() != data:
             sys.exit(f'Stale {name}')
