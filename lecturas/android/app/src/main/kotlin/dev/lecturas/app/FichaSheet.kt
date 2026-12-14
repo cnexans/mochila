@@ -157,7 +157,7 @@ fun FichaSheet(model: LibraryModel, bookId: String, onDismiss: () -> Unit, onRea
                     Text(b.title, fontFamily = Fonts.StixSemiBold, fontSize = 22.sp, color = p.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     if (b.author.isNotBlank()) Text(b.author, color = p.secondary, fontSize = 15.sp, fontFamily = Fonts.Inter)
                     Text(
-                        listOfNotNull(b.category.typeLabel, BookText.pagesAndLength(b), b.format.raw.uppercase()).joinToString(" · "),
+                        listOfNotNull(b.category.typeLabel, BookText.pages(b), b.format.raw.uppercase()).joinToString(" · "),
                         color = p.secondary, fontSize = 13.sp, fontFamily = Fonts.Inter, modifier = Modifier.padding(top = 6.dp),
                     )
                     Text(BookText.readState(b), color = p.secondary, fontSize = 13.sp, fontFamily = Fonts.Inter)

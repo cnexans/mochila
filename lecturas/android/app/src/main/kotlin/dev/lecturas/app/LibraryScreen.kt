@@ -100,7 +100,6 @@ import dev.lecturas.core.Book
 import dev.lecturas.core.BookSort
 import dev.lecturas.core.Format
 import dev.lecturas.core.ImportStatus
-import dev.lecturas.core.LengthBucket
 import dev.lecturas.core.Locator
 import dev.lecturas.core.ReaderFormat
 import dev.lecturas.core.SearchResults
@@ -111,7 +110,7 @@ data class OpenRequest(val bookId: String, val locator: Locator? = null, val que
 
 /**
  * The library (docs/SPEC.md «Library UI», mockup Android): top bar with search, «Seguir leyendo», the chip row
- * (categories with counts, Guías, length, tags, sort), the Focus carousel or the grid, the «Cargar» FAB. Search shows
+ * (categories with counts, Guías, sort), the Focus carousel or the grid, the «Cargar» FAB. Search shows
  * metadata hits and passages with their page («Texto en páginas»).
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -387,10 +386,6 @@ private fun ChipRow(model: LibraryModel, state: LibraryState, leading: (@Composa
             val ids = state.categories.filter { it.category.typeId == c.category.id }.map { it.category.id }.toSet()
             if (c.books == 0 && !f.categoryIds.containsAll(ids)) continue
             LChip("${c.category.name} ${c.books}", f.categoryIds.containsAll(ids), { model.toggleCategories(ids) })
-        }
-        Box(Modifier.width(1.dp).height(22.dp).background(p.border))
-        for (l in LengthBucket.entries) {
-            LChip(if (l in f.lengths) l.selectedLabel else l.label, l in f.lengths, { model.toggleLength(l) })
         }
         Box {
             Surface(

@@ -132,7 +132,7 @@ struct FocusCarousel: View {
                 .font(AppFont.ui(14))
                 .foregroundStyle(Color.white.opacity(0.85))
                 .lineLimit(1)
-            // One row when it fits, else wrapped (large text sizes: «Largo» was cut to «L»).
+            // One row when it fits, else wrapped.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 6) { pills(book) }.fixedSize()
                 FlowLayout(spacing: 6) { pills(book) }
@@ -151,7 +151,7 @@ struct FocusCarousel: View {
 
     @ViewBuilder private func pills(_ book: Book) -> some View {
         DarkPill(text: book.category.typeLabel)
-        DarkPill(text: Format.lengthChip(pages: book.pageCount, estimated: book.format == .epub))
+        DarkPill(text: (book.format == .epub ? "≈ " : "") + Format.number(book.pageCount) + " p.")
         DarkPill(text: ProgressText.state(book))
     }
 

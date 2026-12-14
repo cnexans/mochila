@@ -133,27 +133,17 @@ struct GridItemView: View {
     }
 }
 
-/// The filter sidebar of the Search mockup: Categoría with counts, Largo.
+/// The filter sidebar of the Search mockup: Document types with counts.
 struct FilterSidebar: View {
     @ObservedObject var model: LibraryModel
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 8) {
-                    SectionCaption(text: "Categoría")
+                    SectionCaption(text: "Tipo de documento")
                     check("Todas", count: nil, on: model.selectedCategories.isEmpty) { model.selectedCategories = [] }
                     ForEach(model.categoryChips) { chip in
                         check(chip.name, count: chip.count, on: model.isSelected(chip)) { model.toggle(chip) }
-                    }
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    SectionCaption(text: "Largo")
-                    FlowLayout(spacing: 6) {
-                        ForEach(LengthBucket.allCases, id: \.self) { l in
-                            smallChip(l == .corto ? "Corto <100" : l == .largo ? "Largo 300+" : "Medio", on: model.selectedLengths.contains(l)) {
-                                model.toggle(l)
-                            }
-                        }
                     }
                 }
                 Spacer(minLength: 20)
@@ -174,18 +164,6 @@ struct FilterSidebar: View {
                 if let count { Text("\(count)").font(AppFont.ui(12.5)).foregroundStyle(Theme.text2) }
             }
             .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
-
-    private func smallChip(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(AppFont.ui(12.5, .medium))
-                .foregroundStyle(on ? Theme.accentText : Theme.text)
-                .padding(.horizontal, 10).frame(height: 26)
-                .background(Capsule().fill(on ? Theme.accentSoft : Theme.chip))
-                .overlay(Capsule().strokeBorder(on ? Theme.accent : Color.clear))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])

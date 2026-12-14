@@ -115,6 +115,7 @@ class PadLayoutChecks: PadUITestCase {
         let tags = element(AXID.chipCategories), sort = element(AXID.chipSort)
         XCTAssertFalse(tags.frame.intersects(sort.frame))
         XCTAssertFalse(element(AXID.chipTags).exists)
+        for bucket in LengthBucket.allCases { XCTAssertFalse(element(AXID.chipLength(bucket.rawValue)).exists) }
     }
 
     /// The notes sheet fits the panel's width at the paper's aspect ratio, below the book in portrait and beside it in

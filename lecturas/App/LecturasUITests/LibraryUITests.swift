@@ -3,9 +3,9 @@ import XCTest
 
 /// Library acceptance criteria on the Mac (docs/SPEC.md CA2, CA3, CA18, CA22, CA23).
 final class LibraryUITests: LecturasUITestCase {
-    /// CA2: chips by category («Guías» = both guide categories), length and the «Todos» reset give the expected books.
+    /// CA2: chips by category («Guías» = both guide categories) and the «Todos» reset give the expected books.
     func test_CA2_chipsFilterTheShownBooks() throws {
-        let short = try shared.addPDF("Apunte corto", pages: 5, index: false, category: "apuntes")
+        let short = try shared.addPDF("Paper breve", pages: 5, index: false, category: "papers")
         let medium = try shared.addPDF("Guia media", pages: 120, index: false, category: "guias-teoricas")
         let long = try shared.addPDF("Practica larga", pages: 320, index: false, category: "guias-practicas")
         launch()
@@ -14,14 +14,10 @@ final class LibraryUITests: LecturasUITestCase {
             XCTAssertTrue(element(AXID.gridItem(b.id)).waitForExistence(timeout: uiTimeout), b.title)
         }
         click(AXID.chipGuides)
-        XCTAssertTrue(waitUntil { !self.element(AXID.gridItem(short.id)).exists }, "«Guías» hides the notes")
+        XCTAssertTrue(waitUntil { !self.element(AXID.gridItem(short.id)).exists }, "«Guías» hides the paper")
         XCTAssertTrue(element(AXID.gridItem(medium.id)).exists)
         XCTAssertTrue(element(AXID.gridItem(long.id)).exists)
-        click(AXID.chipLength(LengthBucket.largo.rawValue))
-        XCTAssertTrue(waitUntil { !self.element(AXID.gridItem(medium.id)).exists }, "«Largo» hides the 120-page book")
-        XCTAssertTrue(element(AXID.gridItem(long.id)).exists)
         click(AXID.chipAll)
-        click(AXID.chipLength(LengthBucket.largo.rawValue))
         XCTAssertTrue(waitUntil { self.element(AXID.gridItem(short.id)).exists && self.element(AXID.gridItem(medium.id)).exists })
         XCTAssertTrue(axText(element(AXID.bookCount)).contains("3"), axText(element(AXID.bookCount)))
     }

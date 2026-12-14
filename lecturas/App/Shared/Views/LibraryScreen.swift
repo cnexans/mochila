@@ -54,7 +54,6 @@ struct LibraryScreen: View {
         // ⌘Z) once a book opens from a hit (CA3).
         .onChange(of: app.libraryShown) { _, shown in if !shown { searchFocused = false } }
         .onChange(of: model.selectedCategories) { _, _ in model.refreshSearch() }
-        .onChange(of: model.selectedLengths) { _, _ in model.refreshSearch() }
         .onChange(of: model.selectedSubjects) { _, _ in model.refreshSearch() }
         .animation(.easeInOut(duration: 0.2), value: model.banner?.id)
         .sheet(item: Binding(get: { model.importBatch }, set: { if $0 == nil { model.dismissImport() } })) { batch in
@@ -444,7 +443,7 @@ struct ChipsRow: View {
         }
     }
 
-    /// Categories, «+» and the length chips; a soft fade at the edge shows there is more to scroll.
+    /// Document types and «+»; a soft fade at the edge shows there is more to scroll.
     private var chipScroll: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
@@ -472,19 +471,11 @@ struct ChipsRow: View {
                 .foregroundStyle(Theme.text)
                 .accessibilityLabel("Nueva categoría")
                 .accessibilityIdentifier(AXID.chipNewCategory)
-                Rectangle().fill(Theme.border).frame(width: 1, height: 24).padding(.horizontal, 4)
-                ForEach(LengthBucket.allCases, id: \.self) { l in
-                    let on = model.selectedLengths.contains(l)
-                    Chip(title: on ? l.selectedLabel : l.label, selected: on) { model.toggle(l) }
-                        .accessibilityIdentifier(AXID.chipLength(l.rawValue))
-                }
             }
             .padding(.vertical, 9)
             .padding(.leading, width >= Adaptive.chipsOneRow ? 20 : 12)
             .padding(.trailing, 16)
         }
-        // A wide fade at the end: a chip running under it reads as «more to scroll», never as a word cut in half or a
-        // stray sliver (review round 3: «Medio» cut under «Categorías»).
         .mask(HStack(spacing: 0) {
             Color.black
             LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .leading, endPoint: .trailing).frame(width: 44)

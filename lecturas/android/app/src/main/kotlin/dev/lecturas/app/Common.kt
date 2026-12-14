@@ -62,7 +62,6 @@ object BookText {
         if (ch > 0) "$ch cap. · ≈ ${Format.number(b.pageCount)} p." else "≈ ${Format.number(b.pageCount)} p."
     } else "${Format.number(b.pageCount)} p."
 
-    fun pagesAndLength(b: Book): String = "${pages(b)} · ${b.length.label}"
 
     fun authorYear(b: Book): String = listOfNotNull(b.author.ifBlank { null }, b.year?.toString()).joinToString(" · ")
 

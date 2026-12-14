@@ -256,7 +256,7 @@ private fun FocusDetails(book: Book, index: Int, count: Int, onFicha: (Book) -> 
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             GlassTag(book.category.typeLabel)
-            GlassTag(BookText.pagesAndLength(book))
+            GlassTag(BookText.pages(book))
             GlassTag(BookText.readState(book))
         }
         Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
