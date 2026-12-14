@@ -434,3 +434,26 @@ extension LibraryModelTests {
     }
 }
 #endif
+
+extension LibraryModelTests {
+    func testTopicFilterAfterReopeningAnUntaggedLibrary() async throws {
+        let scanner = try SubjectScanner(source: t.library)
+        var solar = Set<String>()
+        for i in 0..<8 {
+            let phrase = i < 4 ? "energía solar y energía solar" : "coral reefs and coral reefs"
+            let book = try t.addPDF("sample-\(i).pdf", title: "", author: "", pages: 2,
+                                    extra: [1: "\(phrase) \(i)"], index: false)
+            if i < 4 { solar.insert(book.id) }
+            _ = try await scanner.scan(book.id)
+        }
+        let proposals = await scanner.topics()
+        let prefs = UserDefaults(suiteName: UUID().uuidString)!
+        let model = try LibraryModel(library: t.library, defaults: prefs)
+        XCTAssertNil(model.subjectBooks["Energía solar"])
+        model.applySubjects(proposals)
+        let reopened = try LibraryModel(library: t.library, defaults: prefs)
+        reopened.selectedSubjects = ["Energía solar"]
+        XCTAssertEqual(Set(reopened.books.map(\.id)), solar)
+        XCTAssertEqual(reopened.subjectBooks["Coral reefs"]?.count, 4)
+    }
+}
