@@ -123,14 +123,20 @@ object TopicNaming {
         val names = terms.associateWith { saved[it] ?: spanishTopicNames[it.lowercase()] ?: it }.toMutableMap()
         val pending = terms.filterNot { it in saved }
         for (batch in pending.chunked(6)) {
-            val rows = batch.mapIndexed { i, term -> "$i|${evidence[term]}" }.joinToString("\n")
-            val answer = generate("Asigna una materia específica en español de dos a seis palabras a cada grupo de términos. Devuelve solo líneas número|materia.\n$rows") ?: continue
-            for (line in answer.lines()) {
+            val rows = batch.mapIndexed { i, term -> "$i|${names[term]}|${evidence[term]}" }.joinToString("\n")
+            val answer = generate("Cada fila tiene índice, nombre de referencia y términos. Traduce o mejora el nombre en español conservando su significado, sin siglas aisladas. Devuelve solo líneas número|materia.\n$rows") ?: continue
+            val candidates = mutableMapOf<Int, String>()
+            for (line in answer.lines().filter { it.isNotBlank() }) {
                 val parts = line.split('|').map { it.trim() }
-                if (parts.size != 2) continue
-                val i = parts.first().toIntOrNull() ?: continue
-                val name = parts.last()
-                if (i in batch.indices && name.length in 2..60 && name.any { it.isLetter() } && name.split(" ").size <= 7)
+                val i = parts.first().toIntOrNull()
+                if (parts.size != 2 || i == null || i !in batch.indices || i in candidates) { candidates.clear(); break }
+                candidates[i] = parts.last()
+            }
+            if (candidates.size != batch.size) continue
+            for ((i, name) in candidates) {
+                val known = spanishTopicNames[batch[i].lowercase()]
+                if (known != null && !TextKey.key(name).contains(TextKey.key(known))) continue
+                if (name.length <= 60 && name.any { it.isLowerCase() } && name.split(" ").filter { it.isNotEmpty() }.size in 2..7)
                     names[batch[i]] = name
             }
         }
@@ -144,7 +150,7 @@ object TopicNaming {
             val j = pair.last() ?: continue
             if (i !in terms.indices || j !in terms.indices || terms[i] in saved) continue
             val old = names[terms[i]]
-            for (term in pending) if (names[term] == old) names[term] = names.getValue(terms[j])
+            for (term in pending) if (names[term] == old && term.lowercase() !in spanishTopicNames) names[term] = names.getValue(terms[j])
         }
         return names
     }

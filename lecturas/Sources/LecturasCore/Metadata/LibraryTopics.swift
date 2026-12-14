@@ -144,15 +144,23 @@ public enum TopicNaming {
         for start in stride(from: 0, to: pending.count, by: 6) {
             if Task.isCancelled { return names }
             let batch = Array(pending.dropFirst(start).prefix(6))
-            let rows = batch.enumerated().map { "\($0.offset)|\(evidence[$0.element]!)" }
-            let prompt = "Asigna una materia específica en español de dos a seis palabras a cada grupo de términos. Devuelve solo una línea por grupo en formato número|materia.\n" + rows.joined(separator: "\n")
+            let rows = batch.enumerated().map { "\($0.offset)|\(names[$0.element]!)|\(evidence[$0.element]!)" }
+            let prompt = "Cada fila tiene índice, nombre de referencia y términos. Traduce o mejora el nombre en español conservando su significado, sin siglas aisladas. Escribe una línea por fila con el índice exacto. Ejemplo: 0|Biología marina\n" + rows.joined(separator: "\n")
             guard let answer = await generate(prompt) else { continue }
+            var candidates: [Int: String] = [:]
             for line in answer.split(whereSeparator: \.isNewline) {
                 let parts = line.split(separator: "|")
-                guard parts.count == 2, let i = Int(parts[0].trimmingCharacters(in: .whitespaces)), batch.indices.contains(i) else { continue }
+                guard parts.count == 2, let i = Int(parts[0].trimmingCharacters(in: .whitespaces)), batch.indices.contains(i), candidates[i] == nil else { candidates.removeAll(); break }
                 let value = parts[1].trimmingCharacters(in: .whitespaces)
-                guard (2...60).contains(value.count), value.contains(where: \.isLetter),
-                      value.split(whereSeparator: \.isWhitespace).count <= 7 else { continue }
+                candidates[i] = value
+            }
+            guard candidates.count == batch.count else { continue }
+            for (i, value) in candidates {
+                guard value.count <= 60, value.contains(where: \.isLowercase),
+                      (2...7).contains(value.split(whereSeparator: \.isWhitespace).count) else { continue }
+                // A generated refinement must retain the meaning of a known translation.
+                if let known = spanishTopicNames[batch[i].lowercased()],
+                   !TextKey.key(value).contains(TextKey.key(known)) { continue }
                 names[batch[i]] = value
             }
         }
@@ -164,8 +172,10 @@ public enum TopicNaming {
                 let pair = line.split(separator: "|").map { Int($0.trimmingCharacters(in: .whitespaces)) }
                 guard pair.count == 2, let i = pair[0], let j = pair[1], terms.indices.contains(i),
                       terms.indices.contains(j), saved[terms[i]] == nil else { continue }
+                if let known = spanishTopicNames[terms[i].lowercased()],
+                   TextKey.key(known) != TextKey.key(names[terms[j]]!) { continue }
                 let old = names[terms[i]]
-                for term in pending where names[term] == old { names[term] = names[terms[j]] }
+                for term in pending where names[term] == old && spanishTopicNames[term.lowercased()] == nil { names[term] = names[terms[j]] }
             }
         }
         return names

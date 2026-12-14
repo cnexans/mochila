@@ -126,3 +126,14 @@ extension OfflineTests {
         XCTAssertEqual(offline["Solar energy"], offline["Energía solar"])
     }
 }
+
+extension OfflineTests {
+    func testAmbiguousInitialsNeverMergeUnrelatedTopics() async {
+        let evidence = ["Nearest neighbor": "neighbors", "Neural network": "network"]
+        let names = await TopicNaming.suggest(evidence: evidence, saved: [:]) {
+            $0.contains("origen|destino") ? "1|0" : "0|NN\n1|NN"
+        }
+        XCTAssertEqual(names["Nearest neighbor"], "Vecinos más cercanos")
+        XCTAssertEqual(names["Neural network"], "Redes neuronales")
+    }
+}
