@@ -464,6 +464,85 @@ struct AboutSettings: View {
     }
 }
 
+/// The scanner may finish dozens of books in a frame. Publish only at a readable cadence.
+struct IndexProgressThrottle {
+    private var last: Duration = .zero
+
+    mutating func publish(_ completed: Int, total: Int, elapsed: Duration) -> Bool {
+        guard completed == total || elapsed - last >= .milliseconds(250) else { return false }
+        last = elapsed
+        return true
+    }
+}
+
+private struct LibraryIndexProgress: View {
+    let completed: Int
+    let total: Int
+    let naming: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var phase: Int { naming ? 2 : (total > 0 && completed == total ? 1 : 0) }
+
+    private func step(_ number: Int, _ title: String, symbol: String) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: phase > number ? "checkmark" : symbol)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(phase == number ? Color.white : phase > number ? Theme.accentText : Theme.text2)
+                .frame(width: 40, height: 40)
+                .background(phase == number ? Theme.accent : phase > number ? Theme.accentSoft : Theme.chip, in: Circle())
+                .accessibilityHidden(true)
+            Text(title).font(.body.weight(.medium))
+                .foregroundStyle(phase < number ? Theme.text2 : Theme.text)
+            Spacer(minLength: 0)
+            if phase == number {
+                ProgressView().controlSize(.small).tint(Theme.accent)
+                    .accessibilityHidden(true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(phase == number ? "En curso" : phase > number ? "Completado" : "Pendiente")
+    }
+
+    private var panel: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            VStack(spacing: 12) {
+                HStack {
+                    Text("Documentos analizados").foregroundStyle(Theme.text2)
+                    Spacer()
+                    Text("\(completed) de \(total)")
+                        .font(.body.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(Theme.accentText)
+                        .accessibilityIdentifier("subjects.count")
+                }
+                ProgressView(value: Double(completed), total: Double(max(total, 1)))
+                    .progressViewStyle(.linear)
+                    .tint(Theme.accent)
+                    .animation(reduceMotion ? nil : .linear(duration: 0.24), value: completed)
+                    .accessibilityHidden(true)
+            }
+            Divider()
+            VStack(alignment: .leading, spacing: 18) {
+                step(0, "Leer texto y escaneos", symbol: "text.viewfinder")
+                step(1, "Agrupar por tema", symbol: "square.grid.2x2")
+                step(2, "Nombrar y unificar materias", symbol: "tag")
+            }
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: phase)
+        }
+        .padding(22)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.border))
+        .frame(maxWidth: 460)
+    }
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            panel.fixedSize(horizontal: false, vertical: true)
+            ScrollView { panel }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
 private struct SubjectReview: View {
     @ObservedObject var model: LibraryModel
     @Environment(\.dismiss) private var dismiss
@@ -537,17 +616,20 @@ private struct SubjectReview: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Indexar y categorizar sin conexión").font(.title2.bold())
-            Text(finished ? "Editá el nombre de cada grupo. Solo se aplicará a los documentos marcados. Al renombrar se incluyen también los que ya coincidían, salvo los que desmarques." : "Lecturas analiza el texto y usa OCR en los escaneos pendientes.").foregroundStyle(.secondary)
+            Text(finished ? "Revisar materias" : "Organizando tu biblioteca")
+                .font(.title2.bold())
             if finished {
+                Text("Editá el nombre de cada grupo y elegí los documentos a los que se aplicará.").foregroundStyle(.secondary)
                 review
             } else {
-                ProgressView(value: Double(progress), total: Double(max(1, books.count)))
-                Text(naming ? "Nombrando y unificando materias…" : progress == books.count ? "Agrupando documentos por tema…" : "\(progress) de \(books.count)")
-                if progress < books.count { Text(books[progress].title).lineLimit(2) }
+                Label("Todo se procesa en este dispositivo", systemImage: "lock")
+                    .font(.subheadline).foregroundStyle(Theme.text2)
+                LibraryIndexProgress(completed: progress, total: books.count, naming: naming)
             }
             HStack {
-                Button("Cancelar") { dismiss() }.accessibilityIdentifier("subjects.cancel")
+                Button("Cancelar") { dismiss() }
+                    .buttonStyle(BorderedButtonStyle(height: 36))
+                    .accessibilityIdentifier("subjects.cancel")
                 Spacer()
                 if finished {
                     Button("Aplicar (\(selected.count))") {
@@ -572,12 +654,19 @@ private struct SubjectReview: View {
                 return
             }
             var results: [String: String] = [:]
-            for book in books {
+            let start = ContinuousClock.now
+            var throttle = IndexProgressThrottle()
+            var pending = Set<String>()
+            for (offset, book) in books.enumerated() {
                 if Task.isCancelled { return }
                 do { results[book.sha256] = try await scanner.scan(book.id) }
-                catch { failures.insert(book.sha256) }
-                progress += 1
+                catch { pending.insert(book.sha256) }
+                if throttle.publish(offset + 1, total: books.count, elapsed: start.duration(to: .now)) {
+                    progress = offset + 1
+                }
             }
+            failures = pending
+            if Task.isCancelled { return }
             let analysis = await scanner.analysis()
             results.merge(analysis.assignments) { _, topic in topic }
             naming = true

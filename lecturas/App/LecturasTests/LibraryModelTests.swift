@@ -472,3 +472,13 @@ extension LibraryModelTests {
         XCTAssertEqual(spanishTopicNames["coral reefs"], "Arrecifes de coral")
     }
 }
+
+extension LibraryModelTests {
+    func testIndexProgressCoalescesRapidUpdatesAndPublishesLastBook() {
+        var throttle = IndexProgressThrottle()
+        let published = (1...317).filter { throttle.publish($0, total: 317, elapsed: .milliseconds($0 * 2)) }
+        XCTAssertEqual(published, [125, 250, 317])
+        var single = IndexProgressThrottle()
+        XCTAssertTrue(single.publish(1, total: 1, elapsed: .zero))
+    }
+}
