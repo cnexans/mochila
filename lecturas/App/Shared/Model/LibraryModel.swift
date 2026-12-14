@@ -67,21 +67,12 @@ final class LibraryModel: ObservableObject {
     /// Bumped whenever books change (views keyed on it refresh their caches).
     @Published private(set) var revision = 0
 
-    private var groupedIds: Set<String> = []
-    var hasGuideGroups: Bool { !groupedIds.isEmpty }
-    var showOriginals: Bool {
-        get { defaults.bool(forKey: "library.showOriginals") }
-        set { defaults.set(newValue, forKey: "library.showOriginals"); reload() }
-    }
-
-    // Keep the source PDFs and their notes accessible. Removing a compilation
-    // automatically makes its individual entries visible again.
-    func registerGuideGroups(_ groups: [String: [String]]) {
-        var saved = defaults.dictionary(forKey: "library.guideGroups") as? [String: [String]] ?? [:]
-        saved.merge(groups) { _, new in new }
-        defaults.set(saved, forKey: "library.guideGroups")
-        reload()
-    }
+    // Private test-library configuration, scoped to this installation.
+    #if DEBUG
+    private let excludedIds: Set<String>
+    #else
+    private let excludedIds: Set<String> = []
+    #endif
 
     private var lastDataVersion = -1
     private var pollTimer: Timer?
@@ -93,6 +84,10 @@ final class LibraryModel: ObservableObject {
         PerfLog.libraryOpening()
         self.library = library
         self.defaults = defaults
+        #if DEBUG
+        let file = library.location.root.appendingPathComponent("debug-exclusions.json")
+        excludedIds = (try? JSONDecoder().decode(Set<String>.self, from: Data(contentsOf: file))) ?? []
+        #endif
         worker = try Library(location: library.location, clock: library.clock, maintenance: false)
         searchLibrary = try Library(location: library.location, clock: library.clock, maintenance: false)
         indexing = IndexingService(location: library.location, clock: library.clock)
@@ -111,11 +106,7 @@ final class LibraryModel: ObservableObject {
             // A worker may commit during this read. Leave its version for the next poll.
             let version = try? library.dataVersion()
             let raw = try library.books()
-            let groups = defaults.dictionary(forKey: "library.guideGroups") as? [String: [String]] ?? [:]
-            let guides = raw.filter { $0.category.builtin.map(Category.guideSlugs.contains) == true }
-            let sources = Set(guides.flatMap { book in (groups[book.sha256] ?? []).filter { $0 != book.sha256 } })
-            groupedIds = Set(guides.filter { sources.contains($0.sha256) }.map(\.id))
-            let hidden = showOriginals ? Set<String>() : groupedIds
+            let hidden = excludedIds
             allBooks = raw.filter { !hidden.contains($0.id) }
             subjectBooks = Dictionary(grouping: allBooks, by: Self.subject).mapValues { Set($0.map(\.id)) }
             if !selectedSubjects.isSubset(of: subjectBooks.keys) { selectedSubjects.formIntersection(subjectBooks.keys) }
@@ -195,7 +186,7 @@ final class LibraryModel: ObservableObject {
 
     var filter: BookFilter {
         var result = BookFilter(categoryIds: selectedCategories, lengths: selectedLengths, tags: selectedTags)
-        if !showOriginals { result.excludedIds = groupedIds }
+        result.excludedIds = excludedIds
         if !selectedSubjects.isEmpty {
             for (name, ids) in subjectBooks where !selectedSubjects.contains(name) {
                 result.excludedIds.formUnion(ids)
@@ -376,11 +367,6 @@ final class LibraryModel: ObservableObject {
     /// Import a private, developer-staged batch without replacing a live database.
     func importStagedArchives(_ folder: String, finished: @escaping @MainActor @Sendable () -> Void) {
         let root = URL.cachesDirectory.appendingPathComponent(folder, isDirectory: true)
-        let manifest = root.appendingPathComponent("guide-groups.json")
-        if let data = try? Data(contentsOf: manifest),
-           let groups = try? JSONDecoder().decode([String: [String]].self, from: data) {
-            registerGuideGroups(groups)
-        }
         let lib = worker
         workQueue.async { [weak self] in
             var added = 0, skipped = 0, errors = 0, corrected = 0
@@ -393,17 +379,6 @@ final class LibraryModel: ObservableObject {
             do {
                 let files = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
                 // Only replace the exact image included in a staged paper or guide. Keep manual covers.
-                let titles = root.appendingPathComponent("guide-titles.json")
-                if fm.fileExists(atPath: titles.path) {
-                    let changes = try JSONDecoder().decode([String: [String]].self, from: Data(contentsOf: titles))
-                    for (hash, pair) in changes {
-                        guard pair.count == 2, let b = try lib.book(sha256: hash), b.title == pair[0],
-                              b.category.builtin.map(Category.guideSlugs.contains) == true else { continue }
-                        _ = try lib.edit(b.id, BookEdit(title: pair[1]))
-                        corrected += 1
-                    }
-                    try fm.removeItem(at: titles)
-                }
                 let covers = root.appendingPathComponent("default-covers.json")
                 if fm.fileExists(atPath: covers.path) {
                     let records = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: covers))
