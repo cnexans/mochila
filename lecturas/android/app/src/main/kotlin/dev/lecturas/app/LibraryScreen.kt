@@ -602,6 +602,7 @@ private fun ImportSheet(batch: ImportBatch, onCancel: () -> Unit, onDismiss: () 
 @Composable
 internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
     var total by remember { mutableStateOf(0) }
+    var phase by remember { mutableStateOf(0) }
     var progress by remember { mutableStateOf(0) }
     var done by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(0) }
@@ -617,7 +618,8 @@ internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
             total = books.size
             val samples = mutableMapOf<String, String>()
             val scanner = Indexer(lib, "android-${java.util.UUID.randomUUID()}", AndroidImages::recognize)
-            for (book in books) {
+            var lastUpdate = android.os.SystemClock.elapsedRealtime()
+            for ((index, book) in books.withIndex()) {
                 try {
                     val name = withContext(Dispatchers.IO) {
                         val id = book.id
@@ -640,11 +642,17 @@ internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (_: Exception) { failed++ }
-                progress++
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - lastUpdate >= 250 || index + 1 == total) {
+                    progress = index + 1
+                    lastUpdate = now
+                }
             }
+            phase = 1
             val evidence = mutableMapOf<String, String>()
             val topics = withContext(Dispatchers.Default) { LibraryTopics.discover(samples, evidence) { !isActive } }
             val saved = model.topicNames
+            phase = 2
             val suggested = localTopicNames(evidence, saved)
             val canonical = mutableMapOf<String, String>()
             for (book in books) {
@@ -664,13 +672,13 @@ internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
         } catch (_: Exception) { failed++ }
         done = true
     }
-    val selected = proposals.filter { (b, term) -> b.id !in skipped && !names[groups[term]].isNullOrBlank() }
+    val selected = if (!done) emptyMap() else proposals.filter { (b, term) -> b.id !in skipped && !names[groups[term]].isNullOrBlank() }
     AlertDialog(onDismissRequest = {},
         properties = androidx.compose.ui.window.DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
-        title = { Text("Indexar y categorizar sin conexión") },
+        title = { Text(if (done) "Revisar materias" else "Organizando tu biblioteca") },
         text = {
             Column {
-                if (!done) Text(if (progress == total) "Agrupando y nombrando materias…" else "Analizando texto y escaneos · $progress de $total")
+                if (!done) IndexProgressPanel(progress, total, phase)
                 else {
                     val existing = model.state.value.subjects.values.toSet()
                     val added = selected.values.mapNotNull { names[groups[it]] }.toSet() - existing
@@ -702,7 +710,7 @@ internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(enabled = done && selected.isNotEmpty(), onClick = {
+            if (done) TextButton(enabled = selected.isNotEmpty(), onClick = {
                 model.applySubjects(selected.mapKeys { it.key.sha256 }, groups.mapValues { names.getValue(it.value) })
                 close()
             }) { Text("Aplicar (${selected.size})") }
@@ -722,5 +730,34 @@ private suspend fun localTopicNames(evidence: Map<String, String>, saved: Map<St
         }
     } finally {
         client?.close()
+    }
+}
+
+@Composable
+private fun IndexProgressPanel(completed: Int, total: Int, phase: Int) {
+    val p = LocalPalette.current
+    val fraction by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = completed.toFloat() / total.coerceAtLeast(1),
+        animationSpec = androidx.compose.animation.core.tween(240, easing = androidx.compose.animation.core.LinearEasing),
+        label = "Progreso de indexación",
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Todo se procesa en este dispositivo", color = p.secondary)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Documentos", Modifier.weight(1f))
+            Text("$completed de $total", style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"))
+        }
+        LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth(), color = p.accent)
+        listOf("Leer texto y escaneos", "Agrupar por tema", "Nombrar y unificar materias").forEachIndexed { index, title ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(32.dp).background(p.accent.copy(alpha = if (index <= phase) 0.14f else 0.05f),
+                    androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                    if (index == phase) androidx.compose.material3.CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp), color = p.accent, strokeWidth = 2.dp)
+                    else Text(if (index < phase) "✓" else "${index + 1}", color = p.secondary)
+                }
+                Text(title, color = if (index == phase) p.accentText else p.secondary)
+            }
+        }
     }
 }
