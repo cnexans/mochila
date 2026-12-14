@@ -145,6 +145,7 @@ extensions.getByType(AndroidComponentsExtension::class.java).onVariants { varian
 dependencies {
     implementation(project(":core"))
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.mlkit:genai-prompt:1.0.0")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)

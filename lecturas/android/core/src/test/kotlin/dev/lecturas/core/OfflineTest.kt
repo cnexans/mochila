@@ -20,7 +20,10 @@ class OfflineTest {
             samples["a$it"] = "coral reefs and coral reefs"
             samples["b$it"] = "energía solar y energía solar"
         }
-        val topics = LibraryTopics.discover(samples)
+        val evidence = mutableMapOf<String, String>()
+        val topics = LibraryTopics.discover(samples, evidence)
+        assertEquals(setOf("Coral reefs", "Energía solar"), evidence.keys)
+        assertEquals("Arrecifes de coral", spanishTopicNames["coral reefs"])
         assertEquals(8, topics.size)
         assertEquals("Coral reefs", topics["a0"])
         assertEquals("Energía solar", topics["b1"])

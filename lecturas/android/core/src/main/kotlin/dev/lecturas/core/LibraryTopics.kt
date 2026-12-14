@@ -39,7 +39,7 @@ object LibraryTopics {
         return if (norm > 0) v.mapValues { it.value / norm } else emptyMap()
     }
 
-    fun discover(samples: Map<String, String>, cancelled: () -> Boolean = { false }): Map<String, String> {
+    fun discover(samples: Map<String, String>, evidence: MutableMap<String, String> = mutableMapOf(), cancelled: () -> Boolean = { false }): Map<String, String> {
         val ids = samples.keys.sorted()
         if (ids.size < 3) return emptyMap()
         val rows = ids.map {
@@ -98,12 +98,14 @@ object LibraryTopics {
             if (members.size < 3) continue
             val sum = sum(members)
             val normSquared = dot(sum, sum)
+            val keywords = sum.keys.sortedWith(compareByDescending<String> { sum[it] }.thenBy { it }).take(8)
             val support = members.flatMap { vectors[it].keys }.groupingBy { it }.eachCount()
             val term = sum.keys.filter { ' ' in it && support.getValue(it) >= maxOf(3, members.size / 4) }
                 .sorted().maxByOrNull {
                     sum.getValue(it) * sqrt(support.getValue(it).toDouble() / df.getValue(it)) *
                         (if (it.count { ch -> ch == ' ' } == 2) 1.6 else 1.0)
                 } ?: continue
+            evidence[term.replaceFirstChar { it.uppercase() }] = keywords.joinToString(", ")
             for (i in members) {
                 val projection = dot(vectors[i], sum)
                 val similarity = (projection - 1) / sqrt(maxOf(1.0, normSquared - 2 * projection + 1))
@@ -111,5 +113,39 @@ object LibraryTopics {
             }
         }
         return output
+    }
+}
+
+object TopicNaming {
+    suspend fun suggest(evidence: Map<String, String>, saved: Map<String, String>,
+                        generate: suspend (String) -> String?): Map<String, String> {
+        val terms = evidence.keys.sorted()
+        val names = terms.associateWith { saved[it] ?: spanishTopicNames[it.lowercase()] ?: it }.toMutableMap()
+        val pending = terms.filterNot { it in saved }
+        for (batch in pending.chunked(6)) {
+            val rows = batch.mapIndexed { i, term -> "$i|${evidence[term]}" }.joinToString("\n")
+            val answer = generate("Asigna una materia específica en español de dos a seis palabras a cada grupo de términos. Devuelve solo líneas número|materia.\n$rows") ?: continue
+            for (line in answer.lines()) {
+                val parts = line.split('|').map { it.trim() }
+                if (parts.size != 2) continue
+                val i = parts.first().toIntOrNull() ?: continue
+                val name = parts.last()
+                if (i in batch.indices && name.length in 2..60 && name.any { it.isLetter() } && name.split(" ").size <= 7)
+                    names[batch[i]] = name
+            }
+        }
+        if (terms.size < 2 || pending.isEmpty()) return names
+        val rows = terms.mapIndexed { i, term -> "$i|$term|${names[term]}" }.joinToString("\n")
+        val answer = generate("Cada fila contiene número, término original y materia propuesta. Une solo traducciones o sinónimos exactos. Devuelve índices origen|destino por línea o NINGUNO.\n$rows") ?: return names
+        for (line in answer.lines()) {
+            val pair = line.split('|').map { it.trim().toIntOrNull() }
+            if (pair.size != 2) continue
+            val i = pair.first() ?: continue
+            val j = pair.last() ?: continue
+            if (i !in terms.indices || j !in terms.indices || terms[i] in saved) continue
+            val old = names[terms[i]]
+            for (term in pending) if (names[term] == old) names[term] = names.getValue(terms[j])
+        }
+        return names
     }
 }

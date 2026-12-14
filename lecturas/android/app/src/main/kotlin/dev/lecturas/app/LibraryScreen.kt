@@ -605,7 +605,9 @@ internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
     var progress by remember { mutableStateOf(0) }
     var done by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(0) }
-    var unchanged by remember { mutableStateOf(0) }
+    val groups = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+    val names = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+    val initial = remember { mutableSetOf<String>() }
     val proposals = remember { androidx.compose.runtime.mutableStateMapOf<Book, String>() }
     val skipped = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
     LaunchedEffect(model) {
@@ -640,12 +642,21 @@ internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
                 } catch (_: Exception) { failed++ }
                 progress++
             }
-            val topics = withContext(Dispatchers.Default) { LibraryTopics.discover(samples) { !isActive } }
+            val evidence = mutableMapOf<String, String>()
+            val topics = withContext(Dispatchers.Default) { LibraryTopics.discover(samples, evidence) { !isActive } }
+            val saved = model.topicNames
+            val suggested = localTopicNames(evidence, saved)
+            val canonical = mutableMapOf<String, String>()
             for (book in books) {
                 topics[book.sha256]?.let { proposals[book] = it }
-                if (proposals[book] != null && proposals[book] == model.state.value.subjects[book.sha256]) {
-                    proposals.remove(book)
-                    unchanged++
+                val term = proposals[book] ?: continue
+                val name = saved[term] ?: suggested[term] ?: term
+                val group = canonical.getOrPut(dev.lecturas.core.TextKey.key(name)) { name }
+                groups[term] = group
+                names[group] = group
+                if (group == model.state.value.subjects[book.sha256]) {
+                    skipped[book.id] = true
+                    initial.add(book.id)
                 }
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -653,21 +664,35 @@ internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
         } catch (_: Exception) { failed++ }
         done = true
     }
+    val selected = proposals.filter { (b, term) -> b.id !in skipped && !names[groups[term]].isNullOrBlank() }
     AlertDialog(onDismissRequest = close, title = { Text("Indexar y categorizar sin conexión") },
         text = {
             Column {
-                if (!done) Text("Analizando texto y escaneos en este dispositivo · $progress de $total")
+                if (!done) Text(if (progress == total) "Agrupando y nombrando materias…" else "Analizando texto y escaneos · $progress de $total")
                 else {
                     val existing = model.state.value.subjects.values.toSet()
-                    val added = proposals.values.toSet() - existing
-                    Text("${added.size} materias nuevas · ${proposals.size} cambios · $unchanged sin cambios · ${(total - proposals.size - failed - unchanged).coerceAtLeast(0)} sin propuesta · $failed pendientes")
+                    val added = selected.values.mapNotNull { names[groups[it]] }.toSet() - existing
+                    Text("${added.size} materias nuevas · ${(total - proposals.size - failed).coerceAtLeast(0)} sin propuesta · $failed pendientes")
                     LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                        items(proposals.keys.sortedBy { (if (proposals[it] in added) "0" else "1") + proposals[it] }, key = { it.id }) { book ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                androidx.compose.material3.Checkbox(book.id !in skipped, { enabled ->
-                                    if (enabled) skipped.remove(book.id) else skipped[book.id] = true
-                                })
-                                Text("${book.title} · ${proposals[book]}")
+                        for ((group, books) in proposals.keys.groupBy { groups.getValue(proposals.getValue(it)) }.toSortedMap()) {
+                            item(key = "topic:$group") {
+                                androidx.compose.material3.OutlinedTextField(
+                                    value = names[group].orEmpty(), singleLine = true,
+                                    label = { Text("Nombre de la materia") },
+                                    onValueChange = { value ->
+                                        names[group] = value.take(80)
+                                        books.forEach { if (initial.remove(it.id)) skipped.remove(it.id) }
+                                    })
+                                Text(groups.filterValues { it == group }.keys.sorted().joinToString(" · "))
+                            }
+                            items(books.sortedBy { it.title }, key = { it.id }) { book ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    androidx.compose.material3.Checkbox(book.id !in skipped, { enabled ->
+                                        initial.remove(book.id)
+                                        if (enabled) skipped.remove(book.id) else skipped[book.id] = true
+                                    })
+                                    Text(book.title)
+                                }
                             }
                         }
                     }
@@ -675,9 +700,25 @@ internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(enabled = done && proposals.size > skipped.size, onClick = {
-                model.applySubjects(proposals.filterKeys { it.id !in skipped }.mapKeys { it.key.sha256 })
+            TextButton(enabled = done && selected.isNotEmpty(), onClick = {
+                model.applySubjects(selected.mapKeys { it.key.sha256 }, groups.mapValues { names.getValue(it.value) })
                 close()
-            }) { Text("Aplicar (${proposals.size - skipped.size})") }
+            }) { Text("Aplicar (${selected.size})") }
         }, dismissButton = { TextButton(onClick = close) { Text("Cancelar") } })
+}
+
+private suspend fun localTopicNames(evidence: Map<String, String>, saved: Map<String, String>): Map<String, String> {
+    val client = runCatching { com.google.mlkit.genai.prompt.Generation.getClient() }.getOrNull()
+    try {
+        val ready = client != null && try {
+            client.checkStatus() == com.google.mlkit.genai.common.FeatureStatus.AVAILABLE
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { false }
+        return dev.lecturas.core.TopicNaming.suggest(evidence, saved) { prompt ->
+            if (!ready || client == null) null else try {
+                client.generateContent(prompt).candidates.firstOrNull()?.text
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+        }
+    } finally {
+        client?.close()
+    }
 }

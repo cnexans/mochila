@@ -173,9 +173,16 @@ class LibraryModel(app: Application) : AndroidViewModel(app) {
         setFilter(_state.value.filter.copy(subjectHashes = hashes))
     }
 
-    fun applySubjects(choices: Map<String, String>) {
+    val topicNames: Map<String, String> get() = subjectPrefs.all.entries
+        .filter { it.key.startsWith("topic:") }
+        .associate { it.key.removePrefix("topic:") to it.value.toString() }
+
+    fun applySubjects(choices: Map<String, String>, names: Map<String, String>) {
         val edit = subjectPrefs.edit()
-        choices.forEach { (hash, name) -> edit.putString(hash, name) }
+        choices.forEach { (hash, term) ->
+            val name = names[term]?.trim().orEmpty()
+            if (name.isNotEmpty()) edit.putString(hash, name).putString("topic:$term", name)
+        }
         edit.apply()
         selectSubject(null)
     }
