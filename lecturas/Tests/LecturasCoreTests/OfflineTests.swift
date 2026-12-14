@@ -137,3 +137,18 @@ extension OfflineTests {
         XCTAssertEqual(names["Neural network"], "Redes neuronales")
     }
 }
+
+extension OfflineTests {
+    func testEquivalenceNeedsSharedTranslatedEvidence() async {
+        let terms = ["Coastal ecology": "coast", "Ecología litoral": "litoral", "Music theory": "music"]
+        let result = await TopicNaming.suggest(evidence: terms, saved: [:]) { prompt in
+            prompt.contains("origen|destino") ? "0|1" : "0|Ecología costera\n1|Ecología litoral\n2|Teoría musical"
+        }
+        XCTAssertEqual(result["Coastal ecology"], "Ecología litoral")
+        XCTAssertEqual(result["Music theory"], "Teoría musical")
+        let nonsense = await TopicNaming.suggest(evidence: terms, saved: [:]) { prompt in
+            prompt.contains("origen|destino") ? "0|1\n1|2" : "0|Ecología costera\n1|Ecología litoral\n2|Teoría musical"
+        }
+        XCTAssertEqual(nonsense["Coastal ecology"], "Ecología costera")
+    }
+}

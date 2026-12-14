@@ -145,7 +145,7 @@ public enum TopicNaming {
             if Task.isCancelled { return names }
             let batch = Array(pending.dropFirst(start).prefix(6))
             let rows = batch.enumerated().map { "\($0.offset)|\(names[$0.element]!)|\(evidence[$0.element]!)" }
-            let prompt = "Cada fila tiene índice, nombre de referencia y términos. Traduce o mejora el nombre en español conservando su significado, sin siglas aisladas. Escribe una línea por fila con el índice exacto. Ejemplo: 0|Biología marina\n" + rows.joined(separator: "\n")
+            let prompt = "Cada fila tiene índice, nombre de referencia y términos. Traduce o mejora el nombre en español conservando su significado, sin siglas aisladas. Escribe una línea por fila con el índice exacto.\n" + rows.joined(separator: "\n")
             guard let answer = await generate(prompt) else { continue }
             var candidates: [Int: String] = [:]
             for line in answer.split(whereSeparator: \.isNewline) {
@@ -168,14 +168,23 @@ public enum TopicNaming {
         let rows = terms.enumerated().map { "\($0.offset)|\($0.element)|\(names[$0.element]!)" }
         let prompt = "Cada fila contiene número, término original y materia propuesta. Une únicamente traducciones o sinónimos exactos del mismo tema, nunca temas solo relacionados. Devuelve pares de índices origen|destino, uno por línea. Si no hay equivalencias devuelve NINGUNO.\n" + rows.joined(separator: "\n")
         if let answer = await generate(prompt) {
-            for line in answer.split(whereSeparator: \.isNewline) {
+            let lines = answer.split(whereSeparator: \.isNewline)
+            // A noisy model can enumerate every adjacent pair. Require independent lexical
+            // evidence in the translated names and reject malformed or cascading batches.
+            guard lines.count <= max(1, terms.count / 3) else { return names }
+            var used = Set<Int>(), pairs: [(Int, Int)] = []
+            for line in lines {
                 let pair = line.split(separator: "|").map { Int($0.trimmingCharacters(in: .whitespaces)) }
-                guard pair.count == 2, let i = pair[0], let j = pair[1], terms.indices.contains(i),
-                      terms.indices.contains(j), saved[terms[i]] == nil else { continue }
-                if let known = spanishTopicNames[terms[i].lowercased()],
-                   TextKey.key(known) != TextKey.key(names[terms[j]]!) { continue }
-                let old = names[terms[i]]
-                for term in pending where names[term] == old && spanishTopicNames[term.lowercased()] == nil { names[term] = names[terms[j]] }
+                guard pair.count == 2, let i = pair[0], let j = pair[1], terms.indices.contains(i), terms.indices.contains(j),
+                      used.insert(i).inserted, used.insert(j).inserted else { return names }
+                pairs.append((i, j))
+            }
+            for (i, j) in pairs {
+                let source = terms[i], target = terms[j]
+                guard saved[source] == nil, spanishTopicNames[source.lowercased()] == nil else { continue }
+                let first = TextKey.key(names[source]!).split(separator: " ").filter { $0.count > 3 }
+                let second = TextKey.key(names[target]!).split(separator: " ").filter { $0.count > 3 }
+                if !Set(first).isDisjoint(with: second) { names[source] = names[target] }
             }
         }
         return names

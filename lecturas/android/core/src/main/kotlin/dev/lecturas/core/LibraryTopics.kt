@@ -143,14 +143,21 @@ object TopicNaming {
         if (terms.size < 2 || pending.isEmpty()) return names
         val rows = terms.mapIndexed { i, term -> "$i|$term|${names[term]}" }.joinToString("\n")
         val answer = generate("Cada fila contiene número, término original y materia propuesta. Une solo traducciones o sinónimos exactos. Devuelve índices origen|destino por línea o NINGUNO.\n$rows") ?: return names
-        for (line in answer.lines()) {
+        val lines = answer.lines().filter { it.isNotBlank() }
+        if (lines.size > maxOf(1, terms.size / 3)) return names
+        val used = mutableSetOf<Int>()
+        val pairs = lines.map { line ->
             val pair = line.split('|').map { it.trim().toIntOrNull() }
-            if (pair.size != 2) continue
-            val i = pair.first() ?: continue
-            val j = pair.last() ?: continue
-            if (i !in terms.indices || j !in terms.indices || terms[i] in saved) continue
-            val old = names[terms[i]]
-            for (term in pending) if (names[term] == old && term.lowercase() !in spanishTopicNames) names[term] = names.getValue(terms[j])
+            if (pair.size != 2) return names
+            val i = pair.first() ?: return names
+            val j = pair.last() ?: return names
+            if (i !in terms.indices || j !in terms.indices || !used.add(i) || !used.add(j)) return names
+            terms[i] to terms[j]
+        }
+        for ((source, target) in pairs) {
+            if (source in saved || source.lowercase() in spanishTopicNames) continue
+            fun keywords(term: String) = TextKey.key(names.getValue(term)).split(" ").filter { it.length > 3 }.toSet()
+            if (keywords(source).intersect(keywords(target)).isNotEmpty()) names[source] = names.getValue(target)
         }
         return names
     }
