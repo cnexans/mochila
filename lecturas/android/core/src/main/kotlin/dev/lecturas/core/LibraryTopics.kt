@@ -39,11 +39,19 @@ object LibraryTopics {
         return if (norm > 0) v.mapValues { it.value / norm } else emptyMap()
     }
 
-    fun discover(samples: Map<String, String>, evidence: MutableMap<String, String> = mutableMapOf(), cancelled: () -> Boolean = { false }): Map<String, String> {
+    class Corpus internal constructor(internal val ids: List<String>, internal val df: Map<String, Int>,
+                                      internal val vectors: List<Vector>, internal val valid: List<Int>) {
+        val recommended = sqrt(2.0 * valid.size).toInt().coerceIn(2, 32)
+        val maximum = minOf(32, valid.size / 3)
+    }
+
+    fun discover(samples: Map<String, String>, evidence: MutableMap<String, String> = mutableMapOf(), cancelled: () -> Boolean = { false }) =
+        analyze(prepare(samples, cancelled), null, evidence, cancelled)
+
+    fun prepare(samples: Map<String, String>, cancelled: () -> Boolean = { false }): Corpus {
         val ids = samples.keys.sorted()
-        if (ids.size < 3) return emptyMap()
         val rows = ids.map {
-            if (cancelled()) return emptyMap()
+            if (cancelled()) return Corpus(emptyList(), emptyMap(), emptyList(), emptyList())
             counts(samples.getValue(it))
         }
         val df = rows.flatMap { it.keys }.groupingBy { it }.eachCount()
@@ -54,6 +62,15 @@ object LibraryTopics {
             })
         }
         val valid = ids.indices.filter { vectors[it].isNotEmpty() }
+        return Corpus(ids, df, vectors, valid)
+    }
+
+    fun analyze(corpus: Corpus, count: Int?, evidence: MutableMap<String, String> = mutableMapOf(),
+                cancelled: () -> Boolean = { false }): Map<String, String> {
+        val valid = corpus.valid
+        val vectors = corpus.vectors
+        val ids = corpus.ids
+        val df = corpus.df
         if (valid.size < 3) return emptyMap()
         fun sum(members: List<Int>): Vector {
             val result = mutableMapOf<String, Double>()
@@ -64,7 +81,7 @@ object LibraryTopics {
         val density = vectors.map { sqrt(sqrt(dot(it, mean))) }
         val priority = density.toMutableList()
         val centers = mutableListOf<Vector>()
-        val k = sqrt(2.0 * valid.size).toInt().coerceIn(2, 32)
+        val k = (count ?: corpus.recommended).coerceIn(2, 32)
         for (step in 0 until k) {
             val i = valid.maxBy { priority[it] }
             if (priority[i] <= 0.00001) break
@@ -100,11 +117,12 @@ object LibraryTopics {
             val normSquared = dot(sum, sum)
             val keywords = sum.keys.sortedWith(compareByDescending<String> { sum[it] }.thenBy { it }).take(8)
             val support = members.flatMap { vectors[it].keys }.groupingBy { it }.eachCount()
+            val fallback = if (count == null) null else keywords.firstOrNull { ' ' in it && support.getValue(it) >= 2 }
             val term = sum.keys.filter { ' ' in it && support.getValue(it) >= maxOf(3, members.size / 4) }
                 .sorted().maxByOrNull {
                     sum.getValue(it) * sqrt(support.getValue(it).toDouble() / df.getValue(it)) *
                         (if (it.count { ch -> ch == ' ' } == 2) 1.6 else 1.0)
-                } ?: continue
+                } ?: fallback ?: continue
             evidence[term.replaceFirstChar { it.uppercase() }] = keywords.joinToString(", ")
             for (i in members) {
                 val projection = dot(vectors[i], sum)

@@ -152,3 +152,19 @@ extension OfflineTests {
         XCTAssertEqual(nonsense["Coastal ecology"], "Ecología costera")
     }
 }
+
+extension OfflineTests {
+    func testReusingCorpusAcrossGranularities() {
+        var samples: [String: String] = [:]
+        for phrase in ["coral reefs", "solar energy", "complex analysis", "machine learning"] {
+            for i in 1...4 { samples["\(phrase)\(i)"] = "\(phrase) and \(phrase)" }
+        }
+        let corpus = LibraryTopics.prepare(samples)
+        XCTAssertEqual(corpus.recommended, 5)
+        let four = LibraryTopics.analyze(corpus, count: 4)
+        XCTAssertEqual(four.evidence.count, 4)
+        XCTAssertEqual(four.assignments.count, 16)
+        XCTAssertLessThanOrEqual(LibraryTopics.analyze(corpus, count: 2).evidence.count, 2)
+        XCTAssertEqual(four.assignments, LibraryTopics.analyze(corpus, count: 4).assignments)
+    }
+}

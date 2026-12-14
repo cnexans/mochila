@@ -29,6 +29,18 @@ class OfflineTest {
         assertEquals("Energía solar", topics["b1"])
     }
 
+    @Test fun compareTopicCounts() {
+        val samples = listOf("coral reefs", "solar energy", "complex analysis", "machine learning")
+            .flatMap { phrase -> (1..4).map { "$phrase$it" to "$phrase and $phrase" } }.toMap()
+        val corpus = LibraryTopics.prepare(samples)
+        assertEquals(5, corpus.recommended)
+        val four = LibraryTopics.analyze(corpus, 4)
+        assertEquals(4, four.values.toSet().size)
+        assertEquals(16, four.size)
+        assertEquals(2, LibraryTopics.analyze(corpus, 2).values.toSet().size)
+        assertEquals(four, LibraryTopics.analyze(corpus, 4))
+    }
+
     @Test fun coldStart() {
         val text = "Álgebra lineal\nAutor: Laura Ruiz\nTrabajo práctico\nCalcular matrices y autovalores"
         val o = OfflineOrganization.predict(text, BookMetadata(), 5)

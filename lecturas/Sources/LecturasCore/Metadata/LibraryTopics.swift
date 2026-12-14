@@ -2,7 +2,7 @@ import Foundation
 
 /// Spherical K-means on sparse TF-IDF vectors. Keys are opaque document IDs.
 public enum LibraryTopics {
-    private typealias Vector = [String: Double]
+    fileprivate typealias Vector = [String: Double]
     private static func counts(_ text: String) -> [String: Int] {
         var result: [String: Int] = [:]
         var prev = "", before = ""
@@ -40,9 +40,21 @@ public enum LibraryTopics {
         public var evidence: [String: String] = [:]
     }
 
+    public struct Corpus: Sendable {
+        fileprivate let ids: [String]
+        fileprivate let df: [String: Int]
+        fileprivate let vectors: [Vector]
+        fileprivate let valid: [Int]
+        public var maximum: Int { min(32, valid.count / 3) }
+        public var recommended: Int { min(32, max(2, Int(sqrt(2 * Double(valid.count))))) }
+    }
+
     public static func analyze(_ samples: [String: String]) -> Analysis {
+        analyze(prepare(samples))
+    }
+
+    public static func prepare(_ samples: [String: String]) -> Corpus {
         let ids = samples.keys.sorted()
-        guard ids.count >= 3 else { return Analysis() }
         var df: [String: Int] = [:]
         let rows = ids.map { id in
             let row = counts(samples[id]!)
@@ -60,6 +72,11 @@ public enum LibraryTopics {
             return unit(v)
         }
         let valid = vectors.indices.filter { !vectors[$0].isEmpty }
+        return Corpus(ids: ids, df: df, vectors: vectors, valid: valid)
+    }
+
+    public static func analyze(_ corpus: Corpus, count: Int? = nil) -> Analysis {
+        let valid = corpus.valid, ids = corpus.ids, vectors = corpus.vectors, df = corpus.df
         guard valid.count >= 3 else { return Analysis() }
         func center(_ members: [Int]) -> Vector {
             var sum: Vector = [:]
@@ -72,7 +89,7 @@ public enum LibraryTopics {
         let density = vectors.map { sqrt(sqrt(dot($0, mean))) }
         var priority = density
         var centers: [Vector] = []
-        let k = min(32, max(2, Int(sqrt(2 * Double(valid.count)))))
+        let k = min(32, max(2, count ?? corpus.recommended))
         for _ in 0..<k {
             guard let i = valid.max(by: { priority[$0] < priority[$1] }), priority[i] > 0.00001 else { break }
             centers.append(vectors[i])
@@ -117,11 +134,14 @@ public enum LibraryTopics {
                 guard support >= max(3, members.count / 4) else { continue }
                 labels[term] = weight * sqrt(Double(support) / Double(df[term]!)) * (term.split(separator: " ").count == 3 ? 1.6 : 1)
             }
-            guard let term = labels.keys.sorted().max(by: { labels[$0]! < labels[$1]! }) else { continue }
-            let label = String(term.prefix(1)).uppercased() + term.dropFirst()
             let terms = centroid.keys.sorted {
                 centroid[$0] == centroid[$1] ? $0 < $1 : centroid[$0]! > centroid[$1]!
             }.prefix(8)
+            // Broad partitions rarely share a phrase across a quarter of their documents.
+            // Use a supported centroid phrase for explicit previews, never a singleton.
+            let fallback = count == nil ? nil : terms.first { $0.contains(" ") && supportCounts[$0]! >= 2 }
+            guard let term = labels.keys.sorted().max(by: { labels[$0]! < labels[$1]! }) ?? fallback else { continue }
+            let label = String(term.prefix(1)).uppercased() + term.dropFirst()
             output.evidence[label] = terms.joined(separator: ", ")
             for i in members {
                 // Leave the document itself out when judging cohesion.

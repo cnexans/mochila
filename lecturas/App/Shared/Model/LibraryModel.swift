@@ -721,7 +721,21 @@ extension LecturasCore.Category {
 actor SubjectScanner {
     private var samples: [String: String] = [:]
 
-    func analysis() -> LibraryTopics.Analysis { LibraryTopics.analyze(samples) }
+    private var prepared: LibraryTopics.Corpus?
+    private func corpus() -> LibraryTopics.Corpus {
+        if let prepared { return prepared }
+        let value = LibraryTopics.prepare(samples)
+        prepared = value
+        return value
+    }
+
+    func limits() -> (recommended: Int, maximum: Int) {
+        (corpus().recommended, corpus().maximum)
+    }
+
+    func analysis(count: Int? = nil) -> LibraryTopics.Analysis {
+        LibraryTopics.analyze(corpus(), count: count)
+    }
     func topics() -> [String: String] { analysis().assignments }
 
     private let library: Library
@@ -754,6 +768,7 @@ actor SubjectScanner {
         if current.textState == .none { return nil }
         guard current.textState == .done else { throw CocoaError(.fileReadUnknown) }
         let text = try library.topicSample(current)
+        prepared = nil
         samples[current.sha256] = text
         return OfflineOrganization.subject(text: text)
     }
