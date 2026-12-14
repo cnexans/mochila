@@ -709,6 +709,10 @@ extension LecturasCore.Category {
 
 /// Serial access through a separate connection keeps OCR and scoring off the UI thread.
 actor SubjectScanner {
+    private var samples: [String: String] = [:]
+
+    func topics() -> [String: String] { LibraryTopics.discover(samples) }
+
     private let library: Library
     private let indexer: Indexer
 
@@ -738,6 +742,8 @@ actor SubjectScanner {
         let current = try library.requireBook(id)
         if current.textState == .none { return nil }
         guard current.textState == .done else { throw CocoaError(.fileReadUnknown) }
-        return try library.indexedSubject(current)
+        let text = try library.topicSample(current)
+        samples[current.sha256] = text
+        return OfflineOrganization.subject(text: text)
     }
 }

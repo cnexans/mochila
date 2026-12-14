@@ -462,6 +462,7 @@ private struct SubjectReview: View {
     @Environment(\.dismiss) private var dismiss
     @State private var progress = 0
     @State private var books: [Book] = []
+    @State private var unchanged = 0
     @State private var suggestions: [String: String] = [:]
     @State private var skipped = Set<String>()
     @State private var failures = Set<String>()
@@ -472,7 +473,8 @@ private struct SubjectReview: View {
             Text("Indexar y categorizar sin conexión").font(.title2.bold())
             Text("Lecturas analiza el texto en este dispositivo y usa OCR al indexar escaneos. Solo se guardan las materias que confirmes.").foregroundStyle(.secondary)
             if finished {
-                Text("\(suggestions.count) propuestas · \(books.count - suggestions.count - failures.count) sin evidencia suficiente · \(failures.count) pendientes de reintento")
+                let newNames = Set(suggestions.values).subtracting(model.subjectBooks.keys)
+                Text("\(newNames.count) materias nuevas · \(suggestions.count) cambios · \(unchanged) sin cambios · \(books.count - suggestions.count - failures.count - unchanged) sin propuesta · \(failures.count) pendientes")
                 List(books, id: \.id) { book in
                     let hash = book.sha256
                     let current = model.subjectBooks.first { $0.value.contains(book.id) }?.key ?? "Sin materia"
@@ -483,18 +485,19 @@ private struct SubjectReview: View {
                             VStack(alignment: .leading) {
                                 Text(book.title)
                                 Text("\(current) → \(name)").foregroundStyle(.secondary)
+                                if newNames.contains(name) { Text("Materia nueva").font(.caption).foregroundStyle(Color.accentColor) }
                             }
                         }
                     } else {
                         VStack(alignment: .leading) {
                             Text(book.title)
-                            Text(failures.contains(hash) ? "Reintentar · \(current)" : "Sin propuesta · \(current)").foregroundStyle(.secondary)
+                            Text(failures.contains(hash) ? "Pendiente · \(current)" : "Se conserva · \(current)").foregroundStyle(.secondary)
                         }
                     }
                 }
             } else {
                 ProgressView(value: Double(progress), total: Double(max(1, books.count)))
-                Text("\(progress) de \(books.count)")
+                Text(progress == books.count ? "Agrupando documentos por tema…" : "\(progress) de \(books.count)")
                 if progress < books.count { Text(books[progress].title).lineLimit(2) }
             }
             HStack {
@@ -522,12 +525,27 @@ private struct SubjectReview: View {
                 finished = true
                 return
             }
+            var results: [String: String] = [:]
             for book in books {
                 if Task.isCancelled { return }
-                do { suggestions[book.sha256] = try await scanner.scan(book.id) }
+                do { results[book.sha256] = try await scanner.scan(book.id) }
                 catch { failures.insert(book.sha256) }
                 progress += 1
             }
+            results.merge(await scanner.topics()) { _, topic in topic }
+            if Task.isCancelled { return }
+            for book in books {
+                if let proposed = results[book.sha256], model.subjectBooks[proposed]?.contains(book.id) == true {
+                    results.removeValue(forKey: book.sha256)
+                    unchanged += 1
+                }
+            }
+            suggestions = results
+            func order(_ book: Book) -> String {
+                guard let name = results[book.sha256] else { return "2" }
+                return (model.subjectBooks[name] == nil ? "0" : "1") + name
+            }
+            books.sort { order($0) < order($1) }
             finished = true
         }
     }

@@ -112,12 +112,16 @@ extension OfflineOrganization {
 
 extension Library {
     /// Sample the opening and the body, skipping blank scan pages. Bounded even for long books.
-    public func indexedSubject(_ book: Book) throws -> String? {
+    public func topicSample(_ book: Book) throws -> String {
         let rows = try db.query("""
             SELECT substr(text, 1, 2400) AS sample FROM page_text
             WHERE book_id = ? AND (unit < 5 OR unit % ? = 0) AND length(trim(text)) >= 20
             ORDER BY unit LIMIT 10
             """, [book.id, max(1, book.textUnitsDone / 7)])
-        return OfflineOrganization.subject(text: rows.compactMap { $0.string("sample") }.joined(separator: "\n"))
+        return OfflineOrganization.repair(rows.compactMap { $0.string("sample") }.joined(separator: "\n"))
+    }
+
+    public func indexedSubject(_ book: Book) throws -> String? {
+        OfflineOrganization.subject(text: try topicSample(book))
     }
 }

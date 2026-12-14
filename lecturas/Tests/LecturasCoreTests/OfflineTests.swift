@@ -96,3 +96,19 @@ extension OfflineTests {
         XCTAssertNil(OfflineOrganization.subject(text: "Machine learning. Saving throw."))
     }
 }
+
+extension OfflineTests {
+    func testDiscoversNewTopicsWithoutMetadata() {
+        var corpus = ["empty": "", "outlier": "A short unrelated story"]
+        for i in 0..<4 {
+            corpus["a\(i)"] = "coral reefs and coral reefs"
+            corpus["b\(i)"] = "energía solar y energía solar"
+        }
+        let topics = LibraryTopics.discover(corpus)
+        XCTAssertEqual(topics.count, 8)
+        XCTAssertEqual(topics["a0"], "Coral reefs")
+        XCTAssertEqual(topics["b1"], "Energía solar")
+        XCTAssertEqual(topics, LibraryTopics.discover(corpus))
+        XCTAssertTrue(LibraryTopics.discover(["1": "cold fusion", "2": "cold fusion"]).isEmpty)
+    }
+}
