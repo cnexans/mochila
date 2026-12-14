@@ -415,3 +415,22 @@ extension LibraryModelTests {
         XCTAssertEqual(try t.library.requireBook(book.id).tags, book.tags)
     }
 }
+
+#if DEBUG
+extension LibraryModelTests {
+    func testRecoveryPreservesOwnedAndUnverifiedFiles() throws {
+        let b = try t.addPDF("b.pdf", title: "B", author: "Autor", pages: 2, index: false)
+        let lib = t.library
+        let stray = lib.location.booksURL.appendingPathComponent("extra.pdf")
+        try Data("sample".utf8).write(to: stray)
+        let hash = Hashing.sha256("sample")
+        XCTAssertThrowsError(try LibraryModel.recoverStaged(["books": [b.fileName: b.sha256]], in: lib))
+        XCTAssertThrowsError(try LibraryModel.recoverStaged(["books": ["extra.pdf": b.sha256]], in: lib))
+        XCTAssertEqual(try LibraryModel.recoverStaged(["books": ["extra.pdf": hash]], in: lib), 1)
+        XCTAssertTrue(try lib.check(deep: true).isEmpty)
+        let root = lib.location.root.appendingPathComponent("Recovered")
+        let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?.allObjects as? [URL]
+        XCTAssertEqual(try Hashing.sha256(fileAt: XCTUnwrap(files?.first { $0.lastPathComponent == "extra.pdf" })), hash)
+    }
+}
+#endif

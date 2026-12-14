@@ -360,6 +360,33 @@ final class LibraryModel: ObservableObject {
     }
 
     #if DEBUG
+    /// Quarantine only verified, backed-up files with no current owner.
+    nonisolated static func recoverStaged(_ manifest: [String: [String: String]], in library: Library) throws -> Int {
+        let fm = FileManager.default
+        let books = try library.books()
+        guard try library.pendingDeletions().isEmpty else { throw CocoaError(.fileWriteUnknown) }
+        let names = Set(books.map { TextKey.fileNameKey($0.fileName) })
+        let covers = Set(books.map { TextKey.fileNameKey($0.id + ".jpg") })
+        let root = library.location.root.appendingPathComponent("Recovered/\(UUID())")
+        var moves: [(URL, URL)] = []
+        for (folder, items) in manifest {
+            guard folder == "books" || folder == "covers" else { throw CocoaError(.fileReadInvalidFileName) }
+            let owners = folder == "books" ? names : covers
+            let dir = folder == "books" ? library.location.booksURL : library.location.coversURL
+            let target = root.appendingPathComponent(folder)
+            try fm.createDirectory(at: target, withIntermediateDirectories: true)
+            for (name, expected) in items {
+                guard !name.isEmpty, !name.hasPrefix("."), !name.contains("/"),
+                      !owners.contains(TextKey.fileNameKey(name)) else { throw CocoaError(.fileReadInvalidFileName) }
+                let url = dir.appendingPathComponent(name)
+                guard try Hashing.sha256(fileAt: url) == expected else { throw CocoaError(.fileReadCorruptFile) }
+                moves.append((url, target.appendingPathComponent(name)))
+            }
+        }
+        for (source, destination) in moves { try fm.moveItem(at: source, to: destination) }
+        return moves.count
+    }
+
     nonisolated static func removeStaged(_ expected: [String: String], in library: Library) throws -> Int {
         for (id, hash) in expected {
             guard try library.requireBook(id).sha256 == hash else { throw CocoaError(.fileReadCorruptFile) }
@@ -397,6 +424,20 @@ final class LibraryModel: ObservableObject {
             }
             do {
                 let files = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+                if ProcessInfo.processInfo.environment["LECTURAS_RECOVER_CACHE"] == folder {
+                    let reportURL = lib.location.root.appendingPathComponent("recovery-report.txt")
+                    do {
+                        let data = try Data(contentsOf: root.appendingPathComponent("verified.json"))
+                        let manifest = try JSONDecoder().decode([String: [String: String]].self, from: data)
+                        corrected = try LibraryModel.recoverStaged(manifest, in: lib)
+                        let problems = try lib.check()
+                        let result = "recovered=\(corrected) active=\(try lib.books().count) problems=\(problems.map(\.kind))"
+                        try result.write(to: reportURL, atomically: true, encoding: .utf8)
+                    } catch {
+                        try? String(describing: error).write(to: reportURL, atomically: true, encoding: .utf8)
+                        throw error
+                    }
+                }
                 let removal = root.appendingPathComponent("remove.json")
                 if ProcessInfo.processInfo.environment["LECTURAS_REMOVE_CACHE"] == folder,
                    fm.fileExists(atPath: removal.path) {
