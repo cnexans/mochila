@@ -171,9 +171,11 @@ final class PadLibraryUITests: PadUITestCase {
     func testOfflineSubject() throws {
         try shared.addPDF("Material", pages: 2, extra: [1: "Machine learning and neural networks"], index: true, category: "libros", tags: ["Matemáticas"])
         launch()
-        tap(AXID.chipCategories)
-        tap("library.organizeOffline")
+        tap(AXID.settingsButton)
+        tap(AXID.settingsSection("categorias"))
+        tap("settings.organizeOffline")
         tap("subjects.apply")
+        tap(AXID.settingsDone)
         tap(AXID.chipCategories)
         let item = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Informática")).firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: uiTimeout))

@@ -94,6 +94,8 @@ fun SettingsSheet(model: LibraryModel, onDismiss: () -> Unit) {
     val version by LecturasApp.changes.collectAsState()
     val exporting by model.exportAll.collectAsState()
     val prefs = LecturasApp.prefs(context)
+    var review by remember { mutableStateOf(false) }
+    if (review) SubjectReview(model) { review = false }
 
     var continuous by remember { mutableStateOf(prefs.getBoolean("continuous", false)) }
     var finger by remember { mutableStateOf(ReadingSettings.fingerAnnotates) }
@@ -147,6 +149,8 @@ fun SettingsSheet(model: LibraryModel, onDismiss: () -> Unit) {
             }
 
             Section("Categorías")
+            TextButton(onClick = { review = true }) { Text("Indexar y categorizar sin conexión") }
+            Section("Tipos de documento")
             for (c in categories) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(c.category.name, color = p.text, fontSize = 15.sp, fontFamily = Fonts.Inter, modifier = Modifier.weight(1f))

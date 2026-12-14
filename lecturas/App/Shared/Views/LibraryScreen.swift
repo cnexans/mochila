@@ -393,7 +393,6 @@ struct ChipsRow: View {
     /// The window's width: from `Adaptive.chipsOneRow` the chips scroll on one row with «Categorías» and the sort menu
     /// fixed at its end; below it they take a second row (the chips never run under the sort menu).
     var width: CGFloat = 1200
-    @State private var organizing = false
     @State private var newCategory = false
     @State private var newCategoryName = ""
     @State private var renaming: LibraryModel.CategoryChip?
@@ -420,7 +419,6 @@ struct ChipsRow: View {
             }
         }
         .background(Theme.surface)
-        .sheet(isPresented: $organizing) { SubjectReview(model: model) }
         .alert("Nueva categoría", isPresented: $newCategory) {
             TextField("Nombre", text: $newCategoryName)
             Button("Crear") { _ = try? model.createCategory(newCategoryName) }
@@ -488,9 +486,6 @@ struct ChipsRow: View {
         let count = model.selectedSubjects.count
         let active = count > 0
         return Menu {
-            Button("Indexar y categorizar sin conexión", systemImage: "text.viewfinder") { organizing = true }
-                .accessibilityIdentifier("library.organizeOffline")
-            Divider()
             Button("Todas las categorías") {
                 model.selectedSubjects = []
             }
@@ -593,81 +588,5 @@ struct NoMatchesView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityIdentifier(AXID.noMatches)
-    }
-}
-
-private struct SubjectReview: View {
-    @ObservedObject var model: LibraryModel
-    @Environment(\.dismiss) private var dismiss
-    @State private var progress = 0
-    @State private var books: [Book] = []
-    @State private var suggestions: [String: String] = [:]
-    @State private var skipped = Set<String>()
-    @State private var failures = Set<String>()
-    @State private var finished = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Indexar y categorizar sin conexión").font(.title2.bold())
-            Text("Lecturas analiza el texto en este dispositivo y usa OCR al indexar escaneos. Solo se guardan las materias que confirmes.").foregroundStyle(.secondary)
-            if finished {
-                Text("\(suggestions.count) propuestas · \(books.count - suggestions.count - failures.count) sin evidencia suficiente · \(failures.count) pendientes de reintento")
-                List(books, id: \.id) { book in
-                    let hash = book.sha256
-                    let current = model.subjectBooks.first { $0.value.contains(book.id) }?.key ?? "Sin materia"
-                    if let name = suggestions[hash] {
-                        Toggle(isOn: Binding(get: { !skipped.contains(hash) }, set: { enabled in
-                            if enabled { skipped.remove(hash) } else { skipped.insert(hash) }
-                        })) {
-                            VStack(alignment: .leading) {
-                                Text(book.title)
-                                Text("\(current) → \(name)").foregroundStyle(.secondary)
-                            }
-                        }
-                    } else {
-                        VStack(alignment: .leading) {
-                            Text(book.title)
-                            Text(failures.contains(hash) ? "Reintentar · \(current)" : "Sin propuesta · \(current)").foregroundStyle(.secondary)
-                        }
-                    }
-                }
-            } else {
-                ProgressView(value: Double(progress), total: Double(max(1, books.count)))
-                Text("\(progress) de \(books.count)")
-                if progress < books.count { Text(books[progress].title).lineLimit(2) }
-            }
-            HStack {
-                Button("Cancelar") { dismiss() }
-                Spacer()
-                if finished {
-                    Button("Aplicar (\(suggestions.count - skipped.count))") {
-                        model.applySubjects(suggestions.filter { !skipped.contains($0.key) })
-                        dismiss()
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(skipped.count == suggestions.count)
-                    .accessibilityIdentifier("subjects.apply")
-                }
-            }
-        }
-        .padding(24)
-        #if os(macOS)
-        .frame(width: 580, height: 520)
-        #endif
-        .task {
-            books = model.allBooks
-            guard let scanner = try? SubjectScanner(source: model.library) else {
-                failures = Set(books.map(\.sha256))
-                finished = true
-                return
-            }
-            for book in books {
-                if Task.isCancelled { return }
-                do { suggestions[book.sha256] = try await scanner.scan(book.id) }
-                catch { failures.insert(book.sha256) }
-                progress += 1
-            }
-            finished = true
-        }
     }
 }

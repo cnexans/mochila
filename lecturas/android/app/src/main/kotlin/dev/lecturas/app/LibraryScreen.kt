@@ -380,9 +380,7 @@ private fun ContinueChips(books: List<Book>, onRead: (Book) -> Unit) {
 private fun ChipRow(model: LibraryModel, state: LibraryState, leading: (@Composable () -> Unit)? = null) {
     val p = LocalPalette.current
     val f = state.filter
-    var review by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
-    if (review) SubjectReview(model) { review = false }
     var sortOpen by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -397,8 +395,6 @@ private fun ChipRow(model: LibraryModel, state: LibraryState, leading: (@Composa
             val selected = f.subjectHashes?.firstOrNull()?.let { state.subjects[it] }
             LChip(selected ?: "Categorías", selected != null, { menu = true })
             DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem(text = { Text("Indexar y categorizar sin conexión") },
-                    onClick = { menu = false; review = true })
                 DropdownMenuItem(text = { Text("Todas las categorías") },
                     onClick = { menu = false; model.selectSubject(null) })
                 state.subjects.values.groupingBy { it }.eachCount().toSortedMap().forEach { (name, count) ->
@@ -602,7 +598,7 @@ private fun ImportSheet(batch: ImportBatch, onCancel: () -> Unit, onDismiss: () 
 }
 
 @Composable
-private fun SubjectReview(model: LibraryModel, close: () -> Unit) {
+internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
     var total by remember { mutableStateOf(0) }
     var progress by remember { mutableStateOf(0) }
     var done by remember { mutableStateOf(false) }
