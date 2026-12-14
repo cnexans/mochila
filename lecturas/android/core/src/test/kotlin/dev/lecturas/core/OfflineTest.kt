@@ -5,6 +5,15 @@ import org.junit.Test
 import java.io.File
 
 class OfflineTest {
+    @Test fun approvedSubjectFilter() {
+        TempLibrary().use { t ->
+            val file = File(dev.lecturas.core.conformance.LecturasConformance.root, "reader/files/esquema.pdf")
+            val book = Importer.run(t.library, listOf(file), ImportOptions(minimumFreeBytes = 0)).first().book!!
+            assertEquals(listOf(book.id), t.library.books(BookFilter(subjectHashes = setOf(book.sha256))).map { it.id })
+            assertEquals(0, t.library.books(BookFilter(subjectHashes = emptySet())).size)
+        }
+    }
+
     @Test fun coldStart() {
         val text = "Álgebra lineal\nAutor: Laura Ruiz\nTrabajo práctico\nCalcular matrices y autovalores"
         val o = OfflineOrganization.predict(text, BookMetadata(), 5)

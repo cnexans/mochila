@@ -97,6 +97,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.lecturas.core.Book
+import dev.lecturas.core.books
+import dev.lecturas.core.requireBook
+import dev.lecturas.core.indexedSubject
+import dev.lecturas.core.Indexer
+import dev.lecturas.core.TextState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.isActive
 import dev.lecturas.core.BookSort
 import dev.lecturas.core.Format
 import dev.lecturas.core.ImportStatus
@@ -372,6 +380,9 @@ private fun ContinueChips(books: List<Book>, onRead: (Book) -> Unit) {
 private fun ChipRow(model: LibraryModel, state: LibraryState, leading: (@Composable () -> Unit)? = null) {
     val p = LocalPalette.current
     val f = state.filter
+    var review by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    if (review) SubjectReview(model) { review = false }
     var sortOpen by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -382,6 +393,20 @@ private fun ChipRow(model: LibraryModel, state: LibraryState, leading: (@Composa
             Box(Modifier.width(1.dp).height(22.dp).background(p.border))
         }
         LChip("Todos", f.categoryIds.isEmpty(), model::clearCategories)
+        Box {
+            val selected = f.subjectHashes?.firstOrNull()?.let { state.subjects[it] }
+            LChip(selected ?: "Categorías", selected != null, { menu = true })
+            DropdownMenu(menu, { menu = false }) {
+                DropdownMenuItem(text = { Text("Indexar y categorizar sin conexión") },
+                    onClick = { menu = false; review = true })
+                DropdownMenuItem(text = { Text("Todas las categorías") },
+                    onClick = { menu = false; model.selectSubject(null) })
+                state.subjects.values.groupingBy { it }.eachCount().toSortedMap().forEach { (name, count) ->
+                    DropdownMenuItem(text = { Text("$name ($count)") },
+                        onClick = { menu = false; model.selectSubject(name) })
+                }
+            }
+        }
         for (c in documentTypes(state.categories)) {
             val ids = state.categories.filter { it.category.typeId == c.category.id }.map { it.category.id }.toSet()
             if (c.books == 0 && !f.categoryIds.containsAll(ids)) continue
@@ -574,4 +599,73 @@ private fun ImportSheet(batch: ImportBatch, onCancel: () -> Unit, onDismiss: () 
             }
         }
     }
+}
+
+@Composable
+private fun SubjectReview(model: LibraryModel, close: () -> Unit) {
+    var total by remember { mutableStateOf(0) }
+    var progress by remember { mutableStateOf(0) }
+    var done by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(0) }
+    val proposals = remember { androidx.compose.runtime.mutableStateMapOf<Book, String>() }
+    val skipped = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
+    LaunchedEffect(model) {
+        try {
+            val lib = withContext(Dispatchers.IO) { model.library }
+            val books = withContext(Dispatchers.IO) { lib.books() }
+            total = books.size
+            val scanner = Indexer(lib, "android-${java.util.UUID.randomUUID()}", AndroidImages::recognize)
+            for (book in books) {
+                try {
+                    val name = withContext(Dispatchers.IO) {
+                        val id = book.id
+                        val current = lib.requireBook(id)
+                        if (current.textState in listOf(TextState.NONE, TextState.FAILED)) scanner.requeue(id)
+                        if (current.textState != TextState.DONE) {
+                            if (scanner.claim(id)) scanner.index(id, isCancelled = { !isActive })
+                            else for (attempt in 1..20) {
+                                if (lib.requireBook(id).textState != TextState.INDEXING) break
+                                kotlinx.coroutines.delay(250)
+                            }
+                        }
+                        val indexed = lib.requireBook(id)
+                        check(indexed.textState == TextState.DONE || indexed.textState == TextState.NONE)
+                        lib.indexedSubject(indexed)
+                    }
+                    if (name != null) proposals[book] = name
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) { failed++ }
+                progress++
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) { failed++ }
+        done = true
+    }
+    AlertDialog(onDismissRequest = close, title = { Text("Indexar y categorizar sin conexión") },
+        text = {
+            Column {
+                if (!done) Text("Analizando texto y escaneos en este dispositivo · $progress de $total")
+                else {
+                    Text("${proposals.size} propuestas · ${(total - proposals.size - failed).coerceAtLeast(0)} sin propuesta · $failed pendientes")
+                    LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                        items(proposals.keys.sortedBy { it.title }, key = { it.id }) { book ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material3.Checkbox(book.id !in skipped, { enabled ->
+                                    if (enabled) skipped.remove(book.id) else skipped[book.id] = true
+                                })
+                                Text("${book.title} · ${proposals[book]}")
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = done && proposals.size > skipped.size, onClick = {
+                model.applySubjects(proposals.filterKeys { it.id !in skipped }.mapKeys { it.key.sha256 })
+                close()
+            }) { Text("Aplicar (${proposals.size - skipped.size})") }
+        }, dismissButton = { TextButton(onClick = close) { Text("Cancelar") } })
 }

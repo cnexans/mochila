@@ -59,6 +59,7 @@ data class LibraryState(
     val categories: List<CategoryCount> = emptyList(),
     val facets: FacetCounts? = null,
     val tags: List<TagCount> = emptyList(),
+    val subjects: Map<String, String> = emptyMap(),
     val filter: BookFilter = BookFilter.NONE,
     val sort: BookSort = BookSort.DEFAULT,
     val reverse: Boolean = false,
@@ -82,6 +83,7 @@ data class MergeOffer(val file: File, val title: String)
 
 class LibraryModel(app: Application) : AndroidViewModel(app) {
     private val context: Context get() = getApplication()
+    private val subjectPrefs = app.getSharedPreferences("librarySubjects", 0)
     private val prefs = LecturasApp.prefs(app)
     val library: Library get() = LecturasApp.library(context)
 
@@ -135,9 +137,13 @@ class LibraryModel(app: Application) : AndroidViewModel(app) {
             val next = withContext(Dispatchers.IO) {
                 runCatching {
                     val lib = library
+                    val all = lib.books()
+                    val subjects = all.mapNotNull { b ->
+                        subjectPrefs.getString(b.sha256, null)?.let { b.sha256 to it }
+                    }.toMap()
                     val books = lib.books(s.filter, s.sort, s.reverse)
                     s.copy(
-                        loaded = true, total = lib.books().size, books = books, continueReading = lib.continueReading(),
+                        loaded = true, total = all.size, subjects = subjects, books = books, continueReading = lib.continueReading(),
                         categories = lib.categories(), facets = lib.facetCounts(s.filter), tags = lib.tags().filter { it.books > 0 },
                         focusedId = s.focusedId?.takeIf { id -> books.any { it.id == id } } ?: books.firstOrNull()?.id,
                     )
@@ -162,7 +168,18 @@ class LibraryModel(app: Application) : AndroidViewModel(app) {
         reload()
     }
 
-    /** Clears every filter («Quitar filtros»). */
+    fun selectSubject(name: String?) {
+        val hashes = name?.let { _state.value.subjects.filterValues { it == name }.keys }
+        setFilter(_state.value.filter.copy(subjectHashes = hashes))
+    }
+
+    fun applySubjects(choices: Map<String, String>) {
+        val edit = subjectPrefs.edit()
+        choices.forEach { (hash, name) -> edit.putString(hash, name) }
+        edit.apply()
+        selectSubject(null)
+    }
+
     fun clearFilters() = setFilter(BookFilter.NONE)
 
     fun clearCategories() = setFilter(_state.value.filter.copy(categoryIds = emptySet()))
