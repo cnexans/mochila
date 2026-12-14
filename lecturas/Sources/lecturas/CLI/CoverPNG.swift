@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 
 /// `lecturas cover <libro> --png <out> [--width px]`: draws the book's cover as the apps do (docs/SPEC.md «Generated
 /// covers»): the generated `CoverLayout` cluster by cluster at the core's x (kerning and ligatures off), or the book's
-/// own image (`covers/<id>.jpg`) aspect-filled into the 2:3 box. The cover fonts (`shared/fonts/`) are looked up in
+/// own image (`covers/<id>.jpg`) aspect-fitted into the 2:3 box. The cover fonts (`shared/fonts/`) are looked up in
 /// `LECTURAS_FONTS`, then `<prefix>/share/lecturas/fonts` next to the installed binary (`make install` copies them),
 /// then the source tree.
 enum CoverPNG {
@@ -107,7 +107,7 @@ enum CoverPNG {
         return ctx.makeImage()
     }
 
-    /// The book's own cover image aspect-filled into the 2:3 box, clipped to the cover shape.
+    /// The book's own cover image aspect-fitted into the 2:3 box, clipped to the cover shape.
     static func bookImage(_ url: URL, width: Int) -> CGImage? {
         guard let src = CGImageSourceCreateWithURL(url as CFURL, nil), let img = CGImageSourceCreateImageAtIndex(src, 0, nil),
               let ctx = context(width: width) else { return nil }
@@ -115,7 +115,7 @@ enum CoverPNG {
         ctx.interpolationQuality = .high
         ctx.addPath(shape(rect, left: max(2, rect.width * 0.016), right: max(4, rect.width * 0.032)))
         ctx.clip()
-        let scale = max(rect.width / CGFloat(img.width), rect.height / CGFloat(img.height))
+        let scale = min(rect.width / CGFloat(img.width), rect.height / CGFloat(img.height))
         let w = CGFloat(img.width) * scale, h = CGFloat(img.height) * scale
         ctx.draw(img, in: CGRect(x: (rect.width - w) / 2, y: (rect.height - h) / 2, width: w, height: h))
         return ctx.makeImage()

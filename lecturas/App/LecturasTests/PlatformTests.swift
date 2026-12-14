@@ -198,3 +198,17 @@ final class PlatformTests: XCTestCase {
         }
     }
 }
+
+extension PlatformTests {
+    func testStoredCoversPreserveAllEdgesInPortraitSlot() {
+        let slot = CGSize(width: 200, height: 300)
+        for size in [CGSize(width: 927, height: 1200), CGSize(width: 500, height: 1200), slot] {
+            let rect = CoverRenderer.fittedRect(image: size, slot: slot)
+            XCTAssertEqual(rect.midX, 100, accuracy: 0.001)
+            XCTAssertEqual(rect.midY, 150, accuracy: 0.001)
+            XCTAssertLessThanOrEqual(rect.width, slot.width + 0.001)
+            XCTAssertLessThanOrEqual(rect.height, slot.height + 0.001)
+            XCTAssertEqual(rect.width / rect.height, size.width / size.height, accuracy: 0.001)
+        }
+    }
+}
