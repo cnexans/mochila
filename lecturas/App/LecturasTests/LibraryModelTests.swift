@@ -398,3 +398,20 @@ extension LibraryModelTests {
     }
 }
 #endif
+
+extension LibraryModelTests {
+    func testIndexReviewAndSaveSubject() async throws {
+        let book = try t.addPDF("a.pdf", title: "Álgebra", author: "Autor", pages: 2,
+                                extra: [1: "Machine learning and neural networks"], index: false)
+        let scanner = try SubjectScanner(source: t.library)
+        let name = try await scanner.scan(book.id)
+        XCTAssertEqual(name, "Informática")
+        let prefs = UserDefaults(suiteName: UUID().uuidString)!
+        let model = try LibraryModel(library: t.library, defaults: prefs)
+        XCTAssertNil(model.subjectBooks["Informática"])
+        model.applySubjects([book.sha256: try XCTUnwrap(name)])
+        let reopened = try LibraryModel(library: t.library, defaults: prefs)
+        XCTAssertEqual(reopened.subjectBooks["Informática"], [book.id])
+        XCTAssertEqual(try t.library.requireBook(book.id).tags, book.tags)
+    }
+}

@@ -98,6 +98,16 @@ final class LibraryModel: ObservableObject {
         reload()
     }
 
+    private var localSubjects: [String: String] {
+        defaults.dictionary(forKey: "library.localSubjects") as? [String: String] ?? [:]
+    }
+
+    func applySubjects(_ subjects: [String: String]) {
+        defaults.set(localSubjects.merging(subjects) { _, new in new }, forKey: "library.localSubjects")
+        selectedSubjects = []
+        reload()
+    }
+
     // MARK: Loading
 
     /// Re-reads the books, categories, tags and «Seguir leyendo».
@@ -108,7 +118,8 @@ final class LibraryModel: ObservableObject {
             let raw = try library.books()
             let hidden = excludedIds
             allBooks = raw.filter { !hidden.contains($0.id) }
-            subjectBooks = Dictionary(grouping: allBooks, by: Self.subject).mapValues { Set($0.map(\.id)) }
+            let saved = localSubjects
+            subjectBooks = Dictionary(grouping: allBooks) { saved[$0.sha256] ?? Self.subject($0) }.mapValues { Set($0.map(\.id)) }
             if !selectedSubjects.isSubset(of: subjectBooks.keys) { selectedSubjects.formIntersection(subjectBooks.keys) }
             categories = try library.categories()
             tagCounts = try library.tags()
@@ -652,5 +663,40 @@ extension LecturasCore.Category {
         if typeID == Self.defaultId { return "Libro" }
         if Self.builtins.contains(where: { $0.id == typeID && $0.slug == "guias-practicas" }) { return "Guía" }
         return singularName
+    }
+}
+
+/// Serial access through a separate connection keeps OCR and scoring off the UI thread.
+actor SubjectScanner {
+    private let library: Library
+    private let indexer: Indexer
+
+    init(source: Library) throws {
+        let connection = try Library(location: source.location, clock: source.clock, maintenance: false)
+        library = connection
+        indexer = Indexer(library: connection, owner: "app:\(UUID())", recognizeScans: true)
+    }
+
+    func scan(_ id: String) async throws -> String? {
+        try Task.checkCancellation()
+        let book = try library.requireBook(id)
+        if book.textState == .failed || book.textState == .none {
+            try indexer.requeue(id)
+        }
+        if book.textState != .done {
+            if try indexer.claim(id) {
+                try indexer.index(id, isCancelled: { Task.isCancelled })
+            } else {
+                for _ in 0..<20 {
+                    if try library.requireBook(id).textState != .indexing { break }
+                    try await Task.sleep(nanoseconds: 250_000_000)
+                }
+            }
+        }
+        try Task.checkCancellation()
+        let current = try library.requireBook(id)
+        if current.textState == .none { return nil }
+        guard current.textState == .done else { throw CocoaError(.fileReadUnknown) }
+        return try library.indexedSubject(current)
     }
 }

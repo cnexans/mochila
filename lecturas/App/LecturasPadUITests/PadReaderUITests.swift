@@ -168,6 +168,17 @@ final class PadLibraryUITests: PadUITestCase {
         XCTAssertTrue(element(AXID.carousel).waitForExistence(timeout: uiTimeout))
     }
 
+    func testOfflineSubject() throws {
+        try shared.addPDF("Material", pages: 2, extra: [1: "Machine learning and neural networks"], index: true, category: "libros", tags: ["Matemáticas"])
+        launch()
+        tap(AXID.chipCategories)
+        tap("library.organizeOffline")
+        tap("subjects.apply")
+        tap(AXID.chipCategories)
+        let item = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Informática")).firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: uiTimeout))
+    }
+
     func testSubjectMenuSeparatesBooksOfSameType() throws {
         try shared.addPDF("Aritmética", pages: 2, index: false, category: "libros", tags: ["Matemáticas"])
         try shared.addPDF("Dragones", pages: 3, index: false, category: "libros", tags: ["Juegos", "Dungeons & Dragons"])
