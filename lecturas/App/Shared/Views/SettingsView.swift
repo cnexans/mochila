@@ -244,7 +244,11 @@ struct CategorySettings: View {
                 .accessibilityIdentifier("settings.organizeOffline")
                 .padding(12)
         }
-        .sheet(isPresented: $organizing) { SubjectReview(model: model) }
+        .sheet(isPresented: $organizing) {
+            SubjectReview(model: model)
+                .interactiveDismissDisabled()
+                .presentationDragIndicator(.hidden)
+        }
         SettingsGroup(title: "Tipos de documento", caption: "Los tipos de fábrica no se cambian.") {
             ForEach(Array(model.documentTypes.enumerated()), id: \.element.category.id) { i, c in
                 if i > 0 { Divider().overlay(Theme.border).padding(.leading, 14) }
@@ -543,7 +547,7 @@ private struct SubjectReview: View {
                 if progress < books.count { Text(books[progress].title).lineLimit(2) }
             }
             HStack {
-                Button("Cancelar") { dismiss() }
+                Button("Cancelar") { dismiss() }.accessibilityIdentifier("subjects.cancel")
                 Spacer()
                 if finished {
                     Button("Aplicar (\(selected.count))") {

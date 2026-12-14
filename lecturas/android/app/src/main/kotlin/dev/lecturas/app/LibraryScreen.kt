@@ -665,7 +665,9 @@ internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
         done = true
     }
     val selected = proposals.filter { (b, term) -> b.id !in skipped && !names[groups[term]].isNullOrBlank() }
-    AlertDialog(onDismissRequest = close, title = { Text("Indexar y categorizar sin conexión") },
+    AlertDialog(onDismissRequest = {},
+        properties = androidx.compose.ui.window.DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+        title = { Text("Indexar y categorizar sin conexión") },
         text = {
             Column {
                 if (!done) Text(if (progress == total) "Agrupando y nombrando materias…" else "Analizando texto y escaneos · $progress de $total")
