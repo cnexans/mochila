@@ -48,9 +48,43 @@ public final class PDFBook {
         session = PDFTextExtractor.session(document: document, limits: .lecturas)
     }
 
+    /// Some incremental PDF updates leave a stale linearization dictionary pointing
+    /// at the old end of the file. Ignore that optional hint only on a second parse.
+    static func withoutStaleHint(_ data: Data) -> Data? {
+        let head = data.prefix(1024)
+        guard let header = head.range(of: Data("%PDF-".utf8)),
+              let marker = head.range(of: Data("/Linearized".utf8)),
+              marker.lowerBound > header.lowerBound,
+              let end = head.range(of: Data("endobj".utf8)), marker.upperBound < end.lowerBound else { return nil }
+        let dictionary = String(decoding: head[marker.upperBound..<end.lowerBound], as: UTF8.self)
+        guard let size = dictionary.range(of: #"/L\s+\d+"#, options: .regularExpression),
+              let bytes = Int(dictionary[size].dropFirst(2).trimmingCharacters(in: .whitespacesAndNewlines)),
+              bytes > 0, bytes < data.count else { return nil }
+        var copy = data
+        copy[marker.lowerBound + 1] = 88 // Same byte length: existing xref offsets remain valid.
+        return copy
+    }
+
+    static func openStored(_ url: URL) throws -> CGPDFDocument {
+        do { return try PDFImporter.open(url: url, limits: Importer.pdfLimits) }
+        catch let error as LibretaError where error.message == PDFImporter.notAPDF {
+            let info = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+            guard info.isRegularFile == true, let size = info.fileSize, size <= Importer.pdfLimits.maxBytes else { throw error }
+            let bytes = try Data(contentsOf: url, options: .alwaysMapped)
+            if let repaired = withoutStaleHint(bytes),
+               let pdf = try? PDFImporter.open(repaired, limits: Importer.pdfLimits) { return pdf }
+            // A URL-backed provider may resolve page objects differently from mapped data.
+            guard bytes.prefix(1024).range(of: Data("%PDF-".utf8)) != nil,
+                  let pdf = CGPDFDocument(url as CFURL), pdf.isUnlocked,
+                  (1...Importer.pdfLimits.maxPages).contains(pdf.numberOfPages),
+                  (1...pdf.numberOfPages).allSatisfy({ pdf.page(at: $0) != nil }) else { throw error }
+            return pdf
+        }
+    }
+
     /// Opens a PDF file with Lecturas' limits (2 GiB, 10 000 pages).
     public convenience init(url: URL) throws {
-        self.init(document: try PDFImporter.open(url: url, limits: Importer.pdfLimits))
+        self.init(document: try Self.openStored(url))
     }
 
     /// Opens a stored PDF book of a library (`not_found` for unknown ids, `invalid` for EPUBs).

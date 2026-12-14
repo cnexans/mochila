@@ -434,6 +434,21 @@ final class LibraryModel: ObservableObject {
             }
             do {
                 let files = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+                if let hash = ProcessInfo.processInfo.environment["LECTURAS_RETRY_INDEX"],
+                   let book = try lib.book(sha256: hash), book.textState == .failed {
+                    let log = lib.location.root.appendingPathComponent("retry-index.txt")
+                    func record(_ message: String) {
+                        try? message.write(to: log, atomically: true, encoding: .utf8)
+                    }
+                    record("Starting")
+                    let indexer = Indexer(library: lib, owner: "app:\(UUID())", recognizeScans: true)
+                    try indexer.requeue(book.id)
+                    if try indexer.claim(book.id) {
+                        try indexer.index(book.id, progress: { done, total in record("\(done)/\(total)") })
+                    }
+                    let current = try lib.requireBook(book.id)
+                    record("\(current.textState.rawValue) \(current.textUnitsDone) \(current.textError ?? "")")
+                }
                 if ProcessInfo.processInfo.environment["LECTURAS_RECOVER_CACHE"] == folder {
                     let reportURL = lib.location.root.appendingPathComponent("recovery-report.txt")
                     do {

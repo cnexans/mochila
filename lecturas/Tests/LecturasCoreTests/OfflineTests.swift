@@ -168,3 +168,15 @@ extension OfflineTests {
         XCTAssertEqual(four.assignments, LibraryTopics.analyze(corpus, count: 4).assignments)
     }
 }
+
+extension OfflineTests {
+    func testOnlyIgnoreStaleLinearizationOnInMemoryCopy() throws {
+        let source = Data("%PDF-1.4\n1 0 obj <</Linearized 1/L 30/N 2>> endobj\n%%EOF".utf8)
+        let copy = try XCTUnwrap(PDFBook.withoutStaleHint(source))
+        XCTAssertEqual(copy.count, source.count)
+        XCTAssertTrue(String(decoding: source, as: UTF8.self).contains("/Linearized"))
+        XCTAssertFalse(String(decoding: copy, as: UTF8.self).contains("/Linearized"))
+        XCTAssertNil(PDFBook.withoutStaleHint(Data("%PDF-1.4\n1 0 obj <</Linearized 1/L 999>> endobj".utf8)))
+        XCTAssertNil(PDFBook.withoutStaleHint(Data("invalid".utf8)))
+    }
+}

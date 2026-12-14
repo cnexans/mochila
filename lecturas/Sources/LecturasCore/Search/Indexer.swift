@@ -137,7 +137,7 @@ public final class Indexer {
 
     func indexPDF(_ book: Book, progress: (Int, Int) -> Void, isCancelled: @escaping () -> Bool) throws {
         let url = library.location.bookURL(fileName: book.fileName)
-        let doc = try PDFImporter.open(url: url, limits: Importer.pdfLimits)
+        let doc = try PDFBook.openStored(url)
         let session = PDFTextExtractor.session(document: doc, limits: .lecturas)
         let total = doc.numberOfPages
         var unit = book.textUnitsDone
