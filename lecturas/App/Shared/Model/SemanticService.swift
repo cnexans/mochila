@@ -4,7 +4,14 @@ import CryptoKit
 
 /// Private beta. The installation credential is provisioned outside the build.
 actor SemanticService {
-    static let directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+    static let directory: URL = {
+        let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        #if os(macOS)
+        return base.appendingPathComponent("dev.lecturas.Lecturas", isDirectory: true)
+        #else
+        return base
+        #endif
+    }()
     static let credential = directory.appendingPathComponent("semantic-device.key")
     static var available: Bool {
         #if DEBUG
@@ -86,4 +93,24 @@ actor SemanticService {
         guard labels.names.count == groups.count else { throw Failure.unavailable }
         return LibraryTopics.namedGroups(groups, names: labels.names)
     }
+    #if DEBUG
+    static func smokeTestIfRequested() async {
+        guard ProcessInfo.processInfo.environment["LECTURAS_SEMANTIC_SMOKE"] == "1" else { return }
+        let service = SemanticService()
+        let report = SemanticService.directory.appendingPathComponent("semantic-result.txt")
+        var status = "failed"
+        do {
+            try await service.prepare(["a":"Matrix algebra and linear transformations",
+                                       "b":"Álgebra lineal y matrices",
+                                       "c":"Pastelería y recetas de tortas",
+                                       "d":"Cake recipes and baking techniques"])
+            let result = try await service.analyze(2).assignments
+            if result.count == 4 && result["a"] == result["b"] &&
+                result["c"] == result["d"] && result["a"] != result["d"] {
+                status = "PASS " + Set(result.values).sorted().joined(separator: ", ")
+            }
+        } catch { status = error.localizedDescription }
+        try? status.write(to: report, atomically: true, encoding: .utf8)
+    }
+    #endif
 }
