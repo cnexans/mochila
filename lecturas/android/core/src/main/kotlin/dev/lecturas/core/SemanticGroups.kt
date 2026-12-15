@@ -80,7 +80,7 @@ data class TopicPool(val type: String?, val ids: Set<String>, val recommended: I
             for ((type, ids) in types.keys.groupBy { types.getValue(it) }.toSortedMap()) {
                 if (ids.size >= minimum) result += pool(type, ids.toSet()) else small.addAll(ids)
             }
-            if (small.isNotEmpty()) result += pool(null, small)
+            if (small.isNotEmpty()) result += pool(small.map { types.getValue(it) }.distinct().singleOrNull(), small)
             return result
         }
     }

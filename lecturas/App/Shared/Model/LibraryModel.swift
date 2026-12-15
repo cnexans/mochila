@@ -749,7 +749,13 @@ actor SubjectScanner {
     private let semantic = SemanticService()
 
     func semanticAnalysis(count: Int, pool: TopicPool) async throws -> LibraryTopics.Analysis {
-        try await semantic.analyze(count, ids: pool.ids)
+        let profile: String
+        switch Category.builtins.first(where: { $0.id == pool.type })?.slug {
+        case "papers": profile = "papers"
+        case "guias-practicas": profile = "guides"
+        default: profile = pool.type == Category.defaultId ? "books" : "general"
+        }
+        return try await semantic.analyze(count, ids: pool.ids, profile: profile)
     }
 
     func prepareSemantic() async throws {

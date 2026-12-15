@@ -1,6 +1,8 @@
 package dev.lecturas.app
 
 import dev.lecturas.core.SemanticGroups
+import dev.lecturas.core.Category
+import dev.lecturas.core.TopicPool
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.json.JSONArray
@@ -81,12 +83,17 @@ internal class SemanticService(private val cache: File) {
         embeddings = vectors
     }
 
-    suspend fun analyze(count: Int, ids: Set<String>): Map<String, String> {
+    suspend fun analyze(count: Int, pool: TopicPool): Map<String, String> {
         val context = currentCoroutineContext()
-        val groups = SemanticGroups(embeddings.filterKeys { it in ids }).groups(count) { context.ensureActive() }
+        val groups = SemanticGroups(embeddings.filterKeys { it in pool.ids }).groups(count) { context.ensureActive() }
         if (groups.isEmpty()) throw Failure("No hay documentos para analizar.")
         val input = JSONArray(groups.map { it.take(4).map(examples::getValue) })
-        val names = post("categories", JSONObject().put("groups", input)).getJSONArray("names")
+        val profile = when (Category.builtins.firstOrNull { it.id == pool.type }?.slug) {
+            "papers" -> "papers"
+            "guias-practicas" -> "guides"
+            else -> if (pool.type == Category.defaultId) "books" else "general"
+        }
+        val names = post("categories", JSONObject().put("groups", input).put("profile", profile)).getJSONArray("names")
         require(names.length() == groups.size)
         return buildMap {
             groups.forEachIndexed { i, ids ->

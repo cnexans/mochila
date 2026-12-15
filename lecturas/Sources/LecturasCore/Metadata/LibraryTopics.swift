@@ -306,7 +306,10 @@ public struct TopicPool: Sendable {
             if ids.count >= minimum { result.append(pool(type, Set(ids))) }
             else { small.formUnion(ids) }
         }
-        if !small.isEmpty { result.append(pool(nil, small)) }
+        if !small.isEmpty {
+            let labels = Set(small.compactMap { types[$0] })
+            result.append(pool(labels.count == 1 ? labels.first : nil, small))
+        }
         return result
     }
 }

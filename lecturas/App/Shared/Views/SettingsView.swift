@@ -255,7 +255,7 @@ struct CategorySettings: View {
             Button("Enviar muestras y analizar") { online = true; organizing = true }
             Button("Cancelar", role: .cancel) {}
         } message: {
-            Text("Se enviarán títulos y fragmentos de hasta 1.600 bytes por documento a Mochila, OpenRouter y proveedores de IA. Al cambiar la cantidad de grupos se enviarán ejemplos para nombrarlos. El OCR se hace en tu dispositivo.")
+            Text("Se enviarán el tipo de documento, títulos y fragmentos de hasta 1.600 bytes por documento a Mochila, OpenRouter y proveedores de IA. Al cambiar la cantidad de grupos se enviarán ejemplos para nombrarlos. El OCR se hace en tu dispositivo.")
         }
         .sheet(isPresented: $organizing) {
             SubjectReview(model: model, online: online)

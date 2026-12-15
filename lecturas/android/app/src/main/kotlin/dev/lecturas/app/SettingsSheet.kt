@@ -102,7 +102,7 @@ fun SettingsSheet(model: LibraryModel, onDismiss: () -> Unit) {
     if (consent) AlertDialog(
         onDismissRequest = { consent = false },
         title = { Text("¿Categorizar en línea?") },
-        text = { Text("Se enviarán títulos y fragmentos de hasta 1.600 bytes por documento a Mochila, OpenRouter y proveedores de IA. Al cambiar la cantidad de grupos se enviarán ejemplos para nombrarlos. El OCR se hace en tu dispositivo.") },
+        text = { Text("Se enviarán el tipo de documento, títulos y fragmentos de hasta 1.600 bytes por documento a Mochila, OpenRouter y proveedores de IA. Al cambiar la cantidad de grupos se enviarán ejemplos para nombrarlos. El OCR se hace en tu dispositivo.") },
         confirmButton = { TextButton(onClick = { consent = false; online = true; review = true }) {
             Text("Enviar muestras y analizar")
         } },

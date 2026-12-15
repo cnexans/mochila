@@ -713,7 +713,7 @@ internal fun SubjectReview(model: LibraryModel, service: SemanticService?, close
                 val item = if (i == poolIndex) draft else TopicDraft()
                 if (maximum >= 2) item.proposals.clear()
                 val evidence = mutableMapOf<String, String>()
-                val topics = if (service != null) withContext(Dispatchers.IO) { service.analyze(k, pools[i].ids) }
+                val topics = if (service != null) withContext(Dispatchers.IO) { service.analyze(k, pools[i]) }
                 else withContext(Dispatchers.Default) {
                     LibraryTopics.analyze(checkNotNull(corpus), k.takeIf { maximum >= 2 }, evidence, item.uncertain) { !isActive }
                 }
