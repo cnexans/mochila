@@ -1,4 +1,5 @@
 import XCTest
+@_spi(Lecturas) import LibretaCore
 @testable import LecturasCore
 
 final class OfflineTests: XCTestCase {
