@@ -748,18 +748,16 @@ actor SubjectScanner {
     private var titles: [String: String] = [:]
     private let semantic = SemanticService()
 
-    func semanticAnalysis(count: Int) async throws -> LibraryTopics.Analysis {
-        try await semantic.analyze(count)
+    func semanticAnalysis(count: Int, pool: TopicPool) async throws -> LibraryTopics.Analysis {
+        try await semantic.analyze(count, ids: pool.ids)
     }
 
-    func prepareSemantic() async throws -> (recommended: Int, maximum: Int) {
+    func prepareSemantic() async throws {
         var inputs = [String: String]()
         for (id, title) in titles {
             inputs[id] = String(title.prefix(160)) + " " + (samples[id] ?? "")
         }
         try await semantic.prepare(inputs)
-        let maximum = min(32, inputs.count)
-        return (min(maximum, max(2, Int(sqrt(2 * Double(maximum))))), maximum)
     }
 
     private var prepared: LibraryTopics.Corpus?

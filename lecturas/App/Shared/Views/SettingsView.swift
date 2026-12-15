@@ -587,17 +587,60 @@ private struct SubjectReview: View {
     @State private var recommended = 0
     @State private var maximum = 0
     @State private var request = 0
+    @State private var generation = 0
+    @State private var pools: [TopicPool] = []
+    @State private var active = 0
+    @State private var choices: [Int: Int] = [:]
+    @State private var previews: [Int: [Int: TopicDraft]] = [:]
     @State private var loading = false
     @State private var draft = TopicDraft()
-    @State private var cache: [Int: TopicDraft] = [:]
     @State private var filter = ""
 
     private var count: Int { request == 0 ? recommended : request }
 
+    private var currentBooks: [Book] {
+        guard pools.count > 1 else { return books }
+        return books.filter { pools[active].ids.contains($0.sha256) }
+    }
+
+    private func poolName(_ pool: TopicPool) -> String {
+        model.documentTypes.first { $0.category.id == pool.type }?.category.name ?? "Otros tipos"
+    }
+
+    private func switchPool(_ i: Int) {
+        guard !loading, active != i, let k = choices[i], let stored = previews[i]?[k] else { return }
+        previews[active, default: [:]][count] = draft
+        active = i
+        recommended = pools[i].recommended
+        maximum = pools[i].maximum
+        request = k
+        draft = stored
+        filter = ""
+    }
+
+    private var combined: (selected: [String: String], names: [String: String]) {
+        var selected = [String: String](), names = [String: String]()
+        for i in 0..<max(1, pools.count) {
+            guard let item = i == active ? draft : previews[i]?[choices[i] ?? 0] else { continue }
+            let prefix = pools.count > 1 ? "type/\(pools[i].type ?? "other")/" : ""
+            for (hash, term) in item.selected {
+                selected[hash] = prefix + term
+                names[prefix + term] = item.names[item.grouped[term] ?? term] ?? term
+            }
+        }
+        return (selected, names)
+    }
+
     private func choose(_ k: Int) {
         guard !loading, count != k else { return }
-        cache[count] = draft
-        if let stored = cache[k] { draft = stored } else { loading = true }
+        previews[active, default: [:]][count] = draft
+        if let stored = previews[active]?[k] {
+            draft = stored
+            choices[active] = k
+        } else {
+            loading = true
+            generation += 1
+        }
         request = k
     }
 
@@ -614,6 +657,15 @@ private struct SubjectReview: View {
 
     private var controls: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if pools.count > 1 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(pools.indices, id: \.self) { i in
+                            chip("\(poolName(pools[i])) · \(pools[i].ids.count)", active: active == i) { switchPool(i) }
+                        }
+                    }
+                }.disabled(loading)
+            }
             if maximum >= 2 {
                 Text("Cantidad de grupos").font(.subheadline.weight(.semibold))
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -637,13 +689,15 @@ private struct SubjectReview: View {
                 }
                 .disabled(loading)
             }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    chip("Todos", active: filter.isEmpty) { filter = "" }
-                        .accessibilityIdentifier("topics.all")
-                    ForEach(model.documentTypes.filter { $0.books > 0 }, id: \.category.id) { row in
-                        chip(row.category.name, active: filter == row.category.id) { filter = row.category.id }
-                            .accessibilityIdentifier("topics.type." + row.category.name)
+            if pools.count <= 1 || pools[active].type == nil {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        chip("Todos", active: filter.isEmpty) { filter = "" }
+                            .accessibilityIdentifier("topics.all")
+                        ForEach(model.documentTypes.filter { row in currentBooks.contains { $0.category.typeID == row.category.id } }, id: \.category.id) { row in
+                            chip(row.category.name, active: filter == row.category.id) { filter = row.category.id }
+                                .accessibilityIdentifier("topics.type." + row.category.name)
+                        }
                     }
                 }
             }
@@ -723,7 +777,7 @@ private struct SubjectReview: View {
     }
 
     private var review: some View {
-        let groups = Dictionary(grouping: books, by: { draft.grouped[draft.suggestions[$0.sha256] ?? ""] ?? "" })
+        let groups = Dictionary(grouping: currentBooks, by: { draft.grouped[draft.suggestions[$0.sha256] ?? ""] ?? "" })
         let keys = groups.keys.filter { term in
             filter.isEmpty || groups[term]!.contains { $0.category.typeID == filter }
         }.sorted { a, b in
@@ -760,7 +814,7 @@ private struct SubjectReview: View {
             Text(finished ? "Revisar materias" : "Organizando tu biblioteca")
                 .font(.title2.bold())
             if let failure { Text(failure).foregroundStyle(Theme.danger) } else if finished {
-                Text("Compará los grupos. El filtro solo cambia la vista. Aplicar guarda todos los documentos marcados.").font(.subheadline).foregroundStyle(.secondary)
+                Text(pools.count > 1 ? "Cada tipo con 12 o más documentos tiene sus propios grupos. Aplicar guarda los marcados de todas las pestañas." : "Compará los grupos. El filtro solo cambia la vista. Aplicar guarda todos los documentos marcados.").font(.subheadline).foregroundStyle(.secondary)
                 review
             } else {
                 Label(online ? "OCR local y análisis en línea" : "Todo se procesa en este dispositivo", systemImage: online ? "cloud" : "lock")
@@ -773,12 +827,13 @@ private struct SubjectReview: View {
                     .accessibilityIdentifier("subjects.cancel")
                 Spacer()
                 if finished && !loading && failure == nil {
-                    Button("Aplicar (\(draft.selected.count))") {
-                        model.applySubjects(draft.selected, names: draft.grouped.mapValues { draft.names[$0] ?? $0 })
+                    let result = combined
+                    Button("Aplicar (\(result.selected.count))") {
+                        model.applySubjects(result.selected, names: result.names)
                         dismiss()
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(draft.selected.isEmpty)
+                    .disabled(result.selected.isEmpty)
                     .accessibilityIdentifier("subjects.apply")
                 }
             }
@@ -787,8 +842,7 @@ private struct SubjectReview: View {
         #if os(macOS)
         .frame(width: 640, height: 610)
         #endif
-        .task(id: request) {
-            if request != 0, cache[request] != nil { return }
+        .task(id: generation) {
             var fallback: [String: String] = [:]
             if scanner == nil {
                 books = model.allBooks
@@ -813,46 +867,59 @@ private struct SubjectReview: View {
                 let limits: (recommended: Int, maximum: Int)
                 if online {
                     naming = true
-                    do { limits = try await worker.prepareSemantic() }
+                    do {
+                        try await worker.prepareSemantic()
+                        let types = Dictionary(books.map { ($0.sha256, $0.category.typeID) }, uniquingKeysWith: { a, _ in a })
+                        pools = TopicPool.plan(types, books: Category.defaultId)
+                        guard let first = pools.first else { failure = "No hay documentos para analizar."; return }
+                        limits = (first.recommended, first.maximum)
+                    }
                     catch { failure = error.localizedDescription; return }
                 } else { limits = await worker.limits() }
                 recommended = limits.recommended
                 maximum = limits.maximum
             }
             guard !Task.isCancelled, let scanner else { return }
-            let analysis: LibraryTopics.Analysis
-            if online {
-                do { analysis = try await scanner.semanticAnalysis(count: count) }
-                catch { failure = error.localizedDescription; return }
-            } else { analysis = await scanner.analysis(count: maximum >= 2 ? count : nil) }
-            var next = TopicDraft()
-            next.suggestions = online || maximum >= 2 ? analysis.assignments : fallback.merging(analysis.assignments) { _, topic in topic }
-            next.uncertain = analysis.uncertain
-            next.skipped = next.uncertain
-            naming = true
-            let saved = model.topicNames
-            let proposed = await TopicNaming.suggest(evidence: analysis.evidence, saved: saved) { prompt in
-                await generate(prompt)
-            }
-            if Task.isCancelled { return }
-            var canonical: [String: String] = [:]
-            for term in Set(next.suggestions.values).sorted() {
-                let name = saved[term] ?? proposed[term] ?? term
-                let key = TextKey.key(name)
-                let group = canonical[key] ?? name
-                canonical[key] = group
-                next.grouped[term] = group
-                next.names[group] = group
-            }
-            for book in books where !next.uncertain.contains(book.sha256) {
-                if let term = next.suggestions[book.sha256], let name = next.grouped[term],
-                   model.subjectBooks[name]?.contains(book.id) == true {
-                    next.initial.insert(book.sha256)
-                    next.skipped.insert(book.sha256)
+            let targets = online && !finished ? Array(pools.indices) : [active]
+            for i in targets {
+                let k = i == active ? count : pools[i].recommended
+                let analysis: LibraryTopics.Analysis
+                if online {
+                    do { analysis = try await scanner.semanticAnalysis(count: k, pool: pools[i]) }
+                    catch { failure = error.localizedDescription; return }
+                } else { analysis = await scanner.analysis(count: maximum >= 2 ? count : nil) }
+                var next = TopicDraft()
+                next.suggestions = online || maximum >= 2 ? analysis.assignments : fallback.merging(analysis.assignments) { _, topic in topic }
+                next.uncertain = analysis.uncertain
+                next.skipped = next.uncertain
+                naming = true
+                let saved = model.topicNames
+                let proposed = await TopicNaming.suggest(evidence: analysis.evidence, saved: saved) { prompt in
+                    await generate(prompt)
                 }
+                if Task.isCancelled { return }
+                var canonical: [String: String] = [:]
+                for term in Set(next.suggestions.values).sorted() {
+                    let prefix = pools.count > 1 ? "type/\(pools[i].type ?? "other")/" : ""
+                    let name = saved[prefix + term] ?? proposed[term] ?? term
+                    let key = TextKey.key(name)
+                    let group = canonical[key] ?? name
+                    canonical[key] = group
+                    next.grouped[term] = group
+                    next.names[group] = group
+                }
+                for book in books where !next.uncertain.contains(book.sha256) {
+                    if let term = next.suggestions[book.sha256], let name = next.grouped[term],
+                       model.subjectBooks[name]?.contains(book.id) == true {
+                        next.initial.insert(book.sha256)
+                        next.skipped.insert(book.sha256)
+                    }
+                }
+                next.newTerms = Set(next.names.filter { model.subjectBooks[$0.value] == nil }.keys)
+                previews[i, default: [:]][k] = next
+                choices[i] = k
+                if i == active { draft = next }
             }
-            next.newTerms = Set(next.names.filter { model.subjectBooks[$0.value] == nil }.keys)
-            draft = next
             finished = true
             loading = false
         }

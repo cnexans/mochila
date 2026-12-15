@@ -85,8 +85,9 @@ actor SemanticService {
         }
     }
 
-    func analyze(_ count: Int) async throws -> LibraryTopics.Analysis {
-        let groups = LibraryTopics.semanticGroups(vectors, count: count)
+    func analyze(_ count: Int, ids: Set<String>? = nil) async throws -> LibraryTopics.Analysis {
+        let subset = ids.map { keys in vectors.filter { keys.contains($0.key) } } ?? vectors
+        let groups = LibraryTopics.semanticGroups(subset, count: count)
         guard !groups.isEmpty else { throw Failure.unavailable }
         let inputs = groups.map { group in group.prefix(4).compactMap { examples[$0] } }
         let labels: Labels = try await post("categories", ["groups": inputs])
