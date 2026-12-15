@@ -4,7 +4,14 @@ Proyecto Node independiente en Vercel. Ejecutar `node --test` desde este directo
 En producción, configurar como secretos `OPENROUTER_API_KEY` con tope de gasto y
 `DEVICE_SHA256` con el digest SHA-256 hexadecimal del token de instalación.
 Generar el token con 32 bytes aleatorios codificados en hexadecimal, sin salto de línea.
-Copiar únicamente ese token al contenedor Debug en `Library/Caches/semantic-device.key`.
+Copiar únicamente ese token con permisos privados según la plataforma.
+
+- iPad Debug usa `Library/Caches/semantic-device.key` en el contenedor.
+- macOS Debug usa `~/Library/Caches/dev.lecturas.Lecturas/semantic-device.key`.
+- Android usa `cache/semantic-device.key` dentro de `dev.lecturas.app.beta`.
+  Compilar con `./gradlew :app:assembleBeta` desde `lecturas/android`. La beta
+  tiene una biblioteca independiente. Debug y Release mantienen el modo offline.
+
 El sistema puede purgarlo. Para revocarlo, cambiar el digest y volver a desplegar.
 Desplegar desde este directorio con `vercel deploy --prod` verificando antes el proyecto vinculado.
 Mantener los secretos fuera de previews y de los builds de cliente.
