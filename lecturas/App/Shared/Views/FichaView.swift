@@ -373,13 +373,15 @@ struct FichaPane: View {
         let value = pendingSubject ?? model.subject(for: ficha.book) ?? ""
         return Button { showingSubjects = true } label: {
             HStack {
+                Image(systemName: value.isEmpty ? "bookmark" : "bookmark.fill")
                 Text(value.isEmpty ? "Sin categoría" : value).multilineTextAlignment(.leading)
                 Spacer()
                 Image(systemName: "chevron.down")
             }
             .font(AppFont.ui(14, .medium)).foregroundStyle(Theme.accentText)
             .padding(.horizontal, 12).frame(minHeight: 44)
-            .background(Theme.bar, in: RoundedRectangle(cornerRadius: 10))
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.chipBorder))
         }
         .buttonStyle(.plain)
         .popover(isPresented: $showingSubjects) {

@@ -15,6 +15,7 @@ import XCTest
 class PadUITestCase: XCTestCase {
     /// The orientation of every test of the class.
     var orientation: UIDeviceOrientation { .landscapeLeft }
+    var appearance: String { "light" }
     /// Launch environment every launch of the class adds (the narrow-window suites: `LECTURAS_UI_TEST_WIDTH`).
     var baseEnvironment: [String: String] { [:] }
     var shared: SharedLibrary!
@@ -72,7 +73,7 @@ class PadUITestCase: XCTestCase {
         for (k, v) in extra { env[k] = v }
         environment = env
         app.launchEnvironment = env
-        app.launchArguments = ["-AppleLanguages", "(es)", "-AppleLocale", "es_AR", "-LecturasAppearance", "light"] + arguments
+        app.launchArguments = ["-AppleLanguages", "(es)", "-AppleLocale", "es_AR", "-LecturasAppearance", appearance] + arguments
         launches += 1
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: uiTimeout), "the app did not reach the foreground")
