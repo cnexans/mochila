@@ -1,0 +1,3 @@
+libreta.image.v1
+libreta.stroke.v1
+libreta.text.v1

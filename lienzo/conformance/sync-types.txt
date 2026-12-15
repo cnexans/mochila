@@ -1,0 +1,7 @@
+lienzo.board.v1
+lienzo.column.v1
+lienzo.image.v1
+lienzo.link.v1
+lienzo.note.v1
+lienzo.ref.v1
+lienzo.video.v1

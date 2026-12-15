@@ -45,3 +45,7 @@ A board selected alone may contain a reference to an unselected child. Show «Fu
 | App or scope unauthorized | No document names, previews or assets outside the approved selection |
 
 Validate macOS, iPad and Android in every platform pairing and both directions. Automatic discovery, cross-app recognition and safe merging require prototype results. Manual sync, per-app pairing and preserving both versions are the respective fallbacks. A manual button cannot overcome a network that blocks peer traffic.
+
+## Compatibility requirement
+
+Every new Lienzo card or Libreta element must ship with bidirectional sync support on Apple and Android. If a selected document needs an unsupported type, show «Actualizá la app para sincronizar este documento», preserve both local versions and retry after upgrade. Other documents continue normally. Never silently omit, flatten or replace an unknown element.

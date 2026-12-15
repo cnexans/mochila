@@ -32,10 +32,10 @@ Frames use a four-byte unsigned big-endian length including one kind byte. Kind 
 
 | Phase | Messages and required fields | Effect |
 | --- | --- | --- |
-| Negotiate | `HELLO(v,app,adapter,features,maxBytes)` | Require matching app and compatible adapter. Use only common features |
+| Negotiate | `HELLO(v,app,adapter,features,types,maxBytes)` | Require matching app and compatible adapter. Use only common features |
 | Select | `ROOTS(entries)`, `SUBSCRIBE(roots,recursive)`, `SCOPE(epoch)` | Bind the round to the approved selection generation |
 | Compare | `HEADS(entries)`, `HISTORY(doc,rev,parents,digest)` | Compare document heads and request missing ancestry via `WANT_HISTORY(doc,rev)` |
-| Plan | `PLAN(id,doc,base,head,epoch,manifestHash,bytes)` | Bind operation to expected destination head, nullable for new content |
+| Plan | `PLAN(id,doc,base,head,epoch,manifestHash,bytes,requiredTypes)` | Bind operation to expected destination head, nullable for new content |
 | Transfer | `WANT(hash,offset)`, `DATA(hash,offset,length)`, binary frames, `END(hash)` | Fetch manifest first, then missing authorized objects |
 | Apply | `COMMITTED(id,doc,head,manifestHash)` or `CONFLICT(id,heads)` | Advance only acknowledged entries. Continue with independent documents |
 | Finish | `DONE(epoch)` | Release snapshot and record peer status after both directions finish |
@@ -47,6 +47,14 @@ Example head advertisement for an edited notebook
 ```json
 {"type":"HEADS","entries":[{"doc":"52adee8b-36dc-42f3-8b26-7602921dc9a4","rev":"25acdc99-4d91-425c-bf9b-417336160b21","kind":"update","digest":"35d7a97dfcc7e21e17ec3edbb0288296e26b69f92259c92fb7706fb7b9ac70de"}],"last":true}
 ```
+
+## Mandatory type allowlist
+
+Each adapter has a closed set of versioned wire IDs. The app namespace distinguishes `lienzo.image.v1` from `libreta.image.v1`. Never derive IDs from enum names or reuse retired IDs. Swift and Kotlin must map each native kind exhaustively without a default branch. Both test suites compare against the same per-app `conformance/sync-types.txt` and verify inverse lookup. A new type requires a reviewed entry, both codecs, dependency validation and bidirectional payload fixtures before release. Identifier registration alone cannot authorize a codec.
+
+HELLO advertises only IDs with working encoders, decoders and validators. PLAN lists every type required by the resulting document, including unchanged records. Require the entire set to be supported by both peers before requesting objects. Recompute the set from validated records before applying any snapshot, delta, restore or merge. Reject missing, unknown, misdeclared or incompatible types with `ERROR(UNSUPPORTED_TYPE,id)`. Preserve the prior document and pending heads without acknowledgment. Continue independent plans and retry after capability changes. Apply peer grants and selection checks independently of type admission.
+
+Test a new native enum case without a mapping (compilation must fail), duplicate IDs, cross-app IDs, future versions, false capability claims and a mixed document with one unsupported record. Assert no partial writes or acknowledgment and successful retry after upgrade.
 
 ## Incremental transfer and recovery
 
