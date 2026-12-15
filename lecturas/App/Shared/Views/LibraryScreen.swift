@@ -413,12 +413,12 @@ struct ChipsRow: View {
         .padding(.horizontal, width >= 700 ? 20 : 10)
         .frame(height: 52)
         .background(Theme.surface)
-        .alert("Nueva categoría", isPresented: $newCategory) {
+        .alert("Nuevo tipo de documento", isPresented: $newCategory) {
             TextField("Nombre", text: $newCategoryName)
             Button("Crear") { _ = try? model.createCategory(newCategoryName) }
             Button("Cancelar", role: .cancel) {}
         }
-        .alert("Renombrar categoría", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+        .alert("Renombrar tipo de documento", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Nombre", text: $renameText)
             Button("Renombrar") {
                 if let c = renaming { do { try model.renameCategory(c.id, to: renameText) } catch { model.errorMessage = UserFacing.message(error) } }
@@ -446,7 +446,7 @@ struct ChipsRow: View {
                 }.accessibilityIdentifier(chip.id == "guias" ? AXID.chipGuides : AXID.chipCategory(chip.id))
             }
             Divider()
-            Button("Nueva categoría…") { newCategoryName = ""; newCategory = true }
+            Button("Nuevo tipo de documento…") { newCategoryName = ""; newCategory = true }
                 .accessibilityIdentifier(AXID.chipNewCategory)
             ForEach(model.categoryChips.filter(\.isUser)) { chip in
                 Menu("Editar " + chip.name) {

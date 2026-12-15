@@ -75,7 +75,7 @@ struct BookGridView: View {
             Text("\(model.gridSelection.count) \(model.gridSelection.count == 1 ? "seleccionado" : "seleccionados")")
                 .font(AppFont.ui(13, .semibold))
             Spacer()
-            Menu("Categoría") {
+            Menu("Tipo de documento") {
                 ForEach(model.documentTypes, id: \.category.id) { c in
                     Button(c.category.name) { try? model.applyToBooks(Array(model.gridSelection), category: c.category.id, addTags: []) }
                 }

@@ -275,15 +275,15 @@ struct CategorySettings: View {
                 }
             }
         }
-        Button("Nueva categoría") { creating = true; newName = "" }.buttonStyle(AccentButtonStyle(height: 32))
+        Button("Nuevo tipo de documento") { creating = true; newName = "" }.buttonStyle(AccentButtonStyle(height: 32))
         if let error { Text(error).font(AppFont.ui(12)).foregroundStyle(Theme.danger).padding(.top, 8) }
         EmptyView()
-            .alert("Nueva categoría", isPresented: $creating) {
+            .alert("Nuevo tipo de documento", isPresented: $creating) {
                 TextField("Nombre", text: $newName)
                 Button("Crear") { run { _ = try model.createCategory(newName) } }
                 Button("Cancelar", role: .cancel) {}
             }
-            .alert("Renombrar categoría", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            .alert("Renombrar tipo de documento", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
                 TextField("Nombre", text: $newName)
                 Button("Renombrar") { if let c = renaming { run { try model.renameCategory(c.id, to: newName) } } }
                 Button("Cancelar", role: .cancel) {}

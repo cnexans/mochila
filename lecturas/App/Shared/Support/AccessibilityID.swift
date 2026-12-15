@@ -59,6 +59,7 @@ enum AXID {
     static let fichaTags = "ficha.tags"
     static let fichaTagInput = "ficha.tags.input"
     static func fichaTagSuggestion(_ i: Int) -> String { "ficha.tags.suggestion.\(i)" }
+    static let fichaSubject = "ficha.subject"
     static func fichaCategory(_ id: String) -> String { "ficha.category.\(id)" }
     static let fichaSave = "ficha.save"
     static let fichaSkip = "ficha.skip"

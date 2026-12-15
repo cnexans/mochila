@@ -183,6 +183,21 @@ final class LibraryModel: ObservableObject {
         defaults.dictionary(forKey: "library.topicNames") as? [String: String] ?? [:]
     }
 
+    func subject(for book: Book) -> String? { topicsByHash[book.sha256] }
+
+    /// A manual assignment belongs to this document, independently of automatic naming aliases.
+    func assignSubject(_ name: String?, to book: Book) {
+        var subjects = localSubjects
+        let clean = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if clean.isEmpty || TextKey.key(clean) == TextKey.key("Sin categoría") {
+            subjects.removeValue(forKey: book.sha256)
+        } else {
+            subjects[book.sha256] = subjects.values.sorted().first { TextKey.key($0) == TextKey.key(clean) } ?? clean
+        }
+        defaults.set(subjects, forKey: "library.localSubjects")
+        reload()
+    }
+
     func applySubjects(_ subjects: [String: String], names: [String: String] = [:]) {
         let used = Set(subjects.values)
         let cleaned = names.filter { used.contains($0.key) }.mapValues { $0.trimmingCharacters(in: .whitespacesAndNewlines) }

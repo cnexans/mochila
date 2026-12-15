@@ -52,6 +52,9 @@ struct FichaPane: View {
     @State private var suggestion: OfflineOrganization?
     @State private var previewPages: [Int: CGImage] = [:]
     @State private var confirmDelete = false
+    @State private var pendingSubject: String?
+    @State private var newSubject = false
+    @State private var newSubjectName = ""
     @State private var newCategory = false
     @State private var newCategoryName = ""
     var header: AnyView
@@ -108,7 +111,7 @@ struct FichaPane: View {
         .accessibilityIdentifier(AXID.ficha)
         .onChange(of: model.revision) { _, _ in ficha.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: .lecturasFichaSave)) { _ in
-            if footer != nil, ficha.save() { model.advanceWalk() }
+            if footer != nil, saveFicha() { model.advanceWalk() }
         }
         .confirmationDialog("¿Eliminar «\(ficha.book.title)»?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Eliminar", role: .destructive) { model.delete([ficha.book.id]) }
@@ -116,7 +119,14 @@ struct FichaPane: View {
         } message: {
             Text("Se borran el libro, sus anotaciones y sus notas. El archivo original no se toca.")
         }
-        .alert("Nueva categoría", isPresented: $newCategory) {
+        .alert("Nueva categoría", isPresented: $newSubject) {
+            TextField("Nombre", text: $newSubjectName)
+            Button("Asignar") { chooseSubject(newSubjectName.trimmingCharacters(in: .whitespacesAndNewlines)) }
+                .disabled(newSubjectName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                          TextKey.key(newSubjectName) == TextKey.key("Sin categoría"))
+            Button("Cancelar", role: .cancel) {}
+        }
+        .alert("Nuevo tipo de documento", isPresented: $newCategory) {
             TextField("Nombre", text: $newCategoryName)
             Button("Crear") {
                 do {
@@ -280,7 +290,7 @@ struct FichaPane: View {
             if let w = ficha.warning { Label(w, systemImage: "exclamationmark.circle").font(AppFont.ui(12.5)).foregroundStyle(Color.orange) }
             VStack(alignment: .leading, spacing: 8) {
                 if editing { offlineChoices }
-                label("Categoría")
+                label("Tipo de documento")
                 FlowLayout(spacing: 8) {
                     ForEach(model.documentTypes, id: \.category.id) { c in
                         let on = LecturasCore.Category.typeID(ficha.categoryId) == c.category.id
@@ -299,12 +309,16 @@ struct FichaPane: View {
                         .accessibilityIdentifier(AXID.fichaCategory(c.category.id))
                     }
                     Button { newCategoryName = ""; newCategory = true } label: {
-                        Text("+ Nueva categoría").font(AppFont.ui(13, .medium)).foregroundStyle(Theme.text)
+                        Text("+ Nuevo tipo").font(AppFont.ui(13, .medium)).foregroundStyle(Theme.text)
                             .padding(.horizontal, 13).frame(height: 32)
                             .overlay(Capsule().strokeBorder(Theme.chipBorder, style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
                     }
                     .buttonStyle(.plain)
                 }
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                label("Categoría")
+                subjectMenu
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text("Cargado el \(Format.date(ficha.book.addedAt, timeZone: .current))")
@@ -363,8 +377,52 @@ struct FichaPane: View {
         }
     }
 
+    private var subjectMenu: some View {
+        let value = pendingSubject ?? model.subject(for: ficha.book) ?? ""
+        return Menu {
+            Button("Sin categoría") { chooseSubject("") }
+            Button("Nueva categoría…") { newSubjectName = ""; newSubject = true }
+            Divider()
+            ForEach(model.subjectBooks.keys.filter { $0 != "Sin categoría" }.sorted {
+                $0.localizedStandardCompare($1) == .orderedAscending
+            }, id: \.self) { name in
+                Button { chooseSubject(name) } label: {
+                    if value == name { Label(name, systemImage: "checkmark") }
+                    else { Text(name) }
+                }
+            }
+        } label: {
+            HStack {
+                Text(value.isEmpty ? "Sin categoría" : value).multilineTextAlignment(.leading)
+                Spacer()
+                Image(systemName: "chevron.down")
+            }
+            .font(AppFont.ui(14, .medium)).foregroundStyle(Theme.accentText)
+            .padding(.horizontal, 12).frame(minHeight: 44)
+            .background(Theme.bar, in: RoundedRectangle(cornerRadius: 10))
+        }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden)
+        .accessibilityLabel("Categoría")
+        .accessibilityValue(value.isEmpty ? "Sin categoría" : value)
+        .accessibilityIdentifier(AXID.fichaSubject)
+    }
+
+    private func chooseSubject(_ name: String) {
+        if editing { pendingSubject = name }
+        else { model.assignSubject(name, to: ficha.book) }
+    }
+
+    private func saveFicha() -> Bool {
+        guard ficha.save() else { return false }
+        if let pendingSubject {
+            model.assignSubject(pendingSubject, to: ficha.book)
+            self.pendingSubject = nil
+        }
+        return true
+    }
+
     private func saveEdits() {
-        if ficha.save() { editing = false }
+        if saveFicha() { editing = false }
     }
 
     // MARK: Actions (view mode)
@@ -373,7 +431,7 @@ struct FichaPane: View {
         Group {
             if editing {
                 HStack(spacing: 10) {
-                    Button("Cancelar") { ficha.revert(); editing = false }.buttonStyle(BorderedButtonStyle())
+                    Button("Cancelar") { ficha.revert(); pendingSubject = nil; editing = false }.buttonStyle(BorderedButtonStyle())
                     Spacer()
                     Button("Guardar") { saveEdits() }
                         .buttonStyle(AccentButtonStyle())

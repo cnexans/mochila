@@ -253,7 +253,7 @@ struct ApplyToAllSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Aplicar a los \(bookIds.count) libros").font(AppFont.ui(17, .semibold))
-            Text("Categoría").font(AppFont.ui(12.5, .semibold)).foregroundStyle(Theme.text2)
+            Text("Tipo de documento").font(AppFont.ui(12.5, .semibold)).foregroundStyle(Theme.text2)
             FlowLayout(spacing: 8) {
                 ForEach(model.documentTypes, id: \.category.id) { c in
                     Chip(title: c.category.name, selected: category == c.category.id) {

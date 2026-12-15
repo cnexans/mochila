@@ -363,6 +363,23 @@ extension LibraryModelTests {
 }
 
 extension LibraryModelTests {
+    func testManualSubjectPersistsWithoutChangingTypeOrOtherAssignments() throws {
+        let a = try t.addPDF("manual.pdf", title: "Manual", author: "Ana", pages: 2, index: false)
+        let b = try t.addPDF("other.pdf", title: "Otro", author: "Leo", pages: 3, index: false)
+        let prefs = UserDefaults(suiteName: UUID().uuidString)!
+        let model = try LibraryModel(library: t.library, defaults: prefs)
+        model.applySubjects([b.sha256: "Física"])
+        model.assignSubject("  física ", to: a)
+        XCTAssertEqual(model.subjectBooks["Física"], [a.id, b.id])
+        model.assignSubject("Óptica", to: a)
+        let reopened = try LibraryModel(library: t.library, defaults: prefs)
+        XCTAssertEqual(reopened.subject(for: a), "Óptica")
+        XCTAssertEqual(try t.library.requireBook(a.id).category.id, a.category.id)
+        reopened.assignSubject(nil, to: a)
+        XCTAssertEqual(reopened.subjectBooks["Sin categoría"], [a.id])
+        XCTAssertEqual(reopened.subject(for: b), "Física")
+    }
+
     func testGalleryScopesIdenticalTopicNamesByType() throws {
         let book = try t.addPDF("a.pdf", title: "Manual", author: "Ana", pages: 2, index: false)
         let paper = try t.addPDF("b.pdf", title: "Artículo", author: "Leo", pages: 3, index: false)

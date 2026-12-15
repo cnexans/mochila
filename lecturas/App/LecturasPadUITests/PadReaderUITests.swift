@@ -159,6 +159,27 @@ final class PadReaderUITests: PadUITestCase {
 
 @MainActor
 final class PadLibraryUITests: PadUITestCase {
+    func testFichaAssignAndClearSubject() throws {
+        try shared.addPDF("Manual", pages: 2, index: false)
+        launch()
+        tap(AXID.focusFicha)
+        XCTAssertTrue(app.staticTexts["Tipo de documento"].waitForExistence(timeout: uiTimeout))
+        tap(AXID.fichaSubject)
+        app.buttons["Nueva categoría…"].tap()
+        let alert = app.alerts.firstMatch
+        let field = alert.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: uiTimeout))
+        field.tap()
+        field.typeText("Óptica")
+        alert.buttons["Asignar"].tap()
+        XCTAssertTrue(waitUntil { self.element(AXID.fichaSubject).value as? String == "Óptica" })
+        tap(AXID.fichaClose)
+        tap(AXID.focusFicha)
+        tap(AXID.fichaSubject)
+        app.buttons["Sin categoría"].tap()
+        XCTAssertTrue(waitUntil { self.element(AXID.fichaSubject).value as? String == "Sin categoría" })
+    }
+
     func testViewModesSwitchFocusGridAndTopics() throws {
         let book = try shared.addPDF("Vista", pages: 2, index: false)
         launch()
