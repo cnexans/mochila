@@ -204,3 +204,16 @@ extension OfflineTests {
     }
 }
 #endif
+
+final class SemanticTests: XCTestCase {
+    func testSignedVectorsAndEquivalentLabels() {
+        let vectors = ["a": [1.0, 0], "b": [0.9, -0.1], "c": [-1, 0], "d": [-1, 0.1]]
+        let groups = LibraryTopics.semanticGroups(vectors, count: 2)
+        XCTAssertEqual(Set(groups.map { $0.sorted().joined() }), ["ab", "cd"])
+        let result = LibraryTopics.namedGroups(groups, names: ["Tema", "Tema"])
+        XCTAssertEqual(result.assignments.count, 4)
+        XCTAssertEqual(Set(result.assignments.values), ["Tema"])
+        XCTAssertTrue(LibraryTopics.semanticGroups(["a":[0]], count: 2).isEmpty)
+        XCTAssertEqual(LibraryTopics.semanticGroups(["a":[1],"b":[1]], count: 4).count, 1)
+    }
+}

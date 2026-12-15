@@ -216,3 +216,72 @@ public enum TopicNaming {
         return names
     }
 }
+
+extension LibraryTopics {
+    /// Spherical K-means for dense signed embeddings. Closest examples come first.
+    public static func semanticGroups(_ input: [String: [Double]], count: Int) -> [[String]] {
+        let ids = input.keys.sorted()
+        guard let first = ids.first, let dimension = input[first]?.count, dimension > 0 else { return [] }
+        func dot(_ a: [Double], _ b: [Double]) -> Double {
+            var result = 0.0
+            for i in a.indices { result += a[i] * b[i] }
+            return result
+        }
+        func unit(_ v: [Double]) -> [Double] {
+            let length = sqrt(dot(v, v))
+            return length.isFinite && length > 0 ? v.map { $0 / length } : []
+        }
+        let vectors = ids.map { unit(input[$0]!) }
+        guard vectors.allSatisfy({ $0.count == dimension }) else { return [] }
+        func center(_ members: [Int]) -> [Double] {
+            var sum = Array(repeating: 0.0, count: dimension)
+            for i in members {
+                for d in sum.indices { sum[d] += vectors[i][d] }
+            }
+            let normalized = unit(sum)
+            return normalized.isEmpty ? vectors[members[0]] : normalized
+        }
+        let indices = Array(ids.indices)
+        let mean = center(indices)
+        var centers = [[Double]]()
+        var priority = vectors.map { 1 + dot($0, mean) }
+        for _ in 0..<min(32, max(1, count)) {
+            guard let i = indices.max(by: { priority[$0] < priority[$1] }),
+                  priority[i] > 1e-9 else { break }
+            centers.append(vectors[i])
+            for j in indices {
+                let distance = 1 - dot(vectors[j], vectors[i])
+                priority[j] = centers.count == 1 ? distance : min(priority[j], distance)
+            }
+        }
+        var previous = [[Int]]()
+        for _ in 0..<20 {
+            if Task.isCancelled { return [] }
+            var groups = Array(repeating: [Int](), count: centers.count)
+            for i in indices {
+                var best = 0, score = -Double.infinity
+                for j in centers.indices {
+                    let value = dot(vectors[i], centers[j])
+                    if value > score { best = j; score = value }
+                }
+                groups[best].append(i)
+            }
+            groups.removeAll { $0.isEmpty }
+            if previous == groups { break }
+            previous = groups
+            centers = groups.map(center)
+        }
+        return previous.enumerated().map { j, members in
+            members.sorted { dot(vectors[$0], centers[j]) > dot(vectors[$1], centers[j]) }.map { ids[$0] }
+        }
+    }
+
+    public static func namedGroups(_ groups: [[String]], names: [String]) -> Analysis {
+        var result = Analysis()
+        guard groups.count == names.count else { return result }
+        for (members, name) in zip(groups, names) {
+            for id in members { result.assignments[id] = name }
+        }
+        return result
+    }
+}
