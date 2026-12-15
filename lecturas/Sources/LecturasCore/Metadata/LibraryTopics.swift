@@ -151,7 +151,9 @@ public enum LibraryTopics {
                 let confident = members.count >= 3 && (similarity >= 0.32 ||
                     (term.contains(" ") && vectors[i][term] != nil && supportCounts[term]! >= 3))
                 if confident || count != nil { output.assignments[ids[i]] = label }
-                if !confident && count != nil { output.uncertain.insert(ids[i]) }
+                // A broad centroid can group unrelated subclusters. Check label evidence separately.
+                let sharesLabel = vectors[i][term] != nil || term.split(separator: " ").contains { vectors[i][String($0)] != nil }
+                if count != nil && (!confident || !sharesLabel) { output.uncertain.insert(ids[i]) }
             }
         }
         return output

@@ -130,7 +130,8 @@ object LibraryTopics {
                 val confident = members.size >= 3 && (similarity >= 0.32 ||
                     (' ' in term && term in vectors[i] && support.getValue(term) >= 3))
                 if (confident || count != null) output[ids[i]] = term.replaceFirstChar { it.uppercase() }
-                if (!confident && count != null) uncertain.add(ids[i])
+                val sharesLabel = term in vectors[i] || term.split(" ").any { it in vectors[i] }
+                if (count != null && (!confident || !sharesLabel)) uncertain.add(ids[i])
             }
         }
         return output
