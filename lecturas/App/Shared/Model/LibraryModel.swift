@@ -75,8 +75,19 @@ final class LibraryModel: ObservableObject {
         }
     }
 
+    var availableSubjects: [String] {
+        let names: Set<String>
+        if selectedCategories.isEmpty {
+            names = Set(subjectBooks.keys)
+        } else {
+            names = Set(allBooks.lazy.filter { self.selectedCategories.contains($0.category.id) }
+                .map { self.topicsByHash[$0.sha256] ?? "Sin categoría" })
+        }
+        return names.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
     var filteredType: CategoryChip {
-        let types = categoryChips.filter { isSelected($0) }
+        let types = selectedCategories.isEmpty ? [] : categoryChips.filter { isSelected($0) }
         if let only = types.first, only.ids == selectedCategories { return only }
         return CategoryChip(id: selectedCategories.sorted().joined(separator: ","),
                             name: selectedCategories.isEmpty ? "Todos" : "Tipos (\(types.count))",
@@ -195,7 +206,11 @@ final class LibraryModel: ObservableObject {
             let hidden = excludedIds
             allBooks = raw.filter { !hidden.contains($0.id) }
             topicsByHash = localSubjects
-            subjectBooks = Dictionary(grouping: allBooks) { topicsByHash[$0.sha256] ?? "Sin categoría" }.mapValues { Set($0.map(\.id)) }
+            var index: [String: Set<String>] = [:]
+            for book in allBooks {
+                index[topicsByHash[book.sha256] ?? "Sin categoría", default: []].insert(book.id)
+            }
+            subjectBooks = index
             if !selectedSubjects.isSubset(of: subjectBooks.keys) { selectedSubjects.formIntersection(subjectBooks.keys) }
             categories = try library.categories()
             tagCounts = try library.tags()

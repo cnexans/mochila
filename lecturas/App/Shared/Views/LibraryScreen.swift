@@ -464,7 +464,7 @@ struct ChipsRow: View {
     }
 
     private var categoryMenu: some View {
-        let names = model.galleryGroups(for: model.filteredType).keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        let names = model.availableSubjects
         let selected = model.selectedSubjects
         return Menu {
             Button("Todas las categorías") { model.selectedSubjects = [] }

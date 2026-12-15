@@ -400,6 +400,7 @@ extension LibraryModelTests {
         m.reload()
         XCTAssertEqual(m.subjectBooks["Sin categoría"], [a.id, b.id])
         m.applySubjects([a.sha256: "Matemáticas", b.sha256: "Juegos de rol"])
+        XCTAssertEqual(m.availableSubjects, ["Juegos de rol", "Matemáticas"])
         m.selectedSubjects = ["Matemáticas"]
         XCTAssertEqual(m.books.map(\.id), [a.id])
         XCTAssertTrue(try Search.run(lib, query: "Rol", filter: m.filter).metadata.isEmpty)
@@ -408,6 +409,7 @@ extension LibraryModelTests {
         m.toggleTag("Redes")
         XCTAssertEqual(m.books.map(\.id), [a.id])
         m.selectedCategories = [try XCTUnwrap(lib.book(id: b.id)).category.id]
+        XCTAssertEqual(m.availableSubjects, ["Juegos de rol"])
         XCTAssertTrue(m.books.isEmpty)
         m.clearFilters()
         XCTAssertEqual(m.books.count, 2)
