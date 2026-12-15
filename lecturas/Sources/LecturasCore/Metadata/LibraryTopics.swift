@@ -285,3 +285,28 @@ extension LibraryTopics {
         return result
     }
 }
+
+/// Independent semantic corpora. Small types share a pool, never a larger type's centroids.
+public struct TopicPool: Sendable {
+    public let type: String?
+    public let ids: Set<String>
+    public let recommended: Int
+    public var maximum: Int { min(32, ids.count) }
+
+    public static func plan(_ types: [String: String], books: String, minimum: Int = 12) -> [TopicPool] {
+        let partitions = Dictionary(grouping: types.keys) { types[$0]! }
+        var result = [TopicPool]()
+        var small = Set<String>()
+        func pool(_ type: String?, _ ids: Set<String>) -> TopicPool {
+            let k = Int(sqrt(Double(ids.count) * (type == books ? 1 : 2)))
+            return TopicPool(type: type, ids: ids, recommended: min(32, ids.count, max(2, k)))
+        }
+        for type in partitions.keys.sorted() {
+            let ids = partitions[type]!
+            if ids.count >= minimum { result.append(pool(type, Set(ids))) }
+            else { small.formUnion(ids) }
+        }
+        if !small.isEmpty { result.append(pool(nil, small)) }
+        return result
+    }
+}

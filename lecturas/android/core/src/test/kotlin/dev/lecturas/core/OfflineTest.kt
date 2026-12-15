@@ -81,3 +81,16 @@ class SemanticGroupsTest {
         assertEquals(0, SemanticGroups(emptyMap()).groups(4).size)
     }
 }
+
+class TopicPoolTest {
+    @Test fun thresholdCoverageAndGranularity() {
+        val types = mutableMapOf("x" to "guides", "y" to "notes")
+        repeat(12) { types["b$it"] = "books"; types["p$it"] = "papers" }
+        val pools = TopicPool.plan(types, "books")
+        assertEquals(listOf(3, 4, 2), pools.map { it.recommended })
+        assertEquals(setOf("x", "y"), pools.last().ids)
+        assertEquals(types.keys.sorted(), pools.flatMap { it.ids }.sorted())
+        assertEquals(1, TopicPool.plan(mapOf("x" to "books"), "books").single().recommended)
+        assertEquals(0, TopicPool.plan(emptyMap(), "books").size)
+    }
+}

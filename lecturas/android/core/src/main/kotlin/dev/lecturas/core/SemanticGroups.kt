@@ -65,3 +65,23 @@ class SemanticGroups(input: Map<String, DoubleArray>) {
         }
     }
 }
+
+/** Small types share a pool, never a larger type's centroids. */
+data class TopicPool(val type: String?, val ids: Set<String>, val recommended: Int) {
+    val maximum get() = minOf(32, ids.size)
+    companion object {
+        fun plan(types: Map<String, String>, books: String, minimum: Int = 12): List<TopicPool> {
+            val result = mutableListOf<TopicPool>()
+            val small = mutableSetOf<String>()
+            fun pool(type: String?, ids: Set<String>): TopicPool {
+                val k = sqrt(ids.size * if (type == books) 1.0 else 2.0).toInt()
+                return TopicPool(type, ids, minOf(32, ids.size, maxOf(2, k)))
+            }
+            for ((type, ids) in types.keys.groupBy { types.getValue(it) }.toSortedMap()) {
+                if (ids.size >= minimum) result += pool(type, ids.toSet()) else small.addAll(ids)
+            }
+            if (small.isNotEmpty()) result += pool(null, small)
+            return result
+        }
+    }
+}

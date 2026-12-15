@@ -217,3 +217,16 @@ final class SemanticTests: XCTestCase {
         XCTAssertEqual(LibraryTopics.semanticGroups(["a":[1],"b":[1]], count: 4).count, 1)
     }
 }
+
+final class TopicPoolTests: XCTestCase {
+    func testThresholdCoverageAndGranularity() {
+        var types = ["x":"guides", "y":"notes"]
+        for i in 0..<12 { types["b\(i)"] = "books"; types["p\(i)"] = "papers" }
+        let pools = TopicPool.plan(types, books: "books")
+        XCTAssertEqual(pools.map(\.recommended), [3, 4, 2])
+        XCTAssertEqual(pools.last?.ids, ["x", "y"])
+        XCTAssertEqual(pools.flatMap(\.ids).sorted(), types.keys.sorted())
+        XCTAssertEqual(TopicPool.plan(["x":"books"], books: "books").first?.recommended, 1)
+        XCTAssertTrue(TopicPool.plan([:], books: "books").isEmpty)
+    }
+}
