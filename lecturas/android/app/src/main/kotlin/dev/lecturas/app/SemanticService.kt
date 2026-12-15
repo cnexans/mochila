@@ -1,6 +1,6 @@
 package dev.lecturas.app
 
-import dev.lecturas.core.SemanticGroups
+import dev.lecturas.core.SemanticTopics
 import dev.lecturas.core.Category
 import dev.lecturas.core.TopicPool
 import kotlinx.coroutines.currentCoroutineContext
@@ -55,52 +55,70 @@ internal class SemanticService(private val cache: File) {
         return String(data, 0, minOf(bytes, data.size), Charsets.UTF_8)
     }
 
-    suspend fun prepare(samples: Map<String, String>) {
+    suspend fun prepare(titles: Map<String, String>, samples: Map<String, String>) {
         val dir = File(cache, "embedding-small-512-v1").apply { mkdirs() }
         val vectors = mutableMapOf<String, DoubleArray>()
-        data class Pending(val id: String, val text: String, val file: File)
+        val inputs = mutableMapOf<String, Pair<String, String>>()
+        val seen = mutableSetOf<String>()
+        data class Pending(val text: String, val file: File)
         val pending = mutableListOf<Pending>()
-        val whitespace = Regex("\\s+")
-        for ((id, sample) in samples) {
+        for ((id, raw) in titles) {
             currentCoroutineContext().ensureActive()
-            val text = sample.trim().replace(whitespace, " ").limit(1596)
+            val title = raw.trim().limit(400)
+            val text = SemanticTopics.sample(title, samples[id].orEmpty())
             if (text.isBlank()) continue
-            examples[id] = text.limit(220)
-            val digest = MessageDigest.getInstance("SHA-256").digest(text.toByteArray())
-            val file = File(dir, digest.joinToString("") { "%02x".format(it) })
-            val cached = if (file.isFile) runCatching { vector(JSONArray(file.readText())) }.getOrNull() else null
-            if (cached != null) vectors[id] = cached else pending.add(Pending(id, text, file))
+            val headline = title.ifBlank { text }
+            examples[id] = headline.limit(140)
+            inputs[id] = headline to text
+            for (value in listOf(headline, text)) {
+                if (!seen.add(value)) continue
+                val digest = MessageDigest.getInstance("SHA-256").digest(value.toByteArray())
+                val file = File(dir, digest.joinToString("") { "%02x".format(it) })
+                val cached = if (file.isFile) runCatching { vector(JSONArray(file.readText())) }.getOrNull() else null
+                if (cached != null) vectors[value] = cached else pending.add(Pending(value, file))
+            }
         }
-        for (batch in pending.chunked(12)) {
+        for (batch in pending.chunked(16)) {
             val result = post("embeddings", JSONObject().put("texts", JSONArray(batch.map { it.text }))).getJSONArray("vectors")
             require(result.length() == batch.size)
             batch.forEachIndexed { index, item ->
                 val row = result.getJSONArray(index)
-                vectors[item.id] = vector(row)
+                vectors[item.text] = vector(row)
                 runCatching { item.file.writeText(row.toString()) }
             }
         }
-        embeddings = vectors
+        embeddings = inputs.mapValues { (_, pair) ->
+            SemanticTopics.blend(vectors.getValue(pair.first), vectors.getValue(pair.second))
+        }
     }
 
-    suspend fun analyze(count: Int, pool: TopicPool): Map<String, String> {
+    suspend fun analyze(count: Int, pool: TopicPool): Pair<Map<String, String>, Set<String>> {
         val context = currentCoroutineContext()
-        val groups = SemanticGroups(embeddings.filterKeys { it in pool.ids }).groups(count) { context.ensureActive() }
+        val (groups, pending) = SemanticTopics.cluster(embeddings.filterKeys { it in pool.ids }, count) { context.ensureActive() }
         if (groups.isEmpty()) throw Failure("No hay documentos para analizar.")
-        val input = JSONArray(groups.map { it.take(4).map(examples::getValue) })
+        val chosen = groups.map(SemanticTopics::examples)
+        val input = JSONArray(chosen.map { it.map(examples::getValue) })
         val profile = when (Category.builtins.firstOrNull { it.id == pool.type }?.slug) {
             "papers" -> "papers"
             "guias-practicas" -> "guides"
             else -> if (pool.type == Category.defaultId) "books" else "general"
         }
-        val names = post("categories", JSONObject().put("groups", input).put("profile", profile)).getJSONArray("names")
+        val response = post("categories", JSONObject().put("groups", input).put("profile", profile).put("review", true))
+        val names = response.getJSONArray("names")
+        val flagged = response.getJSONArray("pending")
+        val uncertain = pending.toMutableSet()
+        for (i in 0 until flagged.length()) {
+            val pair = flagged.getJSONArray(i)
+            uncertain.add(chosen[pair.getInt(0)][pair.getInt(1)])
+        }
         require(names.length() == groups.size)
-        return buildMap {
+        val assignments = buildMap<String, String> {
             groups.forEachIndexed { i, ids ->
                 val name = names.getString(i).trim()
                 require(name.isNotBlank())
                 ids.forEach { put(it, name) }
             }
         }
+        return assignments to uncertain
     }
 }

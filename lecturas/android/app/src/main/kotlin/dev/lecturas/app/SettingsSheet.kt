@@ -102,7 +102,7 @@ fun SettingsSheet(model: LibraryModel, onDismiss: () -> Unit) {
     if (consent) AlertDialog(
         onDismissRequest = { consent = false },
         title = { Text("¿Categorizar en línea?") },
-        text = { Text("Se enviarán el tipo de documento, títulos y fragmentos de hasta 1.600 bytes por documento a Mochila, OpenRouter y proveedores de IA. Al cambiar la cantidad de grupos se enviarán ejemplos para nombrarlos. El OCR se hace en tu dispositivo.") },
+        text = { Text("Se enviarán el tipo de documento, el título y una muestra de fragmentos distribuidos de hasta 1.600 bytes por documento a Mochila, OpenRouter y proveedores de IA. Se usarán hasta ocho ejemplos por grupo para nombrarlo y señalar casos dudosos. El OCR se hace en tu dispositivo.") },
         confirmButton = { TextButton(onClick = { consent = false; online = true; review = true }) {
             Text("Enviar muestras y analizar")
         } },
@@ -162,7 +162,7 @@ fun SettingsSheet(model: LibraryModel, onDismiss: () -> Unit) {
 
             Section("Categorías")
             TextButton(onClick = { online = false; review = true }) { Text("Indexar y categorizar sin conexión") }
-            if (service.available) TextButton(onClick = { consent = true }) { Text("Categorizar en línea · Beta 1.6") }
+            if (service.available) TextButton(onClick = { consent = true }) { Text("Categorizar en línea · Beta 1.7") }
             Section("Tipos de documento")
             for (c in categories) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {

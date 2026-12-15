@@ -680,7 +680,7 @@ internal fun SubjectReview(model: LibraryModel, service: SemanticService?, close
                             val indexed = lib.requireBook(id)
                             check(indexed.textState == TextState.DONE || indexed.textState == TextState.NONE)
                             val text = lib.topicSample(indexed)
-                            samples[book.sha256] = if (service == null) text else book.title.take(160) + " " + text
+                            samples[book.sha256] = text
                             if (service == null) OfflineOrganization.subject(text) else null
                         }
                         if (name != null) proposals[book] = name
@@ -695,7 +695,7 @@ internal fun SubjectReview(model: LibraryModel, service: SemanticService?, close
                 }
                 phase = 1
                 if (service != null) {
-                    withContext(Dispatchers.IO) { service.prepare(samples) }
+                    withContext(Dispatchers.IO) { service.prepare(books.filter { it.sha256 in samples }.associate { it.sha256 to it.title }, samples) }
                     pools = TopicPool.plan(books.associate { it.sha256 to it.category.typeId }, dev.lecturas.core.Category.defaultId)
                     if (pools.isEmpty()) throw SemanticService.Failure("No hay documentos para analizar.")
                     recommended = pools.first().recommended
@@ -713,7 +713,11 @@ internal fun SubjectReview(model: LibraryModel, service: SemanticService?, close
                 val item = if (i == poolIndex) draft else TopicDraft()
                 if (maximum >= 2) item.proposals.clear()
                 val evidence = mutableMapOf<String, String>()
-                val topics = if (service != null) withContext(Dispatchers.IO) { service.analyze(k, pools[i]) }
+                val topics = if (service != null) {
+                    val (assignments, uncertain) = withContext(Dispatchers.IO) { service.analyze(k, pools[i]) }
+                    item.uncertain.addAll(uncertain)
+                    assignments
+                }
                 else withContext(Dispatchers.Default) {
                     LibraryTopics.analyze(checkNotNull(corpus), k.takeIf { maximum >= 2 }, evidence, item.uncertain) { !isActive }
                 }
