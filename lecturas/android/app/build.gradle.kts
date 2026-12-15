@@ -24,6 +24,11 @@ android {
     }
 
     buildTypes {
+        create("beta") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".beta"
+            matchingFallbacks += "debug"
+        }
         release {
             isMinifyEnabled = false
         }

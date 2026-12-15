@@ -610,12 +610,15 @@ private class TopicDraft {
 }
 
 @Composable
-internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
+internal fun SubjectReview(model: LibraryModel, service: SemanticService?, close: () -> Unit) {
     var total by remember { mutableStateOf(0) }
     var phase by remember { mutableStateOf(0) }
     var progress by remember { mutableStateOf(0) }
     var done by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(0) }
+    var recommended by remember { mutableStateOf(0) }
+    var maximum by remember { mutableStateOf(0) }
+    var failure by remember { mutableStateOf<String?>(null) }
     var corpus by remember { mutableStateOf<LibraryTopics.Corpus?>(null) }
     var books by remember { mutableStateOf(emptyList<Book>()) }
     val cache = remember { mutableMapOf<Int, TopicDraft>() }
@@ -628,7 +631,7 @@ internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
     val skipped = draft.skipped
     val initial = draft.initial
     fun choose(k: Int) {
-        if (!done || k == (if (count == 0) corpus?.recommended else count)) return
+        if (!done || k == (if (count == 0) recommended else count)) return
         val stored = cache[k]
         draft = stored ?: TopicDraft()
         done = stored != null
@@ -638,7 +641,7 @@ internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
     LaunchedEffect(model, count) {
         if (done) return@LaunchedEffect
         try {
-            if (corpus == null) {
+            if (corpus == null && maximum == 0) {
                 val lib = withContext(Dispatchers.IO) { model.library }
                 books = withContext(Dispatchers.IO) { lib.books() }
                 total = books.size
@@ -661,8 +664,8 @@ internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
                             val indexed = lib.requireBook(id)
                             check(indexed.textState == TextState.DONE || indexed.textState == TextState.NONE)
                             val text = lib.topicSample(indexed)
-                            samples[book.sha256] = text
-                            OfflineOrganization.subject(text)
+                            samples[book.sha256] = if (service == null) text else book.title.take(160) + " " + text
+                            if (service == null) OfflineOrganization.subject(text) else null
                         }
                         if (name != null) proposals[book] = name
                     } catch (e: kotlinx.coroutines.CancellationException) {
@@ -675,13 +678,24 @@ internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
                     }
                 }
                 phase = 1
-                corpus = withContext(Dispatchers.Default) { LibraryTopics.prepare(samples) { !isActive } }
+                if (service != null) {
+                    withContext(Dispatchers.IO) { service.prepare(samples) }
+                    recommended = service.recommended
+                    maximum = service.maximum
+                } else {
+                    val data = withContext(Dispatchers.Default) { LibraryTopics.prepare(samples) { !isActive } }
+                    corpus = data
+                    recommended = data.recommended
+                    maximum = data.maximum
+                }
             }
-            val data = checkNotNull(corpus)
-            val k = if (count == 0) data.recommended else count
-            if (data.maximum >= 2) proposals.clear()
+            val k = if (count == 0) recommended else count
+            if (maximum >= 2) proposals.clear()
             val evidence = mutableMapOf<String, String>()
-            val topics = withContext(Dispatchers.Default) { LibraryTopics.analyze(data, k.takeIf { data.maximum >= 2 }, evidence, draft.uncertain) { !isActive } }
+            val topics = if (service != null) withContext(Dispatchers.IO) { service.analyze(k) }
+            else withContext(Dispatchers.Default) {
+                LibraryTopics.analyze(checkNotNull(corpus), k.takeIf { maximum >= 2 }, evidence, draft.uncertain) { !isActive }
+            }
             val saved = model.topicNames
             phase = 2
             val suggested = localTopicNames(evidence, saved)
@@ -703,7 +717,13 @@ internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
             cache[k] = draft
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
-        } catch (_: Exception) { failed++ }
+        } catch (e: Exception) {
+            if (service != null) {
+                failure = (e as? SemanticService.Failure)?.message ?: "No se pudo completar el análisis. Probá más tarde o usá el modo sin conexión."
+                return@LaunchedEffect
+            }
+            failed++
+        }
         done = true
     }
     val selected = if (!done) emptyMap() else proposals.filter { (b, term) -> b.id !in skipped && !names[groups[term]].isNullOrBlank() }
@@ -712,16 +732,16 @@ internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
         title = { Text(if (done) "Revisar materias" else "Organizando tu biblioteca") },
         text = {
             Column {
-                if (!done) IndexProgressPanel(progress, total, phase)
+                if (failure != null) Text(failure.orEmpty())
+                else if (!done) IndexProgressPanel(progress, total, phase, service != null)
                 else {
-                    val data = corpus
-                    if (data != null && data.maximum >= 2) {
+                    if (maximum >= 2) {
                         Text("Cantidad de grupos")
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val active = if (count == 0) data.recommended else count
-                            LChip("Auto · ${data.recommended}", active == data.recommended, { choose(data.recommended) })
-                            val options = (listOf(4, 8, 10, 16) + (2..data.maximum)).distinct()
-                            for (k in options.filter { it <= data.maximum && it != data.recommended }) {
+                            val active = if (count == 0) recommended else count
+                            LChip("Auto · ${recommended}", active == recommended, { choose(recommended) })
+                            val options = (listOf(4, 8, 10, 16) + (2..maximum)).distinct()
+                            for (k in options.filter { it <= maximum && it != recommended }) {
                                 LChip("$k", active == k, { choose(k) })
                             }
                         }
@@ -802,7 +822,7 @@ private suspend fun localTopicNames(evidence: Map<String, String>, saved: Map<St
 }
 
 @Composable
-private fun IndexProgressPanel(completed: Int, total: Int, phase: Int) {
+private fun IndexProgressPanel(completed: Int, total: Int, phase: Int, online: Boolean) {
     val p = LocalPalette.current
     val fraction by androidx.compose.animation.core.animateFloatAsState(
         targetValue = completed.toFloat() / total.coerceAtLeast(1),
@@ -810,7 +830,7 @@ private fun IndexProgressPanel(completed: Int, total: Int, phase: Int) {
         label = "Progreso de indexación",
     )
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Todo se procesa en este dispositivo", color = p.secondary)
+        Text(if (online) "OCR local y análisis en línea" else "Todo se procesa en este dispositivo", color = p.secondary)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Documentos", Modifier.weight(1f))
             Text("$completed de $total", style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"))

@@ -95,7 +95,19 @@ fun SettingsSheet(model: LibraryModel, onDismiss: () -> Unit) {
     val exporting by model.exportAll.collectAsState()
     val prefs = LecturasApp.prefs(context)
     var review by remember { mutableStateOf(false) }
-    if (review) SubjectReview(model) { review = false }
+    var consent by remember { mutableStateOf(false) }
+    var online by remember { mutableStateOf(false) }
+    val service = remember { SemanticService(context.cacheDir) }
+    if (review) SubjectReview(model, if (online) service else null) { review = false }
+    if (consent) AlertDialog(
+        onDismissRequest = { consent = false },
+        title = { Text("¿Categorizar en línea?") },
+        text = { Text("Se enviarán títulos y fragmentos de hasta 1.600 bytes por documento a Mochila, OpenRouter y proveedores de IA. Al cambiar la cantidad de grupos se enviarán ejemplos para nombrarlos. El OCR se hace en tu dispositivo.") },
+        confirmButton = { TextButton(onClick = { consent = false; online = true; review = true }) {
+            Text("Enviar muestras y analizar")
+        } },
+        dismissButton = { TextButton(onClick = { consent = false }) { Text("Cancelar") } }
+    )
 
     var continuous by remember { mutableStateOf(prefs.getBoolean("continuous", false)) }
     var finger by remember { mutableStateOf(ReadingSettings.fingerAnnotates) }
@@ -149,7 +161,8 @@ fun SettingsSheet(model: LibraryModel, onDismiss: () -> Unit) {
             }
 
             Section("Categorías")
-            TextButton(onClick = { review = true }) { Text("Indexar y categorizar sin conexión") }
+            TextButton(onClick = { online = false; review = true }) { Text("Indexar y categorizar sin conexión") }
+            if (service.available) TextButton(onClick = { consent = true }) { Text("Categorizar en línea · Beta 1.6") }
             Section("Tipos de documento")
             for (c in categories) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
