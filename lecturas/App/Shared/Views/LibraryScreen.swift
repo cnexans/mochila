@@ -13,6 +13,9 @@ struct LibraryScreen: View {
 
     var body: some View {
         GeometryReader { geo in
+            if let type = model.galleryType {
+                TopicGallery(model: model, type: type, width: geo.size.width)
+            } else {
             VStack(spacing: 0) {
                 LibraryHeader(model: model, searchFocused: $searchFocused, width: geo.size.width)
                     // Dismissing a ficha can restore focus after the reader has taken over.
@@ -25,6 +28,7 @@ struct LibraryScreen: View {
                     Divider().overlay(Theme.border)
                 }
                 content
+            }
             }
         }
         .background(Theme.ground)
@@ -448,6 +452,7 @@ struct ChipsRow: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 Chip(title: "Todos", selected: model.selectedCategories.isEmpty, dark: model.selectedCategories.isEmpty) {
+                    model.selectedSubjects = []
                     model.selectedCategories = []
                 }
                 .accessibilityIdentifier(AXID.chipAll)
@@ -485,36 +490,22 @@ struct ChipsRow: View {
     private var categoryMenu: some View {
         let count = model.selectedSubjects.count
         let active = count > 0
-        return Menu {
-            Button("Todas las categorías") {
-                model.selectedSubjects = []
-            }
-            Section("Categorías temáticas") {
-                ForEach(model.subjectBooks.keys.sorted(), id: \.self) { name in
-                    Toggle("\(name) (\(model.subjectBooks[name]?.count ?? 0))", isOn: Binding(
-                        get: { model.selectedSubjects.contains(name) },
-                        set: { value in
-                            if value { model.selectedSubjects.insert(name) }
-                            else { model.selectedSubjects.remove(name) }
-                        }))
+        return Button { model.openGallery() } label: {
+            HStack(spacing: 6) {
+                Image(systemName: active ? "chevron.left" : "square.grid.2x2")
+                if width >= 380 {
+                    Text(count == 1 ? model.selectedSubjects.first ?? "Categorías" : "Categorías")
+                        .lineLimit(1).frame(maxWidth: 170).fixedSize(horizontal: false, vertical: true)
                 }
+                if count > 1 { Text(String(count)) }
             }
-        } label: {
-            HStack(spacing: 4) {
-                if width >= 540 { Text(model.selectedSubjects.count == 1 ? model.selectedSubjects.first ?? "Categorías" : "Categorías") }
-                else { Image(systemName: "folder") }
-                if active && (model.selectedSubjects.count != 1 || width < 540) { Text(String(count)) }
-                Image(systemName: "chevron.down").font(.system(size: 10))
-            }
-            .font(AppFont.ui(13, .medium))
-            .foregroundStyle(active ? Theme.accentText : Theme.text)
+            .font(AppFont.ui(13, .semibold))
+            .foregroundStyle(Theme.accentText)
             .padding(.horizontal, 10).frame(height: 32)
             .background(Capsule().fill(active ? Theme.accentSoft : Theme.bar))
             .overlay(Capsule().strokeBorder(active ? Theme.accent : Theme.chipBorder))
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
+        .buttonStyle(.plain)
         .accessibilityLabel("Categorías")
         .accessibilityIdentifier(AXID.chipCategories)
     }

@@ -48,6 +48,23 @@ final class LibraryModel: ObservableObject {
     @Published var viewMode: ViewMode { didSet { defaults.set(viewMode.rawValue, forKey: "library.viewMode") } }
     @Published var selectedCategories: Set<String> = [] { didSet { applyFilters() } }
     @Published var selectedLengths: Set<LengthBucket> = [] { didSet { applyFilters() } }
+    @Published var galleryType: CategoryChip?
+    var galleryAnchor: String?
+    @Published var galleryQuery = ""
+    @Published var alphabetical = false
+
+    func openGallery() {
+        let types = categoryChips.filter { $0.count > 0 }
+        galleryType = types.first(where: { isSelected($0) }) ?? types.first
+    }
+
+    func showTopics(_ names: Set<String>, in type: CategoryChip) {
+        query = ""
+        selectedCategories = type.ids
+        selectedSubjects = names
+        galleryType = nil
+    }
+
     @Published var selectedSubjects: Set<String> = [] { didSet { applyFilters() } }
     private(set) var subjectBooks: [String: Set<String>] = [:]
     @Published var selectedTags: [String] = [] { didSet { applyFilters() } }
@@ -239,6 +256,11 @@ final class LibraryModel: ObservableObject {
     func isSelected(_ chip: CategoryChip) -> Bool { !chip.ids.isEmpty && chip.ids.isSubset(of: selectedCategories) }
 
     func toggle(_ chip: CategoryChip) {
+        if !selectedSubjects.isEmpty {
+            selectedSubjects = []
+            selectedCategories = isSelected(chip) ? [] : chip.ids
+            return
+        }
         if isSelected(chip) { selectedCategories.subtract(chip.ids) } else { selectedCategories.formUnion(chip.ids) }
     }
 
