@@ -101,6 +101,7 @@ import dev.lecturas.core.books
 import dev.lecturas.core.requireBook
 import dev.lecturas.core.topicSample
 import dev.lecturas.core.LibraryTopics
+import dev.lecturas.core.TopicPool
 import dev.lecturas.core.OfflineOrganization
 import dev.lecturas.core.Indexer
 import dev.lecturas.core.TextState
@@ -621,7 +622,11 @@ internal fun SubjectReview(model: LibraryModel, service: SemanticService?, close
     var failure by remember { mutableStateOf<String?>(null) }
     var corpus by remember { mutableStateOf<LibraryTopics.Corpus?>(null) }
     var books by remember { mutableStateOf(emptyList<Book>()) }
-    val cache = remember { mutableMapOf<Int, TopicDraft>() }
+    var pools by remember { mutableStateOf(emptyList<TopicPool>()) }
+    var poolIndex by remember { mutableStateOf(0) }
+    val cache = remember { mutableMapOf<Pair<Int, Int>, TopicDraft>() }
+    val choices = remember { androidx.compose.runtime.mutableStateMapOf<Int, Int>() }
+    fun prefix(i: Int) = if (pools.size > 1) "type/${pools[i].type ?: "other"}/" else ""
     var count by remember { mutableStateOf(0) }
     var filter by remember { mutableStateOf("") }
     var draft by remember { mutableStateOf(TopicDraft()) }
@@ -632,13 +637,24 @@ internal fun SubjectReview(model: LibraryModel, service: SemanticService?, close
     val initial = draft.initial
     fun choose(k: Int) {
         if (!done || k == (if (count == 0) recommended else count)) return
-        val stored = cache[k]
+        val stored = cache[poolIndex to k]
+        if (stored != null) choices[poolIndex] = k
         draft = stored ?: TopicDraft()
         done = stored != null
         phase = 1
         count = k
     }
-    LaunchedEffect(model, count) {
+    fun switchPool(i: Int) {
+        if (!done || i == poolIndex) return
+        val k = choices.getValue(i)
+        draft = cache.getValue(i to k)
+        count = k
+        recommended = pools[i].recommended
+        maximum = pools[i].maximum
+        poolIndex = i
+        filter = ""
+    }
+    LaunchedEffect(model, count, poolIndex) {
         if (done) return@LaunchedEffect
         try {
             if (corpus == null && maximum == 0) {
@@ -680,8 +696,10 @@ internal fun SubjectReview(model: LibraryModel, service: SemanticService?, close
                 phase = 1
                 if (service != null) {
                     withContext(Dispatchers.IO) { service.prepare(samples) }
-                    recommended = service.recommended
-                    maximum = service.maximum
+                    pools = TopicPool.plan(books.associate { it.sha256 to it.category.typeId }, dev.lecturas.core.Category.defaultId)
+                    if (pools.isEmpty()) throw SemanticService.Failure("No hay documentos para analizar.")
+                    recommended = pools.first().recommended
+                    maximum = pools.first().maximum
                 } else {
                     val data = withContext(Dispatchers.Default) { LibraryTopics.prepare(samples) { !isActive } }
                     corpus = data
@@ -689,32 +707,37 @@ internal fun SubjectReview(model: LibraryModel, service: SemanticService?, close
                     maximum = data.maximum
                 }
             }
-            val k = if (count == 0) recommended else count
-            if (maximum >= 2) proposals.clear()
-            val evidence = mutableMapOf<String, String>()
-            val topics = if (service != null) withContext(Dispatchers.IO) { service.analyze(k) }
-            else withContext(Dispatchers.Default) {
-                LibraryTopics.analyze(checkNotNull(corpus), k.takeIf { maximum >= 2 }, evidence, draft.uncertain) { !isActive }
-            }
-            val saved = model.topicNames
-            phase = 2
-            val suggested = localTopicNames(evidence, saved)
-            val canonical = mutableMapOf<String, String>()
-            for (book in books) {
-                topics[book.sha256]?.let { proposals[book] = it }
-                val term = proposals[book] ?: continue
-                val name = saved[term] ?: suggested[term] ?: term
-                val group = canonical.getOrPut(dev.lecturas.core.TextKey.key(name)) { name }
-                groups[term] = group
-                names[group] = group
-                if (book.sha256 in draft.uncertain) {
-                    skipped[book.id] = true
-                } else if (group == model.state.value.subjects[book.sha256]) {
-                    skipped[book.id] = true
-                    initial.add(book.id)
+            val targets = if (service != null && choices.isEmpty()) pools.indices else poolIndex..poolIndex
+            for (i in targets) {
+                val k = if (i != poolIndex) pools[i].recommended else if (count == 0) recommended else count
+                val item = if (i == poolIndex) draft else TopicDraft()
+                if (maximum >= 2) item.proposals.clear()
+                val evidence = mutableMapOf<String, String>()
+                val topics = if (service != null) withContext(Dispatchers.IO) { service.analyze(k, pools[i].ids) }
+                else withContext(Dispatchers.Default) {
+                    LibraryTopics.analyze(checkNotNull(corpus), k.takeIf { maximum >= 2 }, evidence, item.uncertain) { !isActive }
                 }
+                val saved = model.topicNames
+                phase = 2
+                val suggested = localTopicNames(evidence, saved)
+                val canonical = mutableMapOf<String, String>()
+                for (book in books) {
+                    topics[book.sha256]?.let { item.proposals[book] = it }
+                    val term = item.proposals[book] ?: continue
+                    val name = saved[prefix(i) + term] ?: suggested[term] ?: term
+                    val group = canonical.getOrPut(dev.lecturas.core.TextKey.key(name)) { name }
+                    item.groups[term] = group
+                    item.names[group] = group
+                    if (book.sha256 in item.uncertain) {
+                        item.skipped[book.id] = true
+                    } else if (group == model.state.value.subjects[book.sha256]) {
+                        item.skipped[book.id] = true
+                        item.initial.add(book.id)
+                    }
+                }
+                cache[i to k] = item
+                choices[i] = k
             }
-            cache[k] = draft
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -726,7 +749,17 @@ internal fun SubjectReview(model: LibraryModel, service: SemanticService?, close
         }
         done = true
     }
-    val selected = if (!done) emptyMap() else proposals.filter { (b, term) -> b.id !in skipped && !names[groups[term]].isNullOrBlank() }
+    val selected = mutableMapOf<String, String>()
+    val aliases = mutableMapOf<String, String>()
+    if (done) for ((i, k) in choices) {
+        val item = cache.getValue(i to k)
+        for ((book, term) in item.proposals) {
+            val name = item.names[item.groups[term]]
+            if (book.id in item.skipped || name.isNullOrBlank()) continue
+            selected[book.sha256] = prefix(i) + term
+            aliases[prefix(i) + term] = name
+        }
+    }
     AlertDialog(onDismissRequest = {},
         properties = androidx.compose.ui.window.DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
         title = { Text(if (done) "Revisar materias" else "Organizando tu biblioteca") },
@@ -735,6 +768,13 @@ internal fun SubjectReview(model: LibraryModel, service: SemanticService?, close
                 if (failure != null) Text(failure.orEmpty())
                 else if (!done) IndexProgressPanel(progress, total, phase, service != null)
                 else {
+                    val currentBooks = if (pools.size > 1) books.filter { it.sha256 in pools[poolIndex].ids } else books
+                    if (pools.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        pools.forEachIndexed { i, pool ->
+                            val label = books.firstOrNull { it.category.typeId == pool.type }?.category?.typeName ?: "Otros tipos"
+                            LChip("$label · ${pool.ids.size}", i == poolIndex, { switchPool(i) })
+                        }
+                    }
                     if (maximum >= 2) {
                         Text("Cantidad de grupos")
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -746,15 +786,15 @@ internal fun SubjectReview(model: LibraryModel, service: SemanticService?, close
                             }
                         }
                     }
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (pools.size <= 1 || pools[poolIndex].type == null) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         LChip("Todos", filter.isEmpty(), { filter = "" })
-                        for (type in books.map { it.category.typeName }.distinct().sorted()) {
+                        for (type in currentBooks.map { it.category.typeName }.distinct().sorted()) {
                             LChip(type, filter == type, { filter = type })
                         }
                     }
                     Text("${names.values.filter { it.isNotBlank() }.distinct().size} materias · ${draft.uncertain.size} por revisar · $failed pendientes")
-                    Text("El filtro solo cambia la vista. Aplicar guarda todos los marcados.", fontSize = 12.sp)
-                    val byTopic = books.groupBy { book -> proposals[book]?.let { groups[it] }.orEmpty() }
+                    Text(if (pools.size > 1) "Cada tipo con 12 o más documentos tiene grupos propios. Aplicar guarda los marcados de todas las pestañas." else "El filtro solo cambia la vista. Aplicar guarda todos los marcados.", fontSize = 12.sp)
+                    val byTopic = currentBooks.groupBy { book -> proposals[book]?.let { groups[it] }.orEmpty() }
                     val visible = byTopic.mapValues { (_, list) -> list.filter { filter.isEmpty() || it.category.typeName == filter } }
                         .filterValues { it.isNotEmpty() }.toSortedMap()
                     val collapse = visible.keys.all { draft.expanded[it] == true }
@@ -799,7 +839,7 @@ internal fun SubjectReview(model: LibraryModel, service: SemanticService?, close
         },
         confirmButton = {
             if (done) TextButton(enabled = selected.isNotEmpty(), onClick = {
-                model.applySubjects(selected.mapKeys { it.key.sha256 }, groups.mapValues { names.getValue(it.value) })
+                model.applySubjects(selected, aliases)
                 close()
             }) { Text("Aplicar (${selected.size})") }
         }, dismissButton = { TextButton(onClick = close) { Text("Cancelar") } })

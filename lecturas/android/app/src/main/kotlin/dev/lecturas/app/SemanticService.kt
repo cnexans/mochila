@@ -15,9 +15,7 @@ internal class SemanticService(private val cache: File) {
     private val credential = File(cache, "semantic-device.key")
     val available get() = BuildConfig.BUILD_TYPE == "beta" && credential.isFile
     private val examples = mutableMapOf<String, String>()
-    private lateinit var corpus: SemanticGroups
-    val recommended get() = corpus.recommended
-    val maximum get() = corpus.maximum
+    private var embeddings = emptyMap<String, DoubleArray>()
 
     class Failure(message: String) : Exception(message)
 
@@ -80,12 +78,12 @@ internal class SemanticService(private val cache: File) {
                 runCatching { item.file.writeText(row.toString()) }
             }
         }
-        corpus = SemanticGroups(vectors)
+        embeddings = vectors
     }
 
-    suspend fun analyze(count: Int): Map<String, String> {
+    suspend fun analyze(count: Int, ids: Set<String>): Map<String, String> {
         val context = currentCoroutineContext()
-        val groups = corpus.groups(count) { context.ensureActive() }
+        val groups = SemanticGroups(embeddings.filterKeys { it in ids }).groups(count) { context.ensureActive() }
         if (groups.isEmpty()) throw Failure("No hay documentos para analizar.")
         val input = JSONArray(groups.map { it.take(4).map(examples::getValue) })
         val names = post("categories", JSONObject().put("groups", input)).getJSONArray("names")
