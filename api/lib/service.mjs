@@ -48,48 +48,65 @@ export function endpoint(embedding) {
     if (typeof review !== 'boolean') return fail(400)
     if (embedding ? !(list(texts,16) && texts.every(s=>sample(s,1800))) :
         !(list(groups,32) && groups.every(g=>list(g,review ? 8 : 4) && g.every(s=>sample(s,review ? 150 : 240))))) return fail(400)
-    // Bind labels to explicit group IDs. A positional list can drop or reorder similar topics.
-    const ids = embedding ? [] : groups.map((_, i) => 'g' + i)
-    const properties = Object.fromEntries(ids.map(id=>[id,{type:'string'}]))
-    const examples = Object.fromEntries(ids.map((id,i)=>[id,review ?
-      Object.fromEntries(groups[i].map((text,j)=>[id+'.'+j,text])) : groups[i]]))
-    if (review) properties.review = {type:'array',items:{type:'string'}}
-    const body = embedding ? {model:'openai/text-embedding-3-small',dimensions:512,input:texts} :
-      {model:'anthropic/claude-haiku-4.5',temperature:0,max_tokens:review ? 2200 : 1000,
-       tools:[{type:'function',function:{name:'nombrar',parameters:{
-         type:'object',additionalProperties:false,required:Object.keys(properties),properties
-       }}}],
-       tool_choice:{type:'function',function:{name:'nombrar'}},
-       messages:[{role:'system',content:[instructions,profiles.get(profile),review ? reviewInstructions : ''].join(' ')},{role:'user',
-         content:JSON.stringify(examples)}]}
     try {
-      const response = await fetch('https://openrouter.ai/api/v1/'+(embedding?'embeddings':'chat/completions'), {
-        method:'POST', headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
-        signal:AbortSignal.timeout(40000),body:JSON.stringify({...body,provider:{data_collection:'deny'}})
-      })
-      if (!response.ok) return fail(response.status === 429 ? 429 : 502)
-      const result = await response.json()
-      if (embedding) {
-        const rows = result.data.sort((a,b)=>a.index-b.index)
-        if (rows.length !== texts.length || rows.some(({index,embedding:v},i)=>index!==i ||
-          !Array.isArray(v) || v.length!==512 || !v.every(Number.isFinite) || !v.some(Boolean))) return fail(502)
-        return res.status(200).json({vectors:rows.map(r=>r.embedding)})
-      }
-      const call = result.choices[0].message.tool_calls?.[0]?.function
-      if (call?.name !== 'nombrar') return fail(502)
-      const labels = JSON.parse(call.arguments)
+      // Name isolated books in their own context so large clusters do not bias them.
+      // Two bounded requests at most. Return original indices and never partial results.
+      const run = items => requestBatch({embedding, key, texts, groups:items, review, profile})
+      if (embedding || !review) return res.status(200).json(await run(groups))
+      const indexes = groups.map((_, i)=>i)
+      const partitions = [indexes.filter(i=>groups[i].length > 1), indexes.filter(i=>groups[i].length === 1)]
+      const names = Array(groups.length)
       const pending = []
-      if (review) {
-        const flagged = new Set(Array.isArray(labels.review) ? labels.review : [])
-        delete labels.review
-        ids.forEach((id,i)=>groups[i].forEach((_,j)=>{
-          if (flagged.has(id+'.'+j)) pending.push([i,j])
-        }))
-      }
-      const names = ids.map(id=>labels[id])
-      if (Object.keys(labels).length !== ids.length ||
-          !names.every(n=>sample(n,160) && !/[\x00-\x1f]/.test(n))) return fail(502)
-      return res.status(200).json({names:names.map(n=>n.trim()),...(review ? {pending} : {})})
-    } catch { return fail(502) }
+      await Promise.all(partitions.filter(part=>part.length).map(async part=>{
+        const result = await run(part.map(i=>groups[i]))
+        part.forEach((id,i)=>{ names[id] = result.names[i] })
+        for (const [i,j] of result.pending) pending.push([part[i],j])
+      }))
+      return res.status(200).json({names,pending:pending.sort((a,b)=>a[0]-b[0])})
+    } catch (error) { return fail(error.message === 'quota' ? 429 : 502) }
   }
+}
+
+async function requestBatch({embedding, key, texts, groups, review, profile}) {
+  // Bind labels to explicit group IDs. A positional list can drop or reorder similar topics.
+  const ids = embedding ? [] : groups.map((_, i) => 'g' + i)
+  const properties = Object.fromEntries(ids.map(id=>[id,{type:'string'}]))
+  const examples = Object.fromEntries(ids.map((id,i)=>[id,review ?
+    Object.fromEntries(groups[i].map((text,j)=>[id+'.'+j,text])) : groups[i]]))
+  if (review) properties.review = {type:'array',items:{type:'string'}}
+  const body = embedding ? {model:'openai/text-embedding-3-small',dimensions:512,input:texts} :
+    {model:'anthropic/claude-haiku-4.5',temperature:0,max_tokens:review ? 2200 : 1000,
+     tools:[{type:'function',function:{name:'nombrar',parameters:{
+       type:'object',additionalProperties:false,required:Object.keys(properties),properties
+     }}}],
+     tool_choice:{type:'function',function:{name:'nombrar'}},
+     messages:[{role:'system',content:[instructions,profiles.get(profile),review ? reviewInstructions : ''].join(' ')},{role:'user',
+       content:JSON.stringify(examples)}]}
+  const response = await fetch('https://openrouter.ai/api/v1/'+(embedding?'embeddings':'chat/completions'), {
+    method:'POST', headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
+    signal:AbortSignal.timeout(40000),body:JSON.stringify({...body,provider:{data_collection:'deny'}})
+  })
+  if (!response.ok) throw new Error(response.status === 429 ? 'quota' : 'upstream')
+  const result = await response.json()
+  if (embedding) {
+    const rows = result.data.sort((a,b)=>a.index-b.index)
+    if (rows.length !== texts.length || rows.some(({index,embedding:v},i)=>index!==i ||
+      !Array.isArray(v) || v.length!==512 || !v.every(Number.isFinite) || !v.some(Boolean))) throw new Error('invalid response')
+    return {vectors:rows.map(r=>r.embedding)}
+  }
+  const call = result.choices[0].message.tool_calls?.[0]?.function
+  if (call?.name !== 'nombrar') throw new Error('invalid response')
+  const labels = JSON.parse(call.arguments)
+  const pending = []
+  if (review) {
+    const flagged = new Set(Array.isArray(labels.review) ? labels.review : [])
+    delete labels.review
+    ids.forEach((id,i)=>groups[i].forEach((_,j)=>{
+      if (flagged.has(id+'.'+j)) pending.push([i,j])
+    }))
+  }
+  const names = ids.map(id=>labels[id])
+  if (Object.keys(labels).length !== ids.length ||
+      !names.every(n=>sample(n,160) && !/[\x00-\x1f]/.test(n))) throw new Error('invalid response')
+  return {names:names.map(n=>n.trim()),...(review ? {pending} : {})}
 }

@@ -51,3 +51,20 @@ test('review accepts eight examples, maps only submitted IDs and leaves legacy l
   assert.equal((await call(9,true))[0],400)
   assert.deepEqual(await call(8,true),[200,{names:['Geometría'],pending:[[0,7]]}])
 })
+
+test('isolated groups get separate context and review coordinates remain global',async t=>{
+  const token=randomBytes(32).toString('hex')
+  process.env.DEVICE_SHA256=createHash('sha256').update(token).digest('hex')
+  process.env.OPENROUTER_API_KEY='mock'
+  const mock=t.mock.method(global,'fetch',async(_,req)=>{
+    const input=JSON.parse(JSON.parse(req.body).messages[1].content)
+    const labels=Object.fromEntries(Object.keys(input).map(id=>[id,input[id][id+'.0']]))
+    labels.review=['g0.0']
+    return Response.json({choices:[{message:{tool_calls:[{function:{name:'nombrar',arguments:JSON.stringify(labels)}}]}}]})
+  })
+  const result=await endpoint(false)({method:'POST',headers:{authorization:'Bearer '+token,
+    'x-real-ip':'test4','content-type':'application/json'},body:{groups:[['A'],['B','C'],['D']],review:true}},
+    {setHeader(){},status(n){return {json:body=>[n,body]}}})
+  assert.equal(mock.mock.callCount(),2)
+  assert.deepEqual(result,[200,{names:['A','B','D'],pending:[[0,0],[1,0]]}])
+})
