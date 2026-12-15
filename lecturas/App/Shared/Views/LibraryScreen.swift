@@ -18,13 +18,13 @@ struct LibraryScreen: View {
                     // Dismissing a ficha can restore focus after the reader has taken over.
                     .disabled(!app.libraryShown)
                 if !model.allBooks.isEmpty {
-                    if model.trimmedQuery.isEmpty, !model.continueReading.isEmpty {
+                    if model.trimmedQuery.isEmpty, model.viewMode != .topics, !model.continueReading.isEmpty {
                         ContinueReadingRow(model: model)
                     }
                     ChipsRow(model: model, width: geo.size.width)
                     Divider().overlay(Theme.border)
                 }
-                content
+                content(width: geo.size.width)
             }
         }
         .background(Theme.ground)
@@ -54,8 +54,7 @@ struct LibraryScreen: View {
         // ⌘Z) once a book opens from a hit (CA3).
         .onChange(of: app.libraryShown) { _, shown in if !shown { searchFocused = false } }
         .onChange(of: model.selectedCategories) { _, _ in model.refreshSearch() }
-        .onChange(of: model.selectedLengths) { _, _ in model.refreshSearch() }
-        .onChange(of: model.selectedTags) { _, _ in model.refreshSearch() }
+        .onChange(of: model.selectedSubjects) { _, _ in model.refreshSearch() }
         .animation(.easeInOut(duration: 0.2), value: model.banner?.id)
         .sheet(item: Binding(get: { model.importBatch }, set: { if $0 == nil { model.dismissImport() } })) { batch in
             ImportSheet(model: model, batch: batch)
@@ -77,11 +76,13 @@ struct LibraryScreen: View {
         }
     }
 
-    @ViewBuilder var content: some View {
+    @ViewBuilder func content(width: CGFloat) -> some View {
         if model.allBooks.isEmpty {
             EmptyLibraryView(model: model)
         } else if !model.trimmedQuery.isEmpty {
             SearchResultsView(model: model)
+        } else if model.viewMode == .topics, let type = model.galleryType {
+            TopicGallery(model: model, type: type, width: width)
         } else if model.books.isEmpty {
             NoMatchesView(model: model)
         } else if model.viewMode == .focus {
@@ -157,8 +158,6 @@ struct LibraryHeader: View {
                         .accessibilityIdentifier(AXID.bookCount)
                 }
                 .frame(minWidth: 200, alignment: .leading)
-                Segmented(options: [(LibraryModel.ViewMode.focus, "Focus"), (.grid, "Cuadrícula")], selection: $model.viewMode,
-                          ids: [.focus: AXID.viewFocus, .grid: AXID.viewGrid], label: "Vista")
             } else {
                 LogoView()
                     .accessibilityLabel("Lecturas, \(countText)")
@@ -166,7 +165,14 @@ struct LibraryHeader: View {
                     Text("Lecturas").font(AppFont.serif(18, .semibold)).foregroundStyle(Theme.text).fixedSize()
                 }
             }
-            SearchField(text: $model.query, focused: searchFocused, compact: !full, wide: width >= 1000)
+            SearchField(text: model.viewMode == .topics ? $model.galleryQuery : $model.query,
+                        focused: searchFocused, compact: !full, wide: width >= 1000, topics: model.viewMode == .topics)
+            IconButton(systemName: model.viewMode == .focus ? "rectangle.stack" :
+                        model.viewMode == .grid ? "square.grid.2x2" : "square.grid.3x3",
+                       label: model.viewMode == .focus ? "Ver en cuadrícula" :
+                        model.viewMode == .grid ? "Ver categorías" : "Ver en Focus",
+                       size: Adaptive.minHit) { model.cycleView() }
+            .accessibilityIdentifier(AXID.viewToggle)
             if full {
                 Button { Task { model.load(await app.services.chooseBooks()) } } label: {
                     Label("Cargar", systemImage: "plus").labelStyle(.titleAndIcon)
@@ -177,11 +183,6 @@ struct LibraryHeader: View {
                 .accessibilityLabel("Cargar libros")
                 .accessibilityIdentifier(AXID.loadButton)
             } else {
-                IconButton(systemName: model.viewMode == .focus ? "square.grid.2x2" : "rectangle.stack",
-                           label: model.viewMode == .focus ? "Ver en cuadrícula" : "Ver en Focus", size: Adaptive.minHit) {
-                    model.viewMode = model.viewMode == .focus ? .grid : .focus
-                }
-                .accessibilityIdentifier(AXID.viewToggle)
                 Button { Task { model.load(await app.services.chooseBooks()) } } label: {
                     Image(systemName: "plus").font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.white)
                         .frame(width: 40, height: 40)
@@ -218,6 +219,7 @@ struct SearchField: View {
     var compact = false
     /// Room for the long placeholder (headers of at least 1 000 pt).
     var wide = true
+    var topics = false
 
     /// The text field's own width: the placeholder never gets cut (review round 3: «Buscar títulos y autores» was clipped
     /// in a 145 pt field of the portrait header).
@@ -225,6 +227,7 @@ struct SearchField: View {
 
     private var placeholder: String {
         if compact || (room > 0 && room < 175) { return "Buscar" }
+        if topics { return "Categoría o título" }
         if wide && (room == 0 || room >= 340) { return "Buscar títulos, autores y dentro de los libros" }
         return "Buscar títulos y autores"
     }
@@ -238,7 +241,7 @@ struct SearchField: View {
                 .font(AppFont.ui(14))
                 .focused(focused)
                 .accessibilityIdentifier(AXID.searchField)
-                .accessibilityLabel(compact ? "Buscar" : wide ? "Buscar títulos, autores y dentro de los libros" : "Buscar títulos y autores")
+                .accessibilityLabel(topics ? "Categoría o título" : compact ? "Buscar" : wide ? "Buscar títulos, autores y dentro de los libros" : "Buscar títulos y autores")
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room = $0 }
                 .onExitCommandIfAvailable { text = ""; focused.wrappedValue = false }
             if text.isEmpty && !compact {
@@ -393,10 +396,7 @@ enum ProgressText {
 
 struct ChipsRow: View {
     @ObservedObject var model: LibraryModel
-    /// The window's width: from `Adaptive.chipsOneRow` the chips scroll on one row with «Etiquetas» and the sort menu
-    /// fixed at its end; below it they take a second row (the chips never run under the sort menu).
     var width: CGFloat = 1200
-    @State private var showTags = false
     @State private var newCategory = false
     @State private var newCategoryName = ""
     @State private var renaming: LibraryModel.CategoryChip?
@@ -404,31 +404,21 @@ struct ChipsRow: View {
     @State private var deleting: LibraryModel.CategoryChip?
 
     var body: some View {
-        Group {
-            if width >= Adaptive.chipsOneRow {
-                HStack(spacing: 8) {
-                    chipScroll
-                    tagControls.padding(.trailing, 20)
-                }
-                .frame(height: 52)
-            } else {
-                VStack(spacing: 0) {
-                    chipScroll.frame(height: 50)
-                    HStack(spacing: 8) {
-                        tagControls
-                    }
-                    .padding(.horizontal, 12)
-                    .frame(height: 44)
-                }
-            }
+        HStack(spacing: 8) {
+            typeMenu
+            categoryMenu
+            Spacer(minLength: 0)
+            SortMenu(model: model)
         }
+        .padding(.horizontal, width >= 700 ? 20 : 10)
+        .frame(height: 52)
         .background(Theme.surface)
-        .alert("Nueva categoría", isPresented: $newCategory) {
+        .alert("Nuevo tipo de documento", isPresented: $newCategory) {
             TextField("Nombre", text: $newCategoryName)
             Button("Crear") { _ = try? model.createCategory(newCategoryName) }
             Button("Cancelar", role: .cancel) {}
         }
-        .alert("Renombrar categoría", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+        .alert("Renombrar tipo de documento", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Nombre", text: $renameText)
             Button("Renombrar") {
                 if let c = renaming { do { try model.renameCategory(c.id, to: renameText) } catch { model.errorMessage = UserFacing.message(error) } }
@@ -447,114 +437,103 @@ struct ChipsRow: View {
         }
     }
 
-    /// Categories, «+» and the length chips; a soft fade at the edge shows there is more to scroll.
-    private var chipScroll: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                Chip(title: "Todos", selected: model.selectedCategories.isEmpty, dark: model.selectedCategories.isEmpty) {
-                    model.selectedCategories = []
-                }
-                .accessibilityIdentifier(AXID.chipAll)
-                ForEach(model.categoryChips) { chip in
-                    Chip(title: chip.name, count: chip.count, selected: model.isSelected(chip)) { model.toggle(chip) }
-                        .accessibilityIdentifier(chip.id == "guias" ? AXID.chipGuides : AXID.chipCategory(chip.id))
-                        .contextMenu {
-                            if chip.isUser {
-                                Button("Renombrar…") { renameText = chip.name; renaming = chip }
-                                Button("Borrar…", role: .destructive) { deleting = chip }
-                            }
-                        }
-                }
-                Button { newCategoryName = ""; newCategory = true } label: {
-                    Image(systemName: "plus").font(.system(size: 12, weight: .semibold))
-                        .frame(width: 32, height: 32)
-                        .background(Circle().fill(Theme.bar))
-                        .overlay(Circle().strokeBorder(Theme.chipBorder))
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Theme.text)
-                .accessibilityLabel("Nueva categoría")
+    private var typeMenu: some View {
+        Menu {
+            Button("Todos") { model.clearTypes() }.accessibilityIdentifier(AXID.chipAll)
+            ForEach(model.categoryChips) { chip in
+                Button { model.toggle(chip) } label: {
+                    Label("\(chip.name) \(chip.count)", systemImage: model.isSelected(chip) ? "checkmark" : "circle")
+                }.accessibilityIdentifier(chip.id == "guias" ? AXID.chipGuides : AXID.chipCategory(chip.id))
+            }
+            Divider()
+            Button("Nuevo tipo de documento…") { newCategoryName = ""; newCategory = true }
                 .accessibilityIdentifier(AXID.chipNewCategory)
-                Rectangle().fill(Theme.border).frame(width: 1, height: 24).padding(.horizontal, 4)
-                ForEach(LengthBucket.allCases, id: \.self) { l in
-                    let on = model.selectedLengths.contains(l)
-                    Chip(title: on ? l.selectedLabel : l.label, selected: on) { model.toggle(l) }
-                        .accessibilityIdentifier(AXID.chipLength(l.rawValue))
+            ForEach(model.categoryChips.filter(\.isUser)) { chip in
+                Menu("Editar " + chip.name) {
+                    Button("Renombrar…") { renameText = chip.name; renaming = chip }
+                    Button("Borrar…", role: .destructive) { deleting = chip }
                 }
             }
-            .padding(.vertical, 9)
-            .padding(.leading, width >= Adaptive.chipsOneRow ? 20 : 12)
-            .padding(.trailing, 16)
+        } label: {
+            filterLabel(model.filteredType.name, "line.3.horizontal.decrease.circle", !model.selectedCategories.isEmpty)
         }
-        // A wide fade at the end: a chip running under it reads as «more to scroll», never as a word cut in half or a
-        // stray sliver (review round 3: «Medio» cut under «Etiquetas», a sliver beside an active tag).
-        .mask(HStack(spacing: 0) {
-            Color.black
-            LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .leading, endPoint: .trailing).frame(width: 44)
-        })
+        .menuStyle(.borderlessButton).menuIndicator(.hidden)
+        .accessibilityLabel("Tipo de documento")
+        .accessibilityValue(model.filteredType.name)
+        .accessibilityIdentifier(AXID.typeFilter)
     }
 
-    /// The active tags as removable chips, «Etiquetas ▾» and the sort menu: always visible, never scrolled away.
-    @ViewBuilder private var tagControls: some View {
-        let selected = model.selectedTags
-        if !selected.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(selected, id: \.self) { t in
-                        Button { model.toggleTag(t) } label: {
-                            HStack(spacing: 5) {
-                                Text(t).font(AppFont.ui(13, .medium)).lineLimit(1)
-                                Image(systemName: "xmark").font(.system(size: 9, weight: .bold))
-                            }
-                            .foregroundStyle(Theme.accentText)
-                            .padding(.horizontal, 11).frame(height: 30)
-                            .background(Capsule().fill(Theme.accentSoft))
-                            .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Quitar el filtro \(t)")
-                        .accessibilityIdentifier(AXID.chipActiveTag(t))
-                    }
-                }
-            }
-            .frame(maxWidth: width >= Adaptive.chipsOneRow ? 260 : .infinity)
-            .fixedSize(horizontal: width >= Adaptive.chipsOneRow, vertical: false)
-        } else if width < Adaptive.chipsOneRow {
-            Spacer(minLength: 0)
+    @State private var showingSubjects = false
+
+    private var categoryMenu: some View {
+        let selected = model.selectedSubjects
+        return Button { showingSubjects = true } label: {
+            filterLabel(selected.isEmpty ? "Categorías" : selected.count == 1 ? selected.first! : "Categorías (\(selected.count))",
+                        "tag", !selected.isEmpty)
         }
-        Chip(title: selected.isEmpty ? "Etiquetas ▾" : "Etiquetas · \(selected.count) ▾", selected: !selected.isEmpty) { showTags.toggle() }
-            .fixedSize()
-            .accessibilityIdentifier(AXID.chipTags)
-            #if os(iOS)
-            // A popover below the chips leaves very little room when the keyboard appears.
-            .sheet(isPresented: $showTags) {
-                TagFilterPopover(model: model)
-                    .presentationBackground(Theme.bar)
+        .buttonStyle(.plain)
+        .popover(isPresented: $showingSubjects) {
+            let inGallery = model.viewMode == .topics
+            let clearing = !selected.isEmpty || (inGallery && !model.galleryQuery.isEmpty)
+            let emptyTitle = clearing ? "Quitar filtro" : inGallery ? "Listo" : "Ver todas"
+            SubjectPicker(counts: model.availableSubjectCounts, selected: selected,
+                          mode: .filter(emptyTitle: emptyTitle) { names in
+                if names.isEmpty && !clearing {
+                    if !inGallery {
+                        model.galleryAnchor = nil
+                        model.openGallery()
+                    }
+                } else {
+                    if inGallery { model.galleryQuery = "" }
+                    model.selectedSubjects = names
+                }
+            })
+        }
+        .accessibilityLabel("Categorías")
+        .accessibilityValue(selected.sorted().joined(separator: ", "))
+        .accessibilityIdentifier(AXID.chipCategories)
+    }
+
+    private func filterLabel(_ title: String, _ icon: String, _ active: Bool) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon)
+            if width >= 520 {
+                Text(title).lineLimit(1)
+                Image(systemName: "chevron.down").font(.caption)
             }
-            #else
-            .popover(isPresented: $showTags, arrowEdge: .bottom) {
-                TagFilterPopover(model: model)
-                    .presentationBackground(Theme.bar)
-            }
-            #endif
-        SortMenu(model: model)
+        }
+        .font(AppFont.ui(13, .medium))
+        .foregroundStyle(active ? Theme.accentText : Theme.text)
+        .padding(.horizontal, 12).frame(height: 32)
+        .background(Capsule().fill(active ? Theme.accentSoft : Theme.bar))
+        .overlay(Capsule().strokeBorder(active ? Theme.accent : Theme.chipBorder))
     }
 }
 
 struct SortMenu: View {
+    private var title: String {
+        model.viewMode == .topics ? (model.alphabetical ? "A–Z" : "Más títulos") : model.sort.label
+    }
     @ObservedObject var model: LibraryModel
     var body: some View {
         Menu {
-            Picker("Ordenar por", selection: $model.sort) {
-                ForEach(BookSort.allCases, id: \.self) { s in Text(s.label).tag(s) }
+            if model.viewMode == .topics {
+                Picker("Ordenar por", selection: $model.alphabetical) {
+                    Text("Más títulos").tag(false)
+                    Text("A–Z").tag(true)
+                }.pickerStyle(.inline)
+            } else {
+                Picker("Ordenar por", selection: $model.sort) {
+                    ForEach(BookSort.allCases, id: \.self) { s in Text(s.label).tag(s) }
+                }
+                .pickerStyle(.inline)
+                Divider()
+                Toggle("Invertir orden", isOn: $model.reverse)
             }
-            .pickerStyle(.inline)
-            Divider()
-            Toggle("Invertir orden", isOn: $model.reverse)
         } label: {
             HStack(spacing: 6) {
-                Text(model.sort.label).font(AppFont.ui(13, .medium))
-                Image(systemName: model.reverse ? "arrow.up" : "chevron.down").font(.system(size: 10, weight: .semibold))
+                Text(title).font(AppFont.ui(13, .medium))
+                Image(systemName: model.viewMode != .topics && model.reverse ? "arrow.up" : "chevron.down").font(.system(size: 10, weight: .semibold))
             }
             .foregroundStyle(Theme.text)
             .padding(.horizontal, 12)
@@ -565,70 +544,8 @@ struct SortMenu: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .accessibilityLabel("Ordenar: \(model.sort.label)")
+        .accessibilityLabel("Ordenar: \(title)")
         .accessibilityIdentifier(AXID.chipSort)
-    }
-}
-
-struct TagFilterPopover: View {
-    @Environment(\.dismiss) private var dismiss
-    @ObservedObject var model: LibraryModel
-    @State private var filter = ""
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            #if os(iOS)
-            HStack {
-                Text("Etiquetas").font(.headline)
-                Spacer()
-                Button("Listo") { dismiss() }.frame(minHeight: 44).accessibilityIdentifier("tags.done")
-            }
-            #endif
-            TextField("Buscar etiquetas", text: $filter).textFieldStyle(.roundedBorder).font(AppFont.ui(13))
-            if model.tagCounts.isEmpty {
-                Text("Todavía no hay etiquetas").font(AppFont.ui(13)).foregroundStyle(Theme.text2).padding(.vertical, 12)
-            } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 2) {
-                        ForEach(shown, id: \.tag.id) { t in
-                            Button { model.toggleTag(t.tag.name) } label: {
-                                HStack {
-                                    Image(systemName: model.isTagSelected(t.tag.name) ? "checkmark.square.fill" : "square")
-                                        .foregroundStyle(model.isTagSelected(t.tag.name) ? Theme.accent : Theme.text2)
-                                    Text(t.tag.name).font(AppFont.ui(13)).foregroundStyle(Theme.text)
-                                    Spacer()
-                                    Text("\(t.books)").font(AppFont.ui(12)).foregroundStyle(Theme.text2)
-                                }
-                                .padding(.vertical, 5).padding(.horizontal, 6)
-                                #if os(iOS)
-                                .frame(minHeight: 44)
-                                #endif
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(model.isTagSelected(t.tag.name) ? .isSelected : [])
-                        }
-                    }
-                }
-                #if os(iOS)
-                .scrollDismissesKeyboard(.interactively)
-                #else
-                .frame(height: min(320, max(36, CGFloat(shown.count) * 29)))
-                #endif
-            }
-            if !model.selectedTags.isEmpty {
-                Button("Quitar etiquetas") { model.selectedTags = [] }.buttonStyle(.plain).foregroundStyle(Theme.accent).font(AppFont.ui(13, .medium))
-            }
-        }
-        .padding(14)
-        #if os(macOS)
-        .frame(width: 280)
-        #endif
-    }
-
-    var shown: [TagCount] {
-        let k = TagRules.key(filter)
-        return model.tagCounts.filter { k.isEmpty || TagRules.key($0.tag.name).contains(k) }.filter { $0.books > 0 || model.isTagSelected($0.tag.name) }
     }
 }
 

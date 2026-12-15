@@ -276,3 +276,10 @@ class CrossPlatformTest : LecturasTestBase() {
         DeviceState.outputDir()?.let { dir -> out.copyTo(File(dir, "android-export.lecturas"), overwrite = true) }
     }
 }
+
+@RunWith(AndroidJUnit4::class)
+class SemanticSampleTest {
+    @Test fun unicodeWhitespaceOnDevice() {
+        assertEquals("Libro | A B C", dev.lecturas.core.SemanticTopics.sample("Libro", "  A\u00a0 B\t\nC  "))
+    }
+}

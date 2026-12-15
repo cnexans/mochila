@@ -26,6 +26,35 @@ make test    # pruebas del núcleo y de la CLI
 
 Las versiones se publican como releases de código fuente con la etiqueta `<app>-v<versión>`.
 
+## Instalar en un iPad o Android
+
+Desde la raíz del repositorio ejecutá `./scripts/install.py` con Python 3.9 o posterior.
+Elegí el dispositivo si hay varios y luego la app. Se instala la versión Debug sobre la anterior
+sin desinstalarla. Para actualizar, mantené la misma firma.
+
+- **iPad** — En un Mac con Xcode y XcodeGen, iniciá sesión con tu Apple ID en Xcode.
+  Vinculá el iPad, activá el modo de desarrollador y desbloquealo. Indicá el Team ID de
+  Signing & Capabilities cuando se solicite o guardalo en `.ipad-team` en la raíz.
+  Con equipo personal, reinstalá cada siete días. Lienzo se firma sin App Groups y su
+  extensión guarda en una carpeta separada.
+- **Android** — Instalá el JDK y el SDK indicados por la app, configurá `ANDROID_HOME`,
+  activá la depuración USB y autorizá la computadora. Se omiten los emuladores locales.
+
+Para automatizar, reemplazá ID por el identificador de la lista. Podés elegir
+`lecturas`, `libreta`, `lienzo` o `all` para las tres en el mismo dispositivo.
+
+```sh
+./scripts/install.py --list --json
+./scripts/install.py lecturas --device ID --dry-run --json
+./scripts/install.py lecturas --device ID --json
+```
+
+Con `--json` no hay preguntas. El resultado en stdout incluye `ok`, `warnings` e
+`installed`. Los diagnósticos van a stderr y un error devuelve un código distinto de cero.
+Usá `--platform ipad` o `--platform android` para limitar la búsqueda y `--team` para
+indicar el equipo de Apple. Si hay varios destinos, especificá `--device`.
+La simulación comprueba la selección sin validar la firma ni compilar.
+
 ## Estructura
 
 Cada app conserva su historial de git (importado con `git subtree`). Lecturas usa el núcleo de Libreta para las hojas de notas y el intercambio de apuntes. Mantené ambas carpetas juntas al compilar.

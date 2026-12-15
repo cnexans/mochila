@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 /// Lecturas for iPad: the shared library and reader (App/Shared) with the iPad's input (App/LecturasPad/Input: the
 /// Pencil does what the tool says, the finger navigates, palm rejection, double tap / squeeze), document pickers and
 /// the share sheet, open-in to Libreta, «Compartir → Lecturas» (PDF, EPUB, .lecturas), hardware keyboard shortcuts.
-/// Local only: no network.
+/// The provisioned debug beta also offers opt-in semantic analysis.
 @main
 struct LecturasPadApp: App {
     @StateObject private var holder = PadAppHolder()
@@ -21,6 +21,11 @@ struct LecturasPadApp: App {
                         .background(PencilInteractionHost(app: app).frame(width: 0, height: 0))
                         .modifier(PadKeyboard(app: app, holder: holder))
                         .onAppear { holder.didAppear() }
+                        #if DEBUG
+                        .task {
+                            await SemanticService.smokeTestIfRequested()
+                        }
+                        #endif
                         .onOpenURL { holder.open([$0]) }
                 } else {
                     PadLoadError(message: holder.loadError ?? "")
@@ -73,6 +78,15 @@ final class PadAppHolder: ObservableObject {
         appeared = true
         app.libraryModel.startWatching()
         Self.cleanInbox()
+        #if DEBUG
+        if let folder = ProcessInfo.processInfo.environment["LECTURAS_IMPORT_CACHE"],
+           folder.range(of: "^Bridge-[0-9a-fA-F]+$", options: .regularExpression) != nil {
+            UIApplication.shared.isIdleTimerDisabled = true
+            app.libraryModel.importStagedArchives(folder) {
+                UIApplication.shared.isIdleTimerDisabled = false
+            }
+        }
+        #endif
         if !pendingOpen.isEmpty { open(pendingOpen); pendingOpen = [] }
         // UI tests and perf runs can start inside a book (`LECTURAS_UI_TEST_BOOK=<id>[@<page>]`).
         if let v = ProcessInfo.processInfo.environment["LECTURAS_UI_TEST_BOOK"], !v.isEmpty {

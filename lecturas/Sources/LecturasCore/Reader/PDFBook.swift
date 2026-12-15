@@ -48,9 +48,43 @@ public final class PDFBook {
         session = PDFTextExtractor.session(document: document, limits: .lecturas)
     }
 
+    /// Some incremental PDF updates leave a stale linearization dictionary pointing
+    /// at the old end of the file. Ignore that optional hint only on a second parse.
+    static func withoutStaleHint(_ data: Data) -> Data? {
+        let head = data.prefix(1024)
+        guard let header = head.range(of: Data("%PDF-".utf8)),
+              let marker = head.range(of: Data("/Linearized".utf8)),
+              marker.lowerBound > header.lowerBound,
+              let end = head.range(of: Data("endobj".utf8)), marker.upperBound < end.lowerBound else { return nil }
+        let dictionary = String(decoding: head[marker.upperBound..<end.lowerBound], as: UTF8.self)
+        guard let size = dictionary.range(of: #"/L\s+\d+"#, options: .regularExpression),
+              let bytes = Int(dictionary[size].dropFirst(2).trimmingCharacters(in: .whitespacesAndNewlines)),
+              bytes > 0, bytes < data.count else { return nil }
+        var copy = data
+        copy[marker.lowerBound + 1] = 88 // Same byte length: existing xref offsets remain valid.
+        return copy
+    }
+
+    static func openStored(_ url: URL) throws -> CGPDFDocument {
+        do { return try PDFImporter.open(url: url, limits: Importer.pdfLimits) }
+        catch let error as LibretaError where error.message == PDFImporter.notAPDF {
+            let info = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+            guard info.isRegularFile == true, let size = info.fileSize, size <= Importer.pdfLimits.maxBytes else { throw error }
+            let bytes = try Data(contentsOf: url, options: .alwaysMapped)
+            if let repaired = withoutStaleHint(bytes),
+               let pdf = try? PDFImporter.open(repaired, limits: Importer.pdfLimits) { return pdf }
+            // A URL-backed provider may resolve page objects differently from mapped data.
+            guard bytes.prefix(1024).range(of: Data("%PDF-".utf8)) != nil,
+                  let pdf = CGPDFDocument(url as CFURL), pdf.isUnlocked,
+                  (1...Importer.pdfLimits.maxPages).contains(pdf.numberOfPages),
+                  (1...pdf.numberOfPages).allSatisfy({ pdf.page(at: $0) != nil }) else { throw error }
+            return pdf
+        }
+    }
+
     /// Opens a PDF file with Lecturas' limits (2 GiB, 10 000 pages).
     public convenience init(url: URL) throws {
-        self.init(document: try PDFImporter.open(url: url, limits: Importer.pdfLimits))
+        self.init(document: try Self.openStored(url))
     }
 
     /// Opens a stored PDF book of a library (`not_found` for unknown ids, `invalid` for EPUBs).
@@ -126,3 +160,37 @@ public final class PDFBook {
     /// Stops any extraction in progress (from any thread); later calls give empty text.
     public func cancel() { session.cancel() }
 }
+
+#if DEBUG
+extension Library {
+    /// Install a verified reserialization of a failed PDF without changing the book ID or losing its source.
+    public func installRepairedPDF(_ book: Book, from staged: URL, expected: String) throws {
+        let original = location.bookURL(fileName: book.fileName)
+        guard book.format == .pdf, book.textState == .failed, book.sha256 != expected,
+              try Hashing.sha256(fileAt: original) == book.sha256,
+              try Hashing.sha256(fileAt: staged) == expected,
+              try PDFImporter.open(url: staged, limits: Importer.pdfLimits).numberOfPages == book.pageCount
+        else { throw CocoaError(.fileReadCorruptFile) }
+        let fm = FileManager.default
+        let backup = location.root.appendingPathComponent("Recovered/\(UUID())")
+        try fm.createDirectory(at: backup, withIntermediateDirectories: true)
+        let name = "restored-\(book.id).pdf"
+        let new = location.bookURL(fileName: name)
+        try fm.copyItem(at: staged, to: new)
+        do {
+            let bytes = try new.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            try write {
+                guard try requireBook(book.id).sha256 == book.sha256 else { throw CocoaError(.fileWriteUnknown) }
+                try db.run("INSERT INTO files (sha256, format, file_name, name_key, byte_size, added_at) VALUES (?, 'pdf', ?, ?, ?, ?)",
+                           [expected, name, TextKey.fileNameKey(name), bytes, now()])
+                try db.run("UPDATE books SET file_sha256 = ?, updated_at = ? WHERE id = ?", [expected, now(), book.id])
+                try db.run("DELETE FROM files WHERE sha256 = ?", [book.sha256])
+            }
+        } catch {
+            try? fm.removeItem(at: new)
+            throw error
+        }
+        try fm.moveItem(at: original, to: backup.appendingPathComponent(book.fileName))
+    }
+}
+#endif

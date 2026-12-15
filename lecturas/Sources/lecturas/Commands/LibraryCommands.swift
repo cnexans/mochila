@@ -7,6 +7,7 @@ import LecturasCore
 struct AddCommand: ParsableCommand {
     static let configuration = CommandConfiguration(commandName: "add", abstract: "Carga libros (archivos o carpetas).")
     @OptionGroup var common: CommonOptions
+    @Flag(help: "Reconocer páginas escaneadas y organizar libros nuevos sin conexión.") var offline = false
     @Argument(help: "Archivos PDF/EPUB o carpetas.") var paths: [String]
     @Option(name: .long, help: "Categoría de los libros nuevos.") var category: String?
     @Option(name: .long, help: "Etiqueta (repetible).") var tag: [String] = []
@@ -16,7 +17,7 @@ struct AddCommand: ParsableCommand {
         let ctx = CLIContext(common)
         guard index == "now" || index == "later" else { throw ValidationError("--index tiene que ser now o later") }
         let library = try ctx.open()
-        var options = ImportOptions(tags: tag)
+        var options = ImportOptions(tags: tag, organizeOffline: offline)
         if let category { options.categoryId = try library.requireCategory(category).id }
         let urls = paths.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }
         // Progress only on a terminal, on one line rewritten in place and cleared at the end: the table below is the
@@ -31,7 +32,7 @@ struct AddCommand: ParsableCommand {
         if live { Console.errLine(nil) }
         var final = results
         if index == "now" && !Interrupt.isSet {
-            let indexer = Indexer(library: library, owner: Indexer.cliOwner())
+            let indexer = Indexer(library: library, owner: Indexer.cliOwner(), recognizeScans: offline)
             try indexer.releaseStaleClaims()
             for (i, r) in results.enumerated() where r.status == .added {
                 guard let id = r.book?.id, !Interrupt.isSet else { continue }

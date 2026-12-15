@@ -106,38 +106,16 @@ class PadLayoutChecks: PadUITestCase {
         XCTAssertTrue(waitUntil { !ficha.exists }, "the ficha did not close")
     }
 
-    /// The library: header controls inside the window; the chips never run under the sort menu; the tag filter's
-    /// popover shows tags (taller than 100 pt) and an active tag shows as a removable chip.
-    func checkLibraryAndTags() throws {
+    func checkLibraryAndSubjects() throws {
         for i in 0..<6 {
             try shared.addPDF("Libro con etiquetas \(i)", pages: 3, index: false, tags: ["Juegos de Rol", "tag-\(i)", "común"])
         }
         launch()
-        for id in [AXID.loadButton, AXID.settingsButton, AXID.searchField, AXID.chipSort, AXID.chipTags] { assertInWindow(id) }
-        let tags = element(AXID.chipTags), sort = element(AXID.chipSort)
-        XCTAssertFalse(tags.frame.intersects(sort.frame), "«Etiquetas» \(tags.frame) runs under the sort menu \(sort.frame)")
-        tags.tap()
-        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Juegos de Rol'")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: uiTimeout), "the tag popover lists no tags")
-        let field = app.textFields["Buscar etiquetas"].firstMatch
-        XCTAssertTrue(field.exists)
-        // The list under the field: at least 100 pt from the field's top to the last visible row.
-        let rows = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'tag-' OR label BEGINSWITH 'común' OR label BEGINSWITH 'Juegos de Rol'"))
-        let bottom = rows.allElementsBoundByIndex.filter { $0.exists && $0.isHittable }.map(\.frame.maxY).max() ?? 0
-        XCTAssertGreaterThan(bottom - field.frame.minY, 100, "the tag popover is \(bottom - field.frame.minY) pt tall")
-        assertInside(row, window, "a tag row")
-        field.tap()
-        field.typeText("tag-")
-        XCTAssertTrue(waitUntil { rows.allElementsBoundByIndex.filter { $0.isHittable }.count >= 3 })
-        saveScreenshot("layout-\(tag)-tags-keyboard")
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "Juegos")
-        XCTAssertTrue(row.waitForExistence(timeout: uiTimeout))
-        row.tap()
-        tap("tags.done")
-        XCTAssertTrue(element(AXID.chipActiveTag("Juegos de Rol")).waitForExistence(timeout: uiTimeout),
-                      "the active tag is not shown as a chip")
-        assertInWindow(AXID.chipActiveTag("Juegos de Rol"))
-        saveScreenshot("layout-\(tag)-active-tag")
+        for id in [AXID.loadButton, AXID.settingsButton, AXID.searchField, AXID.chipSort, AXID.chipCategories] { assertInWindow(id) }
+        let tags = element(AXID.chipCategories), sort = element(AXID.chipSort)
+        XCTAssertFalse(tags.frame.intersects(sort.frame))
+        XCTAssertFalse(element(AXID.chipTags).exists)
+        for bucket in LengthBucket.allCases { XCTAssertFalse(element(AXID.chipLength(bucket.rawValue)).exists) }
     }
 
     /// The notes sheet fits the panel's width at the paper's aspect ratio, below the book in portrait and beside it in
@@ -391,7 +369,7 @@ final class PadLayoutPortraitUITests: PadLayoutChecks {
 
     func test_importBatchFits() throws { try checkImportBatch() }
     func test_fichaFits() throws { try checkFicha() }
-    func test_libraryChipsAndTagPopover() throws { try checkLibraryAndTags() }
+    func test_libraryChipsAndSubjects() throws { try checkLibraryAndSubjects() }
     func test_notesSheetFitsThePanel() throws { try checkNotesSheet() }
     func test_stickyCardsStayInThePage() throws { try checkStickyCards() }
     func test_readerChromeFits() throws { try checkReaderChrome() }
@@ -404,7 +382,7 @@ final class PadLayoutPortraitUITests: PadLayoutChecks {
 @MainActor
 final class PadLayoutLandscapeUITests: PadLayoutChecks {
     func test_importBatchFits() throws { try checkImportBatch() }
-    func test_libraryChipsAndTagPopover() throws { try checkLibraryAndTags() }
+    func test_libraryChipsAndSubjects() throws { try checkLibraryAndSubjects() }
     func test_notesSheetFitsThePanel() throws { try checkNotesSheet() }
     func test_stickyCardsStayInThePage() throws { try checkStickyCards() }
     func test_readerChromeFits() throws { try checkReaderChrome() }
@@ -463,7 +441,7 @@ final class PadNarrow320UITests: PadNarrowChecks {
     func test_libraryFits() throws {
         for i in 0..<3 { try shared.addPDF("Muy angosta \(i)", pages: 3, index: false, tags: ["común"]) }
         launch()
-        for id in [AXID.loadButton, AXID.settingsButton, AXID.searchField, AXID.viewToggle, AXID.chipTags, AXID.chipSort,
+        for id in [AXID.loadButton, AXID.settingsButton, AXID.searchField, AXID.viewToggle, AXID.chipCategories, AXID.chipSort,
                    AXID.focusRead, AXID.focusFicha, AXID.focusCounter] {
             assertInWindow(id)
         }
@@ -498,18 +476,18 @@ final class PadNarrowWindowUITests: PadUITestCase {
         XCTAssertTrue(header.waitForExistence(timeout: uiTimeout))
         let root = header.frame
         XCTAssertLessThanOrEqual(root.width, 401, "the narrow root is \(root)")
-        for id in [AXID.loadButton, AXID.settingsButton, AXID.searchField, AXID.viewToggle, AXID.chipTags, AXID.chipSort] {
+        for id in [AXID.loadButton, AXID.settingsButton, AXID.searchField, AXID.viewToggle, AXID.chipCategories, AXID.chipSort] {
             let e = element(id)
             XCTAssertTrue(e.waitForExistence(timeout: uiTimeout), "\(id) not found")
             XCTAssertTrue(CGRect(x: root.minX - 1, y: 0, width: root.width + 2, height: 5000).contains(e.frame),
                           "\(id) \(e.frame) is outside the 400 pt window \(root)")
         }
-        XCTAssertFalse(element(AXID.chipTags).frame.intersects(element(AXID.chipSort).frame), "«Etiquetas» under the sort menu")
+        XCTAssertFalse(element(AXID.chipCategories).frame.intersects(element(AXID.chipSort).frame), "«Categorías» under the sort menu")
         // Review round 3: the counter «1 de 3 · ←/→ o deslizá» was drawn over «Ficha».
         XCTAssertFalse(element(AXID.focusCounter).frame.intersects(element(AXID.focusFicha).frame), "the counter is over «Ficha»")
         XCTAssertFalse(element(AXID.focusCounter).frame.intersects(element(AXID.focusRead).frame), "the counter is over «Leer»")
         tap(AXID.viewToggle)
-        XCTAssertTrue(waitUntil { self.element(AXID.viewToggle).label.contains("Focus") }, "the view toggle did not switch to Cuadrícula")
+        XCTAssertTrue(waitUntil { self.element(AXID.viewToggle).label == "Ver categorías" }, "Cuadrícula control missing")
         saveScreenshot("layout-narrow-library")
     }
 }

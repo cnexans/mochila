@@ -81,11 +81,14 @@ struct LecturasCommands: Commands {
                 .keyboardShortcut("0", modifiers: .command)
                 .disabled(reader == nil)
             Divider()
-            Button("Focus") { app?.libraryModel.viewMode = .focus }
+            Button("Focus") { app?.libraryModel.setViewMode(.focus) }
                 .keyboardShortcut("1", modifiers: [.command, .option])
                 .disabled(reader != nil)
-            Button("Cuadrícula") { app?.libraryModel.viewMode = .grid }
+            Button("Cuadrícula") { app?.libraryModel.setViewMode(.grid) }
                 .keyboardShortcut("2", modifiers: [.command, .option])
+                .disabled(reader != nil)
+            Button("Categorías") { app?.libraryModel.setViewMode(.topics) }
+                .keyboardShortcut("3", modifiers: [.command, .option])
                 .disabled(reader != nil)
             Divider()
         }

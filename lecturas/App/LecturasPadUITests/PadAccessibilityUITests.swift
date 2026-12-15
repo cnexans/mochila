@@ -25,7 +25,7 @@ final class PadAccessibilityUITests: PadUITestCase {
         launch()
         XCTAssertTrue(element(AXID.carousel).waitForExistence(timeout: uiTimeout))
         try audit("Focus", types)
-        tap(app.descendants(matching: .any)[AXID.viewGrid].exists ? AXID.viewGrid : AXID.viewToggle)
+        tap(AXID.viewToggle)
         XCTAssertTrue(element(AXID.gridItem(b.id)).waitForExistence(timeout: uiTimeout))
         // Text clipping is not audited in the grid: the audit flags each item's one-line «Categoría · n p.» (15 pt tall,
         // drawn whole) although the item is one element whose label carries the full text.
@@ -60,7 +60,7 @@ final class PadAccessibilityUITests: PadUITestCase {
         launch(arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         XCTAssertTrue(element(AXID.carousel).waitForExistence(timeout: uiTimeout))
         let window = app.windows.firstMatch.frame
-        for id in [AXID.loadButton, AXID.searchField, AXID.chipAll, AXID.focusRead, AXID.chipSort] {
+        for id in [AXID.loadButton, AXID.searchField, AXID.typeFilter, AXID.focusRead, AXID.chipSort] {
             let e = element(id)
             XCTAssertTrue(e.waitForExistence(timeout: uiTimeout), id)
             XCTAssertTrue(window.insetBy(dx: -1, dy: -1).contains(e.frame), "\(id) \(e.frame) is outside the window")

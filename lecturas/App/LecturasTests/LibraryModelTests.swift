@@ -90,7 +90,7 @@ final class LibraryModelTests: XCTestCase {
         let medium = try t.addPDF("b.pdf", title: "Libro medio", author: "Beto", pages: 120, index: false)
         let long = try t.addPDF("c.pdf", title: "Tratado largo", author: "Carla", pages: 320, index: false)
         let lib = t.library
-        _ = try lib.edit(short.id, BookEdit(category: "apuntes", addTags: ["Física II", "Juegos de rol"]))
+        _ = try lib.edit(short.id, BookEdit(category: "papers", addTags: ["Física II", "Juegos de rol"]))
         _ = try lib.edit(medium.id, BookEdit(category: "guias-teoricas", addTags: ["Física II"]))
         _ = try lib.edit(long.id, BookEdit(category: "guias-practicas", addTags: ["juegos de ROL"]))
         let m = t.app.libraryModel
@@ -120,7 +120,12 @@ final class LibraryModelTests: XCTestCase {
         XCTAssertFalse(m.hasFilters)
         // The chip of a category without books is hidden; built-ins with books show their count.
         XCTAssertNil(m.categoryChips.first { $0.name == "Novelas" })
-        XCTAssertEqual(m.categoryChips.first { $0.name == "Apuntes" }?.count, 1)
+        XCTAssertEqual(m.categoryChips.first { $0.name == "Papers" }?.count, 1)
+        XCTAssertEqual(m.documentTypes.map(\.category.name), ["Libros", "Papers", "Guías"])
+        _ = try lib.edit(short.id, BookEdit(category: "apuntes"))
+        m.reload()
+        XCTAssertEqual(m.categoryChips.map(\.name), ["Guías"])
+        XCTAssertEqual(m.categoryChips.first?.count, 3)
     }
 
     func test_sortAndReverseAreRemembered() throws {
@@ -284,7 +289,11 @@ final class LibraryModelTests: XCTestCase {
         XCTAssertEqual(seen.tags, ["Lógica"])
         // And a CLI-side change shows up after the poll.
         _ = try cli.edit(b.id, BookEdit(title: "Paridad editada"))
-        m.pollChanges()
+        let now = ContinuousClock.now
+        m.noteFocusMotion(now: now)
+        m.pollChanges(now: now + .milliseconds(100))
+        XCTAssertEqual(m.book(b.id)?.title, "Paridad")
+        m.pollChanges(now: now + .seconds(1))
         XCTAssertEqual(m.book(b.id)?.title, "Paridad editada")
     }
 
@@ -297,5 +306,258 @@ final class LibraryModelTests: XCTestCase {
         let m = t.app.libraryModel
         XCTAssertEqual(m.continueReading.map(\.id), [a.id])
         XCTAssertEqual(m.continueReading.first?.progress?.page, 7)
+    }
+}
+
+extension LibraryModelTests {
+    func testFocusTracksLongDragsAndBoundsFlicksAndEdges() {
+        XCTAssertEqual(FocusCarousel.dragOffset(-7.2, focus: 0, count: 291), -7.2)
+        XCTAssertLessThan(FocusCarousel.dragOffset(12, focus: 0, count: 291), 0.25)
+        XCTAssertGreaterThan(FocusCarousel.dragOffset(-12, focus: 290, count: 291), -0.25)
+        XCTAssertEqual(FocusCarousel.snapSteps(actual: -0.2, predicted: -20), -1)
+        XCTAssertEqual(FocusCarousel.snapSteps(actual: 6.1, predicted: 20), 7)
+        XCTAssertEqual(FocusCarousel.snapSteps(actual: 0.1, predicted: 0.12), 0)
+    }
+}
+
+#if DEBUG
+extension LibraryModelTests {
+    func testBridgeOnlyCorrectsSelectedGuidesOnce() throws {
+        let a = try t.addPDF("a.pdf", title: "A", author: "Autor", pages: 2, index: false)
+        let b = try t.addPDF("b.pdf", title: "B", author: "Autor", pages: 3, index: false)
+        let lib = t.library
+        _ = try lib.edit(a.id, BookEdit(category: "guias-practicas"))
+        _ = try lib.edit(b.id, BookEdit(category: "papers"))
+        let hashes = [a.sha256, b.sha256, a.sha256]
+        XCTAssertEqual(try LibraryModel.correctStagedGuides(hashes, in: lib), 1)
+        XCTAssertEqual(try LibraryModel.correctStagedGuides(hashes, in: lib), 0)
+        XCTAssertEqual(try lib.book(id: a.id)?.category.builtin, "libros")
+        XCTAssertEqual(try lib.book(id: b.id)?.category.builtin, "papers")
+    }
+}
+#endif
+
+extension LibraryModelTests {
+    func testGuidesAreIndependentOfOldPreferences() throws {
+        let lib = t.library
+        let a = try t.addPDF("part.pdf", title: "Fragmento", author: "Ana", pages: 2, index: false)
+        let b = try t.addPDF("whole.pdf", title: "Compilación", author: "Ana", pages: 3, index: false)
+        for item in [a, b] { _ = try lib.edit(item.id, BookEdit(category: "guias-practicas")) }
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        defaults.set([b.sha256: [a.sha256]], forKey: "library.guideGroups")
+        let model = try LibraryModel(library: lib, defaults: defaults)
+        XCTAssertEqual(model.books.count, 2)
+        XCTAssertEqual(model.categoryChips.first { $0.id == "guias" }?.count, 2)
+        #if DEBUG
+        let file = lib.location.root.appendingPathComponent("debug-exclusions.json")
+        try JSONEncoder().encode([a.id]).write(to: file)
+        let local = try LibraryModel(library: lib, defaults: defaults)
+        XCTAssertEqual(local.books.map(\.id), [b.id])
+        XCTAssertTrue(try Search.run(lib, query: "Fragmento", filter: local.filter).metadata.isEmpty)
+        XCTAssertEqual(try lib.books().count, 2)
+        #endif
+        _ = try lib.remove(b.id)
+        model.reload()
+        XCTAssertEqual(model.books.map(\.id), [a.id])
+    }
+}
+
+extension LibraryModelTests {
+    func testLargeSubjectIndexPrioritizesSelectionAndFindsWordsInAnyOrder() {
+        var counts = Dictionary(uniqueKeysWithValues: (1...500).map { ("Tema \($0)", $0) })
+        counts["Física de partículas"] = 17
+        let index = SubjectIndex(counts: counts, selected: ["Tema 500"])
+        XCTAssertEqual(index.matches("").first, "Tema 500")
+        XCTAssertEqual(index.matches("  parti FIS  "), ["Física de partículas"])
+        XCTAssertEqual(index.matches("tema").count, 500)
+        XCTAssertTrue(index.matches("inexistente").isEmpty)
+    }
+
+    func testTopicReviewExplainsWhatWillBeApplied() {
+        var draft = TopicDraft()
+        draft.suggestions = ["existing": "A", "weak": "B", "ready": "B"]
+        draft.grouped = ["A": "A", "B": "B"]
+        draft.names = ["A": "Redes", "B": "Física"]
+        draft.initial = ["existing"]
+        draft.uncertain = ["weak"]
+        draft.skipped = ["existing", "weak"]
+        XCTAssertEqual(draft.status("existing"), "Ya asignada")
+        XCTAssertEqual(draft.status("weak"), "Por revisar · sin aplicar")
+        XCTAssertEqual(draft.selected, ["ready": "B"])
+        draft.include("weak", true)
+        draft.include("ready", false)
+        XCTAssertEqual(draft.status("weak"), "Se aplicará")
+        XCTAssertEqual(draft.status("ready"), "Se omite")
+        XCTAssertEqual(draft.selected, ["weak": "B"])
+        draft.names["B"] = " "
+        XCTAssertTrue(draft.selected.isEmpty)
+        XCTAssertFalse(draft.hasName("weak"))
+    }
+
+    func testManualSubjectPersistsWithoutChangingTypeOrOtherAssignments() throws {
+        let a = try t.addPDF("manual.pdf", title: "Manual", author: "Ana", pages: 2, index: false)
+        let b = try t.addPDF("other.pdf", title: "Otro", author: "Leo", pages: 3, index: false)
+        let prefs = UserDefaults(suiteName: UUID().uuidString)!
+        let model = try LibraryModel(library: t.library, defaults: prefs)
+        model.applySubjects([b.sha256: "Física"])
+        model.assignSubject("  física ", to: a)
+        XCTAssertEqual(model.subjectBooks["Física"], [a.id, b.id])
+        model.assignSubject("Óptica", to: a)
+        let reopened = try LibraryModel(library: t.library, defaults: prefs)
+        XCTAssertEqual(reopened.subject(for: a), "Óptica")
+        XCTAssertEqual(try t.library.requireBook(a.id).category.id, a.category.id)
+        reopened.assignSubject(nil, to: a)
+        XCTAssertEqual(reopened.subjectBooks["Sin categoría"], [a.id])
+        XCTAssertEqual(reopened.subject(for: b), "Física")
+    }
+
+    func testGalleryScopesIdenticalTopicNamesByType() throws {
+        let book = try t.addPDF("a.pdf", title: "Manual", author: "Ana", pages: 2, index: false)
+        let paper = try t.addPDF("b.pdf", title: "Artículo", author: "Leo", pages: 3, index: false)
+        _ = try t.library.edit(paper.id, BookEdit(category: "papers"))
+        let m = t.app.libraryModel
+        m.reload()
+        m.applySubjects([book.sha256: "Redes", paper.sha256: "Redes"])
+        let papers = try XCTUnwrap(m.categoryChips.first { $0.name == "Papers" })
+        m.setViewMode(.focus)
+        m.cycleView()
+        XCTAssertEqual(m.viewMode, .grid)
+        m.cycleView()
+        XCTAssertEqual(m.viewMode, .topics)
+        XCTAssertEqual(m.galleryGroups(for: try XCTUnwrap(m.galleryType))["Redes"]?.count, 2)
+        m.cycleView()
+        XCTAssertEqual(m.viewMode, .focus)
+        XCTAssertEqual(m.galleryGroups(for: papers)["Redes"]?.map(\.id), [paper.id])
+        m.showTopics(["Redes"], in: papers)
+        XCTAssertEqual(m.books.map(\.id), [paper.id])
+        m.openGallery()
+        XCTAssertEqual(m.viewMode, .topics)
+        XCTAssertEqual(m.galleryType, papers)
+        m.toggle(try XCTUnwrap(m.categoryChips.first { $0.name == "Libros" }))
+        XCTAssertTrue(m.selectedSubjects.isEmpty)
+        XCTAssertEqual(m.books.map(\.id), [book.id])
+    }
+
+    func testSubjectSelectionCombinesWithDocumentTypesAndTags() throws {
+        let lib = t.library
+        let a = try t.addPDF("a.pdf", title: "Curso", author: "Ana", pages: 2, index: false)
+        let b = try t.addPDF("b.pdf", title: "Rol", author: "Luis", pages: 3, index: false)
+        _ = try lib.edit(a.id, BookEdit(category: "papers", addTags: ["Matemáticas", "Redes"]))
+        _ = try lib.edit(b.id, BookEdit(category: "libros", addTags: ["Juegos", "Dungeons & Dragons"]))
+        let m = t.app.libraryModel
+        m.reload()
+        XCTAssertEqual(m.subjectBooks["Sin categoría"], [a.id, b.id])
+        m.applySubjects([a.sha256: "Matemáticas", b.sha256: "Juegos de rol"])
+        XCTAssertEqual(m.availableSubjectCounts, ["Juegos de rol": 1, "Matemáticas": 1])
+        m.selectedSubjects = ["Matemáticas"]
+        XCTAssertEqual(m.books.map(\.id), [a.id])
+        XCTAssertTrue(try Search.run(lib, query: "Rol", filter: m.filter).metadata.isEmpty)
+        m.selectedSubjects.insert("Juegos de rol")
+        XCTAssertEqual(m.books.count, 2)
+        m.toggleTag("Redes")
+        XCTAssertEqual(m.books.map(\.id), [a.id])
+        m.selectedCategories = [try XCTUnwrap(lib.book(id: b.id)).category.id]
+        XCTAssertEqual(m.availableSubjectCounts, ["Juegos de rol": 1])
+        XCTAssertTrue(m.books.isEmpty)
+        m.clearFilters()
+        XCTAssertEqual(m.books.count, 2)
+        XCTAssertFalse(m.hasFilters)
+    }
+}
+
+#if DEBUG
+extension LibraryModelTests {
+    func testRemovalRequiresEveryHashToMatch() throws {
+        let a = try t.addPDF("a.pdf", title: "A", author: "Autor", pages: 2, index: false)
+        let b = try t.addPDF("b.pdf", title: "B", author: "Autor", pages: 3, index: false)
+        XCTAssertThrowsError(try LibraryModel.removeStaged([a.id: a.sha256, b.id: a.sha256], in: t.library))
+        XCTAssertEqual(try t.library.books().count, 2)
+        XCTAssertEqual(try LibraryModel.removeStaged([a.id: a.sha256], in: t.library), 1)
+        XCTAssertEqual(try t.library.books().map(\.id), [b.id])
+    }
+}
+#endif
+
+extension LibraryModelTests {
+    func testIndexReviewAndSaveSubject() async throws {
+        let book = try t.addPDF("a.pdf", title: "Álgebra", author: "Autor", pages: 2,
+                                extra: [1: "Machine learning and neural networks"], index: false)
+        let scanner = try SubjectScanner(source: t.library)
+        let name = try await scanner.scan(book.id)
+        XCTAssertEqual(name, "Informática")
+        let prefs = UserDefaults(suiteName: UUID().uuidString)!
+        let model = try LibraryModel(library: t.library, defaults: prefs)
+        XCTAssertNil(model.subjectBooks["Informática"])
+        model.applySubjects([book.sha256: try XCTUnwrap(name)])
+        let reopened = try LibraryModel(library: t.library, defaults: prefs)
+        XCTAssertEqual(reopened.subjectBooks["Informática"], [book.id])
+        XCTAssertEqual(try t.library.requireBook(book.id).tags, book.tags)
+    }
+}
+
+#if DEBUG
+extension LibraryModelTests {
+    func testRecoveryPreservesOwnedAndUnverifiedFiles() throws {
+        let b = try t.addPDF("b.pdf", title: "B", author: "Autor", pages: 2, index: false)
+        let lib = t.library
+        let stray = lib.location.booksURL.appendingPathComponent("extra.pdf")
+        try Data("sample".utf8).write(to: stray)
+        let hash = Hashing.sha256("sample")
+        XCTAssertThrowsError(try LibraryModel.recoverStaged(["books": [b.fileName: b.sha256]], in: lib))
+        XCTAssertThrowsError(try LibraryModel.recoverStaged(["books": ["extra.pdf": b.sha256]], in: lib))
+        XCTAssertEqual(try LibraryModel.recoverStaged(["books": ["extra.pdf": hash]], in: lib), 1)
+        XCTAssertTrue(try lib.check(deep: true).isEmpty)
+        let root = lib.location.root.appendingPathComponent("Recovered")
+        let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?.allObjects as? [URL]
+        XCTAssertEqual(try Hashing.sha256(fileAt: XCTUnwrap(files?.first { $0.lastPathComponent == "extra.pdf" })), hash)
+    }
+}
+#endif
+
+extension LibraryModelTests {
+    func testTopicFilterAfterReopeningAnUntaggedLibrary() async throws {
+        let scanner = try SubjectScanner(source: t.library)
+        var solar = Set<String>()
+        for i in 0..<8 {
+            let phrase = i < 4 ? "energía solar y energía solar" : "coral reefs and coral reefs"
+            let book = try t.addPDF("sample-\(i).pdf", title: "", author: "", pages: 2,
+                                    extra: [1: "\(phrase) \(i)"], index: false)
+            if i < 4 { solar.insert(book.id) }
+            _ = try await scanner.scan(book.id)
+        }
+        let proposals = await scanner.topics()
+        let prefs = UserDefaults(suiteName: UUID().uuidString)!
+        let model = try LibraryModel(library: t.library, defaults: prefs)
+        XCTAssertNil(model.subjectBooks["Energía solar"])
+        model.applySubjects(proposals)
+        let reopened = try LibraryModel(library: t.library, defaults: prefs)
+        reopened.selectedSubjects = ["Energía solar"]
+        XCTAssertEqual(Set(reopened.books.map(\.id)), solar)
+        XCTAssertEqual(reopened.subjectBooks["Coral reefs"]?.count, 4)
+    }
+}
+
+extension LibraryModelTests {
+    func testEditedTopicNameOnlyAppliesToConfirmedBooks() throws {
+        let a = try t.addPDF("a.pdf", title: "", author: "", pages: 1)
+        let b = try t.addPDF("b.pdf", title: "", author: "", pages: 2)
+        let prefs = UserDefaults(suiteName: UUID().uuidString)!
+        let model = try LibraryModel(library: t.library, defaults: prefs)
+        model.applySubjects([a.sha256: "Coral reefs"], names: ["Coral reefs": "  Biología marina  ", "Other": "Otra"])
+        let reopened = try LibraryModel(library: t.library, defaults: prefs)
+        XCTAssertEqual(reopened.topicNames, ["Coral reefs": "Biología marina"])
+        XCTAssertEqual(reopened.subjectBooks["Biología marina"], [a.id])
+        XCTAssertFalse(reopened.subjectBooks["Biología marina"]!.contains(b.id))
+        XCTAssertEqual(spanishTopicNames["coral reefs"], "Arrecifes de coral")
+    }
+}
+
+extension LibraryModelTests {
+    func testIndexProgressCoalescesRapidUpdatesAndPublishesLastBook() {
+        var throttle = IndexProgressThrottle()
+        let published = (1...317).filter { throttle.publish($0, total: 317, elapsed: .milliseconds($0 * 2)) }
+        XCTAssertEqual(published, [125, 250, 317])
+        var single = IndexProgressThrottle()
+        XCTAssertTrue(single.publish(1, total: 1, elapsed: .zero))
     }
 }

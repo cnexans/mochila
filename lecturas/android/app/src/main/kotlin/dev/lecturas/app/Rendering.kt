@@ -66,6 +66,12 @@ object CoverBitmaps {
         c.clipPath(shape(rect, max((layout.cornerLeft * s).toFloat(), 1f), max((layout.cornerRight * s).toFloat(), 1.5f)))
         c.drawColor(hexArgb(layout.background))
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.style = Paint.Style.STROKE
+        p.color = hexArgb(layout.ink)
+        p.alpha = 41
+        p.strokeWidth = rect.width() * 0.0035f
+        repeat(8) { c.drawCircle(rect.right, rect.bottom, rect.width() * (0.22f + it * 0.055f), p) }
+        p.style = Paint.Style.FILL
         p.color = hexArgb(layout.spineShade)
         c.drawRect(rect.left, rect.top, rect.left + (layout.spineWidth * s).toFloat(), rect.bottom, p)
         p.color = hexArgb(layout.spineLine)
@@ -100,13 +106,12 @@ object CoverBitmaps {
         val src = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
-        val rect = RectF(0f, 0f, w.toFloat(), h.toFloat())
-        c.clipPath(shape(rect, max(2f, w * 0.008f), max(4f, w * 0.016f)))
-        val k = max(w.toFloat() / src.width, h.toFloat() / src.height)
+        val k = minOf(w.toFloat() / src.width, h.toFloat() / src.height)
         val dw = src.width * k
         val dh = src.height * k
-        c.drawBitmap(src, null, RectF((w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2), Paint(Paint.FILTER_BITMAP_FLAG))
-        c.drawRect(0f, 0f, w * 0.022f, h.toFloat(), Paint().apply { color = Color.argb(26, 0, 0, 0) })
+        val rect = RectF((w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2)
+        c.clipPath(shape(rect, max(2f, dw * 0.008f), max(4f, dw * 0.016f)))
+        c.drawBitmap(src, null, rect, Paint(Paint.FILTER_BITMAP_FLAG))
         return out
     }
 }

@@ -242,35 +242,31 @@ extension Notification.Name {
     static let lecturasFichaSave = Notification.Name("lecturas.ficha.save")
 }
 
-/// «Aplicar a los n libros…»: a category and tags for every remaining book of the walk.
+/// «Aplicar a los n libros…»: a category for every remaining book of the walk.
 struct ApplyToAllSheet: View {
     @ObservedObject var model: LibraryModel
     let bookIds: [String]
     var done: () -> Void
     @State private var category: String?
-    @State private var tags = ""
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Aplicar a los \(bookIds.count) libros").font(AppFont.ui(17, .semibold))
-            Text("Categoría").font(AppFont.ui(12.5, .semibold)).foregroundStyle(Theme.text2)
+            Text("Tipo de documento").font(AppFont.ui(12.5, .semibold)).foregroundStyle(Theme.text2)
             FlowLayout(spacing: 8) {
-                ForEach(model.categories, id: \.category.id) { c in
+                ForEach(model.documentTypes, id: \.category.id) { c in
                     Chip(title: c.category.name, selected: category == c.category.id) {
                         category = category == c.category.id ? nil : c.category.id
                     }
                 }
             }
-            Text("Etiquetas (separadas por comas)").font(AppFont.ui(12.5, .semibold)).foregroundStyle(Theme.text2)
-            TextField("", text: $tags).textFieldStyle(.roundedBorder)
             HStack {
                 Button("Cancelar") { dismiss() }.buttonStyle(BorderedButtonStyle())
                 Spacer()
                 Button("Aplicar") {
-                    let t = tags.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
                     do {
-                        try model.applyToBooks(bookIds, category: category, addTags: t)
+                        try model.applyToBooks(bookIds, category: category, addTags: [])
                         done()
                     } catch { model.errorMessage = UserFacing.message(error) }
                 }

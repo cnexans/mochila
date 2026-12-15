@@ -159,6 +159,142 @@ final class PadReaderUITests: PadUITestCase {
 
 @MainActor
 final class PadLibraryUITests: PadUITestCase {
+    func testSearchAndCombineManySubjects() throws { try checkSubjectPickers() }
+
+    func testFichaAssignAndClearSubject() throws {
+        try shared.addPDF("Manual", pages: 2, index: false)
+        launch()
+        tap(AXID.focusFicha)
+        XCTAssertTrue(app.staticTexts["Tipo de documento"].waitForExistence(timeout: uiTimeout))
+        tap(AXID.fichaSubject)
+        app.buttons["Nueva categoría…"].tap()
+        let alert = app.alerts.firstMatch
+        let field = alert.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: uiTimeout))
+        field.tap()
+        field.typeText("Óptica")
+        alert.buttons["Asignar"].tap()
+        XCTAssertTrue(waitUntil { self.element(AXID.fichaSubject).value as? String == "Óptica" })
+        tap(AXID.fichaClose)
+        tap(AXID.focusFicha)
+        tap(AXID.fichaSubject)
+        app.buttons["Sin categoría"].tap()
+        XCTAssertTrue(waitUntil { self.element(AXID.fichaSubject).value as? String == "Sin categoría" })
+    }
+
+    func testViewAllOpensGalleryForCurrentDocumentType() throws {
+        let book = try shared.addPDF("Libro", pages: 2, index: false, category: "libros")
+        let paper = try shared.addPDF("Artículo", pages: 3, index: false, category: "papers")
+        launch(arguments: ["-LecturasTestSubjects", "{ \(book.sha256) = Historia; \(paper.sha256) = Redes; }"])
+        tap(AXID.typeFilter)
+        tap(AXID.chipCategory(paper.category.id))
+        tap(AXID.chipCategories)
+        XCTAssertTrue(app.buttons["Ver todas"].waitForExistence(timeout: uiTimeout))
+        tap("subjects.confirm")
+        let card = app.buttons["Redes, 1"]
+        XCTAssertTrue(card.waitForExistence(timeout: uiTimeout))
+        XCTAssertFalse(app.buttons["Historia, 1"].exists)
+        tap(AXID.chipCategories)
+        XCTAssertTrue(app.buttons["Listo"].waitForExistence(timeout: uiTimeout))
+        tap("subjects.confirm")
+        card.tap()
+        XCTAssertTrue(waitUntil { self.axText(self.element(AXID.focusTitle)) == "Artículo" })
+    }
+
+    func testViewModesSwitchFocusGridAndTopics() throws {
+        let book = try shared.addPDF("Vista", pages: 2, index: false)
+        launch()
+        tap(AXID.viewToggle)
+        XCTAssertTrue(element(AXID.gridItem(book.id)).waitForExistence(timeout: uiTimeout))
+        tap(AXID.viewToggle)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sin categoría")).firstMatch.waitForExistence(timeout: uiTimeout))
+        XCTAssertFalse(app.staticTexts["Categorías de libros"].exists)
+        XCTAssertFalse(app.buttons["Seleccionar"].exists)
+        tap(AXID.viewToggle)
+        XCTAssertTrue(element(AXID.carousel).waitForExistence(timeout: uiTimeout))
+    }
+
+    func testTopicPreviewRemembersExpansionAcrossCountsAndFilters() throws {
+        let phrases = ["coral reefs", "solar energy", "machine learning", "metric space",
+                       "vector space", "text generation", "public health", "mental health"]
+        for (i, phrase) in phrases.enumerated() {
+            for j in 0..<4 {
+                try shared.addPDF("Material \(i)-\(j)", pages: 2,
+                                  extra: [1: "\(phrase) and \(phrase) and \(phrase)"],
+                                  category: j.isMultiple(of: 2) ? "libros" : "papers")
+            }
+        }
+        launch()
+        tap(AXID.settingsButton)
+        tap(AXID.settingsSection("categorias"))
+        tap("settings.organizeOffline")
+        tap("topics.k.4")
+        tap("topics.expandAll")
+        XCTAssertEqual(element("topics.expandAll").label, "Contraer todo")
+        tap("topics.type.Papers")
+        tap("topics.k.10")
+        XCTAssertTrue(waitUntil { self.element("topics.expandAll").label == "Desplegar todo" })
+        tap("topics.k.4")
+        XCTAssertTrue(waitUntil { self.element("topics.expandAll").label == "Contraer todo" })
+        tap("topics.all")
+        tap("topics.expandAll")
+        tap("subjects.cancel")
+        XCTAssertTrue(element(AXID.settingsDone).waitForExistence(timeout: uiTimeout))
+    }
+
+    func testOfflineSubject() throws {
+        try shared.addPDF("Material", pages: 2, extra: [1: "Machine learning and neural networks"], index: true, category: "libros", tags: ["Matemáticas"])
+        launch()
+        tap(AXID.settingsButton)
+        tap(AXID.settingsSection("categorias"))
+        tap("settings.organizeOffline")
+        let apply = element("subjects.apply")
+        XCTAssertTrue(apply.waitForExistence(timeout: uiTimeout))
+        let field = element("topic.name.Informática")
+        XCTAssertTrue(field.waitForExistence(timeout: uiTimeout))
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1.6))
+            .press(forDuration: 0.05, thenDragTo: apply.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1)))
+        XCTAssertTrue(field.exists)
+        tap("topics.expand.Informática")
+        XCTAssertTrue(app.staticTexts["Material"].waitForExistence(timeout: uiTimeout))
+        tap("topics.expand.Informática")
+        tap("subjects.apply")
+        tap(AXID.settingsDone)
+        tap(AXID.chipCategories)
+        let item = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Informática")).firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: uiTimeout))
+    }
+
+    func testCategoryMenuIgnoresImportedTags() throws {
+        try shared.addPDF("Aritmética", pages: 2, index: false, category: "libros", tags: ["Matemáticas"])
+        try shared.addPDF("Dragones", pages: 3, index: false, category: "libros", tags: ["Juegos", "Dungeons & Dragons"])
+        launch()
+        tap(AXID.chipCategories)
+        let role = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Juegos de rol")).firstMatch
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sin categoría")).firstMatch.waitForExistence(timeout: uiTimeout))
+        XCTAssertFalse(role.exists)
+    }
+
+    func testClearingSubjectKeepsDocumentChip() throws {
+        try shared.addPDF("Libro", pages: 2, index: false, category: "libros", tags: ["Matemáticas"])
+        let article = try shared.addPDF("Artículo", pages: 3, index: false, category: "papers", tags: ["Matemáticas"])
+        launch()
+        tap(AXID.typeFilter)
+        tap(AXID.chipCategory(article.category.id))
+        tap(AXID.chipCategories)
+        let math = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sin categoría")).firstMatch
+        XCTAssertTrue(math.waitForExistence(timeout: uiTimeout))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Papers (")).firstMatch.exists)
+        math.tap()
+        tap("subjects.confirm")
+        tap(AXID.chipCategories)
+        app.buttons["Limpiar"].tap()
+        XCTAssertTrue(app.buttons["Quitar filtro"].waitForExistence(timeout: uiTimeout))
+        tap("subjects.confirm")
+        XCTAssertTrue(waitUntil { self.axText(self.element(AXID.focusTitle)) == "Artículo" })
+        XCTAssertEqual(element(AXID.typeFilter).value as? String, "Papers")
+    }
+
     func testMetadataHitOpensReaderWithoutLibraryKeyboard() throws {
         let book = try shared.addPDF("Manual del faro", pages: 4, index: false)
         launch()
@@ -276,5 +412,49 @@ final class PadPortraitPanelTests: PadUITestCase {
         back.press(forDuration: 0.05, thenDragTo: back.withOffset(CGVector(dx: 0, dy: 180)),
                    withVelocity: 1000, thenHoldForDuration: 0)
         XCTAssertTrue(page(1).waitForExistence(timeout: uiTimeout))
+    }
+}
+
+
+@MainActor
+final class PadSubjectPortraitTests: PadUITestCase {
+    override var orientation: UIDeviceOrientation { .portrait }
+    override var appearance: String { "dark" }
+
+    func testSearchAndCombineManySubjects() throws { try checkSubjectPickers() }
+}
+
+private extension PadUITestCase {
+    func checkSubjectPickers() throws {
+        var entries: [String] = []
+        let subjects = ["Álgebra lineal", "Aprendizaje automático", "Arquitecturas cognitivas para agentes de lenguaje",
+                        "Biología celular", "Cálculo diferencial", "Embeddings de texto", "Física de partículas",
+                        "Generación aumentada por recuperación", "Historia del arte", "Modelos de lenguaje",
+                        "Redes neuronales", "Seguridad de agentes", "Teoría de números", "Visión artificial"]
+        for (i, name) in subjects.enumerated() {
+            let book = try shared.addPDF("Documento \(i)", pages: 2, index: false)
+            entries.append("\"\(book.sha256)\" = \"\(name)\";")
+        }
+        launch(arguments: ["-LecturasTestSubjects", "{" + entries.joined() + "}"])
+        tap(AXID.chipCategories)
+        let first = app.buttons[subjects[0]]
+        XCTAssertTrue(first.waitForExistence(timeout: uiTimeout))
+        first.tap()
+        XCTAssertTrue(element("subjects.confirm").label.contains("1"))
+        saveScreenshot("categorias-filtro")
+        let search = element("subjects.search")
+        search.tap()
+        search.typeText("vision")
+        app.buttons["Visión artificial"].tap()
+        tap("subjects.confirm")
+        XCTAssertTrue(waitUntil { self.axText(self.element(AXID.chipCategories)).contains("Visión artificial") })
+        tap(AXID.focusFicha)
+        tap(AXID.fichaSubject)
+        XCTAssertTrue(element("subjects.search").waitForExistence(timeout: uiTimeout))
+        saveScreenshot("categorias-ficha")
+        element("subjects.search").tap()
+        element("subjects.search").typeText("parti fis")
+        app.buttons["Física de partículas"].tap()
+        XCTAssertTrue(waitUntil { self.element(AXID.fichaSubject).value as? String == "Física de partículas" })
     }
 }

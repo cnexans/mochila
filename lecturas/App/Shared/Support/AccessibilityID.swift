@@ -9,6 +9,7 @@ enum AXID {
     static let bookCount = "library.bookCount"
     static let viewFocus = "library.view.focus"
     static let viewGrid = "library.view.grid"
+    static let typeFilter = "library.filter.type"
     static let searchField = "library.search"
     static let loadButton = "library.load"
     static let settingsButton = "library.settings"
@@ -18,6 +19,7 @@ enum AXID {
     static func chipCategory(_ id: String) -> String { "chip.category.\(id)" }
     static let chipGuides = "chip.guides"
     static func chipLength(_ l: String) -> String { "chip.length.\(l)" }
+    static let chipCategories = "chip.categories"
     static let chipTags = "chip.tags"
     static let chipSort = "chip.sort"
     static func chipActiveTag(_ t: String) -> String { "chip.activeTag.\(t)" }
@@ -57,6 +59,7 @@ enum AXID {
     static let fichaTags = "ficha.tags"
     static let fichaTagInput = "ficha.tags.input"
     static func fichaTagSuggestion(_ i: Int) -> String { "ficha.tags.suggestion.\(i)" }
+    static let fichaSubject = "ficha.subject"
     static func fichaCategory(_ id: String) -> String { "ficha.category.\(id)" }
     static let fichaSave = "ficha.save"
     static let fichaSkip = "ficha.skip"

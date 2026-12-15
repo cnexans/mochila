@@ -54,11 +54,13 @@ enum class LibraryView { FOCUS, GRID }
 data class LibraryState(
     val loaded: Boolean = false,
     val total: Int = 0,
+    val allBooks: List<Book> = emptyList(),
     val books: List<Book> = emptyList(),
     val continueReading: List<Book> = emptyList(),
     val categories: List<CategoryCount> = emptyList(),
     val facets: FacetCounts? = null,
     val tags: List<TagCount> = emptyList(),
+    val subjects: Map<String, String> = emptyMap(),
     val filter: BookFilter = BookFilter.NONE,
     val sort: BookSort = BookSort.DEFAULT,
     val reverse: Boolean = false,
@@ -82,6 +84,7 @@ data class MergeOffer(val file: File, val title: String)
 
 class LibraryModel(app: Application) : AndroidViewModel(app) {
     private val context: Context get() = getApplication()
+    private val subjectPrefs = app.getSharedPreferences("librarySubjects", 0)
     private val prefs = LecturasApp.prefs(app)
     val library: Library get() = LecturasApp.library(context)
 
@@ -135,9 +138,13 @@ class LibraryModel(app: Application) : AndroidViewModel(app) {
             val next = withContext(Dispatchers.IO) {
                 runCatching {
                     val lib = library
+                    val all = lib.books()
+                    val subjects = all.mapNotNull { b ->
+                        subjectPrefs.getString(b.sha256, null)?.let { b.sha256 to it }
+                    }.toMap()
                     val books = lib.books(s.filter, s.sort, s.reverse)
                     s.copy(
-                        loaded = true, total = lib.books().size, books = books, continueReading = lib.continueReading(),
+                        loaded = true, allBooks = all, total = all.size, subjects = subjects, books = books, continueReading = lib.continueReading(),
                         categories = lib.categories(), facets = lib.facetCounts(s.filter), tags = lib.tags().filter { it.books > 0 },
                         focusedId = s.focusedId?.takeIf { id -> books.any { it.id == id } } ?: books.firstOrNull()?.id,
                     )
@@ -162,14 +169,45 @@ class LibraryModel(app: Application) : AndroidViewModel(app) {
         reload()
     }
 
-    /** Clears every filter («Quitar filtros»). */
+    val gallery = MutableStateFlow(false)
+
+    fun showTopics(typeId: String, names: Set<String>) {
+        val s = _state.value
+        val ids = s.categories.filter { it.category.typeId == typeId }.map { it.category.id }.toSet()
+        val hashes = if (names.isEmpty()) null else s.allBooks.filter {
+            it.category.id in ids && (s.subjects[it.sha256] ?: "Sin categoría") in names
+        }.map { it.sha256 }.toSet()
+        setFilter(s.filter.copy(categoryIds = ids, subjectHashes = hashes))
+        gallery.value = false
+    }
+
+    fun selectSubject(name: String?) {
+        val hashes = name?.let { _state.value.subjects.filterValues { it == name }.keys }
+        setFilter(_state.value.filter.copy(subjectHashes = hashes))
+    }
+
+    val topicNames: Map<String, String> get() = subjectPrefs.all.entries
+        .filter { it.key.startsWith("topic:") }
+        .associate { it.key.removePrefix("topic:") to it.value.toString() }
+
+    fun applySubjects(choices: Map<String, String>, names: Map<String, String>) {
+        val edit = subjectPrefs.edit()
+        choices.forEach { (hash, term) ->
+            val name = names[term]?.trim().orEmpty()
+            if (name.isNotEmpty()) edit.putString(hash, name).putString("topic:$term", name)
+        }
+        edit.apply()
+        selectSubject(null)
+    }
+
     fun clearFilters() = setFilter(BookFilter.NONE)
 
-    fun clearCategories() = setFilter(_state.value.filter.copy(categoryIds = emptySet()))
+    fun clearCategories() = setFilter(_state.value.filter.copy(categoryIds = emptySet(), subjectHashes = null))
 
     fun toggleCategories(ids: Set<String>) {
         val cur = _state.value.filter.categoryIds
-        setFilter(_state.value.filter.copy(categoryIds = if (cur.containsAll(ids)) cur - ids else cur + ids))
+        val next = if (cur.containsAll(ids)) cur - ids else if (_state.value.filter.subjectHashes != null) ids else cur + ids
+        setFilter(_state.value.filter.copy(categoryIds = next, subjectHashes = null))
     }
 
     fun toggleLength(l: LengthBucket) {
@@ -287,7 +325,7 @@ class LibraryModel(app: Application) : AndroidViewModel(app) {
                         null
                     } ?: continue
                     val r = if (isLecturasArchive(local)) importArchive(local) else Importer.run(
-                        library, listOf(local), ImportOptions(rasterizer = AndroidImages, decoder = AndroidImages),
+                        library, listOf(local), ImportOptions(rasterizer = AndroidImages, decoder = AndroidImages, scanReader = AndroidImages::recognize, organizeOffline = true),
                         isCancelled = { cancelled.get() },
                     ).firstOrNull() ?: ImportResult(names[i], ImportStatus.REJECTED, error = Errors.invalid("No es un PDF ni un EPUB"))
                     rows[i] = ImportRow(names[i], r.status, r.label, r.book?.id)

@@ -18,11 +18,6 @@ struct FocusCarousel: View {
     @ObservedObject var model: LibraryModel
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.displayScale) private var displayScale
-    /// Current drag, in items (positive = dragged to the right, towards earlier books).
-    @State private var shift: CGFloat = 0
-    @State private var dragging = false
-    @State private var scrollAccum: CGFloat = 0
-
     private var reduceMotion: Bool { systemReduceMotion || AppEnvironment.forcedReduceMotion }
 
     /// The measured height of the title / author / chips / buttons block (it grows with Dynamic Type; review round 3:
@@ -47,18 +42,10 @@ struct FocusCarousel: View {
             ZStack {
                 tint.ignoresSafeArea()
                 // Covers.
-                ZStack {
-                    ForEach(visibleRange(focus: focus, perSide: perSide), id: \.self) { i in
-                        let book = model.books[i]
-                        let rel = CGFloat(i - focus) + shift
-                        coverItem(book, index: i, rel: rel, coverW: coverW, perSide: perSide)
-                    }
-                }
+                Strip(model: model, focus: focus, coverW: coverW, perSide: perSide,
+                      reduceMotion: reduceMotion, openReader: openReader, openFicha: openFicha)
                 .frame(width: size.width, height: coverH + 40)
                 .position(x: size.width / 2, y: (size.height - infoH) / 2 + 8)
-                .contentShape(Rectangle())
-                .gesture(dragGesture(itemWidth: coverW * 0.9))
-                .horizontalScroll { dx, ended in handleScroll(dx, ended: ended, itemWidth: coverW * 0.9) }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(model.focusedBook.map(Self.accessibilityLabel) ?? "")
                 .accessibilityHint("Desliza hacia arriba o abajo para cambiar de libro. Doble toque para seguir leyendo.")
@@ -127,70 +114,10 @@ struct FocusCarousel: View {
     static func accessibilityLabel(_ b: Book) -> String {
         var parts = [b.title]
         if !b.author.isEmpty { parts.append("de \(b.author)") }
-        parts.append(b.category.singularName)
+        parts.append(b.category.typeLabel)
         parts.append(b.format == .pdf ? "\(Format.number(b.pageCount)) páginas" : "unas \(Format.number(b.pageCount)) páginas")
         parts.append(ProgressText.state(b).lowercased())
         return parts.joined(separator: ", ")
-    }
-
-    private func visibleRange(focus: Int, perSide: Int) -> [Int] {
-        guard !model.books.isEmpty else { return [] }
-        let reach = perSide + 2
-        let lo = max(0, focus - reach), hi = min(model.books.count - 1, focus + reach)
-        // Far items first so nearer ones draw on top.
-        return Array(lo...hi).sorted { abs($0 - focus) > abs($1 - focus) }
-    }
-
-    /// Piecewise placement of an item at relative position `rel` (0 = focused).
-    private func placement(_ rel: CGFloat, coverW: CGFloat, perSide: Int) -> (x: CGFloat, scale: CGFloat, angle: Double, opacity: Double) {
-        let a = abs(rel), s: CGFloat = rel < 0 ? -1 : 1
-        // Anchors at |rel| = 0, 1, 2, 3, 4.
-        let xs: [CGFloat] = [0, coverW * 1.02, coverW * 1.78, coverW * 2.42, coverW * 2.95]
-        let scales: [CGFloat] = [1, 0.71, 0.59, 0.52, 0.46]
-        let angles: [Double] = [0, 44, 52, 56, 58]
-        var opac: [Double] = [1, 1, 0.7, 0.45, 0]
-        if perSide >= 3 { opac = [1, 1, 0.75, 0.55, 0] }
-        let k = min(Int(a), 3), f = min(a - CGFloat(k), 1)
-        func lerp<T: BinaryFloatingPoint>(_ v: [T]) -> T { v[k] + (v[k + 1] - v[k]) * T(f) }
-        var opacity = Double(lerp(opac.map { CGFloat($0) }))
-        if a > CGFloat(perSide) + 0.5 { opacity = max(0, opacity - Double(a - CGFloat(perSide) - 0.5) * 2) }
-        if reduceMotion {
-            return (s * lerp(xs), lerp(scales), 0, a < 0.5 ? 1 : max(0, opacity * 0.55))
-        }
-        return (s * lerp(xs), lerp(scales), Double(s) * lerp(angles), opacity)
-    }
-
-    @ViewBuilder
-    private func coverItem(_ book: Book, index: Int, rel: CGFloat, coverW: CGFloat, perSide: Int) -> some View {
-        let p = placement(rel, coverW: coverW, perSide: perSide)
-        let isFocused = abs(rel) < 0.5
-        CoverView(book: book, location: model.library.location, width: coverW)
-            .overlay {
-                RoundedRectangle(cornerRadius: max(6, coverW * 0.04), style: .continuous)
-                    .strokeBorder(Color.white, lineWidth: 3)
-                    .padding(-9)
-                    .opacity(max(0, 1 - Double(abs(rel)) * 2.5))
-            }
-            .onTapGesture {
-                if isFocused { openReader(book) } else { withAnimation(animation) { model.focus(index: index) } }
-            }
-            .overlay(alignment: .topTrailing) {
-                if isFocused {
-                    Button { openFicha() } label: {
-                        Image(systemName: "info.circle.fill").font(.title2).foregroundStyle(.white)
-                            .frame(width: 44, height: 44).background(.black.opacity(0.65), in: Circle())
-                    }.buttonStyle(.plain).accessibilityLabel("Ficha")
-                }
-            }
-            .contextMenu {
-                Button("Ficha") { model.ficha = .init(bookIds: [book.id], index: 0, afterImport: false) }
-            }
-            .scaleEffect(p.scale)
-            .rotation3DEffect(.degrees(-p.angle), axis: (x: 0, y: 1, z: 0), anchor: .center, perspective: 0.55)
-            .offset(x: p.x)
-            .opacity(p.opacity)
-            .zIndex(Double(10 - abs(rel)))
-            .allowsHitTesting(p.opacity > 0.05)
     }
 
     private func info(_ book: Book, counter: String?) -> some View {
@@ -205,7 +132,7 @@ struct FocusCarousel: View {
                 .font(AppFont.ui(14))
                 .foregroundStyle(Color.white.opacity(0.85))
                 .lineLimit(1)
-            // One row when it fits, else wrapped (large text sizes: «Largo» was cut to «L»).
+            // One row when it fits, else wrapped.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 6) { pills(book) }.fixedSize()
                 FlowLayout(spacing: 6) { pills(book) }
@@ -223,9 +150,8 @@ struct FocusCarousel: View {
     }
 
     @ViewBuilder private func pills(_ book: Book) -> some View {
-        DarkPill(text: book.category.singularName)
-        DarkPill(text: Format.lengthChip(pages: book.pageCount, estimated: book.format == .epub))
-        if let t = book.tags.first { DarkPill(text: t) }
+        DarkPill(text: book.category.typeLabel)
+        DarkPill(text: (book.format == .epub ? "≈ " : "") + Format.number(book.pageCount) + " p.")
         DarkPill(text: ProgressText.state(book))
     }
 
@@ -278,6 +204,7 @@ struct FocusCarousel: View {
 
     /// One animated step of the Focus carousel from outside the view (arrow keys, perf sweep).
     @MainActor static func step(_ model: LibraryModel, by delta: Int) {
+        model.noteFocusMotion()
         FrameMeter.shared.motion()
         #if os(macOS)
         let reduced = AppEnvironment.forcedReduceMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -288,47 +215,150 @@ struct FocusCarousel: View {
     }
 
     private func move(_ delta: Int) {
+        model.noteFocusMotion()
         FrameMeter.shared.motion()
         withAnimation(animation) { model.focus(index: model.focusIndex + delta) }
     }
 
-    private func dragGesture(itemWidth: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 6)
-            .onChanged { v in
-                dragging = true
-                FrameMeter.shared.motion()
-                shift = v.translation.width / itemWidth
+    // Only the strip observes per-frame gesture state. Keep metadata layout and focus
+    // persistence out of the drag loop, even for large libraries.
+    private struct Strip: View {
+        let model: LibraryModel
+        let focus: Int
+        let coverW: CGFloat
+        let perSide: Int
+        let reduceMotion: Bool
+        let openReader: (Book) -> Void
+        let openFicha: () -> Void
+        private var animation: Animation { FocusCarousel.motion(reduced: reduceMotion) }
+        /// Current drag, in items (positive = dragged to the right, towards earlier books).
+        @State private var shift: CGFloat = 0
+        @State private var scrollAccum: CGFloat = 0
+
+
+        var body: some View {
+            let center = focus - Int(shift.rounded())
+            ZStack {
+                ForEach(visibleRange(focus: center, perSide: perSide), id: \.self) { i in
+                    coverItem(model.books[i], index: i, rel: CGFloat(i - focus) + shift, coverW: coverW, perSide: perSide)
+                }
             }
-            .onEnded { v in
-                dragging = false
-                let predicted = v.predictedEndTranslation.width / itemWidth
-                let steps = Int((predicted).rounded())
-                let target = min(max(model.focusIndex - steps, 0), max(model.books.count - 1, 0))
-                FrameMeter.shared.motion()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .gesture(dragGesture(itemWidth: coverW * 0.9))
+            .horizontalScroll { dx, ended in handleScroll(dx, ended: ended, itemWidth: coverW * 0.9) }
+        }
+
+        private func visibleRange(focus: Int, perSide: Int) -> [Int] {
+            guard !model.books.isEmpty else { return [] }
+            let reach = perSide + 2
+            let lo = max(0, focus - reach), hi = min(model.books.count - 1, focus + reach)
+            return lo <= hi ? Array(lo...hi) : []
+        }
+
+        /// Piecewise placement of an item at relative position `rel` (0 = focused).
+        private func placement(_ rel: CGFloat, coverW: CGFloat, perSide: Int) -> (x: CGFloat, scale: CGFloat, angle: Double, opacity: Double) {
+            let a = abs(rel), s: CGFloat = rel < 0 ? -1 : 1
+            // Anchors at |rel| = 0, 1, 2, 3, 4.
+            let xs: [CGFloat] = [0, coverW * 1.02, coverW * 1.78, coverW * 2.42, coverW * 2.95]
+            let scales: [CGFloat] = [1, 0.71, 0.59, 0.52, 0.46]
+            let angles: [Double] = [0, 44, 52, 56, 58]
+            var opac: [Double] = [1, 1, 0.7, 0.45, 0]
+            if perSide >= 3 { opac = [1, 1, 0.75, 0.55, 0] }
+            let k = min(Int(a), 3), f = min(a - CGFloat(k), 1)
+            func lerp<T: BinaryFloatingPoint>(_ v: [T]) -> T { v[k] + (v[k + 1] - v[k]) * T(f) }
+            var opacity = lerp(opac)
+            if a > CGFloat(perSide) + 0.5 { opacity = max(0, opacity - Double(a - CGFloat(perSide) - 0.5) * 2) }
+            if reduceMotion {
+                return (s * lerp(xs), lerp(scales), 0, a < 0.5 ? 1 : max(0, opacity * 0.55))
+            }
+            return (s * lerp(xs), lerp(scales), Double(s) * lerp(angles), opacity)
+        }
+
+        @ViewBuilder
+        private func coverItem(_ book: Book, index: Int, rel: CGFloat, coverW: CGFloat, perSide: Int) -> some View {
+            let p = placement(rel, coverW: coverW, perSide: perSide)
+            let isFocused = abs(rel) < 0.5
+            CoverView(book: book, location: model.library.location, width: coverW)
+                .overlay {
+                    RoundedRectangle(cornerRadius: max(6, coverW * 0.04), style: .continuous)
+                        .strokeBorder(Color.white, lineWidth: 3)
+                        .padding(-9)
+                        .opacity(max(0, 1 - Double(abs(rel)) * 2.5))
+                }
+                .onTapGesture {
+                    if isFocused { openReader(book) } else { withAnimation(animation) { model.focus(index: index) } }
+                }
+                .overlay(alignment: .topTrailing) {
+                    if isFocused {
+                        Button { openFicha() } label: {
+                            Image(systemName: "info.circle.fill").font(.title2).foregroundStyle(.white)
+                                .frame(width: 44, height: 44).background(.black.opacity(0.65), in: Circle())
+                        }.buttonStyle(.plain).accessibilityLabel("Ficha")
+                    }
+                }
+                .contextMenu {
+                    Button("Ficha") { model.ficha = .init(bookIds: [book.id], index: 0, afterImport: false) }
+                }
+                .scaleEffect(p.scale)
+                .rotation3DEffect(.degrees(-p.angle), axis: (x: 0, y: 1, z: 0), anchor: .center, perspective: 0.55)
+                .offset(x: p.x)
+                .opacity(p.opacity)
+                .zIndex(Double(10 - abs(rel)))
+                .allowsHitTesting(p.opacity > 0.05)
+        }
+
+        private func dragGesture(itemWidth: CGFloat) -> some Gesture {
+            DragGesture(minimumDistance: 6)
+                .onChanged { v in
+                    model.noteFocusMotion()
+                    FrameMeter.shared.motion()
+                    shift = FocusCarousel.dragOffset(v.translation.width / itemWidth, focus: focus, count: model.books.count)
+                }
+                .onEnded { v in
+                    let predicted = v.predictedEndTranslation.width / itemWidth
+                    let steps = FocusCarousel.snapSteps(actual: v.translation.width / itemWidth, predicted: predicted)
+                    let target = min(max(focus - steps, 0), max(model.books.count - 1, 0))
+                    model.noteFocusMotion()
+                    FrameMeter.shared.motion()
+                    withAnimation(animation) {
+                        model.focus(index: target)
+                        shift = 0
+                    }
+                }
+        }
+
+        /// Two-finger horizontal trackpad scroll: follows the fingers, snaps to the nearest item when they lift.
+        private func handleScroll(_ dx: CGFloat, ended: Bool, itemWidth: CGFloat) {
+            model.noteFocusMotion()
+            FrameMeter.shared.motion()
+            if ended {
+                let steps = Int((scrollAccum / itemWidth).rounded())
+                scrollAccum = 0
+                let target = min(max(focus - steps, 0), max(model.books.count - 1, 0))
                 withAnimation(animation) {
                     model.focus(index: target)
                     shift = 0
                 }
+                return
             }
+            scrollAccum += dx
+            // Never more than 6 items per gesture.
+            scrollAccum = min(max(scrollAccum, -itemWidth * 6), itemWidth * 6)
+            shift = FocusCarousel.dragOffset(scrollAccum / itemWidth, focus: focus, count: model.books.count)
+        }
+
     }
 
-    /// Two-finger horizontal trackpad scroll: follows the fingers, snaps to one item when they lift.
-    private func handleScroll(_ dx: CGFloat, ended: Bool, itemWidth: CGFloat) {
-        FrameMeter.shared.motion()
-        if ended {
-            let steps = Int((scrollAccum / itemWidth).rounded())
-            scrollAccum = 0
-            let target = min(max(model.focusIndex - steps, 0), max(model.books.count - 1, 0))
-            withAnimation(animation) {
-                model.focus(index: target)
-                shift = 0
-            }
-            return
-        }
-        scrollAccum += dx
-        // Never more than 6 items per gesture.
-        scrollAccum = min(max(scrollAccum, -itemWidth * 6), itemWidth * 6)
-        shift = scrollAccum / itemWidth
+    static func dragOffset(_ raw: CGFloat, focus: Int, count: Int) -> CGFloat {
+        let limit = min(max(raw, CGFloat(focus - max(0, count - 1))), CGFloat(focus))
+        let excess = raw - limit
+        return limit + 0.24 * excess / (1 + abs(excess))
+    }
+
+    static func snapSteps(actual: CGFloat, predicted: CGFloat) -> Int {
+        // Project only the remaining momentum, capped so the destination is already rendered.
+        Int((actual + min(1.2, max(-1.2, (predicted - actual) * 0.55))).rounded())
     }
 
     private func openFicha() {

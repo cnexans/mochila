@@ -195,15 +195,14 @@ final class ReviewRound1Tests: XCTestCase {
 
     // MARK: Library
 
-    func test_sidebarTagsByCountSelectedFirstAndFiltered() {
-        func tc(_ n: String, _ c: Int) -> TagCount { TagCount(tag: try! t.library.createTag(n), books: c) }
-        let counts = [tc("2024", 1), tc("abstract algebra", 2), tc("Juegos de Rol", 48), tc("Rol de Mesa", 24), tc("vacía", 0), tc("Álgebra", 5)]
-        let order = FilterSidebar.sidebarTags(counts, isSelected: { _ in false }, filter: "").map(\.tag.name)
-        XCTAssertEqual(order, ["Juegos de Rol", "Rol de Mesa", "Álgebra", "abstract algebra", "2024"], "by book count; empty tags left out")
-        let selected = FilterSidebar.sidebarTags(counts, isSelected: { $0 == "2024" }, filter: "").map(\.tag.name)
-        XCTAssertEqual(selected.first, "2024", "selected tags first")
-        XCTAssertEqual(FilterSidebar.sidebarTags(counts, isSelected: { _ in false }, filter: "ALGEBRA").map(\.tag.name),
-                       ["Álgebra", "abstract algebra"], "case and accent insensitive")
+    func testImportedTagsDoNotAssignCategories() throws {
+        let b = try t.addPDF("role.pdf", title: "Manual", author: "Ana", pages: 2, index: false)
+        _ = try t.library.edit(b.id, BookEdit(addTags: ["Juegos", "Rol de Mesa", "D&D"]))
+        let model = t.app.libraryModel
+        model.reload()
+        XCTAssertNil(model.subjectBooks["Juegos de rol"])
+        XCTAssertEqual(model.subjectBooks["Sin categoría"], [b.id])
+        XCTAssertEqual(try t.library.book(id: b.id)?.tags.count, 3)
     }
 
     func test_whitespaceQueryKeepsTheShelf() throws {

@@ -85,7 +85,13 @@ enum AppDefaults {
     static let store: UserDefaults = {
         let env = ProcessInfo.processInfo.environment
         guard env["LECTURAS_UI_TESTING"] == "1", let suite = UserDefaults(suiteName: uiTestSuite) else { return .standard }
-        if env["LECTURAS_UI_TEST_FRESH"] == "1" { suite.removePersistentDomain(forName: uiTestSuite) }
+        if env["LECTURAS_UI_TEST_FRESH"] == "1" {
+            suite.removePersistentDomain(forName: uiTestSuite)
+            // Seed the writable test domain. Launch arguments override subsequent edits.
+            if let subjects = suite.dictionary(forKey: "LecturasTestSubjects") {
+                suite.set(subjects, forKey: "library.localSubjects")
+            }
+        }
         return suite
     }()
 }

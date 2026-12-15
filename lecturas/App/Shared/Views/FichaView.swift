@@ -49,13 +49,16 @@ struct FichaPane: View {
     @ObservedObject var model: LibraryModel
     @StateObject var ficha: FichaModel
     @State private var editing: Bool
+    @State private var suggestion: OfflineOrganization?
+    @State private var previewPages: [Int: CGImage] = [:]
     @State private var confirmDelete = false
+    @State private var pendingSubject: String?
+    @State private var showingSubjects = false
     @State private var newCategory = false
     @State private var newCategoryName = ""
     var header: AnyView
     /// After loading: the walk's footer replaces the actions.
     var footer: AnyView?
-    @FocusState private var tagFocused: Bool
 
     init(model: LibraryModel, ficha: FichaModel, startEditing: Bool, header: AnyView, footer: AnyView?) {
         self.model = model
@@ -107,7 +110,7 @@ struct FichaPane: View {
         .accessibilityIdentifier(AXID.ficha)
         .onChange(of: model.revision) { _, _ in ficha.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: .lecturasFichaSave)) { _ in
-            if footer != nil, ficha.save() { model.advanceWalk() }
+            if footer != nil, saveFicha() { model.advanceWalk() }
         }
         .confirmationDialog("¿Eliminar «\(ficha.book.title)»?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Eliminar", role: .destructive) { model.delete([ficha.book.id]) }
@@ -115,7 +118,7 @@ struct FichaPane: View {
         } message: {
             Text("Se borran el libro, sus anotaciones y sus notas. El archivo original no se toca.")
         }
-        .alert("Nueva categoría", isPresented: $newCategory) {
+        .alert("Nuevo tipo de documento", isPresented: $newCategory) {
             TextField("Nombre", text: $newCategoryName)
             Button("Crear") {
                 do {
@@ -156,6 +159,41 @@ struct FichaPane: View {
                 .checkboxStyle()
                 .font(AppFont.ui(13))
                 .accessibilityIdentifier(AXID.fichaShowAuthor)
+            }
+            if editing && ficha.book.format == .pdf {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(previewPages.keys.sorted(), id: \.self) { page in
+                            if let image = previewPages[page] {
+                                Button {
+                                    do {
+                                        try model.setCover(ficha.book.id, fromPage: page)
+                                        ficha.refresh()
+                                    } catch { ficha.error = UserFacing.message(error) }
+                                } label: {
+                                    VStack {
+                                        Image(decorative: image, scale: 1).resizable().scaledToFit()
+                                            .frame(width: 50, height: 66)
+                                        Text("p. \(page)").font(.caption)
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Usar página \(page) como portada")
+                            }
+                        }
+                    }
+                }
+                .task(id: ficha.book.id) {
+                    let url = model.library.location.bookURL(fileName: ficha.book.fileName)
+                    previewPages = await Task.detached(priority: .utility) {
+                        var previews: [Int: CGImage] = [:]
+                        guard let doc = CGPDFDocument(url as CFURL) else { return previews }
+                        for i in 0..<min(6, doc.numberOfPages) {
+                            previews[i + 1] = CGPageRasterizer().render(document: doc, pageIndex: i, height: 220)
+                        }
+                        return previews
+                    }.value
+                }
             }
             Menu {
                 if ficha.book.format == .pdf { Button("Usar la página 1") { try? model.setCover(ficha.book.id, fromPage: 1); ficha.refresh() } }
@@ -243,10 +281,11 @@ struct FichaPane: View {
             if let e = ficha.error { Label(e, systemImage: "exclamationmark.triangle.fill").font(AppFont.ui(12.5)).foregroundStyle(Theme.danger) }
             if let w = ficha.warning { Label(w, systemImage: "exclamationmark.circle").font(AppFont.ui(12.5)).foregroundStyle(Color.orange) }
             VStack(alignment: .leading, spacing: 8) {
-                label("Categoría")
+                if editing { offlineChoices }
+                label("Tipo de documento")
                 FlowLayout(spacing: 8) {
-                    ForEach(model.categories, id: \.category.id) { c in
-                        let on = ficha.categoryId == c.category.id
+                    ForEach(model.documentTypes, id: \.category.id) { c in
+                        let on = LecturasCore.Category.typeID(ficha.categoryId) == c.category.id
                         Button {
                             ficha.categoryId = c.category.id
                             if !editing { _ = ficha.save() }
@@ -262,14 +301,17 @@ struct FichaPane: View {
                         .accessibilityIdentifier(AXID.fichaCategory(c.category.id))
                     }
                     Button { newCategoryName = ""; newCategory = true } label: {
-                        Text("+ Nueva categoría").font(AppFont.ui(13, .medium)).foregroundStyle(Theme.text)
+                        Text("+ Nuevo tipo").font(AppFont.ui(13, .medium)).foregroundStyle(Theme.text)
                             .padding(.horizontal, 13).frame(height: 32)
                             .overlay(Capsule().strokeBorder(Theme.chipBorder, style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
                     }
                     .buttonStyle(.plain)
                 }
             }
-            tagsField
+            VStack(alignment: .leading, spacing: 3) {
+                label("Categoría")
+                subjectMenu
+            }
             VStack(alignment: .leading, spacing: 3) {
                 Text("Cargado el \(Format.date(ficha.book.addedAt, timeZone: .current))")
                 Text("Archivo original: \(ficha.book.originalName)")
@@ -308,78 +350,65 @@ struct FichaPane: View {
         }
     }
 
-    private var tagsField: some View {
+    @ViewBuilder private var offlineChoices: some View {
         VStack(alignment: .leading, spacing: 6) {
-            label("Etiquetas")
-            FlowLayout(spacing: 6) {
-                ForEach(ficha.tags, id: \.self) { t in
-                    HStack(spacing: 4) {
-                        Text(t).font(AppFont.ui(13, .medium))
-                        Button { ficha.removeTag(t); if !editing { _ = ficha.save() } } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)) }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Quitar \(t)")
-                    }
-                    .foregroundStyle(Theme.accentText)
-                    .padding(.horizontal, 10).frame(height: 26)
-                    .background(Capsule().fill(Theme.accentSoft))
-                }
-                TextField(ficha.tags.isEmpty ? "Agregar etiqueta" : "", text: $ficha.tagInput)
-                    .textFieldStyle(.plain)
-                    .font(AppFont.ui(13.5))
-                    .frame(minWidth: 140)
-                    .focused($tagFocused)
-                    .onSubmit { commitTyped() }
-                    .onChange(of: ficha.tagInput) { _, v in if v.contains(",") { commitTyped() } }
-                    .accessibilityLabel("Agregar etiqueta")
-                    .accessibilityIdentifier(AXID.fichaTagInput)
+            if let guess = suggestion,
+               let match = Category.builtins.first(where: { $0.slug == guess.category }),
+               let category = model.documentTypes.first(where: { $0.category.id == Category.typeID(match.id) })?.category,
+               category.id != Category.typeID(ficha.categoryId) {
+                label("Sugerencia sin conexión")
+                Chip(title: category.name, selected: false) { ficha.categoryId = category.id }
             }
-            .padding(8)
-            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 9).fill(Theme.paper))
-            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(tagFocused ? Theme.accent : Theme.chipBorder, lineWidth: tagFocused ? 1.5 : 1))
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier(AXID.fichaTags)
-            if !ficha.tagInput.isEmpty {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(ficha.suggestions.enumerated()), id: \.element.tag.id) { i, s in
-                        Button { ficha.commitTag(s.tag.name); if !editing { _ = ficha.save() } } label: {
-                            HStack {
-                                Text(s.tag.name).font(AppFont.ui(13.5)).foregroundStyle(Theme.text)
-                                Spacer()
-                                Text(s.books == 1 ? "1 libro" : "\(s.books) libros").font(AppFont.ui(12.5)).foregroundStyle(Theme.text2)
-                            }
-                            .padding(.horizontal, 10).frame(height: 32)
-                            .background(RoundedRectangle(cornerRadius: 7).fill(i == 0 ? Theme.chip : Color.clear))
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier(AXID.fichaTagSuggestion(i))
-                    }
-                    if ficha.canCreateTyped {
-                        Button { commitTyped() } label: {
-                            Text("Crear «\(TagRules.clean(ficha.tagInput))»").font(AppFont.ui(13.5)).foregroundStyle(Theme.accentText)
-                                .padding(.horizontal, 10).frame(height: 32).frame(maxWidth: .infinity, alignment: .leading)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(5)
-                .frame(width: 230)
-                .background(RoundedRectangle(cornerRadius: 10).fill(Theme.paper).shadow(color: .black.opacity(0.14), radius: 10, y: 4))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.border))
-            }
+        }
+        .task(id: ficha.book.id) {
+            suggestion = nil
+            let book = ficha.book
+            let lib = model.worker
+            let result = await Task.detached(priority: .utility) { try? lib.offlineSuggestions(for: book) }.value
+            if !Task.isCancelled { suggestion = result }
         }
     }
 
-    /// ⏎ or «,» commits what is typed: an existing tag with the same key is reused (its spelling wins), else created.
-    private func commitTyped() {
-        ficha.commitTag()
-        if !editing { _ = ficha.save() }
+    private var subjectMenu: some View {
+        let value = pendingSubject ?? model.subject(for: ficha.book) ?? ""
+        return Button { showingSubjects = true } label: {
+            HStack {
+                Image(systemName: value.isEmpty ? "bookmark" : "bookmark.fill")
+                Text(value.isEmpty ? "Sin categoría" : value).multilineTextAlignment(.leading)
+                Spacer()
+                Image(systemName: "chevron.down")
+            }
+            .font(AppFont.ui(14, .medium)).foregroundStyle(Theme.accentText)
+            .padding(.horizontal, 12).frame(minHeight: 44)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.chipBorder))
+        }
+        .buttonStyle(.plain)
+        .popover(isPresented: $showingSubjects) {
+            SubjectPicker(counts: model.subjectBooks.filter { $0.key != "Sin categoría" }.mapValues(\.count),
+                          selected: value.isEmpty ? [] : [value], mode: .assign(chooseSubject))
+        }
+        .accessibilityLabel("Categoría")
+        .accessibilityValue(value.isEmpty ? "Sin categoría" : value)
+        .accessibilityIdentifier(AXID.fichaSubject)
+    }
+
+    private func chooseSubject(_ name: String) {
+        if editing { pendingSubject = name }
+        else { model.assignSubject(name, to: ficha.book) }
+    }
+
+    private func saveFicha() -> Bool {
+        guard ficha.save() else { return false }
+        if let pendingSubject {
+            model.assignSubject(pendingSubject, to: ficha.book)
+            self.pendingSubject = nil
+        }
+        return true
     }
 
     private func saveEdits() {
-        if ficha.save() { editing = false }
+        if saveFicha() { editing = false }
     }
 
     // MARK: Actions (view mode)
@@ -388,7 +417,7 @@ struct FichaPane: View {
         Group {
             if editing {
                 HStack(spacing: 10) {
-                    Button("Cancelar") { ficha.revert(); editing = false }.buttonStyle(BorderedButtonStyle())
+                    Button("Cancelar") { ficha.revert(); pendingSubject = nil; editing = false }.buttonStyle(BorderedButtonStyle())
                     Spacer()
                     Button("Guardar") { saveEdits() }
                         .buttonStyle(AccentButtonStyle())

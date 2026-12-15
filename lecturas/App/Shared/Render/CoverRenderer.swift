@@ -58,6 +58,15 @@ enum CoverRenderer {
         ctx.clip()
         ctx.setFillColor(CGColors.color(layout.background))
         ctx.fill(rect)
+        ctx.setStrokeColor(CGColors.color(layout.ink))
+        ctx.setAlpha(0.16)
+        ctx.setLineWidth(rect.width * 0.0035)
+        for i in 0..<8 {
+            let radius = rect.width * (0.22 + CGFloat(i) * 0.055)
+            ctx.strokeEllipse(in: CGRect(x: rect.maxX - radius, y: rect.minY - radius,
+                                         width: 2 * radius, height: 2 * radius))
+        }
+        ctx.setAlpha(1)
         // Spine (left edge).
         ctx.setFillColor(CGColors.color(layout.spineShade))
         ctx.fill(CGRect(x: rect.minX, y: rect.minY, width: CGFloat(layout.spineWidth) * s, height: rect.height))
@@ -105,7 +114,13 @@ enum CoverRenderer {
         return ctx.makeImage()
     }
 
-    /// A downsampled bitmap of a stored cover image, clipped to the cover shape at `pixelWidth` (2:3 box, aspect-fill).
+    static func fittedRect(image: CGSize, slot: CGSize) -> CGRect {
+        let k = min(slot.width / image.width, slot.height / image.height)
+        let w = image.width * k, h = image.height * k
+        return CGRect(x: (slot.width - w) / 2, y: (slot.height - h) / 2, width: w, height: h)
+    }
+
+    /// A downsampled bitmap of a stored cover image, clipped to the cover shape at `pixelWidth` (2:3 box, aspect-fit).
     static func bookImage(url: URL, pixelWidth: Int) -> CGImage? {
         let w = max(8, pixelWidth), h = Int((CGFloat(w) * aspect).rounded())
         guard let src = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
@@ -118,17 +133,12 @@ enum CoverRenderer {
                                   space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         ctx.interpolationQuality = .high
-        let rect = CGRect(x: 0, y: 0, width: w, height: h)
-        let c = corners(width: CGFloat(w) / 2)
+        let rect = fittedRect(image: CGSize(width: thumb.width, height: thumb.height),
+                              slot: CGSize(width: w, height: h))
+        let c = corners(width: rect.width / 2)
         ctx.addPath(shape(rect, left: c.left, right: c.right))
         ctx.clip()
-        let iw = CGFloat(thumb.width), ih = CGFloat(thumb.height)
-        let k = max(CGFloat(w) / iw, CGFloat(h) / ih)
-        let dw = iw * k, dh = ih * k
-        ctx.draw(thumb, in: CGRect(x: (CGFloat(w) - dw) / 2, y: (CGFloat(h) - dh) / 2, width: dw, height: dh))
-        // A thin spine shade like the generated covers, so photo covers sit in the same family.
-        ctx.setFillColor(CGColor(gray: 0, alpha: 0.10))
-        ctx.fill(CGRect(x: 0, y: 0, width: CGFloat(w) * 0.022, height: CGFloat(h)))
+        ctx.draw(thumb, in: rect)
         return ctx.makeImage()
     }
 }

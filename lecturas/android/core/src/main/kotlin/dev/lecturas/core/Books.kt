@@ -18,10 +18,12 @@ data class BookFilter(
     val lengths: Set<LengthBucket> = emptySet(),
     /** Tag names or keys; a book must carry all of them. */
     val tags: List<String> = emptyList(),
+    val subjectHashes: Set<String>? = null,
 ) {
-    val isEmpty: Boolean get() = categoryIds.isEmpty() && lengths.isEmpty() && tags.isEmpty()
+    val isEmpty: Boolean get() = categoryIds.isEmpty() && lengths.isEmpty() && tags.isEmpty() && subjectHashes == null
 
     fun matches(book: Book): Boolean {
+        if (subjectHashes != null && book.sha256 !in subjectHashes) return false
         if (categoryIds.isNotEmpty() && book.category.id !in categoryIds) return false
         if (lengths.isNotEmpty() && book.length !in lengths) return false
         if (tags.isNotEmpty()) {

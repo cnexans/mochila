@@ -16,6 +16,9 @@ struct LecturasApp: App {
                 if let app = holder.app {
                     RootView(app: app, focusSearchRequest: $holder.focusSearchRequest)
                         .onAppear { holder.didAppear() }
+                        #if DEBUG
+                        .task { await SemanticService.smokeTestIfRequested() }
+                        #endif
                 } else {
                     LoadErrorView(message: holder.loadError ?? "")
                 }

@@ -8,8 +8,6 @@ struct BookGridView: View {
     @EnvironmentObject var app: AppModel
     @ObservedObject var model: LibraryModel
     @State private var bulkCategory = false
-    @State private var bulkTags = false
-    @State private var bulkTagText = ""
 
     var body: some View {
         GeometryReader { geo in
@@ -77,13 +75,12 @@ struct BookGridView: View {
             Text("\(model.gridSelection.count) \(model.gridSelection.count == 1 ? "seleccionado" : "seleccionados")")
                 .font(AppFont.ui(13, .semibold))
             Spacer()
-            Menu("Categoría") {
-                ForEach(model.categories, id: \.category.id) { c in
+            Menu("Tipo de documento") {
+                ForEach(model.documentTypes, id: \.category.id) { c in
                     Button(c.category.name) { try? model.applyToBooks(Array(model.gridSelection), category: c.category.id, addTags: []) }
                 }
             }
             .fixedSize()
-            Button("Etiquetas…") { bulkTagText = ""; bulkTags = true }
             Button("Eliminar", role: .destructive) { model.delete(Array(model.gridSelection)) }
             Button("Listo") { model.gridSelection = [] }.keyboardShortcut(.cancelAction)
         }
@@ -91,12 +88,6 @@ struct BookGridView: View {
         .padding(.horizontal, 20)
         .frame(height: 44)
         .background(Theme.accentSoft)
-        .alert("Etiquetas para \(model.gridSelection.count) libros", isPresented: $bulkTags) {
-            TextField("Etiqueta", text: $bulkTagText)
-            Button("Agregar") { try? model.applyToBooks(Array(model.gridSelection), category: nil, addTags: [bulkTagText]) }
-            Button("Quitar") { try? model.applyToBooks(Array(model.gridSelection), category: nil, addTags: [], removeTags: [bulkTagText]) }
-            Button("Cancelar", role: .cancel) {}
-        }
     }
 }
 
@@ -137,109 +128,31 @@ struct GridItemView: View {
     }
 
     var meta: String {
-        let first = book.tags.first ?? book.category.singularName
+        let first = book.category.typeLabel
         return "\(first) · \(book.format == .epub ? "≈ " : "")\(Format.number(book.pageCount)) p."
     }
 }
 
-/// The filter sidebar of the Search mockup: Categoría with counts, Largo, Etiquetas.
+/// The filter sidebar of the Search mockup: Document types with counts.
 struct FilterSidebar: View {
     @ObservedObject var model: LibraryModel
-    @State private var tagFilter = ""
-    @State private var allTags = false
-
-    /// Tags shown before «Ver todas».
-    static let tagPreview = 24
-    /// At most this many chips at once (a filter narrows the rest).
-    static let tagLimit = 300
-
-    /// The sidebar's tags (review round 1: the first 60 alphabetically hid the useful ones in a 1 430-tag library):
-    /// with books, matching `filter` (case and accent insensitive), selected first, then by book count, then name.
-    static func sidebarTags(_ counts: [TagCount], isSelected: (String) -> Bool, filter: String) -> [TagCount] {
-        let f = filter.trimmingCharacters(in: .whitespaces).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-        return counts.filter { $0.books > 0 && (f.isEmpty || $0.tag.name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).contains(f)) }
-            .sorted { a, b in
-                let sa = isSelected(a.tag.name), sb = isSelected(b.tag.name)
-                if sa != sb { return sa }
-                if a.books != b.books { return a.books > b.books }
-                return a.tag.name.localizedStandardCompare(b.tag.name) == .orderedAscending
-            }
-    }
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 8) {
-                    SectionCaption(text: "Categoría")
+                    SectionCaption(text: "Tipo de documento")
                     check("Todas", count: nil, on: model.selectedCategories.isEmpty) { model.selectedCategories = [] }
-                    ForEach(model.categories.filter { $0.books > 0 }, id: \.category.id) { c in
-                        check(c.category.name, count: c.books, on: model.selectedCategories.contains(c.category.id)) {
-                            if model.selectedCategories.contains(c.category.id) { model.selectedCategories.remove(c.category.id) } else {
-                                model.selectedCategories.insert(c.category.id)
-                            }
-                        }
+                    ForEach(model.categoryChips) { chip in
+                        check(chip.name, count: chip.count, on: model.isSelected(chip)) { model.toggle(chip) }
                     }
                 }
-                VStack(alignment: .leading, spacing: 8) {
-                    SectionCaption(text: "Largo")
-                    FlowLayout(spacing: 6) {
-                        ForEach(LengthBucket.allCases, id: \.self) { l in
-                            smallChip(l == .corto ? "Corto <100" : l == .largo ? "Largo 300+" : "Medio", on: model.selectedLengths.contains(l)) {
-                                model.toggle(l)
-                            }
-                        }
-                    }
-                }
-                tagsSection
                 Spacer(minLength: 20)
-                Text("Busca en título, autor, etiquetas, editorial, ISBN y en el texto de cada página. Todo en este dispositivo.")
+                Text("Busca en título, autor, editorial, ISBN y en el texto de cada página. Todo en este dispositivo.")
                     .font(AppFont.ui(12)).foregroundStyle(Theme.text2)
             }
             .padding(18)
         }
         .background(Theme.surface)
-    }
-
-    @ViewBuilder private var tagsSection: some View {
-        let tags = Self.sidebarTags(model.tagCounts, isSelected: model.isTagSelected, filter: tagFilter)
-        let filtering = !tagFilter.trimmingCharacters(in: .whitespaces).isEmpty
-        let limit = filtering || allTags ? Self.tagLimit : Self.tagPreview
-        VStack(alignment: .leading, spacing: 8) {
-            SectionCaption(text: "Etiquetas", trailing: model.tagCounts.isEmpty ? nil : Format.number(model.tagCounts.filter { $0.books > 0 }.count))
-            if model.tagCounts.isEmpty {
-                Text("Todavía no hay etiquetas").font(AppFont.ui(12.5)).foregroundStyle(Theme.text2)
-            } else {
-                HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.text2)
-                    TextField("Filtrar etiquetas", text: $tagFilter)
-                        .textFieldStyle(.plain).font(AppFont.ui(12.5))
-                        .accessibilityIdentifier(AXID.tagFilter)
-                    if filtering {
-                        Button { tagFilter = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.text2) }
-                            .buttonStyle(.plain).accessibilityLabel("Borrar el filtro de etiquetas")
-                    }
-                }
-                .padding(.horizontal, 8).frame(height: 26)
-                .background(RoundedRectangle(cornerRadius: 7).fill(Theme.chip))
-                FlowLayout(spacing: 6) {
-                    ForEach(tags.prefix(limit), id: \.tag.id) { t in
-                        smallChip("\(t.tag.name) · \(Format.number(t.books))", on: model.isTagSelected(t.tag.name)) { model.toggleTag(t.tag.name) }
-                            .accessibilityLabel("\(t.tag.name), \(t.books) \(t.books == 1 ? "libro" : "libros")")
-                    }
-                }
-                if filtering && tags.isEmpty {
-                    Text("Ninguna etiqueta coincide").font(AppFont.ui(12.5)).foregroundStyle(Theme.text2)
-                }
-                if !filtering && tags.count > Self.tagPreview {
-                    Button(allTags ? "Ver menos" : "Ver todas (\(Format.number(tags.count)))") { allTags.toggle() }
-                        .buttonStyle(.plain).font(AppFont.ui(12.5, .semibold)).foregroundStyle(Theme.accent)
-                        .accessibilityIdentifier(AXID.tagShowAll)
-                }
-                if tags.count > limit && (filtering || allTags) {
-                    Text("Y \(Format.number(tags.count - limit)) más: filtrá para encontrarlas").font(AppFont.ui(11.5)).foregroundStyle(Theme.text2)
-                }
-            }
-        }
     }
 
     private func check(_ title: String, count: Int?, on: Bool, action: @escaping () -> Void) -> some View {
@@ -251,18 +164,6 @@ struct FilterSidebar: View {
                 if let count { Text("\(count)").font(AppFont.ui(12.5)).foregroundStyle(Theme.text2) }
             }
             .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
-
-    private func smallChip(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(AppFont.ui(12.5, .medium))
-                .foregroundStyle(on ? Theme.accentText : Theme.text)
-                .padding(.horizontal, 10).frame(height: 26)
-                .background(Capsule().fill(on ? Theme.accentSoft : Theme.chip))
-                .overlay(Capsule().strokeBorder(on ? Theme.accent : Color.clear))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -339,7 +240,7 @@ struct SearchResultsView: View {
     private var noResults: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Sin resultados para «\(model.query)»").font(AppFont.ui(16, .semibold)).foregroundStyle(Theme.text)
-            Text("Busca en título, autor, etiquetas, editorial, ISBN y en el texto de cada página. Todo en este dispositivo.")
+            Text("Busca en título, autor, editorial, ISBN y en el texto de cada página. Todo en este dispositivo.")
                 .font(AppFont.ui(13)).foregroundStyle(Theme.text2)
         }
     }
@@ -347,7 +248,7 @@ struct SearchResultsView: View {
     @ViewBuilder private func metadataSection(_ r: SearchResults) -> some View {
         if !r.metadata.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                SectionCaption(text: "Por título, autor y etiquetas", trailing: "\(r.metadata.count) \(r.metadata.count == 1 ? "libro" : "libros")")
+                SectionCaption(text: "Por título y autor", trailing: "\(r.metadata.count) \(r.metadata.count == 1 ? "libro" : "libros")")
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .top, spacing: 18) {
                         ForEach(r.metadata.prefix(40), id: \.book.id) { hit in
@@ -445,10 +346,7 @@ struct SearchResultsView: View {
         let b = hit.book
         var parts: [String] = []
         if hit.fields.contains("author"), !b.author.isEmpty { parts.append(b.author) }
-        if hit.fields.contains("tags"), let t = b.tags.first(where: { TagRules.key($0).contains(TagRules.key(model.query.split(separator: " ").first.map(String.init) ?? "")) }) {
-            parts.append(t)
-        }
-        parts.append(b.category.singularName)
+        parts.append(b.category.typeLabel)
         parts.append("\(b.format == .epub ? "≈ " : "")\(Format.number(b.pageCount)) p.")
         return parts.joined(separator: " · ")
     }

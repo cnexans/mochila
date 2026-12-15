@@ -200,6 +200,13 @@ object PdfBookMetadata {
 }
 
 /** Options of an import batch (Swift `ImportOptions`). */
+typealias ScanReader = (File, Int) -> String
+
+internal fun scanText(native: String, file: File, index: Int, read: ScanReader?): String {
+    if (read == null || native.asSequence().filter { it.isLetter() }.take(20).count() >= 20) return native
+    return read(file, index).takeIf { it.length > native.length } ?: native
+}
+
 data class ImportOptions(
     val categoryId: String? = null,
     val tags: List<String> = emptyList(),
@@ -207,6 +214,8 @@ data class ImportOptions(
     val minimumFreeBytes: Long = 1L shl 30,
     val rasterizer: PageRasterizer = FakeImages,
     val decoder: ImageDecoder = FakeImages,
+    val scanReader: ScanReader? = null,
+    val organizeOffline: Boolean = false,
 )
 
 enum class ImportStatus(val raw: String) { LOADING("loading"), ADDED("added"), SKIPPED("skipped"), REJECTED("rejected"), FAILED("failed"), CANCELLED("cancelled") }
@@ -352,6 +361,7 @@ object Importer {
         val pageLabels: JsonValue?,
         val cover: ByteArray?,
         val coverSource: BookCover.Source?,
+        val sample: String = "",
     )
 
     internal fun detect(file: File): Kind {
@@ -407,8 +417,20 @@ object Importer {
             }
         }
         check()
+        val enriched = if (options.organizeOffline) {
+            val m = prepared.metadata
+            val guess = OfflineOrganization.predict(prepared.sample, m, prepared.pageCount)
+            prepared.metadata = m.copy(title = m.title.ifEmpty { guess.title.orEmpty() },
+                author = m.author.ifEmpty { guess.author.orEmpty() }, language = m.language.ifEmpty { guess.language.orEmpty() })
+            val vocabulary = offlineSeeds.map { it.first }.filterNot { it.startsWith("@") }.toSet()
+            val samples = library.loadBooks("b.deleted_at IS NULL ORDER BY b.added_at DESC, b.file_sha256 LIMIT 256")
+            val neighbors = samples.map { it.title to it.tags.filter(vocabulary::contains) }
+            val related = TopicClusters.infer(prepared.metadata.title, neighbors)
+            options.copy(categoryId = options.categoryId ?: Category.builtins.firstOrNull { it.slug == guess.category }?.id,
+                tags = options.tags + (guess.tags + related).distinct().take(3))
+        } else options
         prepared.metadata = prepared.metadata.completed(file.name)
-        val book = commit(library, file, sha, size, prepared, options, isCancelled)
+        val book = commit(library, file, sha, size, prepared, enriched, isCancelled)
         batchHashes[sha] = book.id to book.title
         return ImportResult(file.path, ImportStatus.ADDED, book)
     }
@@ -435,7 +457,7 @@ object Importer {
         fun text(i: Int): String {
             if (stop()) session.cancel()
             texts[i]?.let { return it }
-            val t = session.text(i)
+            val t = scanText(session.text(i), file, i, if (i < 3 && !stop()) options.scanReader else null)
             texts[i] = t
             return t
         }
@@ -454,6 +476,7 @@ object Importer {
         return Prepared(
             BookFormat.PDF, metadata, count, null, PdfOutline.topLevelCount(pdf), PageLabels.read(pdf), cover,
             if (cover == null) null else BookCover.Source.PDF_PAGE,
+            if (options.organizeOffline) (0 until minOf(3, count)).joinToString("\n") { text(it).take(8000) } else "",
         )
     }
 
@@ -467,6 +490,7 @@ object Importer {
         }
         pkg.use {
             var letters = 0
+            val sample = StringBuilder()
             val spine = pkg.linearSpine
             var damaged = 0
             for (item in spine) {
@@ -474,6 +498,9 @@ object Importer {
                 val data = runCatching { pkg.data(item.path) }.getOrNull()
                 val doc = data?.let { d -> runCatching { EpubSanitizer.sanitize(d, "", null as Set<String>?) }.getOrNull() }
                 if (doc == null || doc.placeholder) { damaged++; continue }
+                if (options.organizeOffline && sample.length < 24000) {
+                    sample.appendLine(doc.blocks.joinToString("\n").take(24000 - sample.length))
+                }
                 letters += doc.blocks.sumOf { EpubText.letters(it) }
             }
             if (spine.isNotEmpty() && damaged == spine.size) throw Errors.invalid(DAMAGED_EPUB)
@@ -484,7 +511,7 @@ object Importer {
             if (data != null) cover = runCatching { options.decoder.coverJpeg(data, CoverRules.MAX_PIXELS) }.getOrNull()
             return Prepared(
                 BookFormat.EPUB, pkg.bookMetadata, EpubText.estimatedPages(letters), toc ?: spine.size, toc ?: 0, null, cover,
-                if (cover == null) null else BookCover.Source.EPUB,
+                if (cover == null) null else BookCover.Source.EPUB, sample.toString(),
             )
         }
     }
@@ -521,8 +548,12 @@ object Importer {
             if (image != null && src != null) {
                 val color = runCatching { CoverImages.store(image, coverFile, options.decoder) }.getOrNull()
                 if (color != null) {
-                    coverJson = BookCover(BookCover.Mode.BOOK, src, if (src == BookCover.Source.PDF_PAGE) 1 else null)
-                    coverColor = color
+                    val generated = Category.builtins.any {
+                        it.id == options.categoryId && (it.slug in Category.guideSlugs || it.slug in setOf("papers", "apuntes", "ejercicios"))
+                    }
+                    val mode = if (generated) BookCover.Mode.GENERATED else BookCover.Mode.BOOK
+                    coverJson = BookCover(mode, src, if (src == BookCover.Source.PDF_PAGE) 1 else null)
+                    if (!generated) coverColor = color
                 }
             }
             val m = p.metadata
@@ -572,7 +603,7 @@ object Importer {
  * The full-text indexer (Swift `Indexer`; docs/SPEC.md «Import pipeline» step 7, D2, D9): books FIFO by `added_at`,
  * claimed so two processes never index the same book, written to `page_text` 25 units per transaction, resumable.
  */
-class Indexer(val library: Library, val owner: String) {
+class Indexer(val library: Library, val owner: String, private val scanReader: ScanReader? = null) {
     private class OwnershipLost : RuntimeException()
 
     /** Claims of dead owners (heartbeat older than 60 s) go back to `pending`. Returns how many. */
@@ -691,7 +722,11 @@ class Indexer(val library: Library, val owner: String) {
         while (unit < total) {
             if (isCancelled()) { session.cancel(); throw Errors.cancelled }
             val end = minOf(total, unit + BATCH_SIZE)
-            val batch = (unit until end).map { (it + 1) to session.text(it) }
+            val batch = (unit until end).map {
+                if (isCancelled()) { session.cancel(); throw Errors.cancelled }
+                val text = scanText(session.text(it), library.location.bookFile(book.fileName), it, scanReader)
+                (it + 1) to if (scanReader == null) text else OfflineOrganization.repair(text)
+            }
             if (isCancelled()) throw Errors.cancelled
             commit(book.id, batch, end)
             unit = end
