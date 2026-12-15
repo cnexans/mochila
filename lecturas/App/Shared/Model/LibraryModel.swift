@@ -75,15 +75,13 @@ final class LibraryModel: ObservableObject {
         }
     }
 
-    var availableSubjects: [String] {
-        let names: Set<String>
-        if selectedCategories.isEmpty {
-            names = Set(subjectBooks.keys)
-        } else {
-            names = Set(allBooks.lazy.filter { self.selectedCategories.contains($0.category.id) }
-                .map { self.topicsByHash[$0.sha256] ?? "Sin categoría" })
+    var availableSubjectCounts: [String: Int] {
+        if selectedCategories.isEmpty { return subjectBooks.mapValues(\.count) }
+        var counts: [String: Int] = [:]
+        for book in allBooks where selectedCategories.contains(book.category.id) {
+            counts[subject(for: book) ?? "Sin categoría", default: 0] += 1
         }
-        return names.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        return counts
     }
 
     var filteredType: CategoryChip {

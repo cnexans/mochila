@@ -53,8 +53,7 @@ struct FichaPane: View {
     @State private var previewPages: [Int: CGImage] = [:]
     @State private var confirmDelete = false
     @State private var pendingSubject: String?
-    @State private var newSubject = false
-    @State private var newSubjectName = ""
+    @State private var showingSubjects = false
     @State private var newCategory = false
     @State private var newCategoryName = ""
     var header: AnyView
@@ -118,13 +117,6 @@ struct FichaPane: View {
             Button("Cancelar", role: .cancel) {}
         } message: {
             Text("Se borran el libro, sus anotaciones y sus notas. El archivo original no se toca.")
-        }
-        .alert("Nueva categoría", isPresented: $newSubject) {
-            TextField("Nombre", text: $newSubjectName)
-            Button("Asignar") { chooseSubject(newSubjectName.trimmingCharacters(in: .whitespacesAndNewlines)) }
-                .disabled(newSubjectName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
-                          TextKey.key(newSubjectName) == TextKey.key("Sin categoría"))
-            Button("Cancelar", role: .cancel) {}
         }
         .alert("Nuevo tipo de documento", isPresented: $newCategory) {
             TextField("Nombre", text: $newCategoryName)
@@ -379,19 +371,7 @@ struct FichaPane: View {
 
     private var subjectMenu: some View {
         let value = pendingSubject ?? model.subject(for: ficha.book) ?? ""
-        return Menu {
-            Button("Sin categoría") { chooseSubject("") }
-            Button("Nueva categoría…") { newSubjectName = ""; newSubject = true }
-            Divider()
-            ForEach(model.subjectBooks.keys.filter { $0 != "Sin categoría" }.sorted {
-                $0.localizedStandardCompare($1) == .orderedAscending
-            }, id: \.self) { name in
-                Button { chooseSubject(name) } label: {
-                    if value == name { Label(name, systemImage: "checkmark") }
-                    else { Text(name) }
-                }
-            }
-        } label: {
+        return Button { showingSubjects = true } label: {
             HStack {
                 Text(value.isEmpty ? "Sin categoría" : value).multilineTextAlignment(.leading)
                 Spacer()
@@ -401,7 +381,11 @@ struct FichaPane: View {
             .padding(.horizontal, 12).frame(minHeight: 44)
             .background(Theme.bar, in: RoundedRectangle(cornerRadius: 10))
         }
-        .menuStyle(.borderlessButton).menuIndicator(.hidden)
+        .buttonStyle(.plain)
+        .popover(isPresented: $showingSubjects) {
+            SubjectPicker(counts: model.subjectBooks.filter { $0.key != "Sin categoría" }.mapValues(\.count),
+                          selected: value.isEmpty ? [] : [value], mode: .assign(chooseSubject))
+        }
         .accessibilityLabel("Categoría")
         .accessibilityValue(value.isEmpty ? "Sin categoría" : value)
         .accessibilityIdentifier(AXID.fichaSubject)

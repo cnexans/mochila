@@ -363,6 +363,16 @@ extension LibraryModelTests {
 }
 
 extension LibraryModelTests {
+    func testLargeSubjectIndexPrioritizesSelectionAndFindsWordsInAnyOrder() {
+        var counts = Dictionary(uniqueKeysWithValues: (1...500).map { ("Tema \($0)", $0) })
+        counts["Física de partículas"] = 17
+        let index = SubjectIndex(counts: counts, selected: ["Tema 500"])
+        XCTAssertEqual(index.matches("").first, "Tema 500")
+        XCTAssertEqual(index.matches("  parti FIS  "), ["Física de partículas"])
+        XCTAssertEqual(index.matches("tema").count, 500)
+        XCTAssertTrue(index.matches("inexistente").isEmpty)
+    }
+
     func testTopicReviewExplainsWhatWillBeApplied() {
         var draft = TopicDraft()
         draft.suggestions = ["existing": "A", "weak": "B", "ready": "B"]
@@ -438,7 +448,7 @@ extension LibraryModelTests {
         m.reload()
         XCTAssertEqual(m.subjectBooks["Sin categoría"], [a.id, b.id])
         m.applySubjects([a.sha256: "Matemáticas", b.sha256: "Juegos de rol"])
-        XCTAssertEqual(m.availableSubjects, ["Juegos de rol", "Matemáticas"])
+        XCTAssertEqual(m.availableSubjectCounts, ["Juegos de rol": 1, "Matemáticas": 1])
         m.selectedSubjects = ["Matemáticas"]
         XCTAssertEqual(m.books.map(\.id), [a.id])
         XCTAssertTrue(try Search.run(lib, query: "Rol", filter: m.filter).metadata.isEmpty)
@@ -447,7 +457,7 @@ extension LibraryModelTests {
         m.toggleTag("Redes")
         XCTAssertEqual(m.books.map(\.id), [a.id])
         m.selectedCategories = [try XCTUnwrap(lib.book(id: b.id)).category.id]
-        XCTAssertEqual(m.availableSubjects, ["Juegos de rol"])
+        XCTAssertEqual(m.availableSubjectCounts, ["Juegos de rol": 1])
         XCTAssertTrue(m.books.isEmpty)
         m.clearFilters()
         XCTAssertEqual(m.books.count, 2)

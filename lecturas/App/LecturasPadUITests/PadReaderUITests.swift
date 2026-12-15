@@ -159,6 +159,38 @@ final class PadReaderUITests: PadUITestCase {
 
 @MainActor
 final class PadLibraryUITests: PadUITestCase {
+    func testSearchAndCombineManySubjects() throws {
+        var entries: [String] = []
+        let subjects = ["Álgebra lineal", "Aprendizaje automático", "Arquitecturas cognitivas para agentes de lenguaje",
+                        "Biología celular", "Cálculo diferencial", "Embeddings de texto", "Física de partículas",
+                        "Generación aumentada por recuperación", "Historia del arte", "Modelos de lenguaje",
+                        "Redes neuronales", "Seguridad de agentes", "Teoría de números", "Visión artificial"]
+        for (i, name) in subjects.enumerated() {
+            let book = try shared.addPDF("Documento \(i)", pages: 2, index: false)
+            entries.append("\"\(book.sha256)\" = \"\(name)\";")
+        }
+        launch(arguments: ["-library.localSubjects", "{" + entries.joined() + "}"])
+        tap(AXID.chipCategories)
+        let first = app.buttons[subjects[0]]
+        XCTAssertTrue(first.waitForExistence(timeout: uiTimeout))
+        first.tap()
+        saveScreenshot("categorias-filtro")
+        let search = element("subjects.search")
+        search.tap()
+        search.typeText("vision")
+        app.buttons["Visión artificial"].tap()
+        tap("subjects.confirm")
+        XCTAssertTrue(waitUntil { self.axText(self.element(AXID.chipCategories)).contains("Visión artificial") })
+        tap(AXID.focusFicha)
+        tap(AXID.fichaSubject)
+        XCTAssertTrue(element("subjects.search").waitForExistence(timeout: uiTimeout))
+        saveScreenshot("categorias-ficha")
+        element("subjects.search").tap()
+        element("subjects.search").typeText("parti fis")
+        app.buttons["Física de partículas"].tap()
+        XCTAssertTrue(waitUntil { self.element(AXID.fichaSubject).value as? String == "Física de partículas" })
+    }
+
     func testFichaAssignAndClearSubject() throws {
         try shared.addPDF("Manual", pages: 2, index: false)
         launch()
@@ -265,8 +297,10 @@ final class PadLibraryUITests: PadUITestCase {
         XCTAssertTrue(math.waitForExistence(timeout: uiTimeout))
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Papers (")).firstMatch.exists)
         math.tap()
+        tap("subjects.confirm")
         tap(AXID.chipCategories)
-        app.buttons["Todas las categorías"].tap()
+        app.buttons["Limpiar"].tap()
+        tap("subjects.confirm")
         XCTAssertTrue(waitUntil { self.axText(self.element(AXID.focusTitle)) == "Artículo" })
         XCTAssertEqual(element(AXID.typeFilter).value as? String, "Papers")
     }

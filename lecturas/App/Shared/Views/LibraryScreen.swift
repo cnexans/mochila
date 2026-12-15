@@ -463,23 +463,19 @@ struct ChipsRow: View {
         .accessibilityIdentifier(AXID.typeFilter)
     }
 
+    @State private var showingSubjects = false
+
     private var categoryMenu: some View {
-        let names = model.availableSubjects
         let selected = model.selectedSubjects
-        return Menu {
-            Button("Todas las categorías") { model.selectedSubjects = [] }
-            ForEach(names, id: \.self) { name in
-                Button {
-                    if !model.selectedSubjects.insert(name).inserted { model.selectedSubjects.remove(name) }
-                } label: {
-                    Label(name, systemImage: selected.contains(name) ? "checkmark" : "circle")
-                }
-            }
-        } label: {
+        return Button { showingSubjects = true } label: {
             filterLabel(selected.isEmpty ? "Categorías" : selected.count == 1 ? selected.first! : "Categorías (\(selected.count))",
                         "tag", !selected.isEmpty)
         }
-        .menuStyle(.borderlessButton).menuIndicator(.hidden)
+        .buttonStyle(.plain)
+        .popover(isPresented: $showingSubjects) {
+            SubjectPicker(counts: model.availableSubjectCounts, selected: selected,
+                          mode: .filter { model.selectedSubjects = $0 })
+        }
         .accessibilityLabel("Categorías")
         .accessibilityValue(selected.sorted().joined(separator: ", "))
         .accessibilityIdentifier(AXID.chipCategories)
