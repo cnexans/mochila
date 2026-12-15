@@ -363,6 +363,27 @@ extension LibraryModelTests {
 }
 
 extension LibraryModelTests {
+    func testTopicReviewExplainsWhatWillBeApplied() {
+        var draft = TopicDraft()
+        draft.suggestions = ["existing": "A", "weak": "B", "ready": "B"]
+        draft.grouped = ["A": "A", "B": "B"]
+        draft.names = ["A": "Redes", "B": "Física"]
+        draft.initial = ["existing"]
+        draft.uncertain = ["weak"]
+        draft.skipped = ["existing", "weak"]
+        XCTAssertEqual(draft.status("existing"), "Ya asignada")
+        XCTAssertEqual(draft.status("weak"), "Por revisar · sin aplicar")
+        XCTAssertEqual(draft.selected, ["ready": "B"])
+        draft.include("weak", true)
+        draft.include("ready", false)
+        XCTAssertEqual(draft.status("weak"), "Se aplicará")
+        XCTAssertEqual(draft.status("ready"), "Se omite")
+        XCTAssertEqual(draft.selected, ["weak": "B"])
+        draft.names["B"] = " "
+        XCTAssertTrue(draft.selected.isEmpty)
+        XCTAssertFalse(draft.hasName("weak"))
+    }
+
     func testManualSubjectPersistsWithoutChangingTypeOrOtherAssignments() throws {
         let a = try t.addPDF("manual.pdf", title: "Manual", author: "Ana", pages: 2, index: false)
         let b = try t.addPDF("other.pdf", title: "Otro", author: "Leo", pages: 3, index: false)

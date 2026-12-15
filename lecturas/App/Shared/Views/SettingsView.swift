@@ -556,7 +556,7 @@ private struct LibraryIndexProgress: View {
     }
 }
 
-private struct TopicDraft {
+struct TopicDraft {
     var grouped: [String: String] = [:]
     var names: [String: String] = [:]
     var suggestions: [String: String] = [:]
@@ -566,10 +566,25 @@ private struct TopicDraft {
     var expanded = Set<String>()
     var newTerms = Set<String>()
 
+    func hasName(_ hash: String) -> Bool {
+        guard let term = suggestions[hash], let group = grouped[term], let name = names[group] else { return false }
+        return !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    func status(_ hash: String) -> String {
+        if !hasName(hash) { return "Falta el nombre de la categoría" }
+        if !skipped.contains(hash) { return "Se aplicará" }
+        if initial.contains(hash) { return "Ya asignada" }
+        return uncertain.contains(hash) ? "Por revisar · sin aplicar" : "Se omite"
+    }
+
+    mutating func include(_ hash: String, _ enabled: Bool) {
+        initial.remove(hash)
+        if enabled { skipped.remove(hash) } else { skipped.insert(hash) }
+    }
+
     var selected: [String: String] {
-        suggestions.filter {
-            !skipped.contains($0.key) && names[grouped[$0.value] ?? ""]?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
-        }
+        suggestions.filter { !skipped.contains($0.key) && hasName($0.key) }
     }
 }
 
@@ -707,20 +722,21 @@ private struct SubjectReview: View {
 
     private func member(_ book: Book) -> some View {
         let hash = book.sha256
-        let current = model.subjectBooks.first { $0.value.contains(book.id) }?.key ?? "Sin categoría"
-        return Toggle(isOn: Binding(get: { !draft.skipped.contains(hash) }, set: { enabled in
-            draft.initial.remove(hash)
-            if enabled { draft.skipped.remove(hash) } else { draft.skipped.insert(hash) }
+        let current = model.subject(for: book) ?? "Sin categoría"
+        return Toggle(isOn: Binding(get: { draft.hasName(hash) && !draft.skipped.contains(hash) }, set: { enabled in
+            draft.include(hash, enabled)
         })) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(book.title)
                 HStack {
                     Text(book.category.typeLabel).fontWeight(.semibold).foregroundStyle(Theme.accentText)
                     Text(current).foregroundStyle(.secondary)
-                    if draft.uncertain.contains(hash) { Text("Revisar").foregroundStyle(.orange) }
                 }.font(.caption)
+                Text(draft.status(hash)).font(.caption.weight(.medium))
+                    .foregroundStyle(draft.skipped.contains(hash) ? Theme.text2 : Theme.accentText)
             }
         }
+        .disabled(!draft.hasName(hash))
         .accessibilityIdentifier("topics.book." + book.id)
     }
 
@@ -787,13 +803,14 @@ private struct SubjectReview: View {
             return x == y ? a < b : x
         }
         let total = Set(draft.names.values.map(TextKey.key).filter { !$0.isEmpty }).count
+        let pending = draft.uncertain.intersection(draft.skipped).count
         return VStack(alignment: .leading, spacing: 10) {
             controls
             if loading {
                 ProgressView("Preparando \(count) grupos…").frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 HStack {
-                    Text("\(total) categorías · \(draft.uncertain.count) por revisar · \(failures.count) pendientes")
+                    Text("\(total) categorías · \(pending) por revisar · \(failures.count) pendientes")
                         .font(.caption).foregroundStyle(.secondary)
                     Spacer()
                     let collapse = keys.allSatisfy { draft.expanded.contains($0) }
@@ -815,7 +832,7 @@ private struct SubjectReview: View {
             Text(finished ? "Revisar categorías" : "Organizando tu biblioteca")
                 .font(.title2.bold())
             if let failure { Text(failure).foregroundStyle(Theme.danger) } else if finished {
-                Text(pools.count > 1 ? "Cada tipo con 12 o más documentos tiene sus propios grupos. Aplicar guarda los marcados de todas las pestañas." : "Los casos por revisar quedan sin marcar. Aplicar guarda todos los documentos marcados.").font(.subheadline).foregroundStyle(.secondary)
+                Text(pools.count > 1 ? "Aplicar guarda los cambios activados en todas las pestañas. Los demás conservan su categoría." : "Aplicar guarda los cambios activados. Los demás conservan su categoría.").font(.subheadline).foregroundStyle(.secondary)
                 review
             } else {
                 Label(online ? "OCR local y análisis en línea" : "Todo se procesa en este dispositivo", systemImage: online ? "cloud" : "lock")
