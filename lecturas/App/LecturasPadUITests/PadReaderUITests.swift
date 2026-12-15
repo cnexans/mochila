@@ -168,6 +168,34 @@ final class PadLibraryUITests: PadUITestCase {
         XCTAssertTrue(element(AXID.carousel).waitForExistence(timeout: uiTimeout))
     }
 
+    func testTopicPreviewRemembersExpansionAcrossCountsAndFilters() throws {
+        let phrases = ["coral reefs", "solar energy", "machine learning", "metric space",
+                       "vector space", "text generation", "public health", "mental health"]
+        for (i, phrase) in phrases.enumerated() {
+            for j in 0..<4 {
+                try shared.addPDF("Material \(i)-\(j)", pages: 2,
+                                  extra: [1: "\(phrase) and \(phrase) and \(phrase)"],
+                                  category: j.isMultiple(of: 2) ? "libros" : "papers")
+            }
+        }
+        launch()
+        tap(AXID.settingsButton)
+        tap(AXID.settingsSection("categorias"))
+        tap("settings.organizeOffline")
+        tap("topics.k.4")
+        tap("topics.expandAll")
+        XCTAssertEqual(element("topics.expandAll").label, "Contraer todo")
+        tap("topics.type.Papers")
+        tap("topics.k.10")
+        XCTAssertTrue(waitUntil { self.element("topics.expandAll").label == "Desplegar todo" })
+        tap("topics.k.4")
+        XCTAssertTrue(waitUntil { self.element("topics.expandAll").label == "Contraer todo" })
+        tap("topics.all")
+        tap("topics.expandAll")
+        tap("subjects.cancel")
+        XCTAssertTrue(element(AXID.settingsDone).waitForExistence(timeout: uiTimeout))
+    }
+
     func testOfflineSubject() throws {
         try shared.addPDF("Material", pages: 2, extra: [1: "Machine learning and neural networks"], index: true, category: "libros", tags: ["Matemáticas"])
         launch()
