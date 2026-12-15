@@ -20,3 +20,12 @@ class Benchmark(unittest.TestCase):
         mask = np.ones(4, dtype=bool)
         self.assertEqual(metrics(gold, np.zeros(4), None, mask)["precision"], .5)
         self.assertEqual(metrics(gold, np.arange(4), None, mask)["recall"], .5)
+
+    def test_linkage_cuts_do_not_duplicate_or_drop_documents(self):
+        from evaluate import hierarchical, unit
+        x = unit(np.array([[1., 0], [1., .1], [0, 1], [.1, 1]]))
+        cuts = dict(hierarchical(x, [1, 2, 4]))
+        self.assertEqual({frozenset(m) for m in cuts[2]}, {frozenset([0, 1]), frozenset([2, 3])})
+        for k, groups in cuts.items():
+            self.assertEqual(len(groups), k)
+            self.assertEqual(sorted(i for g in groups for i in g), list(range(4)))

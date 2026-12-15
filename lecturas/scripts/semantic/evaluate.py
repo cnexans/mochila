@@ -36,6 +36,29 @@ def cluster(x, k):
             for m, center in zip(members, centers)]
 
 
+def hierarchical(x, counts):
+    """Average-link cosine clustering. One dendrogram supplies all requested cuts."""
+    sim = x @ x.T
+    np.fill_diagonal(sim, -np.inf)
+    groups = {i: [i] for i in range(len(x))}
+    for n in range(len(x), min(counts) - 1, -1):
+        if n in counts:
+            ranked = []
+            for members in groups.values():
+                a = x[members]
+                ranked.append([members[i] for i in np.argsort(-(a @ a.sum(axis=0)), kind="stable")])
+            yield n, ranked
+        if n == min(counts):
+            break
+        i, j = np.unravel_index(sim.argmax(), sim.shape)
+        left, right = len(groups[i]), len(groups[j])
+        row = (left * sim[i] + right * sim[j]) / (left + right)
+        sim[i, :] = sim[:, i] = row
+        sim[j, :] = sim[:, j] = -np.inf
+        sim[i, i] = -np.inf
+        groups[i].extend(groups.pop(j))
+
+
 def metrics(gold, labels, neighbors, mask):
     """B-cubed per anchor against all corpus members, with an optional neighbor metric."""
     expected = np.equal.outer(gold, gold)
@@ -51,7 +74,7 @@ def metrics(gold, labels, neighbors, mask):
     return result
 
 
-def evaluate(rows, counts, blends):
+def evaluate(rows, counts, blends, explore=False):
     if len({r["id"] for r in rows}) != len(rows):
         raise ValueError("duplicate document ID")
     gold = np.array([r["gold"] for r in rows])
@@ -66,18 +89,23 @@ def evaluate(rows, counts, blends):
         if not 0 < w < 1:
             raise ValueError("weight must be between 0 and 1")
         sources[spec] = unit(w * sources[a] + (1 - w) * sources[b])
+    if explore:
+        for name, x in list(sources.items()):
+            sources[name + "+center"] = unit(x - x.mean(axis=0))
     runs = []
     for name, x in sources.items():
         similarity = x @ x.T
         np.fill_diagonal(similarity, -np.inf)
         near = similarity.argmax(axis=1)
-        for k in counts:
-            members = cluster(x, k)
+        cuts = [(name, k, cluster(x, k)) for k in counts]
+        if explore:
+            cuts.extend((name + "+link", k, groups) for k, groups in hierarchical(x, counts))
+        for source, k, members in cuts:
             labels = np.empty(len(rows), dtype=int)
             for j, group in enumerate(members):
                 labels[group] = j
             scores = {part: metrics(gold, labels, near, split == part) for part in ("dev", "test")}
-            runs.append(dict(source=name, k=k, actual=len(members), **scores,
+            runs.append(dict(source=source, k=k, actual=len(members), **scores,
                              groups=[[rows[i]["id"] for i in group] for group in members]))
     return sorted(runs, key=lambda r: -r["dev"]["f1"])
 
@@ -88,12 +116,13 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--counts", default="8,10,13,16,20,24,28,32")
     parser.add_argument("--blend", action="append", default=[])
+    parser.add_argument("--explore", action="store_true", help="include centering and average linkage")
     args = parser.parse_args()
     rows = sorted(json.loads(args.input.read_text()), key=lambda r: r["id"])
     counts = [int(v) for v in args.counts.split(",")]
     if not counts or min(counts) < 1 or max(counts) > min(len(rows), 32):
         parser.error("invalid cluster count")
-    runs = evaluate(rows, counts, args.blend)
+    runs = evaluate(rows, counts, args.blend, args.explore)
     with args.output.open("x") as stream:
         json.dump(runs, stream, allow_nan=False)
     winner = runs[0]
