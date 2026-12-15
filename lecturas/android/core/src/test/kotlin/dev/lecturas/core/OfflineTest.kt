@@ -71,3 +71,13 @@ class OfflineTest {
         assertEquals(null, OfflineOrganization.subject("Machine learning. Saving throw."))
     }
 }
+
+class SemanticGroupsTest {
+    @Test fun signedVectorsAndDuplicates() {
+        val data = SemanticGroups(mapOf("a" to doubleArrayOf(1.0, 0.0), "b" to doubleArrayOf(0.9, -0.1),
+            "c" to doubleArrayOf(-1.0, 0.0), "d" to doubleArrayOf(-1.0, 0.1)))
+        assertEquals(setOf("ab", "cd"), data.groups(2).map { it.sorted().joinToString("") }.toSet())
+        assertEquals(1, SemanticGroups(mapOf("a" to doubleArrayOf(1.0), "b" to doubleArrayOf(1.0))).groups(4).size)
+        assertEquals(0, SemanticGroups(emptyMap()).groups(4).size)
+    }
+}
