@@ -9,7 +9,7 @@ test('authentication, input constraints, upstream isolation, output checks and t
   const call=(body,auth=token)=>endpoint(false)({method:'POST',headers:{authorization:'Bearer '+auth,'content-type':'application/json'},body},
     {setHeader(){},status(n){return {json:()=>n}}})
   const valid={groups:[['Geometría']]}
-  const mock=t.mock.method(global,'fetch',async()=>Response.json({choices:[{message:{content:'["Matemática"]'}}]}))
+  const mock=t.mock.method(global,'fetch',async()=>Response.json({choices:[{message:{tool_calls:[{function:{name:"nombrar",arguments:'{"g0":"Matemática"}'}}]}}]}))
   assert.equal(await call(valid,''),401)
   assert.equal(await call({...valid,model:'x'}),400)
   assert.equal(await call({groups:[['x'.repeat(241)]]}),400)
@@ -18,4 +18,19 @@ test('authentication, input constraints, upstream isolation, output checks and t
   mock.mock.mockImplementation(async()=>Response.json({}))
   for(let i=0;i<7;i++) assert.equal(await call(valid),502)
   assert.equal(await call(valid),429)
+})
+
+test('names follow group IDs even when the model reverses order or merges topics',async t=>{
+  const token=randomBytes(32).toString('hex')
+  process.env.DEVICE_SHA256=createHash('sha256').update(token).digest('hex')
+  process.env.OPENROUTER_API_KEY='mock'
+  let labels={g1:'Pastelería',g0:'Álgebra',g2:'Álgebra'}
+  t.mock.method(global,'fetch',async()=>Response.json({choices:[{message:{tool_calls:[
+    {function:{name:'nombrar',arguments:JSON.stringify(labels)}}]}}]}))
+  const call=()=>endpoint(false)({method:'POST',headers:{authorization:'Bearer '+token,
+    'x-real-ip':'test2','content-type':'application/json'},body:{groups:[['Algebra'],['Cakes'],['Matrices']]}},
+    {setHeader(){},status(n){return {json:body=>[n,body]}}})
+  assert.deepEqual(await call(),[200,{names:['Álgebra','Pastelería','Álgebra']}])
+  delete labels.g1
+  assert.equal((await call())[0],502)
 })
