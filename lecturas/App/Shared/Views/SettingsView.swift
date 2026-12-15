@@ -246,7 +246,7 @@ struct CategorySettings: View {
                 .accessibilityIdentifier("settings.organizeOffline")
                 .padding(12)
             if SemanticService.available {
-                Button("Categorizar en línea · Beta 1.6", systemImage: "cloud") { consent = true }
+                Button("Categorizar en línea · Beta 1.7", systemImage: "cloud") { consent = true }
                     .buttonStyle(BorderedButtonStyle(height: 36))
                     .padding(12)
             }
@@ -255,7 +255,7 @@ struct CategorySettings: View {
             Button("Enviar muestras y analizar") { online = true; organizing = true }
             Button("Cancelar", role: .cancel) {}
         } message: {
-            Text("Se enviarán el tipo de documento, títulos y fragmentos de hasta 1.600 bytes por documento a Mochila, OpenRouter y proveedores de IA. Al cambiar la cantidad de grupos se enviarán ejemplos para nombrarlos. El OCR se hace en tu dispositivo.")
+            Text("Se enviarán el tipo de documento, el título y una muestra de fragmentos distribuidos de hasta 1.600 bytes por documento a Mochila, OpenRouter y proveedores de IA. Se usarán hasta ocho ejemplos por grupo para nombrarlo y señalar casos dudosos. El OCR se hace en tu dispositivo.")
         }
         .sheet(isPresented: $organizing) {
             SubjectReview(model: model, online: online)
@@ -814,7 +814,7 @@ private struct SubjectReview: View {
             Text(finished ? "Revisar categorías" : "Organizando tu biblioteca")
                 .font(.title2.bold())
             if let failure { Text(failure).foregroundStyle(Theme.danger) } else if finished {
-                Text(pools.count > 1 ? "Cada tipo con 12 o más documentos tiene sus propios grupos. Aplicar guarda los marcados de todas las pestañas." : "Compará los grupos. El filtro solo cambia la vista. Aplicar guarda todos los documentos marcados.").font(.subheadline).foregroundStyle(.secondary)
+                Text(pools.count > 1 ? "Cada tipo con 12 o más documentos tiene sus propios grupos. Aplicar guarda los marcados de todas las pestañas." : "Los casos por revisar quedan sin marcar. Aplicar guarda todos los documentos marcados.").font(.subheadline).foregroundStyle(.secondary)
                 review
             } else {
                 Label(online ? "OCR local y análisis en línea" : "Todo se procesa en este dispositivo", systemImage: online ? "cloud" : "lock")

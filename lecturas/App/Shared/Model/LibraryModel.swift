@@ -732,11 +732,7 @@ actor SubjectScanner {
     }
 
     func prepareSemantic() async throws {
-        var inputs = [String: String]()
-        for (id, title) in titles {
-            inputs[id] = String(title.prefix(160)) + " " + (samples[id] ?? "")
-        }
-        try await semantic.prepare(inputs)
+        try await semantic.prepare(titles, samples: samples)
     }
 
     private var prepared: LibraryTopics.Corpus?

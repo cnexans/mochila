@@ -32,7 +32,10 @@ actor SemanticService {
         }
     }
     private struct Embeddings: Decodable { let vectors: [[Double]] }
-    private struct Labels: Decodable { let names: [String] }
+    private struct Labels: Decodable {
+        let names: [String]
+        let pending: [[Int]]
+    }
 
     private func post<Input: Encodable, Output: Decodable>(_ route: String, _ body: Input) async throws -> Output {
         try Task.checkCancellation()
@@ -57,46 +60,64 @@ actor SemanticService {
     private var vectors = [String: [Double]]()
     private var examples = [String: String]()
 
-    func prepare(_ samples: [String: String]) async throws {
+    func prepare(_ titles: [String: String], samples: [String: String] = [:]) async throws {
         let cache = Self.directory.appendingPathComponent("embedding-small-512-v1", isDirectory: true)
         try? FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
-        var pending = [(id: String, text: String, file: URL)]()
-        for (id, sample) in samples {
-            let clean = sample.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).joined(separator: " ")
-            guard !clean.isEmpty else { continue }
-            let text = String(decoding: clean.utf8.prefix(1596), as: UTF8.self)
-            examples[id] = String(decoding: text.utf8.prefix(220), as: UTF8.self)
-            let file = cache.appendingPathComponent(SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined())
-            if let data = try? Data(contentsOf: file),
-               let vector = try? JSONDecoder().decode([Double].self, from: data), vector.count == 512 {
-                vectors[id] = vector
-            } else { pending.append((id, text, file)) }
+        var pending = [(text: String, file: URL)]()
+        var seen = Set<String>(), inputs = [String: (String, String)]()
+        var encoded = [String: [Double]]()
+        for (id, raw) in titles {
+            try Task.checkCancellation()
+            let title = String(decoding: raw.trimmingCharacters(in: .whitespacesAndNewlines).utf8.prefix(400), as: UTF8.self)
+            let text = SemanticTopics.sample(title: title, text: samples[id] ?? "")
+            guard !text.isEmpty else { continue }
+            let headline = title.isEmpty ? text : title
+            examples[id] = String(decoding: headline.utf8.prefix(140), as: UTF8.self)
+            inputs[id] = (headline, text)
+            for value in [headline, text] where seen.insert(value).inserted {
+                let file = cache.appendingPathComponent(SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined())
+                if let data = try? Data(contentsOf: file),
+                   let vector = try? JSONDecoder().decode([Double].self, from: data),
+                   vector.count == 512, vector.contains(where: { $0 != 0 }) {
+                    encoded[value] = vector
+                } else { pending.append((value, file)) }
+            }
         }
-        while !pending.isEmpty {
-            let batch = pending.prefix(12)
+        for start in stride(from: 0, to: pending.count, by: 16) {
+            let batch = pending.dropFirst(start).prefix(16)
             let response: Embeddings = try await post("embeddings", ["texts": batch.map(\.text)])
             guard response.vectors.count == batch.count else { throw Failure.unavailable }
             for (item, vector) in zip(batch, response.vectors) {
                 guard vector.count == 512 else { throw Failure.unavailable }
-                vectors[item.id] = vector
+                encoded[item.text] = vector
                 try? JSONEncoder().encode(vector).write(to: item.file, options: .atomic)
             }
-            pending.removeFirst(batch.count)
+        }
+        vectors = try inputs.mapValues { pair in
+            guard let title = encoded[pair.0], let sample = encoded[pair.1] else { throw Failure.unavailable }
+            return SemanticTopics.blend(title: title, sample: sample)
         }
     }
 
     func analyze(_ count: Int, ids: Set<String>? = nil, profile: String = "general") async throws -> LibraryTopics.Analysis {
         let subset = ids.map { keys in vectors.filter { keys.contains($0.key) } } ?? vectors
-        let groups = LibraryTopics.semanticGroups(subset, count: count)
+        let (groups, pending) = SemanticTopics.cluster(subset, count: count)
         guard !groups.isEmpty else { throw Failure.unavailable }
-        let inputs = groups.map { group in group.prefix(4).compactMap { examples[$0] } }
+        let chosen = groups.map(SemanticTopics.examples)
+        let inputs = chosen.map { group in group.compactMap { examples[$0] } }
         struct Request: Encodable {
             let groups: [[String]]
             let profile: String
+            let review = true
         }
         let labels: Labels = try await post("categories", Request(groups: inputs, profile: profile))
         guard labels.names.count == groups.count else { throw Failure.unavailable }
-        return LibraryTopics.namedGroups(groups, names: labels.names)
+        var result = LibraryTopics.namedGroups(groups, names: labels.names)
+        result.uncertain = pending
+        for pair in labels.pending where pair.count == 2 && chosen.indices.contains(pair[0]) && chosen[pair[0]].indices.contains(pair[1]) {
+            result.uncertain.insert(chosen[pair[0]][pair[1]])
+        }
+        return result
     }
     #if DEBUG
     static func smokeTestIfRequested() async {
