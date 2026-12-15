@@ -1,4 +1,4 @@
-# Lecturas 1.6 · beta privada
+# Lecturas 1.7 · beta privada
 
 Proyecto Node independiente en Vercel. Ejecutar `node --test` desde este directorio.
 En producción, configurar como secretos `OPENROUTER_API_KEY` con tope de gasto y
@@ -23,6 +23,9 @@ Antes de abrir el servicio al público hay que centralizar las cuotas, emitir cr
 por usuario y formalizar el consentimiento y la retención de los proveedores.
 
 La app envía títulos y muestras del texto indexado únicamente al confirmar.
-Los grupos se calculan en el dispositivo. Para nombrarlos, Haiku recibe hasta cuatro
-ejemplos por grupo. La app conserva vectores en caché, y propuestas por cantidad de
+Los grupos se calculan en el dispositivo. Con `review: true`, Haiku recibe hasta ocho
+ejemplos de 150 bytes por grupo, ordenados del centro a la periferia. Los grupos
+unitarios se nombran en una solicitud separada. La respuesta incluye `pending`
+con pares de índices de grupo y ejemplo que requieren revisión. Las versiones
+anteriores admiten cuatro ejemplos por grupo. La app conserva vectores en caché, y propuestas por cantidad de
 grupos durante la revisión. No se escriben categorías hasta pulsar Aplicar.

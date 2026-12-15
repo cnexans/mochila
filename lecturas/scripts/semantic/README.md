@@ -58,3 +58,17 @@ transductiva todos los vectores participan en el agrupamiento y solo se separan 
 etiquetas usadas para puntuar. Un nuevo corpus independiente es necesario para validar
 la generalización. Los nombres y la mezcla de grupos con nombres iguales se revisan
 aparte de la geometría. Guardar también las decisiones humanas y los casos ambiguos.
+
+## Comparación de versiones
+
+Para comparar los nombres finales, exportar dos objetos JSON de identificador a nombre
+en el mismo corpus, antes de excluir documentos pendientes de revisión. Ejecutar
+`python3 compare.py "$DIR/corpus.json" "$DIR/baseline.json" "$DIR/candidate.json"`.
+Se exige cobertura completa y mejora del F1 B³ tanto en desarrollo como en control.
+La revisión cualitativa del nombre y los ejemplos críticos sigue siendo independiente.
+
+La beta 1.7 usa `title:spread:0.75+center+link` en grupos de hasta 512 documentos.
+Las cinco ventanas empiezan al 14, 31, 49, 69 y 86 % del texto indexado de muestra,
+con un máximo de 245 caracteres por ventana. Se conserva íntegro el texto corto
+hasta el límite de bytes. En grupos mayores se usa K-means centrado para acotar
+la memoria. El comparador acepta las salidas reales de ambos métodos.

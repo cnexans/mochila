@@ -45,3 +45,16 @@ class Benchmark(unittest.TestCase):
         del review["ratings"]["b"]
         with self.assertRaises(ValueError):
             audit(run, review)
+
+    def test_compare_final_names_counts_merges_and_rejects_missing_books(self):
+        from compare import compare
+        rows = [dict(id=str(i), gold=i // 2, split="test" if i % 2 else "dev") for i in range(4)]
+        old = dict.fromkeys("0123", "Tema")
+        new = dict(zip("0123", ["Biología", "BIOLOGÍA", " Arte", "Arte"]))
+        result = compare(rows, old, new)
+        self.assertTrue(result["improved"])
+        self.assertEqual(result["candidate"]["categories"], 2)
+        self.assertFalse(compare(rows, new, new)["improved"])
+        del new["0"]
+        with self.assertRaises(ValueError):
+            compare(rows, old, new)
