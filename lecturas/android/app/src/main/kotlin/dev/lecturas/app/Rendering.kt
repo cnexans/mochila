@@ -66,6 +66,12 @@ object CoverBitmaps {
         c.clipPath(shape(rect, max((layout.cornerLeft * s).toFloat(), 1f), max((layout.cornerRight * s).toFloat(), 1.5f)))
         c.drawColor(hexArgb(layout.background))
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.style = Paint.Style.STROKE
+        p.color = hexArgb(layout.ink)
+        p.alpha = 41
+        p.strokeWidth = rect.width() * 0.0035f
+        repeat(8) { c.drawCircle(rect.right, rect.bottom, rect.width() * (0.22f + it * 0.055f), p) }
+        p.style = Paint.Style.FILL
         p.color = hexArgb(layout.spineShade)
         c.drawRect(rect.left, rect.top, rect.left + (layout.spineWidth * s).toFloat(), rect.bottom, p)
         p.color = hexArgb(layout.spineLine)

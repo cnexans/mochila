@@ -58,6 +58,15 @@ enum CoverRenderer {
         ctx.clip()
         ctx.setFillColor(CGColors.color(layout.background))
         ctx.fill(rect)
+        ctx.setStrokeColor(CGColors.color(layout.ink))
+        ctx.setAlpha(0.16)
+        ctx.setLineWidth(rect.width * 0.0035)
+        for i in 0..<8 {
+            let radius = rect.width * (0.22 + CGFloat(i) * 0.055)
+            ctx.strokeEllipse(in: CGRect(x: rect.maxX - radius, y: rect.minY - radius,
+                                         width: 2 * radius, height: 2 * radius))
+        }
+        ctx.setAlpha(1)
         // Spine (left edge).
         ctx.setFillColor(CGColors.color(layout.spineShade))
         ctx.fill(CGRect(x: rect.minX, y: rect.minY, width: CGFloat(layout.spineWidth) * s, height: rect.height))
