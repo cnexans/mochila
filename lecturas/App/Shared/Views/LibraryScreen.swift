@@ -489,7 +489,7 @@ struct ChipsRow: View {
             Button("Todas las categorías") {
                 model.selectedSubjects = []
             }
-            Section("Materia") {
+            Section("Categorías temáticas") {
                 ForEach(model.subjectBooks.keys.sorted(), id: \.self) { name in
                     Toggle("\(name) (\(model.subjectBooks[name]?.count ?? 0))", isOn: Binding(
                         get: { model.selectedSubjects.contains(name) },

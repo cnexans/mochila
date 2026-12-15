@@ -219,15 +219,14 @@ final class PadLibraryUITests: PadUITestCase {
         XCTAssertTrue(item.waitForExistence(timeout: uiTimeout))
     }
 
-    func testSubjectMenuSeparatesBooksOfSameType() throws {
+    func testCategoryMenuIgnoresImportedTags() throws {
         try shared.addPDF("Aritmética", pages: 2, index: false, category: "libros", tags: ["Matemáticas"])
         try shared.addPDF("Dragones", pages: 3, index: false, category: "libros", tags: ["Juegos", "Dungeons & Dragons"])
         launch()
         tap(AXID.chipCategories)
         let role = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Juegos de rol")).firstMatch
-        XCTAssertTrue(role.waitForExistence(timeout: uiTimeout))
-        role.tap()
-        XCTAssertTrue(waitUntil { self.axText(self.element(AXID.focusTitle)) == "Dragones" })
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sin categoría")).firstMatch.waitForExistence(timeout: uiTimeout))
+        XCTAssertFalse(role.exists)
     }
 
     func testClearingSubjectKeepsDocumentChip() throws {
@@ -236,7 +235,7 @@ final class PadLibraryUITests: PadUITestCase {
         launch()
         tap(AXID.chipCategory(article.category.id))
         tap(AXID.chipCategories)
-        let math = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Matemáticas")).firstMatch
+        let math = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sin categoría")).firstMatch
         XCTAssertTrue(math.waitForExistence(timeout: uiTimeout))
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Papers (")).firstMatch.exists)
         math.tap()

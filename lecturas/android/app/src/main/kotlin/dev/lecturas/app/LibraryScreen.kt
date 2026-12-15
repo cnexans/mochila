@@ -43,32 +43,32 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.ViewCarousel
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.categoríal.icons.Icons
+import androidx.compose.categoríal.icons.automirrored.filled.Sort
+import androidx.compose.categoríal.icons.filled.Add
+import androidx.compose.categoríal.icons.filled.Close
+import androidx.compose.categoríal.icons.filled.GridView
+import androidx.compose.categoríal.icons.filled.MoreVert
+import androidx.compose.categoríal.icons.filled.Search
+import androidx.compose.categoríal.icons.filled.ViewCarousel
+import androidx.compose.categoríal3.AlertDialog
+import androidx.compose.categoríal3.DropdownMenu
+import androidx.compose.categoríal3.DropdownMenuItem
+import androidx.compose.categoríal3.ExperimentalMaterial3Api
+import androidx.compose.categoríal3.FloatingActionButton
+import androidx.compose.categoríal3.HorizontalDivider
+import androidx.compose.categoríal3.Icon
+import androidx.compose.categoríal3.IconButton
+import androidx.compose.categoríal3.LinearProgressIndicator
+import androidx.compose.categoríal3.ModalBottomSheet
+import androidx.compose.categoríal3.Scaffold
+import androidx.compose.categoríal3.SnackbarDuration
+import androidx.compose.categoríal3.SnackbarHost
+import androidx.compose.categoríal3.SnackbarHostState
+import androidx.compose.categoríal3.SnackbarResult
+import androidx.compose.categoríal3.Surface
+import androidx.compose.categoríal3.Text
+import androidx.compose.categoríal3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -451,7 +451,7 @@ private fun EmptyLibrary(onLoad: () -> Unit) {
             color = p.secondary, fontFamily = Fonts.Inter, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
-        androidx.compose.material3.Button(onClick = onLoad, modifier = Modifier.padding(top = 20.dp)) { Text("Cargar libros") }
+        androidx.compose.categoríal3.Button(onClick = onLoad, modifier = Modifier.padding(top = 20.dp)) { Text("Cargar libros") }
     }
 }
 
@@ -520,7 +520,7 @@ private fun SearchResultsList(
         if (!showAll && r.text.size > preview.size) {
             item {
                 val remaining = maxOf(r.textPages, r.text.size) - preview.size
-                androidx.compose.material3.OutlinedButton(onClick = { showAll = true }, modifier = Modifier.padding(top = 10.dp).testTag("ver-restantes")) {
+                androidx.compose.categoríal3.OutlinedButton(onClick = { showAll = true }, modifier = Modifier.padding(top = 10.dp).testTag("ver-restantes")) {
                     Text("Ver las ${Format.number(remaining)} páginas restantes")
                 }
             }
@@ -762,7 +762,7 @@ internal fun SubjectReview(model: LibraryModel, service: SemanticService?, close
     }
     AlertDialog(onDismissRequest = {},
         properties = androidx.compose.ui.window.DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
-        title = { Text(if (done) "Revisar materias" else "Organizando tu biblioteca") },
+        title = { Text(if (done) "Revisar categorías" else "Organizando tu biblioteca") },
         text = {
             Column {
                 if (failure != null) Text(failure.orEmpty())
@@ -792,7 +792,7 @@ internal fun SubjectReview(model: LibraryModel, service: SemanticService?, close
                             LChip(type, filter == type, { filter = type })
                         }
                     }
-                    Text("${names.values.filter { it.isNotBlank() }.distinct().size} materias · ${draft.uncertain.size} por revisar · $failed pendientes")
+                    Text("${names.values.filter { it.isNotBlank() }.distinct().size} categorías · ${draft.uncertain.size} por revisar · $failed pendientes")
                     Text(if (pools.size > 1) "Cada tipo con 12 o más documentos tiene grupos propios. Aplicar guarda los marcados de todas las pestañas." else "El filtro solo cambia la vista. Aplicar guarda todos los marcados.", fontSize = 12.sp)
                     val byTopic = currentBooks.groupBy { book -> proposals[book]?.let { groups[it] }.orEmpty() }
                     val visible = byTopic.mapValues { (_, list) -> list.filter { filter.isEmpty() || it.category.typeName == filter } }
@@ -810,9 +810,9 @@ internal fun SubjectReview(model: LibraryModel, service: SemanticService?, close
                                         Text((if (open) "▾ " else "▸ ") + members.size)
                                     }
                                     if (group.isEmpty()) Text("Sin propuesta")
-                                    else androidx.compose.material3.OutlinedTextField(
+                                    else androidx.compose.categoríal3.OutlinedTextField(
                                         value = names[group].orEmpty(), singleLine = true,
-                                        label = { Text("Nombre de la materia") },
+                                        label = { Text("Nombre de la categoría") },
                                         onValueChange = { value ->
                                             names[group] = value.take(80)
                                             byTopic[group].orEmpty().forEach { if (initial.remove(it.id)) skipped.remove(it.id) }
@@ -822,7 +822,7 @@ internal fun SubjectReview(model: LibraryModel, service: SemanticService?, close
                             }
                             if (open) items(members.sortedBy { it.title }, key = { it.id }) { book ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (group.isNotEmpty()) androidx.compose.material3.Checkbox(book.id !in skipped, { enabled ->
+                                    if (group.isNotEmpty()) androidx.compose.categoríal3.Checkbox(book.id !in skipped, { enabled ->
                                         initial.remove(book.id)
                                         if (enabled) skipped.remove(book.id) else skipped[book.id] = true
                                     })
@@ -876,11 +876,11 @@ private fun IndexProgressPanel(completed: Int, total: Int, phase: Int, online: B
             Text("$completed de $total", style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"))
         }
         LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth(), color = p.accent)
-        listOf("Leer texto y escaneos", "Agrupar por tema", "Nombrar y unificar materias").forEachIndexed { index, title ->
+        listOf("Leer texto y escaneos", "Agrupar por tema", "Nombrar y unificar categorías").forEachIndexed { index, title ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(32.dp).background(p.accent.copy(alpha = if (index <= phase) 0.14f else 0.05f),
                     androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
-                    if (index == phase) androidx.compose.material3.CircularProgressIndicator(
+                    if (index == phase) androidx.compose.categoríal3.CircularProgressIndicator(
                         modifier = Modifier.size(18.dp), color = p.accent, strokeWidth = 2.dp)
                     else Text(if (index < phase) "✓" else "${index + 1}", color = p.secondary)
                 }

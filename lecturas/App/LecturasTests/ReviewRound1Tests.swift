@@ -195,12 +195,13 @@ final class ReviewRound1Tests: XCTestCase {
 
     // MARK: Library
 
-    func testImportedTopicsRemainAvailableAsSubjectsWithoutTagControls() throws {
+    func testImportedTagsDoNotAssignCategories() throws {
         let b = try t.addPDF("role.pdf", title: "Manual", author: "Ana", pages: 2, index: false)
         _ = try t.library.edit(b.id, BookEdit(addTags: ["Juegos", "Rol de Mesa", "D&D"]))
         let model = t.app.libraryModel
         model.reload()
-        XCTAssertEqual(model.subjectBooks["Juegos de rol"], [b.id])
+        XCTAssertNil(model.subjectBooks["Juegos de rol"])
+        XCTAssertEqual(model.subjectBooks["Sin categoría"], [b.id])
         XCTAssertEqual(try t.library.book(id: b.id)?.tags.count, 3)
     }
 

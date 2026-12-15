@@ -240,7 +240,7 @@ struct CategorySettings: View {
     @State private var error: String?
 
     var body: some View {
-        SettingsGroup(title: "Materias", caption: "Analiza el texto y usa OCR en los escaneos pendientes. Revisá las propuestas antes de aplicarlas.") {
+        SettingsGroup(title: "Categorías temáticas", caption: "Analiza el texto y usa OCR en los escaneos pendientes. Revisá las propuestas antes de aplicarlas.") {
             Button("Indexar y categorizar sin conexión", systemImage: "text.viewfinder") { online = false; organizing = true }
                 .buttonStyle(AccentButtonStyle(height: 36))
                 .accessibilityIdentifier("settings.organizeOffline")
@@ -537,7 +537,7 @@ private struct LibraryIndexProgress: View {
             VStack(alignment: .leading, spacing: 18) {
                 step(0, "Leer texto y escaneos", symbol: "text.viewfinder")
                 step(1, "Agrupar por tema", symbol: "square.grid.2x2")
-                step(2, "Nombrar y unificar materias", symbol: "tag")
+                step(2, "Nombrar y unificar categorías", symbol: "tag")
             }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: phase)
         }
@@ -706,7 +706,7 @@ private struct SubjectReview: View {
 
     private func member(_ book: Book) -> some View {
         let hash = book.sha256
-        let current = model.subjectBooks.first { $0.value.contains(book.id) }?.key ?? "Sin materia"
+        let current = model.subjectBooks.first { $0.value.contains(book.id) }?.key ?? "Sin categoría"
         return Toggle(isOn: Binding(get: { !draft.skipped.contains(hash) }, set: { enabled in
             draft.initial.remove(hash)
             if enabled { draft.skipped.remove(hash) } else { draft.skipped.insert(hash) }
@@ -741,7 +741,7 @@ private struct SubjectReview: View {
                 .accessibilityIdentifier("topics.expand." + term)
                 VStack(alignment: .leading, spacing: 4) {
                     if !term.isEmpty {
-                        TextField("Nombre de la materia", text: Binding(
+                        TextField("Nombre de la categoría", text: Binding(
                             get: { draft.names[term] ?? term }, set: { value in
                                 draft.names[term] = String(value.prefix(80))
                                 for b in members where draft.initial.remove(b.sha256) != nil {
@@ -792,7 +792,7 @@ private struct SubjectReview: View {
                 ProgressView("Preparando \(count) grupos…").frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 HStack {
-                    Text("\(total) materias · \(draft.uncertain.count) por revisar · \(failures.count) pendientes")
+                    Text("\(total) categorías · \(draft.uncertain.count) por revisar · \(failures.count) pendientes")
                         .font(.caption).foregroundStyle(.secondary)
                     Spacer()
                     let collapse = keys.allSatisfy { draft.expanded.contains($0) }
@@ -811,7 +811,7 @@ private struct SubjectReview: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(finished ? "Revisar materias" : "Organizando tu biblioteca")
+            Text(finished ? "Revisar categorías" : "Organizando tu biblioteca")
                 .font(.title2.bold())
             if let failure { Text(failure).foregroundStyle(Theme.danger) } else if finished {
                 Text(pools.count > 1 ? "Cada tipo con 12 o más documentos tiene sus propios grupos. Aplicar guarda los marcados de todas las pestañas." : "Compará los grupos. El filtro solo cambia la vista. Aplicar guarda todos los documentos marcados.").font(.subheadline).foregroundStyle(.secondary)
@@ -857,7 +857,7 @@ private struct SubjectReview: View {
                 var pending = Set<String>()
                 for (offset, book) in books.enumerated() {
                     if Task.isCancelled { return }
-                    do { fallback[book.sha256] = try await worker.scan(book.id) }
+                    do { fallback[book.sha256] = try await worker.scan(book.id, offline: !online) }
                     catch { pending.insert(book.sha256) }
                     if throttle.publish(offset + 1, total: books.count, elapsed: start.duration(to: .now)) {
                         progress = offset + 1
@@ -941,14 +941,14 @@ private struct SubjectReview: View {
 private struct TopicTitle {
     @Guide(description: "Índice original de la fila, empieza en cero")
     var index: Int
-    @Guide(description: "Nombre de materia en español de dos a seis palabras. Sin siglas aisladas ni explicaciones.")
+    @Guide(description: "Nombre de categoría en español de dos a seis palabras. Sin siglas aisladas ni explicaciones.")
     var name: String
 }
 
 @available(iOS 26.0, macOS 26.0, *)
 @Generable
 private struct TopicEquivalence {
-    @Guide(description: "Índice de la materia duplicada")
+    @Guide(description: "Índice de la categoría duplicada")
     var source: Int
     @Guide(description: "Índice distinto del mismo concepto expresado en otro idioma")
     var target: Int
@@ -964,7 +964,7 @@ private func structuredTopics(_ prompt: String) async throws -> String {
         let pairs = try await session.respond(to: request, generating: [TopicEquivalence].self, options: options)
         return pairs.content.map { "\($0.source)|\($0.target)" }.joined(separator: "\n")
     }
-    let request = "Para cada fila devuelve su índice y una materia en español. Conserva el nombre de referencia si ya es apropiado. Formato de entrada: índice, referencia y palabras clave.\n" + rows
+    let request = "Para cada fila devuelve su índice y una categoría en español. Conserva el nombre de referencia si ya es apropiado. Formato de entrada: índice, referencia y palabras clave.\n" + rows
     let titles = try await session.respond(to: request, generating: [TopicTitle].self, options: options)
     return titles.content.map { "\($0.index)|\($0.name)" }.joined(separator: "\n")
 }

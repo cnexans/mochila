@@ -371,6 +371,8 @@ extension LibraryModelTests {
         _ = try lib.edit(b.id, BookEdit(category: "libros", addTags: ["Juegos", "Dungeons & Dragons"]))
         let m = t.app.libraryModel
         m.reload()
+        XCTAssertEqual(m.subjectBooks["Sin categoría"], [a.id, b.id])
+        m.applySubjects([a.sha256: "Matemáticas", b.sha256: "Juegos de rol"])
         m.selectedSubjects = ["Matemáticas"]
         XCTAssertEqual(m.books.map(\.id), [a.id])
         XCTAssertTrue(try Search.run(lib, query: "Rol", filter: m.filter).metadata.isEmpty)

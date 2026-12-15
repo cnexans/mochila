@@ -129,7 +129,7 @@ final class LibraryModel: ObservableObject {
             let hidden = excludedIds
             allBooks = raw.filter { !hidden.contains($0.id) }
             let saved = localSubjects
-            subjectBooks = Dictionary(grouping: allBooks) { saved[$0.sha256] ?? Self.subject($0) }.mapValues { Set($0.map(\.id)) }
+            subjectBooks = Dictionary(grouping: allBooks) { saved[$0.sha256] ?? "Sin categoría" }.mapValues { Set($0.map(\.id)) }
             if !selectedSubjects.isSubset(of: subjectBooks.keys) { selectedSubjects.formIntersection(subjectBooks.keys) }
             categories = try library.categories()
             tagCounts = try library.tags()
@@ -176,33 +176,6 @@ final class LibraryModel: ObservableObject {
         guard now >= resumePolling else { return }
         guard let v = try? library.dataVersion(), v != lastDataVersion else { return }
         reload()
-    }
-
-    // WST's bridge writes the primary subject before topics and ordinary tags.
-    // Prefer that field so secondary matches don't move a book to another shelf.
-    nonisolated static func subject(_ book: Book) -> String {
-        let first = TagRules.key(book.tags.first ?? "")
-        switch first {
-        case "matematicas", "matematica", "mathematics": return "Matemáticas"
-        case "informatica", "referencias agentes", "computer science": return "Informática"
-        case "literatura": return "Literatura"
-        default: break
-        }
-        let tags = Set(book.tags.map(TagRules.key))
-        if !tags.isDisjoint(with: ["juegos de rol", "rol de mesa", "dungeons & dragons", "d&d", "aventuras de rol", "call of cthulhu"]) {
-            return "Juegos de rol"
-        }
-        if first == "juegos" { return "Juegos" }
-        if !tags.isDisjoint(with: ["algebra", "algebra lineal", "analisis complejo", "calculo", "geometria", "topologia", "probabilidad", "estadistica", "ecuaciones diferenciales", "matematicas"]) || ["topologia", "geometria", "algebra", "calculo"].contains(TagRules.key(book.title)) {
-            return "Matemáticas"
-        }
-        if !tags.isDisjoint(with: ["informatica", "programacion", "inteligencia artificial", "ingenieria de software", "algoritmos", "bases de datos", "redes"]) {
-            return "Informática"
-        }
-        for name in ["Literatura", "Física", "Química", "Biología", "Historia", "Economía", "Filosofía", "Educación", "Psicología"] where tags.contains(TagRules.key(name)) {
-            return name
-        }
-        return "Sin materia"
     }
 
     var filter: BookFilter {
@@ -792,7 +765,7 @@ actor SubjectScanner {
         indexer = Indexer(library: connection, owner: "app:\(UUID())", recognizeScans: true)
     }
 
-    func scan(_ id: String) async throws -> String? {
+    func scan(_ id: String, offline: Bool = true) async throws -> String? {
         try Task.checkCancellation()
         let book = try library.requireBook(id)
         if book.textState == .failed || book.textState == .none {
@@ -816,6 +789,6 @@ actor SubjectScanner {
         let text = try library.topicSample(current)
         prepared = nil
         samples[current.sha256] = text
-        return OfflineOrganization.subject(text: text)
+        return offline ? OfflineOrganization.subject(text: text) : nil
     }
 }
