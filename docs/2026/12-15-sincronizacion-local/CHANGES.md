@@ -8,3 +8,5 @@
 - Reviewed existing Lienzo and Libreta specifications. No runtime, permissions, database or backup changes shipped. App suites and physical device checks are outside this documentation change.
 
 Record delivery commits, affected platforms and verification outcomes here as implementation proceeds.
+
+The [implementation estimate](ESTIMATE.md) uses remote main at 1a4fcfd and the proposal at f5fe808.
