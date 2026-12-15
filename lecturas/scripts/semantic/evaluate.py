@@ -74,6 +74,11 @@ def metrics(gold, labels, neighbors, mask):
     return result
 
 
+def review_mask(labels, neighbors):
+    """Flag singletons and assignments unsupported by any of the three closest peers."""
+    return ~(labels[:, None] == labels[neighbors]).any(axis=1)
+
+
 def evaluate(rows, counts, blends, explore=False):
     if len({r["id"] for r in rows}) != len(rows):
         raise ValueError("duplicate document ID")
@@ -96,7 +101,8 @@ def evaluate(rows, counts, blends, explore=False):
     for name, x in sources.items():
         similarity = x @ x.T
         np.fill_diagonal(similarity, -np.inf)
-        near = similarity.argmax(axis=1)
+        peers = np.argsort(-similarity, axis=1, kind="stable")[:, :min(3, len(rows)-1)]
+        near = peers[:, 0]
         cuts = [(name, k, cluster(x, k)) for k in counts]
         if explore:
             cuts.extend((name + "+link", k, groups) for k, groups in hierarchical(x, counts))
@@ -105,7 +111,9 @@ def evaluate(rows, counts, blends, explore=False):
             for j, group in enumerate(members):
                 labels[group] = j
             scores = {part: metrics(gold, labels, near, split == part) for part in ("dev", "test")}
+            flagged = review_mask(labels, peers)
             runs.append(dict(source=source, k=k, actual=len(members), **scores,
+                             review=[rows[i]["id"] for i in np.flatnonzero(flagged)],
                              groups=[[rows[i]["id"] for i in group] for group in members]))
     return sorted(runs, key=lambda r: -r["dev"]["f1"])
 

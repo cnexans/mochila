@@ -29,3 +29,19 @@ class Benchmark(unittest.TestCase):
         for k, groups in cuts.items():
             self.assertEqual(len(groups), k)
             self.assertEqual(sorted(i for g in groups for i in g), list(range(4)))
+
+    def test_review_and_naming_conflicts(self):
+        from evaluate import review_mask
+        from audit import audit
+        flags = review_mask(np.array([0, 0, 1]), np.array([[1, 2], [2, 0], [0, 1]]))
+        self.assertEqual(flags.tolist(), [False, False, True])
+        run = dict(groups=[["a", "b"], ["c"]], review=["c"])
+        review = dict(names=["Physics", "physics"], critical=["c"],
+                      separate=[["a", "c"]], ratings=dict(a="correct", b="partial", c="wrong"))
+        result = audit(run, review)
+        self.assertEqual(result["conflicts"], [["a", "c"]])
+        self.assertEqual(result["critical"], ["c"])
+        self.assertEqual(result["unflagged"]["wrong"], 0)
+        del review["ratings"]["b"]
+        with self.assertRaises(ValueError):
+            audit(run, review)
