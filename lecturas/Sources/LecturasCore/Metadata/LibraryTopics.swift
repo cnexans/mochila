@@ -39,6 +39,16 @@ public enum LibraryTopics {
         public var assignments: [String: String] = [:]
         public var uncertain = Set<String>()
         public var evidence: [String: String] = [:]
+
+        /// Only recover missing or weak proposals for documents without a saved topic.
+        /// A unique title phrase supported by the body can give a more specific name.
+        public mutating func recover(_ candidates: [String: String], eligible: Set<String>) {
+            for id in eligible where assignments[id] == nil || uncertain.contains(id) {
+                guard let topic = candidates[id] else { continue }
+                assignments[id] = topic
+                uncertain.remove(id)
+            }
+        }
     }
 
     public struct Corpus: Sendable {

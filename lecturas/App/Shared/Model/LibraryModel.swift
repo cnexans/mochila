@@ -863,6 +863,6 @@ actor SubjectScanner {
         let text = try library.topicSample(current)
         prepared = nil
         samples[current.sha256] = text
-        return offline ? OfflineOrganization.subject(text: text) : nil
+        return offline ? OfflineOrganization.reviewSubject(title: current.title, text: text) : nil
     }
 }

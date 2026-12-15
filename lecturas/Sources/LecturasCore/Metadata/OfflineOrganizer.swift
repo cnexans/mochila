@@ -93,6 +93,19 @@ extension Library {
 
 extension OfflineOrganization {
     /// Deliberately independent of file names, imported subjects, titles and tags.
+    public static func reviewSubject(title: String, text: String) -> String? {
+        let heading = features(tokens(repair(title)))
+        let matches = heading.keys.filter { $0.contains(" ") && spanishTopicNames[$0] != nil }
+        let specific = matches.filter { term in
+            !matches.contains { $0 != term && (" " + $0 + " ").contains(" " + term + " ") }
+        }
+        if specific.count == 1, let term = specific.first {
+            let body = features(tokens(repair(String(text.prefix(24000)))))
+            if body[term, default: 0] >= 2 { return spanishTopicNames[term] }
+        }
+        return subject(text: text)
+    }
+
     public static func subject(text: String) -> String? {
         let counts = features(tokens(repair(String(text.prefix(24000)))))
         var best: String?

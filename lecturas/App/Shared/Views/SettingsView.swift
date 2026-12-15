@@ -583,6 +583,7 @@ private struct SubjectReview: View {
     @State private var naming = false
     @State private var failures = Set<String>()
     @State private var finished = false
+    @State private var fallback: [String: String] = [:]
     @State private var scanner: SubjectScanner?
     @State private var recommended = 0
     @State private var maximum = 0
@@ -843,8 +844,8 @@ private struct SubjectReview: View {
         .frame(width: 640, height: 610)
         #endif
         .task(id: generation) {
-            var fallback: [String: String] = [:]
             if scanner == nil {
+                var candidates: [String: String] = [:]
                 books = model.allBooks
                 guard let worker = try? SubjectScanner(source: model.library) else {
                     failures = Set(books.map(\.sha256))
@@ -857,12 +858,13 @@ private struct SubjectReview: View {
                 var pending = Set<String>()
                 for (offset, book) in books.enumerated() {
                     if Task.isCancelled { return }
-                    do { fallback[book.sha256] = try await worker.scan(book.id, offline: !online) }
+                    do { candidates[book.sha256] = try await worker.scan(book.id) }
                     catch { pending.insert(book.sha256) }
                     if throttle.publish(offset + 1, total: books.count, elapsed: start.duration(to: .now)) {
                         progress = offset + 1
                     }
                 }
+                fallback = candidates
                 failures = pending
                 let limits: (recommended: Int, maximum: Int)
                 if online {
@@ -883,13 +885,16 @@ private struct SubjectReview: View {
             let targets = online && !finished ? Array(pools.indices) : [active]
             for i in targets {
                 let k = i == active ? count : pools[i].recommended
-                let analysis: LibraryTopics.Analysis
+                var analysis: LibraryTopics.Analysis
                 if online {
                     do { analysis = try await scanner.semanticAnalysis(count: k, pool: pools[i]) }
                     catch { failure = error.localizedDescription; return }
                 } else { analysis = await scanner.analysis(count: maximum >= 2 ? count : nil) }
+                let unassigned = model.subjectBooks["Sin categoría"] ?? []
+                let eligible = Set(books.filter { unassigned.contains($0.id) }.map(\.sha256))
+                analysis.recover(fallback, eligible: online ? eligible.intersection(pools[i].ids) : eligible)
                 var next = TopicDraft()
-                next.suggestions = online || maximum >= 2 ? analysis.assignments : fallback.merging(analysis.assignments) { _, topic in topic }
+                next.suggestions = analysis.assignments
                 next.uncertain = analysis.uncertain
                 next.skipped = next.uncertain
                 naming = true

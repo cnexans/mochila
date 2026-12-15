@@ -3,6 +3,21 @@ import XCTest
 @testable import LecturasCore
 
 final class OfflineTests: XCTestCase {
+    func testRecoveryRequiresLocalEvidenceAndRespectsReviewScope() {
+        let title = "Retrieval-Augmented Generation for Search"
+        XCTAssertNil(OfflineOrganization.reviewSubject(title: title, text: ""))
+        let sample = "retrieval augmented generation. Retrieval-augmented generation."
+        XCTAssertEqual(OfflineOrganization.reviewSubject(title: title, text: sample),
+                       "Generación aumentada por recuperación")
+        var analysis = LibraryTopics.Analysis()
+        analysis.assignments = ["strong": "Redes", "weak": "Otros", "ambiguous": "Otros"]
+        analysis.uncertain = ["weak", "ambiguous"]
+        let candidates = ["strong": "Informática", "weak": "Física", "missing": "Historia", "saved": "Otro"]
+        analysis.recover(candidates, eligible: ["strong", "weak", "missing", "ambiguous"])
+        XCTAssertEqual(analysis.assignments, ["strong": "Redes", "weak": "Física", "missing": "Historia", "ambiguous": "Otros"])
+        XCTAssertEqual(analysis.uncertain, ["ambiguous"])
+    }
+
     func testColdStart() {
         let text = "Álgebra lineal\nAutor: Laura Ruiz\nTrabajo práctico\nCalcular matrices y autovalores"
         let o = OfflineOrganization.predict(text, metadata: BookMetadata(), pages: 5)
