@@ -157,25 +157,31 @@ fun LibraryScreen(model: LibraryModel, onOpen: (OpenRequest) -> Unit) {
         if (r == SnackbarResult.ActionPerformed) model.undoDelete() else model.commitDelete()
     }
 
+    val gallery by model.gallery.collectAsState()
+    val galleryScroll = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    var galleryQuery by rememberSaveable { mutableStateOf("") }
+    var alphabetical by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         containerColor = p.ground,
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             // Hidden while searching: the keyboard would cover it, and loading is not what the search is for.
             // Hidden too while a sheet is up (review round 2: it showed above the import sheet's scrim).
-            if (!searching && batch == null && ficha == null && !settings) FloatingActionButton(
+            if (!gallery && !searching && batch == null && ficha == null && !settings) FloatingActionButton(
                 onClick = launchPicker, containerColor = p.accent, contentColor = Color.White, shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.size(58.dp).semantics { contentDescription = "Cargar libros" }.testTag("cargar"),
             ) { Icon(Icons.Default.Add, null) }
         },
         topBar = {
-            TopBar(state.total, query, searching, onSearch = { searching = it; if (!it) model.setQuery("") }, onQuery = model::setQuery,
+            if (!gallery) TopBar(state.total, query, searching, onSearch = { searching = it; if (!it) model.setQuery("") }, onQuery = model::setQuery,
                 view = state.view, onView = model::setView, onSettings = { settings = true }, onLoad = launchPicker)
         },
     ) { pad ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(pad)) {
             val wide = maxWidth >= 600.dp
             when {
+                gallery -> TopicGallery(model, state, galleryScroll, galleryQuery, { galleryQuery = it },
+                    alphabetical, { alphabetical = !alphabetical })
                 searching && query.isNotBlank() -> SearchResultsList(results, query, chapters, state.books + state.continueReading, onRead = { onOpen(OpenRequest(it.id)) }, onFicha = { ficha = it.id },
                     onHit = { h -> onOpen(OpenRequest(h.bookId, h.page?.let { Locator.Pdf(it, null) } ?: Locator.Epub(h.unit, emptyList(), 0, 0.0), query)) },
                     onBookSearch = { id -> onOpen(OpenRequest(id, null, query)) }, onNote = { id -> onOpen(OpenRequest(id)) })
@@ -383,7 +389,6 @@ private fun ContinueChips(books: List<Book>, onRead: (Book) -> Unit) {
 private fun ChipRow(model: LibraryModel, state: LibraryState, leading: (@Composable () -> Unit)? = null) {
     val p = LocalPalette.current
     val f = state.filter
-    var menu by remember { mutableStateOf(false) }
     var sortOpen by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -394,18 +399,8 @@ private fun ChipRow(model: LibraryModel, state: LibraryState, leading: (@Composa
             Box(Modifier.width(1.dp).height(22.dp).background(p.border))
         }
         LChip("Todos", f.categoryIds.isEmpty(), model::clearCategories)
-        Box {
-            val selected = f.subjectHashes?.firstOrNull()?.let { state.subjects[it] }
-            LChip(selected ?: "Categorías", selected != null, { menu = true })
-            DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem(text = { Text("Todas las categorías") },
-                    onClick = { menu = false; model.selectSubject(null) })
-                state.subjects.values.groupingBy { it }.eachCount().toSortedMap().forEach { (name, count) ->
-                    DropdownMenuItem(text = { Text("$name ($count)") },
-                        onClick = { menu = false; model.selectSubject(name) })
-                }
-            }
-        }
+        val selected = f.subjectHashes?.map { state.subjects[it] ?: "Sin categoría" }?.distinct()
+        LChip(selected?.singleOrNull() ?: "Categorías", selected != null, { model.gallery.value = true })
         for (c in documentTypes(state.categories)) {
             val ids = state.categories.filter { it.category.typeId == c.category.id }.map { it.category.id }.toSet()
             if (c.books == 0 && !f.categoryIds.containsAll(ids)) continue

@@ -54,6 +54,7 @@ enum class LibraryView { FOCUS, GRID }
 data class LibraryState(
     val loaded: Boolean = false,
     val total: Int = 0,
+    val allBooks: List<Book> = emptyList(),
     val books: List<Book> = emptyList(),
     val continueReading: List<Book> = emptyList(),
     val categories: List<CategoryCount> = emptyList(),
@@ -143,7 +144,7 @@ class LibraryModel(app: Application) : AndroidViewModel(app) {
                     }.toMap()
                     val books = lib.books(s.filter, s.sort, s.reverse)
                     s.copy(
-                        loaded = true, total = all.size, subjects = subjects, books = books, continueReading = lib.continueReading(),
+                        loaded = true, allBooks = all, total = all.size, subjects = subjects, books = books, continueReading = lib.continueReading(),
                         categories = lib.categories(), facets = lib.facetCounts(s.filter), tags = lib.tags().filter { it.books > 0 },
                         focusedId = s.focusedId?.takeIf { id -> books.any { it.id == id } } ?: books.firstOrNull()?.id,
                     )
@@ -168,6 +169,18 @@ class LibraryModel(app: Application) : AndroidViewModel(app) {
         reload()
     }
 
+    val gallery = MutableStateFlow(false)
+
+    fun showTopics(typeId: String, names: Set<String>) {
+        val s = _state.value
+        val ids = s.categories.filter { it.category.typeId == typeId }.map { it.category.id }.toSet()
+        val hashes = if (names.isEmpty()) null else s.allBooks.filter {
+            it.category.id in ids && (s.subjects[it.sha256] ?: "Sin categoría") in names
+        }.map { it.sha256 }.toSet()
+        setFilter(s.filter.copy(categoryIds = ids, subjectHashes = hashes))
+        gallery.value = false
+    }
+
     fun selectSubject(name: String?) {
         val hashes = name?.let { _state.value.subjects.filterValues { it == name }.keys }
         setFilter(_state.value.filter.copy(subjectHashes = hashes))
@@ -189,11 +202,12 @@ class LibraryModel(app: Application) : AndroidViewModel(app) {
 
     fun clearFilters() = setFilter(BookFilter.NONE)
 
-    fun clearCategories() = setFilter(_state.value.filter.copy(categoryIds = emptySet()))
+    fun clearCategories() = setFilter(_state.value.filter.copy(categoryIds = emptySet(), subjectHashes = null))
 
     fun toggleCategories(ids: Set<String>) {
         val cur = _state.value.filter.categoryIds
-        setFilter(_state.value.filter.copy(categoryIds = if (cur.containsAll(ids)) cur - ids else cur + ids))
+        val next = if (cur.containsAll(ids)) cur - ids else if (_state.value.filter.subjectHashes != null) ids else cur + ids
+        setFilter(_state.value.filter.copy(categoryIds = next, subjectHashes = null))
     }
 
     fun toggleLength(l: LengthBucket) {
