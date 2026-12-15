@@ -487,7 +487,7 @@ final class PadNarrowWindowUITests: PadUITestCase {
         XCTAssertFalse(element(AXID.focusCounter).frame.intersects(element(AXID.focusFicha).frame), "the counter is over «Ficha»")
         XCTAssertFalse(element(AXID.focusCounter).frame.intersects(element(AXID.focusRead).frame), "the counter is over «Leer»")
         tap(AXID.viewToggle)
-        XCTAssertTrue(waitUntil { self.element(AXID.viewToggle).label.contains("Focus") }, "the view toggle did not switch to Cuadrícula")
+        XCTAssertTrue(waitUntil { self.element(AXID.viewToggle).label == "Ver categorías" }, "Cuadrícula control missing")
         saveScreenshot("layout-narrow-library")
     }
 }

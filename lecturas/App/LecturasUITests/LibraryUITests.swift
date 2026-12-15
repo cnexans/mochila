@@ -13,10 +13,12 @@ final class LibraryUITests: LecturasUITestCase {
         for b in [short, medium, long] {
             XCTAssertTrue(element(AXID.gridItem(b.id)).waitForExistence(timeout: uiTimeout), b.title)
         }
+        click(AXID.typeFilter)
         click(AXID.chipGuides)
         XCTAssertTrue(waitUntil { !self.element(AXID.gridItem(short.id)).exists }, "«Guías» hides the paper")
         XCTAssertTrue(element(AXID.gridItem(medium.id)).exists)
         XCTAssertTrue(element(AXID.gridItem(long.id)).exists)
+        click(AXID.typeFilter)
         click(AXID.chipAll)
         XCTAssertTrue(waitUntil { self.element(AXID.gridItem(short.id)).exists && self.element(AXID.gridItem(medium.id)).exists })
         XCTAssertTrue(axText(element(AXID.bookCount)).contains("3"), axText(element(AXID.bookCount)))
@@ -121,8 +123,8 @@ final class LibraryUITests: LecturasUITestCase {
             return out
         }
         XCTAssertEqual(unlabeled(), [], "library")
-        // Each option of a segmented control keeps its own name (review round 1: both read «Vista»).
         XCTAssertEqual(element(AXID.viewToggle).label, "Ver en cuadrícula")
+        XCTAssertFalse(element(AXID.viewGrid).exists)
         click(AXID.focusRead)
         XCTAssertTrue(page(1).waitForExistence(timeout: 15))
         XCTAssertEqual(unlabeled(), [], "reader")

@@ -11,7 +11,7 @@ import SwiftUI
 /// indexer's (background text indexing, `IndexingService`), all WAL, so the UI never waits on background writes.
 @MainActor
 final class LibraryModel: ObservableObject {
-    enum ViewMode: String, CaseIterable { case focus, grid }
+    enum ViewMode: String, CaseIterable { case focus, grid, topics }
 
     struct Banner: Identifiable {
         let id = UUID()
@@ -45,36 +45,69 @@ final class LibraryModel: ObservableObject {
     @Published private(set) var categories: [CategoryCount] = []
     @Published private(set) var tagCounts: [TagCount] = []
     @Published private(set) var continueReading: [Book] = []
-    @Published var viewMode: ViewMode { didSet { defaults.set(viewMode.rawValue, forKey: "library.viewMode") } }
+    @Published var viewMode: ViewMode {
+        didSet {
+            if viewMode == .focus || viewMode == .grid {
+                shelfMode = viewMode
+                defaults.set(viewMode.rawValue, forKey: "library.viewMode")
+            }
+        }
+    }
+    /// Focus or grid to restore when leaving the topics shelf.
+    private var shelfMode: ViewMode = .focus
     @Published var selectedCategories: Set<String> = [] { didSet { applyFilters() } }
     @Published var selectedLengths: Set<LengthBucket> = [] { didSet { applyFilters() } }
-    @Published var galleryType: CategoryChip?
+    var galleryType: CategoryChip? { viewMode == .topics ? filteredType : nil }
     var galleryAnchor: String?
     @Published var galleryQuery = ""
     @Published var alphabetical = false
 
-    func openGallery() {
-        let types = categoryChips.filter { $0.count > 0 }
-        let next = types.first(where: { isSelected($0) }) ?? types.first
-        if next?.ids != selectedCategories || selectedSubjects.isEmpty {
-            galleryQuery = ""
-            galleryAnchor = nil
+    func setViewMode(_ mode: ViewMode) {
+        if mode == .topics { openGallery(); return }
+        viewMode = mode
+    }
+
+    func cycleView() {
+        switch viewMode {
+        case .focus: setViewMode(.grid)
+        case .grid: openGallery()
+        case .topics: setViewMode(.focus)
         }
-        galleryType = next
+    }
+
+    var filteredType: CategoryChip {
+        let types = categoryChips.filter { isSelected($0) }
+        if let only = types.first, only.ids == selectedCategories { return only }
+        return CategoryChip(id: selectedCategories.sorted().joined(separator: ","),
+                            name: selectedCategories.isEmpty ? "Todos" : "Tipos (\(types.count))",
+                            count: books.count, ids: selectedCategories, isUser: false)
+    }
+
+    func openGallery() {
+        query = ""
+        galleryQuery = ""
+        viewMode = .topics
+    }
+
+    func clearTypes() {
+        selectedSubjects = []
+        selectedCategories = []
+        galleryAnchor = nil
+        if viewMode == .topics { openGallery() }
     }
 
     func showTopics(_ names: Set<String>, in type: CategoryChip) {
         query = ""
         selectedCategories = type.ids
         selectedSubjects = names
-        galleryType = nil
+        viewMode = shelfMode == .grid ? .grid : .focus
     }
 
     @Published var selectedSubjects: Set<String> = [] { didSet { applyFilters() } }
     private var topicsByHash: [String: String] = [:]
 
     func galleryGroups(for type: CategoryChip) -> [String: [Book]] {
-        Dictionary(grouping: allBooks.filter { type.ids.contains($0.category.id) }) {
+        Dictionary(grouping: allBooks.filter { type.ids.isEmpty || type.ids.contains($0.category.id) }) {
             topicsByHash[$0.sha256] ?? "Sin categoría"
         }
     }
@@ -121,10 +154,13 @@ final class LibraryModel: ObservableObject {
         worker = try Library(location: library.location, clock: library.clock, maintenance: false)
         searchLibrary = try Library(location: library.location, clock: library.clock, maintenance: false)
         indexing = IndexingService(location: library.location, clock: library.clock)
-        viewMode = ViewMode(rawValue: defaults.string(forKey: "library.viewMode") ?? "") ?? .focus
         sort = BookSort(rawValue: defaults.string(forKey: "library.sort") ?? "") ?? .default
         reverse = defaults.bool(forKey: "library.reverse")
         focusedId = defaults.string(forKey: "library.focused")
+        let saved = ViewMode(rawValue: defaults.string(forKey: "library.viewMode") ?? "") ?? .focus
+        let mode: ViewMode = saved == .grid ? .grid : .focus
+        shelfMode = mode
+        viewMode = mode
         reload()
     }
 
@@ -269,6 +305,13 @@ final class LibraryModel: ObservableObject {
     func isSelected(_ chip: CategoryChip) -> Bool { !chip.ids.isEmpty && chip.ids.isSubset(of: selectedCategories) }
 
     func toggle(_ chip: CategoryChip) {
+        if viewMode == .topics {
+            selectedSubjects = []
+            selectedCategories = chip.ids
+            galleryQuery = ""
+            galleryAnchor = nil
+            return
+        }
         if !selectedSubjects.isEmpty {
             selectedSubjects = []
             selectedCategories = isSelected(chip) ? [] : chip.ids

@@ -47,6 +47,7 @@ final class ScreenshotTourUITests: LecturasUITestCase {
             saveScreenshot("\(appearance)-04-search")
             app.typeKey(.escape, modifierFlags: [])
             click(AXID.viewToggle)
+            click(AXID.viewToggle)
             click(AXID.focusFicha)
             RunLoop.current.run(until: Date().addingTimeInterval(1))
             saveScreenshot("\(appearance)-05-ficha")

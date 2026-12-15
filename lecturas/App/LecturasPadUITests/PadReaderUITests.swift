@@ -159,11 +159,15 @@ final class PadReaderUITests: PadUITestCase {
 
 @MainActor
 final class PadLibraryUITests: PadUITestCase {
-    func testSingleViewButtonSwitchesBothWays() throws {
-        try shared.addPDF("Vista", pages: 2, index: false)
+    func testViewModesSwitchFocusGridAndTopics() throws {
+        let book = try shared.addPDF("Vista", pages: 2, index: false)
         launch()
         tap(AXID.viewToggle)
-        XCTAssertTrue(waitUntil { self.element(AXID.viewToggle).label.contains("Focus") })
+        XCTAssertTrue(element(AXID.gridItem(book.id)).waitForExistence(timeout: uiTimeout))
+        tap(AXID.viewToggle)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sin categoría")).firstMatch.waitForExistence(timeout: uiTimeout))
+        XCTAssertFalse(app.staticTexts["Categorías de libros"].exists)
+        XCTAssertFalse(app.buttons["Seleccionar"].exists)
         tap(AXID.viewToggle)
         XCTAssertTrue(element(AXID.carousel).waitForExistence(timeout: uiTimeout))
     }
@@ -233,6 +237,7 @@ final class PadLibraryUITests: PadUITestCase {
         try shared.addPDF("Libro", pages: 2, index: false, category: "libros", tags: ["Matemáticas"])
         let article = try shared.addPDF("Artículo", pages: 3, index: false, category: "papers", tags: ["Matemáticas"])
         launch()
+        tap(AXID.typeFilter)
         tap(AXID.chipCategory(article.category.id))
         tap(AXID.chipCategories)
         let math = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sin categoría")).firstMatch
@@ -242,7 +247,7 @@ final class PadLibraryUITests: PadUITestCase {
         tap(AXID.chipCategories)
         app.buttons["Todas las categorías"].tap()
         XCTAssertTrue(waitUntil { self.axText(self.element(AXID.focusTitle)) == "Artículo" })
-        XCTAssertTrue(element(AXID.chipCategory(article.category.id)).isSelected)
+        XCTAssertEqual(element(AXID.typeFilter).value as? String, "Papers")
     }
 
     func testMetadataHitOpensReaderWithoutLibraryKeyboard() throws {

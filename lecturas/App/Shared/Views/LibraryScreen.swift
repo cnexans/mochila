@@ -13,22 +13,18 @@ struct LibraryScreen: View {
 
     var body: some View {
         GeometryReader { geo in
-            if let type = model.galleryType {
-                TopicGallery(model: model, type: type, width: geo.size.width)
-            } else {
-                VStack(spacing: 0) {
-                    LibraryHeader(model: model, searchFocused: $searchFocused, width: geo.size.width)
-                        // Dismissing a ficha can restore focus after the reader has taken over.
-                        .disabled(!app.libraryShown)
-                    if !model.allBooks.isEmpty {
-                        if model.trimmedQuery.isEmpty, !model.continueReading.isEmpty {
-                            ContinueReadingRow(model: model)
-                        }
-                        ChipsRow(model: model, width: geo.size.width)
-                        Divider().overlay(Theme.border)
+            VStack(spacing: 0) {
+                LibraryHeader(model: model, searchFocused: $searchFocused, width: geo.size.width)
+                    // Dismissing a ficha can restore focus after the reader has taken over.
+                    .disabled(!app.libraryShown)
+                if !model.allBooks.isEmpty {
+                    if model.trimmedQuery.isEmpty, model.viewMode != .topics, !model.continueReading.isEmpty {
+                        ContinueReadingRow(model: model)
                     }
-                    content
+                    ChipsRow(model: model, width: geo.size.width)
+                    Divider().overlay(Theme.border)
                 }
+                content(width: geo.size.width)
             }
         }
         .background(Theme.ground)
@@ -80,11 +76,13 @@ struct LibraryScreen: View {
         }
     }
 
-    @ViewBuilder var content: some View {
+    @ViewBuilder func content(width: CGFloat) -> some View {
         if model.allBooks.isEmpty {
             EmptyLibraryView(model: model)
         } else if !model.trimmedQuery.isEmpty {
             SearchResultsView(model: model)
+        } else if model.viewMode == .topics, let type = model.galleryType {
+            TopicGallery(model: model, type: type, width: width)
         } else if model.books.isEmpty {
             NoMatchesView(model: model)
         } else if model.viewMode == .focus {
@@ -167,11 +165,13 @@ struct LibraryHeader: View {
                     Text("Lecturas").font(AppFont.serif(18, .semibold)).foregroundStyle(Theme.text).fixedSize()
                 }
             }
-            SearchField(text: $model.query, focused: searchFocused, compact: !full, wide: width >= 1000)
-            IconButton(systemName: model.viewMode == .focus ? "square.grid.2x2" : "rectangle.stack",
-                       label: model.viewMode == .focus ? "Ver en cuadrícula" : "Ver en Focus", size: Adaptive.minHit) {
-                model.viewMode = model.viewMode == .focus ? .grid : .focus
-            }
+            SearchField(text: model.viewMode == .topics ? $model.galleryQuery : $model.query,
+                        focused: searchFocused, compact: !full, wide: width >= 1000, topics: model.viewMode == .topics)
+            IconButton(systemName: model.viewMode == .focus ? "rectangle.stack" :
+                        model.viewMode == .grid ? "square.grid.2x2" : "square.grid.3x3",
+                       label: model.viewMode == .focus ? "Ver en cuadrícula" :
+                        model.viewMode == .grid ? "Ver categorías" : "Ver en Focus",
+                       size: Adaptive.minHit) { model.cycleView() }
             .accessibilityIdentifier(AXID.viewToggle)
             if full {
                 Button { Task { model.load(await app.services.chooseBooks()) } } label: {
@@ -219,6 +219,7 @@ struct SearchField: View {
     var compact = false
     /// Room for the long placeholder (headers of at least 1 000 pt).
     var wide = true
+    var topics = false
 
     /// The text field's own width: the placeholder never gets cut (review round 3: «Buscar títulos y autores» was clipped
     /// in a 145 pt field of the portrait header).
@@ -226,6 +227,7 @@ struct SearchField: View {
 
     private var placeholder: String {
         if compact || (room > 0 && room < 175) { return "Buscar" }
+        if topics { return "Categoría o título" }
         if wide && (room == 0 || room >= 340) { return "Buscar títulos, autores y dentro de los libros" }
         return "Buscar títulos y autores"
     }
@@ -239,7 +241,7 @@ struct SearchField: View {
                 .font(AppFont.ui(14))
                 .focused(focused)
                 .accessibilityIdentifier(AXID.searchField)
-                .accessibilityLabel(compact ? "Buscar" : wide ? "Buscar títulos, autores y dentro de los libros" : "Buscar títulos y autores")
+                .accessibilityLabel(topics ? "Categoría o título" : compact ? "Buscar" : wide ? "Buscar títulos, autores y dentro de los libros" : "Buscar títulos y autores")
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room = $0 }
                 .onExitCommandIfAvailable { text = ""; focused.wrappedValue = false }
             if text.isEmpty && !compact {
@@ -394,8 +396,6 @@ enum ProgressText {
 
 struct ChipsRow: View {
     @ObservedObject var model: LibraryModel
-    /// The window's width: from `Adaptive.chipsOneRow` the chips scroll on one row with «Categorías» and the sort menu
-    /// fixed at its end; below it they take a second row (the chips never run under the sort menu).
     var width: CGFloat = 1200
     @State private var newCategory = false
     @State private var newCategoryName = ""
@@ -404,24 +404,14 @@ struct ChipsRow: View {
     @State private var deleting: LibraryModel.CategoryChip?
 
     var body: some View {
-        Group {
-            if width >= Adaptive.chipsOneRow {
-                HStack(spacing: 8) {
-                    chipScroll
-                    filterControls.padding(.trailing, 20)
-                }
-                .frame(height: 52)
-            } else {
-                VStack(spacing: 0) {
-                    chipScroll.frame(height: 50)
-                    HStack(spacing: 8) {
-                        filterControls
-                    }
-                    .padding(.horizontal, 12)
-                    .frame(height: 44)
-                }
-            }
+        HStack(spacing: 8) {
+            typeMenu
+            categoryMenu
+            Spacer(minLength: 0)
+            SortMenu(model: model)
         }
+        .padding(.horizontal, width >= 700 ? 20 : 10)
+        .frame(height: 52)
         .background(Theme.surface)
         .alert("Nueva categoría", isPresented: $newCategory) {
             TextField("Nombre", text: $newCategoryName)
@@ -447,90 +437,94 @@ struct ChipsRow: View {
         }
     }
 
-    /// Document types and «+»; a soft fade at the edge shows there is more to scroll.
-    private var chipScroll: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                Chip(title: "Todos", selected: model.selectedCategories.isEmpty, dark: model.selectedCategories.isEmpty) {
-                    model.selectedSubjects = []
-                    model.selectedCategories = []
-                }
-                .accessibilityIdentifier(AXID.chipAll)
-                ForEach(model.categoryChips) { chip in
-                    Chip(title: chip.name, count: chip.count, selected: model.isSelected(chip)) { model.toggle(chip) }
-                        .accessibilityIdentifier(chip.id == "guias" ? AXID.chipGuides : AXID.chipCategory(chip.id))
-                        .contextMenu {
-                            if chip.isUser {
-                                Button("Renombrar…") { renameText = chip.name; renaming = chip }
-                                Button("Borrar…", role: .destructive) { deleting = chip }
-                            }
-                        }
-                }
-                Button { newCategoryName = ""; newCategory = true } label: {
-                    Image(systemName: "plus").font(.system(size: 12, weight: .semibold))
-                        .frame(width: 32, height: 32)
-                        .background(Circle().fill(Theme.bar))
-                        .overlay(Circle().strokeBorder(Theme.chipBorder))
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Theme.text)
-                .accessibilityLabel("Nueva categoría")
-                .accessibilityIdentifier(AXID.chipNewCategory)
+    private var typeMenu: some View {
+        Menu {
+            Button("Todos") { model.clearTypes() }.accessibilityIdentifier(AXID.chipAll)
+            ForEach(model.categoryChips) { chip in
+                Button { model.toggle(chip) } label: {
+                    Label("\(chip.name) \(chip.count)", systemImage: model.isSelected(chip) ? "checkmark" : "circle")
+                }.accessibilityIdentifier(chip.id == "guias" ? AXID.chipGuides : AXID.chipCategory(chip.id))
             }
-            .padding(.vertical, 9)
-            .padding(.leading, width >= Adaptive.chipsOneRow ? 20 : 12)
-            .padding(.trailing, 16)
+            Divider()
+            Button("Nueva categoría…") { newCategoryName = ""; newCategory = true }
+                .accessibilityIdentifier(AXID.chipNewCategory)
+            ForEach(model.categoryChips.filter(\.isUser)) { chip in
+                Menu("Editar " + chip.name) {
+                    Button("Renombrar…") { renameText = chip.name; renaming = chip }
+                    Button("Borrar…", role: .destructive) { deleting = chip }
+                }
+            }
+        } label: {
+            filterLabel(model.filteredType.name, "line.3.horizontal.decrease.circle", !model.selectedCategories.isEmpty)
         }
-        .mask(HStack(spacing: 0) {
-            Color.black
-            LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .leading, endPoint: .trailing).frame(width: 44)
-        })
+        .menuStyle(.borderlessButton).menuIndicator(.hidden)
+        .accessibilityLabel("Tipo de documento")
+        .accessibilityValue(model.filteredType.name)
+        .accessibilityIdentifier(AXID.typeFilter)
     }
 
     private var categoryMenu: some View {
-        let count = model.selectedSubjects.count
-        let active = count > 0
-        return Button { model.openGallery() } label: {
-            HStack(spacing: 6) {
-                Image(systemName: active ? "chevron.left" : "square.grid.2x2")
-                if width >= 380 {
-                    Text(count == 1 ? model.selectedSubjects.first ?? "Categorías" : "Categorías")
-                        .lineLimit(1).frame(maxWidth: 170).fixedSize(horizontal: false, vertical: true)
+        let names = model.galleryGroups(for: model.filteredType).keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        let selected = model.selectedSubjects
+        return Menu {
+            Button("Todas las categorías") { model.selectedSubjects = [] }
+            ForEach(names, id: \.self) { name in
+                Button {
+                    if !model.selectedSubjects.insert(name).inserted { model.selectedSubjects.remove(name) }
+                } label: {
+                    Label(name, systemImage: selected.contains(name) ? "checkmark" : "circle")
                 }
-                if count > 1 { Text(String(count)) }
             }
-            .font(AppFont.ui(13, .semibold))
-            .foregroundStyle(Theme.accentText)
-            .padding(.horizontal, 10).frame(height: 32)
-            .background(Capsule().fill(active ? Theme.accentSoft : Theme.bar))
-            .overlay(Capsule().strokeBorder(active ? Theme.accent : Theme.chipBorder))
+        } label: {
+            filterLabel(selected.isEmpty ? "Categorías" : selected.count == 1 ? selected.first! : "Categorías (\(selected.count))",
+                        "tag", !selected.isEmpty)
         }
-        .buttonStyle(.plain)
+        .menuStyle(.borderlessButton).menuIndicator(.hidden)
         .accessibilityLabel("Categorías")
+        .accessibilityValue(selected.sorted().joined(separator: ", "))
         .accessibilityIdentifier(AXID.chipCategories)
     }
 
-    @ViewBuilder private var filterControls: some View {
-        if width < Adaptive.chipsOneRow { Spacer(minLength: 0) }
-        categoryMenu
-        SortMenu(model: model)
+    private func filterLabel(_ title: String, _ icon: String, _ active: Bool) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon)
+            if width >= 520 {
+                Text(title).lineLimit(1)
+                Image(systemName: "chevron.down").font(.caption)
+            }
+        }
+        .font(AppFont.ui(13, .medium))
+        .foregroundStyle(active ? Theme.accentText : Theme.text)
+        .padding(.horizontal, 12).frame(height: 32)
+        .background(Capsule().fill(active ? Theme.accentSoft : Theme.bar))
+        .overlay(Capsule().strokeBorder(active ? Theme.accent : Theme.chipBorder))
     }
 }
 
 struct SortMenu: View {
+    private var title: String {
+        model.viewMode == .topics ? (model.alphabetical ? "A–Z" : "Más títulos") : model.sort.label
+    }
     @ObservedObject var model: LibraryModel
     var body: some View {
         Menu {
-            Picker("Ordenar por", selection: $model.sort) {
-                ForEach(BookSort.allCases, id: \.self) { s in Text(s.label).tag(s) }
+            if model.viewMode == .topics {
+                Picker("Ordenar por", selection: $model.alphabetical) {
+                    Text("Más títulos").tag(false)
+                    Text("A–Z").tag(true)
+                }.pickerStyle(.inline)
+            } else {
+                Picker("Ordenar por", selection: $model.sort) {
+                    ForEach(BookSort.allCases, id: \.self) { s in Text(s.label).tag(s) }
+                }
+                .pickerStyle(.inline)
+                Divider()
+                Toggle("Invertir orden", isOn: $model.reverse)
             }
-            .pickerStyle(.inline)
-            Divider()
-            Toggle("Invertir orden", isOn: $model.reverse)
         } label: {
             HStack(spacing: 6) {
-                Text(model.sort.label).font(AppFont.ui(13, .medium))
-                Image(systemName: model.reverse ? "arrow.up" : "chevron.down").font(.system(size: 10, weight: .semibold))
+                Text(title).font(AppFont.ui(13, .medium))
+                Image(systemName: model.viewMode != .topics && model.reverse ? "arrow.up" : "chevron.down").font(.system(size: 10, weight: .semibold))
             }
             .foregroundStyle(Theme.text)
             .padding(.horizontal, 12)
@@ -541,7 +535,7 @@ struct SortMenu: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .accessibilityLabel("Ordenar: \(model.sort.label)")
+        .accessibilityLabel("Ordenar: \(title)")
         .accessibilityIdentifier(AXID.chipSort)
     }
 }

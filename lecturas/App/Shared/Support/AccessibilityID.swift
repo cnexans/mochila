@@ -9,6 +9,7 @@ enum AXID {
     static let bookCount = "library.bookCount"
     static let viewFocus = "library.view.focus"
     static let viewGrid = "library.view.grid"
+    static let typeFilter = "library.filter.type"
     static let searchField = "library.search"
     static let loadButton = "library.load"
     static let settingsButton = "library.settings"
