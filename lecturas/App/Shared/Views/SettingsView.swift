@@ -230,6 +230,8 @@ struct ReadingSettings: View {
 
 struct CategorySettings: View {
     @State private var organizing = false
+    @State private var online = false
+    @State private var consent = false
     @ObservedObject var model: LibraryModel
     @State private var renaming: LecturasCore.Category?
     @State private var newName = ""
@@ -239,13 +241,24 @@ struct CategorySettings: View {
 
     var body: some View {
         SettingsGroup(title: "Materias", caption: "Analiza el texto y usa OCR en los escaneos pendientes. Revisá las propuestas antes de aplicarlas.") {
-            Button("Indexar y categorizar sin conexión", systemImage: "text.viewfinder") { organizing = true }
+            Button("Indexar y categorizar sin conexión", systemImage: "text.viewfinder") { online = false; organizing = true }
                 .buttonStyle(AccentButtonStyle(height: 36))
                 .accessibilityIdentifier("settings.organizeOffline")
                 .padding(12)
+            if SemanticService.available {
+                Button("Categorizar en línea · Beta 1.6", systemImage: "cloud") { consent = true }
+                    .buttonStyle(BorderedButtonStyle(height: 36))
+                    .padding(12)
+            }
+        }
+        .confirmationDialog("¿Categorizar en línea?", isPresented: $consent, titleVisibility: .visible) {
+            Button("Enviar muestras y analizar") { online = true; organizing = true }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Se enviarán títulos y fragmentos de hasta 1.600 bytes por documento a Mochila, OpenRouter y proveedores de IA. Al cambiar la cantidad de grupos se enviarán ejemplos para nombrarlos. El OCR se hace en tu dispositivo.")
         }
         .sheet(isPresented: $organizing) {
-            SubjectReview(model: model)
+            SubjectReview(model: model, online: online)
                 .interactiveDismissDisabled()
                 .presentationDragIndicator(.hidden)
         }
@@ -561,8 +574,10 @@ private struct TopicDraft {
 }
 
 private struct SubjectReview: View {
+    @State private var failure: String?
     @ObservedObject var model: LibraryModel
     @Environment(\.dismiss) private var dismiss
+    let online: Bool
     @State private var progress = 0
     @State private var books: [Book] = []
     @State private var naming = false
@@ -744,11 +759,11 @@ private struct SubjectReview: View {
         VStack(alignment: .leading, spacing: 16) {
             Text(finished ? "Revisar materias" : "Organizando tu biblioteca")
                 .font(.title2.bold())
-            if finished {
+            if let failure { Text(failure).foregroundStyle(Theme.danger) } else if finished {
                 Text("Compará los grupos. El filtro solo cambia la vista. Aplicar guarda todos los documentos marcados.").font(.subheadline).foregroundStyle(.secondary)
                 review
             } else {
-                Label("Todo se procesa en este dispositivo", systemImage: "lock")
+                Label(online ? "OCR local y análisis en línea" : "Todo se procesa en este dispositivo", systemImage: online ? "cloud" : "lock")
                     .font(.subheadline).foregroundStyle(Theme.text2)
                 LibraryIndexProgress(completed: progress, total: books.count, naming: naming)
             }
@@ -757,7 +772,7 @@ private struct SubjectReview: View {
                     .buttonStyle(BorderedButtonStyle(height: 36))
                     .accessibilityIdentifier("subjects.cancel")
                 Spacer()
-                if finished && !loading {
+                if finished && !loading && failure == nil {
                     Button("Aplicar (\(draft.selected.count))") {
                         model.applySubjects(draft.selected, names: draft.grouped.mapValues { draft.names[$0] ?? $0 })
                         dismiss()
@@ -795,14 +810,23 @@ private struct SubjectReview: View {
                     }
                 }
                 failures = pending
-                let limits = await worker.limits()
+                let limits: (recommended: Int, maximum: Int)
+                if online {
+                    naming = true
+                    do { limits = try await worker.prepareSemantic() }
+                    catch { failure = error.localizedDescription; return }
+                } else { limits = await worker.limits() }
                 recommended = limits.recommended
                 maximum = limits.maximum
             }
             guard !Task.isCancelled, let scanner else { return }
-            let analysis = await scanner.analysis(count: maximum >= 2 ? count : nil)
+            let analysis: LibraryTopics.Analysis
+            if online {
+                do { analysis = try await scanner.semanticAnalysis(count: count) }
+                catch { failure = error.localizedDescription; return }
+            } else { analysis = await scanner.analysis(count: maximum >= 2 ? count : nil) }
             var next = TopicDraft()
-            next.suggestions = maximum >= 2 ? analysis.assignments : fallback.merging(analysis.assignments) { _, topic in topic }
+            next.suggestions = online || maximum >= 2 ? analysis.assignments : fallback.merging(analysis.assignments) { _, topic in topic }
             next.uncertain = analysis.uncertain
             next.skipped = next.uncertain
             naming = true

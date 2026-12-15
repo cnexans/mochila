@@ -745,6 +745,23 @@ extension LecturasCore.Category {
 actor SubjectScanner {
     private var samples: [String: String] = [:]
 
+    private var titles: [String: String] = [:]
+    private let semantic = SemanticService()
+
+    func semanticAnalysis(count: Int) async throws -> LibraryTopics.Analysis {
+        try await semantic.analyze(count)
+    }
+
+    func prepareSemantic() async throws -> (recommended: Int, maximum: Int) {
+        var inputs = [String: String]()
+        for (id, title) in titles {
+            inputs[id] = String(title.prefix(160)) + " " + (samples[id] ?? "")
+        }
+        try await semantic.prepare(inputs)
+        let maximum = min(32, inputs.count)
+        return (min(maximum, max(2, Int(sqrt(2 * Double(maximum))))), maximum)
+    }
+
     private var prepared: LibraryTopics.Corpus?
     private func corpus() -> LibraryTopics.Corpus {
         if let prepared { return prepared }
@@ -789,6 +806,7 @@ actor SubjectScanner {
         }
         try Task.checkCancellation()
         let current = try library.requireBook(id)
+        titles[current.sha256] = current.title
         if current.textState == .none { return nil }
         guard current.textState == .done else { throw CocoaError(.fileReadUnknown) }
         let text = try library.topicSample(current)

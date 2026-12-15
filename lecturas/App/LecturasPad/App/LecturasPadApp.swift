@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 /// Lecturas for iPad: the shared library and reader (App/Shared) with the iPad's input (App/LecturasPad/Input: the
 /// Pencil does what the tool says, the finger navigates, palm rejection, double tap / squeeze), document pickers and
 /// the share sheet, open-in to Libreta, «Compartir → Lecturas» (PDF, EPUB, .lecturas), hardware keyboard shortcuts.
-/// Local only: no network.
+/// The provisioned debug beta also offers opt-in semantic analysis.
 @main
 struct LecturasPadApp: App {
     @StateObject private var holder = PadAppHolder()
@@ -21,6 +21,26 @@ struct LecturasPadApp: App {
                         .background(PencilInteractionHost(app: app).frame(width: 0, height: 0))
                         .modifier(PadKeyboard(app: app, holder: holder))
                         .onAppear { holder.didAppear() }
+                        #if DEBUG
+                        .task {
+                            guard ProcessInfo.processInfo.environment["LECTURAS_SEMANTIC_SMOKE"] == "1" else { return }
+                            let service = SemanticService()
+                            let report = SemanticService.directory.appendingPathComponent("semantic-result.txt")
+                            var status = "failed"
+                            do {
+                                try await service.prepare(["a":"Matrix algebra and linear transformations",
+                                                           "b":"Álgebra lineal y matrices",
+                                                           "c":"Pastelería y recetas de tortas",
+                                                           "d":"Cake recipes and baking techniques"])
+                                let result = try await service.analyze(2).assignments
+                                if result.count == 4 && result["a"] == result["b"] &&
+                                    result["c"] == result["d"] && result["a"] != result["d"] {
+                                    status = "PASS " + Set(result.values).sorted().joined(separator: ", ")
+                                }
+                            } catch { status = error.localizedDescription }
+                            try? status.write(to: report, atomically: true, encoding: .utf8)
+                        }
+                        #endif
                         .onOpenURL { holder.open([$0]) }
                 } else {
                     PadLoadError(message: holder.loadError ?? "")
