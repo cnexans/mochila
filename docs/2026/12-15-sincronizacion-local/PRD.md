@@ -1,0 +1,47 @@
+# Sync my devices · Lienzo and Libreta
+
+Proposal · 2026-12-15 · [Protocol](RFC.md) · [History](CHANGES.md)
+
+## Outcome
+
+A student annotates a PDF on an iPad in class, opens Libreta on a Mac at home and keeps writing. Later the Android tablet catches up through the Mac while the iPad is off. The student never exports a file, signs in or chooses which device is authoritative.
+
+The same experience applies to Lienzo boards. Each device keeps an editable offline copy of its selection. Sync is for one person's devices. Sharing with other people, live coediting, internet relays, cloud backup and continuous background execution are outside scope.
+
+## First use
+
+1. Open «Mis dispositivos → Vincular dispositivo» in the same app on both devices. Connect to the same LAN or phone hotspot. Internet access is optional.
+2. Scan a QR or compare the displayed code on both screens. Approve both ends. A remembered device may be recognizable in the other Mochila app where supported. Each app requires its own permission.
+3. Choose what this device will keep. Show the incoming and outgoing selections, estimated download and available space before the initial exchange. Start with nothing selected. Allow either device to limit what the other may access.
+4. Show «Sincronizando» with progress, then «Al día con Mac» and the last successful encounter. Unreachable devices retain their own last contact time. Never claim every device is current based on a single encounter.
+
+| Selection | Libreta | Lienzo |
+| --- | --- | --- |
+| Document | One notebook including pages and media | One board with cards, connections and media |
+| Folder | Folder and its entire subtree | Parent board and its entire subtree |
+| Library | All current and future notebooks and folders | All current and future boards |
+
+A board selected alone may contain a reference to an unselected child. Show «Fuera de la selección» with an option to extend the selection. Never fetch the child silently. Nested selections count once.
+
+## Daily behavior
+
+- **Automatic by default.** While both apps are open, discover trusted devices on launch, foreground entry, network recovery and after saved edits settle. «Sincronizar ahora» always allows a specific peer and retries pending changes. If discovery fails, offer a direct local QR connection. Explain permission denial and network isolation separately.
+- **Independent selections.** The Mac may hold everything, the iPad one course and Android two documents. New descendants, renames and moves inside a selected tree propagate automatically. Moving out stops future updates on devices that lose coverage. Keep their local copy detached with a notice. Deselecting never deletes remote data.
+- **Two-way edits.** Show pending changes offline. Merge independent pages or cards only when the result can be verified. For ambiguity show «Revisar versiones» with device, preview and change summary. Offer either version or both. Deferring preserves both and lets unrelated documents sync.
+- **Deletion and recovery.** Move synchronized deletions to «Papelera» on each device for 30 days from local receipt. A concurrent edit requires review. Restoring syncs the recovered document. Explain the affected subtree before deleting a container.
+- **Control.** «Pausar» stops automatic sessions. «Olvidar dispositivo» disconnects the peer and clears its local authorization. Previously received content remains available. A lost device cannot be wiped remotely. Revocation on disconnected peers requires local action there.
+
+## Acceptance scenarios
+
+| Scenario | Required result |
+| --- | --- |
+| Two platforms, internet disconnected | Pair, sync in both directions, reopen editable content offline and repeat with zero document bytes |
+| Phone hotspot | Test host to client and client to client. When local traffic is blocked, explain how to switch networks without losing queued work |
+| Existing libraries | Preserve unrelated items and same-title documents. Preview possible duplicates before linking |
+| A → B → C, then C → A | Converge without a primary device, repeated imports or a sync loop |
+| One pen stroke on a 200 MB PDF | Transfer changed records without retransmitting a stored PDF |
+| Concurrent edits or edit versus delete | Merge proven independent edits if supported. Otherwise retain both for review |
+| Cancellation, low storage or crash | Reopen the previous valid document or the fully committed new one. Retry without duplicates |
+| App or scope unauthorized | No document names, previews or assets outside the approved selection |
+
+Validate macOS, iPad and Android in every platform pairing and both directions. Automatic discovery, cross-app recognition and safe merging require prototype results. Manual sync, per-app pairing and preserving both versions are the respective fallbacks. A manual button cannot overcome a network that blocks peer traffic.

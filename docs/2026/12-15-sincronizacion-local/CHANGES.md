@@ -1,0 +1,10 @@
+# Personal device sync history
+
+## 2026-12-15 · Design proposal
+
+- Established the dated [initiative index](../../README.md), [PRD](PRD.md) and [RFC](RFC.md).
+- Scoped v1 to personal devices on LAN or hotspot. Agreed on bidirectional automatic sync with manual fallback, three selection levels per device, incremental transfer, recoverable deletion and conflict review.
+- Conditional features include safe merging and shared device recognition. Platform prototypes and authentication review remain pending.
+- Reviewed existing Lienzo and Libreta specifications. No runtime, permissions, database or backup changes shipped. App suites and physical device checks are outside this documentation change.
+
+Record delivery commits, affected platforms and verification outcomes here as implementation proceeds.

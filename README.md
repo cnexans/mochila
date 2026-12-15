@@ -13,6 +13,8 @@ especificación, núcleo compartido (Swift y su port a Kotlin) y pruebas end-to-
 Las tres apps guardan todo en local (SQLite), sin cuentas ni servidores. La interfaz está en español; el código y la
 documentación técnica, en inglés.
 
+El [índice de iniciativas](docs/) reúne propuestas, requisitos y registros de cambios por fecha.
+
 ## Compilar
 
 Se compila en un Mac con Apple silicon, Xcode 26 y XcodeGen (`brew install xcodegen`); la parte de Android usa
