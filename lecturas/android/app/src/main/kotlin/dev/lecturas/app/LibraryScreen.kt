@@ -599,6 +599,16 @@ private fun ImportSheet(batch: ImportBatch, onCancel: () -> Unit, onDismiss: () 
     }
 }
 
+private class TopicDraft {
+    val groups = mutableMapOf<String, String>()
+    val names = androidx.compose.runtime.mutableStateMapOf<String, String>()
+    val initial = mutableSetOf<String>()
+    val proposals = mutableMapOf<Book, String>()
+    val skipped = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
+    val uncertain = mutableSetOf<String>()
+    val expanded = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
+}
+
 @Composable
 internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
     var total by remember { mutableStateOf(0) }
@@ -606,51 +616,72 @@ internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
     var progress by remember { mutableStateOf(0) }
     var done by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(0) }
-    val groups = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
-    val names = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
-    val initial = remember { mutableSetOf<String>() }
-    val proposals = remember { androidx.compose.runtime.mutableStateMapOf<Book, String>() }
-    val skipped = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
-    LaunchedEffect(model) {
+    var corpus by remember { mutableStateOf<LibraryTopics.Corpus?>(null) }
+    var books by remember { mutableStateOf(emptyList<Book>()) }
+    val cache = remember { mutableMapOf<Int, TopicDraft>() }
+    var count by remember { mutableStateOf(0) }
+    var filter by remember { mutableStateOf("") }
+    var draft by remember { mutableStateOf(TopicDraft()) }
+    val groups = draft.groups
+    val names = draft.names
+    val proposals = draft.proposals
+    val skipped = draft.skipped
+    val initial = draft.initial
+    fun choose(k: Int) {
+        if (!done || k == (if (count == 0) corpus?.recommended else count)) return
+        val stored = cache[k]
+        draft = stored ?: TopicDraft()
+        done = stored != null
+        phase = 1
+        count = k
+    }
+    LaunchedEffect(model, count) {
+        if (done) return@LaunchedEffect
         try {
-            val lib = withContext(Dispatchers.IO) { model.library }
-            val books = withContext(Dispatchers.IO) { lib.books() }
-            total = books.size
-            val samples = mutableMapOf<String, String>()
-            val scanner = Indexer(lib, "android-${java.util.UUID.randomUUID()}", AndroidImages::recognize)
-            var lastUpdate = android.os.SystemClock.elapsedRealtime()
-            for ((index, book) in books.withIndex()) {
-                try {
-                    val name = withContext(Dispatchers.IO) {
-                        val id = book.id
-                        val current = lib.requireBook(id)
-                        if (current.textState in listOf(TextState.NONE, TextState.FAILED)) scanner.requeue(id)
-                        if (current.textState != TextState.DONE) {
-                            if (scanner.claim(id)) scanner.index(id, isCancelled = { !isActive })
-                            else for (attempt in 1..20) {
-                                if (lib.requireBook(id).textState != TextState.INDEXING) break
-                                kotlinx.coroutines.delay(250)
+            if (corpus == null) {
+                val lib = withContext(Dispatchers.IO) { model.library }
+                books = withContext(Dispatchers.IO) { lib.books() }
+                total = books.size
+                val samples = mutableMapOf<String, String>()
+                val scanner = Indexer(lib, "android-${java.util.UUID.randomUUID()}", AndroidImages::recognize)
+                var lastUpdate = android.os.SystemClock.elapsedRealtime()
+                for ((index, book) in books.withIndex()) {
+                    try {
+                        val name = withContext(Dispatchers.IO) {
+                            val id = book.id
+                            val current = lib.requireBook(id)
+                            if (current.textState in listOf(TextState.NONE, TextState.FAILED)) scanner.requeue(id)
+                            if (current.textState != TextState.DONE) {
+                                if (scanner.claim(id)) scanner.index(id, isCancelled = { !isActive })
+                                else for (attempt in 1..20) {
+                                    if (lib.requireBook(id).textState != TextState.INDEXING) break
+                                    kotlinx.coroutines.delay(250)
+                                }
                             }
+                            val indexed = lib.requireBook(id)
+                            check(indexed.textState == TextState.DONE || indexed.textState == TextState.NONE)
+                            val text = lib.topicSample(indexed)
+                            samples[book.sha256] = text
+                            OfflineOrganization.subject(text)
                         }
-                        val indexed = lib.requireBook(id)
-                        check(indexed.textState == TextState.DONE || indexed.textState == TextState.NONE)
-                        val text = lib.topicSample(indexed)
-                        samples[book.sha256] = text
-                        OfflineOrganization.subject(text)
+                        if (name != null) proposals[book] = name
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (_: Exception) { failed++ }
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (now - lastUpdate >= 250 || index + 1 == total) {
+                        progress = index + 1
+                        lastUpdate = now
                     }
-                    if (name != null) proposals[book] = name
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (_: Exception) { failed++ }
-                val now = android.os.SystemClock.elapsedRealtime()
-                if (now - lastUpdate >= 250 || index + 1 == total) {
-                    progress = index + 1
-                    lastUpdate = now
                 }
+                phase = 1
+                corpus = withContext(Dispatchers.Default) { LibraryTopics.prepare(samples) { !isActive } }
             }
-            phase = 1
+            val data = checkNotNull(corpus)
+            val k = if (count == 0) data.recommended else count
+            if (data.maximum >= 2) proposals.clear()
             val evidence = mutableMapOf<String, String>()
-            val topics = withContext(Dispatchers.Default) { LibraryTopics.discover(samples, evidence) { !isActive } }
+            val topics = withContext(Dispatchers.Default) { LibraryTopics.analyze(data, k.takeIf { data.maximum >= 2 }, evidence, draft.uncertain) { !isActive } }
             val saved = model.topicNames
             phase = 2
             val suggested = localTopicNames(evidence, saved)
@@ -662,11 +693,14 @@ internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
                 val group = canonical.getOrPut(dev.lecturas.core.TextKey.key(name)) { name }
                 groups[term] = group
                 names[group] = group
-                if (group == model.state.value.subjects[book.sha256]) {
+                if (book.sha256 in draft.uncertain) {
+                    skipped[book.id] = true
+                } else if (group == model.state.value.subjects[book.sha256]) {
                     skipped[book.id] = true
                     initial.add(book.id)
                 }
             }
+            cache[k] = draft
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) { failed++ }
@@ -680,28 +714,62 @@ internal fun SubjectReview(model: LibraryModel, close: () -> Unit) {
             Column {
                 if (!done) IndexProgressPanel(progress, total, phase)
                 else {
-                    val existing = model.state.value.subjects.values.toSet()
-                    val added = selected.values.mapNotNull { names[groups[it]] }.toSet() - existing
-                    Text("${added.size} materias nuevas · ${(total - proposals.size - failed).coerceAtLeast(0)} sin propuesta · $failed pendientes")
-                    LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                        for ((group, books) in proposals.keys.groupBy { groups.getValue(proposals.getValue(it)) }.toSortedMap()) {
-                            item(key = "topic:$group") {
-                                androidx.compose.material3.OutlinedTextField(
-                                    value = names[group].orEmpty(), singleLine = true,
-                                    label = { Text("Nombre de la materia") },
-                                    onValueChange = { value ->
-                                        names[group] = value.take(80)
-                                        books.forEach { if (initial.remove(it.id)) skipped.remove(it.id) }
-                                    })
-                                Text(groups.filterValues { it == group }.keys.sorted().joinToString(" · "))
+                    val data = corpus
+                    if (data != null && data.maximum >= 2) {
+                        Text("Cantidad de grupos")
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            val active = if (count == 0) data.recommended else count
+                            LChip("Auto · ${data.recommended}", active == data.recommended, { choose(data.recommended) })
+                            val options = (listOf(4, 8, 10, 16) + (2..data.maximum)).distinct()
+                            for (k in options.filter { it <= data.maximum && it != data.recommended }) {
+                                LChip("$k", active == k, { choose(k) })
                             }
-                            items(books.sortedBy { it.title }, key = { it.id }) { book ->
+                        }
+                    }
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        LChip("Todos", filter.isEmpty(), { filter = "" })
+                        for (type in books.map { it.category.typeName }.distinct().sorted()) {
+                            LChip(type, filter == type, { filter = type })
+                        }
+                    }
+                    Text("${names.values.filter { it.isNotBlank() }.distinct().size} materias · ${draft.uncertain.size} por revisar · $failed pendientes")
+                    Text("El filtro solo cambia la vista. Aplicar guarda todos los marcados.", fontSize = 12.sp)
+                    val byTopic = books.groupBy { book -> proposals[book]?.let { groups[it] }.orEmpty() }
+                    val visible = byTopic.mapValues { (_, list) -> list.filter { filter.isEmpty() || it.category.typeName == filter } }
+                        .filterValues { it.isNotEmpty() }.toSortedMap()
+                    val collapse = visible.keys.all { draft.expanded[it] == true }
+                    TextButton(onClick = { visible.keys.forEach { draft.expanded[it] = !collapse } }) {
+                        Text(if (collapse) "Contraer todo" else "Desplegar todo")
+                    }
+                    LazyColumn(Modifier.heightIn(max = 350.dp)) {
+                        for ((group, members) in visible) {
+                            val open = draft.expanded[group] == true
+                            item(key = "topic:$group") {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    androidx.compose.material3.Checkbox(book.id !in skipped, { enabled ->
+                                    TextButton(onClick = { draft.expanded[group] = !open }) {
+                                        Text((if (open) "▾ " else "▸ ") + members.size)
+                                    }
+                                    if (group.isEmpty()) Text("Sin propuesta")
+                                    else androidx.compose.material3.OutlinedTextField(
+                                        value = names[group].orEmpty(), singleLine = true,
+                                        label = { Text("Nombre de la materia") },
+                                        onValueChange = { value ->
+                                            names[group] = value.take(80)
+                                            byTopic[group].orEmpty().forEach { if (initial.remove(it.id)) skipped.remove(it.id) }
+                                        })
+                                }
+                                if (open) Text(groups.filterValues { it == group }.keys.sorted().joinToString(" · "))
+                            }
+                            if (open) items(members.sortedBy { it.title }, key = { it.id }) { book ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (group.isNotEmpty()) androidx.compose.material3.Checkbox(book.id !in skipped, { enabled ->
                                         initial.remove(book.id)
                                         if (enabled) skipped.remove(book.id) else skipped[book.id] = true
                                     })
-                                    Text(book.title)
+                                    Column {
+                                        Text(book.title)
+                                        Text(book.category.typeLabel + if (book.sha256 in draft.uncertain) " · Revisar" else "", fontSize = 12.sp)
+                                    }
                                 }
                             }
                         }
