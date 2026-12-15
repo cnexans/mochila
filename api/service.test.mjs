@@ -16,7 +16,7 @@ test('authentication, input constraints, upstream isolation, output checks and t
   assert.equal(await call({groups:[['x'.repeat(241)]]}),400)
   assert.equal(mock.mock.callCount(),0)
   assert.equal(await call({...valid,profile:'books'}),200)
-  assert.match(JSON.parse(mock.mock.calls[0].arguments[1].body).messages[0].content,/materias amplias/)
+  assert.match(JSON.parse(mock.mock.calls[0].arguments[1].body).messages[0].content,/categorías amplias/)
   mock.mock.mockImplementation(async()=>Response.json({}))
   for(let i=0;i<6;i++) assert.equal(await call(valid),502)
   assert.equal(await call(valid),429)
@@ -35,4 +35,19 @@ test('names follow group IDs even when the model reverses order or merges topics
   assert.deepEqual(await call(),[200,{names:['Álgebra','Pastelería','Álgebra']}])
   delete labels.g1
   assert.equal((await call())[0],502)
+})
+
+test('review accepts eight examples, maps only submitted IDs and leaves legacy limits intact',async t=>{
+  const token=randomBytes(32).toString('hex')
+  process.env.DEVICE_SHA256=createHash('sha256').update(token).digest('hex')
+  process.env.OPENROUTER_API_KEY='mock'
+  const labels={g0:'Geometría',review:['g0.7','g0.7','g1.0','g0.8']}
+  t.mock.method(global,'fetch',async()=>Response.json({choices:[{message:{tool_calls:[
+    {function:{name:'nombrar',arguments:JSON.stringify(labels)}}]}}]}))
+  const call=(n,review)=>endpoint(false)({method:'POST',headers:{authorization:'Bearer '+token,
+    'x-real-ip':'test3','content-type':'application/json'},body:{groups:[Array(n).fill('Geometría')],review}},
+    {setHeader(){},status(n){return {json:body=>[n,body]}}})
+  assert.equal((await call(8,false))[0],400)
+  assert.equal((await call(9,true))[0],400)
+  assert.deepEqual(await call(8,true),[200,{names:['Geometría'],pending:[[0,7]]}])
 })
