@@ -180,3 +180,23 @@ extension OfflineTests {
         XCTAssertNil(PDFBook.withoutStaleHint(Data("invalid".utf8)))
     }
 }
+
+#if DEBUG
+extension OfflineTests {
+    func testRepairPreservesRecordAndRequiresCorrectDigest() throws {
+        let t = try TempLibrary()
+        let file = try t.write("a.pdf", Fixtures.pdf(pages: [["original"]], title: "A"))
+        let b = try XCTUnwrap(t.add([file], index: false).first?.book)
+        let lib = t.library
+        try lib.db.run("UPDATE books SET text_state='failed' WHERE id=?", [b.id])
+        let failed = try lib.requireBook(b.id)
+        let copy = try t.write("b.pdf", Fixtures.pdf(pages: [["repaired"]], title: "B"))
+        let hash = try Hashing.sha256(fileAt: copy)
+        XCTAssertThrowsError(try lib.installRepairedPDF(failed, from: copy, expected: "wrong"))
+        try lib.installRepairedPDF(failed, from: copy, expected: hash)
+        XCTAssertEqual(try lib.requireBook(b.id).sha256, hash)
+        XCTAssertEqual(try lib.requireBook(b.id).title, b.title)
+        XCTAssertTrue(try lib.check(deep: true).isEmpty)
+    }
+}
+#endif

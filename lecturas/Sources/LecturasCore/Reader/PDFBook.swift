@@ -160,3 +160,37 @@ public final class PDFBook {
     /// Stops any extraction in progress (from any thread); later calls give empty text.
     public func cancel() { session.cancel() }
 }
+
+#if DEBUG
+extension Library {
+    /// Install a verified reserialization of a failed PDF without changing the book ID or losing its source.
+    public func installRepairedPDF(_ book: Book, from staged: URL, expected: String) throws {
+        let original = location.bookURL(fileName: book.fileName)
+        guard book.format == .pdf, book.textState == .failed, book.sha256 != expected,
+              try Hashing.sha256(fileAt: original) == book.sha256,
+              try Hashing.sha256(fileAt: staged) == expected,
+              try PDFImporter.open(url: staged, limits: Importer.pdfLimits).numberOfPages == book.pageCount
+        else { throw CocoaError(.fileReadCorruptFile) }
+        let fm = FileManager.default
+        let backup = location.root.appendingPathComponent("Recovered/\(UUID())")
+        try fm.createDirectory(at: backup, withIntermediateDirectories: true)
+        let name = "restored-\(book.id).pdf"
+        let new = location.bookURL(fileName: name)
+        try fm.copyItem(at: staged, to: new)
+        do {
+            let bytes = try new.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            try write {
+                guard try requireBook(book.id).sha256 == book.sha256 else { throw CocoaError(.fileWriteUnknown) }
+                try db.run("INSERT INTO files (sha256, format, file_name, name_key, byte_size, added_at) VALUES (?, 'pdf', ?, ?, ?, ?)",
+                           [expected, name, TextKey.fileNameKey(name), bytes, now()])
+                try db.run("UPDATE books SET file_sha256 = ?, updated_at = ? WHERE id = ?", [expected, now(), book.id])
+                try db.run("DELETE FROM files WHERE sha256 = ?", [book.sha256])
+            }
+        } catch {
+            try? fm.removeItem(at: new)
+            throw error
+        }
+        try fm.moveItem(at: original, to: backup.appendingPathComponent(book.fileName))
+    }
+}
+#endif

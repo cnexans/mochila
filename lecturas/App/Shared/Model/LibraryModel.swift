@@ -441,6 +441,15 @@ final class LibraryModel: ObservableObject {
                         try? message.write(to: log, atomically: true, encoding: .utf8)
                     }
                     record("Starting")
+                    if let expected = ProcessInfo.processInfo.environment["LECTURAS_REPAIRED_HASH"] {
+                        do {
+                            try lib.installRepairedPDF(book, from: root.appendingPathComponent("repaired.pdf"), expected: expected)
+                            record("Repaired")
+                        } catch {
+                            record("Repair rejected: \(error)")
+                            throw error
+                        }
+                    }
                     let indexer = Indexer(library: lib, owner: "app:\(UUID())", recognizeScans: true)
                     try indexer.requeue(book.id)
                     if try indexer.claim(book.id) {
