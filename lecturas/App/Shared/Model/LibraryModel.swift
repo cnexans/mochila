@@ -71,11 +71,11 @@ final class LibraryModel: ObservableObject {
     }
 
     @Published var selectedSubjects: Set<String> = [] { didSet { applyFilters() } }
-    private var topicNames: [String: String] = [:]
+    private var topicsByHash: [String: String] = [:]
 
     func galleryGroups(for type: CategoryChip) -> [String: [Book]] {
         Dictionary(grouping: allBooks.filter { type.ids.contains($0.category.id) }) {
-            topicNames[$0.sha256] ?? "Sin categoría"
+            topicsByHash[$0.sha256] ?? "Sin categoría"
         }
     }
 
@@ -158,8 +158,8 @@ final class LibraryModel: ObservableObject {
             let raw = try library.books()
             let hidden = excludedIds
             allBooks = raw.filter { !hidden.contains($0.id) }
-            topicNames = localSubjects
-            subjectBooks = Dictionary(grouping: allBooks) { topicNames[$0.sha256] ?? "Sin categoría" }.mapValues { Set($0.map(\.id)) }
+            topicsByHash = localSubjects
+            subjectBooks = Dictionary(grouping: allBooks) { topicsByHash[$0.sha256] ?? "Sin categoría" }.mapValues { Set($0.map(\.id)) }
             if !selectedSubjects.isSubset(of: subjectBooks.keys) { selectedSubjects.formIntersection(subjectBooks.keys) }
             categories = try library.categories()
             tagCounts = try library.tags()
