@@ -4,10 +4,20 @@ import kotlin.math.sqrt
 
 /** Distributed text only. Topic labels are never features. */
 object SemanticTopics {
-    private val space = Regex("(?U)\\s+")
 
     fun sample(title: String, text: String): String {
-        val clean = text.trim().replace(space, " ")
+        val clean = buildString {
+            var gap = false
+            for (c in text) {
+                if (c.isWhitespace()) {
+                    gap = isNotEmpty()
+                } else {
+                    if (gap) append(' ')
+                    append(c)
+                    gap = false
+                }
+            }
+        }
         val chars = clean.codePoints().toArray()
         val parts = if (chars.size <= 1225) clean else listOf(14, 31, 49, 69, 86).joinToString(" | ") {
             val start = chars.size * it / 100
