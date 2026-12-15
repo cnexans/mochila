@@ -182,6 +182,25 @@ final class PadLibraryUITests: PadUITestCase {
         XCTAssertTrue(waitUntil { self.element(AXID.fichaSubject).value as? String == "Sin categoría" })
     }
 
+    func testViewAllOpensGalleryForCurrentDocumentType() throws {
+        let book = try shared.addPDF("Libro", pages: 2, index: false, category: "libros")
+        let paper = try shared.addPDF("Artículo", pages: 3, index: false, category: "papers")
+        launch(arguments: ["-LecturasTestSubjects", "{ \(book.sha256) = Historia; \(paper.sha256) = Redes; }"])
+        tap(AXID.typeFilter)
+        tap(AXID.chipCategory(paper.category.id))
+        tap(AXID.chipCategories)
+        XCTAssertTrue(app.buttons["Ver todas"].waitForExistence(timeout: uiTimeout))
+        tap("subjects.confirm")
+        let card = app.buttons["Redes, 1"]
+        XCTAssertTrue(card.waitForExistence(timeout: uiTimeout))
+        XCTAssertFalse(app.buttons["Historia, 1"].exists)
+        tap(AXID.chipCategories)
+        XCTAssertTrue(app.buttons["Listo"].waitForExistence(timeout: uiTimeout))
+        tap("subjects.confirm")
+        card.tap()
+        XCTAssertTrue(waitUntil { self.axText(self.element(AXID.focusTitle)) == "Artículo" })
+    }
+
     func testViewModesSwitchFocusGridAndTopics() throws {
         let book = try shared.addPDF("Vista", pages: 2, index: false)
         launch()
@@ -270,6 +289,7 @@ final class PadLibraryUITests: PadUITestCase {
         tap("subjects.confirm")
         tap(AXID.chipCategories)
         app.buttons["Limpiar"].tap()
+        XCTAssertTrue(app.buttons["Quitar filtro"].waitForExistence(timeout: uiTimeout))
         tap("subjects.confirm")
         XCTAssertTrue(waitUntil { self.axText(self.element(AXID.focusTitle)) == "Artículo" })
         XCTAssertEqual(element(AXID.typeFilter).value as? String, "Papers")

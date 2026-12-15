@@ -24,7 +24,7 @@ struct SubjectIndex {
 
 struct SubjectPicker: View {
     enum Mode {
-        case filter((Set<String>) -> Void)
+        case filter(emptyTitle: String, apply: (Set<String>) -> Void)
         case assign((String) -> Void)
     }
 
@@ -149,7 +149,7 @@ struct SubjectPicker: View {
 
     @ViewBuilder private var footer: some View {
         switch mode {
-        case .filter(let apply):
+        case .filter(let emptyTitle, let apply):
             HStack {
                 if selection.isEmpty {
                     Text(index.counts.count == 1 ? "1 categoría" : "\(index.counts.count) categorías")
@@ -159,7 +159,7 @@ struct SubjectPicker: View {
                         .foregroundStyle(Theme.accentText).frame(minHeight: 44)
                 }
                 Spacer()
-                Button(selection.isEmpty ? "Ver todas" : "Aplicar (\(selection.count))") {
+                Button(selection.isEmpty ? emptyTitle : "Aplicar (\(selection.count))") {
                     apply(selection)
                     dismiss()
                 }.buttonStyle(AccentButtonStyle(height: 44)).accessibilityIdentifier("subjects.confirm")

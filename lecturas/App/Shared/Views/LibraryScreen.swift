@@ -473,8 +473,21 @@ struct ChipsRow: View {
         }
         .buttonStyle(.plain)
         .popover(isPresented: $showingSubjects) {
+            let inGallery = model.viewMode == .topics
+            let clearing = !selected.isEmpty || (inGallery && !model.galleryQuery.isEmpty)
+            let emptyTitle = clearing ? "Quitar filtro" : inGallery ? "Listo" : "Ver todas"
             SubjectPicker(counts: model.availableSubjectCounts, selected: selected,
-                          mode: .filter { model.selectedSubjects = $0 })
+                          mode: .filter(emptyTitle: emptyTitle) { names in
+                if names.isEmpty && !clearing {
+                    if !inGallery {
+                        model.galleryAnchor = nil
+                        model.openGallery()
+                    }
+                } else {
+                    if inGallery { model.galleryQuery = "" }
+                    model.selectedSubjects = names
+                }
+            })
         }
         .accessibilityLabel("Categorías")
         .accessibilityValue(selected.sorted().joined(separator: ", "))
