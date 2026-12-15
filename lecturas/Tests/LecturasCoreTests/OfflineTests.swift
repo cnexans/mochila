@@ -165,7 +165,10 @@ extension OfflineTests {
         let four = LibraryTopics.analyze(corpus, count: 4)
         XCTAssertEqual(four.evidence.count, 4)
         XCTAssertEqual(four.assignments.count, 16)
-        XCTAssertLessThanOrEqual(LibraryTopics.analyze(corpus, count: 2).evidence.count, 2)
+        let two = LibraryTopics.analyze(corpus, count: 2)
+        XCTAssertEqual(two.evidence.count, 2)
+        XCTAssertEqual(two.assignments.count, 16)
+        XCTAssertFalse(two.uncertain.isEmpty)
         XCTAssertEqual(four.assignments, LibraryTopics.analyze(corpus, count: 4).assignments)
     }
 }

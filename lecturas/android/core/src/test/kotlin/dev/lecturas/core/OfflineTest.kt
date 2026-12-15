@@ -37,7 +37,11 @@ class OfflineTest {
         val four = LibraryTopics.analyze(corpus, 4)
         assertEquals(4, four.values.toSet().size)
         assertEquals(16, four.size)
-        assertEquals(2, LibraryTopics.analyze(corpus, 2).values.toSet().size)
+        val uncertain = mutableSetOf<String>()
+        val two = LibraryTopics.analyze(corpus, 2, uncertain = uncertain)
+        assertEquals(2, two.values.toSet().size)
+        assertEquals(16, two.size)
+        assertEquals(false, uncertain.isEmpty())
         assertEquals(four, LibraryTopics.analyze(corpus, 4))
     }
 

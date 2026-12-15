@@ -37,6 +37,7 @@ public enum LibraryTopics {
 
     public struct Analysis: Sendable {
         public var assignments: [String: String] = [:]
+        public var uncertain = Set<String>()
         public var evidence: [String: String] = [:]
     }
 
@@ -117,8 +118,8 @@ public enum LibraryTopics {
         }
         var output = Analysis()
         for j in centers.indices {
-            let members = valid.filter { assignments[$0] == j && scores[$0] >= 0.18 }
-            guard members.count >= 3 else { continue }
+            let members = valid.filter { assignments[$0] == j && (count != nil || scores[$0] >= 0.18) }
+            guard members.count >= (count == nil ? 3 : 1) else { continue }
             var sum: Vector = [:], supportCounts: [String: Int] = [:]
             for i in members {
                 for (term, weight) in vectors[i] {
@@ -138,8 +139,8 @@ public enum LibraryTopics {
                 centroid[$0] == centroid[$1] ? $0 < $1 : centroid[$0]! > centroid[$1]!
             }.prefix(8)
             // Broad partitions rarely share a phrase across a quarter of their documents.
-            // Use a supported centroid phrase for explicit previews, never a singleton.
-            let fallback = count == nil ? nil : terms.first { $0.contains(" ") && supportCounts[$0]! >= 2 }
+            // Keep the full partition for comparison. Weak matches start deselected.
+            let fallback = count == nil ? nil : (terms.first { $0.contains(" ") && supportCounts[$0]! >= 2 } ?? terms.first)
             guard let term = labels.keys.sorted().max(by: { labels[$0]! < labels[$1]! }) ?? fallback else { continue }
             let label = String(term.prefix(1)).uppercased() + term.dropFirst()
             output.evidence[label] = terms.joined(separator: ", ")
@@ -147,7 +148,10 @@ public enum LibraryTopics {
                 // Leave the document itself out when judging cohesion.
                 let projection = dot(vectors[i], sum)
                 let similarity = (projection - 1) / sqrt(max(1, normSquared - 2 * projection + 1))
-                if vectors[i][term] != nil || similarity >= 0.32 { output.assignments[ids[i]] = label }
+                let confident = members.count >= 3 && (similarity >= 0.32 ||
+                    (term.contains(" ") && vectors[i][term] != nil && supportCounts[term]! >= 3))
+                if confident || count != nil { output.assignments[ids[i]] = label }
+                if !confident && count != nil { output.uncertain.insert(ids[i]) }
             }
         }
         return output

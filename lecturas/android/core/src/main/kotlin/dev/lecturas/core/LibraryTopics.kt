@@ -46,7 +46,7 @@ object LibraryTopics {
     }
 
     fun discover(samples: Map<String, String>, evidence: MutableMap<String, String> = mutableMapOf(), cancelled: () -> Boolean = { false }) =
-        analyze(prepare(samples, cancelled), null, evidence, cancelled)
+        analyze(prepare(samples, cancelled), null, evidence, cancelled = cancelled)
 
     fun prepare(samples: Map<String, String>, cancelled: () -> Boolean = { false }): Corpus {
         val ids = samples.keys.sorted()
@@ -66,7 +66,7 @@ object LibraryTopics {
     }
 
     fun analyze(corpus: Corpus, count: Int?, evidence: MutableMap<String, String> = mutableMapOf(),
-                cancelled: () -> Boolean = { false }): Map<String, String> {
+                uncertain: MutableSet<String> = mutableSetOf(), cancelled: () -> Boolean = { false }): Map<String, String> {
         val valid = corpus.valid
         val vectors = corpus.vectors
         val ids = corpus.ids
@@ -111,13 +111,13 @@ object LibraryTopics {
         }
         val output = mutableMapOf<String, String>()
         for (j in centers.indices) {
-            val members = valid.filter { assignments[it] == j && scores[it] >= 0.18 }
-            if (members.size < 3) continue
+            val members = valid.filter { assignments[it] == j && (count != null || scores[it] >= 0.18) }
+            if (members.isEmpty() || (count == null && members.size < 3)) continue
             val sum = sum(members)
             val normSquared = dot(sum, sum)
             val keywords = sum.keys.sortedWith(compareByDescending<String> { sum[it] }.thenBy { it }).take(8)
             val support = members.flatMap { vectors[it].keys }.groupingBy { it }.eachCount()
-            val fallback = if (count == null) null else keywords.firstOrNull { ' ' in it && support.getValue(it) >= 2 }
+            val fallback = if (count == null) null else (keywords.firstOrNull { ' ' in it && support.getValue(it) >= 2 } ?: keywords.firstOrNull())
             val term = sum.keys.filter { ' ' in it && support.getValue(it) >= maxOf(3, members.size / 4) }
                 .sorted().maxByOrNull {
                     sum.getValue(it) * sqrt(support.getValue(it).toDouble() / df.getValue(it)) *
@@ -127,7 +127,10 @@ object LibraryTopics {
             for (i in members) {
                 val projection = dot(vectors[i], sum)
                 val similarity = (projection - 1) / sqrt(maxOf(1.0, normSquared - 2 * projection + 1))
-                if (term in vectors[i] || similarity >= 0.32) output[ids[i]] = term.replaceFirstChar { it.uppercase() }
+                val confident = members.size >= 3 && (similarity >= 0.32 ||
+                    (' ' in term && term in vectors[i] && support.getValue(term) >= 3))
+                if (confident || count != null) output[ids[i]] = term.replaceFirstChar { it.uppercase() }
+                if (!confident && count != null) uncertain.add(ids[i])
             }
         }
         return output
