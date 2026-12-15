@@ -543,73 +543,199 @@ private struct LibraryIndexProgress: View {
     }
 }
 
+private struct TopicDraft {
+    var grouped: [String: String] = [:]
+    var names: [String: String] = [:]
+    var suggestions: [String: String] = [:]
+    var initial = Set<String>()
+    var skipped = Set<String>()
+    var uncertain = Set<String>()
+    var expanded = Set<String>()
+    var newTerms = Set<String>()
+
+    var selected: [String: String] {
+        suggestions.filter {
+            !skipped.contains($0.key) && names[grouped[$0.value] ?? ""]?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+        }
+    }
+}
+
 private struct SubjectReview: View {
     @ObservedObject var model: LibraryModel
     @Environment(\.dismiss) private var dismiss
     @State private var progress = 0
     @State private var books: [Book] = []
-    @State private var grouped: [String: String] = [:]
     @State private var naming = false
-    @State private var newTerms = Set<String>()
-    @State private var initial = Set<String>()
-    @State private var names: [String: String] = [:]
-    @State private var suggestions: [String: String] = [:]
-    @State private var skipped = Set<String>()
     @State private var failures = Set<String>()
     @State private var finished = false
+    @State private var scanner: SubjectScanner?
+    @State private var recommended = 0
+    @State private var maximum = 0
+    @State private var request = 0
+    @State private var loading = false
+    @State private var draft = TopicDraft()
+    @State private var cache: [Int: TopicDraft] = [:]
+    @State private var filter = ""
 
-    private func group(_ term: String, _ members: [Book]) -> some View {
-        Section {
-            VStack(alignment: .leading, spacing: 4) {
-                TextField("Nombre de la materia", text: Binding(
-                    get: { names[term] ?? term }, set: { value in
-                        names[term] = String(value.prefix(80))
-                        for b in members where initial.remove(b.sha256) != nil { skipped.remove(b.sha256) }
+    private var count: Int { request == 0 ? recommended : request }
+
+    private func choose(_ k: Int) {
+        guard !loading, count != k else { return }
+        cache[count] = draft
+        if let stored = cache[k] { draft = stored } else { loading = true }
+        request = k
+    }
+
+    private func chip(_ title: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.subheadline.weight(.medium)).monospacedDigit()
+                .padding(.horizontal, 13).frame(minHeight: 36)
+                .background(active ? Theme.accent : Theme.chip, in: Capsule())
+                .foregroundStyle(active ? Color.white : Theme.text)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if maximum >= 2 {
+                Text("Cantidad de grupos").font(.subheadline.weight(.semibold))
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        let presets = [4, 8, 10, 16].filter { $0 <= maximum && $0 != recommended }
+                        chip("Auto · \(recommended)", active: count == recommended) { choose(recommended) }
+                            .accessibilityIdentifier("topics.auto")
+                        ForEach(presets, id: \.self) { k in
+                            chip(String(k), active: k == count) { choose(k) }
+                                .accessibilityIdentifier("topics.k.\(k)")
+                        }
+                        Menu {
+                            ForEach(2...maximum, id: \.self) { k in
+                                Button("\(k) grupos") { choose(k) }
+                            }
+                        } label: {
+                            Text(count == recommended || presets.contains(count) ? "Otro" : "\(count) grupos")
+                        }
+                        .fixedSize()
                     }
-                ))
-                .textFieldStyle(.roundedBorder)
-                .accessibilityIdentifier("topic.name." + term)
-                let originals = grouped.filter { $0.value == term }.keys.sorted().joined(separator: " · ")
-                Text("\(originals) · \(members.count) documentos").font(.caption).foregroundStyle(.secondary)
+                }
+                .disabled(loading)
             }
-            ForEach(members, id: \.id) { book in
-                Toggle(isOn: Binding(get: { !skipped.contains(book.sha256) }, set: { enabled in
-                    initial.remove(book.sha256)
-                    if enabled { skipped.remove(book.sha256) } else { skipped.insert(book.sha256) }
-                })) {
-                    VStack(alignment: .leading) {
-                        Text(book.title)
-                        let current = model.subjectBooks.first { $0.value.contains(book.id) }?.key ?? "Sin materia"
-                        Text("Actual: \(current)").foregroundStyle(.secondary)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    chip("Todos", active: filter.isEmpty) { filter = "" }
+                        .accessibilityIdentifier("topics.all")
+                    ForEach(model.documentTypes.filter { $0.books > 0 }, id: \.category.id) { row in
+                        chip(row.category.name, active: filter == row.category.id) { filter = row.category.id }
+                            .accessibilityIdentifier("topics.type." + row.category.name)
                     }
                 }
             }
         }
     }
 
-    private var selected: [String: String] {
-        suggestions.filter { !skipped.contains($0.key) && names[grouped[$0.value] ?? $0.value]?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false }
+    private func member(_ book: Book) -> some View {
+        let hash = book.sha256
+        let current = model.subjectBooks.first { $0.value.contains(book.id) }?.key ?? "Sin materia"
+        return Toggle(isOn: Binding(get: { !draft.skipped.contains(hash) }, set: { enabled in
+            draft.initial.remove(hash)
+            if enabled { draft.skipped.remove(hash) } else { draft.skipped.insert(hash) }
+        })) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(book.title)
+                HStack {
+                    Text(book.category.typeLabel).fontWeight(.semibold).foregroundStyle(Theme.accentText)
+                    Text(current).foregroundStyle(.secondary)
+                    if draft.uncertain.contains(hash) { Text("Revisar").foregroundStyle(.orange) }
+                }.font(.caption)
+            }
+        }
+        .accessibilityIdentifier("topics.book." + book.id)
     }
 
-    private var review: some View {
-        let groups = Dictionary(grouping: books, by: { grouped[suggestions[$0.sha256] ?? ""] ?? "" })
-        let added = Set(selected.values.compactMap { names[grouped[$0] ?? $0] }).subtracting(model.subjectBooks.keys)
-        return VStack(alignment: .leading) {
-            Text("\(added.count) materias nuevas · \(books.count - suggestions.count - failures.count) sin propuesta · \(failures.count) pendientes")
-            List {
-                ForEach(groups.keys.filter { !$0.isEmpty }.sorted { a, b in
-                    let x = newTerms.contains(a), y = newTerms.contains(b)
-                    return x == y ? a < b : x
-                }, id: \.self) { term in
-                    group(term, groups[term] ?? [])
+    private func group(_ term: String, _ members: [Book]) -> some View {
+        let visible = members.filter { filter.isEmpty || $0.category.typeID == filter }
+        let open = draft.expanded.contains(term)
+        let originals = draft.grouped.filter { $0.value == term }.keys.sorted().joined(separator: " · ")
+        return Section {
+            HStack(spacing: 10) {
+                Button {
+                    if open { draft.expanded.remove(term) } else { draft.expanded.insert(term) }
+                } label: {
+                    Image(systemName: open ? "chevron.down" : "chevron.right")
+                        .font(.body.weight(.semibold)).frame(width: 34, height: 44).contentShape(Rectangle())
                 }
-                if let others = groups[""] {
-                    Section("Se conserva la materia actual") {
-                        ForEach(others, id: \.id) { book in
-                            Text(book.title + (failures.contains(book.sha256) ? " · Pendiente" : ""))
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.accent)
+                .accessibilityLabel((open ? "Contraer " : "Desplegar ") + term)
+                .accessibilityIdentifier("topics.expand." + term)
+                VStack(alignment: .leading, spacing: 4) {
+                    if !term.isEmpty {
+                        TextField("Nombre de la materia", text: Binding(
+                            get: { draft.names[term] ?? term }, set: { value in
+                                draft.names[term] = String(value.prefix(80))
+                                for b in members where draft.initial.remove(b.sha256) != nil {
+                                    draft.skipped.remove(b.sha256)
+                                }
+                            }))
+                            .textFieldStyle(.roundedBorder)
+                            .accessibilityIdentifier("topic.name." + term)
+                    } else {
+                        Text("Sin propuesta").fontWeight(.medium)
+                    }
+                    if !originals.isEmpty && originals != term {
+                        Text(originals).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Text(filter.isEmpty ? "\(members.count)" : "\(visible.count)/\(members.count)")
+                    .font(.subheadline.weight(.medium).monospacedDigit()).foregroundStyle(Theme.accentText)
+                    .padding(.horizontal, 9).padding(.vertical, 5).background(Theme.accentSoft, in: Capsule())
+            }
+            if open {
+                ForEach(visible, id: \.id) { book in
+                    if !term.isEmpty { member(book) }
+                    else {
+                        VStack(alignment: .leading) {
+                            Text(book.title)
+                            Text(book.category.typeLabel + (failures.contains(book.sha256) ? " · Pendiente" : " · Sin evidencia suficiente"))
+                                .font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
+            }
+        }
+    }
+
+    private var review: some View {
+        let groups = Dictionary(grouping: books, by: { draft.grouped[draft.suggestions[$0.sha256] ?? ""] ?? "" })
+        let keys = groups.keys.filter { term in
+            filter.isEmpty || groups[term]!.contains { $0.category.typeID == filter }
+        }.sorted { a, b in
+            if a.isEmpty || b.isEmpty { return !a.isEmpty }
+            let x = draft.newTerms.contains(a), y = draft.newTerms.contains(b)
+            return x == y ? a < b : x
+        }
+        let total = Set(draft.names.values.map(TextKey.key).filter { !$0.isEmpty }).count
+        return VStack(alignment: .leading, spacing: 10) {
+            controls
+            if loading {
+                ProgressView("Preparando \(count) grupos…").frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                HStack {
+                    Text("\(total) materias · \(draft.uncertain.count) por revisar · \(failures.count) pendientes")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    let collapse = keys.allSatisfy { draft.expanded.contains($0) }
+                    Button(collapse ? "Contraer todo" : "Desplegar todo") {
+                        if collapse { draft.expanded.subtract(keys) } else { draft.expanded.formUnion(keys) }
+                    }.font(.caption).accessibilityIdentifier("topics.expandAll")
+                }
+                List {
+                    ForEach(keys, id: \.self) { term in group(term, groups[term] ?? []) }
+                }
+                .id(count)
+                .scrollDismissesKeyboard(.interactively)
             }
         }
     }
@@ -619,7 +745,7 @@ private struct SubjectReview: View {
             Text(finished ? "Revisar materias" : "Organizando tu biblioteca")
                 .font(.title2.bold())
             if finished {
-                Text("Editá el nombre de cada grupo y elegí los documentos a los que se aplicará.").foregroundStyle(.secondary)
+                Text("Compará los grupos. El filtro solo cambia la vista. Aplicar guarda todos los documentos marcados.").font(.subheadline).foregroundStyle(.secondary)
                 review
             } else {
                 Label("Todo se procesa en este dispositivo", systemImage: "lock")
@@ -631,44 +757,54 @@ private struct SubjectReview: View {
                     .buttonStyle(BorderedButtonStyle(height: 36))
                     .accessibilityIdentifier("subjects.cancel")
                 Spacer()
-                if finished {
-                    Button("Aplicar (\(selected.count))") {
-                        model.applySubjects(selected, names: grouped.mapValues { names[$0] ?? $0 })
+                if finished && !loading {
+                    Button("Aplicar (\(draft.selected.count))") {
+                        model.applySubjects(draft.selected, names: draft.grouped.mapValues { draft.names[$0] ?? $0 })
                         dismiss()
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(selected.isEmpty)
+                    .disabled(draft.selected.isEmpty)
                     .accessibilityIdentifier("subjects.apply")
                 }
             }
         }
         .padding(24)
         #if os(macOS)
-        .frame(width: 580, height: 520)
+        .frame(width: 640, height: 610)
         #endif
-        .task {
-            books = model.allBooks
-            guard let scanner = try? SubjectScanner(source: model.library) else {
-                failures = Set(books.map(\.sha256))
-                finished = true
-                return
-            }
-            var results: [String: String] = [:]
-            let start = ContinuousClock.now
-            var throttle = IndexProgressThrottle()
-            var pending = Set<String>()
-            for (offset, book) in books.enumerated() {
-                if Task.isCancelled { return }
-                do { results[book.sha256] = try await scanner.scan(book.id) }
-                catch { pending.insert(book.sha256) }
-                if throttle.publish(offset + 1, total: books.count, elapsed: start.duration(to: .now)) {
-                    progress = offset + 1
+        .task(id: request) {
+            if request != 0, cache[request] != nil { return }
+            var fallback: [String: String] = [:]
+            if scanner == nil {
+                books = model.allBooks
+                guard let worker = try? SubjectScanner(source: model.library) else {
+                    failures = Set(books.map(\.sha256))
+                    finished = true
+                    return
                 }
+                scanner = worker
+                let start = ContinuousClock.now
+                var throttle = IndexProgressThrottle()
+                var pending = Set<String>()
+                for (offset, book) in books.enumerated() {
+                    if Task.isCancelled { return }
+                    do { fallback[book.sha256] = try await worker.scan(book.id) }
+                    catch { pending.insert(book.sha256) }
+                    if throttle.publish(offset + 1, total: books.count, elapsed: start.duration(to: .now)) {
+                        progress = offset + 1
+                    }
+                }
+                failures = pending
+                let limits = await worker.limits()
+                recommended = limits.recommended
+                maximum = limits.maximum
             }
-            failures = pending
-            if Task.isCancelled { return }
-            let analysis = await scanner.analysis()
-            results.merge(analysis.assignments) { _, topic in topic }
+            guard !Task.isCancelled, let scanner else { return }
+            let analysis = await scanner.analysis(count: maximum >= 2 ? count : nil)
+            var next = TopicDraft()
+            next.suggestions = maximum >= 2 ? analysis.assignments : fallback.merging(analysis.assignments) { _, topic in topic }
+            next.uncertain = analysis.uncertain
+            next.skipped = next.uncertain
             naming = true
             let saved = model.topicNames
             let proposed = await TopicNaming.suggest(evidence: analysis.evidence, saved: saved) { prompt in
@@ -676,22 +812,25 @@ private struct SubjectReview: View {
             }
             if Task.isCancelled { return }
             var canonical: [String: String] = [:]
-            for term in Set(results.values).sorted() {
+            for term in Set(next.suggestions.values).sorted() {
                 let name = saved[term] ?? proposed[term] ?? term
                 let key = TextKey.key(name)
                 let group = canonical[key] ?? name
                 canonical[key] = group
-                grouped[term] = group
-                names[group] = group
+                next.grouped[term] = group
+                next.names[group] = group
             }
-            for book in books {
-                if let term = results[book.sha256], let name = grouped[term],
-                   model.subjectBooks[name]?.contains(book.id) == true { skipped.insert(book.sha256) }
+            for book in books where !next.uncertain.contains(book.sha256) {
+                if let term = next.suggestions[book.sha256], let name = next.grouped[term],
+                   model.subjectBooks[name]?.contains(book.id) == true {
+                    next.initial.insert(book.sha256)
+                    next.skipped.insert(book.sha256)
+                }
             }
-            newTerms = Set(names.filter { model.subjectBooks[$0.value] == nil }.keys)
-            initial = skipped
-            suggestions = results
+            next.newTerms = Set(next.names.filter { model.subjectBooks[$0.value] == nil }.keys)
+            draft = next
             finished = true
+            loading = false
         }
     }
 
