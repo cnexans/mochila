@@ -16,19 +16,19 @@ struct LibraryScreen: View {
             if let type = model.galleryType {
                 TopicGallery(model: model, type: type, width: geo.size.width)
             } else {
-            VStack(spacing: 0) {
-                LibraryHeader(model: model, searchFocused: $searchFocused, width: geo.size.width)
-                    // Dismissing a ficha can restore focus after the reader has taken over.
-                    .disabled(!app.libraryShown)
-                if !model.allBooks.isEmpty {
-                    if model.trimmedQuery.isEmpty, !model.continueReading.isEmpty {
-                        ContinueReadingRow(model: model)
+                VStack(spacing: 0) {
+                    LibraryHeader(model: model, searchFocused: $searchFocused, width: geo.size.width)
+                        // Dismissing a ficha can restore focus after the reader has taken over.
+                        .disabled(!app.libraryShown)
+                    if !model.allBooks.isEmpty {
+                        if model.trimmedQuery.isEmpty, !model.continueReading.isEmpty {
+                            ContinueReadingRow(model: model)
+                        }
+                        ChipsRow(model: model, width: geo.size.width)
+                        Divider().overlay(Theme.border)
                     }
-                    ChipsRow(model: model, width: geo.size.width)
-                    Divider().overlay(Theme.border)
+                    content
                 }
-                content
-            }
             }
         }
         .background(Theme.ground)

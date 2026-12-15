@@ -15,14 +15,16 @@ struct TopicGallery: View {
         (try? JSONDecoder().decode(Set<String>.self, from: pins)) ?? []
     }
 
-    private var groups: [String: [Book]] {
-        let books = model.allBooks.filter { type.ids.contains($0.category.id) }
-        return model.subjectBooks.mapValues { ids in books.filter { ids.contains($0.id) } }
-            .filter { !$0.value.isEmpty }
+    private func countLabel(_ count: Int) -> String {
+        let name = type.name.lowercased()
+        if count == 1 {
+            return "1 " + (["libros": "libro", "papers": "paper", "guías": "guía"][name] ?? "documento")
+        }
+        return String(count) + " " + name
     }
 
     var body: some View {
-        let topics = groups
+        let topics = model.galleryGroups(for: type)
         let q = model.galleryQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         let names = topics.keys.filter { name in
             q.isEmpty || name.localizedStandardContains(q) ||
@@ -89,7 +91,7 @@ struct TopicGallery: View {
             }
             if selecting && !selection.isEmpty {
                 let total = selection.reduce(0) { $0 + (topics[$1]?.count ?? 0) }
-                Button("Ver \(total) · \(type.name)") { model.showTopics(selection, in: type) }
+                Button("Ver " + countLabel(total)) { model.showTopics(selection, in: type) }
                     .padding().foregroundStyle(.white).background(Theme.accent, in: Capsule()).padding(10)
             }
         }.buttonStyle(.plain).font(AppFont.ui(15, .semibold)).foregroundStyle(Theme.text)
@@ -99,7 +101,7 @@ struct TopicGallery: View {
     private func heading(_ count: Int) -> some View {
         VStack(alignment: .leading) {
             Text("Categorías de " + type.name.lowercased()).font(AppFont.serif(width > 700 ? 35 : 25))
-            Text("\(count) categorías · \(type.count) " + type.name.lowercased()).font(.subheadline).foregroundStyle(Theme.text2)
+            Text((count == 1 ? "1 categoría" : "\(count) categorías") + " · " + countLabel(type.count)).font(.subheadline).foregroundStyle(Theme.text2)
         }
     }
 
@@ -146,7 +148,7 @@ struct TopicGallery: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(name).font(AppFont.ui(w > 195 ? 16 : 14, .semibold)).lineLimit(2, reservesSpace: true)
-                                Text("\(books.count) " + type.name.lowercased()).font(.caption).foregroundStyle(Theme.text2)
+                                Text(countLabel(books.count)).font(.caption).foregroundStyle(Theme.text2)
                             }
                             Spacer(minLength: 0)
                             Image(systemName: selecting ? (selection.contains(name) ? "checkmark.circle.fill" : "circle") : "chevron.right")

@@ -363,6 +363,24 @@ extension LibraryModelTests {
 }
 
 extension LibraryModelTests {
+    func testGalleryScopesIdenticalTopicNamesByType() throws {
+        let book = try t.addPDF("a.pdf", title: "Manual", author: "Ana", pages: 2, index: false)
+        let paper = try t.addPDF("b.pdf", title: "Artículo", author: "Leo", pages: 3, index: false)
+        _ = try t.library.edit(paper.id, BookEdit(category: "papers"))
+        let m = t.app.libraryModel
+        m.reload()
+        m.applySubjects([book.sha256: "Redes", paper.sha256: "Redes"])
+        let papers = try XCTUnwrap(m.categoryChips.first { $0.name == "Papers" })
+        XCTAssertEqual(m.galleryGroups(for: papers)["Redes"]?.map(\.id), [paper.id])
+        m.showTopics(["Redes"], in: papers)
+        XCTAssertEqual(m.books.map(\.id), [paper.id])
+        m.openGallery()
+        XCTAssertEqual(m.galleryType, papers)
+        m.toggle(try XCTUnwrap(m.categoryChips.first { $0.name == "Libros" }))
+        XCTAssertTrue(m.selectedSubjects.isEmpty)
+        XCTAssertEqual(m.books.map(\.id), [book.id])
+    }
+
     func testSubjectSelectionCombinesWithDocumentTypesAndTags() throws {
         let lib = t.library
         let a = try t.addPDF("a.pdf", title: "Curso", author: "Ana", pages: 2, index: false)
