@@ -299,7 +299,7 @@ public struct TopicPool: Sendable {
         var small = Set<String>()
         func pool(_ type: String?, _ ids: Set<String>) -> TopicPool {
             let k = Int(sqrt(Double(ids.count) * (type == books ? 1 : 2)))
-            return TopicPool(type: type, ids: ids, recommended: min(32, ids.count, max(2, k)))
+            return TopicPool(type: type, ids: ids, recommended: min(32, ids.count, max(2, k, (ids.count * 2 + 10) / 11)))
         }
         for type in partitions.keys.sorted() {
             let ids = partitions[type]!

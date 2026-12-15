@@ -230,3 +230,23 @@ final class TopicPoolTests: XCTestCase {
         XCTAssertTrue(TopicPool.plan([:], books: "books").isEmpty)
     }
 }
+
+final class Semantic17Tests: XCTestCase {
+    func testDistributedWindowsAndBoundaryExamples() {
+        let text = String(repeating: "a", count: 8000) + String(repeating: "b", count: 2000)
+        let sample = SemanticTopics.sample(title: "Título", text: text)
+        XCTAssertTrue(sample.hasPrefix("Título | "))
+        XCTAssertTrue(sample.contains("bbbb"))
+        XCTAssertLessThanOrEqual(sample.utf8.count, 1600)
+        let ids = (0..<15).map(String.init)
+        XCTAssertEqual(SemanticTopics.examples(ids), ["0","2","4","6","8","10","12","14"])
+    }
+    func testClusteringAndIsolation() {
+        let data = ["a":[1.0,0],"b":[0.98,0.02],"c":[0,1],"d":[0.02,0.98],"e":[-1,-1]]
+        let result = SemanticTopics.cluster(data, count: 3)
+        XCTAssertEqual(Set(result.groups.map { $0.sorted().joined() }), ["ab","cd","e"])
+        XCTAssertEqual(result.pending, ["e"])
+        XCTAssertEqual(SemanticTopics.cluster(["a":[1],"b":[1]], count: 2).groups.count, 1)
+        XCTAssertEqual(SemanticTopics.blend(title: [1,0], sample: [0,1])[0], 3/sqrt(10), accuracy: 0.00001)
+    }
+}
