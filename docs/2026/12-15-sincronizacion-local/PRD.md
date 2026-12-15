@@ -2,6 +2,8 @@
 
 Proposal · 2026-12-15 · [Protocol](RFC.md) · [History](CHANGES.md)
 
+[Libreta prototype](ui/Libreta.html) · [Lienzo prototype](ui/Lienzo.html) · [Review scenarios](ui/README.md)
+
 ## Outcome
 
 A student annotates a PDF on an iPad in class, opens Libreta on a Mac at home and keeps writing. Later the Android tablet catches up through the Mac while the iPad is off. The student never exports a file, signs in or chooses which device is authoritative.
