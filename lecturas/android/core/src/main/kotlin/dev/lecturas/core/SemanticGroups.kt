@@ -75,7 +75,7 @@ data class TopicPool(val type: String?, val ids: Set<String>, val recommended: I
             val small = mutableSetOf<String>()
             fun pool(type: String?, ids: Set<String>): TopicPool {
                 val k = sqrt(ids.size * if (type == books) 1.0 else 2.0).toInt()
-                return TopicPool(type, ids, minOf(32, ids.size, maxOf(2, k)))
+                return TopicPool(type, ids, minOf(32, ids.size, maxOf(2, k, (ids.size * 2 + 10) / 11)))
             }
             for ((type, ids) in types.keys.groupBy { types.getValue(it) }.toSortedMap()) {
                 if (ids.size >= minimum) result += pool(type, ids.toSet()) else small.addAll(ids)

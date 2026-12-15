@@ -94,3 +94,18 @@ class TopicPoolTest {
         assertEquals(0, TopicPool.plan(emptyMap(), "books").size)
     }
 }
+
+class Semantic17Test {
+    @Test fun distributedAndIsolated() {
+        val sample = SemanticTopics.sample("Título", "a".repeat(8000) + "b".repeat(2000))
+        assertEquals(true, sample.contains("bbbb"))
+        assertEquals(true, sample.toByteArray().size <= 1600)
+        assertEquals((0..14 step 2).map { "$it" }, SemanticTopics.examples((0..14).map { "$it" }))
+        val data = mapOf("a" to doubleArrayOf(1.0,0.0), "b" to doubleArrayOf(0.98,0.02),
+            "c" to doubleArrayOf(0.0,1.0), "d" to doubleArrayOf(0.02,0.98), "e" to doubleArrayOf(-1.0,-1.0))
+        val result = SemanticTopics.cluster(data, 3)
+        assertEquals(setOf("ab","cd","e"), result.groups.map { it.sorted().joinToString("") }.toSet())
+        assertEquals(setOf("e"), result.pending)
+        assertEquals(3 / kotlin.math.sqrt(10.0), SemanticTopics.blend(data.getValue("a"), data.getValue("c"))[0], 1e-6)
+    }
+}
