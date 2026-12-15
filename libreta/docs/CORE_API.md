@@ -53,7 +53,7 @@ struct LibretaError: Error { code; message: String; hint: String?; jsonObject  /
   `SortKey.maxLength` (4096) characters: longer ones are invalid (`.libreta` import refuses them), and a key that
   would grow past it throws `invalid` «Clave de orden demasiado larga (máximo 4096 caracteres)». The midpoint is
   iterative and linear in the keys' length (review round 5: hostile 200 KB keys hung or overflowed the stack).
-- `LibretaVersion.current` ("0.1.0"), `.schema` (migrations count), `.exchange` (`.libreta` version, 1).
+- `LibretaVersion.current` ("0.2.0"), `.schema` (migrations count), `.exchange` (`.libreta` version, 1).
 
 ## Geometry and graphics — `Geometry/`
 

@@ -47,8 +47,8 @@ targets:
       properties:
         CFBundleDisplayName: Lienzo
         CFBundleName: Lienzo
-        CFBundleShortVersionString: "0.1.0"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: "0.2.0"
+        CFBundleVersion: "2"
         CFBundleDevelopmentRegion: es
         LSApplicationCategoryType: public.app-category.productivity
         LSMinimumSystemVersion: "14.0"
@@ -171,8 +171,8 @@ targets:
       properties:
         CFBundleDisplayName: Lienzo
         CFBundleName: Lienzo
-        CFBundleShortVersionString: "0.1.0"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: "0.2.0"
+        CFBundleVersion: "2"
         CFBundleDevelopmentRegion: es
         LSApplicationCategoryType: public.app-category.productivity
         UILaunchScreen: {}
@@ -254,8 +254,8 @@ targets:
       path: LienzoShare/Info.plist
       properties:
         CFBundleDisplayName: Guardar en Lienzo
-        CFBundleShortVersionString: "0.1.0"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: "0.2.0"
+        CFBundleVersion: "2"
         CFBundleDevelopmentRegion: es
         # Link previews read whatever URL the user pastes, http:// included (an old blog, a NAS on the LAN):
         # without this App Transport Security fails every plain-http request (docs/CORE_API.md § 15).

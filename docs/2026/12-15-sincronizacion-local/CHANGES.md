@@ -9,4 +9,4 @@
 
 Record delivery commits, affected platforms and verification outcomes here as implementation proceeds.
 
-The [implementation estimate](ESTIMATE.md) uses remote main at 1a4fcfd and the proposal at f5fe808.
+The [implementation estimate](ESTIMATE.md) uses remote main at 1a4fcfd and the proposal at 3d50eda.

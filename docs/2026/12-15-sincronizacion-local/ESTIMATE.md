@@ -1,6 +1,6 @@
 # Implementation size estimate · 2026-12-15
 
-Scope follows the [PRD](PRD.md) and [RFC](RFC.md) at f5fe808. Baseline is remote main at 1a4fcfd. Local main at 7f29068 has identical Lienzo and Libreta trees.
+Scope follows the [PRD](PRD.md) and [RFC](RFC.md) at 3d50eda. Baseline is remote main at 1a4fcfd. Local main at 7f29068 has identical Lienzo and Libreta trees.
 
 ## Measured baseline
 

@@ -19,8 +19,8 @@ android {
         // Android 14+ (docs/SPEC.md); the Kotlin core needs API 26+ (docs/ANDROID_NOTES.md).
         minSdk = 34
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
