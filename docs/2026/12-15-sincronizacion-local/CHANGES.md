@@ -56,3 +56,49 @@ Blocked: none. This milestone has no device-dependent checks.
 Skipped:
 
 - Libreta, Lienzo and Lecturas suites. None of their files changed and nothing links the new package yet.
+
+## 2026-12-16 · Canonical JSON, manifests, type admission and revision graph (M02)
+
+`MochilaSyncCore` and `:core` now provide the following:
+
+- Canonical JSON and SHA-256 digests over exact bytes (`CanonicalJSON`/`CanonicalJson`, `SHA256Hex.digest`).
+- The revision manifest and record descriptor codec and validator (`SyncManifestCodec`).
+- Per-plan type admission (`SyncTypeAdmission`).
+- The bounded classification of two document heads (`SyncRevisionGraph`).
+
+Nothing calls these yet. Libreta, Lienzo and Lecturas are unchanged, and no app, schema, permission or network behavior changed.
+
+The [wire contract](WIRE.md#canonical-json) now records four sets of rules:
+
+- Canonical encoding: members sorted by UTF-8 key bytes and no normalization.
+- Manifest validation: the check order and the error codes `missing_ref`, `inconsistent_size` and `not_canonical`. Delete and exit carry no records and a non-empty `affected`. Move requires a group.
+- Type admission: `cross_app`, `unadvertised`, `unsupported`, `undeclared` and `overdeclared`. All are reported as UNSUPPORTED_TYPE, and a cross-app HELLO is INCOMPATIBLE.
+- The revision graph procedure: alternating searches, a shared bound of 4096 revisions, cycle and digest aborts, and merge bases.
+
+The shared corpus in `sync/conformance` grew by four parts:
+
+- `canonical/vectors.json`: 15 vectors with exact bytes and SHA-256, 7 inputs without a canonical form and 11 non-canonical spellings.
+- `manifests/`: 12 valid and 60 invalid manifests with their code and path.
+- `admission/cases.json`: 5 sessions and 23 plans.
+- `graph/scenarios.json`: 34 scenarios.
+
+The graph scenarios include the RFC example (r1, r2 and r3 merged into r4, and C receiving r4 through B), linear advance, disjoint and criss-cross histories, 4096- and 4097-revision chains in both directions, fast-forwards over a 10000-revision history, cycles and digest mismatches.
+
+Commits: `128fe9e` canonical JSON and digests, `f7f1714` manifests, `e3c60be` type admission, `c4cab27` revision graph, `e143cbe` wire contract.
+
+Platforms: macOS host (Swift 6.2.3, tools 5.10) and JVM 17 (Android Studio JBR, Kotlin 2.1.0, Gradle 8.11.1).
+
+Verification, all passing:
+
+- `make -C sync test`: 34 Swift tests and 34 Kotlin tests.
+- `make -C sync conformance` and `make -C sync make-check`.
+- Mutation checks: changing one graph expectation, one admission reason and one manifest error path made the matching test fail in both languages. The fixtures were then restored.
+- `xcodebuild -scheme MochilaSync -destination 'generic/platform=iOS Simulator' build` succeeded. The tests themselves ran only on the macOS host.
+
+Failed: none.
+
+Blocked: none. This milestone has no device-dependent checks.
+
+Skipped:
+
+- Libreta, Lienzo and Lecturas suites. None of their files changed and nothing links the package yet. The admission tests do read `libreta/conformance/sync-types.txt` and `lienzo/conformance/sync-types.txt`.
