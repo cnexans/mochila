@@ -1,0 +1,178 @@
+{
+ "description": "Canonical JSON (WIRE.md «Canonical JSON»). 'vectors': the UTF-8 bytes of 'input' canonicalize to exactly the UTF-8 bytes of 'canonical', whose SHA-256 is 'sha256'; 'canonical' is itself canonical. 'rejected': inputs that have no canonical form, with the strict reader's code. 'notCanonical': valid JSON whose bytes are not canonical.",
+ "vectors": [
+  {
+   "name": "empty-object",
+   "input": "{}",
+   "canonical": "{}",
+   "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+  },
+  {
+   "name": "empty-array",
+   "input": "[]",
+   "canonical": "[]",
+   "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  {
+   "name": "scalars-top-level-string",
+   "input": "\"mochila\"",
+   "canonical": "\"mochila\"",
+   "sha256": "620e81c6bb2920f57d581783d8d5157be134846789a37e4c6cf69e4ea44a2b75"
+  },
+  {
+   "name": "scalars-top-level-integer",
+   "input": " 42 ",
+   "canonical": "42",
+   "sha256": "73475cb40a568e8da8a045ced110137e159f890ac4da883b6b17dc651b3a8049"
+  },
+  {
+   "name": "literals",
+   "input": "[true, false, null]",
+   "canonical": "[true,false,null]",
+   "sha256": "4d0f18de2133118249c26acc481838d4f6bb6bc1de882d99abbd19ae9397e8df"
+  },
+  {
+   "name": "whitespace-and-order",
+   "input": " {\n\t\"b\" : 1 ,\r\n \"a\" : [ 3 , 2 , 1 ] } ",
+   "canonical": "{\"a\":[3,2,1],\"b\":1}",
+   "sha256": "3ce2bce0ad5f581d642ebf7b59c400e6f60fa4416e9fb08e3061bb0a35f6fb2b"
+  },
+  {
+   "name": "nested-objects-sorted",
+   "input": "{\"z\":{\"y\":{\"b\":true,\"a\":false},\"x\":[{\"d\":1,\"c\":2}]},\"m\":null}",
+   "canonical": "{\"m\":null,\"z\":{\"x\":[{\"c\":2,\"d\":1}],\"y\":{\"a\":false,\"b\":true}}}",
+   "sha256": "ab135332d372909d7d88bd0dd868138523c1367cf0c61607ed0eae9aabcc739b"
+  },
+  {
+   "name": "keys-by-utf8-bytes-not-utf16",
+   "input": "{\"\\ud83d\\ude00\":1,\"\\ue000\":2,\"aa\":3,\"a\":4,\"B\":5,\"\":6,\"_\":7,\"~\":8,\"\\u00ff\":9}",
+   "canonical": "{\"\":6,\"B\":5,\"_\":7,\"a\":4,\"aa\":3,\"~\":8,\"ÿ\":9,\"\":2,\"😀\":1}",
+   "sha256": "bd546df0b4903d362d1f88ed7351e239890536c390b1e182b40542f1851d100e"
+  },
+  {
+   "name": "keys-prefix-order",
+   "input": "{\"abc\":1,\"ab\":2,\"abd\":3,\"a\":4}",
+   "canonical": "{\"a\":4,\"ab\":2,\"abc\":1,\"abd\":3}",
+   "sha256": "0af0f3d7a044495aeb74b30e2be09f0a5899ab840653e9adc579b9c9c82c9948"
+  },
+  {
+   "name": "no-unicode-normalization",
+   "input": "{\"\\u00e9\":\"caf\\u00e9\",\"e\\u0301\":\"cafe\\u0301\"}",
+   "canonical": "{\"é\":\"café\",\"é\":\"café\"}",
+   "sha256": "0dc3ec769eff968b379f89a7b70158708066ae57ea7bda673c2d94398771a764"
+  },
+  {
+   "name": "escapes-minimal",
+   "input": "{\"s\":\"quote\\\" backslash\\\\ slash\\/ nul\\u0000 us\\u001F bs\\b ff\\f nl\\n cr\\r tab\\t del\\u007f ls\\u2028 ps\\u2029\"}",
+   "canonical": "{\"s\":\"quote\\\" backslash\\\\ slash/ nul\\u0000 us\\u001f bs\\b ff\\f nl\\n cr\\r tab\\t del ls  ps \"}",
+   "sha256": "d0d67bcf7d70c55a7f111fb6e11f6fa500d0ea2b23a8a40d08ca5955756c9cf9"
+  },
+  {
+   "name": "non-ascii-raw",
+   "input": "[\"\\u00f1and\\u00fa\", \"\\u65e5\\u672c\", \"\\ud834\\udd1e\", \"é raw\", \"\\uFEFF\"]",
+   "canonical": "[\"ñandú\",\"日本\",\"𝄞\",\"é raw\",\"﻿\"]",
+   "sha256": "65f1cb65131e55c5b0994120c4942e1990eccb19faff286931062f38c3b887da"
+  },
+  {
+   "name": "integers",
+   "input": "[0, -1, 1, 9007199254740991, -9007199254740991, 9223372036854775807, -9223372036854775808]",
+   "canonical": "[0,-1,1,9007199254740991,-9007199254740991,9223372036854775807,-9223372036854775808]",
+   "sha256": "a17d39305137fbb26e57f6e702bd5adf3f565dfb029ed3e366f602de40b203b3"
+  },
+  {
+   "name": "arrays-keep-order",
+   "input": "[[3,1,2],{\"b\":[{\"d\":0,\"c\":0}],\"a\":[]},[\"b\",\"a\"]]",
+   "canonical": "[[3,1,2],{\"a\":[],\"b\":[{\"c\":0,\"d\":0}]},[\"b\",\"a\"]]",
+   "sha256": "02da0fb17cb84817e24e3b95ee3e2839818db026bbce919a9ee2def7dd91314c"
+  },
+  {
+   "name": "empty-key-and-empty-string",
+   "input": "{\"\":\"\"}",
+   "canonical": "{\"\":\"\"}",
+   "sha256": "86cfeee6df382a203f626305afbca44d228cac67acd151ccf2db29530c548fea"
+  }
+ ],
+ "rejected": [
+  {
+   "name": "fraction",
+   "input": "{\"a\":1.0}",
+   "code": "invalid_json"
+  },
+  {
+   "name": "exponent",
+   "input": "[1e2]",
+   "code": "invalid_json"
+  },
+  {
+   "name": "negative-zero",
+   "input": "[-0]",
+   "code": "invalid_json"
+  },
+  {
+   "name": "above-int64",
+   "input": "[9223372036854775808]",
+   "code": "invalid_json"
+  },
+  {
+   "name": "duplicate-key",
+   "input": "{\"a\":1,\"a\":2}",
+   "code": "duplicate_key"
+  },
+  {
+   "name": "duplicate-key-after-unescape",
+   "input": "{\"a\":1,\"\\u0061\":2}",
+   "code": "duplicate_key"
+  },
+  {
+   "name": "lone-surrogate-escape",
+   "input": "[\"\\ud800\"]",
+   "code": "invalid_json"
+  }
+ ],
+ "notCanonical": [
+  {
+   "name": "unsorted-keys",
+   "input": "{\"b\":1,\"a\":2}"
+  },
+  {
+   "name": "space-after-colon",
+   "input": "{\"a\": 1}"
+  },
+  {
+   "name": "leading-whitespace",
+   "input": " {}"
+  },
+  {
+   "name": "trailing-newline",
+   "input": "{}\n"
+  },
+  {
+   "name": "escaped-ascii",
+   "input": "{\"a\":\"\\u0041\"}"
+  },
+  {
+   "name": "escaped-slash",
+   "input": "[\"\\/\"]"
+  },
+  {
+   "name": "escaped-non-ascii",
+   "input": "[\"\\u00e9\"]"
+  },
+  {
+   "name": "uppercase-hex-escape",
+   "input": "[\"\\u001F\"]"
+  },
+  {
+   "name": "long-form-newline",
+   "input": "[\"\\u000a\"]"
+  },
+  {
+   "name": "utf16-key-order",
+   "input": "{\"\\ue000\":2,\"\\ud83d\\ude00\":1}"
+  },
+  {
+   "name": "nfc-before-nfd",
+   "input": "{\"\\u00e9\":1,\"e\\u0301\":2}"
+  }
+ ]
+}

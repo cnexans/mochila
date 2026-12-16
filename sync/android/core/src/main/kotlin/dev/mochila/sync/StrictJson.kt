@@ -328,7 +328,7 @@ object SyncJsonWriter {
 
     private fun ascii(s: String, out: java.io.ByteArrayOutputStream) = out.write(s.toByteArray(Charsets.US_ASCII))
 
-    private fun write(value: SyncJson, out: java.io.ByteArrayOutputStream) {
+    internal fun write(value: SyncJson, out: java.io.ByteArrayOutputStream) {
         when (value) {
             SyncJson.Null -> ascii("null", out)
             is SyncJson.Bool -> ascii(if (value.value) "true" else "false", out)
@@ -355,7 +355,7 @@ object SyncJsonWriter {
         }
     }
 
-    private fun writeString(s: String, out: java.io.ByteArrayOutputStream) {
+    internal fun writeString(s: String, out: java.io.ByteArrayOutputStream) {
         val encoder = Charsets.UTF_8.newEncoder()
             .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
             .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
