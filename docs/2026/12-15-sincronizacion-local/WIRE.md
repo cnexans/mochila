@@ -40,7 +40,63 @@ Advertise structural IDs in HELLO alongside [Libreta](../../../libreta/conforman
 1. PLAN binds UUIDs id, doc, head, epoch and nullable base to manifestHash, manifest length in bytes, sorted requiredTypes and mode (apply or review). Before payloads send OBJECTS(id,entries,last) listing authorized hashes and lengths as `{hash,bytes}` including the manifest. Queue initial plans in both directions before sending any data. End each queue with PLANNED(epoch). Both sides then send CAPACITY(epoch,downloadMB,peakMB,freeMB,ready). Round decimal MB up for costs and down for available space. Boolean ready uses exact local bytes. A false result blocks the initial batch. Replan after scope changes.
 2. Process queued plans serially in offer order, initiator first. Use WANT, DATA and END as specified in the RFC. Offsets and lengths count bytes. DATA announces the exact remaining length followed by binary frames and END. Only request the planned manifest first, then objects in its validated closure. Recheck capacity on any inventory mismatch and reject the inconsistent plan. A move group commits only when every visible member validates. Send each member receipt after the single group transaction.
 3. CONFLICT(id,heads) carries the plan UUID and two divergent revision UUIDs. WANT_BRANCH(doc,rev) requests a review plan for a visible revision. Queue it in the next planning phase, which may start immediately on the same connection. STORED(id,doc,head,manifestHash) acknowledges durable review storage. COMMITTED has the same fields and acknowledges application only. Match all fields to the outstanding plan. On replay return the stored outcome without repeating writes.
-4. ERROR(code,id) uses a nullable operation UUID for session failures. INCOMPATIBLE and UNAUTHORIZED close the session. UNSUPPORTED_TYPE, NO_SPACE, STALE_BASE and INVALID_OBJECT stop the affected plan or whole move group. CANCEL(id) stops uncommitted work. DONE(epoch) closes a direction only after all plans have outcomes. Never use DONE as evidence of a document commit.
+4. ERROR(code,id) uses a nullable operation UUID for session failures. INCOMPATIBLE, UNAUTHORIZED and PROTOCOL close the session. UNSUPPORTED_TYPE, NO_SPACE, STALE_BASE and INVALID_OBJECT stop the affected plan or whole move group. CANCEL(id) stops uncommitted work. DONE(epoch) closes a direction only after all plans have outcomes. Never use DONE as evidence of a document commit.
+
+## Message fields and encoding
+
+Decided 2026-12-16 with the first codecs. The [shared corpus](../../../sync/conformance) pins every rule below in Swift and Kotlin.
+
+Frames carry a body of at least one byte. The length field counts the kind byte, so its largest value is 262145. A receiver rejects a zero length, a length above 262145, an unknown kind, an empty body and a JSON body above 65536 bytes after reading only the length and kind. It never reserves space for a rejected body.
+
+A JSON body must be valid UTF-8 without overlong forms or encoded surrogates. Numbers are integer literals only. Fractions, exponents, `-0` and values outside the signed 64-bit range are syntax errors. Keys are compared by code point after unescaping. Nesting is limited to 32 levels. Senders write compact JSON with `type` first and the other fields in the order of the tables below. Receivers accept any member order and JSON whitespace.
+
+| Message | Fields after `type`, in encoding order |
+| --- | --- |
+| HELLO | `v`, `app`, `adapter`, `features`, `types`, `maxBytes` |
+| ROOTS | `entries` of `{id,kind,title}`, `last` |
+| SUBSCRIBE | `epoch`, `roots` of `{id,recursive}`, `last` |
+| SCOPE | `epoch`, `state` |
+| HEADS | `entries` of `{doc,rev,kind,digest}`, `last` |
+| HISTORY | `doc`, `rev`, `parents`, `digest` |
+| WANT_HISTORY, WANT_BRANCH | `doc`, `rev` |
+| PLAN | `id`, `doc`, `base`, `head`, `epoch`, `manifestHash`, `bytes`, `requiredTypes`, `mode` |
+| OBJECTS | `id` of the PLAN, `entries` of `{hash,bytes}`, `last` |
+| PLANNED, DONE | `epoch` |
+| CAPACITY | `epoch`, `downloadMB`, `peakMB`, `freeMB`, `ready` |
+| WANT | `hash`, `offset` |
+| DATA | `hash`, `offset`, `length` |
+| END | `hash` |
+| COMMITTED, STORED | `id`, `doc`, `head`, `manifestHash` |
+| CONFLICT | `id`, `heads` |
+| ERROR | `code`, `id` |
+| CANCEL | `id` |
+
+Value rules:
+
+- Every field is required, including the nullable PLAN `base` and ERROR `id`. Only these two fields accept null. Booleans are JSON booleans.
+- UUIDs are 36 lowercase characters in the hyphenated 8-4-4-4-12 form. The version is not checked. Digests are 64 lowercase hex digits.
+- Counts are `bytes`, `offset`, `length` and the three MB fields. They range from 0 to 2^53−1. HELLO `v`, `adapter` and `maxBytes` range from 1 to 2^53−1. MB means 10^6 bytes.
+- `app` matches `[a-z][a-z0-9]*` and has at most 32 bytes.
+- Features match `[a-z][a-z0-9._-]*` and have at most 64 bytes.
+- Type IDs take the form `app.name.vN`. `app` matches `[a-z][a-z0-9]*` and `name` matches `[a-z][a-z0-9_]*`. N is a positive integer without leading zeros. An ID has at most 64 bytes.
+- The six HELLO fields are frozen for every protocol version. A peer can therefore always decode HELLO and answer INCOMPATIBLE. Comparing `v`, `app` and `adapter` is a negotiation step, not a decoding rule.
+- These lists have no duplicates: HELLO `features` and `types`, ROOTS and SUBSCRIBE IDs, HEADS `(doc,rev)` pairs, OBJECTS hashes and HISTORY parents. HEADS may list the same document twice with divergent revisions.
+- PLAN `requiredTypes` is strictly ascending by UTF-8 bytes and may be empty for a deletion or exit. HISTORY has zero to two parents. CONFLICT has exactly two distinct heads.
+- DATA `length` may be zero. The END for that object then follows immediately.
+- `kind`, `state`, `mode` and `code` are closed enumerations. ERROR codes are INCOMPATIBLE, UNAUTHORIZED, PROTOCOL, UNSUPPORTED_TYPE, NO_SPACE, STALE_BASE and INVALID_OBJECT. PROTOCOL reports a malformed frame or message or an illegal transition.
+
+Pagination: ROOTS, SUBSCRIBE, HEADS and OBJECTS carry a required boolean `last`. Each page must fit in one JSON frame. A receiver appends pages in order and acts on the list only after the page with `last` true. An empty list is one page with `last` true. Each OBJECTS sequence belongs to one plan `id`.
+
+Decoders check the body in a fixed order and report the first failure under a stable code, which is useful in tests and diagnostics:
+
+1. UTF-8 (`invalid_utf8`)
+2. JSON syntax (`invalid_json`) and duplicate keys (`duplicate_key`)
+3. A top-level object (`not_object`)
+4. `type` (`missing_type`, `wrong_type` or `unknown_type`)
+5. Unexpected members (`unexpected_field`), then missing members (`missing_field`)
+6. Each field in table order (`wrong_type`, `invalid_value`, `duplicate_id` or `unsorted`)
+
+Error paths name fields and indexes only, never values. Encoders refuse a message that their own decoder would reject or that exceeds one frame.
 
 ## Byte vectors
 
