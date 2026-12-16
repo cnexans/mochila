@@ -47,6 +47,7 @@ Verification, all passing:
 - `swift test` and `./gradlew :core:test --rerun` run separately.
 - `make -C sync conformance` and `make -C sync make-check`.
 - Mutation checks: altering one expected rejection code or the exact-encoding flag made both suites fail, which confirms that the fixture loops assert.
+- `xcodebuild -scheme MochilaSync -destination 'generic/platform=iOS Simulator' build` succeeded. The tests themselves ran only on the macOS host.
 
 Failed: none.
 
@@ -55,4 +56,3 @@ Blocked: none. This milestone has no device-dependent checks.
 Skipped:
 
 - Libreta, Lienzo and Lecturas suites. None of their files changed and nothing links the new package yet.
-- iOS builds of `MochilaSyncCore`. The package declares iOS 17, but only the macOS host build and tests ran.
