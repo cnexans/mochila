@@ -46,6 +46,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.MoreVert
@@ -173,15 +174,18 @@ fun LibraryScreen(model: LibraryModel, onOpen: (OpenRequest) -> Unit) {
             ) { Icon(Icons.Default.Add, null) }
         },
         topBar = {
-            if (!gallery) TopBar(state.total, query, searching, onSearch = { searching = it; if (!it) model.setQuery("") }, onQuery = model::setQuery,
-                view = state.view, onView = model::setView, onSettings = { settings = true }, onLoad = launchPicker)
+            TopBar(state.total, query, searching, onSearch = { searching = it; if (!it) model.setQuery("") }, onQuery = model::setQuery,
+                view = state.view, gallery = gallery, onView = model::setView, onSettings = { settings = true }, onLoad = launchPicker)
         },
     ) { pad ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(pad)) {
             val wide = maxWidth >= 600.dp
             when {
-                gallery -> TopicGallery(model, state, galleryScroll, galleryQuery, { galleryQuery = it },
-                    alphabetical, { alphabetical = !alphabetical })
+                gallery -> Column(Modifier.fillMaxSize()) {
+                    if (state.total > 0) ChipRow(model, state)
+                    TopicGallery(model, state, galleryScroll, galleryQuery, { galleryQuery = it },
+                        alphabetical, { alphabetical = !alphabetical }, Modifier.weight(1f))
+                }
                 searching && query.isNotBlank() -> SearchResultsList(results, query, chapters, state.books + state.continueReading, onRead = { onOpen(OpenRequest(it.id)) }, onFicha = { ficha = it.id },
                     onHit = { h -> onOpen(OpenRequest(h.bookId, h.page?.let { Locator.Pdf(it, null) } ?: Locator.Epub(h.unit, emptyList(), 0, 0.0), query)) },
                     onBookSearch = { id -> onOpen(OpenRequest(id, null, query)) }, onNote = { id -> onOpen(OpenRequest(id)) })
@@ -211,7 +215,7 @@ fun LibraryScreen(model: LibraryModel, onOpen: (OpenRequest) -> Unit) {
 @Composable
 private fun TopBar(
     total: Int, query: String, searching: Boolean, onSearch: (Boolean) -> Unit, onQuery: (String) -> Unit,
-    view: LibraryView, onView: (LibraryView) -> Unit, onSettings: () -> Unit, onLoad: () -> Unit,
+    view: LibraryView, gallery: Boolean, onView: (LibraryView) -> Unit, onSettings: () -> Unit, onLoad: () -> Unit,
 ) {
     val p = LocalPalette.current
     var more by remember { mutableStateOf(false) }
@@ -227,9 +231,9 @@ private fun TopBar(
                     Text("${Format.number(total)} ${if (total == 1) "libro" else "libros"}", color = p.secondary, fontSize = 13.sp, fontFamily = Fonts.Inter)
                     Spacer(Modifier.weight(1f))
                     IconButton(onClick = { onSearch(true) }, Modifier.testTag("buscar")) { Icon(Icons.Default.Search, "Buscar") }
-                    IconButton(onClick = { onView(if (view == LibraryView.FOCUS) LibraryView.GRID else LibraryView.FOCUS) }) {
-                        if (view == LibraryView.FOCUS) Icon(Icons.Default.GridView, "Ver en cuadrícula") else Icon(Icons.Default.ViewCarousel, "Ver en Focus")
-                    }
+                    ViewModeButton(Icons.Default.ViewCarousel, "Focus", !gallery && view == LibraryView.FOCUS) { onView(LibraryView.FOCUS) }
+                    ViewModeButton(Icons.Default.GridView, "Cuadrícula", !gallery && view == LibraryView.GRID) { onView(LibraryView.GRID) }
+                    ViewModeButton(Icons.Default.Apps, "Categorías", gallery) { onView(LibraryView.TOPICS) }
                     Box {
                         IconButton(onClick = { more = true }, Modifier.testTag("library-more")) { Icon(Icons.Default.MoreVert, "Más opciones") }
                         DropdownMenu(more, { more = false }) {
@@ -241,6 +245,15 @@ private fun TopBar(
             }
             HorizontalDivider(color = p.border)
         }
+    }
+}
+
+@Composable
+private fun ViewModeButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    IconButton(onClick = onClick) {
+        Icon(icon, label, tint = if (active) p.accent else p.text,
+            modifier = if (active) Modifier.background(p.accentSoft, RoundedCornerShape(10.dp)).padding(6.dp) else Modifier)
     }
 }
 
@@ -389,6 +402,7 @@ private fun ContinueChips(books: List<Book>, onRead: (Book) -> Unit) {
 private fun ChipRow(model: LibraryModel, state: LibraryState, leading: (@Composable () -> Unit)? = null) {
     val p = LocalPalette.current
     val f = state.filter
+    val galleryOpen by model.gallery.collectAsState()
     var sortOpen by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -400,7 +414,7 @@ private fun ChipRow(model: LibraryModel, state: LibraryState, leading: (@Composa
         }
         LChip("Todos", f.categoryIds.isEmpty(), model::clearCategories)
         val selected = f.subjectHashes?.map { state.subjects[it] ?: "Sin categoría" }?.distinct()
-        LChip(selected?.singleOrNull() ?: "Categorías", selected != null, { model.gallery.value = true })
+        LChip(selected?.singleOrNull() ?: "Categorías", selected != null || galleryOpen, { model.openGallery() })
         for (c in documentTypes(state.categories)) {
             val ids = state.categories.filter { it.category.typeId == c.category.id }.map { it.category.id }.toSet()
             if (c.books == 0 && !f.categoryIds.containsAll(ids)) continue

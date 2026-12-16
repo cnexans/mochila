@@ -48,7 +48,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
-enum class LibraryView { FOCUS, GRID }
+enum class LibraryView { FOCUS, GRID, TOPICS }
 
 /** What the library screen shows (docs/SPEC.md «Library UI»). */
 data class LibraryState(
@@ -171,6 +171,10 @@ class LibraryModel(app: Application) : AndroidViewModel(app) {
 
     val gallery = MutableStateFlow(false)
 
+    fun openGallery() {
+        gallery.value = true
+    }
+
     fun showTopics(typeId: String, names: Set<String>) {
         val s = _state.value
         val ids = s.categories.filter { it.category.typeId == typeId }.map { it.category.id }.toSet()
@@ -205,6 +209,10 @@ class LibraryModel(app: Application) : AndroidViewModel(app) {
     fun clearCategories() = setFilter(_state.value.filter.copy(categoryIds = emptySet(), subjectHashes = null))
 
     fun toggleCategories(ids: Set<String>) {
+        if (gallery.value) {
+            setFilter(_state.value.filter.copy(categoryIds = ids, subjectHashes = null))
+            return
+        }
         val cur = _state.value.filter.categoryIds
         val next = if (cur.containsAll(ids)) cur - ids else if (_state.value.filter.subjectHashes != null) ids else cur + ids
         setFilter(_state.value.filter.copy(categoryIds = next, subjectHashes = null))
@@ -236,6 +244,11 @@ class LibraryModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setView(v: LibraryView) {
+        if (v == LibraryView.TOPICS) {
+            openGallery()
+            return
+        }
+        gallery.value = false
         prefs.edit().putString("view", if (v == LibraryView.GRID) "grid" else "focus").apply()
         _state.value = _state.value.copy(view = v)
     }

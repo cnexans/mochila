@@ -14,8 +14,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -28,55 +26,49 @@ import kotlinx.coroutines.launch
 private fun String.searchKey() = Normalizer.normalize(lowercase(), Normalizer.Form.NFD)
     .filterNot { it.category == CharCategory.NON_SPACING_MARK }
 
+/** Topic shelves for one document type. Lives under the library top bar and chips. */
 @Composable
 internal fun TopicGallery(
     model: LibraryModel, state: LibraryState, scroll: LazyGridState,
     query: String, onQuery: (String) -> Unit, alphabetical: Boolean, sort: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val p = LocalPalette.current
     val types = documentTypes(state.categories).filter { it.books > 0 }
-    val close = { model.gallery.value = false }
-    BackHandler(onBack = close)
+    BackHandler(onBack = { model.setView(state.view) })
     if (types.isEmpty()) {
-        TextButton(onClick = close) { Text("Biblioteca") }
+        Text("No hay categorías", Modifier.padding(16.dp), color = p.secondary)
         return
     }
-    var id by rememberSaveable {
-        mutableStateOf(types.firstOrNull { it.category.id in state.filter.categoryIds }?.category?.id ?: types.first().category.id)
-    }
-    val type = types.firstOrNull { it.category.id == id } ?: types.first()
+    val type = types.firstOrNull { row ->
+        val ids = state.categories.filter { it.category.typeId == row.category.id }.map { it.category.id }.toSet()
+        ids.isNotEmpty() && state.filter.categoryIds.containsAll(ids)
+    } ?: types.first()
+    val id = type.category.id
     val groups = remember(state.allBooks, state.subjects, id) {
-        state.allBooks.filter { it.category.typeId == type.category.id }.groupBy { state.subjects[it.sha256] ?: "Sin categoría" }
+        state.allBooks.filter { it.category.typeId == id }.groupBy { state.subjects[it.sha256] ?: "Sin categoría" }
     }
     val scope = rememberCoroutineScope()
     val prefs = LocalContext.current.getSharedPreferences("gallery", 0)
     var pins by remember(id) { mutableStateOf(prefs.getStringSet(id, emptySet()).orEmpty()) }
     var selecting by rememberSaveable { mutableStateOf(false) }
     var selection by rememberSaveable(id) { mutableStateOf(arrayListOf<String>()) }
+    LaunchedEffect(id) {
+        selection = arrayListOf()
+        onQuery("")
+        scroll.scrollToItem(0)
+    }
     val q = query.trim().searchKey()
     val names = groups.keys.filter { name ->
         name.searchKey().contains(q) || groups.getValue(name).any { it.title.searchKey().contains(q) }
     }.sortedWith(compareBy<String> { if (alphabetical) 0 else -groups.getValue(it).size }.thenBy { it.searchKey() })
-    Column(Modifier.fillMaxSize().background(if (p.dark) p.ground else Color(0xfff7f7fb))) {
-        Row(Modifier.fillMaxWidth().background(p.bar).padding(8.dp), horizontalArrangement = Arrangement.Center) {
-            LChip("Biblioteca", false, close)
-            Spacer(Modifier.width(8.dp))
-            LChip("Categorías", true, {})
-        }
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
-            for (item in types) {
-                TextButton(onClick = {
-                    id = item.category.id
-                    selection = arrayListOf()
-                    onQuery("")
-                    scope.launch { scroll.scrollToItem(0) }
-                }, modifier = Modifier.then(if (item == type) Modifier.drawBehind { drawLine(p.accent, Offset(0f, size.height), Offset(size.width, size.height), 5f) } else Modifier)) {
-                    Text("${item.category.name}  ${item.books}", color = if (item == type) p.accentText else p.secondary)
-                }
-            }
-        }
+    Column(modifier.fillMaxSize().background(p.ground)) {
         Text("Categorías de " + type.category.name.lowercase(), Modifier.padding(start = 16.dp, top = 10.dp),
             color = p.text, fontFamily = Fonts.StixSemiBold, fontSize = 28.sp)
+        Text(
+            (if (names.size == 1) "1 categoría" else "${names.size} categorías") + " · ${type.books} " + type.category.name.lowercase(),
+            Modifier.padding(start = 16.dp, bottom = 4.dp), color = p.secondary, fontSize = 13.sp, fontFamily = Fonts.Inter,
+        )
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(query, { onQuery(it); scope.launch { scroll.scrollToItem(0) } },
                 Modifier.weight(1f), singleLine = true, placeholder = { Text("Categoría o título", fontSize = 13.sp) },
