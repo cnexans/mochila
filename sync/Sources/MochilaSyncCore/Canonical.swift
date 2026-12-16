@@ -72,7 +72,13 @@ public enum CanonicalJSON {
 extension SHA256Hex {
     /// SHA-256 of exactly these bytes (WIRE.md: a digest covers the exact bytes, before any decoding).
     public static func digest(of bytes: some DataProtocol) -> SHA256Hex {
-        let hex = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
-        return SHA256Hex(hex)!
+        let digits = Array("0123456789abcdef".utf8)
+        var hex: [UInt8] = []
+        hex.reserveCapacity(64)
+        for byte in SHA256.hash(data: bytes) {
+            hex.append(digits[Int(byte >> 4)])
+            hex.append(digits[Int(byte & 0x0F)])
+        }
+        return SHA256Hex(String(decoding: hex, as: UTF8.self))!
     }
 }

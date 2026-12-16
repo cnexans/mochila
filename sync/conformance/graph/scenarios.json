@@ -1,0 +1,884 @@
+{
+ "description": "Revision graph classification (RFC «Reconciliation», «Session protocol v1»). Labels stand for values: a revision label L is the UUID formed by the first 16 bytes of SHA-256('rev:' + L) (8-4-4-4-12, lowercase); a digest label D is SHA-256('manifest:' + D). 'local' and 'remote' are a revision label, whose digest label is the same, or [revision, digest]. Each record is [rev, parents] or [rev, parents, digest]. Each chain adds records prefix1..prefixN, where prefix1 has the parent 'parent' (or none) and prefixK has prefix(K-1). 'expect' gives the relation of local to remote: same, ancestor (local advances to remote), descendant (remote advances to local), divergent with its verified base, unknown_base (disjoint, budget or multiple_bases; requires review), needs_history with the missing revisions, or abort (cycle or digest_mismatch).",
+ "budget": 4096,
+ "scenarios": [
+  {
+   "name": "rfc-a-and-b-diverge-from-r1",
+   "local": "r2",
+   "remote": "r3",
+   "records": [
+    [
+     "r1",
+     []
+    ],
+    [
+     "r2",
+     [
+      "r1"
+     ]
+    ],
+    [
+     "r3",
+     [
+      "r1"
+     ]
+    ]
+   ],
+   "expect": {
+    "relation": "divergent",
+    "base": "r1"
+   }
+  },
+  {
+   "name": "rfc-b-and-a-diverge-from-r1",
+   "local": "r3",
+   "remote": "r2",
+   "records": [
+    [
+     "r1",
+     []
+    ],
+    [
+     "r2",
+     [
+      "r1"
+     ]
+    ],
+    [
+     "r3",
+     [
+      "r1"
+     ]
+    ]
+   ],
+   "expect": {
+    "relation": "divergent",
+    "base": "r1"
+   }
+  },
+  {
+   "name": "rfc-a-advances-to-merge-r4",
+   "local": "r2",
+   "remote": "r4",
+   "records": [
+    [
+     "r1",
+     []
+    ],
+    [
+     "r2",
+     [
+      "r1"
+     ]
+    ],
+    [
+     "r3",
+     [
+      "r1"
+     ]
+    ],
+    [
+     "r4",
+     [
+      "r2",
+      "r3"
+     ]
+    ]
+   ],
+   "expect": {
+    "relation": "ancestor"
+   }
+  },
+  {
+   "name": "rfc-merge-r4-is-ahead-of-b",
+   "local": "r4",
+   "remote": "r3",
+   "records": [
+    [
+     "r1",
+     []
+    ],
+    [
+     "r2",
+     [
+      "r1"
+     ]
+    ],
+    [
+     "r3",
+     [
+      "r1"
+     ]
+    ],
+    [
+     "r4",
+     [
+      "r2",
+      "r3"
+     ]
+    ]
+   ],
+   "expect": {
+    "relation": "descendant"
+   }
+  },
+  {
+   "name": "rfc-c-receives-r4-through-b-needs-r4",
+   "local": "r1",
+   "remote": "r4",
+   "records": [
+    [
+     "r1",
+     []
+    ]
+   ],
+   "expect": {
+    "relation": "needs_history",
+    "missing": [
+     "r4"
+    ]
+   }
+  },
+  {
+   "name": "rfc-c-receives-r4-through-b-needs-parents",
+   "local": "r1",
+   "remote": "r4",
+   "records": [
+    [
+     "r1",
+     []
+    ],
+    [
+     "r4",
+     [
+      "r2",
+      "r3"
+     ]
+    ]
+   ],
+   "expect": {
+    "relation": "needs_history",
+    "missing": [
+     "r2",
+     "r3"
+    ]
+   }
+  },
+  {
+   "name": "rfc-c-receives-r4-through-b-advances",
+   "local": "r1",
+   "remote": "r4",
+   "records": [
+    [
+     "r1",
+     []
+    ],
+    [
+     "r2",
+     [
+      "r1"
+     ]
+    ],
+    [
+     "r3",
+     [
+      "r1"
+     ]
+    ],
+    [
+     "r4",
+     [
+      "r2",
+      "r3"
+     ]
+    ]
+   ],
+   "expect": {
+    "relation": "ancestor"
+   }
+  },
+  {
+   "name": "rfc-c-meets-a-at-r4",
+   "local": "r4",
+   "remote": "r4",
+   "records": [
+    [
+     "r1",
+     []
+    ],
+    [
+     "r2",
+     [
+      "r1"
+     ]
+    ],
+    [
+     "r3",
+     [
+      "r1"
+     ]
+    ],
+    [
+     "r4",
+     [
+      "r2",
+      "r3"
+     ]
+    ]
+   ],
+   "expect": {
+    "relation": "same"
+   }
+  },
+  {
+   "name": "rfc-c-deleted-r1-while-a-merged",
+   "local": "r5",
+   "remote": "r4",
+   "records": [
+    [
+     "r1",
+     []
+    ],
+    [
+     "r2",
+     [
+      "r1"
+     ]
+    ],
+    [
+     "r3",
+     [
+      "r1"
+     ]
+    ],
+    [
+     "r4",
+     [
+      "r2",
+      "r3"
+     ]
+    ],
+    [
+     "r5",
+     [
+      "r1"
+     ]
+    ]
+   ],
+   "expect": {
+    "relation": "divergent",
+    "base": "r1"
+   }
+  },
+  {
+   "name": "same-revision-without-records",
+   "local": "r1",
+   "remote": "r1",
+   "records": [],
+   "expect": {
+    "relation": "same"
+   }
+  },
+  {
+   "name": "linear-advance",
+   "local": "r1",
+   "remote": "r3",
+   "records": [
+    [
+     "r1",
+     []
+    ],
+    [
+     "r2",
+     [
+      "r1"
+     ]
+    ],
+    [
+     "r3",
+     [
+      "r2"
+     ]
+    ]
+   ],
+   "expect": {
+    "relation": "ancestor"
+   }
+  },
+  {
+   "name": "linear-ahead",
+   "local": "r3",
+   "remote": "r1",
+   "records": [
+    [
+     "r1",
+     []
+    ],
+    [
+     "r2",
+     [
+      "r1"
+     ]
+    ],
+    [
+     "r3",
+     [
+      "r2"
+     ]
+    ]
+   ],
+   "expect": {
+    "relation": "descendant"
+   }
+  },
+  {
+   "name": "divergent-with-deeper-base",
+   "local": "r3",
+   "remote": "r4",
+   "records": [
+    [
+     "r1",
+     []
+    ],
+    [
+     "r2",
+     [
+      "r1"
+     ]
+    ],
+    [
+     "r3",
+     [
+      "r2"
+     ]
+    ],
+    [
+     "r4",
+     [
+      "r2"
+     ]
+    ]
+   ],
+   "expect": {
+    "relation": "divergent",
+    "base": "r2"
+   }
+  },
+  {
+   "name": "divergence-without-common-base",
+   "local": "x2",
+   "remote": "y2",
+   "records": [
+    [
+     "x1",
+     []
+    ],
+    [
+     "x2",
+     [
+      "x1"
+     ]
+    ],
+    [
+     "y1",
+     []
+    ],
+    [
+     "y2",
+     [
+      "y1"
+     ]
+    ]
+   ],
+   "expect": {
+    "relation": "unknown_base",
+    "reason": "disjoint"
+   }
+  },
+  {
+   "name": "criss-cross-merges-have-two-bases",
+   "local": "m1",
+   "remote": "m2",
+   "records": [
+    [
+     "r1",
+     []
+    ],
+    [
+     "b1",
+     [
+      "r1"
+     ]
+    ],
+    [
+     "b2",
+     [
+      "r1"
+     ]
+    ],
+    [
+     "m1",
+     [
+      "b1",
+      "b2"
+     ]
+    ],
+    [
+     "m2",
+     [
+      "b2",
+      "b1"
+     ]
+    ]
+   ],
+   "expect": {
+    "relation": "unknown_base",
+    "reason": "multiple_bases"
+   }
+  },
+  {
+   "name": "merge-parent-found-before-missing-branch",
+   "local": "r2",
+   "remote": "r4",
+   "records": [
+    [
+     "r1",
+     []
+    ],
+    [
+     "r2",
+     [
+      "r1"
+     ]
+    ],
+    [
+     "r4",
+     [
+      "r2",
+      "r3"
+     ]
+    ]
+   ],
+   "expect": {
+    "relation": "ancestor"
+   }
+  },
+  {
+   "name": "missing-intermediate-revision",
+   "local": "r1",
+   "remote": "r3",
+   "records": [
+    [
+     "r1",
+     []
+    ],
+    [
+     "r3",
+     [
+      "r2"
+     ]
+    ]
+   ],
+   "expect": {
+    "relation": "needs_history",
+    "missing": [
+     "r2"
+    ]
+   }
+  },
+  {
+   "name": "unknown-remote-head",
+   "local": "r2",
+   "remote": "r9",
+   "records": [
+    [
+     "r1",
+     []
+    ],
+    [
+     "r2",
+     [
+      "r1"
+     ]
+    ]
+   ],
+   "expect": {
+    "relation": "needs_history",
+    "missing": [
+     "r9"
+    ]
+   }
+  },
+  {
+   "name": "history-of-4096-records-is-complete",
+   "local": "c1",
+   "remote": "c4096",
+   "records": [],
+   "chains": [
+    {
+     "prefix": "c",
+     "count": 4096,
+     "parent": null
+    }
+   ],
+   "expect": {
+    "relation": "ancestor"
+   }
+  },
+  {
+   "name": "history-of-4097-records-is-incomplete",
+   "local": "c1",
+   "remote": "c4097",
+   "records": [],
+   "chains": [
+    {
+     "prefix": "c",
+     "count": 4097,
+     "parent": null
+    }
+   ],
+   "expect": {
+    "relation": "unknown_base",
+    "reason": "budget"
+   }
+  },
+  {
+   "name": "local-history-of-4097-records-is-incomplete",
+   "local": "c4097",
+   "remote": "c1",
+   "records": [],
+   "chains": [
+    {
+     "prefix": "c",
+     "count": 4097,
+     "parent": null
+    }
+   ],
+   "expect": {
+    "relation": "unknown_base",
+    "reason": "budget"
+   }
+  },
+  {
+   "name": "local-history-of-4096-records-is-complete",
+   "local": "c4096",
+   "remote": "c1",
+   "records": [],
+   "chains": [
+    {
+     "prefix": "c",
+     "count": 4096,
+     "parent": null
+    }
+   ],
+   "expect": {
+    "relation": "descendant"
+   }
+  },
+  {
+   "name": "chain-on-top-of-rfc-history",
+   "local": "r2",
+   "remote": "k3",
+   "records": [
+    [
+     "r1",
+     []
+    ],
+    [
+     "r2",
+     [
+      "r1"
+     ]
+    ]
+   ],
+   "chains": [
+    {
+     "prefix": "k",
+     "count": 3,
+     "parent": "r2"
+    }
+   ],
+   "expect": {
+    "relation": "ancestor"
+   }
+  },
+  {
+   "name": "long-history-fast-forward-stays-within-budget",
+   "local": "c9999",
+   "remote": "c10000",
+   "records": [],
+   "chains": [
+    {
+     "prefix": "c",
+     "count": 10000,
+     "parent": null
+    }
+   ],
+   "expect": {
+    "relation": "ancestor"
+   }
+  },
+  {
+   "name": "long-history-local-ahead-stays-within-budget",
+   "local": "c10000",
+   "remote": "c9998",
+   "records": [],
+   "chains": [
+    {
+     "prefix": "c",
+     "count": 10000,
+     "parent": null
+    }
+   ],
+   "expect": {
+    "relation": "descendant"
+   }
+  },
+  {
+   "name": "long-divergent-history-needs-review",
+   "local": "x",
+   "remote": "y",
+   "records": [
+    [
+     "x",
+     [
+      "c5000"
+     ]
+    ],
+    [
+     "y",
+     [
+      "c5000"
+     ]
+    ]
+   ],
+   "chains": [
+    {
+     "prefix": "c",
+     "count": 5000,
+     "parent": null
+    }
+   ],
+   "expect": {
+    "relation": "unknown_base",
+    "reason": "budget"
+   }
+  },
+  {
+   "name": "cycle-aborts",
+   "local": "x",
+   "remote": "r3",
+   "records": [
+    [
+     "x",
+     []
+    ],
+    [
+     "r1",
+     [
+      "r3"
+     ]
+    ],
+    [
+     "r2",
+     [
+      "r1"
+     ]
+    ],
+    [
+     "r3",
+     [
+      "r2"
+     ]
+    ]
+   ],
+   "expect": {
+    "relation": "abort",
+    "reason": "cycle"
+   }
+  },
+  {
+   "name": "self-parent-aborts",
+   "local": "x",
+   "remote": "r1",
+   "records": [
+    [
+     "x",
+     []
+    ],
+    [
+     "r1",
+     [
+      "r1"
+     ]
+    ]
+   ],
+   "expect": {
+    "relation": "abort",
+    "reason": "cycle"
+   }
+  },
+  {
+   "name": "cycle-below-local-head-aborts",
+   "local": "r3",
+   "remote": "z",
+   "records": [
+    [
+     "z",
+     []
+    ],
+    [
+     "r1",
+     [
+      "r2"
+     ]
+    ],
+    [
+     "r2",
+     [
+      "r1"
+     ]
+    ],
+    [
+     "r3",
+     [
+      "r1"
+     ]
+    ]
+   ],
+   "expect": {
+    "relation": "abort",
+    "reason": "cycle"
+   }
+  },
+  {
+   "name": "head-digest-differs-from-record",
+   "local": "r1",
+   "remote": [
+    "r2",
+    "r2-forged"
+   ],
+   "records": [
+    [
+     "r1",
+     []
+    ],
+    [
+     "r2",
+     [
+      "r1"
+     ]
+    ]
+   ],
+   "expect": {
+    "relation": "abort",
+    "reason": "digest_mismatch"
+   }
+  },
+  {
+   "name": "same-revision-with-two-digests",
+   "local": "r1",
+   "remote": [
+    "r1",
+    "r1-forged"
+   ],
+   "records": [
+    [
+     "r1",
+     []
+    ]
+   ],
+   "expect": {
+    "relation": "abort",
+    "reason": "digest_mismatch"
+   }
+  },
+  {
+   "name": "record-listed-with-two-digests",
+   "local": "r1",
+   "remote": "r2",
+   "records": [
+    [
+     "r1",
+     []
+    ],
+    [
+     "r2",
+     [
+      "r1"
+     ]
+    ],
+    [
+     "r2",
+     [
+      "r1"
+     ],
+     "r2-forged"
+    ]
+   ],
+   "expect": {
+    "relation": "abort",
+    "reason": "digest_mismatch"
+   }
+  },
+  {
+   "name": "record-listed-with-two-parent-lists",
+   "local": "r1",
+   "remote": "r3",
+   "records": [
+    [
+     "r1",
+     []
+    ],
+    [
+     "r2",
+     [
+      "r1"
+     ]
+    ],
+    [
+     "r3",
+     [
+      "r2"
+     ]
+    ],
+    [
+     "r3",
+     [
+      "r1"
+     ]
+    ]
+   ],
+   "expect": {
+    "relation": "abort",
+    "reason": "digest_mismatch"
+   }
+  },
+  {
+   "name": "identical-duplicate-records-are-merged",
+   "local": "r1",
+   "remote": "r2",
+   "records": [
+    [
+     "r1",
+     []
+    ],
+    [
+     "r2",
+     [
+      "r1"
+     ]
+    ],
+    [
+     "r2",
+     [
+      "r1"
+     ]
+    ]
+   ],
+   "expect": {
+    "relation": "ancestor"
+   }
+  }
+ ]
+}

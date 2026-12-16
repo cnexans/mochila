@@ -19,7 +19,8 @@ core so that hosts which only need the codecs never link it.
 - `Sources/MochilaSyncCore`: frame codec (`Frame.swift`), strict JSON reader and compact writer (`StrictJSON.swift`),
   UUID, digest, count and type ID rules (`WireValues.swift`), the exhaustive v1 message set (`Messages.swift`) and
   canonical JSON with SHA-256 digests over exact bytes (`Canonical.swift`) and revision manifests with their record
-  descriptors (`Manifest.swift`), and per-plan type admission (`TypeAdmission.swift`).
+  descriptors (`Manifest.swift`), per-plan type admission (`TypeAdmission.swift`) and the bounded classification of
+  two document heads over their revision history (`RevisionGraph.swift`).
 - `android/core/src/main/kotlin/dev/mochila/sync`: the Kotlin twins, file for file.
 - `conformance/`: the shared corpus run by both test suites. Swift finds it through `#filePath`, Kotlin through the
   system property `mochila.sync.conformance.dir` set by Gradle.
@@ -33,6 +34,8 @@ core so that hosts which only need the codecs never link it.
     `requiredTypes`, SHA-256 and length of each valid file and the rejection code and path of each invalid one.
   - `admission/cases.json`: sessions built from two HELLO type lists and the admission outcome of each plan, judged
     from its `requiredTypes` and then from the records of a manifest in `manifests/valid`.
+  - `graph/scenarios.json`: pairs of heads over labeled revision records (including generated chains past the
+    4096-revision bound) and the expected relation.
 
 Fixtures are inputs to both implementations. Never regenerate an expected value to make a failing implementation pass.
 
