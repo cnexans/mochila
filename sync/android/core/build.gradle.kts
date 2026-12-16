@@ -1,5 +1,6 @@
-// :core — Kotlin/JVM twin of MochilaSyncCore (dev.mochila:sync-core). No Android dependencies: it runs in JVM unit
-// tests and inside the apps. Behavior is pinned by the shared corpus in ../conformance, also run by `swift test`.
+// :core — Kotlin/JVM twin of MochilaSyncCore (dev.mochila:sync-core). No Android dependencies beyond androidx.sqlite:
+// it runs in JVM unit tests and inside the apps. Behavior is pinned by the shared corpus in ../conformance, also run
+// by `swift test`.
 plugins {
     alias(libs.plugins.kotlin.jvm)
 }
@@ -21,6 +22,10 @@ kotlin {
 }
 
 dependencies {
+    // The engine writes its tables through SyncSql inside the host's own connection (androidx.sqlite, bundled driver,
+    // as in the Libreta and Lienzo cores); SyncSqlConnection.open uses the bundled driver directly.
+    api(libs.androidx.sqlite)
+    implementation(libs.androidx.sqlite.bundled)
     testImplementation(libs.junit)
 }
 

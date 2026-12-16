@@ -4,7 +4,7 @@ import PackageDescription
 // MochilaSync: the personal-device sync engine shared by Libreta and Lienzo
 // (docs/2026/12-15-sincronizacion-local/RFC.md and WIRE.md). The apps consume it by path.
 //
-// MochilaSyncCore uses Foundation and CryptoKit only and opens no sockets; network code lives in a separate target so
+// MochilaSyncCore uses Foundation, CryptoKit and sqlite3 only and opens no sockets; network code lives in a separate target so
 // that hosts which only need the codecs never link it. The Kotlin twin is android/:core (dev.mochila:sync-core).
 // Both run the shared corpus in conformance/.
 let package = Package(
@@ -14,7 +14,10 @@ let package = Package(
         .library(name: "MochilaSyncCore", targets: ["MochilaSyncCore"]),
     ],
     targets: [
-        .target(name: "MochilaSyncCore"),
+        .target(
+            name: "MochilaSyncCore",
+            linkerSettings: [.linkedLibrary("sqlite3")]
+        ),
         .testTarget(
             name: "MochilaSyncCoreTests",
             dependencies: ["MochilaSyncCore"]
