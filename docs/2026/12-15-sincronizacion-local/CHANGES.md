@@ -22,3 +22,5 @@ The [readiness review](REVIEW.md) records four prerequisites and two follow-up q
 ## 2026-12-16 · Review decisions
 
 Accepted all six comments. Updated the PRD, RFC and app specifications and added the [wire contract](WIRE.md). The [review matrix](REVIEW.md) separates documented decisions from outstanding implementation tests.
+
+Updated both [prototypes](ui/README.md) with bilateral approval, revocation and a low-space scenario.

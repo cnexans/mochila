@@ -39,17 +39,19 @@ const actions = (left,right) => `<div class="actions">${left}${right}</div>`
 const primary = (text,action) => button(text,action,'primary')
 const desc = (name,detail) => `<span>${name}<small>${detail}</small></span>`
 const row = (symbol,title,detail,action='') => `<div class="row">${icon(symbol)}${desc(title,detail)}${action}</div>`
-let pending, issue, page, linked, paused, selected, saved, mode, savedMode, resolution, timer, progress, message, trash
+let lowSpace, pending, issue, page, linked, paused, selected, saved, mode, savedMode, resolution, timer, progress, message, trash
 function start(n=0){
   names.length=size.length=4
   issue=[3,4,5].includes(n)?n:2
   pending=false
+  lowSpace=n===7
   linked=n!==0
   paused=false
-  saved=selected=n>1?[0,1,2]:[]
-  mode=savedMode=n>1?'folder':'individual'
+  saved=selected=n>1&&!lowSpace?[0,1,2]:[]
+  mode=savedMode=n>1&&!lowSpace?'folder':'individual'
   resolution='both'
   trash=true
+  if(lowSpace){selected=[0,1,2];mode='folder'}
   show(n)
 }
 function show(n, note=''){
@@ -67,26 +69,36 @@ function render(){
     ${linked?button(icon('pad')+desc('Mi iPad',issue===5?'Sin conexión':paused?'En pausa':'En la red local'),'device',page!==6?'active':''):''}
     ${button(icon('plus')+(linked?'Vincular otro':'Vincular dispositivo'),'pair',linked?'':'active')}
     ${button(icon('trash')+'Papelera','trash',page===6?'active':'')}`
-  const [title,body,controls]=[pair,selection,overview,conflict,incompatible,offline,bin][page]()
+  const [title,body,controls]=[pair,selection,overview,conflict,incompatible,offline,bin,selection][page]()
   $('article').innerHTML=`<div class="status">${icon(page===6?'trash':'wifi')}${page===6?'Biblioteca':page===5?'Red no disponible':'Red local · Casa'}</div>
     <h1>${title}</h1><div class="content">${body}${message?`<div class="notice">${message}</div>`:''}</div>${controls}`
 }
 function pair(){
-  return ['Vincular mi iPad',`<p>Abrí ${app} en ambos dispositivos y comprobá que los códigos coincidan.</p>
+  return ['Vincular mi iPad',`<p>Con la red local autorizada en ambos dispositivos, comprobá que los códigos coincidan.</p>
     ${hero}<div class="center"><small>Código de verificación</small><div class="code">482 193</div>
-    <small>El vínculo solo autoriza a ${app}.</small></div>`,
+    <small>Vincular no comparte archivos. Elegí el contenido en el siguiente paso.</small></div>`,
     actions(button('No coinciden','reject'),primary('Los códigos coinciden','accept'))]
+}
+function estimates(){
+  const mac=selected.includes(0)?124:0
+  const pad=selected.reduce((sum,i)=>i===0?sum:sum+size[i],0)
+  return [
+    {name:'Mi Mac',download:mac,peak:mac?mac+30:0,free:32000},
+    {name:'Mi iPad',download:pad,peak:pad?pad+20:0,free:lowSpace?60:8000}
+  ]
 }
 function selection(){
   const check=(label,key,detail,symbol)=>`<label class="row"><input type="checkbox" value="${key}" ${(typeof key==='number'?selected.includes(key):mode===key)?'checked':''}>${icon(symbol)}${desc(label,detail)}</label>`
-  const total=selected.reduce((sum,i)=>sum+size[i],0)
-  return ['Qué sincronizar',`<p>Elegí qué mantener al día entre mi Mac y mi iPad.</p>
+  const capacity=estimates()
+  const blocked=capacity.some(item=>item.peak>item.free)
+  return ['Qué sincronizar',`<p>Ambos dispositivos podrán editar, restaurar y eliminar lo seleccionado. Quitar el acceso conserva las copias locales.</p>
     ${check('Toda la biblioteca','all','Incluye contenido nuevo','doc')}
     ${check(book?'Universidad':'Diseño','folder',book?'Carpeta y subcarpetas':'Tablero y subtableros','folder')}
     ${names.map((name,i)=>`<div style="margin-left:${i===3?0:24}px">${check(name,i,size[i]+' MB','doc')}</div>`).join('')}
-    <div class="notice">Mi Mac recibe ${selected.includes(0)?124:0} MB · Mi iPad recibe ${total-(selected.includes(0)?124:0)} MB<br>
-    ${selected.length} de ${names.length} ${book?'libretas':'tableros'} · Quitar la selección conserva las copias locales.</div>`,
-    actions(button('Cancelar','device'),primary(selected.length?'Sincronizar':'Guardar sin sincronizar','save'))]
+    <div class="notice">${capacity.map(({name,download,peak,free})=>`<div><b>${name}</b> · Descarga ${download} MB · Necesita ${peak} MB · Libres ${free} MB
+    ${peak>free?`<strong>Faltan ${peak-free} MB. Reducí la selección o liberá espacio.</strong>`:''}</div>`).join('')}
+    <small>El espacio necesario incluye archivos temporales.</small></div>`,
+    actions(button('Cancelar','device'),blocked?'<button disabled>Sin espacio</button>':primary(selected.length?'Revisar acceso':'Guardar sin sincronizar','save'))]
 }
 function overview(){
   const running=progress!==null
@@ -105,7 +117,7 @@ function conflict(){
       `<div class="board"><div>Idea principal<br><b>${i?'Taller de otoño':'Festival de otoño'}</b></div></div>`
     return button(piece+desc(device,i?'Hoy, 14:38':'Hoy, 14:32'),'pick'+i,resolution===String(i)?'active':'')
   }).join('')
-  return ['Revisar versiones',`<p>${names[0]} · Se editó la misma ${book?'página':'tarjeta'} en ambos dispositivos.</p>
+  return ['Revisar versiones',`<p>${names[0]} · Ambas versiones están guardadas en esta Mac. Podés decidir sin conexión. Se editó la misma ${book?'página':'tarjeta'} en ambos dispositivos.</p>
     <div class="preview">${previews}</div>${button('Conservar ambas','both',resolution==='both'?'active':'')}
     <p>${resolution==='both'?'Se guardarán dos documentos independientes.':'La otra versión quedará archivada.'}</p>`,
     actions(button('Más tarde','defer'),primary('Aplicar decisión','resolve'))]
@@ -156,7 +168,17 @@ const commands={
   reject:()=>show(0,'Vinculación cancelada. No se compartió ningún archivo.'),
   accept:()=>{linked=true; edit()},
   edit,
-  save:()=>{saved=[...selected]; savedMode=mode; saved.length?sync():show(2)},
+  save:()=>{
+    if(estimates().some(item=>item.peak>item.free))return
+    const expanded=selected.some(i=>!saved.includes(i)) ||
+      (mode==='all' && savedMode!=='all') ||
+      (mode==='folder' && savedMode==='individual')
+    if(!expanded)return commands.approve()
+    const scope=mode==='all'?'Toda la biblioteca, incluido el contenido futuro':mode==='folder'?
+      (book?'Universidad y sus subcarpetas':'Diseño y sus subtableros'):selected.map(i=>names[i]).join(', ')
+    confirmAction('Confirmar en mi iPad',scope+'. Los cambios se sincronizarán en ambos sentidos. Podés revocar el acceso en cualquiera de los dispositivos.','Aprobar en mi iPad','approve')
+  },
+  approve:()=>{saved=[...selected]; savedMode=mode; saved.length?sync():show(2,'Sin acceso a documentos. Las copias locales se conservan.')},
   sync,
   pause:()=>{paused=!paused; render()},
   forget:()=>confirmAction('¿Olvidar mi iPad?','Se revocará el acceso. Las copias locales seguirán disponibles.','Olvidar','restart'),

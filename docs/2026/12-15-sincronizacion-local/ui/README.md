@@ -20,3 +20,9 @@ La barra superior sirve para comparar las apps y cargar escenarios independiente
 El prototipo representa un vínculo por código entre Mac y iPad. En pantallas angostas se adapta el diseño. La verificación por QR, los diálogos de permisos nativos y la representación específica de Android quedan pendientes. Los datos viven en memoria. No se generan credenciales ni se intercambian archivos.
 
 [Requisitos](../PRD.md) · [Protocolo](../RFC.md)
+
+## Casos de revisión del 16 de diciembre
+
+- **Permisos.** La vinculación comienza después del permiso de red simulado. Elegí una carpeta y cancelá la aprobación del iPad. No se inicia la transferencia. Aprobá luego en el iPad para habilitar ediciones en ambos sentidos. Para revocar, entrá en «Editar», desmarcá todo y guardá. No se requiere aprobación remota para retirar el acceso.
+- **Espacio insuficiente.** El iPad tiene 60 MB libres y recibe 50 MB. Necesita otros 20 MB temporales. Faltan 10 MB. Desmarcá el tercer documento para habilitar la aprobación. Las cifras son ejemplos fijos en MB decimales.
+- **Conflicto.** El ejemplo empieza con las dos versiones guardadas localmente. Representa la revisión posterior a la recepción completa. No simula el almacenamiento persistente ni el reinicio de la app.
