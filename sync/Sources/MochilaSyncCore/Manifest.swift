@@ -135,7 +135,7 @@ public struct SyncManifestError: Error, Equatable, Sendable, CustomStringConvert
 
 /// Decodes, validates and encodes manifests. Checks run in a fixed order so Swift and Kotlin report the same first
 /// failure: JSON, the member sets, each field in table order, the expected protocol, the cross-field rules and finally
-/// canonical form (WIRE.md «Manifest and records»). Must stay in step with Manifest.kt.
+/// canonical form (WIRE.md «Manifest validation»). Must stay in step with Manifest.kt.
 public enum SyncManifestCodec {
     /// Table order of the manifest fields (encoders emit them sorted, as canonical JSON requires).
     public static let fields = ["v", "adapter", "app", "doc", "rev", "author", "parents", "kind", "root", "records",

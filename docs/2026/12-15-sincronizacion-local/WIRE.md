@@ -98,6 +98,58 @@ Decoders check the body in a fixed order and report the first failure under a st
 
 Error paths name fields and indexes only, never values. Encoders refuse a message that their own decoder would reject or that exceeds one frame.
 
+## Canonical JSON
+
+Decided 2026-12-16 with the manifest codec. The [shared corpus](../../../sync/conformance/canonical) pins these rules.
+
+Manifests use canonical JSON. Object members are sorted by the UTF-8 bytes of their keys, not by UTF-16 code units. There is no whitespace. Numbers are integer literals within the signed 64-bit range. Strings use the frame escapes: `\"`, `\\`, `\b`, `\f`, `\n`, `\r` and `\t`, and lowercase `\u00xx` for other control characters. All other characters, including `/`, DEL and non-ASCII, are written as raw UTF-8. Keys and strings are never Unicode-normalized, so NFC and NFD spellings are different keys. Duplicate keys have no canonical form. The digest is the SHA-256 of these exact bytes.
+
+## Manifest validation
+
+Decided 2026-12-16. The [manifest fixtures](../../../sync/conformance/manifests) pin every rule below in Swift and Kotlin.
+
+A receiver decodes the planned manifest before requesting any other object. It rejects the manifest with INVALID_OBJECT on the first failure, checked in this order:
+
+1. UTF-8, JSON syntax and duplicate keys (`invalid_utf8`, `invalid_json`, `duplicate_key`), then a top-level object (`not_object`).
+2. Unexpected members, then missing members (`unexpected_field`, `missing_field`), at every level.
+3. Each field in table order (`wrong_type`, `invalid_value`, `duplicate_id`, `unsorted`):
+   - `v` and `adapter` range from 1 to 2^53−1, and `app` follows the HELLO rule.
+   - `parents` has zero to two distinct UUIDs.
+   - Each record is checked field by field: `id`, a syntactically valid `type`, `hash`, a `bytes` count, then `refs` (distinct and strictly ascending). Asset `mime` is lowercase `type/subtype` without parameters and at most 127 bytes. Each part starts with `[a-z0-9]` and continues with `[a-z0-9!#$&^_.+-]`. Assets are distinct and strictly ascending by hash.
+   - Record IDs, `affected` and group `members` are distinct and strictly ascending by UTF-8 bytes.
+4. `v`, `adapter` and `app` equal the negotiated values (`invalid_value`).
+5. Cross-field rules:
+   - No parent equals `rev`.
+   - For delete and exit, `root` is null, `records` is empty and `affected` is not empty.
+   - For update, restore and move, `root` names a record (`missing_ref`) and `affected` is empty.
+   - A ref never names its own record and always names a record of the manifest (`missing_ref`).
+   - Move requires a group. Delete and restore forbid one. Update and exit may belong to a move group. A group always lists its own document among `members`.
+   - Every listing of one hash, whether payload or asset, gives the same `bytes` (`inconsistent_size`).
+6. The bytes are canonical (`not_canonical`).
+
+Error paths start with `manifest` and name fields and indexes only. A type ID from another app does not make the manifest invalid. Type admission rejects it instead.
+
+## Type admission
+
+Decided 2026-12-16. The [admission fixtures](../../../sync/conformance/admission/cases.json) pin these rules.
+
+A HELLO whose `types` contain an ID outside its own `app` namespace ends negotiation with INCOMPATIBLE. The namespace is the whole label before the first dot. Each plan is then judged on its own and reported as `ERROR(UNSUPPORTED_TYPE, id)` on the first failure:
+
+1. Before requesting objects, each declared `requiredTypes` entry, in order, must belong to the session app (`cross_app`), must have been advertised by the sender (`unadvertised`, a false capability claim) and must be advertised by the receiver (`unsupported`, which covers unknown and future versions).
+2. After validating the manifest, the set recomputed from its records must equal the declared set. A record type missing from the declaration (`undeclared`) is reported before a declared type that no record uses (`overdeclared`). Deletions and exits declare an empty set.
+
+A rejected plan writes nothing and sends no acknowledgment. Other plans continue. The same plan is admitted once both peers advertise the type.
+
+## Revision graph
+
+Decided 2026-12-16. The [graph scenarios](../../../sync/conformance/graph/scenarios.json) pin this procedure. Every peer applies it independently to the records it holds for one document. Records come from its store and from HISTORY.
+
+1. The same revision listed with two digests or two parent lists aborts the document. So does a head whose digest differs from its record (`digest_mismatch`). Equal head revisions are `same` when their digests match and a mismatch otherwise.
+2. Two breadth-first searches alternate one expansion at a time, the remote search first. One looks for the local head among the remote ancestors and the other for the remote head among the local ancestors. Parents are visited in manifest order. The first hit decides `ancestor` (the local replica advances) or `descendant` (the peer advances). A revision without a known record is noted as missing and not expanded.
+3. Both heads count against the per-round bound from the start. Each newly discovered revision is added to that shared count. Reaching 4097 distinct revisions stops the traversal with an unknown base, which requires review. A fast-forward therefore stays cheap however long the history is.
+4. After the traversal, a cycle among the expanded records aborts the document (`cycle`). This check takes precedence over every other outcome.
+5. Without a hit, missing revisions are requested with WANT_HISTORY in ascending order and the classification is repeated. With both ancestries complete, the merge bases are the common revisions that are not a parent of another common revision. One base gives `divergent` with that verified base. No common revision (`disjoint`) or several bases (`multiple_bases`) gives an unknown base and requires review.
+
 ## Byte vectors
 
 Hexadecimal examples include the big-endian length and kind. Both implementations must decode the same bytes. Whitespace and key order in other valid JSON encodings may differ.

@@ -84,7 +84,7 @@ private typealias MC = SyncManifestException.Code
 /**
  * Decodes, validates and encodes manifests. Checks run in a fixed order so Swift and Kotlin report the same first
  * failure: JSON, the member sets, each field in table order, the expected protocol, the cross-field rules and finally
- * canonical form (WIRE.md «Manifest and records»). Must stay in step with Manifest.swift.
+ * canonical form (WIRE.md «Manifest validation»). Must stay in step with Manifest.swift.
  */
 object SyncManifestCodec {
     /** Table order of the manifest fields (encoders emit them sorted, as canonical JSON requires). */
