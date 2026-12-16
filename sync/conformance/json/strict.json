@@ -1,0 +1,275 @@
+{
+ "description": "Strict JSON reader and compact writer cases (WIRE.md «Session and grants»). Inputs are UTF-8 'text' or raw 'hex'. Valid cases list the writer's exact output in 'encoded'.",
+ "cases": [
+  {
+   "name": "compact object keeps member order",
+   "text": "{\"b\":1,\"a\":[true,false,null]}",
+   "encoded": "{\"b\":1,\"a\":[true,false,null]}"
+  },
+  {
+   "name": "whitespace between tokens",
+   "text": " \t\r\n{ \"a\" : [ 1 , -2 ] , \"b\" : { } }\n",
+   "encoded": "{\"a\":[1,-2],\"b\":{}}"
+  },
+  {
+   "name": "int64 bounds",
+   "text": "[9223372036854775807,-9223372036854775808,0]",
+   "encoded": "[9223372036854775807,-9223372036854775808,0]"
+  },
+  {
+   "name": "escapes are decoded and re-escaped minimally",
+   "text": "\"\\\"\\\\\\/\\b\\f\\n\\r\\t\\u0001\\u001f\\u00e9\\u20ac\"",
+   "encoded": "\"\\\"\\\\/\\b\\f\\n\\r\\t\\u0001\\u001fé€\""
+  },
+  {
+   "name": "surrogate pair escape",
+   "text": "\"\\ud83d\\ude00\"",
+   "encoded": "\"😀\""
+  },
+  {
+   "name": "raw non-ascii utf-8",
+   "text": "\"Cuaderno «é» 😀\"",
+   "encoded": "\"Cuaderno «é» 😀\""
+  },
+  {
+   "name": "uppercase hex escape",
+   "text": "\"\\u00C9\"",
+   "encoded": "\"É\""
+  },
+  {
+   "name": "nul escape",
+   "text": "\"a\\u0000b\"",
+   "encoded": "\"a\\u0000b\""
+  },
+  {
+   "name": "delete character stays raw",
+   "text": "\"\"",
+   "encoded": "\"\""
+  },
+  {
+   "name": "nesting at depth limit",
+   "text": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+   "encoded": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"
+  },
+  {
+   "name": "keys that differ only by normalization are distinct",
+   "text": "{\"é\":1,\"é\":2}",
+   "encoded": "{\"é\":1,\"é\":2}"
+  },
+  {
+   "name": "top-level scalar",
+   "text": "7",
+   "encoded": "7"
+  },
+  {
+   "name": "empty input",
+   "text": "",
+   "error": "invalid_json"
+  },
+  {
+   "name": "only whitespace",
+   "text": "  ",
+   "error": "invalid_json"
+  },
+  {
+   "name": "trailing value",
+   "text": "{} {}",
+   "error": "invalid_json"
+  },
+  {
+   "name": "trailing comma in object",
+   "text": "{\"a\":1,}",
+   "error": "invalid_json"
+  },
+  {
+   "name": "trailing comma in array",
+   "text": "[1,]",
+   "error": "invalid_json"
+  },
+  {
+   "name": "fraction",
+   "text": "1.5",
+   "error": "invalid_json"
+  },
+  {
+   "name": "integral fraction",
+   "text": "1.0",
+   "error": "invalid_json"
+  },
+  {
+   "name": "exponent",
+   "text": "1e3",
+   "error": "invalid_json"
+  },
+  {
+   "name": "uppercase exponent",
+   "text": "1E3",
+   "error": "invalid_json"
+  },
+  {
+   "name": "negative zero",
+   "text": "-0",
+   "error": "invalid_json"
+  },
+  {
+   "name": "leading zero",
+   "text": "01",
+   "error": "invalid_json"
+  },
+  {
+   "name": "plus sign",
+   "text": "+1",
+   "error": "invalid_json"
+  },
+  {
+   "name": "bare minus",
+   "text": "-",
+   "error": "invalid_json"
+  },
+  {
+   "name": "above int64",
+   "text": "9223372036854775808",
+   "error": "invalid_json"
+  },
+  {
+   "name": "below int64",
+   "text": "-9223372036854775809",
+   "error": "invalid_json"
+  },
+  {
+   "name": "nesting beyond depth limit",
+   "text": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+   "error": "invalid_json"
+  },
+  {
+   "name": "unquoted key",
+   "text": "{a:1}",
+   "error": "invalid_json"
+  },
+  {
+   "name": "single quotes",
+   "text": "{'a':1}",
+   "error": "invalid_json"
+  },
+  {
+   "name": "raw control character in string",
+   "text": "\"a\tb\"",
+   "error": "invalid_json"
+  },
+  {
+   "name": "raw newline in string",
+   "text": "\"a\nb\"",
+   "error": "invalid_json"
+  },
+  {
+   "name": "unknown escape",
+   "text": "\"\\x41\"",
+   "error": "invalid_json"
+  },
+  {
+   "name": "short unicode escape",
+   "text": "\"\\u12\"",
+   "error": "invalid_json"
+  },
+  {
+   "name": "lone high surrogate escape",
+   "text": "\"\\ud800\"",
+   "error": "invalid_json"
+  },
+  {
+   "name": "lone low surrogate escape",
+   "text": "\"\\udc00\"",
+   "error": "invalid_json"
+  },
+  {
+   "name": "high surrogate followed by non-surrogate",
+   "text": "\"\\ud800\\u0041\"",
+   "error": "invalid_json"
+  },
+  {
+   "name": "unterminated string",
+   "text": "\"abc",
+   "error": "invalid_json"
+  },
+  {
+   "name": "unterminated object",
+   "text": "{\"a\":1",
+   "error": "invalid_json"
+  },
+  {
+   "name": "misspelled literal",
+   "text": "nul",
+   "error": "invalid_json"
+  },
+  {
+   "name": "capitalized literal",
+   "text": "True",
+   "error": "invalid_json"
+  },
+  {
+   "name": "byte order mark",
+   "hex": "efbbbf7b7d",
+   "error": "invalid_json"
+  },
+  {
+   "name": "NaN",
+   "text": "NaN",
+   "error": "invalid_json"
+  },
+  {
+   "name": "duplicate key",
+   "text": "{\"a\":1,\"a\":2}",
+   "error": "duplicate_key"
+  },
+  {
+   "name": "duplicate key in nested object",
+   "text": "{\"a\":{\"b\":1,\"b\":1}}",
+   "error": "duplicate_key"
+  },
+  {
+   "name": "duplicate key through escape",
+   "text": "{\"v\":1,\"\\u0076\":2}",
+   "error": "duplicate_key"
+  },
+  {
+   "name": "invalid utf-8 byte",
+   "hex": "22ff22",
+   "error": "invalid_utf8"
+  },
+  {
+   "name": "lone continuation byte",
+   "hex": "228022",
+   "error": "invalid_utf8"
+  },
+  {
+   "name": "overlong slash",
+   "hex": "22c0af22",
+   "error": "invalid_utf8"
+  },
+  {
+   "name": "overlong three-byte",
+   "hex": "22e080af22",
+   "error": "invalid_utf8"
+  },
+  {
+   "name": "encoded surrogate",
+   "hex": "22eda08022",
+   "error": "invalid_utf8"
+  },
+  {
+   "name": "above U+10FFFF",
+   "hex": "22f490808022",
+   "error": "invalid_utf8"
+  },
+  {
+   "name": "truncated sequence",
+   "hex": "22e28222",
+   "error": "invalid_utf8"
+  },
+  {
+   "name": "invalid utf-8 outside strings wins over syntax",
+   "hex": "7bff7d",
+   "error": "invalid_utf8"
+  }
+ ]
+}

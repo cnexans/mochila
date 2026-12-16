@@ -1,0 +1,36 @@
+# MochilaSync
+
+Shared engine for serverless personal-device sync between instances of the same app (Libreta ↔ Libreta,
+Lienzo ↔ Lienzo) over a LAN or hotspot. The design lives in
+[docs/2026/12-15-sincronizacion-local](../docs/2026/12-15-sincronizacion-local): the [RFC](../docs/2026/12-15-sincronizacion-local/RFC.md)
+describes the architecture and the [wire contract](../docs/2026/12-15-sincronizacion-local/WIRE.md) the exact bytes.
+
+The engine is written twice, once per platform, and both copies must behave identically:
+
+| Part | Swift (Package.swift) | Kotlin (android/) |
+| --- | --- | --- |
+| Codecs, messages and engine state, no sockets | `MochilaSyncCore` | `:core` (`dev.mochila:sync-core`) |
+
+Libreta and Lienzo consume the package by path, the way Lecturas consumes Libreta. Network code is kept out of the
+core so that hosts which only need the codecs never link it.
+
+## Layout
+
+- `Sources/MochilaSyncCore`: strict JSON reader and compact writer.
+- `android/core/src/main/kotlin/dev/mochila/sync`: the Kotlin twins, file for file.
+- `conformance/`: the shared corpus run by both test suites. Swift finds it through `#filePath`, Kotlin through the
+  system property `mochila.sync.conformance.dir` set by Gradle.
+  - `json/strict.json`: strict JSON acceptance, rejection codes and exact writer output.
+
+Fixtures are inputs to both implementations. Never regenerate an expected value to make a failing implementation pass.
+
+## Commands
+
+```
+make test          # swift test, then gradle :core:test
+make conformance   # only the corpus-driven suites
+make make-check    # self-check of the Makefile, wrapper and corpus layout
+```
+
+Gradle always runs with Android Studio's JBR (`JAVA_HOME` overrides it). Kotlin is pinned to 2.1.0 and the wrapper to
+Gradle 8.11.1, as in the app builds.
