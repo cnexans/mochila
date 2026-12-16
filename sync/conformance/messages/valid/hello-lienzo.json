@@ -1,0 +1,1 @@
+{"type":"HELLO","v":1,"app":"lienzo","adapter":1,"features":["moves","review.v1"],"types":["lienzo.root.v1","lienzo.connection.v1","lienzo.board.v1","lienzo.note.v1"],"maxBytes":9007199254740991}

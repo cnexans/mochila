@@ -16,12 +16,15 @@ core so that hosts which only need the codecs never link it.
 
 ## Layout
 
-- `Sources/MochilaSyncCore`: frame codec (`Frame.swift`), strict JSON reader and compact writer (`StrictJSON.swift`).
+- `Sources/MochilaSyncCore`: frame codec (`Frame.swift`), strict JSON reader and compact writer (`StrictJSON.swift`),
+  UUID, digest, count and type ID rules (`WireValues.swift`) and the exhaustive v1 message set (`Messages.swift`).
 - `android/core/src/main/kotlin/dev/mochila/sync`: the Kotlin twins, file for file.
 - `conformance/`: the shared corpus run by both test suites. Swift finds it through `#filePath`, Kotlin through the
   system property `mochila.sync.conformance.dir` set by Gradle.
   - `frames.json`: the WIRE byte vectors verbatim, the size boundaries of both frame kinds and malformed headers.
   - `json/strict.json`: strict JSON acceptance, rejection codes and exact writer output.
+  - `messages/{valid,invalid}`: one control message body per file. `messages/expected.json` gives the type of each
+    valid file (and whether the encoder must reproduce it byte for byte) and the rejection code of each invalid one.
 
 Fixtures are inputs to both implementations. Never regenerate an expected value to make a failing implementation pass.
 
