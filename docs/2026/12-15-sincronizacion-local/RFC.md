@@ -22,20 +22,32 @@ Use random UUIDs for installation, document, entity, operation and revision IDs.
 
 Persist per-peer app grants, inbound selection roots, last acknowledged heads, pending transfers and durable receipts. Track changes transactionally across UI, CLI, MCP, undo, restore and import. Ignore derived search indexes and cache writes. Assign a local generation on mutation. Export a consistent read at that generation. Receiving a revision preserves its ID, allowing onward propagation without creating an echo.
 
-For each direction intersect the sender's authorized roots with the receiver's subscriptions. Offer only authorized root metadata for selection. Expand library and recursive roots over current descendants, union explicit selections and deduplicate by logical ID. New children inherit recursive coverage. Explicit document selections follow moves within grants. Recheck authorization at commit and before every blob request.
+### Bilateral grants
+
+Pairing authenticates a device. Each app starts with zero content access. Either peer may offer local roots. Only disclose the proposed IDs, titles and kinds to the authenticated peer. Both screens confirm the exact selection for this pair. One grant authorizes reading, editing, restoring and deleting those roots in both directions. Edits return without another subscription. Library scope unions both libraries after preview. Independent pairs A–B and B–C can cover different subsets. Onward transfer requires another approved grant.
+
+Bind approvals to one immutable proposal and fresh UUID epoch. The lower fingerprint serializes concurrent proposals. Activate after both confirmations. Compare epochs before inventory on reconnect. A mismatch suspends transfer until reconciled. Expansion always requires both approvals. Either side may narrow or revoke immediately, invalidate the epoch, cancel affected work and notify the peer at the next authenticated encounter. Never wait for the other device to stop access. Cancelled proposals preserve the previous agreement except for revoked access. Forgotten peers must pair again.
+
+ Expand library and recursive roots over current descendants, union explicit selections and deduplicate by logical ID. New children inherit recursive coverage. Explicit document selections follow moves within grants. Recheck authorization at commit and before every blob request.
 
 A move carries old and new parent IDs only where visible. Send a scope exit without revealing a private destination when coverage ends. Preserve detached local content and require review of divergent edits on relink. A missing item in inventory never means deletion. First pairing of existing libraries keeps independent lineages separate. Require confirmation to link suspected duplicates and preserve both when no common base exists.
 
+### Consent and lifecycle
+
+Default off per app. Require consent before browsing, advertising, listening or exchanging data. Stop all four on pause, permission loss or background entry. Cancel retries and close connections. Preserve durable receipts and verified partial objects subject to grants. Recheck permission on foreground entry. A manual request while paused allows one foreground encounter with the specified trusted device and leaves pause enabled. If the other device is paused it must also start a manual encounter locally.
+
 ## Session protocol v1
 
-Frames use a four-byte unsigned big-endian length including one kind byte. Kind 1 is UTF-8 JSON up to 64 KiB. Kind 2 is 1–262144 bytes of raw data for the current requested object. Stream one object at a time. Reject invalid lengths before allocation, duplicate keys, illegal transitions and unsupported major versions. Use lowercase UUIDs and hex SHA-256 digests. Counts are nonnegative integers up to 2^53−1. Every control message has a `type`. The TLS initiator sends its inventory first. Reverse roles for the second direction after processing the first.
+The [wire contract](WIRE.md) specifies fields, version boundaries and test vectors.
+
+Frames use a four-byte unsigned big-endian length including one kind byte. Kind 1 is UTF-8 JSON up to 64 KiB. Kind 2 is 1–262144 bytes of raw data for the current requested object. Stream one object at a time. Reject invalid lengths before allocation, duplicate keys, illegal transitions and unsupported major versions. Use lowercase UUIDs and hex SHA-256 digests. Counts are nonnegative integers up to 2^53−1. Every control message has a `type`. The TLS initiator sends its inventory first. Exchange both inventories and capacity decisions before streaming payloads in initiator-first order.
 
 | Phase | Messages and required fields | Effect |
 | --- | --- | --- |
 | Negotiate | `HELLO(v,app,adapter,features,types,maxBytes)` | Require matching app and compatible adapter. Use only common features |
-| Select | `ROOTS(entries)`, `SUBSCRIBE(roots,recursive)`, `SCOPE(epoch)` | Bind the round to the approved selection generation |
+| Select | `ROOTS(entries)`, `SUBSCRIBE(epoch,roots)`, `SCOPE(epoch,state)` | Bind the round to the approved selection generation |
 | Compare | `HEADS(entries)`, `HISTORY(doc,rev,parents,digest)` | Compare document heads and request missing ancestry via `WANT_HISTORY(doc,rev)` |
-| Plan | `PLAN(id,doc,base,head,epoch,manifestHash,bytes,requiredTypes)` | Bind operation to expected destination head, nullable for new content |
+| Plan | `PLAN(id,doc,base,head,epoch,manifestHash,bytes,requiredTypes,mode)` | Bind operation to expected destination head, nullable for new content |
 | Transfer | `WANT(hash,offset)`, `DATA(hash,offset,length)`, binary frames, `END(hash)` | Fetch manifest first, then missing authorized objects |
 | Apply | `COMMITTED(id,doc,head,manifestHash)` or `CONFLICT(id,heads)` | Advance only acknowledged entries. Continue with independent documents |
 | Finish | `DONE(epoch)` | Release snapshot and record peer status after both directions finish |
@@ -56,13 +68,19 @@ HELLO advertises only IDs with working encoders, decoders and validators. PLAN l
 
 Test a new native enum case without a mapping (compilation must fail), duplicate IDs, cross-app IDs, future versions, false capability claims and a mixed document with one unsupported record. Assert no partial writes or acknowledgment and successful retry after upgrade.
 
+## Space reservation
+
+Before initial payload transfer, inventory authorized objects and deduplicate missing hashes per receiver across plans. Display download separately from peak additional local space. Peak equals missing staging bytes plus maximum concurrent scratch, extra final copies, journal growth and safety reserve. Count same-volume renames once. Existing files already reduce free space. Include archive costs. Unknown bounds block transfer until measured. Compare exact bytes locally and disclose only rounded totals and readiness to the approved peer.
+
+Both receivers must be ready. Reserve locally and recheck before writing and committing. On NO_SPACE release reservations, preserve current content, offer smaller selections or retry and recompute estimates on both ends. Later rounds may defer individual plans. Never undo other durable commits.
+
 ## Incremental transfer and recovery
 
 A manifest describes the root, schema version, parent revisions and a sorted list of logical entity IDs, kinds, sizes, hashes and dependencies. Hash exact immutable bytes. Forward those bytes unchanged. Define canonical serialization and golden vectors shared by Swift and Kotlin before enabling independently generated merge revisions. Separate binary assets from records. A pen stroke changes an element and its containing metadata. The existing PDF remains addressable by its digest.
 
 Request only missing objects referenced by the authorized manifest. Never expose a general hash lookup. Resume a partial object only for the same digest and verified local prefix length. Verify the entire object before use. Enforce disk, decoded size, schema and reference limits. Stage assets privately, then recheck the destination generation, dirty editor state and grant epoch under the write lock. Defer if unsaved edits exist. Commit document data, mappings, history and receipt in one SQLite transaction after assets are durable. Remove orphaned staging files on startup.
 
-A lost acknowledgment triggers a retry with the same operation ID. Return the stored receipt for an identical plan without reapplying it. Reject changed metadata under a reused ID. Compare current heads again after replay. Equal heads transfer no document payload. A failed document never prevents progress on independent ones.
+A lost acknowledgment triggers a retry with the same operation ID. Return the stored receipt for an identical plan without reapplying it. Reject changed metadata under a reused ID. Compare current heads again after replay. Equal heads transfer no document payload. After admission, a failed document never prevents progress on independent ones.
 
 ## Reconciliation
 
@@ -76,13 +94,32 @@ A lost acknowledgment triggers a retry with the same operation ID. Return the st
 
 Compare changes since the common base. Initially allow independent Libreta pages or distinct Lienzo cards only when neither side changed shared ordering, ownership, connections or referenced dependencies. Validate the combined graph and all assets. Never guess at text, stroke or layout merges. One coordinator per pair, chosen by fingerprint, proposes a two-parent revision. Recheck both heads before acceptance. Concurrent equivalent proposals from different pairs can be joined by identical manifest and common lineage. Otherwise defer to review.
 
-For manual resolution archive both inputs locally before advancing. Choosing one creates a revision with both parents. Keeping both additionally forks one branch under a fresh document ID. Replicate the decision. A later unseen edit remains a conflict. Pending branches stay accessible until resolution.
+### Durable review
+
+On CONFLICT each peer requests the missing head with WANT_BRANCH. Respond with PLAN in review mode and the standard authenticated object flow. Validate types, scope, hashes, asset closure and capacity as for apply. Persist the remote snapshot, pin the local input and assets and save a comparison keyed by document and unordered head pair in one transaction. Leave the active head unchanged. Send STORED only after durability. Replay returns the same receipt. STORED never advances the applied cursor or substitutes for COMMITTED.
+
+Until both inputs are durable show «Esperando la otra versión» and disable resolution. Resume interrupted copies at the next authorized encounter. Once captured allow offline review across restart. Exempt pending inputs from trash cleanup. If local work advances, retain both inputs and recompute against the latest head. Revocation stops propagation while retaining saved local versions.
+
+For manual resolution archive both inputs locally before advancing. Choosing one creates a revision with both parents. Keeping both additionally forks one branch under a fresh document ID. Commit resolution, fork mapping and outgoing change together. Replicate on reconnect with the same fork ID on retry. A fork outside recursive scope stays local until explicitly included. A later unseen edit remains a conflict. Pending branches stay accessible until resolution.
 
 Example — A and B share r1. A writes r2 on page 1 and B writes r3 on page 4. A verified merge yields r4 with parents r2 and r3. C receives r4 through B. When C meets A, both advertise r4 and send no objects. If C independently deleted r1, the deletion and r4 require review.
 
 ### Deletion and restore
 
 Record deletion as a revision with an explicit affected-ID set. Check every affected descendant for concurrent work before applying a subtree deletion. If any diverged, hold the subtree for review. Removing a reference alone never deletes its target. Retain restorable payloads for 30 days after local receipt. Keep compact deletion markers beyond expiry to prevent resurrection by long-offline devices. Restore creates a descendant of the deletion and supplies missing objects. Defer marker compaction until a safe rebootstrap policy exists.
+
+### Lienzo moves across grants
+
+Capture child, old and new parent heads and ownership cards together. References never confer ownership. Project each move per peer before encoding. Assign a distinct revision UUID to each different projected manifest, persist its mapping to the source change and reuse it on retry. Never advertise different digests for one revision. When visibility expands reconcile the projected lineage against the full tree before updating. Never include a hidden parent ID, title, hash or path in records, history or dependency requests.
+
+| Visible parents | Apply together |
+| --- | --- |
+| Both | Remove old ownership card, update child parent, install destination card and rebuild links |
+| Source only | Remove old ownership and detach the retained child to the local root. Send a scope exit without destination metadata |
+| Destination only | Install authorized child and destination card together. Reuse existing child identity. Omit source metadata |
+| Neither | Send nothing unless the child has its own grant. Represent it as a local root |
+
+Stage out-of-order parts privately. Validate all visible generations, single ownership, acyclicity and card references before publishing in one transaction. Acknowledge only after group commit. Retry by stable group ID. A stale base holds the group for review with the prior graph intact. Never interpret a projected move as a child deletion.
 
 ## Adapter obligations
 

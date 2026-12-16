@@ -12,9 +12,9 @@ The same experience applies to Lienzo boards. Each device keeps an editable offl
 
 ## First use
 
-1. Open «Mis dispositivos → Vincular dispositivo» in the same app on both devices. Connect to the same LAN or phone hotspot. Internet access is optional.
+1. Enable local networking separately in each app. Until consent, sync stays silent. Open «Mis dispositivos → Vincular dispositivo» in the same app on both devices. Connect to the same LAN or phone hotspot. Internet access is optional.
 2. Scan a QR or compare the displayed code on both screens. Approve both ends. A remembered device may be recognizable in the other Mochila app where supported. Each app requires its own permission.
-3. Choose what this device will keep. Show the incoming and outgoing selections, estimated download and available space before the initial exchange. Start with nothing selected. Allow either device to limit what the other may access.
+3. Choose what this device will keep. Show the incoming and outgoing selections, estimated download and available space before the initial exchange. Start with nothing selected. Both screens approve one selection for this pair. Edits return automatically. Either side can revoke access immediately. Expanding access requires both approvals again.
 4. Show «Sincronizando» with progress, then «Al día con Mac» and the last successful encounter. Unreachable devices retain their own last contact time. Never claim every device is current based on a single encounter.
 
 | Selection | Libreta | Lienzo |
@@ -27,16 +27,26 @@ A board selected alone may contain a reference to an unselected child. Show «Fu
 
 ## Daily behavior
 
-- **Automatic by default.** While both apps are open, discover trusted devices on launch, foreground entry, network recovery and after saved edits settle. «Sincronizar ahora» always allows a specific peer and retries pending changes. If discovery fails, offer a direct local QR connection. Explain permission denial and network isolation separately.
+- **Automatic after opt-in.** While both apps are open, discover trusted devices on launch, foreground entry, network recovery and after saved edits settle. «Sincronizar ahora» always allows a specific peer and retries pending changes. If discovery fails, offer a direct local QR connection. Explain permission denial and network isolation separately.
 - **Independent selections.** The Mac may hold everything, the iPad one course and Android two documents. New descendants, renames and moves inside a selected tree propagate automatically. Moving out stops future updates on devices that lose coverage. Keep their local copy detached with a notice. Deselecting never deletes remote data.
-- **Two-way edits.** Show pending changes offline. Merge independent pages or cards only when the result can be verified. For ambiguity show «Revisar versiones» with device, preview and change summary. Offer either version or both. Deferring preserves both and lets unrelated documents sync.
+- **Two-way edits.** Show pending changes offline. Enable offline comparison only after both versions are saved locally. Merge independent pages or cards only when the result can be verified. For ambiguity show «Revisar versiones» with device, preview and change summary. Offer either version or both. Deferring preserves both and lets unrelated documents sync.
 - **Deletion and recovery.** Move synchronized deletions to «Papelera» on each device for 30 days from local receipt. A concurrent edit requires review. Restoring syncs the recovered document. Explain the affected subtree before deleting a container.
-- **Control.** «Pausar» stops automatic sessions. «Olvidar dispositivo» disconnects the peer and clears its local authorization. Previously received content remains available. A lost device cannot be wiped remotely. Revocation on disconnected peers requires local action there.
+- **Control.** «Pausar» stops discovery and automatic sessions. An explicit manual request permits one foreground round and leaves pause enabled. «Olvidar dispositivo» disconnects the peer and clears its local authorization. Previously received content remains available. A lost device cannot be wiped remotely. Revocation on disconnected peers requires local action there.
+
+## Before the first transfer
+
+Show download, peak required space and available storage per device. If either lacks space, identify it, show the deficit and keep the selection editable. Recheck after reducing the selection. Start only when both are ready. On a move outside selection keep the local copy without revealing the private destination.
 
 ## Acceptance scenarios
 
 | Scenario | Required result |
 | --- | --- |
+| Different libraries | Approve one notebook, edit on iPad and see changes return to Mac. Revoke from either end. Further edits stay local |
+| Offline conflict | Capture both versions, disconnect, restart, resolve offline and reconnect. Retry creates no extra copy |
+| Adapter compatibility | Each platform reads the other’s records. Unsupported structural types block the affected document before commit |
+| Consent and pause | Zero sync traffic before consent, in background and while paused except during an explicit foreground round |
+| Board move | Replay reordered parts for every visibility combination. No private destination disclosure, duplicate parent or orphan card |
+| Temporary storage | With 60 MB free, block a 50 MB download requiring 70 MB peak. Reduce selection and retry |
 | Two platforms, internet disconnected | Pair, sync in both directions, reopen editable content offline and repeat with zero document bytes |
 | Phone hotspot | Test host to client and client to client. When local traffic is blocked, explain how to switch networks without losing queued work |
 | Existing libraries | Preserve unrelated items and same-title documents. Preview possible duplicates before linking |

@@ -1,6 +1,6 @@
 # Implementation readiness review · 2026-12-16
 
-Independent static review of commit `0757564`. All comments are open. Suggested decisions require review before adoption. Line references refer to that commit.
+Independent static review of commit `0757564`. All six recommendations were accepted on 2026-12-16. Design changes are tracked below. Runtime validation remains pending. Line references refer to that commit.
 
 **Ready for prototyping.** Start isolated discovery and pairing experiments, inventory every write path, extend shared type tests and prepare two sample documents, a notebook with a PDF and a board with references. Keep the [estimate](ESTIMATE.md) provisional until a two-way transfer survives interruption and recovery.
 
@@ -55,3 +55,14 @@ The sidebar shows local capacity only. Show available space and estimated peak t
 ## Verification scope
 
 This review compared documents, prototype source and type mappings. The proposed acceptance checks above have not been run.
+
+## Disposition · 2026-12-16
+
+| Comment | Decision | Verification still required |
+| --- | --- | --- |
+| 1 | [Bilateral grants](RFC.md#bilateral-grants) | Return edits and revoke offline |
+| 2 | [Durable review](RFC.md#durable-review) | Restart with the remote device unavailable |
+| 3 | [Wire contract](WIRE.md) | Cross-language payload tests for all codecs |
+| 4 | [Consent lifecycle](RFC.md#consent-and-lifecycle) | Physical device traffic checks |
+| 5 | [Move visibility](RFC.md#lienzo-moves-across-grants) | Interrupted and reordered group application |
+| 6 | [Space reservation](RFC.md#space-reservation) | Low disk during staging and commit |

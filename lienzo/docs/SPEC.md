@@ -181,3 +181,7 @@ Frontmatter `name: lienzo`, description triggering on boards/mind maps/"organiza
 | Performance (UI) | XCUITest: launch, first render, pan/zoom step latency (p95 ≤ 33 ms) and share of steps over one 60 Hz frame on 500 cards (reports, non-blocking) | `make perf-ui` |
 
 Makefile targets: `build`, `test` (core+CLI+MCP), `app` (xcodegen + xcodebuild build), `e2e-noui` (test + durability + perf), `e2e-ui` (XCUITest; takes control of mouse/keyboard), `perf-ui` (CA6 measurements; takes control of mouse/keyboard, never fails on the numbers), `e2e` (all), `install` (copies `lienzo` to `~/.local/bin` and the app to `~/Applications`). UI test failures save screenshots + DB copy to `e2e-artifacts/`.
+
+## Personal sync moves (0.2.0 proposal)
+
+Apply the [visibility and atomicity rules](../../docs/2026/12-15-sincronizacion-local/RFC.md#lienzo-moves-across-grants) to synchronized ownership changes. Maintain the single-parent tree and rebuild derived links atomically. Test interrupted moves in all four visibility combinations. Preserve local reference removal, manual import ID remapping and agent permissions.

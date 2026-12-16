@@ -9,7 +9,7 @@ Libreta is an open-source (MIT, © 2026 Carlos Nexans) GoodNotes-style notebook 
 Android 14+ (primary devices: the user's iPad with Apple Pencil and a Samsung Galaxy S26 Ultra with S Pen). Handwriting
 with pressure/tilt, typed text with Markdown and LaTeX, images, annotatable PDFs. UI language: Spanish.
 
-Stage 1: local only. **No sync, no accounts, no network, no AI features** (no MCP/agents/skill, no generative features).
+Historical stage 1 baseline: local only. **No sync, no accounts, no network, no AI features** (no MCP/agents/skill, no generative features).
 The one exception, requested by the user on 2026-12-08: **"Escritura a texto"** (handwriting → typed text, like Apple Notes),
 done with on-device platform recognizers only — see its section. Out of scope: iPhone, collaboration, audio recording,
 hyperlinked planners, sticker store, infinite canvas, search inside handwriting that was not converted.
@@ -146,9 +146,7 @@ Recognition engines (on-device only, never a cloud API):
 - **Android:** ML Kit **Digital Ink Recognition** (stroke-based, uses the raw points + timestamps; model "es" plus "en"),
   far better than OCR for handwriting. Its model (~20 MB) is downloaded ONCE after explicit consent: the first use shows
   "Para convertir escritura en texto, Libreta necesita descargar el modelo de escritura en español (20 MB). Después
-  funciona sin conexión." [Descargar] [Ahora no]. This is the ONLY network access in the whole app (INTERNET permission is
-  therefore present; nothing else may use the network; the model download is the only network code path and is covered
-  by a test). Without the model, the tool explains how to get it; Samsung's S Pen to text in text fields keeps working.
+  funciona sin conexión." [Descargar] [Ahora no]. This download requires separate consent and a dedicated network test. Without the model, the tool explains how to get it; Samsung's S Pen to text in text fields keeps working.
 - The core provides the shared pieces (so behavior matches): grouping of strokes into lines, ordering, the "replace ink
   with text" operation (one OperationLog step), font-size/baseline/position mapping, scratch-out detection over typed text.
   Conformance covers grouping and placement; recognition itself is platform-specific.
@@ -278,9 +276,7 @@ rejects malformed input with Spanish errors; size caps like Lienzo's archive imp
     next frame (informational probe in `make perf-ui`).
 13. Library: folders, move, rename, duplicate, favorites, trash with restore, search over titles, text and PDF text.
 14. Durability: kill -9 while inking never corrupts the DB (`integrity_check` ok) and keeps every committed stroke.
-15. Airplane mode: everything works and the app makes zero network requests (Apple: no network entitlements/ATS exceptions;
-    Android: the only network code path is the consented one-time ML Kit handwriting model download; tests assert nothing
-    else touches the network).
+15. With radios disabled, local editing works without requests. Test the network policy below separately.
 
 ## Tests and Make targets
 
@@ -314,7 +310,7 @@ own Google Drive, so a new phone or a reinstall can get them back. This is backu
 - **Restore**: offered on first launch when a backup exists for the signed-in account, and in Settings → «Restaurar
   desde Google Drive»: lists backups by device and date, restores all or chosen notebooks through the normal `.libreta`
   import (same ids → existing notebooks are replaced only after confirmation).
-- **Privacy**: the app gains the INTERNET permission only for this; nothing else uses the network. «Desactivar respaldo»
+- **Privacy**: Drive consent authorizes backup alone. «Desactivar respaldo»
   signs out and offers to delete the Drive copy. Optional later: password-encrypted backups (as WhatsApp's).
 - **Apple (Mac, iPad)**: not in this stage (user decision). iCloud needs a paid Apple Developer account; until then
   Apple devices keep using manual `.libreta` export/import.
@@ -734,9 +730,9 @@ comments in `Sources/LibretaCore/{Render,Paper,Covers,Math,PDF}/` and docs/CORE_
   Fonts: Source Serif 4, JetBrains Mono and Caveat (OFL) are bundled and registered per process.
 - **Android app** (2026-12-09, docs/ANDROID_NOTES.md "App"): one activity (Compose Material 3, edge-to-edge) that
   shows the library or one open notebook; the library lives in `filesDir/libreta` (tests point it at a temporary
-  directory). INTERNET is held only for the consented one-time download of the Spanish ML Kit Digital Ink model
+  directory). The handwriting feature uses INTERNET for the consented one-time download of the Spanish ML Kit Digital Ink model
   («Escritura a texto»; English is not downloaded, to keep the consent at one 20 MB model); ML Kit's usage logging
-  transport is unregistered in the manifest, and tests assert nothing else reaches the network. The mode recognizes
+  transport is unregistered in the manifest, and tests isolate model traffic from other authorized features. The mode recognizes
   each line with its strokes in reading order (left to right), places the text with the same geometry as the Apple
   apps (`HandwritingLayout` ported to the app), and the 0.8 s pause runs between strokes, never while the pen writes.
   Every gesture is one operation of the undo log in
@@ -1374,3 +1370,9 @@ pins them.
 - **Undo after `purgePages`**: an operation of a session whose page was purged is refused on undo with `conflict`
   «Otro cambio impide deshacer» (the operation log keeps it; `purgeNotebook` removes the notebook's log). Pinned by
   `purge.json`.
+
+## Network policy for personal sync (0.2.0 proposal)
+
+This policy supersedes earlier network exclusivity when LAN sync ships. Offline editing remains the default. Allow only individually authorized model downloads, Drive backup where enabled and foreground personal sync on local interfaces. No authorization implies another. No sync analytics, external endpoints, background discovery or blanket ATS exception.
+
+Follow the [consent lifecycle](../../docs/2026/12-15-sincronizacion-local/RFC.md#consent-and-lifecycle) and [bilateral grants](../../docs/2026/12-15-sincronizacion-local/RFC.md#bilateral-grants). With other features disabled assert zero sync packets and listeners before opt-in, after denial, in background and during pause. Verify a manual round while paused closes on completion and leaves automatic sync disabled. Repeat with backup and handwriting enabled to verify separate consent and traffic attribution.

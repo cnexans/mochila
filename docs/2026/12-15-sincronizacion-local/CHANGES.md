@@ -18,3 +18,7 @@ Added offline [Libreta](ui/Libreta.html) and [Lienzo](ui/Lienzo.html) interactio
 ## 2026-12-16 · Independent review
 
 The [readiness review](REVIEW.md) records four prerequisites and two follow-up questions. All remain open.
+
+## 2026-12-16 · Review decisions
+
+Accepted all six comments. Updated the PRD, RFC and app specifications and added the [wire contract](WIRE.md). The [review matrix](REVIEW.md) separates documented decisions from outstanding implementation tests.
