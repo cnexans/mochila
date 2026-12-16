@@ -1,0 +1,417 @@
+{
+ "description": "Revision manifests (WIRE.md «Manifest and records»). Each file is the exact manifest bytes. 'valid' maps a file to the session app it is decoded for, the requiredTypes recomputed from its records, its SHA-256 and length. 'invalid' maps a file to the session app, the rejection code and the error path; each has a single defect.",
+ "valid": {
+  "libreta-notebook-update.json": {
+   "app": "libreta",
+   "requiredTypes": [
+    "libreta.image.v1",
+    "libreta.notebook.v1",
+    "libreta.page.v1",
+    "libreta.pdf.v1",
+    "libreta.stroke.v1",
+    "libreta.text.v1"
+   ],
+   "sha256": "354238cc672eb47a38267709a986edbde2cbc435cae06da608e2abad0ccd5a68",
+   "bytes": 2216
+  },
+  "libreta-folder-new.json": {
+   "app": "libreta",
+   "requiredTypes": [
+    "libreta.folder.v1"
+   ],
+   "sha256": "52ea234a608635f7bf4438eb41b50547e1865e97d13cc790ffbf24487e3cf8e2",
+   "bytes": 467
+  },
+  "libreta-merge-two-parents.json": {
+   "app": "libreta",
+   "requiredTypes": [
+    "libreta.notebook.v1",
+    "libreta.page.v1"
+   ],
+   "sha256": "379c1040ab779dde00a5f54ccf47ee276766581a6256033605af1cbbe3af400b",
+   "bytes": 800
+  },
+  "libreta-delete.json": {
+   "app": "libreta",
+   "requiredTypes": [],
+   "sha256": "6eacc79bcfad11dd2763bc174f422b0ce8beae93f3da31ccf59ae80ec1c3922d",
+   "bytes": 447
+  },
+  "libreta-restore.json": {
+   "app": "libreta",
+   "requiredTypes": [
+    "libreta.notebook.v1",
+    "libreta.page.v1",
+    "libreta.pdf.v1"
+   ],
+   "sha256": "f4299a2918336bf7ab4055e6bbeb55e1419d0b230c1847fc85bbf03d95c69be1",
+   "bytes": 1089
+  },
+  "libreta-shared-asset.json": {
+   "app": "libreta",
+   "requiredTypes": [
+    "libreta.notebook.v1",
+    "libreta.page.v1",
+    "libreta.pdf.v1"
+   ],
+   "sha256": "dcf2d4d1be6b88e1e168a334552ceead8f115076a3f4d9485177ddd9293888ea",
+   "bytes": 1632
+  },
+  "libreta-cross-app-record.json": {
+   "app": "libreta",
+   "requiredTypes": [
+    "libreta.notebook.v1",
+    "lienzo.note.v1"
+   ],
+   "sha256": "9fbd7522e0a7ffc3a6811e1c3832ade3ee0b5596544f4e6035b6dabf8284e24d",
+   "bytes": 684
+  },
+  "libreta-future-type.json": {
+   "app": "libreta",
+   "requiredTypes": [
+    "libreta.notebook.v1",
+    "libreta.page.v2"
+   ],
+   "sha256": "4025ca3dfd79f12dc19f738139f19c0a0d0e93ad6f5c26f8a3cfd4a18e35d503",
+   "bytes": 723
+  },
+  "lienzo-board.json": {
+   "app": "lienzo",
+   "requiredTypes": [
+    "lienzo.board.v1",
+    "lienzo.column.v1",
+    "lienzo.connection.v1",
+    "lienzo.image.v1",
+    "lienzo.note.v1",
+    "lienzo.root.v1"
+   ],
+   "sha256": "f8e3e02e8afc51c16e06af2dcc79d1425ecee0b0914cfe331ad07e20a02bb35a",
+   "bytes": 1985
+  },
+  "lienzo-move.json": {
+   "app": "lienzo",
+   "requiredTypes": [
+    "lienzo.root.v1"
+   ],
+   "sha256": "950791069ac0822eba1faeada572be7c6249b93d450a35b16448f59e8b6e4645",
+   "bytes": 669
+  },
+  "lienzo-move-parent.json": {
+   "app": "lienzo",
+   "requiredTypes": [
+    "lienzo.board.v1",
+    "lienzo.root.v1"
+   ],
+   "sha256": "23840695c458bcde062f876e6b1a2b2e75d8aa1b193d484c9ad0de501dabae20",
+   "bytes": 887
+  },
+  "lienzo-exit-in-group.json": {
+   "app": "lienzo",
+   "requiredTypes": [],
+   "sha256": "ad9d1462081f57c39ce340c4f12906dcfa776d9db08a9c610c7957b7b437a4b2",
+   "bytes": 458
+  }
+ },
+ "invalid": {
+  "records-repeated-id.json": {
+   "app": "libreta",
+   "code": "duplicate_id",
+   "path": "manifest.records[2]"
+  },
+  "records-unsorted.json": {
+   "app": "libreta",
+   "code": "unsorted",
+   "path": "manifest.records[1]"
+  },
+  "ref-missing-from-manifest.json": {
+   "app": "libreta",
+   "code": "missing_ref",
+   "path": "manifest.records[0].refs[0]"
+  },
+  "ref-self.json": {
+   "app": "libreta",
+   "code": "invalid_value",
+   "path": "manifest.records[0].refs[0]"
+  },
+  "root-missing-from-records.json": {
+   "app": "libreta",
+   "code": "missing_ref",
+   "path": "manifest.root"
+  },
+  "asset-hash-bytes-mismatch.json": {
+   "app": "libreta",
+   "code": "inconsistent_size",
+   "path": "manifest.records[4].assets[0].bytes"
+  },
+  "record-hash-bytes-mismatch.json": {
+   "app": "libreta",
+   "code": "inconsistent_size",
+   "path": "manifest.records[1].bytes"
+  },
+  "record-asset-hash-bytes-mismatch.json": {
+   "app": "libreta",
+   "code": "inconsistent_size",
+   "path": "manifest.records[0].assets[0].bytes"
+  },
+  "delete-root-not-null.json": {
+   "app": "libreta",
+   "code": "invalid_value",
+   "path": "manifest.root"
+  },
+  "exit-root-not-null.json": {
+   "app": "lienzo",
+   "code": "invalid_value",
+   "path": "manifest.root"
+  },
+  "delete-with-records.json": {
+   "app": "libreta",
+   "code": "invalid_value",
+   "path": "manifest.records"
+  },
+  "delete-empty-affected.json": {
+   "app": "libreta",
+   "code": "invalid_value",
+   "path": "manifest.affected"
+  },
+  "update-null-root.json": {
+   "app": "libreta",
+   "code": "invalid_value",
+   "path": "manifest.root"
+  },
+  "update-with-affected.json": {
+   "app": "libreta",
+   "code": "invalid_value",
+   "path": "manifest.affected"
+  },
+  "unknown-field-path.json": {
+   "app": "libreta",
+   "code": "unexpected_field",
+   "path": "manifest"
+  },
+  "record-unknown-field-path.json": {
+   "app": "libreta",
+   "code": "unexpected_field",
+   "path": "manifest.records[0]"
+  },
+  "asset-unknown-field-path.json": {
+   "app": "lienzo",
+   "code": "unexpected_field",
+   "path": "manifest.records[3].assets[0]"
+  },
+  "missing-affected.json": {
+   "app": "libreta",
+   "code": "missing_field",
+   "path": "manifest.affected"
+  },
+  "missing-group.json": {
+   "app": "libreta",
+   "code": "missing_field",
+   "path": "manifest.group"
+  },
+  "record-missing-refs.json": {
+   "app": "libreta",
+   "code": "missing_field",
+   "path": "manifest.records[0].refs"
+  },
+  "refs-unsorted.json": {
+   "app": "libreta",
+   "code": "unsorted",
+   "path": "manifest.records[2].refs[1]"
+  },
+  "refs-duplicate.json": {
+   "app": "libreta",
+   "code": "duplicate_id",
+   "path": "manifest.records[2].refs[1]"
+  },
+  "assets-unsorted.json": {
+   "app": "libreta",
+   "code": "unsorted",
+   "path": "manifest.records[0].assets[1]"
+  },
+  "assets-duplicate.json": {
+   "app": "libreta",
+   "code": "duplicate_id",
+   "path": "manifest.records[0].assets[1]"
+  },
+  "affected-unsorted.json": {
+   "app": "libreta",
+   "code": "unsorted",
+   "path": "manifest.affected[1]"
+  },
+  "parents-three.json": {
+   "app": "libreta",
+   "code": "invalid_value",
+   "path": "manifest.parents"
+  },
+  "parents-duplicate.json": {
+   "app": "libreta",
+   "code": "duplicate_id",
+   "path": "manifest.parents[1]"
+  },
+  "parent-is-own-revision.json": {
+   "app": "libreta",
+   "code": "invalid_value",
+   "path": "manifest.parents[0]"
+  },
+  "move-without-group.json": {
+   "app": "lienzo",
+   "code": "invalid_value",
+   "path": "manifest.group"
+  },
+  "delete-with-group.json": {
+   "app": "libreta",
+   "code": "invalid_value",
+   "path": "manifest.group"
+  },
+  "restore-with-group.json": {
+   "app": "libreta",
+   "code": "invalid_value",
+   "path": "manifest.group"
+  },
+  "group-without-own-doc.json": {
+   "app": "lienzo",
+   "code": "invalid_value",
+   "path": "manifest.group.members"
+  },
+  "group-members-unsorted.json": {
+   "app": "lienzo",
+   "code": "unsorted",
+   "path": "manifest.group.members[1]"
+  },
+  "group-unknown-field.json": {
+   "app": "lienzo",
+   "code": "unexpected_field",
+   "path": "manifest.group"
+  },
+  "app-other-than-session.json": {
+   "app": "libreta",
+   "code": "invalid_value",
+   "path": "manifest.app"
+  },
+  "adapter-other-than-session.json": {
+   "app": "libreta",
+   "code": "invalid_value",
+   "path": "manifest.adapter"
+  },
+  "version-other-than-session.json": {
+   "app": "libreta",
+   "code": "invalid_value",
+   "path": "manifest.v"
+  },
+  "type-id-uppercase.json": {
+   "app": "libreta",
+   "code": "invalid_value",
+   "path": "manifest.records[0].type"
+  },
+  "type-id-unversioned.json": {
+   "app": "libreta",
+   "code": "invalid_value",
+   "path": "manifest.records[0].type"
+  },
+  "mime-with-parameters.json": {
+   "app": "libreta",
+   "code": "invalid_value",
+   "path": "manifest.records[0].assets[0].mime"
+  },
+  "mime-uppercase.json": {
+   "app": "libreta",
+   "code": "invalid_value",
+   "path": "manifest.records[0].assets[0].mime"
+  },
+  "mime-no-subtype.json": {
+   "app": "libreta",
+   "code": "invalid_value",
+   "path": "manifest.records[0].assets[0].mime"
+  },
+  "bytes-negative.json": {
+   "app": "libreta",
+   "code": "invalid_value",
+   "path": "manifest.records[0].bytes"
+  },
+  "bytes-above-2-53.json": {
+   "app": "libreta",
+   "code": "invalid_value",
+   "path": "manifest.records[0].bytes"
+  },
+  "bytes-string.json": {
+   "app": "libreta",
+   "code": "wrong_type",
+   "path": "manifest.records[0].bytes"
+  },
+  "hash-uppercase.json": {
+   "app": "libreta",
+   "code": "invalid_value",
+   "path": "manifest.records[0].hash"
+  },
+  "uuid-uppercase.json": {
+   "app": "libreta",
+   "code": "invalid_value",
+   "path": "manifest.author"
+  },
+  "kind-unknown.json": {
+   "app": "libreta",
+   "code": "invalid_value",
+   "path": "manifest.kind"
+  },
+  "root-wrong-type.json": {
+   "app": "libreta",
+   "code": "wrong_type",
+   "path": "manifest.root"
+  },
+  "records-not-array.json": {
+   "app": "libreta",
+   "code": "wrong_type",
+   "path": "manifest.records"
+  },
+  "record-not-object.json": {
+   "app": "libreta",
+   "code": "wrong_type",
+   "path": "manifest.records[0]"
+  },
+  "group-wrong-type.json": {
+   "app": "libreta",
+   "code": "wrong_type",
+   "path": "manifest.group"
+  },
+  "not-canonical-whitespace.json": {
+   "app": "libreta",
+   "code": "not_canonical",
+   "path": "manifest"
+  },
+  "not-canonical-key-order.json": {
+   "app": "libreta",
+   "code": "not_canonical",
+   "path": "manifest"
+  },
+  "not-canonical-escape.json": {
+   "app": "libreta",
+   "code": "not_canonical",
+   "path": "manifest"
+  },
+  "not-canonical-trailing-newline.json": {
+   "app": "libreta",
+   "code": "not_canonical",
+   "path": "manifest"
+  },
+  "not-object.json": {
+   "app": "libreta",
+   "code": "not_object",
+   "path": ""
+  },
+  "duplicate-key.json": {
+   "app": "libreta",
+   "code": "duplicate_key",
+   "path": ""
+  },
+  "fraction.json": {
+   "app": "libreta",
+   "code": "invalid_json",
+   "path": ""
+  },
+  "invalid-utf8.json": {
+   "app": "libreta",
+   "code": "invalid_utf8",
+   "path": ""
+  }
+ }
+}

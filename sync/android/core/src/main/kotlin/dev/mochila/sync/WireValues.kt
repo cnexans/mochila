@@ -10,6 +10,7 @@ object SyncWire {
     const val MAX_TYPE_ID_LENGTH = 64
     const val MAX_APP_ID_LENGTH = 32
     const val MAX_FEATURE_LENGTH = 64
+    const val MAX_MIME_LENGTH = 127
 
     fun isCount(value: Long) = value in 0..MAX_COUNT
 
@@ -47,6 +48,19 @@ object SyncWire {
     fun isFeature(s: String): Boolean {
         if (s.isEmpty() || s.length > MAX_FEATURE_LENGTH || !isLower(s[0])) return false
         return s.all { isLower(it) || isDigit(it) || it == '.' || it == '_' || it == '-' }
+    }
+
+    /**
+     * Asset MIME type `type/subtype` without parameters, lowercase, at most 127 bytes. Each part starts with
+     * `[a-z0-9]` and continues with `[a-z0-9!#$&^_.+-]` (RFC 6838 restricted names).
+     */
+    fun isMime(s: String): Boolean {
+        if (s.length > MAX_MIME_LENGTH) return false
+        val parts = s.split('/')
+        return parts.size == 2 && parts.all { part ->
+            part.isNotEmpty() && (isLower(part[0]) || isDigit(part[0])) &&
+                part.all { isLower(it) || isDigit(it) || it in "!#$&^_.+-" }
+        }
     }
 
     /** Wire ordering of strings: lexicographic by UTF-8 bytes. */

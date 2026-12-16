@@ -453,7 +453,7 @@ object SyncMessageCodec {
     }
 
     /** Typed access to the members of one JSON object, after checking the member set. */
-    private class Fields(value: SyncJson, val prefix: String, expected: List<String>, alsoAllowed: List<String> = emptyList()) {
+    internal class Fields(value: SyncJson, val prefix: String, expected: List<String>, alsoAllowed: List<String> = emptyList()) {
         val members: List<Pair<String, SyncJson>>
 
         init {

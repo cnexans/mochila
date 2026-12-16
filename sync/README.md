@@ -18,7 +18,8 @@ core so that hosts which only need the codecs never link it.
 
 - `Sources/MochilaSyncCore`: frame codec (`Frame.swift`), strict JSON reader and compact writer (`StrictJSON.swift`),
   UUID, digest, count and type ID rules (`WireValues.swift`), the exhaustive v1 message set (`Messages.swift`) and
-  canonical JSON with SHA-256 digests over exact bytes (`Canonical.swift`).
+  canonical JSON with SHA-256 digests over exact bytes (`Canonical.swift`) and revision manifests with their record
+  descriptors (`Manifest.swift`).
 - `android/core/src/main/kotlin/dev/mochila/sync`: the Kotlin twins, file for file.
 - `conformance/`: the shared corpus run by both test suites. Swift finds it through `#filePath`, Kotlin through the
   system property `mochila.sync.conformance.dir` set by Gradle.
@@ -28,6 +29,8 @@ core so that hosts which only need the codecs never link it.
     valid file (and whether the encoder must reproduce it byte for byte) and the rejection code of each invalid one.
   - `canonical/vectors.json`: canonical JSON inputs with their exact canonical text and SHA-256, inputs without a
     canonical form and valid but non-canonical spellings.
+  - `manifests/{valid,invalid}`: exact manifest bytes. `manifests/expected.json` gives the session app, recomputed
+    `requiredTypes`, SHA-256 and length of each valid file and the rejection code and path of each invalid one.
 
 Fixtures are inputs to both implementations. Never regenerate an expected value to make a failing implementation pass.
 

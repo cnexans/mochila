@@ -9,6 +9,7 @@ public enum SyncWire {
     public static let maxTypeIDLength = 64
     public static let maxAppIDLength = 32
     public static let maxFeatureLength = 64
+    public static let maxMIMELength = 127
 
     public static func isCount(_ value: Int) -> Bool { value >= 0 && value <= maxCount }
 
@@ -56,6 +57,18 @@ public enum SyncWire {
         guard let first = bytes.first, bytes.count <= maxFeatureLength, isLower(first) else { return false }
         return bytes.allSatisfy { isLower($0) || isDigit($0) || $0 == UInt8(ascii: ".") || $0 == UInt8(ascii: "_")
             || $0 == UInt8(ascii: "-") }
+    }
+
+    /// Asset MIME type `type/subtype` without parameters, lowercase, at most 127 bytes. Each part starts with
+    /// `[a-z0-9]` and continues with `[a-z0-9!#$&^_.+-]` (RFC 6838 restricted names).
+    public static func isMIME(_ s: String) -> Bool {
+        let bytes = Array(s.utf8)
+        guard bytes.count <= maxMIMELength else { return false }
+        let parts = bytes.split(separator: UInt8(ascii: "/"), omittingEmptySubsequences: false)
+        return parts.count == 2 && parts.allSatisfy { part in
+            guard let first = part.first, isLower(first) || isDigit(first) else { return false }
+            return part.allSatisfy { isLower($0) || isDigit($0) || Array("!#$&^_.+-".utf8).contains($0) }
+        }
     }
 
     /// Wire ordering of strings: lexicographic by UTF-8 bytes.

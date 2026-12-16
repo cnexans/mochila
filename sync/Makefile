@@ -38,7 +38,7 @@ kotlin-test:
 	$(GRADLE) :core:test --rerun
 
 conformance-swift:
-	cd "$(ROOT)" && $(SWIFT) test --filter 'MochilaSyncCoreTests\.(StrictJSON|Frame|Message|Canonical)'
+	cd "$(ROOT)" && $(SWIFT) test --filter 'MochilaSyncCoreTests\.(StrictJSON|Frame|Message|Canonical|Manifest)'
 
 conformance-kotlin:
 	$(GRADLE) :core:test --rerun --tests 'dev.mochila.sync.*'
@@ -58,7 +58,7 @@ make-check:
 	@grep -q '^kotlin = "2.1.0"' android/gradle/libs.versions.toml || \
 		{ echo "make-check: Kotlin is not pinned to 2.1.0" >&2; exit 1; }
 	@for f in conformance/json/strict.json conformance/frames.json conformance/messages/expected.json \
-		conformance/canonical/vectors.json; do \
+		conformance/canonical/vectors.json conformance/manifests/expected.json; do \
 		[ -f "$$f" ] || { echo "make-check: $$f is missing" >&2; exit 1; }; \
 	done
 	@echo "make-check: OK (help, targets, wrapper, corpus layout)"
