@@ -1,0 +1,57 @@
+# Implementation readiness review · 2026-12-16
+
+Independent static review of commit `0757564`. All comments are open. Suggested decisions require review before adoption. Line references refer to that commit.
+
+**Ready for prototyping.** Start isolated discovery and pairing experiments, inventory every write path, extend shared type tests and prepare two sample documents, a notebook with a PDF and a board with references. Keep the [estimate](ESTIMATE.md) provisional until a two-way transfer survives interruption and recovery.
+
+## P0 · Resolve before the affected work
+
+### 1. Who can send edits back?
+
+[PRD](PRD.md) 17, 31–32 · [RFC](RFC.md) 25–27, 36 · [UI](ui/ui.js) 80–89, 193–197
+
+The prototype uses one selection for both directions. The protocol intersects independent grants and subscriptions. If the iPad subscribes to a Mac notebook, what allows edits to return?
+
+**Suggested decision.** Have both peers approve a bidirectional link for that selection. Define who can revoke it and how local copies survive. Test with different starting libraries, edit on iPad, sync back to Mac, revoke and verify further edits stay local.
+
+### 2. How does conflict review work offline?
+
+[RFC](RFC.md) 38–40, 63, 74–79
+
+A conflict message identifies heads. The remote content may disappear when its owner disconnects.
+
+**Suggested decision.** Define how to request, validate, persist and acknowledge a pending branch separately from the active document. Disconnect after receipt, restart and resolve offline. Verify both inputs remain recoverable.
+
+### 3. What bytes must both platforms understand?
+
+[RFC](RFC.md) 31–43, 53–61 · [Swift mapping](../../../libreta/Sources/LibretaCore/SyncTypes.swift) · [Kotlin mapping](../../../lienzo/android/core/src/main/kotlin/dev/lienzo/core/SyncTypes.kt)
+
+Current mappings cover card and element IDs. Two teams could still encode incompatible manifests, dependencies, pages, PDFs or connections.
+
+**Suggested decision.** Freeze versioned message and record schemas, including adapter compatibility. Exchange shared binary examples in both directions and reject unknown dependencies before writing. Canonical merge serialization can follow later.
+
+### 4. When may Libreta use the local network?
+
+[Libreta specification](../../../libreta/docs/SPEC.md) 12, 149–150, 281–283, 317, 737–739 · [RFC](RFC.md) 90
+
+Existing network restrictions conflict with LAN discovery. Resolve them together before enabling it.
+
+**Suggested decision.** Specify consent and foreground limits. Verify zero sync advertisements and traffic before consent, in the background and during pause. Test an explicit foreground manual request separately while paused.
+
+## P1 · Resolve before validating the complete experience
+
+### 5. How does a board move across selection boundaries?
+
+[Lienzo specification](../../../lienzo/docs/SPEC.md) 48, 54, 62–63 · [RFC](RFC.md) 27, 85, 89
+
+A move affects the parent and cards in different documents. Define how to stage dependent changes and represent a private destination. Replay out-of-order updates with only the source, only the destination and both selected. Assert one parent, no orphaned cards and no private destination metadata.
+
+### 6. Can both devices complete the initial transfer?
+
+[PRD](PRD.md) 17 · [UI](ui/ui.js) 82–89
+
+The sidebar shows local capacity only. Show available space and estimated peak temporary storage per receiving device alongside transfer bytes. Simulate enough free space for the download but insufficient staging space. Verify the user can reduce the selection before starting.
+
+## Verification scope
+
+This review compared documents, prototype source and type mappings. The proposed acceptance checks above have not been run.

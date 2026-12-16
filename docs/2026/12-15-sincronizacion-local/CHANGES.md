@@ -14,3 +14,7 @@ The [implementation estimate](ESTIMATE.md) uses remote main at 1a4fcfd and the p
 Added exhaustive Swift and Kotlin type mappings and shared allowlist tests. Payload codecs, negotiation and document rejection remain implementation requirements.
 
 Added offline [Libreta](ui/Libreta.html) and [Lienzo](ui/Lienzo.html) interaction prototypes and a [manual regression checklist](ui/README.md). These simulations use sample data only.
+
+## 2026-12-16 · Independent review
+
+The [readiness review](REVIEW.md) records four prerequisites and two follow-up questions. All remain open.
