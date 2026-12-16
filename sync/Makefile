@@ -57,7 +57,7 @@ make-check:
 		{ echo "make-check: the Gradle wrapper is not 8.11.1" >&2; exit 1; }
 	@grep -q '^kotlin = "2.1.0"' android/gradle/libs.versions.toml || \
 		{ echo "make-check: Kotlin is not pinned to 2.1.0" >&2; exit 1; }
-	@for f in conformance/json/strict.json; do \
+	@for f in conformance/json/strict.json conformance/frames.json; do \
 		[ -f "$$f" ] || { echo "make-check: $$f is missing" >&2; exit 1; }; \
 	done
 	@echo "make-check: OK (help, targets, wrapper, corpus layout)"

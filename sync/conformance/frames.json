@@ -1,0 +1,331 @@
+{
+ "description": "Session frame vectors (RFC «Session protocol v1», WIRE «Byte vectors»). A frame is a 4-byte unsigned big-endian length counting the kind byte and the body, the kind byte, then the body. Byte strings are lists of segments: {hex} literal bytes or {repeat, count} one hex byte repeated. Entries marked wire are copied verbatim from WIRE.md. Invalid vectors must be rejected with the listed code; zero_length, oversize, unknown_kind and empty_body must be rejected after reading at most the 4 length bytes and the kind byte.",
+ "limits": {
+  "lengthBytes": 4,
+  "maxJsonBody": 65536,
+  "maxBinaryBody": 262144,
+  "maxLength": 262145
+ },
+ "valid": [
+  {
+   "name": "binary payload abc",
+   "wire": true,
+   "bytes": [
+    {
+     "hex": "0000000402616263"
+    }
+   ],
+   "frames": [
+    {
+     "kind": 2,
+     "body": [
+      {
+       "hex": "616263"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "minimal HELLO advertising only page support",
+   "wire": true,
+   "bytes": [
+    {
+     "hex": "00000070017b2274797065223a2248454c4c4f222c2276223a312c22617070223a226c696272657461222c2261646170746572223a312c226665617475726573223a5b5d2c227479706573223a5b226c6962726574612e706167652e7631225d2c226d61784279746573223a313034383537367d"
+    }
+   ],
+   "frames": [
+    {
+     "kind": 1,
+     "body": [
+      {
+       "hex": "7b2274797065223a2248454c4c4f222c2276223a312c22617070223a226c696272657461222c2261646170746572223a312c226665617475726573223a5b5d2c227479706573223a5b226c6962726574612e706167652e7631225d2c226d61784279746573223a313034383537367d"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "two frames back to back",
+   "bytes": [
+    {
+     "hex": "0000000402616263"
+    },
+    {
+     "hex": "00000070017b2274797065223a2248454c4c4f222c2276223a312c22617070223a226c696272657461222c2261646170746572223a312c226665617475726573223a5b5d2c227479706573223a5b226c6962726574612e706167652e7631225d2c226d61784279746573223a313034383537367d"
+    }
+   ],
+   "frames": [
+    {
+     "kind": 2,
+     "body": [
+      {
+       "hex": "616263"
+      }
+     ]
+    },
+    {
+     "kind": 1,
+     "body": [
+      {
+       "hex": "7b2274797065223a2248454c4c4f222c2276223a312c22617070223a226c696272657461222c2261646170746572223a312c226665617475726573223a5b5d2c227479706573223a5b226c6962726574612e706167652e7631225d2c226d61784279746573223a313034383537367d"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "smallest binary body",
+   "bytes": [
+    {
+     "hex": "000000020200"
+    }
+   ],
+   "frames": [
+    {
+     "kind": 2,
+     "body": [
+      {
+       "hex": "00"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "smallest json body",
+   "bytes": [
+    {
+     "hex": "00000002017b"
+    }
+   ],
+   "frames": [
+    {
+     "kind": 1,
+     "body": [
+      {
+       "hex": "7b"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "largest json body (64 KiB)",
+   "bytes": [
+    {
+     "hex": "000100010122"
+    },
+    {
+     "repeat": "61",
+     "count": 65534
+    },
+    {
+     "hex": "22"
+    }
+   ],
+   "frames": [
+    {
+     "kind": 1,
+     "body": [
+      {
+       "hex": "22"
+      },
+      {
+       "repeat": "61",
+       "count": 65534
+      },
+      {
+       "hex": "22"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "binary body one byte above the json limit",
+   "bytes": [
+    {
+     "hex": "0001000202"
+    },
+    {
+     "repeat": "5a",
+     "count": 65537
+    }
+   ],
+   "frames": [
+    {
+     "kind": 2,
+     "body": [
+      {
+       "repeat": "5a",
+       "count": 65537
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "largest binary body (262144 bytes)",
+   "bytes": [
+    {
+     "hex": "0004000102"
+    },
+    {
+     "repeat": "a5",
+     "count": 262144
+    }
+   ],
+   "frames": [
+    {
+     "kind": 2,
+     "body": [
+      {
+       "repeat": "a5",
+       "count": 262144
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "invalid": [
+  {
+   "name": "invalid zero length",
+   "wire": true,
+   "bytes": [
+    {
+     "hex": "00000000"
+    }
+   ],
+   "error": "zero_length"
+  },
+  {
+   "name": "invalid unknown kind",
+   "wire": true,
+   "bytes": [
+    {
+     "hex": "0000000103"
+    }
+   ],
+   "error": "unknown_kind"
+  },
+  {
+   "name": "kind zero",
+   "bytes": [
+    {
+     "hex": "000000020000"
+    }
+   ],
+   "error": "unknown_kind"
+  },
+  {
+   "name": "kind 255 with a body",
+   "bytes": [
+    {
+     "hex": "00000004ff616263"
+    }
+   ],
+   "error": "unknown_kind"
+  },
+  {
+   "name": "json body one byte above 64 KiB",
+   "bytes": [
+    {
+     "hex": "0001000201"
+    }
+   ],
+   "error": "oversize"
+  },
+  {
+   "name": "binary body one byte above 262144",
+   "bytes": [
+    {
+     "hex": "0004000202"
+    }
+   ],
+   "error": "oversize"
+  },
+  {
+   "name": "length above every kind",
+   "bytes": [
+    {
+     "hex": "00040003"
+    }
+   ],
+   "error": "oversize"
+  },
+  {
+   "name": "largest length field",
+   "bytes": [
+    {
+     "hex": "ffffffff"
+    }
+   ],
+   "error": "oversize"
+  },
+  {
+   "name": "empty json body",
+   "bytes": [
+    {
+     "hex": "0000000101"
+    }
+   ],
+   "error": "empty_body"
+  },
+  {
+   "name": "empty binary body",
+   "bytes": [
+    {
+     "hex": "0000000102"
+    }
+   ],
+   "error": "empty_body"
+  },
+  {
+   "name": "truncated body",
+   "bytes": [
+    {
+     "hex": "00000004026162"
+    }
+   ],
+   "error": "truncated"
+  },
+  {
+   "name": "truncated length",
+   "bytes": [
+    {
+     "hex": "000000"
+    }
+   ],
+   "error": "truncated"
+  },
+  {
+   "name": "missing kind",
+   "bytes": [
+    {
+     "hex": "00000004"
+    }
+   ],
+   "error": "truncated"
+  },
+  {
+   "name": "truncated second frame",
+   "bytes": [
+    {
+     "hex": "00000004026162630000"
+    }
+   ],
+   "error": "truncated"
+  },
+  {
+   "name": "valid frame then zero length",
+   "bytes": [
+    {
+     "hex": "000000040261626300000000"
+    }
+   ],
+   "error": "zero_length"
+  }
+ ]
+}
