@@ -42,6 +42,13 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
     /** Unsaved editor state probe (CanvasModel.editingId): true defers apply. */
     var isEditing: (boardId: String) -> Boolean = { false }
 
+    /**
+     * Documents every peer of this device may see (the union of its grants' scopes, set by [LienzoSyncService]). The
+     * engine captures one revision per change for all peers and passes only the document itself as visible; this widens
+     * it so that a card naming another shared board keeps its target. Targets outside every scope stay redacted.
+     */
+    var scope: (() -> Set<WireUuid>)? = null
+
     /** Creates the adapter tables and turns change capture on (idempotent; never run by a migration). */
     fun enable() {
         ids.enable()
@@ -85,14 +92,19 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
     override fun documents(roots: List<SyncMessage.SubscribeRoot>): List<WireUuid> {
         val out = java.util.TreeSet<WireUuid>()
         for (root in roots) {
-            val local = ids.local(LienzoSyncIds.Kind.BOARD, root.id) ?: continue
+            val local = ids.local(LienzoSyncIds.Kind.BOARD, root.id)
+            if (local == null) {
+                out.add(root.id)
+                continue
+            }
             if (local == LIBRARY_LOCAL_ID) {
                 for (b in store.boards()) out.add(ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, b.id))
                 continue
             }
-            if (store.board(local) == null) continue
+            // A selected board counts even before it arrives (or after it went to the trash): children that came first
+            // hang under its allocated local ID, so the receiver's scope covers them too.
             out.add(root.id)
-            if (root.recursive) for (d in store.descendantIds(local)) out.add(ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, d))
+            if (root.recursive) for (d in ids.scopeDescendants(local)) out.add(ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, d))
         }
         return out.toList()
     }
@@ -110,8 +122,10 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
         return SyncChangeFeed(current, locals.map { ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, it) }.sorted())
     }
 
-    override fun export(doc: WireUuid, rev: WireUuid, parents: List<WireUuid>, author: WireUuid, visibility: SyncVisibility): SyncExportedRevision =
-        LienzoSyncExporter(store, ids).export(doc, rev, parents, author, visibility)
+    override fun export(doc: WireUuid, rev: WireUuid, parents: List<WireUuid>, author: WireUuid, visibility: SyncVisibility): SyncExportedRevision {
+        val visible = scope?.let { SyncVisibility(visibility.documents + it()) } ?: visibility
+        return LienzoSyncExporter(store, ids).export(doc, rev, parents, author, visible)
+    }
 
     override fun readObject(hash: Sha256Hex, offset: Long, length: Int): ByteArray {
         val data = ids.obj(hash) ?: if (store.asset(hash.value) != null) store.assetData(hash.value) else null

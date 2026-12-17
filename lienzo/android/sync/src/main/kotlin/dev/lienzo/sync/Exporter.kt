@@ -58,7 +58,8 @@ class LienzoSyncExporter(val store: LienzoStore, val ids: LienzoSyncIds) {
                 return ids.logicalOrCreate(LienzoSyncIds.Kind.ITEM, local)
             }
 
-            val parent = board.parentId?.let { p -> boardTarget(p).takeIf { it != LienzoSyncCodec.UNAVAILABLE } }
+            // A received board still waiting for its parent exports the parent it declared (no echoed detachment).
+            val parent = (board.parentId ?: ids.declaredParent(boardId))?.let { p -> boardTarget(p).takeIf { it != LienzoSyncCodec.UNAVAILABLE } }
             add(doc, SyncStructuralType.ROOT.syncTypeID, LienzoSyncCodec.rootPayload(doc, board.title, parent, board.createdAt), emptyList(), emptyList())
 
             val live = state.items.map { it.id }.toSet()

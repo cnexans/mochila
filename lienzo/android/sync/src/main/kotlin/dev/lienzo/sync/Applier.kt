@@ -119,7 +119,9 @@ class LienzoSyncApplier(val store: LienzoStore, val ids: LienzoSyncIds, val isEd
             if (asset.id != hash.value) throw err(SyncErrorCode.INVALID_OBJECT, "assets")
         }
         store.write(actor, "sincronizar") { w ->
-            w.applySynced(native(d, boardLocal))
+            val synced = native(d, boardLocal)
+            w.applySynced(synced)
+            ids.setDeclaredParent(boardLocal, synced.board.parentId)
             for (r in m.records) ids.saveObject(r.hash, if (revision.staging.contains(r.hash)) revision.staging.data(r.hash) else ids.obj(r.hash)!!)
         }
         return SyncApplyOutcome.APPLIED
