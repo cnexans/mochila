@@ -17,9 +17,12 @@ code path for the Bonjour pairs for when it is enabled; the fake world's Apple d
 
 Each direction (`ab`, then `ba` with the roles swapped) runs the same scenario: seed both libraries (different
 content), turn sync on, pair, offer one document from A and approve it on B, wait for «Al día», verify, edit on A and
-sync, verify, edit on B and sync, verify, sync again and expect zero document bytes, pause A and edit on it (B unchanged
-and no session for `--pause-wait` seconds), resume and sync, verify, then revoke from B, edit on A and verify that B did
-not change. «Qué sincronizar» must show the capacity lines before approval; with `--free-mb N` A must show `Libres N MB`,
+sync, verify, edit on B and sync, verify, sync again and expect zero document bytes, (Libreta, A on the Mac or a
+simulator) import a generated PDF of `--big-pdf-mb` (default 20) on A, offer and approve it, then add one stroke and
+expect that round to move less than a tenth of the PDF's bytes, pause A and edit on it (B unchanged and no session for
+`--pause-wait` seconds), resume and sync, verify, then revoke (from B in `ab`, from A in `ba`), edit on the other side and
+verify that the revoking side did not change. «Qué sincronizar» must show the capacity lines before approval on both
+sides (A's offer and B's approval, each screenshotted before the tap); with `--free-mb N` they must show `Libres N MB`,
 and an N too small for the document must block approval («Sin espacio»), which ends that direction. Lienzo adds: an agent batch on a board with permission «confirm» (Mac CLI) that must not
 travel until accepted, and a move of the selected child board into an unselected parent (B keeps the detached child
 with a notice; the destination's title appears neither in B's database nor in its diagnostics). The pending-batch check
@@ -98,8 +101,13 @@ property `mochila.sync.e2e`, set by the step test before the activity starts).
 - **Endpoint rewrite**: for emulator NAT the orchestrator replaces the QR's `ep` with the bridged address; the pin,
   challenge and expiry are unchanged, so TLS still checks the real key. `--inject wrong-pin` changes the pin instead and
   must be refused.
-- **Fixed listener port and peer endpoint**: `MOCHILA_SYNC_PORT` / `mochila.sync.port` fixes the listener port and
-  `MOCHILA_SYNC_ENDPOINT` / `mochila.sync.endpoint` is where to dial the other side when discovery cannot see it.
+- **Fixed listener port and advertised endpoint**: `MOCHILA_SYNC_PORT` / `mochila.sync.port` fixes the listener port
+  and `MOCHILA_SYNC_ENDPOINT` / `mochila.sync.endpoint` is the endpoint this device advertises as its own (the QR's
+  `ep` and the endpoints it sends in PAIR_HELLO): how the *other* device reaches it through the bridge (an emulator:
+  its host forward; the Mac or a simulator seen from an emulator: `10.0.2.2:<port>`). It is never the device's way to
+  the other side. `MOCHILA_SYNC_PEER_ENDPOINT` / `mochila.sync.peerEndpoint` is that way: where the paired device
+  listens, remembered for every trusted peer (SyncControllerDependencies.peerEndpoint, Environment.peerEndpoint), so
+  the device that showed the QR can dial the scanner although no discovery crosses the emulator NAT.
 - **Bridging**: emulators sit behind NAT (the host is 10.0.2.2). A Mac or simulator listener is dialed by the emulator at
   `10.0.2.2:<port>`; an emulator listener is reached through `adb -s emulator-NNNN forward tcp:<host port> tcp:<port>`,
   at `127.0.0.1:<host port>` from the Mac and simulators and at `10.0.2.2:<host port>` from the other emulator. Real

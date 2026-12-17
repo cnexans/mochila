@@ -120,11 +120,13 @@ def parse_qr(uri: str) -> dict:
     m = QR_RE.match(uri.strip())
     if not m:
         raise HarnessError("not a mochila-sync QR payload")
-    eps = []
-    for ep in m.group(2).split(","):
-        host, _, port = ep.rpartition(":")
-        eps.append((host.strip("[]"), int(port)))
+    eps = [parse_endpoint(ep) for ep in m.group(2).split(",")]
     return {"app": m.group(1), "endpoints": eps, "pin": m.group(3), "challenge": m.group(4), "expires": int(m.group(5))}
+
+
+def parse_endpoint(text: str) -> tuple[str, int]:
+    host, _, port = text.rpartition(":")
+    return host.strip("[]"), int(port)
 
 
 def format_endpoint(host: str, port: int) -> str:
@@ -181,6 +183,13 @@ def endpoint_for(dialer: SideNet, target: SideNet) -> tuple[str, int] | None:
     if dialer.platform == "android":
         return ("10.0.2.2", target.listen_port)
     return None
+
+
+def advertised_endpoint(side: SideNet, other: SideNet) -> tuple[str, int] | None:
+    """What `side` advertises as its own endpoint (MOCHILA_SYNC_ENDPOINT / mochila.sync.endpoint: the QR's `ep` and the
+    endpoints sent in PAIR_HELLO), i.e. how `other` reaches `side`. Never `side`'s way to the other device: an emulator
+    advertising its peer's forward made the peer store, and later dial, its own address."""
+    return endpoint_for(other, side)
 
 
 def needs_fixed_ports(roles: tuple[str, str]) -> bool:
@@ -376,11 +385,17 @@ class Report:
     def ok(self) -> bool:
         return self.counts()["fail"] == 0
 
-    def write(self):
+    def write(self, complete: bool = True):
+        """summary.json and summary.txt. Rewritten after every pair with `complete: false`, so a run that dies (even
+        SIGKILL) leaves the checks recorded so far; the final write says whether the run completed."""
         self.root.mkdir(parents=True, exist_ok=True)
-        data = {"app": self.app, "counts": self.counts(), "checks": [dataclasses.asdict(c) for c in self.checks]}
-        (self.root / "summary.json").write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
-        lines = [f"sync e2e · {self.app} · " + " ".join(f"{k}={v}" for k, v in self.counts().items())]
+        with self.lock:
+            checks = list(self.checks)
+        data = {"app": self.app, "complete": complete, "counts": self.counts(),
+                "checks": [dataclasses.asdict(c) for c in checks]}
+        _atomic_write(self.root / "summary.json", json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+        lines = [f"sync e2e · {self.app} · " + " ".join(f"{k}={v}" for k, v in self.counts().items())
+                 + ("" if complete else " · PARTIAL (the run is in progress or was aborted)")]
         for status in self.STATUSES:
             group = [c for c in self.checks if c.status == status]
             if not group:
@@ -389,7 +404,7 @@ class Report:
             for c in group:
                 where = f" [step {c.step} on {c.device}]" if c.step or c.device else ""
                 lines.append(f"  {c.name}{where}" + (f": {c.detail}" if c.detail else ""))
-        (self.root / "summary.txt").write_text("\n".join(lines) + "\n")
+        _atomic_write(self.root / "summary.txt", "\n".join(lines) + "\n")
         return "\n".join(lines)
 
 
@@ -429,6 +444,9 @@ class Side:
         shot = result.get("screenshot")
         if shot:
             self._fetch_screenshot(shot, self.artifacts / "steps" / f"{seq:02d}-{self.role}-{step}.png")
+        for extra in result.get("screenshots") or []:  # taken mid-step, before the step acted: <seq>-<step>-<label>.png
+            label = Path(extra).stem.removeprefix(f"{seq}-{step}-")
+            self._fetch_screenshot(extra, self.artifacts / "steps" / f"{seq:02d}-{self.role}-{step}-{label}.png")
         took = time.monotonic() - started
         self._log(f"<- {seq} {step} {'ok' if result.get('ok') else 'FAILED'} {took:.1f}s "
                   f"{redact(json.dumps(result.get('out') or {}, ensure_ascii=False))} {redact(result.get('error') or '')}")
@@ -774,6 +792,7 @@ class Ctx:
     pairing: str = "qr"
     free_mb: str | None = None
     pause_wait: float = 15
+    big_pdf_mb: int = 0
     checkpoint_n: int = 0
     peer_of: dict = dataclasses.field(default_factory=dict)
     soft_failures: list = dataclasses.field(default_factory=list)
@@ -914,6 +933,10 @@ def pair(ctx: Ctx):
     ctx.check("paired: each side lists exactly one device", len(pa.get("pins", [])) == 1 and len(pb.get("pins", [])) == 1,
               f"A lists {len(pa.get('pins', []))}, B lists {len(pb.get('pins', []))}", b.label, "peers")
     ctx.peer_of = {a.role: pa["pins"][0], b.role: pb["pins"][0]}
+    # Each side lists the other's pin: the same pin on both means the two devices share one sync identity (e.g. two
+    # emulator clones that kept one AndroidKeyStore key); nothing can sync then, so stop here with that reason.
+    ctx.check("paired: the two sides have different sync identities", ctx.peer_of[a.role] != ctx.peer_of[b.role],
+              "both sides present the same pin (a cloned identity: reinstall the app, do not `install -r`)", b.label, "peers")
 
 
 # Starting content. Titles carry the side so «Different libraries» is visible in the databases.
@@ -960,7 +983,9 @@ def scenario(ctx: Ctx):
     offered = a.send("offer", {"peer": ctx.peer_of[a.role], "title": shared})
     if not capacity_checks(ctx, offered):
         return  # the low-space case ends here: nothing may be approved
-    b.send("accept", {"peer": ctx.peer_of[b.role], "title": shared}, ctx.timeout)
+    accepted = b.send("accept", {"peer": ctx.peer_of[b.role], "title": shared}, ctx.timeout)
+    if not capacity_checks(ctx, accepted, b, "accept"):
+        return
     both(lambda: a.send("waitUpToDate", {"peer": ctx.peer_of[a.role]}, ctx.timeout),
          lambda: b.send("waitUpToDate", {"peer": ctx.peer_of[b.role]}, ctx.timeout))
     titles = [shared] + (["E2E Capítulo"] if app == "lienzo" else [])
@@ -986,45 +1011,119 @@ def scenario(ctx: Ctx):
     else:
         ctx.check("repeat moves zero document bytes", repeat == 0, f"{repeat} bytes", a.label, "repeat")
 
+    big_pdf_scenario(ctx)
     pause_scenario(ctx, titles)
 
     if app == "lienzo":
         lienzo_scenarios(ctx, titles)
 
-    b.send("revoke", {"peer": ctx.peer_of[b.role], "title": shared}, ctx.timeout)
-    before = checkpoint(ctx, "revoked")[b.role]
-    edit(ctx, a, edits(app, "A", 3), "edit-after-revoke")
-    # With nothing shared any more A may offer no «Sincronizar ahora» at all: that is a pass of its own, not a failure.
-    if a.send("syncNow", {"peer": ctx.peer_of[a.role], "optional": True}).get("skipped"):
-        ctx.note("revoked: A offers no «Sincronizar ahora»", "pass", "")
+    revoke_scenario(ctx, shared)
+
+
+def revoke_scenario(ctx: Ctx, shared: str):
+    """Revocation from either end: the receiving side (B) revokes in direction ab and the offering side (A) in ba, so
+    every pair covers both. The other side then edits the document; the revoker's copy must not change."""
+    app = ctx.app.name
+    revoker, other = (ctx.b, ctx.a) if ctx.direction == "ab" else (ctx.a, ctx.b)
+    r, o = revoker.label[0], other.label[0]
+    revoker.send("revoke", {"peer": ctx.peer_of[revoker.role], "title": shared}, ctx.timeout)
+    before = checkpoint(ctx, "revoked")[revoker.role]
+    edit(ctx, other, edits(app, o, 3), "edit-after-revoke")
+    # With nothing shared any more the other side may offer no «Sincronizar ahora» at all: a pass of its own.
+    if other.send("syncNow", {"peer": ctx.peer_of[other.role], "optional": True}).get("skipped"):
+        ctx.note(f"revoked by {r}: {o} offers no «Sincronizar ahora»", "pass", "")
     else:
-        a.send("waitUpToDate", {"peer": ctx.peer_of[a.role], "allowPending": True}, ctx.timeout)
-    after = checkpoint(ctx, "after-revoke")[b.role]
-    ctx.check("revoked: B unchanged after A edits", summarize(app, before, shared) == summarize(app, after, shared),
-              "B's copy changed", b.label, "after-revoke")
+        other.send("waitUpToDate", {"peer": ctx.peer_of[other.role], "allowPending": True}, ctx.timeout)
+    after = checkpoint(ctx, "after-revoke")[revoker.role]
+    ctx.check(f"revoked by {r}: {r} unchanged after {o} edits", summarize(app, before, shared) == summarize(app, after, shared),
+              f"{r}'s copy changed", revoker.label, "after-revoke")
 
 
 FREE_MB_RE = re.compile(r"\bLibres (\d+) MB\b")
 
 
-def capacity_checks(ctx: Ctx, offered: dict) -> bool:
+def capacity_checks(ctx: Ctx, offered: dict, side: Side | None = None, step: str = "offer") -> bool:
     """«Qué sincronizar» shows the space needed and free on both devices before approval (PRD storage case); with
     `--free-mb N` the offering device must report exactly N MB free (the Debug override took effect). The offer step
     does not approve when a device lacks space («Sin espacio») and answers `blocked`; that is expected only with a
-    `--free-mb` too small for the document. Returns whether the scenario can go on."""
-    a = ctx.a
+    `--free-mb` too small for the document. The same holds for the approving device (B, step `accept`), whose checks
+    carry « on B». Returns whether the scenario can go on."""
+    side = side or ctx.a
+    on = "" if side is ctx.a else " on B"
     capacity = offered.get("capacity") or []
-    ctx.check("capacity shown before approval", any(c.get("text") for c in capacity),
-              f"capacity lines: {capacity}", a.label, "offer", soft=True)
+    ctx.check(f"capacity shown before approval{on}", any(c.get("text") for c in capacity),
+              f"capacity lines: {capacity}", side.label, step, soft=True)
     if ctx.free_mb:
         shown = [int(m.group(1)) for c in capacity for m in [FREE_MB_RE.search(c.get("text") or "")] if m]
-        ctx.check(f"free space override shown ({ctx.free_mb} MB)", int(ctx.free_mb) in shown,
-                  f"free MB shown: {shown}", a.label, "offer", soft=True)
+        ctx.check(f"free space override shown ({ctx.free_mb} MB){on}", int(ctx.free_mb) in shown,
+                  f"free MB shown: {shown}", side.label, step, soft=True)
     if not offered.get("blocked"):
         return True
-    ctx.check("low space blocks approval («Sin espacio»)", bool(ctx.free_mb),
-              f"approval blocked without a --free-mb override: {capacity}", a.label, "offer")
+    ctx.check(f"low space blocks approval («Sin espacio»){on}", bool(ctx.free_mb),
+              f"approval blocked without a --free-mb override: {capacity}", side.label, step)
     return False
+
+
+BIG_PDF_TITLE = "E2E PDF grande"
+
+
+def make_pdf(path: Path, size: int):
+    """A valid one-page PDF padded to about `size` bytes with an unreferenced random stream (as libreta/scripts/sync-perf.sh)."""
+    out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets: list[int] = []
+
+    def obj(body: bytes):
+        offsets.append(len(out))
+        out.extend(b"%d 0 obj\n" % len(offsets) + body + b"\nendobj\n")
+
+    content = b"0 0 m 200 200 l S"
+    obj(b"<< /Type /Catalog /Pages 2 0 R >>")
+    obj(b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+    obj(b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents 4 0 R >>")
+    obj(b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream")
+    pad = max(0, size - 600)
+    obj(b"<< /Length %d >>\nstream\n" % pad + os.urandom(pad) + b"\nendstream")
+    xref = len(out)
+    table = "xref\n0 %d\n0000000000 65535 f \n" % (len(offsets) + 1) + "".join("%010d 00000 n \n" % o for o in offsets)
+    table += "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(offsets) + 1, xref)
+    out.extend(table.encode())
+    path.write_bytes(bytes(out))
+
+
+def big_pdf_scenario(ctx: Ctx):
+    """PRD: one stroke on a notebook with a large PDF background moves no PDF bytes. A imports a generated PDF of
+    `--big-pdf-mb` (host CLI), offers it, B approves; once both have it, one stroke on A travels in a round whose
+    document bytes stay far below the PDF's size."""
+    a, b = ctx.a, ctx.b
+    name = "big PDF: one stroke moves no PDF bytes"
+    if ctx.app.name != "libreta" or not ctx.big_pdf_mb:
+        return
+    if not a.edits_on_host:
+        ctx.note(name, "skipped", "the PDF import runs through the host CLI (A is Android)")
+        return
+    size = ctx.big_pdf_mb * 1_000_000
+    pdf = ctx.artifacts / f"{BIG_PDF_TITLE}.pdf"
+    make_pdf(pdf, size)
+    try:
+        a.cli("import", str(pdf))
+    finally:
+        pdf.unlink(missing_ok=True)
+    offered = a.send("offer", {"peer": ctx.peer_of[a.role], "title": BIG_PDF_TITLE})
+    if offered.get("blocked"):
+        ctx.check(name, False, f"approval blocked: {offered.get('capacity')}", a.label, "offer", soft=True)
+        return
+    b.send("accept", {"peer": ctx.peer_of[b.role], "title": BIG_PDF_TITLE}, ctx.timeout)
+    both(lambda: a.send("waitUpToDate", {"peer": ctx.peer_of[a.role]}, ctx.timeout),
+         lambda: b.send("waitUpToDate", {"peer": ctx.peer_of[b.role]}, ctx.timeout))
+    verify_same(ctx, "big-pdf", [BIG_PDF_TITLE])
+    edit(ctx, a, [["new", "stroke", BIG_PDF_TITLE, "--random", "1", "--seed", "7"]], "big-pdf-stroke")
+    moved = sync_round(ctx, a, "big-pdf-stroke")
+    verify_same(ctx, "big-pdf-stroke", [BIG_PDF_TITLE])
+    if moved is None:
+        ctx.note(name, "blocked", "the controller logged no 'sync session … bytesIn= bytesOut=' line (diagnostics counter)")
+    else:
+        ctx.check(name, moved < size // 10, f"{moved} bytes for one stroke on a {size}-byte PDF", a.label,
+                  "big-pdf-stroke", soft=True)
 
 
 def session_lines(text: str) -> int:
@@ -1118,6 +1217,8 @@ class FakeWorld:
     """Just enough of two apps for the orchestrator: libraries as SQLite (the summaries read them like real ones),
     pairing with pins, grants, rounds that copy granted documents, revocation, and the lienzo move/pending rules."""
 
+    accept_blocked = False  # tests: only the approving side is short of space
+
     def __init__(self, app: str, root: Path):
         self.app = app
         self.root = root
@@ -1128,6 +1229,10 @@ class FakeWorld:
         self.code_pairing = False  # like the apps: code (SAS) pairing is off on Apple until its review
         self.revoked_hides_sync_now = True  # like the Apple status screen once nothing is shared
 
+    def identity(self, role: str) -> str:
+        """The key a fake device derives its pin from (tests make two roles share one to model cloned emulators)."""
+        return role
+
     def new_id(self) -> str:
         with self.lock:
             self.ids += 1
@@ -1137,7 +1242,7 @@ class FakeWorld:
 class FakeDevice:
     def __init__(self, world: FakeWorld, role: str):
         self.world, self.role = world, role
-        self.pin = hashlib.sha256(f"pin:{role}".encode()).hexdigest()
+        self.pin = hashlib.sha256(f"pin:{world.identity(role)}".encode()).hexdigest()
         self.db_path = world.root / f"{role}.sqlite"
         db = sqlite3.connect(self.db_path)
         db.executescript(FAKE_SCHEMA[world.app])
@@ -1152,6 +1257,8 @@ class FakeDevice:
         self.shown_qr: str | None = None
         self.edited: dict[str, str] = {}  # title -> stamp of the last local or received change
         self.sent: dict[str, set[str]] = {}  # peer pin -> documents in the peer's scope
+        self.assets: set[str] = set()  # content-addressed blobs held (PDF backgrounds travel once)
+        self.dialable: set[str] = set()  # peer pins this device can dial (the QR it scanned, or the e2e peer hint)
         world.devices[role] = self
 
     def db(self) -> sqlite3.Connection:
@@ -1171,7 +1278,8 @@ class FakeDevice:
             db.close()
         if op[0] not in ("batches", "accept", "board") or op[:2] == ["board", "new"]:
             stamp = w.new_id()
-            for title in (x.partition("#")[0] for x in op[1:] if x.startswith("E2E")):
+            titles = [Path(op[1]).stem] if op[0] == "import" else [x.partition("#")[0] for x in op[1:] if x.startswith("E2E")]
+            for title in titles:
                 self.edited[title] = stamp
 
     def newer(self, title: str, other: "FakeDevice") -> bool:
@@ -1185,7 +1293,18 @@ class FakeDevice:
         return row[0]
 
     def _libreta(self, db, op):
-        if op[:2] == ["new", "notebook"]:
+        if op[0] == "import":  # `libreta import <pdf>`: a notebook titled after the file, the PDF as its background
+            path = Path(op[1])
+            data = path.read_bytes()
+            asset = hashlib.sha256(data).hexdigest()
+            self.assets.add(asset)
+            nb = self.world.new_id()
+            db.execute("INSERT INTO notebooks VALUES (?, ?, NULL)", (nb, path.stem))
+            page = self.world.new_id()
+            db.execute("INSERT INTO pages VALUES (?, ?, 'a0', NULL)", (page, nb))
+            db.execute("INSERT INTO elements VALUES (?, ?, 'pdf', ?, NULL)",
+                       (self.world.new_id(), page, json.dumps({"asset": asset, "bytes": len(data)})))
+        elif op[:2] == ["new", "notebook"]:
             nb = self.world.new_id()
             db.execute("INSERT INTO notebooks VALUES (?, ?, NULL)", (nb, op[2]))
             db.execute("INSERT INTO pages VALUES (?, ?, 'a0', NULL)", (self.world.new_id(), nb))
@@ -1344,7 +1463,15 @@ class FakeDevice:
             db.commit()
         finally:
             db.close()
-        return len(json.dumps(doc, default=repr))
+        moved = len(json.dumps(doc, default=repr))
+        for page in doc.get("pages", []):  # a PDF background travels only to a device that lacks it
+            for kind, data, _ in page:
+                if kind == "pdf":
+                    meta = json.loads(data)
+                    if meta["asset"] not in self.assets:
+                        self.assets.add(meta["asset"])
+                        moved += meta["bytes"]
+        return moved
 
 
 def _detach(self: "FakeDevice", title: str) -> int:
@@ -1400,7 +1527,8 @@ class FakeSide(Side):
             return {"ok": False, "error": self.faults[step], "screenshot": f"{cmd['seq']}-{step}.png"}
         try:
             out = getattr(self, "_step_" + step)(args, timeout)
-            return {"ok": True, "out": out or {}, "screenshot": f"{cmd['seq']}-{step}.png"}
+            extra = [f"{cmd['seq']}-{step}-selection.png"] if step in ("offer", "accept") else []  # like SyncE2ESession.snap
+            return {"ok": True, "out": out or {}, "screenshot": f"{cmd['seq']}-{step}.png", "screenshots": extra}
         except HarnessError as e:
             return {"ok": False, "error": str(e), "screenshot": f"{cmd['seq']}-{step}.png"}
 
@@ -1420,7 +1548,8 @@ class FakeSide(Side):
 
     def _step_showQR(self, a, t):
         ch = base64.urlsafe_b64encode(hashlib.sha256(self.role.encode()).digest()).decode().rstrip("=")
-        ep = format_endpoint("192.168.1.20", self.net.listen_port)
+        # Like the apps: the e2e endpoint hook is what this device advertises, else its LAN address.
+        ep = (self.config or {}).get("endpoint") or format_endpoint("192.168.1.20", self.net.listen_port)
         self.dev.shown_qr = f"mochila-sync:1?app={self.app.name}&ep={ep}&fp={self.dev.pin}&ch={ch}&exp=0"
         return {"payload": self.dev.shown_qr}
 
@@ -1435,9 +1564,16 @@ class FakeSide(Side):
             expected = endpoint_for(self.net, self.world_net(target.role))
             if expected and (host, port) != expected:
                 raise HarnessError(f"unreachable endpoint {format_endpoint(host, port)}")
+        # PAIR_HELLO carries the scanner's advertised endpoints; the shower dials them later, so they must be how the
+        # shower reaches the scanner (not the scanner's way to the shower).
+        mine = (self.config or {}).get("endpoint")
+        needed = endpoint_for(self.world_net(target.role), self.net)
+        if mine and needed and parse_endpoint(mine) != needed:
+            raise HarnessError(f"this device advertises {mine}, which its peer cannot dial back")
         with self.world.cond:
             self.dev.pairing = {"with": target.pin}
             target.pairing = {"with": self.dev.pin}
+            self.dev.dialable.add(target.pin)  # the scanner remembers the endpoint it dialed
             self.world.cond.notify_all()
 
     def world_net(self, role):
@@ -1462,7 +1598,15 @@ class FakeSide(Side):
         with self.world.cond:
             if not self.world.cond.wait_for(lambda: self.dev.pairing and "with" in self.dev.pairing, t):
                 raise HarnessError("pairing did not reach the confirmation")
-            self.dev.peers[self.dev.pairing["with"]] = "paired"
+            peer_pin = self.dev.pairing["with"]
+            self.dev.peers[peer_pin] = "paired"
+            # Like SyncController: the Debug peer hint is remembered for the new peer. Without it, a peer behind the
+            # emulator NAT (no discovery) can only be reached by the side that scanned its QR.
+            peer = next(d for d in self._others() if d.pin == peer_pin)
+            needed = endpoint_for(self.net, self.world_net(peer.role))
+            hint = (self.config or {}).get("peerEndpoint")
+            if needed is None or (hint and parse_endpoint(hint) == needed):
+                self.dev.dialable.add(peer_pin)
             self.world.cond.notify_all()
             return {}
 
@@ -1474,12 +1618,15 @@ class FakeSide(Side):
             raise HarnessError(f"unknown peer {pin[:8]}")
         return next(d for d in self._others() if d.pin == pin)
 
+    def _capacity(self, peer: FakeDevice) -> tuple[list[dict], int]:
+        free = int((self.config or {}).get("freeMB") or 51200)
+        return [{"text": f"{n} · A descargar 1 MB · Necesita 2 MB · Libres {free} MB", "ready": free >= 2}
+                for n in (self.role, peer.role)], free
+
     def _step_offer(self, a, t):
         peer = self._peer(a["peer"])
         self.dev.grants.setdefault(a["peer"], set()).add(a["title"])
-        free = int((self.config or {}).get("freeMB") or 51200)
-        capacity = [{"text": f"{n} · A descargar 1 MB · Necesita 2 MB · Libres {free} MB", "ready": free >= 2}
-                    for n in (self.role, peer.role)]
+        capacity, free = self._capacity(peer)
         if free < 2:
             self.dev.grants[a["peer"]].discard(a["title"])  # «Sin espacio»: nothing is approved
             return {"capacity": capacity, "blocked": True}
@@ -1492,12 +1639,19 @@ class FakeSide(Side):
 
     def _step_accept(self, a, t):
         peer = self._peer(a["peer"])
+        capacity, free = self._capacity(peer)
+        if free < 2 or self.world.accept_blocked:
+            return {"capacity": capacity, "blocked": True}  # «Sin espacio» on the approving side: nothing approved
         with self.world.cond:
             self.dev.approved[a["peer"]] = True
             peer.approved[self.dev.pin] = True
             self._round(peer)
+        return {"capacity": capacity}
 
     def _round(self, peer: FakeDevice) -> int:
+        if peer.pin not in self.dev.dialable:
+            self.dev.diag.append("sync round dir=out outcome=failure")
+            raise HarnessError("the paired device is unreachable (no discovery across the emulator NAT and no peer endpoint)")
         moved = 0
         for src, dst in ((self.dev, peer), (peer, self.dev)):
             if not (src.approved.get(dst.pin) and dst.approved.get(src.pin)):
@@ -1695,8 +1849,9 @@ class Runner:
         # SIGTERM unwinds like Ctrl-C: the pair's sides are killed (process groups), exchange directories removed,
         # emulators shut down and the locks released before exiting.
         previous = signal.signal(signal.SIGTERM, _raise_interrupt) if threading.current_thread() is threading.main_thread() else None
-        interrupted = False
+        interrupted = finished = False
         try:
+            self.report.write(complete=False)
             if self.args.driver == "real":
                 self._prepare(roles, blocked)
             for p in pairs:
@@ -1705,13 +1860,20 @@ class Runner:
                     if why:
                         self.report.add(Check(f"{p}/{d}", "blocked", why))
                         continue
-                    self.run_pair(p, d)
+                    try:
+                        self.run_pair(p, d)
+                    finally:
+                        self.report.write(complete=False)
+            finished = True
         except KeyboardInterrupt:
             interrupted = True
             self.report.add(Check("run", "fail", "interrupted (SIGINT or SIGTERM)"))
+        except Exception as e:  # a harness bug: record it, keep the partial summary, then let it surface
+            self.report.add(Check("run", "fail", f"aborted: {type(e).__name__}: {e}"))
+            raise
         finally:
             self._teardown()
-            text = self.report.write()
+            text = self.report.write(complete=finished)
             if previous is not None:
                 signal.signal(signal.SIGTERM, previous)
         print("\n" + text)
@@ -1823,7 +1985,8 @@ class Runner:
         b = self.make_side(b_role, nets[b_role], artifacts, f"B={b_role}")
         ctx = Ctx(self.app, pair_name, direction, a, b, nets, self.report, artifacts, self.args.inject, self.args.step_timeout,
                   pairing=getattr(self.args, "pairing", "qr"), free_mb=self.args.free_mb,
-                  pause_wait=0 if self.args.driver == "fake" else getattr(self.args, "pause_wait", 15))
+                  pause_wait=0 if self.args.driver == "fake" else getattr(self.args, "pause_wait", 15),
+                  big_pdf_mb=self.args.big_pdf_mb if self.args.big_pdf_mb is not None else (1 if self.args.driver == "fake" else 20))
         print(f"\n== {self.app.name} {pair_name} {direction}: A={a_role} B={b_role}", flush=True)
         started = []
         interrupted = False
@@ -1832,9 +1995,12 @@ class Runner:
                 env = {"MOCHILA_SYNC_E2E": "1", "app": self.app.name, "role": side.role, "run": self.run_id}
                 if needs_fixed_ports((first, second)):
                     env["port"] = side.net.listen_port
-                    ep = endpoint_for(side.net, other.net)
+                    ep = advertised_endpoint(side.net, other.net)
                     if ep:
                         env["endpoint"] = format_endpoint(*ep)
+                    dial = endpoint_for(side.net, other.net)
+                    if dial:  # discovery cannot see an emulator: where the paired device listens
+                        env["peerEndpoint"] = format_endpoint(*dial)
                 if self.args.free_mb:
                     env["freeMB"] = self.args.free_mb
                 started.append(side)  # before start: an interrupt during start still kills its driver
@@ -1893,8 +2059,10 @@ def cmd_list(args) -> int:
     print(f"\nRuns in {root}:" + ("" if runs else " none"))
     for run in runs[-20:]:
         for summary in sorted(run.glob("*/summary.json")):
-            counts = json.loads(summary.read_text()).get("counts", {})
-            print(f"  {run.name} {summary.parent.name:8} " + " ".join(f"{k}={v}" for k, v in counts.items()))
+            data = json.loads(summary.read_text())
+            counts = data.get("counts", {})
+            print(f"  {run.name} {summary.parent.name:8} " + " ".join(f"{k}={v}" for k, v in counts.items())
+                  + ("" if data.get("complete", True) else " (partial)"))
     return 0
 
 
@@ -1927,6 +2095,8 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--free-mb", help="Debug override of the free space both sides report (MOCHILA_SYNC_FREE_MB)")
     run.add_argument("--step-timeout", type=float, default=180)
     run.add_argument("--pause-wait", type=float, default=15, help="seconds to watch for traffic while A is paused")
+    run.add_argument("--big-pdf-mb", type=int, default=None,
+                     help="Libreta: size of the generated PDF for the one-stroke check (default 20; fake driver 1; 0 skips)")
     run.add_argument("--lock-wait", type=float, default=5400)
     run.add_argument("--skip-build", action="store_true")
     run.add_argument("--keep-devices", action="store_true", help="keep exchange directories (and libraries) afterwards")

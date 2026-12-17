@@ -147,7 +147,8 @@ final class SyncE2EHookTests: XCTestCase {
     func testHooksOnlyUnderTheFlag() throws {
         let h = try AppHarness()
         defer { h.tearDown() }
-        let env = ["MOCHILA_SYNC_PORT": "5582", "MOCHILA_SYNC_ENDPOINT": "10.0.2.2:6000", "MOCHILA_SYNC_FREE_MB": "60"]
+        let env = ["MOCHILA_SYNC_PORT": "5582", "MOCHILA_SYNC_ENDPOINT": "10.0.2.2:6000", "MOCHILA_SYNC_FREE_MB": "60",
+                   "MOCHILA_SYNC_PEER_ENDPOINT": "127.0.0.1:6001"]
         let off = SyncAppHost.dependencies(environment: env, store: h.store, probe: SyncBoardProbe(), deviceName: "Mac",
                                            platform: .mac)
         XCTAssertEqual(off.lifecycle.listenPort, 0)
@@ -157,6 +158,7 @@ final class SyncE2EHookTests: XCTestCase {
                                             platform: .mac)
         XCTAssertEqual(deps.lifecycle.listenPort, 5582)
         XCTAssertEqual(deps.qrEndpoint(1), SyncEndpoint(host: "10.0.2.2", port: 6000))
+        XCTAssertEqual(deps.peerEndpoint, SyncEndpoint(host: "127.0.0.1", port: 6001))
         XCTAssertEqual(try deps.freeSpace.freeBytes(), 60_000_000)
     }
     #endif

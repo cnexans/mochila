@@ -82,6 +82,16 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(o.endpoint_for(n["android"], n["android2"]), ("10.0.2.2", n["android2"].forward_port))
         self.assertEqual(o.endpoint_for(n["android2"], n["android"]), ("10.0.2.2", n["android"].forward_port))
 
+    def test_each_side_advertises_how_the_other_reaches_it(self):
+        """The endpoint hook is the device's own advertised endpoint (QR ep, PAIR_HELLO): for an emulator that is its
+        host forward, for the Mac its listener as the emulator sees the host."""
+        n = self.nets("android-android")
+        self.assertEqual(o.advertised_endpoint(n["android"], n["android2"]), ("10.0.2.2", n["android"].forward_port))
+        self.assertEqual(o.advertised_endpoint(n["android2"], n["android"]), ("10.0.2.2", n["android2"].forward_port))
+        n = self.nets("mac-android")
+        self.assertEqual(o.advertised_endpoint(n["android"], n["mac"]), ("127.0.0.1", n["android"].forward_port))
+        self.assertEqual(o.advertised_endpoint(n["mac"], n["android"]), ("10.0.2.2", n["mac"].listen_port))
+
     def test_ports_are_distinct_per_side(self):
         for pair in o.PAIRS:
             n = self.nets(pair)
@@ -143,6 +153,25 @@ exit 0
 
     def test_read_only_boot(self):
         self.assertIn("-read-only", self.boot("read-only"))
+
+    def test_install_uninstalls_first_so_clones_get_their_own_identity(self):
+        """Two -read-only clones of one AVD keep the old install and its keystore key under `install -r`: the
+        install step must uninstall the app (and its test APK) before installing."""
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            sdk, repo = d / "sdk", d / "repo"
+            (sdk / "platform-tools").mkdir(parents=True)
+            (sdk / "emulator").mkdir()
+            adb = sdk / "platform-tools" / "adb"
+            adb.write_text(f'#!/bin/bash\necho "$*" >> "{d}/adb.log"\nexit 0\n')
+            adb.chmod(0o755)
+            r = subprocess.run(["/bin/bash", str(o.E2E_DIR / "android_emu.sh"), "install", "libreta", "emulator-5598"],
+                               env=dict(os.environ, ANDROID_HOME=str(sdk)), capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            calls = (d / "adb.log").read_text().splitlines()
+            self.assertEqual([c.split()[2] for c in calls], ["uninstall", "uninstall", "install", "install"], calls)
+            self.assertEqual(calls[1], "-s emulator-5598 uninstall dev.libreta.app")
+            self.assertFalse(any(" -r " in c for c in calls), "never install over a kept copy")
 
 
 class PrepareTests(unittest.TestCase):
@@ -440,7 +469,11 @@ while True:
     out = {"echo": c["args"], "port": config.get("port"), "home": config["home"]}
     ok = c["step"] != "boom"
     open(os.path.join(xchg, "shots", f"{seq}-{c['step']}.png"), "wb").write(b"png")
-    write(f"done-{seq}.json", {"seq": seq, "step": c["step"], "ok": ok, "out": out,
+    extra = []
+    if c["step"] == "offer":
+        extra = [f"{seq}-offer-selection.png"]
+        open(os.path.join(xchg, "shots", extra[0]), "wb").write(b"png")
+    write(f"done-{seq}.json", {"seq": seq, "step": c["step"], "ok": ok, "out": out, "screenshots": extra,
                                "error": None if ok else "the button was not there", "screenshot": f"{seq}-{c['step']}.png"})
     if c["step"] == "quit":
         break
@@ -465,6 +498,7 @@ class ExchangeSideTests(unittest.TestCase):
                 self.assertEqual(out["port"], 47400)
                 self.assertTrue(out["home"].startswith("/private/tmp/mochila-e2e-test-mac-"))
                 self.assertTrue((art / "steps" / "01-mac-offer.png").exists())
+                self.assertTrue((art / "steps" / "01-mac-offer-selection.png").exists(), "mid-step screenshots are fetched")
                 with self.assertRaises(o.HarnessError) as e:
                     side.send("boom")
                 self.assertEqual((e.exception.step, e.exception.device), ("boom", "A=mac"))
@@ -488,19 +522,30 @@ class FakeScenarioTests(unittest.TestCase):
         s = self.summary(art, "libreta")
         self.assertEqual(code, 0, out)
         self.assertEqual(s["counts"]["fail"], 0)
+        self.assertTrue(s["complete"])
         names = {c["name"] for c in s["checks"]}
         for pair in o.PAIRS:
             for d in o.DIRECTIONS:
                 self.assertIn(f"{pair}/{d} scenario", names)
                 self.assertIn(f"{pair}/{d} repeat moves zero document bytes", names)
-                self.assertIn(f"{pair}/{d} revoked: B unchanged after A edits", names)
-                self.assertIn(f"{pair}/{d} revoked: A offers no «Sincronizar ahora»", names)
+                r, other = ("B", "A") if d == "ab" else ("A", "B")
+                self.assertIn(f"{pair}/{d} revoked by {r}: {r} unchanged after {other} edits", names)
+                self.assertIn(f"{pair}/{d} revoked by {r}: {other} offers no «Sincronizar ahora»", names)
                 self.assertIn(f"{pair}/{d} capacity shown before approval", names)
+                self.assertIn(f"{pair}/{d} capacity shown before approval on B", names)
                 self.assertIn(f"{pair}/{d} paused: an edit on A does not reach B", names)
                 self.assertIn(f"{pair}/{d} paused: no sync session while paused", names)
                 self.assertIn(f"{pair}/{d} resumed: «E2E Cuaderno» identical on both sides", names)
+        checks = {c["name"]: c["status"] for c in s["checks"]}
+        for pair, (x, y) in o.PAIRS.items():
+            for d in o.DIRECTIONS:
+                a_role = x if d == "ab" else y
+                want = "skipped" if o.platform_of(a_role) == "android" else "pass"
+                self.assertEqual(checks[f"{pair}/{d} big PDF: one stroke moves no PDF bytes"], want, f"{pair}/{d}")
         shots = list(art.glob("*/libreta/mac-android/ba/steps/*-android-showQR.png"))
         self.assertTrue(shots, "a screenshot per step")
+        self.assertTrue(list(art.glob("*/libreta/mac-android/ab/steps/*-android-accept-selection.png")),
+                        "«Qué sincronizar» is captured on B before approving")
         for pair in ("mac-ipad", "ipad-ipad"):
             timeline = next(art.glob(f"*/libreta/{pair}/ab/steps.log")).read_text()
             self.assertIn("showQR", timeline, "Bonjour pairs pair through QR too")
@@ -567,7 +612,7 @@ class FakeScenarioTests(unittest.TestCase):
         checks = {c["name"]: c["status"] for c in self.summary(art, "libreta")["checks"]}
         self.assertEqual(checks["ipad-android/ab edit-on-a: «E2E Cuaderno» identical on both sides"], "fail")
         self.assertEqual(checks["ipad-android/ab edit-on-b: «E2E Cuaderno» identical on both sides"], "pass")
-        self.assertEqual(checks["ipad-android/ab revoked: B unchanged after A edits"], "pass")
+        self.assertEqual(checks["ipad-android/ab revoked by B: B unchanged after A edits"], "pass")
         self.assertEqual(checks["ipad-android/ab scenario"], "fail")
         self.assertIn("FAILURE: step edit-on-a", next(art.glob("*/libreta/ipad-android/ab/failure.txt")).read_text())
         shutil.rmtree(art)
@@ -585,6 +630,101 @@ class FakeScenarioTests(unittest.TestCase):
         self.assertNotIn("mac-android/ab first-sync: «E2E Cuaderno» identical on both sides", checks)
         shutil.rmtree(art)
 
+    def test_a_shared_sync_identity_stops_the_pair_with_its_reason(self):
+        original = o.FakeWorld.identity
+        o.FakeWorld.identity = lambda self, role: "android" if role.startswith("android") else role
+        try:
+            code, out, art = run("--app", "libreta", "--pairs", "android-android", "--directions", "ab")
+        finally:
+            o.FakeWorld.identity = original
+        self.assertEqual(code, 1, out)
+        checks = {c["name"]: c["status"] for c in self.summary(art, "libreta")["checks"]}
+        self.assertEqual(checks["android-android/ab paired: the two sides have different sync identities"], "fail")
+        self.assertIn("same pin", next(art.glob("*/libreta/android-android/ab/failure.txt")).read_text())
+        shutil.rmtree(art)
+
+    def test_a_blocked_approval_on_b_is_reported_not_passed(self):
+        """B's accept answers `blocked` («Sin espacio» on the approving side): without --free-mb that is a failure at
+        step accept, and nothing after it (first sync) is reported as if approval had happened."""
+        o.FakeWorld.accept_blocked = True
+        try:
+            code, out, art = run("--app", "libreta", "--pairs", "ipad-ipad", "--directions", "ab")
+        finally:
+            o.FakeWorld.accept_blocked = False
+        self.assertEqual(code, 1, out)
+        checks = {c["name"]: c for c in self.summary(art, "libreta")["checks"]}
+        blocked = checks["ipad-ipad/ab low space blocks approval («Sin espacio») on B"]
+        self.assertEqual((blocked["status"], blocked["step"], blocked["device"]), ("fail", "accept", "B=ipad2"))
+        self.assertEqual(checks["ipad-ipad/ab capacity shown before approval on B"]["status"], "pass")
+        self.assertNotIn("ipad-ipad/ab first-sync: «E2E Cuaderno» identical on both sides", checks)
+        shutil.rmtree(art)
+
+    def test_the_summary_is_written_after_every_pair_and_marks_an_aborted_run(self):
+        original = o.scenario
+        seen = []
+
+        def scenario(ctx):
+            if ctx.direction == "ba":
+                summary = json.loads(next(Path(ctx.report.root).glob("summary.json")).read_text())
+                seen.append(summary)
+                raise RuntimeError("harness bug")
+            original(ctx)
+
+        o.scenario = scenario
+        art = Path(tempfile.mkdtemp(prefix="e2e-selftest-"))
+        try:
+            with self.assertRaises(RuntimeError), contextlib.redirect_stdout(io.StringIO()):
+                o.main(["--artifacts", str(art), "run", "--driver", "fake", "--step-timeout", "5", "--app", "libreta",
+                        "--pairs", "ipad-ipad"])
+        finally:
+            o.scenario = original
+        self.assertFalse(seen[0]["complete"])
+        self.assertIn("ipad-ipad/ab scenario", {c["name"] for c in seen[0]["checks"]}, "written before the next pair")
+        root = next(art.glob("*/libreta"))
+        final = json.loads((root / "summary.json").read_text())
+        self.assertFalse(final["complete"])
+        self.assertIn("aborted: RuntimeError: harness bug", {c["detail"] for c in final["checks"]})
+        self.assertIn("PARTIAL", (root / "summary.txt").read_text())
+        shutil.rmtree(art)
+
+    def test_a_stroke_that_resends_the_pdf_fails_the_big_pdf_check(self):
+        original = o.FakeDevice.import_doc
+
+        def forgetful(self, title, doc, visible):
+            self.assets.clear()  # as if the receiver had to fetch the PDF again for every revision
+            return original(self, title, doc, visible)
+
+        o.FakeDevice.import_doc = forgetful
+        try:
+            code, out, art = run("--app", "libreta", "--pairs", "mac-ipad", "--directions", "ab")
+        finally:
+            o.FakeDevice.import_doc = original
+        self.assertEqual(code, 1, out)
+        checks = {c["name"]: c for c in self.summary(art, "libreta")["checks"]}
+        check = checks["mac-ipad/ab big PDF: one stroke moves no PDF bytes"]
+        self.assertEqual((check["status"], check["step"]), ("fail", "big-pdf-stroke"))
+        self.assertIn("bytes for one stroke on a 1000000-byte PDF", check["detail"])
+        shutil.rmtree(art)
+
+    def test_without_the_peer_endpoint_hint_the_qr_side_cannot_reach_an_emulator(self):
+        """No discovery crosses the emulator NAT: the side that showed the QR reaches the scanner only through the
+        Debug peer endpoint the runner passes (`peerEndpoint`)."""
+        original = o.FakeSide.start
+
+        def start(self, config):
+            config = dict(config)
+            config.pop("peerEndpoint", None)
+            original(self, config)
+
+        o.FakeSide.start = start
+        try:
+            code, out, art = run("--app", "libreta", "--pairs", "android-android", "--directions", "ab")
+        finally:
+            o.FakeSide.start = original
+        self.assertEqual(code, 1, out)
+        self.assertIn("the paired device is unreachable", next(art.glob("*/libreta/android-android/ab/failure.txt")).read_text())
+        shutil.rmtree(art)
+
     def test_list_and_clean(self):
         art = Path(tempfile.mkdtemp(prefix="e2e-selftest-"))
         (art / "20260101-000000" / "libreta").mkdir(parents=True)
@@ -595,6 +735,49 @@ class FakeScenarioTests(unittest.TestCase):
         self.assertIn("android-android", out.getvalue())
         self.assertFalse((art / "20260101-000000").exists())
         shutil.rmtree(art)
+
+
+class AppleStepSourceTests(unittest.TestCase):
+    """The Apple step session (compiled only into the apps' UI test bundles) and the Debug QR hook field."""
+
+    SESSION = o.E2E_DIR / "apple" / "SyncE2ESession.swift"
+    SCREEN = o.SYNC_DIR / "Sources" / "MochilaSyncUI" / "SyncScreen.swift"
+
+    def body(self, text: str, signature: str) -> str:
+        start = text.index(signature)
+        end = text.find("\n    private func ", start + len(signature))
+        return text[start:end]
+
+    def test_accept_reads_capacity_screenshots_and_waits_for_an_active_grant(self):
+        accept = self.body(self.SESSION.read_text(), "private func accept(")
+        for needle in ("selectionCapacity()", 'snap("selection")', '"blocked": true', "Guardar sin sincronizar",
+                       "statusProposal", "selectionWaiting"):
+            self.assertIn(needle, accept)
+        self.assertLess(accept.index('snap("selection")'), accept.index("saveSelection()"), "screenshot before approving")
+
+    def test_inject_reads_the_field_back_before_using_it(self):
+        inject = self.body(self.SESSION.read_text(), "private func injectQR(")
+        self.assertIn("typed == payload", inject)
+        self.assertLess(inject.index("typed == payload"), inject.index("e2eQRSubmit"))
+
+    def test_qr_hook_field_has_no_autocorrection_or_smart_punctuation(self):
+        text = self.SCREEN.read_text()
+        start = text.index('TextField("QR escaneado (prueba)"')
+        field = text[start:text.index("e2eQRInput", start)]
+        for needle in (".autocorrectionDisabled()", ".textInputAutocapitalization(.never)", ".keyboardType(.URL)"):
+            self.assertIn(needle, field)
+
+    @unittest.skipUnless(shutil.which("xcrun") and shutil.which("xcode-select"), "Xcode is not installed")
+    def test_session_typechecks_for_macos_and_the_ipad_simulator(self):
+        dev = subprocess.run(["xcode-select", "-p"], capture_output=True, text=True).stdout.strip()
+        for sdk, target, plat in (("macosx", "arm64-apple-macos14.0", "MacOSX"),
+                                  ("iphonesimulator", "arm64-apple-ios17.0-simulator", "iPhoneSimulator")):
+            fw = f"{dev}/Platforms/{plat}.platform/Developer/Library/Frameworks"
+            lib = f"{dev}/Platforms/{plat}.platform/Developer/usr/lib"
+            r = subprocess.run(["xcrun", "--sdk", sdk, "swiftc", "-typecheck", "-target", target, "-F", fw, "-I", lib,
+                                str(self.SESSION), str(o.SYNC_DIR / "Sources/MochilaSyncUI/SyncAccessibilityID.swift")],
+                               capture_output=True, text=True, timeout=300)
+            self.assertEqual(r.returncode, 0, f"{sdk}: {r.stderr[-2000:]}")
 
 
 if __name__ == "__main__":

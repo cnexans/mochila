@@ -3,6 +3,13 @@ package dev.mochila.sync.e2e
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.SystemClock
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.assertIsOn
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.mochila.sync.Sha256Hex
 import dev.mochila.sync.SyncConsentState
@@ -25,16 +32,24 @@ import java.io.File
  *
  * The orchestrator writes `files/mochila-e2e/config.json` and `cmd-<n>.json` through `run-as` and reads `done-<n>.json`
  * and `shots/<n>-<step>.png` back. Outside the harness (no config, or no `-e mochilaE2E 1`) the test does nothing and
- * passes. The steps act on the app's [SyncService], the facade the sync screens call: the same actions as the buttons,
- * with the activity on screen for the screenshots.
+ * passes. The steps press the Compose sync screens' own controls (test tags `sync.*`, through the session test's
+ * [compose] rule): «Mis dispositivos», «Activar», «Vincular dispositivo» → «Mostrar código QR», the pairing approval,
+ * «Elegir contenido»/«Editar», the selection rows, «Revisar acceso» → «Aprobar», «Pausar», «Sincronizar ahora» and
+ * «Quitar acceso». A control that is missing fails the step (a UI defect, not a harness detail). The service state is
+ * read only for assertions and answers (QR text, capacity lines, status), and the screenshot shows the sync screen the
+ * step acted on.
  *
  * Test-environment substitutes (debuggable builds only, never product behavior): the QR text is read from the service
  * state and a scanned payload is handed to the service instead of the camera; the controller reads the system
- * properties `mochila.sync.e2e`, `mochila.sync.port`, `mochila.sync.endpoint`, `mochila.sync.freeMB` and
+ * properties `mochila.sync.e2e`, `mochila.sync.port`, `mochila.sync.endpoint`, `mochila.sync.peerEndpoint`, `mochila.sync.freeMB` and
  * `mochila.sync.diagnostics` (set here before the activity starts).
  */
 abstract class SyncE2EDriver {
     class StepFailure(message: String) : Exception(message)
+
+    private companion object {
+        const val SCREENSHOT_SETTLE_MS = 1_000L
+    }
 
     protected val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     protected val context: Context get() = instrumentation.targetContext
@@ -46,6 +61,10 @@ abstract class SyncE2EDriver {
 
     abstract fun service(): SyncService
     abstract fun decodeQr(text: String): SyncPairingMethod?
+    /** The session test's `createEmptyComposeRule()`: finds the launched activity's sync screens. */
+    abstract val compose: ComposeTestRule
+    /** Shows «Mis dispositivos» the app's own way (Libreta: the drawer entry; Lienzo: the Dispositivos tab). */
+    abstract fun openDevices()
     /** Points the app at [libraryRoot] and starts its activity. */
     abstract fun launch()
     abstract fun finish()
@@ -79,6 +98,8 @@ abstract class SyncE2EDriver {
                 val step = cmd.optString("step")
                 val timeout = (cmd.optDouble("timeout", 120.0) * 1000).toLong()
                 val answer = JSONObject().put("seq", seq).put("step", step)
+                shotPrefix = "$seq-$step"
+                stepShots.clear()
                 try {
                     answer.put("out", perform(step, cmd.optJSONObject("args") ?: JSONObject(), timeout)).put("ok", true)
                 } catch (e: Throwable) {
@@ -88,6 +109,7 @@ abstract class SyncE2EDriver {
                     val shot = "$seq-$step.png"
                     screenshot(shot)
                     answer.put("screenshot", shot)
+                    if (stepShots.isNotEmpty()) answer.put("screenshots", JSONArray(stepShots))
                 }
                 write("done-$seq.json", answer)
                 if (step == "quit") return
@@ -100,7 +122,8 @@ abstract class SyncE2EDriver {
 
     private fun applyHooks() {
         System.setProperty("mochila.sync.e2e", "1")
-        val hooks = mapOf("port" to "mochila.sync.port", "endpoint" to "mochila.sync.endpoint", "freeMB" to "mochila.sync.freeMB")
+        val hooks = mapOf("port" to "mochila.sync.port", "endpoint" to "mochila.sync.endpoint",
+            "peerEndpoint" to "mochila.sync.peerEndpoint", "freeMB" to "mochila.sync.freeMB")
         for ((key, property) in hooks) if (config.has(key) && !config.isNull(key)) System.setProperty(property, config.get(key).toString())
         // Relative to the app's data directory (files/mochila-e2e/diagnostics.log).
         config.optString("diagnostics").takeIf { it.isNotEmpty() }?.let {
@@ -115,6 +138,11 @@ abstract class SyncE2EDriver {
     }
 
     fun screenshot(name: String) {
+        // The emulator's display lags the composition (software GPU): without settling, a step's PNG showed the screen
+        // of the step before (B's «Qué sincronizar» after approving, the device list before it).
+        runCatching { compose.waitForIdle() }
+        instrumentation.waitForIdleSync()
+        Thread.sleep(SCREENSHOT_SETTLE_MS)
         val bitmap = instrumentation.uiAutomation.takeScreenshot() ?: return
         File(dir, "shots/$name").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
@@ -135,6 +163,74 @@ abstract class SyncE2EDriver {
     }
 
     private fun pin(s: String) = Sha256Hex.parse(s) ?: throw StepFailure("not a peer pin")
+
+    // Compose UI: the sync screens' controls by test tag
+
+    protected fun exists(tag: String): Boolean =
+        runCatching { compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
+
+    private fun node(tag: String, timeoutMs: Long = 15_000): SemanticsNodeInteraction {
+        val found = runCatching { compose.waitUntil(timeoutMs) { exists(tag) } }.isSuccess
+        if (!found) throw StepFailure("$tag did not appear in ${timeoutMs / 1000} s")
+        return compose.onAllNodes(hasTestTag(tag))[0]
+    }
+
+    /** Scrolls the control into view (the sync content scrolls) and presses it. */
+    protected fun press(tag: String, timeoutMs: Long = 15_000) {
+        val n = node(tag, timeoutMs)
+        runCatching { n.performScrollTo() }
+        n.performClick()
+        compose.waitForIdle()
+    }
+
+    private fun openDevice(p: Sha256Hex) {
+        openDevices()
+        press("sync.device.${p.value.take(8)}")
+    }
+
+    /** The selection row `sync.item.<in|out>.<title>`, ticked (a tap toggles it). */
+    private fun tick(incoming: Boolean, title: String) {
+        val tag = "sync.item.${if (incoming) "in" else "out"}.$title"
+        val row = node(tag)
+        runCatching { row.performScrollTo() }
+        if (runCatching { row.assertIsOn() }.isFailure) {
+            row.performClick()
+            compose.waitForIdle()
+        }
+        if (runCatching { node(tag, 5_000).assertIsOn() }.isFailure) {
+            throw StepFailure("«$title» did not stay selected in «Qué sincronizar»")
+        }
+    }
+
+    /** «Revisar acceso» → «Aprobar» (an empty selection saves directly, without the dialog). */
+    private fun approveOnScreen() {
+        press("sync.approve")
+        if (runCatching { compose.waitUntil(5_000) { exists("sync.confirm") } }.isSuccess) press("sync.confirm")
+    }
+
+    private fun capacityOf(p: SyncProposalState): JSONArray {
+        val capacity = JSONArray()
+        for (c in listOfNotNull(p.local, p.remote)) {
+            capacity.put(JSONObject().put("ready", c.ready)
+                .put("text", "${c.deviceName} · A descargar ${c.downloadMB} MB · Necesita ${c.peakMB} MB · Libres ${c.freeMB} MB"))
+        }
+        return capacity
+    }
+
+    /** The proposal once both capacity lines are known (or after 10 s, whatever is there). */
+    private fun withCapacity(p: Sha256Hex): SyncProposalState =
+        runCatching { await(10_000, "capacity") { s -> s.proposals.firstOrNull { it.peer == p }?.takeIf { it.local != null && it.remote != null } } }
+            .getOrNull() ?: proposal(p, 1_000)
+
+    /** Extra screenshots taken in the middle of the running step (`<seq>-<step>-<label>.png`), before it acts. */
+    private var shotPrefix = ""
+    private val stepShots = mutableListOf<String>()
+
+    private fun snap(label: String) {
+        val name = "$shotPrefix-$label.png"
+        screenshot(name)
+        stepShots += name
+    }
 
     /**
      * The peer's last contact when this side last started or saw a round (offer, accept, syncNow, waitUpToDate). The
@@ -162,22 +258,32 @@ abstract class SyncE2EDriver {
 
     private fun perform(step: String, a: JSONObject, timeout: Long): JSONObject = when (step) {
         "enable" -> {
-            act(SyncServiceAction.SetEnabled(true))
+            openDevices()
+            if (state.consent != SyncConsentState.ON) press("sync.enable")
             await(15_000, "sync on") { it.consent.takeIf { c -> c == SyncConsentState.ON } }
+            node("sync.pair", 15_000)
             JSONObject()
         }
         "showQR" -> {
-            act(SyncServiceAction.StartPairing(SyncPairingMethod.ShowQr))
+            openDevices()
+            press("sync.pair")
+            press("sync.pair.showQr")
             val qr = await(30_000, "QR shown") { it.pairing as? SyncPairingState.ShowingQr }
+            node("sync.qr", 15_000)
             JSONObject().put("payload", qr.qrText)
         }
         "injectQR" -> {
+            // Emulators have no camera: the pairing screen is opened, then the scanned payload is handed to the service.
+            openDevices()
+            press("sync.pair")
             val method = decodeQr(a.optString("payload")) ?: throw StepFailure("the payload is not a pairing code for this app")
             act(SyncServiceAction.StartPairing(method))
             JSONObject()
         }
         "startCode" -> {
-            act(SyncServiceAction.StartPairing(SyncPairingMethod.Code))
+            openDevices()
+            press("sync.pair")
+            press("sync.pair.code")
             val c = await(timeout, "pairing code") { it.pairing as? SyncPairingState.ComparingCode }
             JSONObject().put("code", c.code.digits)
         }
@@ -186,50 +292,44 @@ abstract class SyncE2EDriver {
         "offer" -> {
             val p = pin(a.optString("peer"))
             markBaseline(p)
-            if (state.proposals.none { it.peer == p }) act(SyncServiceAction.EditSelection(p))
+            openDevice(p)
+            if (state.proposals.none { it.peer == p }) press(if (exists("sync.choose")) "sync.choose" else "sync.edit")
             val title = a.optString("title")
-            val item = proposal(p, 30_000).outgoing.firstOrNull { it.title == title }
+            proposal(p, 30_000).outgoing.firstOrNull { it.title == title }
                 ?: throw StepFailure("«$title» is not offered in «Qué sincronizar»")
-            if (!item.selected) act(SyncServiceAction.ToggleSelection(p, item.id, false))
-            // The capacity lines «Qué sincronizar» shows before approval (same text as the Apple screens).
-            val ready = runCatching { await(10_000, "capacity") { s -> s.proposals.firstOrNull { it.peer == p }?.takeIf { it.local != null } } }
-                .getOrNull() ?: proposal(p, 1_000)
-            val capacity = JSONArray()
-            for (c in listOfNotNull(ready.local, ready.remote)) {
-                capacity.put(JSONObject().put("ready", c.ready)
-                    .put("text", "${c.deviceName} · A descargar ${c.downloadMB} MB · Necesita ${c.peakMB} MB · Libres ${c.freeMB} MB"))
-            }
+            tick(incoming = false, title)
+            val ready = withCapacity(p)
+            snap("selection")
             if (!ready.canApprove && ready.local != null) {
-                JSONObject().put("capacity", capacity).put("blocked", true) // «Sin espacio»: nothing is approved
+                JSONObject().put("capacity", capacityOf(ready)).put("blocked", true) // «Sin espacio»: nothing is approved
             } else {
-                act(SyncServiceAction.ApproveSelection(p))
-                JSONObject().put("capacity", capacity)
+                approveOnScreen()
+                JSONObject().put("capacity", capacityOf(ready))
             }
         }
         "pause" -> {
             val want = a.optBoolean("paused", true)
-            act(SyncServiceAction.SetPaused(want))
+            openDevice(pin(a.optString("peer")))
+            if (state.paused != want) press("sync.pause")
             await(10_000, if (want) "paused" else "resumed") { s -> s.paused.takeIf { it == want } }
             JSONObject().put("paused", want)
         }
-        "accept" -> {
-            val p = pin(a.optString("peer"))
-            markBaseline(p)
-            await(timeout, "selection proposed by the other device") { s ->
-                s.proposals.firstOrNull { it.peer == p && (it.approvedRemotely || it.incoming.any { i -> i.selected }) }
-            }
-            act(SyncServiceAction.ApproveSelection(p))
-            JSONObject()
-        }
+        "accept" -> accept(pin(a.optString("peer")), a.optString("title"), timeout)
         "syncNow" -> {
             val p = pin(a.optString("peer"))
             markBaseline(p)
-            act(SyncServiceAction.SyncNow(p))
-            JSONObject()
+            openDevice(p)
+            if (a.optBoolean("optional", false) && runCatching { compose.waitUntil(5_000) { exists("sync.now") } }.isFailure) {
+                JSONObject().put("skipped", true) // nothing shared: «Elegir contenido» instead of «Sincronizar ahora»
+            } else {
+                press("sync.now")
+                JSONObject()
+            }
         }
         "waitUpToDate" -> {
             val p = pin(a.optString("peer"))
             val allowPending = a.optBoolean("allowPending", false)
+            openDevice(p)
             val status = await(timeout, "«Al día» after a round") { _ ->
                 val d = device(p)
                 d.status.takeIf {
@@ -241,10 +341,18 @@ abstract class SyncE2EDriver {
             JSONObject().put("title", status.toString())
         }
         "revoke" -> {
-            act(SyncServiceAction.RevokeAll(pin(a.optString("peer"))))
+            val p = pin(a.optString("peer"))
+            openDevice(p)
+            press("sync.revoke")
+            press("sync.confirm")
+            await(15_000, "access removed") { _ -> device(p).takeIf { it.documents == 0 } }
             JSONObject()
         }
-        "status" -> JSONObject().put("title", device(pin(a.optString("peer"))).status.toString())
+        "status" -> {
+            val p = pin(a.optString("peer"))
+            openDevice(p)
+            JSONObject().put("title", device(p).status.toString())
+        }
         "seed", "edit" -> {
             val ops = a.optJSONArray("ops") ?: JSONArray()
             for (i in 0 until ops.length()) {
@@ -257,6 +365,29 @@ abstract class SyncE2EDriver {
         else -> throw StepFailure("unknown step $step")
     }
 
+    /**
+     * Approves the other device's proposal on «Qué sincronizar»: the offered item stays ticked, the capacity lines are
+     * read (screenshot before approving), «Sin espacio» answers `blocked` without approving, and the step ends only
+     * when the grant is active (no proposal left for the pair).
+     */
+    private fun accept(p: Sha256Hex, title: String, timeout: Long): JSONObject {
+        markBaseline(p)
+        await(timeout, "selection proposed by the other device") { s ->
+            s.proposals.firstOrNull { it.peer == p && (it.approvedRemotely || it.incoming.any { i -> i.selected }) }
+        }
+        openDevice(p)
+        if (title.isNotEmpty()) tick(incoming = true, title)
+        val ready = withCapacity(p)
+        snap("selection")
+        if (!ready.canApprove && ready.local != null) return JSONObject().put("capacity", capacityOf(ready)).put("blocked", true)
+        if (ready.incoming.none { it.selected } && ready.outgoing.none { it.selected }) {
+            throw StepFailure("nothing is selected in «Qué sincronizar»: approving would save an empty selection")
+        }
+        approveOnScreen()
+        await(minOf(timeout, 60_000), "the selection active on both sides") { s -> s.proposals.none { it.peer == p }.takeIf { it } }
+        return JSONObject().put("capacity", capacityOf(ready))
+    }
+
     /** Approves the other device (the code matches, or the QR peer). A failed pairing becomes the step's error. */
     private fun confirm(accept: Boolean, timeout: Long): JSONObject {
         val reached = await(timeout, "pairing approval") { s ->
@@ -267,7 +398,11 @@ abstract class SyncE2EDriver {
         }
         if (reached is SyncPairingState.Failed) throw StepFailure("pairing failed: ${reached.error.code.name} ${reached.error.message}")
         val code = (reached as? SyncPairingState.ComparingCode)?.code?.digits ?: ""
-        if (reached is SyncPairingState.ComparingCode || reached is SyncPairingState.ApprovingPeer) act(SyncServiceAction.ConfirmCode(accept))
+        when (reached) {
+            is SyncPairingState.ApprovingPeer -> press(if (accept) "sync.pair.accept" else "sync.pair.reject")
+            is SyncPairingState.ComparingCode -> press(if (accept) "sync.sas.accept" else "sync.sas.reject")
+            else -> {}
+        }
         val done = await(timeout, "paired") { s ->
             s.pairing.takeIf { it is SyncPairingState.Paired || it is SyncPairingState.Failed }
                 ?: s.pairing.takeIf { s.devices.isNotEmpty() && it == SyncPairingState.Idle }

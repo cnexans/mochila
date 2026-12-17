@@ -119,6 +119,12 @@ class SyncController(
         val platform: SyncPlatform = SyncPlatform.ANDROID,
         /** 0 picks a free port; the e2e harness fixes it for emulator NAT forwarding (Debug only). */
         val listenPort: () -> Int = { 0 },
+        /**
+         * Test-environment substitute (Debug, e2e harness only; null in the product): where the paired device listens
+         * when discovery cannot see it (emulators behind NAT have no mDNS to each other or to the host). Remembered for
+         * every trusted peer, so the side that showed the QR can dial the scanner too.
+         */
+        val peerEndpoint: () -> SyncEndpoint? = { null },
         val diagnostics: SyncDiagnostics = SyncDiagnostics(),
         val nowMillis: () -> Long = System::currentTimeMillis,
         /** Code (SAS) pairing: opens a connection that accepts any listener key (the SAS binds both pins). */
@@ -335,6 +341,7 @@ class SyncController(
                 diagnostics = env.diagnostics, scope = scope,
             )
             r = Running(store, adapter, identity, connector, discovery, engine)
+            env.peerEndpoint()?.let { e -> store.peers().forEach { engine.remember(e, it.pin) } }
             engine.onUntrustedConnection = { transport -> respond(r, transport) }
             engine.onChange = { _, _ -> scope.launch { refresh() } }
             running = r
@@ -676,7 +683,7 @@ class SyncController(
             addError(SyncUserError(code = SyncUserError.Code.KEY_CHANGED, peer = peer.pin, message = keyChangedMessage(peer.name)))
             env.diagnostics.record("pairing", "keyChanged" to dev.mochila.sync.SyncDiagnosticValue.Peer(peer.pin))
         }
-        endpoint?.let { r.engine.remember(it, peer.pin) }
+        (endpoint ?: env.peerEndpoint())?.let { r.engine.remember(it, peer.pin) }
         val device = SyncDeviceSummary(peer.pin, peer.name, peer.platform, SyncDeviceSummary.Status.NoSelection, null, 0)
         synchronized(lock) {
             window?.complete()

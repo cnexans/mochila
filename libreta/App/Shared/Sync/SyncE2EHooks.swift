@@ -7,6 +7,8 @@ import MochilaSyncNet
 /// only under `MOCHILA_SYNC_E2E=1`. They are never product behavior (docs/SPEC.md «Network policy for personal sync»):
 /// - `MOCHILA_SYNC_ENDPOINT=<host:port>`: the endpoint the QR advertises (an emulator reaches the Mac at
 ///   10.0.2.2; an emulator listener is reached through `adb forward`);
+/// - `MOCHILA_SYNC_PEER_ENDPOINT=<host:port>`: where the paired device listens when discovery cannot see it (an
+///   emulator behind NAT), remembered for every trusted peer;
 /// - `MOCHILA_SYNC_PORT=<n>`: a fixed listener port, so the harness can forward it;
 /// - `MOCHILA_SYNC_FREE_MB=<n>`: the free space this device reports (the screens read the same variable);
 /// - `MOCHILA_SYNC_DIAGNOSTICS=<file>`: append the redacted diagnostics lines to this file.
@@ -23,6 +25,10 @@ enum SyncE2EHooks {
            let port = UInt16(text[text.index(after: colon)...]) {
             let host = String(text[..<colon])
             deps.qrEndpoint = { _ in SyncEndpoint(host: host, port: port) }
+        }
+        if let text = env["MOCHILA_SYNC_PEER_ENDPOINT"], let colon = text.lastIndex(of: ":"),
+           let port = UInt16(text[text.index(after: colon)...]) {
+            deps.peerEndpoint = SyncEndpoint(host: String(text[..<colon]), port: port)
         }
         if let mb = env["MOCHILA_SYNC_FREE_MB"].flatMap(Int.init) {
             deps.freeSpace = SyncFreeSpaceOverride(base: deps.freeSpace, override: mb * 1_000_000)

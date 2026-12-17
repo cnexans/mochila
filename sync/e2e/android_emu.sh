@@ -41,8 +41,13 @@ case "$cmd" in
 	install)
 		serial=$3; refuse_forbidden "$serial"
 		out="$(app_dir "$app")/android/app/build/outputs/apk"
-		"$ADB" -s "$serial" install -r -t "$out/debug/app-debug.apk" &&
-			"$ADB" -s "$serial" install -r -t "$out/androidTest/debug/app-debug-androidTest.apk"
+		# Uninstall first, never `install -r` over an old copy: both instances boot -read-only from the same AVD
+		# userdata, and a kept install keeps its AndroidKeyStore key, so the two emulators would present one sync
+		# identity (one pin) and never sync. Uninstalling removes the app's data and its keystore aliases.
+		"$ADB" -s "$serial" uninstall "$pkg.test" > /dev/null 2>&1 || true
+		"$ADB" -s "$serial" uninstall "$pkg" > /dev/null 2>&1 || true
+		"$ADB" -s "$serial" install -t "$out/debug/app-debug.apk" &&
+			"$ADB" -s "$serial" install -t "$out/androidTest/debug/app-debug-androidTest.apk"
 		;;
 	session)
 		serial=$3; logs=$4; refuse_forbidden "$serial"; mkdir -p "$logs"

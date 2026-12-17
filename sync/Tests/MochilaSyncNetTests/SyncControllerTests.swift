@@ -8,6 +8,9 @@ final class RecordingConnector: SyncConnector, @unchecked Sendable {
     let base: SyncNWConnector
     private let lock = NSLock()
     private var calls: [String: Int] = [:]
+    private var bound: UInt16?
+    /// The port the last `listen` bound.
+    var listeningPort: UInt16? { lock.withLock { bound } }
 
     init(identity: SyncLocalIdentity) { base = SyncNWConnector(identity: identity, listenHost: "127.0.0.1") }
 
@@ -22,7 +25,9 @@ final class RecordingConnector: SyncConnector, @unchecked Sendable {
     func listen(port: UInt16, isAcceptable: @escaping @Sendable (SHA256Hex) -> Bool,
                 accept: @escaping @Sendable (SyncTransport) -> Void) async throws -> UInt16 {
         bump("listen")
-        return try await base.listen(port: port, isAcceptable: isAcceptable, accept: accept)
+        let p = try await base.listen(port: port, isAcceptable: isAcceptable, accept: accept)
+        lock.withLock { bound = p }
+        return p
     }
 
     func stopListening() {
@@ -54,7 +59,7 @@ final class Device {
     let controller: SyncController
     var committed: [WireUUID] = []
 
-    init(name: String, network: SyncMemoryDiscoveryNetwork, library: WireUUID) throws {
+    init(name: String, network: SyncMemoryDiscoveryNetwork, library: WireUUID, peerEndpoint: SyncEndpoint? = nil) throws {
         directory = FileManager.default.temporaryDirectory.appendingPathComponent("sync-controller-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let sql = try SyncSQLiteConnection(path: directory.appendingPathComponent("library.sqlite").path)
@@ -63,7 +68,7 @@ final class Device {
         self.adapter = adapter
         discovery = SyncMemoryDiscovery(network: network)
         var connectors: [RecordingConnector] = []
-        let deps = SyncControllerDependencies(
+        var deps = SyncControllerDependencies(
             app: "fake", deviceName: name, platform: .mac,
             openStore: { SQLSyncStore(sql: sql) }, makeAdapter: { _ in adapter }, identity: identity,
             discovery: discovery, makeConnector: { id in
@@ -75,6 +80,7 @@ final class Device {
             stagingDirectory: directory.appendingPathComponent("staging"),
             lifecycle: SyncLifecycleConfiguration(app: "fake", debounce: 0.05),
             qrEndpoint: { SyncEndpoint(host: "127.0.0.1", port: $0) }, changePollInterval: 0.1)
+        deps.peerEndpoint = peerEndpoint
         controller = SyncController(dependencies: deps)
         controller.onCommitted = { [weak self] in self?.committed += $0 }
         // The factory runs once, when consent starts the engine.
@@ -254,6 +260,41 @@ final class SyncControllerTests: XCTestCase {
         await pad.controller.perform(.forget(peer: macPin))
         XCTAssertTrue(pad.controller.state.devices.isEmpty)
         XCTAssertEqual(try pad.adapter.allDocs(), [doc], "forgetting keeps received content")
+    }
+
+    /// e2e harness substitute: with no discovery between the two (separate mDNS networks, like emulators behind NAT),
+    /// the side that showed the QR reaches the scanner only through the Debug peer endpoint hint.
+    func testTheQRSideReachesTheScannerThroughThePeerEndpointHint() async throws {
+        for hinted in [true, false] {
+            let pad = try device("iPad", SyncMemoryDiscoveryNetwork())
+            pad.controller.setActive(true)
+            await pad.controller.perform(.setEnabled(true))
+            try await eventually("iPad listening") { pad.connector?.listeningPort != nil }
+            let hint = hinted ? SyncEndpoint(host: "127.0.0.1", port: pad.connector!.listeningPort!) : nil
+            let mac = try Device(name: "Mac", network: SyncMemoryDiscoveryNetwork(), library: .random(), peerEndpoint: hint)
+            devices.append(mac)
+            let doc = WireUUID.random()
+            try mac.adapter.createDoc(doc, title: "Notas")
+            mac.controller.setActive(true)
+            await mac.controller.perform(.setEnabled(true))
+            await mac.controller.perform(.startPairing(.showQR))
+            try await eventually("QR") { if case .showingQR = mac.controller.state.pairing { true } else { false } }
+            guard case .showingQR(let text, _) = mac.controller.state.pairing else { return XCTFail() }
+            await pad.controller.perform(.startPairing(.scannedQR(try SyncPairingURI.decode(text, app: "fake"))))
+            try await approveBoth(mac, pad)
+            try await eventually("paired") { if case .paired = mac.controller.state.pairing { true } else { false } }
+            let padPin = mac.controller.state.devices[0].pin
+            await mac.controller.perform(.toggleSelection(peer: padPin, item: doc, incoming: false))
+            await mac.controller.perform(.approveSelection(peer: padPin))
+            let reached: Bool
+            do {
+                try await eventually("the proposal reaches the iPad", timeout: hinted ? 15 : 5) {
+                    pad.controller.state.proposals.contains { !$0.incoming.isEmpty }
+                }
+                reached = true
+            } catch { reached = false }
+            XCTAssertEqual(reached, hinted, hinted ? "the hint lets the QR side dial the scanner" : "no discovery, no hint: unreachable")
+        }
     }
 
     /// Both screens ask their user to approve the other device; nothing is trusted before both say yes.

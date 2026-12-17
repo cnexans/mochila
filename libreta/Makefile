@@ -73,10 +73,13 @@ e2e: make-check e2e-noui $(E2E_EXTRA)
 
 make-check:
 	@$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) help > /dev/null
-	@for t in build test conformance e2e-noui install clean app app-test ui-build e2e-ui perf-ui ipad e2e-ipad android e2e-android sync-test sync-interop sync-perf; do \
+	@for t in build test conformance e2e-noui install clean app app-test ui-build e2e-ui perf-ui ipad e2e-ipad android e2e-android sync-test sync-interop sync-perf sync-layers; do \
 		$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) -n "$$t" > /dev/null 2>&1 || \
 			{ echo "make-check: target '$$t' is missing or broken" >&2; exit 1; }; \
 	done
+	@out="$$($(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) -n conformance 2>&1)"; \
+		case "$$out" in *SyncInteropTest*SyncTrackingTests*) ;; \
+		*) echo "make-check: 'conformance' must run sync-interop before sync-conformance" >&2; exit 1 ;; esac
 	@for s in scripts/durability.sh scripts/perf.sh scripts/sync-perf.sh App/Scripts/*.sh App/Scripts/tests/*.sh; do \
 		[ -x "$$s" ] || { echo "make-check: $$s is not executable" >&2; exit 1; }; \
 		bash -n "$$s" || { echo "make-check: $$s has a syntax error" >&2; exit 1; }; \
