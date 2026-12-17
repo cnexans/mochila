@@ -47,6 +47,10 @@ import java.io.File
 abstract class SyncE2EDriver {
     class StepFailure(message: String) : Exception(message)
 
+    private companion object {
+        const val SCREENSHOT_SETTLE_MS = 1_000L
+    }
+
     protected val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     protected val context: Context get() = instrumentation.targetContext
     val dir: File get() = File(context.filesDir, "mochila-e2e")
@@ -134,6 +138,11 @@ abstract class SyncE2EDriver {
     }
 
     fun screenshot(name: String) {
+        // The emulator's display lags the composition (software GPU): without settling, a step's PNG showed the screen
+        // of the step before (B's «Qué sincronizar» after approving, the device list before it).
+        runCatching { compose.waitForIdle() }
+        instrumentation.waitForIdleSync()
+        Thread.sleep(SCREENSHOT_SETTLE_MS)
         val bitmap = instrumentation.uiAutomation.takeScreenshot() ?: return
         File(dir, "shots/$name").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
