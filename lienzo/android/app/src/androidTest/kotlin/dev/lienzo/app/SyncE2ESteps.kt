@@ -1,5 +1,6 @@
 package dev.lienzo.app
 
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.lienzo.app.sync.SyncServices
@@ -14,6 +15,7 @@ import dev.lienzo.core.createBoard
 import dev.lienzo.core.editItem
 import dev.lienzo.core.moveBoard
 import dev.mochila.sync.e2e.SyncE2EDriver
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -25,11 +27,19 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class SyncE2ESteps {
+    /** Finds the launched activity's Compose tree: the steps press the sync screens' own controls. */
+    @get:Rule
+    val composeRule = createEmptyComposeRule()
+
     private val driver = object : SyncE2EDriver() {
         private var scenario: ActivityScenario<MainActivity>? = null
 
         override fun service() = SyncServices.service()
         override fun decodeQr(text: String) = SyncServices.decodeQr(text)
+        override val compose get() = composeRule
+
+        /** The «Dispositivos» tab (bottom bar or navigation rail). */
+        override fun openDevices() = press("nav.devices")
 
         override fun launch() {
             LibraryConfig.overrideRoot = libraryRoot

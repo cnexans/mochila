@@ -1,5 +1,8 @@
 package dev.libreta.app
 
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.libreta.app.sync.SyncServices
@@ -17,6 +20,7 @@ import dev.libreta.core.notebooks
 import dev.libreta.core.pages
 import dev.mochila.sync.e2e.SyncE2EDriver
 import kotlinx.coroutines.runBlocking
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.random.Random
@@ -29,11 +33,26 @@ import kotlin.random.Random
  */
 @RunWith(AndroidJUnit4::class)
 class SyncE2ESteps {
+    /** Finds the launched activity's Compose tree: the steps press the sync screens' own controls. */
+    @get:Rule
+    val composeRule = createEmptyComposeRule()
+
     private val driver = object : SyncE2EDriver() {
         private var scenario: ActivityScenario<MainActivity>? = null
 
         override fun service() = SyncServices.service()
         override fun decodeQr(text: String) = SyncServices.decodeQr(text)
+        override val compose get() = composeRule
+
+        /** «Mis dispositivos» in the library drawer (opened with «Menú de la biblioteca» unless it is permanent). */
+        override fun openDevices() {
+            val menu = composeRule.onAllNodes(hasContentDescription("Menú de la biblioteca"))
+            if (menu.fetchSemanticsNodes().isNotEmpty()) {
+                menu[0].performClick()
+                composeRule.waitForIdle()
+            }
+            press("drawer.devices")
+        }
 
         override fun launch() {
             LibraryConfig.overrideRoot = libraryRoot
