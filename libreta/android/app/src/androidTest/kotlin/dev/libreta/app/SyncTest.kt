@@ -195,7 +195,8 @@ class SyncTest {
         compose.onNodeWithTag("sync.confirm").performClick()
         compose.waitForIdle()
         assertTrue(fake.state.value.devices.isEmpty())
-        compose.onNodeWithTag("sync.pair").assertTextContains("Vincular dispositivo")
+        // ui/README «Olvidar y confirmar → Se vuelve a la vinculación», as on Apple.
+        compose.onNodeWithTag("sync.pair.showQr").assertIsDisplayed()
     }
 
     @Test
