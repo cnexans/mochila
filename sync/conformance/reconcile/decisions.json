@@ -1,0 +1,271 @@
+{
+  "description": "SyncReconciler.decide and SyncSubtreeCheck.evaluate (RFC «Reconciliation», «Deletion and restore»). relation is the SyncRevisionGraph result for (local, remote); absent means no local head. Subtree documents are labels hashed with 'doc:'; history actions carry no revisions here.",
+  "cases": [
+    {
+      "name": "same-revision",
+      "relation": "same",
+      "local": "update",
+      "remote": "update",
+      "marker": null,
+      "action": "acknowledge"
+    },
+    {
+      "name": "fast-forward-local",
+      "relation": "ancestor",
+      "local": "update",
+      "remote": "update",
+      "marker": null,
+      "action": "pull"
+    },
+    {
+      "name": "delete-descends-from-local",
+      "relation": "ancestor",
+      "local": "update",
+      "remote": "delete",
+      "marker": null,
+      "action": "trash"
+    },
+    {
+      "name": "exit-descends-from-local",
+      "relation": "ancestor",
+      "local": "update",
+      "remote": "exit",
+      "marker": null,
+      "action": "pull"
+    },
+    {
+      "name": "restore-descends-from-deletion",
+      "relation": "ancestor",
+      "local": "delete",
+      "remote": "restore",
+      "marker": "restorable",
+      "action": "pull"
+    },
+    {
+      "name": "restore-after-expiry",
+      "relation": "ancestor",
+      "local": "delete",
+      "remote": "restore",
+      "marker": "expired",
+      "action": "pull"
+    },
+    {
+      "name": "peer-behind",
+      "relation": "descendant",
+      "local": "update",
+      "remote": "update",
+      "marker": null,
+      "action": "push"
+    },
+    {
+      "name": "marker-wins-over-older-head",
+      "relation": "descendant",
+      "local": "delete",
+      "remote": "update",
+      "marker": "restorable",
+      "action": "keep_deleted"
+    },
+    {
+      "name": "long-offline-older-head",
+      "relation": "descendant",
+      "local": "delete",
+      "remote": "update",
+      "marker": "expired",
+      "action": "keep_deleted"
+    },
+    {
+      "name": "divergent-edits",
+      "relation": "divergent",
+      "local": "update",
+      "remote": "update",
+      "marker": null,
+      "action": "review:divergent"
+    },
+    {
+      "name": "unknown-base",
+      "relation": "unknown_base",
+      "local": "update",
+      "remote": "update",
+      "marker": null,
+      "action": "review:unknown_base"
+    },
+    {
+      "name": "edit-versus-remote-delete",
+      "relation": "divergent",
+      "local": "update",
+      "remote": "delete",
+      "marker": null,
+      "action": "review:edit_versus_delete"
+    },
+    {
+      "name": "remote-edit-versus-local-delete",
+      "relation": "divergent",
+      "local": "delete",
+      "remote": "update",
+      "marker": "restorable",
+      "action": "review:edit_versus_delete"
+    },
+    {
+      "name": "unknown-base-versus-delete",
+      "relation": "unknown_base",
+      "local": "update",
+      "remote": "delete",
+      "marker": null,
+      "action": "review:edit_versus_delete"
+    },
+    {
+      "name": "long-offline-edit-after-expiry",
+      "relation": "divergent",
+      "local": "delete",
+      "remote": "update",
+      "marker": "expired",
+      "action": "keep_deleted"
+    },
+    {
+      "name": "long-offline-unknown-base-after-expiry",
+      "relation": "unknown_base",
+      "local": "delete",
+      "remote": "update",
+      "marker": "expired",
+      "action": "keep_deleted"
+    },
+    {
+      "name": "concurrent-deletes",
+      "relation": "divergent",
+      "local": "delete",
+      "remote": "delete",
+      "marker": "restorable",
+      "action": "review:divergent"
+    },
+    {
+      "name": "missing-ancestry",
+      "relation": "needs_history",
+      "local": "update",
+      "remote": "update",
+      "marker": null,
+      "action": "history"
+    },
+    {
+      "name": "cycle",
+      "relation": "abort",
+      "local": "update",
+      "remote": "update",
+      "marker": null,
+      "action": "abort:cycle"
+    },
+    {
+      "name": "new-document",
+      "relation": "absent",
+      "local": null,
+      "remote": "update",
+      "marker": null,
+      "action": "pull"
+    },
+    {
+      "name": "deletion-of-unknown-document",
+      "relation": "absent",
+      "local": null,
+      "remote": "delete",
+      "marker": null,
+      "action": "acknowledge"
+    }
+  ],
+  "subtree": [
+    {
+      "name": "clean-folder-delete",
+      "documents": [
+        "folder",
+        "nb1",
+        "nb2"
+      ],
+      "actions": {
+        "folder": "trash",
+        "nb1": "trash",
+        "nb2": "acknowledge"
+      },
+      "verdict": "apply",
+      "result": [
+        "folder",
+        "nb1"
+      ]
+    },
+    {
+      "name": "one-diverged-notebook-holds-all",
+      "documents": [
+        "folder",
+        "nb1",
+        "nb2"
+      ],
+      "actions": {
+        "folder": "trash",
+        "nb1": "trash",
+        "nb2": "review:edit_versus_delete"
+      },
+      "verdict": "hold",
+      "result": [
+        "nb2"
+      ]
+    },
+    {
+      "name": "local-edit-after-peer-knowledge",
+      "documents": [
+        "folder",
+        "nb1"
+      ],
+      "actions": {
+        "folder": "trash",
+        "nb1": "push"
+      },
+      "verdict": "hold",
+      "result": [
+        "nb1"
+      ]
+    },
+    {
+      "name": "held-document-unknown-to-deleter",
+      "documents": [
+        "folder",
+        "nb1",
+        "nb3"
+      ],
+      "actions": {
+        "folder": "trash",
+        "nb1": "trash"
+      },
+      "verdict": "hold",
+      "result": [
+        "nb3"
+      ]
+    },
+    {
+      "name": "history-first",
+      "documents": [
+        "folder",
+        "nb1",
+        "nb2"
+      ],
+      "actions": {
+        "folder": "trash",
+        "nb1": "history",
+        "nb2": "review:divergent"
+      },
+      "verdict": "history",
+      "result": [
+        "nb1"
+      ]
+    },
+    {
+      "name": "already-deleted-here",
+      "documents": [
+        "folder",
+        "nb1"
+      ],
+      "actions": {
+        "folder": "keep_deleted",
+        "nb1": "acknowledge"
+      },
+      "verdict": "apply",
+      "result": []
+    }
+  ]
+}

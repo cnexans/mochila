@@ -57,6 +57,7 @@ Swift files are in `Sources/MochilaSyncCore/Contracts/`; Kotlin files are in
 | `SyncSessionEngine`, `SyncSession` (stub), `SyncSessionContext`, `SyncSessionConfiguration`, `SyncSessionHooks`, `SyncSessionEvent`, `SyncScopeProposal`, `SyncSessionSummary` | `SyncSession.swift` | `SyncSession.kt` | T2 |
 | `SyncService`, `SyncServiceState`, `SyncServiceAction`, `SyncUserError` (Spanish reasons), devices, pairing, proposals, reviews, trash | `SyncService.swift` | `SyncService.kt` | T7/T8 (SyncController), wave 2 wiring |
 | `FakeSyncService`, `SyncFakeScenario` | `FakeSyncService.swift` | `FakeSyncService.kt` | done; UI tracks may add scenarios |
+| Reconciliation: `SyncReconciler`, `SyncReconcileAction`, `SyncSubtreeCheck`, `SyncReceiptCheck`, `SyncDerivedID`, `SyncReviewLedger`, `SyncTrashLedger` (T2 calls them per document; built on `SyncStore` and `SyncAdapter` only) | `Reconcile/*.swift` | `Reconcile.kt`, `ReviewLedger.kt`, `TrashLedger.kt` | wave-1 reconcile track (done) |
 | Network stubs `SyncNWConnector`, `SyncBonjourDiscovery`, `SyncCertificate` | `Sources/MochilaSyncNet/SyncNet.swift` | `android/net/.../net/SyncNet.kt` (`SyncTlsConnector`, `SyncCertificate`) | T3, T4 |
 
 `ContractTests.swift` and `ContractTest.kt` pin the behavior that ships with the contracts (lifecycle policy, MB

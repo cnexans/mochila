@@ -46,7 +46,7 @@ android-build:
 		JAVA_HOME="$${JAVA_HOME:-$(ANDROID_JAVA_HOME)}" ./gradlew --console=plain :android:assembleDebug :android:testDebugUnitTest
 
 conformance-swift:
-	cd "$(ROOT)" && $(SWIFT) test --filter 'MochilaSyncCoreTests\.(StrictJSON|Frame|Message|Canonical|Manifest|Admission|RevisionGraph|Store|SessionTranscript|Capacity)|MochilaSyncNetTests\.(Certificate|Pairing)Tests'
+	cd "$(ROOT)" && $(SWIFT) test --filter 'MochilaSyncCoreTests\.(StrictJSON|Frame|Message|Canonical|Manifest|Admission|RevisionGraph|Store|SessionTranscript|Capacity|Reconcile)|MochilaSyncNetTests\.(Certificate|Pairing)Tests'
 
 conformance-kotlin:
 	$(GRADLE) :core:test --rerun --tests 'dev.mochila.sync.*'
@@ -73,7 +73,8 @@ make-check:
 		conformance/schema-sync.sql conformance/schema-sync.golden.txt \
 		conformance/sessions/01-first-sync.json conformance/sessions/12-incompatible.json \
 		conformance/certs/vectors.json conformance/pairing/uris.json conformance/pairing/messages.json \
-		conformance/sas/vectors.json scripts/interop.sh conformance/capacity/vectors.json; do \
+		conformance/sas/vectors.json scripts/interop.sh conformance/capacity/vectors.json \
+		conformance/reconcile/decisions.json conformance/reconcile/ids.json; do \
 		[ -f "$$f" ] || { echo "make-check: $$f is missing" >&2; exit 1; }; \
 	done
 	@echo "make-check: OK (help, targets, wrapper, corpus layout)"
