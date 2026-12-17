@@ -70,6 +70,77 @@ class SyncControllerTest {
         }
     }
 
+    /** Both screens ask their user to approve the other device; nothing is trusted before both say yes. */
+    private suspend fun approveBoth(x: Side, y: Side) {
+        for (s in listOf(x, y)) waitUntil("device approval on ${s.name}") { s.controller.state.value.pairing is SyncPairingState.ApprovingPeer }
+        assertTrue("nothing trusted before the approvals", x.store.peers().isEmpty() && y.store.peers().isEmpty())
+        assertEquals(y.name, (x.controller.state.value.pairing as SyncPairingState.ApprovingPeer).peerName)
+        x.controller.perform(SyncServiceAction.ConfirmCode(true))
+        y.controller.perform(SyncServiceAction.ConfirmCode(true))
+    }
+
+    private suspend fun showAndScan(mac: Side, phone: Side) {
+        for (s in listOf(mac, phone)) {
+            s.controller.lifecycle.handle(SyncLifecycleEvent.Foreground)
+            s.controller.perform(SyncServiceAction.SetEnabled(true))
+        }
+        mac.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.ShowQr))
+        waitUntil("QR") { mac.controller.state.value.pairing is SyncPairingState.ShowingQr }
+        phone.controller.perform(SyncServiceAction.StartPairing(SyncServices.decodeQr((mac.controller.state.value.pairing as SyncPairingState.ShowingQr).qrText)!!))
+    }
+
+    /** Security review round 1: showing or scanning the QR is not an approval; rejecting on one screen pairs nobody. */
+    @Test
+    fun rejectingTheDeviceOnOneScreenPairsNobody() = runBlocking {
+        val mac = Side(name = "Mac")
+        val phone = Side(name = "Pixel")
+        showAndScan(mac, phone)
+        for (s in listOf(mac, phone)) waitUntil("device approval") { s.controller.state.value.pairing is SyncPairingState.ApprovingPeer }
+        phone.controller.perform(SyncServiceAction.ConfirmCode(true))
+        mac.controller.perform(SyncServiceAction.ConfirmCode(false))
+        waitUntil("both fail") {
+            mac.controller.state.value.pairing is SyncPairingState.Failed && phone.controller.state.value.pairing is SyncPairingState.Failed
+        }
+        assertTrue(mac.store.peers().isEmpty())
+        assertTrue(phone.store.peers().isEmpty())
+    }
+
+    /** Security review round 1: code (SAS) pairing stays off in the product until its review is signed off. */
+    @Test
+    fun codePairingIsOffUntilItsReview() = runBlocking {
+        val a = Side()
+        a.controller.lifecycle.handle(SyncLifecycleEvent.Foreground)
+        a.controller.perform(SyncServiceAction.SetEnabled(true))
+        a.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.Code))
+        assertTrue(a.controller.state.value.pairing is SyncPairingState.Failed)
+        assertFalse("no pairing window opens", a.controller.engine!!.state.pairing)
+    }
+
+    /** Security review round 1: narrowing a selection takes effect at once with a new active epoch (RFC «Bilateral grants»). */
+    @Test
+    fun narrowingTheSelectionIsImmediate() = runBlocking {
+        val mac = Side(name = "Mac")
+        val phone = Side(name = "Pixel")
+        showAndScan(mac, phone)
+        approveBoth(mac, phone)
+        waitUntil("paired") { phone.controller.state.value.pairing is SyncPairingState.Paired }
+        val peer = mac.identity.pin
+        val wide = dev.mochila.sync.SyncGrant(
+            peer, dev.mochila.sync.WireUuid.random(),
+            listOf(dev.mochila.sync.SyncMessage.SubscribeRoot(phone.adapter.folder, true), dev.mochila.sync.SyncMessage.SubscribeRoot(phone.adapter.notebook, false)),
+            emptyList(), SyncGrantState.ACTIVE, 0,
+        )
+        phone.store.saveGrant(wide)
+        phone.controller.perform(SyncServiceAction.CancelSelection(peer))
+        phone.controller.perform(SyncServiceAction.EditSelection(peer))
+        phone.controller.perform(SyncServiceAction.ToggleSelection(peer, phone.adapter.folder, incoming = false))
+        phone.controller.perform(SyncServiceAction.ApproveSelection(peer))
+        val live = phone.store.grants(peer).filter { it.state != SyncGrantState.REVOKED }
+        assertEquals("one active grant, no pending proposal", listOf(SyncGrantState.ACTIVE), live.map { it.state })
+        assertEquals(listOf(phone.adapter.notebook), live.single().outgoing.map { it.id })
+        assertTrue("a fresh epoch replaces the wider one", live.single().epoch != wide.epoch)
+    }
+
     @Test
     fun nothingExistsOrListensBeforeConsent() = runBlocking {
         val a = Side()
@@ -158,6 +229,7 @@ class SyncControllerTest {
         val scanned = SyncServices.decodeQr(qr)
         assertNotNull(scanned)
         phone.controller.perform(SyncServiceAction.StartPairing(scanned!!))
+        approveBoth(mac, phone)
         waitUntil("both paired") {
             mac.controller.state.value.pairing is SyncPairingState.Paired && phone.controller.state.value.pairing is SyncPairingState.Paired
         }
@@ -198,6 +270,7 @@ class SyncControllerTest {
         waitUntil("QR") { mac.controller.state.value.pairing is SyncPairingState.ShowingQr }
         phone.free.bytes = 1_000_000
         phone.controller.perform(SyncServiceAction.StartPairing(SyncServices.decodeQr((mac.controller.state.value.pairing as SyncPairingState.ShowingQr).qrText)!!))
+        approveBoth(mac, phone)
         waitUntil("paired") { phone.controller.state.value.proposals.isNotEmpty() }
         val p = phone.controller.state.value.proposals.single()
         assertFalse(p.canApprove)
@@ -230,6 +303,7 @@ class SyncControllerTest {
         mac.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.ShowQr))
         waitUntil("QR") { mac.controller.state.value.pairing is SyncPairingState.ShowingQr }
         phone.controller.perform(SyncServiceAction.StartPairing(SyncServices.decodeQr((mac.controller.state.value.pairing as SyncPairingState.ShowingQr).qrText)!!))
+        approveBoth(mac, phone)
         waitUntil("paired") { phone.controller.state.value.pairing is SyncPairingState.Paired }
         val before = phone.connector.connects.get()
         Thread.sleep(300)
