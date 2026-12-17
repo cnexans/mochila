@@ -207,6 +207,29 @@ final class LifecycleTests: XCTestCase {
         XCTAssertEqual(h.traffic, before, "exactly one round")
     }
 
+    /// F-197: the peer kept its own outgoing dial (lower pin) and closed ours, then that dial failed against our closed
+    /// listener. A failed manual round must not use up the encounter: the backoff retry redials as the manual round.
+    func testAFailedManualRoundWhilePausedRetriesUntilItSucceeds() async throws {
+        let h = try Harness(consent: true, paused: true)
+        try h.peerAppears(Self.peerA)
+        h.runner.fail = true
+        h.engine.handle(.foreground)
+        h.engine.handle(.manualSync(peer: Self.peerA))
+        // A trigger that arrived while dialing (discovery) may redial at once; then only the backoff timer redials.
+        await eventually { h.runner.total >= 1 && h.engine.connectedPeers.isEmpty }
+        XCTAssertTrue(h.engine.state.manualEncounter, "a failed dial is not the encounter")
+        let failed = h.runner.total
+        h.runner.fail = false
+        h.clock.advance(by: 20)
+        await eventually { h.runner.total == failed + 1 }
+        XCTAssertEqual(h.runner.triggers(Self.peerA), Array(repeating: .manual, count: failed + 1))
+        await eventually { !h.engine.state.manualEncounter }
+        XCTAssertTrue(h.engine.state.paused)
+        h.clock.advance(by: 3600)
+        await settle()
+        XCTAssertEqual(h.runner.total, failed + 1, "one successful encounter, then nothing while paused")
+    }
+
     func testManualEncounterWhilePausedAcceptsOnlyTheNamedPeerIncomingAndTimesOut() async throws {
         let h = try Harness(consent: true, paused: true, trusted: [Self.peerA, Self.peerB])
         h.engine.handle(.foreground)

@@ -642,7 +642,10 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
             peers[pin] = p
             diagnostics.record("round", [("peer", .peer(pin)), ("dir", .code(connection.outgoing ? "out" : "in")),
                                          ("outcome", .code("\(outcome)")), ("failures", .count(p.failures))])
-            if st.manualEncounter, pin == manualPeer, outcome != .notFound {
+            // Only a successful round is the encounter. A failed dial is not: the peer may have kept its own doomed
+            // outgoing connection (lower pin) while this side was still closed to it. Inside the encounter the backoff
+            // retry redials as the manual round until it succeeds or the manual timeout ends the encounter.
+            if st.manualEncounter, pin == manualPeer, outcome == .success {
                 endManualEncounter(apply: true)  // one encounter; pause stays on
                 notify()
             } else {

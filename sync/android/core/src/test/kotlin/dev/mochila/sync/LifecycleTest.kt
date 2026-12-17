@@ -248,6 +248,29 @@ class LifecycleTest {
         assertEquals("exactly one round", before, h.traffic)
     }
 
+    /** F-197: a failed manual round while paused does not use up the encounter; the backoff retry redials as manual. */
+    @Test
+    fun aFailedManualRoundWhilePausedRetriesUntilItSucceeds() {
+        val h = Harness(consent = true, paused = true)
+        h.peerAppears(PEER_A)
+        h.runner.fail = true
+        h.engine.handle(SyncLifecycleEvent.Foreground)
+        h.engine.handle(SyncLifecycleEvent.ManualSync(PEER_A))
+        // A trigger that arrived while dialing (discovery) may redial at once; then only the backoff timer redials.
+        eventually { h.runner.total >= 1 && h.engine.connectedPeers.isEmpty() }
+        assertTrue("a failed dial is not the encounter", h.engine.state.manualEncounter)
+        val failed = h.runner.total
+        h.runner.fail = false
+        h.clock.advance(20_000)
+        eventually { h.runner.total == failed + 1 }
+        assertEquals(List(failed + 1) { SyncRoundTrigger.MANUAL }, h.runner.triggers(PEER_A))
+        eventually { !h.engine.state.manualEncounter }
+        assertTrue(h.engine.state.paused)
+        h.clock.advance(3_600_000)
+        settle()
+        assertEquals("one successful encounter, then nothing while paused", failed + 1, h.runner.total)
+    }
+
     @Test
     fun manualEncounterWhilePausedAcceptsOnlyTheNamedPeerAndTimesOut() {
         val h = Harness(consent = true, paused = true, trusted = listOf(PEER_A, PEER_B))

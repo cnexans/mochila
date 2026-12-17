@@ -582,7 +582,10 @@ class SyncLifecycleEngine(
                 "round", "peer" to SyncDiagnosticValue.Peer(pin), "dir" to code(if (connection.outgoing) "out" else "in"),
                 "outcome" to code(outcome.name.lowercase()), "failures" to SyncDiagnosticValue.Count(p.failures.toLong()),
             )
-            if (inManualEncounter(pin) && outcome != Outcome.NOT_FOUND) {
+            // Only a successful round is the encounter. A failed dial is not: the peer may have kept its own doomed
+            // outgoing connection (lower pin) while this side was still closed to it. Inside the encounter the backoff
+            // retry redials as the manual round until it succeeds or the manual timeout ends the encounter.
+            if (inManualEncounter(pin) && outcome == Outcome.SUCCESS) {
                 endManualEncounter(true)
                 notifyChange()
             } else {
