@@ -115,7 +115,8 @@ struct LibrarySidebar: View {
         let state = sync.service.state
         Section("Mis dispositivos") {
             SyncSidebarThisDevice(config: sync.config).tag(LibrarySection.sync(.devices))
-            if state.consent == .on {
+            // Without the OS permission paired devices stay reachable, as on the main screen; only «off» hides them.
+            if SyncRoute.listsDevices(state.consent) {
                 ForEach(state.devices) { d in
                     SyncSidebarDeviceRow(device: d, paused: state.paused, now: sync.config.now())
                         .tag(LibrarySection.sync(.status(d.pin.string)))

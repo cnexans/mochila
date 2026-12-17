@@ -2,8 +2,8 @@ import MochilaSyncCore
 import SwiftUI
 
 /// The sync screens of the main area (docs/2026/12-15-sincronizacion-local/ui): «Mis dispositivos», pairing,
-/// «Qué sincronizar» and the pair's status. Driven only by `SyncService` (a `FakeSyncService` until the app's
-/// SyncController lands); every control has a `SyncAccessibilityID`.
+/// «Qué sincronizar» and the pair's status. Driven only by `SyncService`: the app's SyncController in the product, a
+/// `FakeSyncService` in Debug UI tests and previews. Every control has a `SyncAccessibilityID`.
 public struct SyncScreen: View {
     let service: any SyncService
     let config: SyncUIConfig
@@ -223,11 +223,13 @@ struct ConfirmSheet: View {
 struct ConsentView: View {
     let config: SyncUIConfig
     let consent: SyncConsentState
+    /// Inside «Mis dispositivos», whose title is already the page header.
+    var embedded = false
     let enable: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Title("Sincronizar mis dispositivos")
+            if !embedded { Title("Sincronizar mis dispositivos") }
             Text("\(config.appName) puede sincronizar tu biblioteca con tus otros dispositivos en la misma red local o en el punto de acceso de tu teléfono. Sin cuentas ni nube.")
             Text("Hasta que la actives, \(config.appName) no busca, anuncia ni recibe nada en la red.")
                 .foregroundStyle(.secondary)
@@ -254,7 +256,7 @@ struct DevicesView: View {
         VStack(alignment: .leading, spacing: 14) {
             Title("Mis dispositivos")
             if state.consent == .off {
-                ConsentView(config: config, consent: state.consent) { perform(.setEnabled(true)) }
+                ConsentView(config: config, consent: state.consent, embedded: true) { perform(.setEnabled(true)) }
             } else {
                 if state.consent == .permissionDenied {
                     NoticeView(text: SyncUserError.Code.permissionDenied.defaultMessage, warning: true)
@@ -432,7 +434,8 @@ struct PairingView: View {
                     .font(.system(size: 40, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .accessibilityLabel(code.digits.map(String.init).joined(separator: " "))
-                    .accessibilityValue(code.digits)
+                    // Read once: the value is for the e2e harness only.
+                    .accessibilityValue(config.e2e ? code.digits : "")
                     .accessibilityIdentifier(SyncAccessibilityID.pairCodeValue)
                 Text("Tenés dos minutos para confirmar.").font(.caption).foregroundStyle(.secondary)
             }
@@ -507,9 +510,9 @@ struct SelectionView: View {
     let config: SyncUIConfig
     @Binding var route: SyncRoute
     @Binding var notice: String?
-    /// What the pair had when editing started: narrowing it needs no remote approval.
-    @State private var initial: Set<WireUUID>?
     @State private var confirming = false
+    /// The pair's active grant: narrowing it needs no remote approval; anything beyond it does.
+    private var granted: Set<WireUUID> { Set(device.scope.map(\.id)) }
 
     private var proposal: SyncProposalState? { service.state.proposals.first { $0.peer == device.pin } }
 
@@ -524,16 +527,11 @@ struct SelectionView: View {
         }
         .task(id: device.pin) {
             if proposal == nil { await service.perform(.editSelection(peer: device.pin)) }
-            // A pair with nothing granted yet expands with any item; an existing grant narrows freely.
-            if initial == nil, let p = proposal {
-                initial = device.documents == 0 ? [] : Set((p.incoming + p.outgoing).filter(\.selected).map(\.id))
-            }
         }
         .sheet(isPresented: $confirming) {
             if let p = proposal {
                 ConfirmSheet(title: "Confirmar en \(device.name)",
-                             message: SyncText.scope(p.incoming + p.outgoing, folderDetail: config.folderDetail)
-                                 + ". Los cambios se sincronizarán en ambos sentidos. Después, aprobá también en \(device.name). Podés revocar el acceso en cualquiera de los dispositivos.",
+                             message: SyncText.confirmMessage(p, folderDetail: config.folderDetail),
                              confirm: "Aprobar", confirmID: SyncAccessibilityID.confirmApprove,
                              cancelID: SyncAccessibilityID.confirmCancel,
                              onCancel: { confirming = false },
@@ -546,7 +544,7 @@ struct SelectionView: View {
         let items = p.incoming + p.outgoing
         let anySelected = items.contains(where: \.selected)
         let blocked = anySelected && !p.canApprove
-        let expands = SyncSelectionLogic.expands(items, from: initial ?? [])
+        let expands = SyncSelectionLogic.needsReview(p, granted: granted)
         Title(p.approvedLocally && !p.approvedRemotely ? "Confirmar en \(device.name)" : "Qué sincronizar")
         Text("Ambos dispositivos podrán editar, restaurar y eliminar lo seleccionado. Quitar el acceso conserva las copias locales.")
         if p.approvedLocally && !p.approvedRemotely {
@@ -733,11 +731,11 @@ struct StatusView: View {
             } else if case .error(let e) = d.status, e.code == .unsupportedType {
                 UpdateNeededView(device: d, error: e, config: config)
             } else {
-                Text(SyncText.statusDetail(d, now: config.now()))
+                Text(SyncText.statusDetail(d, now: config.now(), noun: config.documentNoun))
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier(SyncAccessibilityID.statusDetail)
             }
-            ForEach(state.reviews.filter { $0.peerName == d.name }) { r in
+            ForEach(state.reviews.filter { $0.peer.map { $0 == d.pin } ?? ($0.peerName == d.name) }) { r in
                 ReviewRow(review: r) { route = .review(r.id.string) }
             }
             if let (bytes, total) = syncing {
@@ -758,13 +756,31 @@ struct StatusView: View {
                         .accessibilityIdentifier(SyncAccessibilityID.statusProposal)
                 }
             }
+            // While the offer waits, the status names what was offered (prototype: the selected items), not «Sin acceso».
+            let offered = d.scope.isEmpty && !d.proposed.isEmpty
             InfoRow(symbol: "folder", title: "Contenido sincronizado",
-                    detail: d.documents == 0 ? "Sin acceso a documentos" : SyncText.documents(d.documents, noun: config.documentNoun),
+                    detail: offered ? "\(SyncText.scopeName(d.proposed)) · esperando aprobación" : SyncText.scopeName(d.scope),
                     id: SyncAccessibilityID.statusScope) {
                 if syncing == nil {
                     Button("Editar") { route = .selection(d.pin.string) }
                         .buttonStyle(.borderless)
                         .accessibilityIdentifier(SyncAccessibilityID.statusEdit)
+                }
+            }
+            if offered {
+                ForEach(d.proposed) { item in
+                    InfoRow(symbol: item.kind == .document ? "doc" : "folder", title: item.title, detail: "Esperando aprobación") {
+                        Image(systemName: "clock").foregroundStyle(.secondary).accessibilityHidden(true)
+                    }
+                }
+            } else {
+                ForEach(d.synchronized) { line in
+                    InfoRow(symbol: "doc", title: line.title,
+                            detail: line.pending || syncing != nil ? "Cambios pendientes" : "Al día") {
+                        Image(systemName: line.pending || syncing != nil ? "arrow.triangle.2.circlepath" : "checkmark.circle")
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                    }
                 }
             }
             if syncing == nil {
@@ -791,20 +807,23 @@ struct StatusView: View {
                         Button(SyncStateText.retry) { retry(d) }
                             .accessibilityIdentifier(SyncAccessibilityID.statusRetry)
                     }
-                    if d.documents > 0 {
+                    if d.documents > 0 || !d.scope.isEmpty {
                         Button("Sincronizar ahora") {
                             perform(.syncNow(peer: d.pin))
                             notice = state.paused ? "Sincronización manual con \(d.name). La pausa sigue activa." : nil
                         }
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier(SyncAccessibilityID.statusSyncNow)
-                    } else {
+                    } else if d.proposed.isEmpty {
                         Button("Elegir contenido") { route = .selection(d.pin.string) }
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier(SyncAccessibilityID.statusChoose)
                     }
                 }
             }
+        }
+        .onChange(of: d.status) { old, new in
+            if let done = SyncText.completion(from: old, to: new) { notice = done }
         }
         .sheet(isPresented: $forgetting) {
             ConfirmSheet(title: "¿Olvidar \(d.name)?",

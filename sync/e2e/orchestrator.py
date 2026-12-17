@@ -1478,7 +1478,7 @@ class FakeSide(Side):
         peer = self._peer(a["peer"])
         self.dev.grants.setdefault(a["peer"], set()).add(a["title"])
         free = int((self.config or {}).get("freeMB") or 51200)
-        capacity = [{"text": f"{n} · Descarga 1 MB · Necesita 2 MB · Libres {free} MB", "ready": free >= 2}
+        capacity = [{"text": f"{n} · A descargar 1 MB · Necesita 2 MB · Libres {free} MB", "ready": free >= 2}
                     for n in (self.role, peer.role)]
         if free < 2:
             self.dev.grants[a["peer"]].discard(a["title"])  # «Sin espacio»: nothing is approved

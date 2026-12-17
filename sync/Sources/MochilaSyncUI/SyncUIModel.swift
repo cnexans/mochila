@@ -19,6 +19,10 @@ public enum SyncRoute: Hashable, Sendable {
     /// list, «Desactivar sincronización» and the offline explanation stay reachable.
     public func showsConsentPage(_ consent: SyncConsentState) -> Bool { consent == .off && self != .devices }
 
+    /// Whether the sidebars list the paired devices and «Vincular otro». Like the main screen, only «off» hides them;
+    /// without the OS permission a paired device stays one click away.
+    public static func listsDevices(_ consent: SyncConsentState) -> Bool { consent != .off }
+
     public var pin: String? {
         switch self {
         case .selection(let p), .status(let p): p
@@ -144,14 +148,15 @@ public enum SyncText {
         }
     }
 
-    /// The line under the status title.
-    public static func statusDetail(_ d: SyncDeviceSummary, now: Date) -> String {
+    /// The line under the status title. `noun` names the app's documents («libreta», «tablero»).
+    public static func statusDetail(_ d: SyncDeviceSummary, now: Date,
+                                    noun: (one: String, many: String) = ("documento", "documentos")) -> String {
         switch d.status {
         case .syncing: return "Mantené ambas apps abiertas."
         case .noSelection: return "Elegí contenido para empezar."
         case .awaitingApproval: return "Abrí la app en \(d.name) y aprobá la selección."
         case .pending(let n):
-            return n == 1 ? "1 documento espera el próximo encuentro." : "\(n) documentos esperan el próximo encuentro."
+            return n == 1 ? "1 \(noun.one) espera el próximo encuentro." : "\(n) \(noun.many) esperan el próximo encuentro."
         case .error(let e): return e.message
         case .upToDate, .unreachable: return lastContact(d.lastContact, now: now)
         }
@@ -165,11 +170,12 @@ public enum SyncText {
     /// Decimal MB, rounded down for figures already transferred.
     public static func megabytes(_ bytes: Int) -> Int { bytes / 1_000_000 }
 
-    /// «iPad · Descarga 50 MB · Necesita 70 MB · Libres 60 MB»; before the peer reports its space, «Libres: se
-    /// comprueba al conectar» (an unknown figure is never shown as zero).
+    /// «iPad · A descargar 50 MB · Necesita 70 MB · Libres 60 MB»; before the peer reports its space, «Libres: se
+    /// comprueba al conectar» (an unknown figure is never shown as zero). «A descargar», not the prototype's
+    /// «Descarga», which reads as a tú imperative (the Android WordingTest rule, same words on both platforms).
     public static func capacity(_ c: SyncCapacitySummary) -> String {
         let free = c.freeMB.map { "Libres \($0) MB" } ?? unknownFree
-        return "\(c.deviceName) · Descarga \(c.downloadMB) MB · Necesita \(c.peakMB) MB · \(free)"
+        return "\(c.deviceName) · A descargar \(c.downloadMB) MB · Necesita \(c.peakMB) MB · \(free)"
     }
 
     public static let unknownFree = "Libres: se comprueba al conectar"
@@ -218,6 +224,31 @@ public enum SyncText {
     public static let libraryDetail = "Incluye contenido nuevo"
 
     public static let emptyScope = "Sin acceso a documentos. Las copias locales se conservan."
+    public static let noAccess = "Sin acceso a documentos"
+    public static let individualScope = "Selección individual"
+    public static let completed = "Sincronización completada."
+
+    /// «Contenido sincronizado» as the prototype names it: «Toda la biblioteca», the one folder's title, or
+    /// «Selección individual»; «Sin acceso a documentos» without a grant.
+    public static func scopeName(_ roots: [SyncSelectionItem]) -> String {
+        if roots.isEmpty { return noAccess }
+        if roots.contains(where: { $0.kind == .library }) { return libraryTitle }
+        if roots.count == 1, roots[0].kind == .folder { return roots[0].title }
+        return individualScope
+    }
+
+    /// «Sincronización completada.» when a round ends with the pair up to date.
+    public static func completion(from old: SyncDeviceSummary.Status, to new: SyncDeviceSummary.Status) -> String? {
+        if case .syncing = old, new == .upToDate { return completed }
+        return nil
+    }
+
+    /// The «Confirmar en …» message. A proposal the peer made is already approved there: no second approval asked.
+    public static func confirmMessage(_ p: SyncProposalState, folderDetail: String) -> String {
+        let then = p.approvedRemotely ? "" : " Después, aprobá también en \(p.peerName)."
+        return scope(p.incoming + p.outgoing, folderDetail: folderDetail)
+            + ". Los cambios se sincronizarán en ambos sentidos.\(then) Podés revocar el acceso en cualquiera de los dispositivos."
+    }
     public static let pairingIsSafe = "Vincular no comparte archivos. Elegí el contenido en el siguiente paso."
 }
 
@@ -274,8 +305,17 @@ public enum SyncSelectionLogic {
         items.filter { $0.selected && !ancestors(of: $0.id, in: items).contains(where: \.selected) }
     }
 
-    /// Whether the draft grants anything the pair did not have when editing started (then both devices approve).
-    public static func expands(_ items: [SyncSelectionItem], from initial: Set<WireUUID>) -> Bool {
-        items.contains { $0.selected && !initial.contains($0.id) }
+    /// Whether the draft grants anything the pair's active grant (`granted` roots) does not cover: an item that is
+    /// neither granted nor under a granted ancestor (then both devices approve). Narrowing never expands.
+    public static func expands(_ items: [SyncSelectionItem], from granted: Set<WireUUID>) -> Bool {
+        items.contains { item in
+            item.selected && !granted.contains(item.id) && !ancestors(of: item.id, in: items).contains { granted.contains($0.id) }
+        }
+    }
+
+    /// Whether saving the draft needs «Revisar acceso» and its scope sheet: a peer's proposal always does (this screen
+    /// approves the exact selection), and so does anything beyond the active grant.
+    public static func needsReview(_ p: SyncProposalState, granted: Set<WireUUID>) -> Bool {
+        (p.approvedRemotely && !p.approvedLocally) || expands(p.incoming + p.outgoing, from: granted)
     }
 }

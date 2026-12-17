@@ -62,6 +62,9 @@ struct PadSidebarView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
         }
+        // The software keyboard (the pairing screen's QR field, a board title) must not squeeze the sidebar column:
+        // with it the board map and footer inset rode up over «Mis dispositivos» and «Papelera».
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .onAppear { expandForCurrentBoard(initial: true) }
         .onChange(of: app.navigation.currentBoardId) { _, _ in expandForCurrentBoard(initial: false) }
     }
