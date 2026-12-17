@@ -376,6 +376,30 @@ class LifecycleTest {
         assertEquals(0, failures)
     }
 
+    /**
+     * F-030: a replaced round that does not stop at once (inside its synchronous validate or apply step, sharing the
+     * per-peer staging directory) delays the newer round until it ends: rounds are serialized per pair.
+     */
+    @Test
+    fun aReplacingRoundWaitsForTheReplacedOneToEnd() {
+        val h = Harness(consent = true, trusted = listOf(PEER_A))
+        h.runner.hold = true
+        h.runner.uncancellable = true
+        h.engine.handle(SyncLifecycleEvent.Foreground)
+        eventually { h.connector.listening }
+        val first = h.connector.deliverIncoming(PEER_A)
+        eventually { h.runner.started == 1 }
+        val second = h.connector.deliverIncoming(PEER_A)
+        assertFalse("the newer connection is kept", second!!.closed)
+        assertTrue("the stale one is closed", first!!.closed)
+        settle()
+        assertEquals("the newer round waits for the replaced one to end", 1, h.runner.started)
+        h.runner.release()
+        eventually { h.runner.started == 2 }
+        eventually { h.engine.connectedPeers.isEmpty() }
+        assertEquals(0, h.engine.backoff(PEER_A).first)
+    }
+
     /** Swift twin `testANewerIncomingConnectionReplacesAStaleOne`. */
     @Test
     fun aNewerIncomingConnectionReplacesAStaleOne() {
@@ -651,6 +675,8 @@ class FakeRunner : SyncRoundRunner {
     private val waiting = mutableListOf<CompletableDeferred<Unit>>()
     @Volatile var hold = false
     @Volatile var fail = false
+    /** A held round ignores cancellation, like a round inside its synchronous validate or apply step. */
+    @Volatile var uncancellable = false
     @Volatile var started = 0
         private set
     val total: Int get() = synchronized(this) { log.size }
@@ -670,7 +696,9 @@ class FakeRunner : SyncRoundRunner {
             started += 1
             if (hold) CompletableDeferred<Unit>().also { waiting += it } else null
         }
-        gate?.await()
+        if (gate != null) {
+            if (uncancellable) kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { gate.await() } else gate.await()
+        }
         val failing = synchronized(this) {
             log += peer to trigger
             fail
