@@ -380,7 +380,8 @@ final class SyncE2ESession {
         _ = element(SyncAccessibilityID.selectionCapacityLocal).waitForExistence(timeout: 10)
         let capacity = [SyncAccessibilityID.selectionCapacityLocal, SyncAccessibilityID.selectionCapacityRemote]
             .map(element).filter(\.exists)
-            .map { e -> [String: Any] in ["text": e.label, "ready": (e.value as? String) != "short"] }
+            // macOS exposes a static text's string as its value, not its label (the iPad as its label): read either.
+            .map { e -> [String: Any] in ["text": self.text(e), "ready": (e.value as? String) != "short"] }
         let primary = element(SyncAccessibilityID.selectionPrimary)
         let blocked = capacity.contains(where: { $0["ready"] as? Bool == false })
             || element(SyncAccessibilityID.selectionDeficit).exists

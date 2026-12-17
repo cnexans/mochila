@@ -288,6 +288,28 @@ class LocalNetworkTests(unittest.TestCase):
         self.assertIn("Privacy & Security → Local Network", why)
         self.assertIn("never granted", why)
         self.assertIn("was denied", o.local_network_blocker(app, "denied"))
+        self.assertIn("make -C sync e2e-local-network OPEN=1", why)
+
+    def test_local_network_command(self):
+        import argparse
+        import contextlib
+        import io
+        with tempfile.TemporaryDirectory() as d:
+            opened = []
+            p = self.store(d, [("dev.libreta.Libreta", True, True), ("dev.lienzo.Lienzo", True, False)])
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = o.cmd_local_network(argparse.Namespace(open=True), p, opened.append)
+            self.assertEqual(code, 1)
+            self.assertIn("dev.libreta.Libreta", out.getvalue())
+            self.assertIn("denied", out.getvalue())
+            self.assertIn("Turn on Libreta in System Settings", out.getvalue())
+            self.assertEqual(opened, [o.LOCAL_NETWORK_PANE])
+            p = self.store(d, [("dev.libreta.Libreta", True, False), ("dev.lienzo.Lienzo", True, False)])
+            opened.clear()
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(o.cmd_local_network(argparse.Namespace(open=True), p, opened.append), 0)
+            self.assertEqual(opened, [])
 
 
 class LockTests(unittest.TestCase):

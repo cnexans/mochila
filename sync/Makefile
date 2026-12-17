@@ -9,6 +9,7 @@
 #   make e2e APP=libreta PAIRS=mac-ipad,ipad-ipad,mac-android,ipad-android,android-android
 #                        same-network simulator harness: real Debug builds on the Mac, iPad simulators and emulators
 #   make e2e-list        the pairs and the earlier e2e runs (e2e-artifacts/)
+#   make e2e-local-network  the Local Network decision of the Debug macOS apps (OPEN=1 opens System Settings)
 #   make e2e-clean       remove the e2e artifacts (KEEP=n keeps the newest n runs)
 #   make e2e-selftest    the harness's own tests against its fake devices (no simulators, no emulators)
 #   make make-check      self-check of these rules (help, targets, wrapper); builds nothing
@@ -62,7 +63,7 @@ conformance: conformance-swift conformance-kotlin
 
 make-check:
 	@$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) help > /dev/null
-	@for t in test swift-test kotlin-test conformance interop clean e2e e2e-list e2e-clean e2e-selftest; do \
+	@for t in test swift-test kotlin-test conformance interop clean e2e e2e-list e2e-clean e2e-selftest e2e-local-network; do \
 		$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) -n "$$t" > /dev/null 2>&1 || \
 			{ echo "make-check: target '$$t' is missing or broken" >&2; exit 1; }; \
 	done
@@ -108,13 +109,18 @@ PAIRS ?= mac-ipad,ipad-ipad,mac-android,ipad-android,android-android
 KEEP  ?= 0
 E2E_PY = python3 -I -B "$(ROOT)/e2e/orchestrator.py" --artifacts "$(ROOT)/e2e-artifacts"
 
-.PHONY: e2e e2e-list e2e-clean e2e-selftest
+.PHONY: e2e e2e-list e2e-clean e2e-selftest e2e-local-network
 e2e:
 	ANDROID_HOME="$${ANDROID_HOME:-$(ANDROID_SDK)}" JAVA_HOME="$${JAVA_HOME:-$(ANDROID_JAVA_HOME)}" \
 		$(E2E_PY) run --app "$(APP)" --pairs "$(PAIRS)" $(E2E_FLAGS)
 
 e2e-list:
 	@$(E2E_PY) list
+
+# The one-time Local Network grant the mac-* pairs need (e2e/README.md «One-time setup on the Mac»). OPEN=1 opens
+# System Settings at Privacy & Security → Local Network.
+e2e-local-network:
+	@$(E2E_PY) local-network $(if $(filter 1,$(OPEN)),--open)
 
 e2e-clean:
 	$(E2E_PY) clean --keep $(KEEP)

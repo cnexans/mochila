@@ -1922,7 +1922,30 @@ def local_network_blocker(app: AppSpec, status: str) -> str | None:
     what = "was denied" if status == "denied" else "was never granted (the system prompt would wait for a click)"
     return (f"Local Network access for the Debug {app.title} app ({app.mac_bundle}) {what}: grant it once in System "
             f"Settings → Privacy & Security → Local Network ({app.title} on), or run the Debug app, turn sync on and "
-            f"answer «Permitir»; then rerun (--no-local-network-check skips this check)")
+            f"answer «Permitir»; then rerun (`make -C sync e2e-local-network OPEN=1` shows both apps and opens that pane; "
+            f"--no-local-network-check skips this check)")
+
+
+LOCAL_NETWORK_PANE = "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork"
+
+
+def cmd_local_network(args, path: Path = NE_PREFERENCES, opener: Callable[[str], object] | None = None) -> int:
+    """The one-time manual step of the mac-* pairs: the Local Network decision of each Debug macOS app (README «One-time
+    setup on the Mac»). Exits 0 when every app is allowed; `--open` opens System Settings at Privacy & Security → Local
+    Network, the only place a denied decision can be changed (macOS never asks again)."""
+    missing = []
+    for app in APPS.values():
+        status = local_network_status(app.mac_bundle, path)
+        print(f"  {app.title:8} {app.mac_bundle:22} {status}")
+        if status != "allowed":
+            missing.append(app.title)
+    if not missing:
+        return 0
+    print(f"Turn on {' and '.join(missing)} in System Settings → Privacy & Security → Local Network "
+          "(never-asked apps appear there once the Debug app has run and turned sync on).")
+    if args.open:
+        (opener or (lambda url: subprocess.run(["open", url], check=False)))(LOCAL_NETWORK_PANE)
+    return 1
 
 
 def preflight(app: AppSpec, roles: set[str], tools: Tools, local_network: bool = True) -> dict[str, str]:
@@ -2271,7 +2294,11 @@ def main(argv: list[str] | None = None) -> int:
     ls.set_defaults()
     clean = sub.add_parser("clean")
     clean.add_argument("--keep", type=int, default=0)
+    ln = sub.add_parser("local-network", help="Local Network decision of the Debug macOS apps (mac-* pairs)")
+    ln.add_argument("--open", action="store_true", help="open System Settings at Privacy & Security → Local Network")
     args = ap.parse_args(argv)
+    if args.cmd == "local-network":
+        return cmd_local_network(args)
     if args.cmd == "list":
         return cmd_list(args)
     if args.cmd == "clean":

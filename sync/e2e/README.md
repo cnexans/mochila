@@ -38,6 +38,7 @@ make -C sync e2e APP=libreta PAIRS=mac-ipad,ipad-ipad,mac-android,ipad-android,a
 make -C sync e2e APP=lienzo PAIRS=mac-ipad E2E_FLAGS="--directions ab --skip-build"
 make -C sync e2e APP=libreta PAIRS=mac-android E2E_FLAGS="--inject wrong-pin"   # deliberate failure
 make -C sync e2e-list            # pairs and earlier runs
+make -C sync e2e-local-network   # the macOS Local Network grant of the Debug apps (OPEN=1 opens System Settings)
 make -C sync e2e-clean KEEP=3    # keep the newest 3 runs
 make -C sync e2e-selftest        # the orchestrator against fake devices (no simulators, no emulators)
 make -C libreta sync-e2e         # the same as APP=libreta (also lienzo)
@@ -118,6 +119,10 @@ property `mochila.sync.e2e`, set by the step test before the activity starts).
   `10.0.2.2:<port>`; an emulator listener is reached through `adb -s emulator-NNNN forward tcp:<host port> tcp:<port>`,
   at `127.0.0.1:<host port>` from the Mac and simulators and at `10.0.2.2:<host port>` from the other emulator. Real
   mDNS between emulators and the host is not exercised.
+- **Identity file**: the app keeps its sync identity in `<library>/sync-e2e-identity/<app>.p256` instead of the
+  Keychain. The Debug macOS app is ad-hoc signed, so every rebuild is a new code identity for the login keychain: reading
+  the item an earlier build stored makes SecurityAgent ask «… quiere usar información confidencial…», a modal prompt
+  that blocks the app's main thread (the step times out at «enable»). A throwaway library also gets a fresh identity.
 - **Free space**: `--free-mb N` sets `MOCHILA_SYNC_FREE_MB` / `mochila.sync.freeMB`.
 - **Diagnostics**: `MOCHILA_SYNC_DIAGNOSTICS` / `mochila.sync.diagnostics` names a file where the controller appends its
   redacted diagnostics lines (SyncDiagnostics). The zero-bytes check reads `bytesIn=` and `bytesOut=` from the last
@@ -135,6 +140,11 @@ answers that prompt in an unattended run, so the preflight reads the decision fo
 `/Library/Preferences/com.apple.networkextension.plist` and reports the `mac-*` pairs **blocked** with these
 instructions unless it was allowed: open System Settings → Privacy & Security → Local Network and turn on Libreta and
 Lienzo (or run the Debug app once, turn sync on and answer «Permitir»). `--no-local-network-check` skips the check.
+`make -C sync e2e-local-network` prints both apps' decisions (`OPEN=1` also opens that pane). macOS never asks again
+after «No permitir»: a denied app can only be turned on there. The rule is keyed by the bundle identifier (no designated
+requirement), so the grant survives the ad-hoc signed Debug rebuilds. The apps are not sandboxed, so they need no
+`com.apple.security.network.*` entitlements; `NSLocalNetworkUsageDescription` and `NSBonjourServices` (`_mochila._tcp`)
+are in both Info.plists (checked by NoNetworkTests and SyncHostTests).
 
 ## Verification
 
