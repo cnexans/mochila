@@ -123,3 +123,8 @@ tests); it never imports another track's unfinished code.
   for «Fuera de la selección»; `SyncServiceAction.editSelection(peer:)` («Editar», «Ampliar selección») and
   `.cancelSync(peer:)` («Cancelar» while «Sincronizando…»); fake scenario `outOfSelection` / `OUT_OF_SELECTION`.
   Consumers that switch exhaustively over `SyncServiceAction` must add the two cases.
+- 2026-12-16 (apple-wiring, M15/M22): additive, new files only. `MochilaSyncNet/Controller/` adds `SyncController`
+  (the real `@Observable` `SyncService` the Apple apps install: consent, lifecycle, QR pairing, bilateral selection,
+  rounds through `SyncLifecycleEngine` and `SyncSession`), `SyncControllerDependencies`, `SyncKeychainKeyStorage`
+  (+ `SyncKeychainError`) and `SyncLocalAddress`. Code (SAS) pairing stays off in the controller until the REVIEW.md
+  protocol review; QR covers every pair. Reviews and «Papelera» actions are no-ops until M28/M30 fill them in.
