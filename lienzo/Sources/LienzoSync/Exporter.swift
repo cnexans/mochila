@@ -79,8 +79,12 @@ public struct LienzoSyncExporter {
                 let c = item.content
                 func s(_ k: String, _ v: String?) { if let v { content.append((k, .string(v))) } }
                 func asset(_ k: String, _ v: String?) throws {
-                    guard let v, let hash = SHA256Hex(v), let a = try store.asset(v),
-                          FileManager.default.fileExists(atPath: store.assetURL(v).path) else { return }
+                    guard let v, let hash = SHA256Hex(v) else { return }
+                    // Never export the card without an asset it names: a peer applying that would drop an image it
+                    // holds. The change feed defers such a board (`LienzoSyncAdapter.changes`) until the file is back.
+                    guard let a = try store.asset(v), FileManager.default.fileExists(atPath: store.assetURL(v).path) else {
+                        throw SyncAdapterError(.invalidObject, "asset")
+                    }
                     content.append((k, .string(v)))
                     assets.append(SyncAssetRef(hash: hash, bytes: a.size, mime: SyncWire.isMIME(a.mime) ? a.mime : "application/octet-stream"))
                 }

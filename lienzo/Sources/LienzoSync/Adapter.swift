@@ -177,14 +177,32 @@ public final class LienzoSyncAdapter: SyncAdapter {
     public func generation() throws -> Int64 { try store.syncGeneration() }
 
     /// Boards changed after `generation` (all boards from 0), minus boards a pending agent batch touches: those stay
-    /// local until the user accepts or discards the batch, which marks them dirty again.
+    /// local until the user accepts or discards the batch, which marks them dirty again. A board with a card whose
+    /// asset file is missing here is deferred too (exporting it without the image would make the peer drop its copy):
+    /// the returned generation stays below its mark, so the next capture looks at it again.
     public func changes(since generation: Int64) throws -> SyncChangeFeed {
-        let current = try store.syncGeneration()
+        var current = try store.syncGeneration()
         var locals = Set(try store.syncDirtyBoards(since: generation))
         if generation == 0 { locals.formUnion(try store.boards().map(\.id)) }
         locals.subtract(try store.syncPendingBoards())
+        for board in locals.sorted() where try missesAsset(board) {
+            locals.remove(board)
+            let mark: Int64 = try store.syncQuery("SELECT generation FROM sync_dirty WHERE board_id = ?", [.text(board)])
+                .first.flatMap { row -> Int64? in if case .int(let g)? = row.values.first { return g } else { return nil } } ?? 0
+            current = max(generation, min(current, mark - 1))
+        }
         let docs = try locals.map { try ids.logicalOrCreate(.board, $0) }.sorted()
         return SyncChangeFeed(generation: current, documents: docs)
+    }
+
+    /// True when a live card of `board` names an asset whose row or file is missing here.
+    func missesAsset(_ board: String) throws -> Bool {
+        for item in try store.items(in: board) {
+            for a in item.content.assetIds where SHA256Hex(a) != nil {
+                if try store.asset(a) == nil || !FileManager.default.fileExists(atPath: store.assetURL(a).path) { return true }
+            }
+        }
+        return false
     }
 
     // MARK: Export

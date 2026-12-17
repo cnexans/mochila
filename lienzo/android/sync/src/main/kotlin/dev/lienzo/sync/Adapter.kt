@@ -186,13 +186,30 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
 
     override fun generation(): Long = store.syncGeneration()
 
+    /**
+     * Boards changed after [since] (all from 0) minus pending agent batches' boards; a board with a card whose asset
+     * file is missing is deferred too, and the returned generation stays below its mark (twin of Adapter.swift).
+     */
     override fun changes(since: Long): SyncChangeFeed {
-        val current = store.syncGeneration()
-        val locals = HashSet(store.syncDirtyBoards(since))
+        var current = store.syncGeneration()
+        val locals = java.util.TreeSet(store.syncDirtyBoards(since))
         if (since == 0L) locals.addAll(store.boards().map { it.id })
         locals.removeAll(store.syncPendingBoards())
+        for (board in locals.toList()) {
+            if (!missesAsset(board)) continue
+            locals.remove(board)
+            val mark = store.syncQuery("SELECT generation FROM sync_dirty WHERE board_id = ?", listOf(board))
+                .firstOrNull()?.values?.firstOrNull() as? Long ?: 0L
+            current = maxOf(since, minOf(current, mark - 1))
+        }
         return SyncChangeFeed(current, locals.map { ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, it) }.sorted())
     }
+
+    /** True when a live card of [board] names an asset whose row or file is missing here. */
+    internal fun missesAsset(board: String): Boolean =
+        store.items(board).any { item ->
+            item.content.assetIds.any { a -> Sha256Hex.parse(a) != null && (store.asset(a) == null || !store.assetFile(a).isFile) }
+        }
 
     override fun export(doc: WireUuid, rev: WireUuid, parents: List<WireUuid>, author: WireUuid, visibility: SyncVisibility): SyncExportedRevision {
         val visible = SyncVisibility(visibility.documents + (scope?.invoke() ?: grantScope()))

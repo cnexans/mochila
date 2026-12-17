@@ -286,4 +286,30 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(try pending(b, peer: a.pin, docs: [doc, child]), 0)
         XCTAssertGreaterThan(try a.service.engine.generationCursor(), 0)
     }
+
+    /// A card whose asset file is missing on the sender (a transient local condition) never travels without its image:
+    /// the board waits, the peer keeps its copy, and the edit travels once the file is back.
+    func testBoardWithAMissingAssetFileWaitsInsteadOfDroppingTheImage() async throws {
+        try offer(a, b)
+        _ = await run(a, b)
+        func image(_ d: SyncDevice) throws -> Item? { try d.store.items(in: try XCTUnwrap(d.local(doc))).first { $0.kind == .image } }
+        let asset = try XCTUnwrap(try image(a)?.content.assetId)
+        let url = a.store.assetURL(asset), aside = url.appendingPathExtension("aside")
+        try FileManager.default.moveItem(at: url, to: aside)
+        try note(a, "sin archivo")
+        XCTAssertThrowsError(try a.service.adapter.export(doc: doc, rev: Self.rev, parents: [], author: Self.author,
+                                                          visibility: SyncVisibility(documents: [doc])))
+        let (sa, sb) = await run(a, b)
+        XCTAssertEqual(sa.end, .done); XCTAssertEqual(sb.end, .done)
+        XCTAssertFalse(try texts(b).contains("sin archivo"))
+        XCTAssertEqual(try image(b)?.content.assetId, asset)
+        XCTAssertFalse(try a.service.adapter.changes(since: try a.service.engine.generationCursor()).documents.contains(doc))
+        try FileManager.default.moveItem(at: aside, to: url)
+        let (ra, rb) = await run(a, b)
+        XCTAssertEqual(ra.end, .done); XCTAssertEqual(rb.end, .done)
+        XCTAssertTrue(try texts(b).contains("sin archivo"))
+        XCTAssertEqual(try image(b)?.content.assetId, asset)
+        XCTAssertEqual(try b.digest(doc), try a.digest(doc))
+        XCTAssertEqual(try pending(a, peer: b.pin, docs: [doc, child]), 0)
+    }
 }

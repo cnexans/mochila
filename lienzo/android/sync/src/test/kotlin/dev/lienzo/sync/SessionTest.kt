@@ -212,4 +212,32 @@ class SessionTest {
         assertEquals(0, pending(b, a.pin, listOf(doc, child)))
         assertTrue(a.service.engine.generationCursor() > 0)
     }
+
+    /** Twin of testBoardWithAMissingAssetFileWaitsInsteadOfDroppingTheImage. */
+    @Test
+    fun boardWithAMissingAssetFileWaitsInsteadOfDroppingTheImage() {
+        offer(a, b)
+        run(a, b)
+        fun image(d: SyncDevice) = d.store.items(d.local(doc)!!).firstOrNull { it.kind == ItemKind.IMAGE }
+        val asset = image(a)!!.content.assetId!!
+        val file = a.store.assetFile(asset)
+        val aside = File(file.path + ".aside")
+        assertTrue(file.renameTo(aside))
+        note(a, "sin archivo")
+        assertTrue(runCatching { a.service.adapter.export(doc, REV, emptyList(), AUTHOR, SyncVisibility(setOf(doc))) }.isFailure)
+        val (sa, sb) = run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, sa.end)
+        assertEquals(SyncSessionSummary.End.Done, sb.end)
+        assertFalse("sin archivo" in texts(b))
+        assertEquals(asset, image(b)?.content?.assetId)
+        assertFalse(doc in a.service.adapter.changes(a.service.engine.generationCursor()).documents)
+        assertTrue(aside.renameTo(file))
+        val (ra, rb) = run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, ra.end)
+        assertEquals(SyncSessionSummary.End.Done, rb.end)
+        assertTrue("sin archivo" in texts(b))
+        assertEquals(asset, image(b)?.content?.assetId)
+        assertEquals(a.digest(doc), b.digest(doc))
+        assertEquals(0, pending(a, b.pin, listOf(doc, child)))
+    }
 }
