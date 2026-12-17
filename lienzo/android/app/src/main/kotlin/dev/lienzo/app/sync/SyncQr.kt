@@ -118,6 +118,9 @@ private fun CameraPreview(onText: (String) -> Unit) {
                     }
                     if (text != null && done.compareAndSet(false, true)) {
                         ContextCompat.getMainExecutor(context).execute { onText(text) }
+                        // A code that is not for pairing («Ese código no es para vincular…») keeps the scanner open:
+                        // read again shortly. An accepted one closes this view, which shuts the analyzer down.
+                        view.postDelayed({ done.set(false) }, RESCAN_DELAY_MILLIS)
                     }
                 }
                 runCatching {
@@ -131,3 +134,6 @@ private fun CameraPreview(onText: (String) -> Unit) {
         onRelease = { runCatching { ProcessCameraProvider.getInstance(context).get().unbindAll() } },
     )
 }
+
+/** How long the camera scanner waits before reading again after a code it handed over. */
+private const val RESCAN_DELAY_MILLIS = 1_500L

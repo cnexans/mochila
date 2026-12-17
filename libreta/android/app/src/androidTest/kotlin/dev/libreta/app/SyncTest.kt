@@ -104,6 +104,9 @@ class SyncTest {
         compose.onNodeWithTag("sync.deficit").assertDoesNotExist()
         compose.onNodeWithTag("sync.approve").assertIsEnabled()
         click("sync.approve")
+        // «Revisar acceso» shows the exact scope before approving.
+        compose.onNodeWithText("Confirmar en iPad").assertIsDisplayed()
+        click("sync.confirm")
         compose.waitForIdle()
         assertTrue(fake.state.value.proposals.isEmpty())
         compose.onNodeWithText("Al día con iPad").assertIsDisplayed()

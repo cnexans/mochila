@@ -69,9 +69,36 @@ object SyncText {
         is SyncDeviceSummary.Status.Syncing -> "Sincronizando…"
         is SyncDeviceSummary.Status.Pending -> if (paused) "Sincronización en pausa" else "Cambios pendientes"
         SyncDeviceSummary.Status.Unreachable -> "${d.name} está sin conexión"
-        SyncDeviceSummary.Status.AwaitingApproval -> "Esperando aprobación"
+        SyncDeviceSummary.Status.AwaitingApproval -> "Confirmar en ${d.name}"
         SyncDeviceSummary.Status.NoSelection -> "${d.name} vinculado"
-        is SyncDeviceSummary.Status.Error -> "Actualización necesaria"
+        // Same as Apple's SyncText.statusTitle: only a type the app cannot read asks for an update.
+        is SyncDeviceSummary.Status.Error ->
+            if ((d.status as SyncDeviceSummary.Status.Error).error.code == dev.mochila.sync.SyncUserError.Code.UNSUPPORTED_TYPE) "Actualización necesaria" else "Revisá ${d.name}"
+    }
+
+    /** The row title of a selection item: a library root reads «Toda la biblioteca». */
+    fun itemTitle(i: SyncSelectionItem): String = if (i.kind == SyncRootKind.LIBRARY) "Toda la biblioteca" else i.title
+
+    /** «Vence en 1:59» while the pairing window is open. */
+    fun expiry(remainingMillis: Long): String {
+        if (remainingMillis <= 0) return "La vinculación venció. Volvé a empezar en ambos dispositivos."
+        val s = ((remainingMillis + 999) / 1000).toInt()
+        return "Vence en %d:%02d".format(s / 60, s % 60)
+    }
+
+    /** The «Confirmar en …» sentence, built from the granted roots (only a library root covers future content). */
+    fun confirmScope(p: SyncProposalState): String {
+        val items = p.incoming + p.outgoing
+        val byId = items.associateBy { it.id }
+        val roots = items.filter { s -> s.selected && generateSequence(s.parent) { byId[it]?.parent }.take(64).none { byId[it]?.selected == true } }
+        val names = roots.joinToString(", ") {
+            when (it.kind) {
+                SyncRootKind.LIBRARY -> "Toda la biblioteca, incluido el contenido futuro"
+                SyncRootKind.FOLDER -> "${it.title} (${FOLDER_DETAIL.lowercase()})"
+                SyncRootKind.DOCUMENT -> it.title
+            }
+        }
+        return "$names. Los cambios se sincronizarán en ambos sentidos. Después, aprobá también en ${p.peerName}. Podés revocar el acceso en cualquiera de los dispositivos."
     }
 
     fun percent(bytes: Long, of: Long): Int = if (of <= 0) 0 else ((bytes * 100) / of).toInt().coerceIn(0, 100)
@@ -109,7 +136,7 @@ object SyncText {
         (p.local?.deficitMB ?: 0) > 0 || (p.remote?.deficitMB ?: 0) > 0 -> "Sin espacio"
         p.local == null || p.remote == null -> "Calculando espacio…"
         selectedCount(p) == 0 -> "Guardar sin sincronizar"
-        else -> "Aprobar selección"
+        else -> "Revisar acceso"
     }
 
     fun selectedCount(p: SyncProposalState) = (p.incoming + p.outgoing).count { it.selected }
