@@ -123,6 +123,11 @@ class SyncController(
         },
         /** How long a peer's proposal waits for this user's decision inside a round. */
         val decisionTimeoutMillis: Long = 100_000,
+        /**
+         * How often the adapter's generation is compared while sync may exchange: a local durable write (any writer,
+         * editors included) becomes a debounced DurableWrite round. 0 turns the watch off.
+         */
+        val changePollMillis: Long = 3_000,
     )
 
     /** What exists only after consent. */
@@ -307,7 +312,22 @@ class SyncController(
             running = r
             networkAvailable?.let { engine.handle(SyncLifecycleEvent.NetworkChanged(it)) }
             if (foreground) engine.handle(SyncLifecycleEvent.Foreground)
+            if (env.changePollMillis > 0) scope.launch { watchGeneration(r) }
             return r
+        }
+    }
+
+    /** Turns local writes into DurableWrite while exchange is allowed; one cheap query per tick. */
+    private suspend fun watchGeneration(r: Running) {
+        var last = runCatching { r.adapter.generation() }.getOrNull()
+        while (true) {
+            delay(env.changePollMillis)
+            if (dev.mochila.sync.SyncActivity.EXCHANGE !in r.engine.activity) continue
+            val now = runCatching { r.adapter.generation() }.getOrNull() ?: continue
+            if (now != last) {
+                last = now
+                r.engine.handle(SyncLifecycleEvent.DurableWrite)
+            }
         }
     }
 

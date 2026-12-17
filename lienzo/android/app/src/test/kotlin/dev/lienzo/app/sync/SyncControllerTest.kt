@@ -57,6 +57,7 @@ class SyncControllerTest {
                 stagingDirectory = { staging },
                 deviceName = { name },
                 localEndpoints = { port -> listOf(SyncEndpoint("127.0.0.1", port)) },
+                changePollMillis = 50,
             ),
         )
     }
@@ -216,5 +217,25 @@ class SyncControllerTest {
         a.controller.perform(SyncServiceAction.CancelPairing)
         assertEquals(SyncPairingState.Idle, a.controller.state.value.pairing)
         assertFalse(a.controller.engine!!.state.pairing)
+    }
+
+    @Test
+    fun aLocalWriteStartsARoundWithThePairedDevice() = runBlocking {
+        val mac = Side(name = "Mac")
+        val phone = Side(name = "Pixel")
+        for (s in listOf(mac, phone)) {
+            s.controller.lifecycle.handle(SyncLifecycleEvent.Foreground)
+            s.controller.perform(SyncServiceAction.SetEnabled(true))
+        }
+        mac.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.ShowQr))
+        waitUntil("QR") { mac.controller.state.value.pairing is SyncPairingState.ShowingQr }
+        phone.controller.perform(SyncServiceAction.StartPairing(SyncServices.decodeQr((mac.controller.state.value.pairing as SyncPairingState.ShowingQr).qrText)!!))
+        waitUntil("paired") { phone.controller.state.value.pairing is SyncPairingState.Paired }
+        val before = phone.connector.connects.get()
+        Thread.sleep(300)
+        assertEquals("no round without a change", before, phone.connector.connects.get())
+        phone.adapter.generationValue += 1
+        // DurableWrite is debounced (2 s), then the engine dials the endpoint remembered from the QR.
+        waitUntil("a round after the write", timeoutMillis = 6_000) { phone.connector.connects.get() > before }
     }
 }

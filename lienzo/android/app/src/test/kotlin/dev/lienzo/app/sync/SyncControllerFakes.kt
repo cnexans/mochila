@@ -114,7 +114,8 @@ class TestAdapter : SyncAdapter {
     )
     override fun documents(roots: List<SyncMessage.SubscribeRoot>) = roots.map { it.id }.sorted()
     override fun title(doc: WireUuid) = roots().firstOrNull { it.id == doc }?.title
-    override fun generation() = 0L
+    @Volatile var generationValue = 0L
+    override fun generation() = generationValue
     override fun changes(since: Long) = SyncChangeFeed(0, emptyList())
     override fun export(doc: WireUuid, rev: WireUuid, parents: List<WireUuid>, author: WireUuid, visibility: SyncVisibility): SyncExportedRevision =
         throw UnsupportedOperationException()
@@ -143,10 +144,12 @@ class MemoryNetwork {
 
 class MemoryConnector(private val network: MemoryNetwork, private val pin: Sha256Hex) : SyncConnector {
     val listens = AtomicInteger()
+    val connects = AtomicInteger()
     val stops = AtomicInteger()
     @Volatile var port: Int? = null
 
     override suspend fun connect(endpoint: SyncEndpoint, pin: Sha256Hex): SyncTransport {
+        connects.incrementAndGet()
         val l = synchronized(network) { network.listeners[endpoint.port] } ?: throw SyncTransportException.Failed("unreachable")
         if (l.pin != pin || !l.isAcceptable(this.pin)) throw SyncTransportException.UntrustedPeer()
         val (initiator, responder) = SyncMemoryTransport.pair(this.pin, l.pin)
