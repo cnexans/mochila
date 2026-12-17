@@ -280,6 +280,44 @@ class SyncControllerTest {
         // here report 0-byte roots and run no rounds.
     }
 
+    /** Security review round 2: «Dejar de sincronizar todo» while paused revokes locally and makes no traffic. */
+    @Test
+    fun revokingWhilePausedOpensNoListenerOrConnection() = runBlocking {
+        val mac = Side(name = "Mac")
+        val phone = Side(name = "Pixel")
+        showAndScan(mac, phone)
+        approveBoth(mac, phone)
+        waitUntil("paired") { phone.controller.state.value.pairing is SyncPairingState.Paired }
+        phone.controller.perform(SyncServiceAction.SetPaused(true))
+        assertFalse(phone.connector.isListening)
+        val listens = phone.connector.listens.get()
+        val connects = phone.connector.connects.get()
+        val browses = phone.discovery.count("browse")
+        phone.controller.perform(SyncServiceAction.RevokeAll(mac.identity.pin))
+        Thread.sleep(300)
+        assertTrue(phone.store.grants(mac.identity.pin).all { it.state == SyncGrantState.REVOKED })
+        assertEquals(listens, phone.connector.listens.get())
+        assertEquals(connects, phone.connector.connects.get())
+        assertEquals(browses, phone.discovery.count("browse"))
+        assertFalse(phone.connector.isListening)
+    }
+
+    /** Security review round 2: going to the background closes the pairing window (Apple closes it in setActive(false)). */
+    @Test
+    fun backgroundClosesThePairingWindow() = runBlocking {
+        val a = Side()
+        a.controller.lifecycle.handle(SyncLifecycleEvent.Foreground)
+        a.controller.perform(SyncServiceAction.SetEnabled(true))
+        a.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.ShowQr))
+        waitUntil("QR") { a.controller.state.value.pairing is SyncPairingState.ShowingQr }
+        a.controller.lifecycle.handle(SyncLifecycleEvent.Background)
+        assertFalse(a.controller.engine!!.state.pairing)
+        a.controller.lifecycle.handle(SyncLifecycleEvent.Foreground)
+        Thread.sleep(100)
+        assertFalse("the window does not come back with the foreground", a.controller.engine!!.state.pairing)
+        assertFalse(a.controller.state.value.pairing is SyncPairingState.ShowingQr)
+    }
+
     @Test
     fun cancellingTheQrClosesThePairingWindow() = runBlocking {
         val a = Side()

@@ -200,6 +200,8 @@ class SyncController(
                     else -> {}
                 }
             }
+            // Like Apple's setActive(false): pairing never outlives the foreground (no window, job or responder).
+            if (event == SyncLifecycleEvent.Background) cancelPairing()
             running?.engine?.handle(event)
         }
 
@@ -267,7 +269,8 @@ class SyncController(
                     }
                 }
                 synchronized(lock) { sessions[action.peer] }?.cancel()
-                r.engine.handle(SyncLifecycleEvent.ManualSync(action.peer))
+                // The revoke round tells the peer now, but never lifts a pause: while paused it waits for the next round.
+                if (!r.engine.state.paused) r.engine.handle(SyncLifecycleEvent.ManualSync(action.peer))
             }
             is SyncServiceAction.Forget -> {
                 val r = running ?: return
