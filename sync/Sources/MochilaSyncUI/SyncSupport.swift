@@ -128,3 +128,12 @@ public enum SyncFooter {
         }
     }
 }
+
+extension View {
+    /// Row actions («Revisar», «Editar», «Pausar», «Ver», «Cerrar»): borderless and tinted like links on every platform.
+    /// macOS draws a borderless button in the label color, where it barely reads as an action; iPad and Android tint
+    /// them, as the prototype does.
+    func syncRowAction() -> some View {
+        buttonStyle(.borderless).foregroundStyle(.tint)
+    }
+}

@@ -176,7 +176,7 @@ struct ReviewRow: View {
                 detail: review.waiting ? SyncStateText.waiting : "Editado en este dispositivo y en \(review.peerName)",
                 id: SyncAccessibilityID.reviewRow(review.id.string)) {
             Button("Revisar", action: open)
-                .buttonStyle(.borderless)
+                .syncRowAction()
                 .accessibilityIdentifier(SyncAccessibilityID.reviewOpen(review.id.string))
         }
     }
@@ -296,7 +296,7 @@ public struct SyncTrashSection: View {
                             if !service.state.trash.contains(where: { $0.doc == t.doc }) { notice = SyncStateText.restored(t.title) }
                         }
                     }
-                    .buttonStyle(.borderless)
+                    .syncRowAction()
                     .accessibilityIdentifier(SyncAccessibilityID.trashRestore(t.doc.string))
                 }
             }
@@ -358,7 +358,7 @@ struct DetachedNotice: View {
     var body: some View {
         HStack(alignment: .top) {
             NoticeView(text: SyncStateText.scopeExit(item))
-            Button("Cerrar", action: dismiss).buttonStyle(.borderless)
+            Button("Cerrar", action: dismiss).syncRowAction()
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(SyncAccessibilityID.detached(item.doc.string))

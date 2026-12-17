@@ -51,7 +51,7 @@ public struct SyncScreen: View {
             ForEach(state.errors) { error in
                 HStack(alignment: .top) {
                     NoticeView(text: error.message, warning: true)
-                    Button("Cerrar") { perform(.dismissError(id: error.id)) }.buttonStyle(.borderless)
+                    Button("Cerrar") { perform(.dismissError(id: error.id)) }.syncRowAction()
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier(SyncAccessibilityID.error)
@@ -282,7 +282,7 @@ struct DevicesView: View {
                             detail: SyncText.sidebarDetail(d, paused: state.paused, now: config.now()) + " · "
                                 + SyncText.documents(d.documents, noun: config.documentNoun),
                             id: SyncAccessibilityID.devicesRow(d.pin.string)) {
-                        Button("Ver") { route = .status(d.pin.string) }.buttonStyle(.borderless)
+                        Button("Ver") { route = .status(d.pin.string) }.syncRowAction()
                             .accessibilityLabel("Ver \(d.name)")
                     }
                 }
@@ -899,7 +899,7 @@ struct StatusView: View {
                     id: SyncAccessibilityID.statusScope) {
                 if syncing == nil {
                     Button("Editar") { route = .selection(d.pin.string) }
-                        .buttonStyle(.borderless)
+                        .syncRowAction()
                         .accessibilityIdentifier(SyncAccessibilityID.statusEdit)
                 }
             }
@@ -924,7 +924,7 @@ struct StatusView: View {
                         detail: state.paused ? "En pausa" : "Con ambas apps abiertas",
                         id: SyncAccessibilityID.statusAutomatic) {
                     Button(state.paused ? "Reanudar" : "Pausar") { perform(.setPaused(!state.paused)) }
-                        .buttonStyle(.borderless)
+                        .syncRowAction()
                         .accessibilityIdentifier(SyncAccessibilityID.statusPause)
                 }
             }
