@@ -275,6 +275,10 @@ Decided 2026-12-16 with the Libreta adapter (M11). The [Libreta sync fixtures](.
 - Native IDs are replaced with logical UUIDs: `id`, `parentId`, `folderId`, `notebookId` and `pageId`. A folder outside the receiver's visibility becomes null. Asset IDs are already SHA-256 hashes and stay as they are. Images (cover, image background and image elements) are listed in the `assets` of the record that uses them, and the PDF in its `libreta.pdf.v1` record.
 - Refs: a page refs its notebook record and its PDF record. An element refs its page. Payloads are LibretaCore canonical JSON with sorted keys, no whitespace and the shared number format, identical in Swift and Kotlin.
 - A folder or notebook that is trashed or gone exports `delete` with `affected` = [doc]. Paths, `openedAt`, `lastPageId`, `favorite` and `deletedAt` never appear in payloads.
+- Two-peer slice (M13, 2026-12-16). The engine captures local changes with a visibility of the document alone, so a notebook's `folderId` travels as null unless its folder is in the same grant. On apply, a null `folderId` for a notebook that already exists locally keeps its local folder: a receiver cannot tell a redacted parent from a move to the library root, and moves to the root are not propagated yet. A new notebook with a null `folderId` lands at the root.
+- The adapter keeps every record payload it exports or applies in `libreta_sync_objects` (hash → payload, created on enable). `holds` answers from it and from the asset files, so a later revision fetches only changed records (one stroke on a 20 MB PDF moves about 2 KB: manifest, page and element), and a relay serves revisions it received. The table is not collected yet.
+- A scope proposal is approved on the receiving device only by an explicit user action before the session (`LibretaSyncService.approve(peer:)`, `libreta sync approve`), consumed by the next proposal from that peer; without it the proposal is declined.
+- The `libreta` CLI identity is a P-256 key in a 0600 file, `<library>/sync-identity/libreta.p256`. It is for the CLI and tests only; the apps keep theirs in the Keychain or the AndroidKeyStore.
 
 ## Lienzo records
 
