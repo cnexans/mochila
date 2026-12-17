@@ -148,4 +148,26 @@ class SyncTest {
         assertEquals(2, compose.onAllNodes(androidx.compose.ui.test.hasText("Ampliá la selección en Dispositivos para recibirlo.")).fetchSemanticsNodes().size)
         assertEquals(2, compose.onAllNodes(androidx.compose.ui.test.hasTestTag("card.outOfSelection")).fetchSemanticsNodes().size)
     }
+
+    /** «Ampliar selección» (as on Apple): each out-of-selection card offers the action that opens the pair's selection. */
+    @Test
+    fun outOfSelectionCardsExtendTheSelection() {
+        val extended = mutableListOf<String>()
+        compose.setContent {
+            LienzoTheme {
+                androidx.compose.foundation.layout.Column {
+                    BoardCardContent(null, "Capítulo 2", outOfSelection = true, onExtendSelection = { extended += "board" })
+                    RefCardContent(null, "Notas", outOfSelection = true, onExtendSelection = { extended += "ref" })
+                }
+            }
+        }
+        val actions = compose.onAllNodes(androidx.compose.ui.test.hasTestTag("card.extendSelection"))
+        assertEquals(2, actions.fetchSemanticsNodes().size)
+        assertEquals(2, compose.onAllNodes(androidx.compose.ui.test.hasText("Ampliar selección")).fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodes(androidx.compose.ui.test.hasText("Ampliá la selección en Dispositivos para recibirlo.")).fetchSemanticsNodes().size)
+        actions[0].performClick()
+        actions[1].performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("board", "ref"), extended)
+    }
 }

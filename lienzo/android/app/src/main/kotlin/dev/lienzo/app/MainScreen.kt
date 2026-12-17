@@ -437,6 +437,7 @@ private fun MainScaffold(
     var boardFilter by rememberSaveable { mutableStateOf("") }
     var syncRoute by remember { mutableStateOf<SyncRoute>(SyncRoute.Devices) }
     BackHandler(enabled = tab == Tab.DEVICES && syncRoute != SyncRoute.Devices) { syncRoute = SyncRoute.Devices }
+    val syncScope = rememberCoroutineScope()
     Scaffold(
         topBar = {
             TopAppBar(
@@ -520,6 +521,13 @@ private fun MainScaffold(
                     BoardCanvas(
                         view = view, controller = controller, boards = state.boards, vm = vm, focus = state.focus,
                         ui = canvasUi, modifier = Modifier.fillMaxSize().imePadding(), loadingPreviews = state.loadingPreviews,
+                        // «Ampliar selección» (Apple AppModel.extendSelection): «Dispositivos» on that pair, its selection
+                        // open as a draft. Approval by both devices still applies.
+                        onExtendSelection = { peer ->
+                            syncRoute = SyncRoute.Device(peer)
+                            onTab(Tab.DEVICES)
+                            syncScope.launch { SyncServices.service().perform(dev.mochila.sync.SyncServiceAction.EditSelection(peer)) }
+                        },
                     )
                     // Banners sit at the bottom (the FAB hides while connecting) so they never cover the cards to tap.
                     Column(
