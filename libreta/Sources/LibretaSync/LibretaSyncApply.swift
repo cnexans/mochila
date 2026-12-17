@@ -144,7 +144,6 @@ public final class LibretaSyncApplier {
     }
 
     private var sql: LibretaSyncSQL { exporter.sql }
-    private var pendingReady = false
 
     /// The native parent for a received `parentId`/`folderId` (WIRE.md «Libreta documents»): null is a parent redacted
     /// outside the sender's grants, so the local placement stays; the library ID is the root; a live folder this
@@ -152,10 +151,8 @@ public final class LibretaSyncApplier {
     /// captured as a local document and fork the peer's history): the child keeps its placement and waits in
     /// `libreta_sync_pending_parents` until that folder's own revision arrives.
     private func parent(_ wire: WireUUID?, current: String?, kind: SyncDocumentKind, child: String) throws -> String? {
-        if !pendingReady {
-            try sql.execute(LibretaSyncExporter.pendingSchema, [])
-            pendingReady = true
-        }
+        // On every call, not cached: DDL is transactional, so a table created by an apply that rolled back is gone.
+        try sql.execute(LibretaSyncExporter.pendingSchema, [])
         try sql.execute("DELETE FROM libreta_sync_pending_parents WHERE kind = ? AND native_id = ?", [.text(kind.rawValue), .text(child)])
         guard let wire else { return current }
         if wire == LibretaSyncExporter.libraryID { return nil }
@@ -168,8 +165,8 @@ public final class LibretaSyncApplier {
     }
 
     /// Moves the children that were waiting for the folder `logical` (now live as `folder`) under it.
+    /// Runs after `parent(…)` in the same apply, so the table exists.
     private func adoptWaiting(_ logical: WireUUID, folder: String, change: inout LibretaSyncChange) throws {
-        guard pendingReady else { return }
         let rows = try sql.query("SELECT kind, native_id FROM libreta_sync_pending_parents WHERE parent = ?", [.text(logical.string)])
         try sql.execute("DELETE FROM libreta_sync_pending_parents WHERE parent = ?", [.text(logical.string)])
         for r in rows {

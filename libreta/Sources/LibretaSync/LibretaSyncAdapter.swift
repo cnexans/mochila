@@ -40,8 +40,10 @@ public final class LibretaSyncAdapter: SyncAdapter {
     public func enable() throws {
         try store.syncCreateAdapterTables()
         for statement in Self.schema.split(separator: ";") { try sql.execute(String(statement), []) }
+        try sql.execute(LibretaSyncExporter.pendingSchema, [])
         if try !store.isSyncTrackingEnabled { try store.enableSyncTracking() }
         try reviews.enable()
+        try collectObjects()
     }
 
     public var app: String { LibretaSyncExporter.app }
@@ -51,7 +53,9 @@ public final class LibretaSyncAdapter: SyncAdapter {
         (SyncStructure.allCases.map(\.syncTypeID) + ElementKind.allCases.map(\.syncTypeID)).sorted(by: SyncWire.precedes)
     }
 
-    public var supportedTypes: [String] { Self.supportedTypes }
+    /// The types this build sends in HELLO. Narrowed only to model an older build (tests, `libreta sync … --without-type`):
+    /// a document with a record of a missing type is refused with UNSUPPORTED_TYPE and arrives after the upgrade.
+    public var supportedTypes: [String] = LibretaSyncAdapter.supportedTypes
 
     // MARK: Selection
 
@@ -133,6 +137,34 @@ public final class LibretaSyncAdapter: SyncAdapter {
         }
     }
 
+    /// Deletes record payloads that no current head, plan or open review of the engine references (on enable and after
+    /// each purge), so content purged after the retention does not survive here. Review inputs keep their own copy in
+    /// `libreta_sync_review_objects`. A payload collected too early is only fetched again. Kotlin twin: `collectObjects`.
+    public func collectObjects() throws {
+        guard try !sql.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'mochila_sync_heads'", []).isEmpty else { return }
+        let manifests = try sql.query(Self.referencedManifests, [])
+        var keep = Set<String>()
+        for row in manifests {
+            // A manifest that does not decode keeps everything: never collect on a partial view.
+            guard let bytes = row.blob("bytes"), let m = try? SyncManifestCodec.decode(bytes, expecting: nil) else { return }
+            keep.formUnion(m.records.map(\.hash.string))
+        }
+        let all = try sql.query("SELECT hash FROM libreta_sync_objects", []).compactMap { $0.text("hash") }
+        let dead = all.filter { !keep.contains($0) }
+        guard !dead.isEmpty else { return }
+        try sql.transaction {
+            for h in dead { try sql.execute("DELETE FROM libreta_sync_objects WHERE hash = ?", [.text(h)]) }
+        }
+    }
+
+    static let referencedManifests = """
+        SELECT bytes FROM mochila_sync_manifests WHERE digest IN (
+            SELECT r.digest FROM mochila_sync_heads h JOIN mochila_sync_revisions r ON r.doc = h.doc AND r.rev = h.rev
+            UNION SELECT manifest_hash FROM mochila_sync_plans WHERE state = 'queued'
+            UNION SELECT r.digest FROM mochila_sync_reviews v JOIN mochila_sync_revisions r
+                ON r.doc = v.doc AND r.rev IN (v.local_head, v.remote_head) WHERE v.state <> 'resolved')
+        """
+
     func record(_ hash: SHA256Hex) throws -> Data? {
         try sql.query("SELECT payload FROM libreta_sync_objects WHERE hash = ?", [.text(hash.string)]).first?.blob("payload")
     }
@@ -201,8 +233,9 @@ public final class LibretaSyncAdapter: SyncAdapter {
 
     // MARK: Review, trash and duplicate links (LibretaSyncReviews)
 
+    /// Like validate and apply, over staging plus held records: the engine does not fetch records this device holds.
     public func storeReviewInput(_ revision: SyncStagedRevision, review: SyncReviewRecord) throws {
-        try reviews.storeInput(revision, review: review)
+        try reviews.storeInput(withHeld(revision), review: review)
     }
 
     public func reviewPreview(_ review: SyncReviewRecord) throws -> SyncReviewPreview { try reviews.preview(review) }
@@ -214,7 +247,10 @@ public final class LibretaSyncAdapter: SyncAdapter {
     public func restore(doc: WireUUID) throws { try reviews.restore(doc: doc) }
 
     /// Deletes a trashed document for good once the engine's retention has passed.
-    public func purge(doc: WireUUID) throws { try reviews.purge(doc: doc) }
+    public func purge(doc: WireUUID) throws {
+        try reviews.purge(doc: doc)
+        try collectObjects()
+    }
 
     public func relink(doc: WireUUID, to remote: WireUUID) throws { try reviews.relink(doc: doc, to: remote) }
 }

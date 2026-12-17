@@ -23,6 +23,7 @@ import dev.mochila.sync.SyncChangeFeed
 import dev.mochila.sync.SyncErrorCode
 import dev.mochila.sync.SyncExportedRevision
 import dev.mochila.sync.SyncManifest
+import dev.mochila.sync.SyncManifestCodec
 import dev.mochila.sync.SyncMessage
 import dev.mochila.sync.SyncReviewChoice
 import dev.mochila.sync.SyncReviewPreview
@@ -72,13 +73,19 @@ class LibretaSyncAdapter(
         store.syncCreateAdapterTables()
         sql.execute(SCHEMA, emptyList())
         sql.execute(SCOPE_SCHEMA, emptyList())
+        sql.execute(LibretaSyncExporter.PENDING_SCHEMA, emptyList())
         if (!store.isSyncTrackingEnabled) store.enableSyncTracking()
         reviews.enable()
+        collectObjects()
     }
 
     override val app: String get() = LibretaSyncExporter.APP
     override val adapterVersion: Long get() = 1
-    override val supportedTypes: List<String> get() = SUPPORTED_TYPES
+    /**
+     * The types this build sends in HELLO. Narrowed only to model an older build (tests): a document with a record of a
+     * missing type is refused with UNSUPPORTED_TYPE and arrives after the upgrade.
+     */
+    @Volatile override var supportedTypes: List<String> = SUPPORTED_TYPES
 
     override fun roots(): List<SyncRoot> = exporter.roots()
     override fun documents(roots: List<SyncMessage.SubscribeRoot>): List<WireUuid> = exporter.documents(roots)
@@ -162,6 +169,25 @@ class LibretaSyncAdapter(
         }
     }
 
+    /**
+     * Deletes record payloads that no current head, queued plan or open review of the engine references (on enable and
+     * after each purge), so content purged after the retention does not survive here. Review inputs keep their own copy
+     * in `libreta_sync_review_objects`. A payload collected too early is only fetched again. Swift twin: `collectObjects`.
+     */
+    fun collectObjects() {
+        if (sql.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'mochila_sync_heads'", emptyList()).isEmpty()) return
+        val keep = HashSet<String>()
+        for (row in sql.query(REFERENCED_MANIFESTS, emptyList())) {
+            // A manifest that does not decode keeps everything: never collect on a partial view.
+            val bytes = row.blob("bytes") ?: return
+            val m = runCatching { SyncManifestCodec.decode(bytes, null) }.getOrNull() ?: return
+            m.records.mapTo(keep) { it.hash.value }
+        }
+        val dead = sql.query("SELECT hash FROM libreta_sync_objects", emptyList()).mapNotNull { it.text("hash") }.filter { it !in keep }
+        if (dead.isEmpty()) return
+        sql.transaction { for (h in dead) sql.execute("DELETE FROM libreta_sync_objects WHERE hash = ?", listOf(SyncSqlValue.Text(h))) }
+    }
+
     internal fun record(hash: Sha256Hex): ByteArray? =
         sql.query("SELECT payload FROM libreta_sync_objects WHERE hash = ?", listOf(SyncSqlValue.Text(hash.value)))
             .firstOrNull()?.blob("payload")
@@ -209,9 +235,10 @@ class LibretaSyncAdapter(
         return outcome
     }
 
-    // Review, trash and duplicate links: LibretaSyncReviews.
+    // Review, trash and duplicate links: LibretaSyncReviews. The input is read like validate and apply, over staging plus
+    // held records: the engine does not fetch records this device holds.
     override fun storeReviewInput(revision: SyncStagedRevision, review: SyncReviewRecord) =
-        reviews.storeInput(revision, review)
+        reviews.storeInput(withHeld(revision), review)
 
     override fun reviewPreview(review: SyncReviewRecord) = reviews.preview(review)
 
@@ -221,12 +248,23 @@ class LibretaSyncAdapter(
     override fun restore(doc: WireUuid) = reviews.restore(doc)
 
     /** Deletes a trashed document for good once the engine's retention has passed. */
-    override fun purge(doc: WireUuid) = reviews.purge(doc)
+    override fun purge(doc: WireUuid) {
+        reviews.purge(doc)
+        collectObjects()
+    }
 
     override fun relink(doc: WireUuid, remote: WireUuid) = reviews.relink(doc, remote)
 
     companion object {
         const val SCHEMA = "CREATE TABLE IF NOT EXISTS libreta_sync_objects (hash TEXT PRIMARY KEY NOT NULL, payload BLOB NOT NULL)"
+        /** Manifests whose records must stay: current heads, queued plans, both inputs of open reviews (Swift twin). */
+        const val REFERENCED_MANIFESTS = """
+            SELECT bytes FROM mochila_sync_manifests WHERE digest IN (
+                SELECT r.digest FROM mochila_sync_heads h JOIN mochila_sync_revisions r ON r.doc = h.doc AND r.rev = h.rev
+                UNION SELECT manifest_hash FROM mochila_sync_plans WHERE state = 'queued'
+                UNION SELECT r.digest FROM mochila_sync_reviews v JOIN mochila_sync_revisions r
+                    ON r.doc = v.doc AND r.rev IN (v.local_head, v.remote_head) WHERE v.state <> 'resolved')
+        """
         const val SCOPE_SCHEMA = "CREATE TABLE IF NOT EXISTS libreta_sync_scope (doc TEXT PRIMARY KEY NOT NULL)"
 
         val SUPPORTED_TYPES: List<String> =

@@ -6,6 +6,7 @@ import dev.libreta.core.createNotebook
 import dev.libreta.core.notebook
 import dev.mochila.sync.Sha256Hex
 import dev.mochila.sync.SyncEndpoint
+import dev.mochila.sync.SyncErrorCode
 import dev.mochila.sync.SyncGrantState
 import dev.mochila.sync.SyncLocalIdentity
 import dev.mochila.sync.SyncPairingDelegate
@@ -13,6 +14,7 @@ import dev.mochila.sync.SyncPairingMethod
 import dev.mochila.sync.SyncPairingPayload
 import dev.mochila.sync.SyncPairingUri
 import dev.mochila.sync.SyncPlatform
+import dev.mochila.sync.SyncReceiptOutcome
 import dev.mochila.sync.SyncSasCode
 import dev.mochila.sync.SyncSessionSummary
 import dev.mochila.sync.net.SyncCertificate
@@ -121,6 +123,8 @@ class SyncInteropTest {
             JsonValue.parse(runText("show", id, "--page", "1", "--json", "--home", home))["elements"]?.arrayValue?.size ?: -1
 
         fun stroke(id: String, x: Int = 10) = run("new", "stroke", id, "--points", "$x,10;${x + 40},50;${x + 80},20", "--home", home)
+
+        fun text(id: String, markdown: String) = run("new", "text", id, markdown, "--home", home)
 
         fun newNotebook(title: String): String = notebooks(title).let { before ->
             run("new", "notebook", title, "--home", home)
@@ -297,6 +301,62 @@ class SyncInteropTest {
         assertEquals(0L, swiftConnects(k, s).bytes())
         assertEquals(3, k.lib.elementCount(x))
         assertEquals(3, s.elements(copy))
+    }
+
+    /**
+     * WIRE «Swift ↔ Kotlin round trips … with an unsupported type»: Swift sends, the Kotlin receiver's build lacks the text
+     * element type. Only the notebook with a text box is refused (no partial write, no COMMITTED); after the upgrade it
+     * arrives (fix round 2).
+     */
+    @Test fun unsupportedTypeSwiftToKotlinWaitsForTheUpgrade() {
+        requireCli()
+        val s = SwiftLib("swift")
+        val k = KotlinLib("kotlin")
+        kotlinScans(k, s)
+        val plain = s.newNotebook("Simple")
+        s.stroke(plain)
+        val mixed = s.newNotebook("Mixta")
+        s.stroke(mixed)
+        s.text(mixed, "nuevo")
+        run("sync", "grant", "--home", s.home, "--peer", k.pin.value, "--notebook", plain, "--notebook", mixed)
+        k.service.approve(s.pin)
+        k.service.adapter.supportedTypes = LibretaSyncAdapter.SUPPORTED_TYPES - "libreta.text.v1"
+        val old = kotlinConnects(k, s)
+        assertEquals(SyncSessionSummary.End.Done, old.kotlin.end)
+        assertEquals("1/2", old.swift["sent"])
+        assertEquals(1, k.lib.notebooks("Simple").size)
+        assertTrue("no partial write", k.lib.notebooks("Mixta").isEmpty())
+
+        k.service.adapter.supportedTypes = LibretaSyncAdapter.SUPPORTED_TYPES
+        val upgraded = kotlinConnects(k, s)
+        assertEquals("1/1", upgraded.swift["sent"])
+        assertEquals(2, k.lib.elementCount(k.lib.notebooks("Mixta").single()))
+    }
+
+    /** The same with Kotlin sending and the Swift receiver lacking the text type (`sync serve --without-type`). */
+    @Test fun unsupportedTypeKotlinToSwiftWaitsForTheUpgrade() {
+        requireCli()
+        val s = SwiftLib("swift")
+        val k = KotlinLib("kotlin")
+        swiftScans(k, s)
+        val plain = k.lib.store.createNotebook(title = "Simple")
+        k.lib.addStroke(plain)
+        val mixed = k.lib.store.createNotebook(title = "Mixta")
+        k.lib.addStroke(mixed)
+        k.lib.addText(mixed, "nuevo")
+        k.service.propose(s.pin, listOf(k.service.rootOfNotebook(plain.id), k.service.rootOfNotebook(mixed.id)))
+        run("sync", "approve", "--home", s.home, "--peer", k.pin.value)
+        val old = kotlinConnects(k, s, "--without-type", "libreta.text.v1")
+        assertEquals(SyncSessionSummary.End.Done, old.kotlin.end)
+        assertEquals("1/2", old.swift["received"])
+        assertEquals(1, old.kotlin.sent.values.count { it == SyncReceiptOutcome.Committed })
+        assertTrue(SyncReceiptOutcome.Rejected(SyncErrorCode.UNSUPPORTED_TYPE) in old.kotlin.sent.values)
+        assertEquals(1, s.notebooks("Simple").size)
+        assertTrue("no partial write", s.notebooks("Mixta").isEmpty())
+
+        val upgraded = kotlinConnects(k, s)
+        assertEquals(listOf<SyncReceiptOutcome>(SyncReceiptOutcome.Committed), upgraded.kotlin.sent.values.toList())
+        assertEquals(2, s.elements(s.notebooks("Mixta").single()))
     }
 
     /** The Swift sender cuts the connection mid-DATA; the Kotlin receiver resumes from its verified prefix. */

@@ -95,6 +95,29 @@ object AssetInspector {
         return sb.toString()
     }
 
+    /**
+     * SHA-256 of a file read in 1 MiB chunks, never whole (received sync assets may be larger than the heap). Throws
+     * `io` when the file cannot be read.
+     */
+    fun sha256(file: File): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        try {
+            java.io.FileInputStream(file).use { input ->
+                val buffer = ByteArray(1 shl 20)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    md.update(buffer, 0, n)
+                }
+            }
+        } catch (e: IOException) {
+            throw LibretaException(LibretaErrorCode.IO, "No se puede leer ${file.name}: ${e.message}")
+        }
+        val sb = StringBuilder(64)
+        for (x in md.digest()) sb.append("%02x".format(x.toInt() and 0xFF))
+        return sb.toString()
+    }
+
     /** Header info: the core's own reader, then the installed codec. */
     fun imageInfo(data: ByteArray): ImageInfo? =
         ImageHeaders.read(data) ?: runCatching { ImageCodecs.codec?.inspect(data) }.getOrNull()
@@ -108,6 +131,16 @@ object AssetInspector {
 
     /** Page count of a PDF (null when it cannot be opened or needs a password). */
     fun pdfPageCount(data: ByteArray): Int? = runCatching { PdfImporter.open(data).pageCount }.getOrNull()
+
+    /**
+     * [pdfPageCount] of a file parsed in place ([PdfSource.file]), never read whole. Only exceptions mean «cannot be
+     * opened»; an `OutOfMemoryError` propagates.
+     */
+    fun pdfPageCount(file: File): Int? = try {
+        PdfImporter.open(file, PdfLimits.LIBRETA).use { it.pageCount }
+    } catch (_: Exception) {
+        null
+    }
 }
 
 /**

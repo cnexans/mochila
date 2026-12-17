@@ -281,6 +281,27 @@ class LibretaSyncApplyTest {
         }
     }
 
+    /** A rolled-back first apply takes the waiting-parents table with it; later applies still work (review fix 2). */
+    @Test
+    fun aRolledBackFirstApplyDoesNotBreakLaterApplies() {
+        val exported = fx.exportAll(source)
+        val first = exported.first { it.second.manifest.records.firstOrNull()?.type == "libreta.folder.v1" }.second
+        try {
+            target.write {
+                applier.apply(staged(first))
+                throw IllegalStateException("crash")
+            }
+            fail("expected crash")
+        } catch (_: Exception) {
+        }
+        assertTrue(
+            "the table rolled back with the apply",
+            target.db.query("SELECT name FROM sqlite_master WHERE name = 'libreta_sync_pending_parents'").isEmpty(),
+        )
+        for ((label, r) in exported) assertEquals(label, SyncApplyOutcome.APPLIED, applier.apply(staged(r)))
+        assertEquals("ok", target.integrityCheck())
+    }
+
     @Test
     fun undoEntryBeforeARemoteApplyConflicts() {
         val nb = nbRevision()

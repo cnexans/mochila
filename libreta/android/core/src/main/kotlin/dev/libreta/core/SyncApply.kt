@@ -99,14 +99,16 @@ fun LibretaStore.syncStoreIncomingAssets(assets: List<SyncIncomingAsset>) {
         for (a in assets) {
             if (asset(a.id) != null) continue
             if (!IdGenerator.isAssetId(a.id)) throw LibretaException.invalid("Recurso con un id no válido")
-            val data = runCatching { a.file.readBytes() }.getOrNull()
-            if (data == null || AssetInspector.sha256(data) != a.id) throw LibretaException.invalid("Un recurso recibido no coincide con su sha256")
+            // Hashed and parsed from the file, never read whole (a PDF background may be larger than the heap). A read
+            // failure is an `io` error, not a hash mismatch; running out of memory is «too large», never a mismatch.
+            if (AssetInspector.sha256(a.file) != a.id) throw LibretaException.invalid("Un recurso recibido no coincide con su sha256")
             var width: Int? = null
             var height: Int? = null
             var pageCount: Int? = null
             when {
                 a.mime == "application/pdf" ->
-                    pageCount = AssetInspector.pdfPageCount(data) ?: throw LibretaException.invalid("Un PDF recibido no se puede abrir")
+                    pageCount = MemoryBudget.guard("Un PDF recibido") { AssetInspector.pdfPageCount(a.file) }
+                        ?: throw LibretaException.invalid("Un PDF recibido no se puede abrir")
                 a.mime.startsWith("image/") -> {
                     val (w, h) = LibretaArchive.checkCarriedImage(a.file, a.mime)
                     width = w
