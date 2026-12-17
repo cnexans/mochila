@@ -207,13 +207,47 @@ _REDACTIONS = [
 ]
 
 
+# Device names that may identify the owner (macOS shows the computer name, «MacBook Pro de …», in «Al día con …»
+# and the capacity lines). Registered once per run from this Mac; replaced by <device> in steps.log and summaries.
+_NAMES: set[str] = set()
+
+
+def register_names(*names: str) -> None:
+    for n in names:
+        n = (n or "").strip()
+        if len(n) >= 3:
+            _NAMES.add(n)
+
+
+def host_names() -> list[str]:
+    """This Mac's computer name, local host name and host name: the names the Debug apps and Bonjour show."""
+    out = []
+    for key in ("ComputerName", "LocalHostName", "HostName"):
+        try:
+            r = subprocess.run(["scutil", "--get", key], capture_output=True, text=True, timeout=5)
+            if r.returncode == 0:
+                out.append(r.stdout.strip())
+        except (OSError, subprocess.SubprocessError):
+            pass
+    import socket
+    h = socket.gethostname()
+    out += [h, h.removesuffix(".local")]
+    return out
+
+
+def redact_names(text: str) -> str:
+    for name in sorted(_NAMES, key=len, reverse=True):
+        text = text.replace(name, "<device>")
+    return text
+
+
 def redact(text: str, extra: list[str] = ()) -> str:
     for pattern, repl in _REDACTIONS:
         text = pattern.sub(repl, text)
     for secret in extra:
         if secret:
             text = text.replace(secret, "<redacted>")
-    return text
+    return redact_names(text)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -392,7 +426,8 @@ class Report:
         with self.lock:
             checks = list(self.checks)
         data = {"app": self.app, "complete": complete, "counts": self.counts(),
-                "checks": [dataclasses.asdict(c) for c in checks]}
+                "checks": [{k: redact_names(v) if isinstance(v, str) else v for k, v in dataclasses.asdict(c).items()}
+                           for c in checks]}
         _atomic_write(self.root / "summary.json", json.dumps(data, indent=2, ensure_ascii=False) + "\n")
         lines = [f"sync e2e · {self.app} · " + " ".join(f"{k}={v}" for k, v in self.counts().items())
                  + ("" if complete else " · PARTIAL (the run is in progress or was aborted)")]
@@ -403,7 +438,7 @@ class Report:
             lines.append(f"\n{status.upper()} ({len(group)})")
             for c in group:
                 where = f" [step {c.step} on {c.device}]" if c.step or c.device else ""
-                lines.append(f"  {c.name}{where}" + (f": {c.detail}" if c.detail else ""))
+                lines.append(redact_names(f"  {c.name}{where}" + (f": {c.detail}" if c.detail else "")))
         _atomic_write(self.root / "summary.txt", "\n".join(lines) + "\n")
         return "\n".join(lines)
 
@@ -455,6 +490,7 @@ class Side:
         return result.get("out") or {}
 
     def _log(self, line: str):
+        line = redact_names(line)
         self.timeline.write(f"{_dt.datetime.now().strftime('%H:%M:%S.%f')[:-3]} {self.label} {line}\n")
         self.timeline.flush()
 
@@ -2318,6 +2354,7 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_list(args)
     if args.cmd == "clean":
         return cmd_clean(args)
+    register_names(*host_names())
     return Runner(args).run()
 
 

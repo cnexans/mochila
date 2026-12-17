@@ -137,8 +137,15 @@ final class SyncE2ESession {
     }
 
     func screenshot(_ name: String) {
+        #if os(macOS)
+        // Only the app's own window: a full-screen capture on the Mac shows other apps and system dialogs (security
+        // round 1). Without a window there is no PNG for this step; the orchestrator tolerates a missing one.
+        guard app.state == .runningForeground, app.windows.firstMatch.exists else { return }
+        let image = app.windows.firstMatch.screenshot()
+        #else
         let image = app.state == .runningForeground && app.windows.firstMatch.exists
             ? app.windows.firstMatch.screenshot() : XCUIScreen.main.screenshot()
+        #endif
         let attachment = XCTAttachment(screenshot: image)
         attachment.name = name
         attachment.lifetime = .keepAlways

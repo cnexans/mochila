@@ -161,7 +161,7 @@ when the CLI has it (otherwise that check is skipped).
 
 `sync/e2e-artifacts/<time>/<app>/`: `summary.txt` and `summary.json` (every check, grouped by status, with the step and
 device of each failure), `prepare.log`, `logcat-emulator-NNNN.txt`, and per `<pair>/<direction>/`: `steps.log` (the
-timeline; QR payloads and pins redacted), `steps/<n>-<role>-<step>.png`, `devices/<role>/` (driver output, `log stream` or
+timeline; QR payloads, pins and this Mac's computer and host names redacted, the names also in `summary.*`), `steps/<n>-<role>-<step>.png` (on macOS only the app's window, never the whole screen), `devices/<role>/` (driver output, `log stream` or
 `simctl spawn … log stream`, the xcresult bundle), `diagnostics/<role>.log` (redacted), `db/` and, when a step fails,
 `failure.txt` naming the step and device with pointers to the last screenshots and logs.
 
