@@ -18,6 +18,10 @@ public final class LienzoSyncAdapter: SyncAdapter {
     /// outside every scope stay redacted. nil (the default, used by the apps) reads the grants from the engine tables
     /// in this library (`grantScope()`), so every host widens the same way; tests may override it.
     public var scope: (() throws -> Set<WireUUID>)?
+    /// The grant scope the previous capture in this process saw. When it changes (a grant activated, narrowed or was
+    /// revoked) every board in the old or new scope is exported again, so its link targets follow the new visibility;
+    /// the engine skips exports equal to the head.
+    private var capturedScope: Set<WireUUID>?
 
     public init(store: LienzoStore) {
         self.store = store
@@ -133,6 +137,11 @@ public final class LienzoSyncAdapter: SyncAdapter {
         let current = try store.syncGeneration()
         var locals = Set(try store.syncDirtyBoards(since: generation))
         if generation == 0 { locals.formUnion(try store.boards().map(\.id)) }
+        let scope = try self.scope?() ?? grantScope()
+        if let last = capturedScope, last != scope {
+            for doc in last.union(scope) { if let local = try ids.local(.board, doc) { locals.insert(local) } }
+        }
+        capturedScope = scope
         locals.subtract(try store.syncPendingBoards())
         let docs = try locals.map { try ids.logicalOrCreate(.board, $0) }.sorted()
         return SyncChangeFeed(generation: current, documents: docs)
@@ -147,15 +156,17 @@ public final class LienzoSyncAdapter: SyncAdapter {
         return try LienzoSyncExporter(store: store, ids: ids).export(doc: doc, rev: rev, parents: parents, author: author, visibility: visible)
     }
 
-    /// Documents in the scope of any live grant (active, proposed or approved here) with any peer, read from the
-    /// `mochila_sync_*` tables on this library's connection; empty when the engine tables do not exist yet.
+    /// Documents in the scope of any active grant with any peer, read from the `mochila_sync_*` tables on this
+    /// library's connection; empty when the engine tables do not exist yet. A proposed or locally approved grant
+    /// discloses nothing yet (PRD «App or scope unauthorized»). Accepted exception (REVIEW.md): one revision serves
+    /// every peer, so a link target active with peer C stays visible by ID in a manifest that peer B receives.
     public func grantScope() throws -> Set<WireUUID> {
         guard !(try store.syncQuery("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'mochila_sync_grants'", [])).isEmpty
         else { return [] }
         let engine = SQLSyncStore(sql: LienzoSyncSQL(store: store))
         var out = Set<WireUUID>()
         for peer in try engine.peers() {
-            for g in try engine.grants(peer: peer.pin) where g.state != .revoked {
+            for g in try engine.grants(peer: peer.pin) where g.state == .active {
                 var byID: [WireUUID: Bool] = [:]
                 for r in g.outgoing + g.incoming { byID[r.id] = (byID[r.id] ?? false) || r.recursive }
                 out.formUnion(try documents(in: byID.map { SyncMessage.SubscribeRoot(id: $0.key, recursive: $0.value) }))

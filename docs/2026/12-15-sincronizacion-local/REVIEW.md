@@ -67,6 +67,15 @@ This review compared documents, prototype source and type mappings. The proposed
 | 5 | [Move visibility](RFC.md#lienzo-moves-across-grants) | Interrupted and reordered group application |
 | 6 | [Space reservation](RFC.md#space-reservation) | Low disk during staging and commit |
 
+## Accepted exceptions
+
+### Cross-peer logical IDs in shared revisions · security review round 2, 2026-12-17
+
+- Exception to [RFC](RFC.md) «Only disclose the proposed IDs, titles and kinds to the authenticated peer» and «Never include a hidden parent ID». The engine captures one revision per local change and sends the same manifest to every peer. Export visibility is therefore the union of this device's **active** grants with all peers. A Libreta notebook shared with peer B whose folder is granted only to peer C carries that folder's logical UUID as `folderId` in the revision that B receives. A Lienzo card linking to a board shared only with C keeps that target's logical UUID for B.
+- Bound: only random logical UUIDs leave the device, never a title, kind, path, record or byte of content. B cannot request the hidden document: a WANT for it is UNAUTHORIZED, and a PLAN for it is refused. Proposed and locally approved grants disclose nothing until both sides activate them. Before round 2 they widened the union too, which this review fixed.
+- Pinned by `testAFolderProposedToAnotherPeerIsNotDisclosed` (Libreta, Swift and Kotlin) and `OnlyActiveGrantsWidenExportVisibility` (Lienzo, Swift and Kotlin). Per-peer projection, with a distinct revision per projected manifest as the RFC requires for moves across grants, removes the exception. It is follow-up work.
+- **Pending:** sign-off by Carlos.
+
 ## Code pairing gate
 
 RFC «Connection lifecycle» 3 gates code pairing on a reviewed protocol and active interception tests. The decision is recorded 2026-12-16, and the [WIRE «Pairing»](WIRE.md#pairing) section specifies the protocol.

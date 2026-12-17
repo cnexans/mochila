@@ -23,6 +23,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -129,6 +130,21 @@ class SessionTest {
         val (ra, rb) = run(a, b)
         assertEquals(SyncSessionSummary.End.Done, rb.end)
         assertEquals(listOf(0L, 0L, 0L, 0L), listOf(ra.bytesIn, ra.bytesOut, rb.bytesIn, rb.bytesOut))
+    }
+
+    /**
+     * Security review round 2: a proposed grant discloses nothing to exports; the round that activates it re-exports
+     * the board under the new scope, so the child link arrives (twin of the Swift test).
+     */
+    @Test
+    fun onlyActiveGrantsWidenExportVisibility() {
+        offer(a, b)
+        assertEquals("a proposed grant discloses nothing", emptySet<WireUuid>(), a.service.adapter.grantScope())
+        val (sa, sb) = run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, sa.end)
+        assertEquals(SyncSessionSummary.End.Done, sb.end)
+        assertTrue(a.service.adapter.grantScope().containsAll(listOf(doc, child)))
+        assertNotNull("the child board arrived with its parent in the activation round", b.local(child))
     }
 
     @Test

@@ -121,6 +121,8 @@ final class SessionRunner {
     private var peerPlans: [IncomingPlan] = []
     private var openPlan: IncomingPlan?
     var peerPlanned = false
+    /// True once select() activated a grant in this round.
+    var activated = false
     var inFlight: WireUUID?
     var sent: [WireUUID: SyncReceiptOutcome] = [:]
     var received: [WireUUID: SyncReceiptOutcome] = [:]
@@ -233,6 +235,9 @@ final class SessionRunner {
             try await finish(epoch ?? SyncIDs.none)
             return
         }
+        // A grant that activated in this round widens what exports may show (adapters disclose only active scopes):
+        // capture again so the adapter can re-export what the new scope changes before heads are compared.
+        if activated { try captureLocalChanges() }
         event(.phase(.compare))
         try await compare()
         event(.phase(.plan))
@@ -484,6 +489,7 @@ final class SessionRunner {
             g.updatedAt = now
             try save(g)
             active = g
+            activated = true
         }
 
         if let t = theirs.active {

@@ -185,6 +185,18 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual([ra.bytesIn, ra.bytesOut, rb.bytesIn, rb.bytesOut], [0, 0, 0, 0])
     }
 
+    /// Security review round 2: a proposed grant discloses nothing to exports (link targets stay redacted for other
+    /// peers); the round that activates it re-exports the board under the new scope, so the child link arrives.
+    func testOnlyActiveGrantsWidenExportVisibility() async throws {
+        try offer(a, b)
+        XCTAssertEqual(try a.service.adapter.grantScope(), [], "a proposed grant discloses nothing")
+        let (ra, rb) = await run(a, b)
+        XCTAssertEqual(ra.end, .done)
+        XCTAssertEqual(rb.end, .done)
+        XCTAssertTrue(try a.service.adapter.grantScope().isSuperset(of: [doc, child]))
+        XCTAssertNotNil(try b.local(child), "the child board arrived with its parent in the activation round")
+    }
+
     func testInterruptedTransferPublishesNothingThenResumes() async throws {
         try offer(a, b)
         let asset = try XCTUnwrap(a.service.adapter.export(doc: doc, rev: Self.rev, parents: [], author: Self.author,

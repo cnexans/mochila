@@ -299,6 +299,31 @@ final class LibretaSyncServiceTests: XCTestCase {
         XCTAssertEqual(try service.status().peers.count, 1)
     }
 
+    /// Security review round 2: export discloses only active scopes. A folder merely proposed to peer C stays hidden
+    /// from peer B (B receives the notebook inside it at its root, with no placeholder folder); once the folder grant
+    /// with C is active, its ID becomes visible to every export (accepted exception in REVIEW.md: one revision serves
+    /// all peers, so B would see C's folder by ID).
+    func testAFolderProposedToAnotherPeerIsNotDisclosed() async throws {
+        let a = try SyncLibrary("a", root: root), b = try SyncLibrary("b", root: root), c = try SyncLibrary("c", root: root)
+        try pair(a, b)
+        try pair(a, c)
+        let folder = try a.store.createFolder(title: "Solo C")
+        let nb = try a.store.createNotebook(title: "Compartido", folderId: folder.id)
+        let folderID = try a.service.adapter.exporter.logical(document: .folder, folder.id)
+        _ = try a.service.propose(peer: c.pin, roots: [try a.service.root(folder: folder.id)])
+        XCTAssertFalse(try a.service.scopeDocuments().contains(folderID), "a proposed grant discloses nothing")
+        _ = try await share(nb, from: a, to: b)
+        XCTAssertEqual(try b.notebooks(titled: "Compartido").count, 1)
+        XCTAssertEqual(try b.store.syncLiveDocuments().folders.count, 0, "B never learns the folder proposed to C")
+        try c.service.approve(peer: a.pin)
+        let r = await run(a, c)
+        XCTAssertEqual(r.a.end, .done)
+        XCTAssertEqual(try a.grant(c.peer)?.state, .active)
+        XCTAssertTrue(try a.service.scopeDocuments().contains(folderID), "pinned: an active grant's IDs are visible to all exports")
+        XCTAssertEqual(try c.store.syncLiveDocuments().folders.map(\.title), ["Solo C"])
+        XCTAssertEqual(try c.notebooks(titled: "Compartido").count, 1, "the activation round re-exports under the new scope")
+    }
+
     func testStatusAndForget() throws {
         let a = try SyncLibrary("a", root: root), b = try SyncLibrary("b", root: root)
         try pair(a, b)

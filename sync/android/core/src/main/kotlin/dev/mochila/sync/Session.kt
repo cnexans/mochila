@@ -141,6 +141,8 @@ internal class SessionRunner(
     private val peerPlans = ArrayList<IncomingPlan>()
     private var openPlan: IncomingPlan? = null
     private var peerPlanned = false
+    /** True once select() activated a grant in this round. */
+    private var activated = false
     private var inFlight: WireUuid? = null
     private val sent = LinkedHashMap<WireUuid, SyncReceiptOutcome>()
     private val received = LinkedHashMap<WireUuid, SyncReceiptOutcome>()
@@ -280,6 +282,9 @@ internal class SessionRunner(
             finish(epoch ?: SyncIds.NONE)
             return
         }
+        // A grant that activated in this round widens what exports may show (adapters disclose only active scopes):
+        // capture again so the adapter can re-export what the new scope changes before heads are compared.
+        if (activated) captureLocalChanges()
         event(SyncSessionEvent.Phase(SyncSessionPhase.COMPARE))
         compare()
         event(SyncSessionEvent.Phase(SyncSessionPhase.PLAN))
@@ -530,6 +535,7 @@ internal class SessionRunner(
             val g = p.copy(state = SyncGrantState.ACTIVE, updatedAtMillis = now)
             save(g)
             active = g
+            activated = true
         }
 
         val t = theirs.active

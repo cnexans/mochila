@@ -122,14 +122,17 @@ class LibretaSyncService(
     fun libraryRoot() = SyncMessage.SubscribeRoot(LibretaSyncExporter.LIBRARY_ID, true)
 
     /**
-     * Documents in the scope of any live grant (proposed, approved here or active) with any peer, plus the library ID
-     * when a grant covers the whole library (then root placement is visible). Export widens visibility with it.
+     * Documents in the scope of any active grant with any peer, plus the library ID when one covers the whole library
+     * (then root placement is visible). Export widens visibility with it. A proposed or locally approved grant
+     * discloses nothing yet (PRD «App or scope unauthorized»); the engine captures again once it activates.
+     * Accepted exception (REVIEW.md): one revision serves every peer, so a parent active with peer C stays visible by
+     * ID in a manifest that peer B receives.
      */
     fun scopeDocuments(): Set<WireUuid> {
         val out = HashSet<WireUuid>()
         for (peer in engine.peers()) {
             for (g in engine.grants(peer.pin)) {
-                if (g.state == SyncGrantState.REVOKED) continue
+                if (g.state != SyncGrantState.ACTIVE) continue
                 val roots = g.outgoing + g.incoming
                 if (roots.any { it.id == LibretaSyncExporter.LIBRARY_ID }) out += LibretaSyncExporter.LIBRARY_ID
                 out += adapter.documents(roots)
