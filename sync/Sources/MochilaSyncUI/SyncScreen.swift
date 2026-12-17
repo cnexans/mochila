@@ -102,7 +102,10 @@ public struct SyncScreen: View {
                 }
             case .review(let id):
                 if let review = state.reviews.first(where: { $0.id.string == id }) {
+                    // One view identity per review: the pick of review A («mi versión») never carries into review B,
+                    // which starts at «Conservar ambas» like Android (keyed by the review ID there too).
                     ReviewView(review: review, config: config, notice: $notice, perform: perform)
+                        .id(review.id)
                 } else {
                     VStack(alignment: .leading, spacing: 12) {
                         Title(SyncStateText.reviewTitle)
