@@ -792,6 +792,7 @@ class Ctx:
     pairing: str = "qr"
     free_mb: str | None = None
     pause_wait: float = 15
+    big_pdf_mb: int = 0
     checkpoint_n: int = 0
     peer_of: dict = dataclasses.field(default_factory=dict)
     soft_failures: list = dataclasses.field(default_factory=list)
@@ -1010,22 +1011,32 @@ def scenario(ctx: Ctx):
     else:
         ctx.check("repeat moves zero document bytes", repeat == 0, f"{repeat} bytes", a.label, "repeat")
 
+    big_pdf_scenario(ctx)
     pause_scenario(ctx, titles)
 
     if app == "lienzo":
         lienzo_scenarios(ctx, titles)
 
-    b.send("revoke", {"peer": ctx.peer_of[b.role], "title": shared}, ctx.timeout)
-    before = checkpoint(ctx, "revoked")[b.role]
-    edit(ctx, a, edits(app, "A", 3), "edit-after-revoke")
-    # With nothing shared any more A may offer no «Sincronizar ahora» at all: that is a pass of its own, not a failure.
-    if a.send("syncNow", {"peer": ctx.peer_of[a.role], "optional": True}).get("skipped"):
-        ctx.note("revoked: A offers no «Sincronizar ahora»", "pass", "")
+    revoke_scenario(ctx, shared)
+
+
+def revoke_scenario(ctx: Ctx, shared: str):
+    """Revocation from either end: the receiving side (B) revokes in direction ab and the offering side (A) in ba, so
+    every pair covers both. The other side then edits the document; the revoker's copy must not change."""
+    app = ctx.app.name
+    revoker, other = (ctx.b, ctx.a) if ctx.direction == "ab" else (ctx.a, ctx.b)
+    r, o = revoker.label[0], other.label[0]
+    revoker.send("revoke", {"peer": ctx.peer_of[revoker.role], "title": shared}, ctx.timeout)
+    before = checkpoint(ctx, "revoked")[revoker.role]
+    edit(ctx, other, edits(app, o, 3), "edit-after-revoke")
+    # With nothing shared any more the other side may offer no «Sincronizar ahora» at all: a pass of its own.
+    if other.send("syncNow", {"peer": ctx.peer_of[other.role], "optional": True}).get("skipped"):
+        ctx.note(f"revoked by {r}: {o} offers no «Sincronizar ahora»", "pass", "")
     else:
-        a.send("waitUpToDate", {"peer": ctx.peer_of[a.role], "allowPending": True}, ctx.timeout)
-    after = checkpoint(ctx, "after-revoke")[b.role]
-    ctx.check("revoked: B unchanged after A edits", summarize(app, before, shared) == summarize(app, after, shared),
-              "B's copy changed", b.label, "after-revoke")
+        other.send("waitUpToDate", {"peer": ctx.peer_of[other.role], "allowPending": True}, ctx.timeout)
+    after = checkpoint(ctx, "after-revoke")[revoker.role]
+    ctx.check(f"revoked by {r}: {r} unchanged after {o} edits", summarize(app, before, shared) == summarize(app, after, shared),
+              f"{r}'s copy changed", revoker.label, "after-revoke")
 
 
 FREE_MB_RE = re.compile(r"\bLibres (\d+) MB\b")
@@ -1051,6 +1062,68 @@ def capacity_checks(ctx: Ctx, offered: dict, side: Side | None = None, step: str
     ctx.check(f"low space blocks approval («Sin espacio»){on}", bool(ctx.free_mb),
               f"approval blocked without a --free-mb override: {capacity}", side.label, step)
     return False
+
+
+BIG_PDF_TITLE = "E2E PDF grande"
+
+
+def make_pdf(path: Path, size: int):
+    """A valid one-page PDF padded to about `size` bytes with an unreferenced random stream (as libreta/scripts/sync-perf.sh)."""
+    out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets: list[int] = []
+
+    def obj(body: bytes):
+        offsets.append(len(out))
+        out.extend(b"%d 0 obj\n" % len(offsets) + body + b"\nendobj\n")
+
+    content = b"0 0 m 200 200 l S"
+    obj(b"<< /Type /Catalog /Pages 2 0 R >>")
+    obj(b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+    obj(b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents 4 0 R >>")
+    obj(b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream")
+    pad = max(0, size - 600)
+    obj(b"<< /Length %d >>\nstream\n" % pad + os.urandom(pad) + b"\nendstream")
+    xref = len(out)
+    table = "xref\n0 %d\n0000000000 65535 f \n" % (len(offsets) + 1) + "".join("%010d 00000 n \n" % o for o in offsets)
+    table += "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(offsets) + 1, xref)
+    out.extend(table.encode())
+    path.write_bytes(bytes(out))
+
+
+def big_pdf_scenario(ctx: Ctx):
+    """PRD: one stroke on a notebook with a large PDF background moves no PDF bytes. A imports a generated PDF of
+    `--big-pdf-mb` (host CLI), offers it, B approves; once both have it, one stroke on A travels in a round whose
+    document bytes stay far below the PDF's size."""
+    a, b = ctx.a, ctx.b
+    name = "big PDF: one stroke moves no PDF bytes"
+    if ctx.app.name != "libreta" or not ctx.big_pdf_mb:
+        return
+    if not a.edits_on_host:
+        ctx.note(name, "skipped", "the PDF import runs through the host CLI (A is Android)")
+        return
+    size = ctx.big_pdf_mb * 1_000_000
+    pdf = ctx.artifacts / f"{BIG_PDF_TITLE}.pdf"
+    make_pdf(pdf, size)
+    try:
+        a.cli("import", str(pdf))
+    finally:
+        pdf.unlink(missing_ok=True)
+    offered = a.send("offer", {"peer": ctx.peer_of[a.role], "title": BIG_PDF_TITLE})
+    if offered.get("blocked"):
+        ctx.check(name, False, f"approval blocked: {offered.get('capacity')}", a.label, "offer", soft=True)
+        return
+    b.send("accept", {"peer": ctx.peer_of[b.role], "title": BIG_PDF_TITLE}, ctx.timeout)
+    both(lambda: a.send("waitUpToDate", {"peer": ctx.peer_of[a.role]}, ctx.timeout),
+         lambda: b.send("waitUpToDate", {"peer": ctx.peer_of[b.role]}, ctx.timeout))
+    verify_same(ctx, "big-pdf", [BIG_PDF_TITLE])
+    edit(ctx, a, [["new", "stroke", BIG_PDF_TITLE, "--random", "1", "--seed", "7"]], "big-pdf-stroke")
+    moved = sync_round(ctx, a, "big-pdf-stroke")
+    verify_same(ctx, "big-pdf-stroke", [BIG_PDF_TITLE])
+    if moved is None:
+        ctx.note(name, "blocked", "the controller logged no 'sync session … bytesIn= bytesOut=' line (diagnostics counter)")
+    else:
+        ctx.check(name, moved < size // 10, f"{moved} bytes for one stroke on a {size}-byte PDF", a.label,
+                  "big-pdf-stroke", soft=True)
 
 
 def session_lines(text: str) -> int:
@@ -1184,6 +1257,7 @@ class FakeDevice:
         self.shown_qr: str | None = None
         self.edited: dict[str, str] = {}  # title -> stamp of the last local or received change
         self.sent: dict[str, set[str]] = {}  # peer pin -> documents in the peer's scope
+        self.assets: set[str] = set()  # content-addressed blobs held (PDF backgrounds travel once)
         world.devices[role] = self
 
     def db(self) -> sqlite3.Connection:
@@ -1203,7 +1277,8 @@ class FakeDevice:
             db.close()
         if op[0] not in ("batches", "accept", "board") or op[:2] == ["board", "new"]:
             stamp = w.new_id()
-            for title in (x.partition("#")[0] for x in op[1:] if x.startswith("E2E")):
+            titles = [Path(op[1]).stem] if op[0] == "import" else [x.partition("#")[0] for x in op[1:] if x.startswith("E2E")]
+            for title in titles:
                 self.edited[title] = stamp
 
     def newer(self, title: str, other: "FakeDevice") -> bool:
@@ -1217,7 +1292,18 @@ class FakeDevice:
         return row[0]
 
     def _libreta(self, db, op):
-        if op[:2] == ["new", "notebook"]:
+        if op[0] == "import":  # `libreta import <pdf>`: a notebook titled after the file, the PDF as its background
+            path = Path(op[1])
+            data = path.read_bytes()
+            asset = hashlib.sha256(data).hexdigest()
+            self.assets.add(asset)
+            nb = self.world.new_id()
+            db.execute("INSERT INTO notebooks VALUES (?, ?, NULL)", (nb, path.stem))
+            page = self.world.new_id()
+            db.execute("INSERT INTO pages VALUES (?, ?, 'a0', NULL)", (page, nb))
+            db.execute("INSERT INTO elements VALUES (?, ?, 'pdf', ?, NULL)",
+                       (self.world.new_id(), page, json.dumps({"asset": asset, "bytes": len(data)})))
+        elif op[:2] == ["new", "notebook"]:
             nb = self.world.new_id()
             db.execute("INSERT INTO notebooks VALUES (?, ?, NULL)", (nb, op[2]))
             db.execute("INSERT INTO pages VALUES (?, ?, 'a0', NULL)", (self.world.new_id(), nb))
@@ -1376,7 +1462,15 @@ class FakeDevice:
             db.commit()
         finally:
             db.close()
-        return len(json.dumps(doc, default=repr))
+        moved = len(json.dumps(doc, default=repr))
+        for page in doc.get("pages", []):  # a PDF background travels only to a device that lacks it
+            for kind, data, _ in page:
+                if kind == "pdf":
+                    meta = json.loads(data)
+                    if meta["asset"] not in self.assets:
+                        self.assets.add(meta["asset"])
+                        moved += meta["bytes"]
+        return moved
 
 
 def _detach(self: "FakeDevice", title: str) -> int:
@@ -1878,7 +1972,8 @@ class Runner:
         b = self.make_side(b_role, nets[b_role], artifacts, f"B={b_role}")
         ctx = Ctx(self.app, pair_name, direction, a, b, nets, self.report, artifacts, self.args.inject, self.args.step_timeout,
                   pairing=getattr(self.args, "pairing", "qr"), free_mb=self.args.free_mb,
-                  pause_wait=0 if self.args.driver == "fake" else getattr(self.args, "pause_wait", 15))
+                  pause_wait=0 if self.args.driver == "fake" else getattr(self.args, "pause_wait", 15),
+                  big_pdf_mb=self.args.big_pdf_mb if self.args.big_pdf_mb is not None else (1 if self.args.driver == "fake" else 20))
         print(f"\n== {self.app.name} {pair_name} {direction}: A={a_role} B={b_role}", flush=True)
         started = []
         interrupted = False
@@ -1984,6 +2079,8 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--free-mb", help="Debug override of the free space both sides report (MOCHILA_SYNC_FREE_MB)")
     run.add_argument("--step-timeout", type=float, default=180)
     run.add_argument("--pause-wait", type=float, default=15, help="seconds to watch for traffic while A is paused")
+    run.add_argument("--big-pdf-mb", type=int, default=None,
+                     help="Libreta: size of the generated PDF for the one-stroke check (default 20; fake driver 1; 0 skips)")
     run.add_argument("--lock-wait", type=float, default=5400)
     run.add_argument("--skip-build", action="store_true")
     run.add_argument("--keep-devices", action="store_true", help="keep exchange directories (and libraries) afterwards")

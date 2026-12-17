@@ -17,9 +17,12 @@ code path for the Bonjour pairs for when it is enabled; the fake world's Apple d
 
 Each direction (`ab`, then `ba` with the roles swapped) runs the same scenario: seed both libraries (different
 content), turn sync on, pair, offer one document from A and approve it on B, wait for «Al día», verify, edit on A and
-sync, verify, edit on B and sync, verify, sync again and expect zero document bytes, pause A and edit on it (B unchanged
-and no session for `--pause-wait` seconds), resume and sync, verify, then revoke from B, edit on A and verify that B did
-not change. «Qué sincronizar» must show the capacity lines before approval; with `--free-mb N` A must show `Libres N MB`,
+sync, verify, edit on B and sync, verify, sync again and expect zero document bytes, (Libreta, A on the Mac or a
+simulator) import a generated PDF of `--big-pdf-mb` (default 20) on A, offer and approve it, then add one stroke and
+expect that round to move less than a tenth of the PDF's bytes, pause A and edit on it (B unchanged and no session for
+`--pause-wait` seconds), resume and sync, verify, then revoke (from B in `ab`, from A in `ba`), edit on the other side and
+verify that the revoking side did not change. «Qué sincronizar» must show the capacity lines before approval on both
+sides (A's offer and B's approval, each screenshotted before the tap); with `--free-mb N` they must show `Libres N MB`,
 and an N too small for the document must block approval («Sin espacio»), which ends that direction. Lienzo adds: an agent batch on a board with permission «confirm» (Mac CLI) that must not
 travel until accepted, and a move of the selected child board into an unselected parent (B keeps the detached child
 with a notice; the destination's title appears neither in B's database nor in its diagnostics). The pending-batch check

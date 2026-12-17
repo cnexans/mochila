@@ -528,13 +528,20 @@ class FakeScenarioTests(unittest.TestCase):
             for d in o.DIRECTIONS:
                 self.assertIn(f"{pair}/{d} scenario", names)
                 self.assertIn(f"{pair}/{d} repeat moves zero document bytes", names)
-                self.assertIn(f"{pair}/{d} revoked: B unchanged after A edits", names)
-                self.assertIn(f"{pair}/{d} revoked: A offers no «Sincronizar ahora»", names)
+                r, other = ("B", "A") if d == "ab" else ("A", "B")
+                self.assertIn(f"{pair}/{d} revoked by {r}: {r} unchanged after {other} edits", names)
+                self.assertIn(f"{pair}/{d} revoked by {r}: {other} offers no «Sincronizar ahora»", names)
                 self.assertIn(f"{pair}/{d} capacity shown before approval", names)
                 self.assertIn(f"{pair}/{d} capacity shown before approval on B", names)
                 self.assertIn(f"{pair}/{d} paused: an edit on A does not reach B", names)
                 self.assertIn(f"{pair}/{d} paused: no sync session while paused", names)
                 self.assertIn(f"{pair}/{d} resumed: «E2E Cuaderno» identical on both sides", names)
+        checks = {c["name"]: c["status"] for c in s["checks"]}
+        for pair, (x, y) in o.PAIRS.items():
+            for d in o.DIRECTIONS:
+                a_role = x if d == "ab" else y
+                want = "skipped" if o.platform_of(a_role) == "android" else "pass"
+                self.assertEqual(checks[f"{pair}/{d} big PDF: one stroke moves no PDF bytes"], want, f"{pair}/{d}")
         shots = list(art.glob("*/libreta/mac-android/ba/steps/*-android-showQR.png"))
         self.assertTrue(shots, "a screenshot per step")
         self.assertTrue(list(art.glob("*/libreta/mac-android/ab/steps/*-android-accept-selection.png")),
@@ -605,7 +612,7 @@ class FakeScenarioTests(unittest.TestCase):
         checks = {c["name"]: c["status"] for c in self.summary(art, "libreta")["checks"]}
         self.assertEqual(checks["ipad-android/ab edit-on-a: «E2E Cuaderno» identical on both sides"], "fail")
         self.assertEqual(checks["ipad-android/ab edit-on-b: «E2E Cuaderno» identical on both sides"], "pass")
-        self.assertEqual(checks["ipad-android/ab revoked: B unchanged after A edits"], "pass")
+        self.assertEqual(checks["ipad-android/ab revoked by B: B unchanged after A edits"], "pass")
         self.assertEqual(checks["ipad-android/ab scenario"], "fail")
         self.assertIn("FAILURE: step edit-on-a", next(art.glob("*/libreta/ipad-android/ab/failure.txt")).read_text())
         shutil.rmtree(art)
@@ -678,6 +685,25 @@ class FakeScenarioTests(unittest.TestCase):
         self.assertFalse(final["complete"])
         self.assertIn("aborted: RuntimeError: harness bug", {c["detail"] for c in final["checks"]})
         self.assertIn("PARTIAL", (root / "summary.txt").read_text())
+        shutil.rmtree(art)
+
+    def test_a_stroke_that_resends_the_pdf_fails_the_big_pdf_check(self):
+        original = o.FakeDevice.import_doc
+
+        def forgetful(self, title, doc, visible):
+            self.assets.clear()  # as if the receiver had to fetch the PDF again for every revision
+            return original(self, title, doc, visible)
+
+        o.FakeDevice.import_doc = forgetful
+        try:
+            code, out, art = run("--app", "libreta", "--pairs", "mac-ipad", "--directions", "ab")
+        finally:
+            o.FakeDevice.import_doc = original
+        self.assertEqual(code, 1, out)
+        checks = {c["name"]: c for c in self.summary(art, "libreta")["checks"]}
+        check = checks["mac-ipad/ab big PDF: one stroke moves no PDF bytes"]
+        self.assertEqual((check["status"], check["step"]), ("fail", "big-pdf-stroke"))
+        self.assertIn("bytes for one stroke on a 1000000-byte PDF", check["detail"])
         shutil.rmtree(art)
 
     def test_list_and_clean(self):
