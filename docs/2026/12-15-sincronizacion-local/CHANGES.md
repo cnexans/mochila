@@ -365,3 +365,52 @@ Still open (from the track notes in the merge commits):
 - The Lienzo Android tab label «Dispositivos» vs «Mis dispositivos».
 - The e2e harness does not automate delete → Papelera → restore, A→B→C, or choosing a version in «Revisar versiones».
 - From the earlier e2e run, to recheck on a fresh run: Lienzo mac «the QR exposes no payload»; Lienzo board hierarchy on the receiver; iPad→Android edit not delivered while showing «Al día»; Android `lifecycle event=background` after pairing.
+
+## 2026-12-17 — Wave fixA integration (single proposer, e2e identity, delivery)
+
+Carlos's binding decisions of 2026-12-17 still apply: sync must work end to end first, and code (SAS) pairing ships on Apple and Android without active-interception tests, with the residual risk accepted (REVIEW.md «Code pairing gate», RFC «Connection lifecycle» 3, WIRE.md «Pairing»).
+
+Three fixA tracks were merged into `feat/sincronizacion-local-0.2.0` one at a time with `--no-ff`:
+
+- `6992b1c` flow (`sync/fixA-flow`: `e86fd32`, `1bff8ab`, `5160d06`): one proposer after pairing (WIRE.md «Session engine» 3). The device that showed the QR proposes. In code pairing the higher pin, which the lower pin dials, proposes. The scanner (or the lower pin) shows «Esperando a que … elija qué sincronizar» and asks for a round every 5 s until the proposal arrives. A peer's proposal is read-only and approved as a whole, in both languages. «Rechazar» is `cancelSelection`, and the old Kotlin decline-and-propose-back path is gone. An unanswered decision no longer auto-declines after 100 s. The Swift scanner remembers the QR endpoint. Additive contract changes are recorded in sync/CONTRACTS.md: `SyncServiceState.awaitingProposal`, `decisionTimeout`/`awaitingRoundInterval`, `proposesAfterPairing`/`offeredRoots`, the fake scenarios and four SyncAccessibilityIDs.
+- `c9f076d` e2e-apple (`sync/fixA-e2e-apple`: `3c7a9b3`, `d7679b7`, `589a7f2`): under `MOCHILA_SYNC_E2E=1` the Debug identity lives in the throwaway library (`sync-e2e-identity/`), not in the login keychain, so an ad-hoc rebuild no longer blocks on the keychain prompt. `make -C sync e2e-local-network [OPEN=1]` shows the Local Network decision of the Debug Mac apps. The harness reads the macOS capacity lines from the static text's value.
+- `dae2061` e2e-delivery (`sync/fixA-e2e-delivery`: `a64f976`, `840f74c`, `efbbc7d`, `9c598aa`, `ede12d2`): the `sync session` diagnostics line names the protocol state of a session that did not end done (`state=…`). The harness checks that an Android side stays in the foreground while driven. The listener reopens on its previous port after background. Lienzo keeps the board hierarchy when a grant activates: the scope is persisted in an adapter-private `lienzo_sync_scope` table, Swift and Kotlin. The Apple e2e sides keep their key across the offline-conflict restart (`MOCHILA_SYNC_KEY_DIR`).
+
+Conflict resolutions, kept in the merge commit `dae2061`:
+
+- `SyncE2EHooks.swift` (Libreta and Lienzo): only the doc comment conflicted. Both hooks are kept. `MOCHILA_SYNC_KEY_DIR`, when set, overrides the library-local `sync-e2e-identity` directory.
+- `sync/e2e/orchestrator.py` `pair()`: flow's one-proposer check runs first, then delivery's `foreground_check`.
+- `SyncControllerTests.swift`: both new tests are kept (flow's waiting/approval tests and delivery's `testSessionLineNamesTheStateOfAFailedSession`).
+
+Integration fix:
+
+- `bd1faf0` the public-repo rule: the fake e2e device's QR endpoint and the diagnostics redaction tests (Swift and Kotlin lifecycle tests, orchestrator tests) now use an RFC 5737 address (192.0.2.20) instead of a private-range example. The pairing URI corpus (`sync/conformance/pairing/uris.json`) and the WIRE.md QR example keep their private-range example, because a QR endpoint must be a private address and an RFC 5737 address would be rejected as public. The Lienzo link-preview tests keep theirs, because they test private-address refusal.
+
+Verification at `bd1faf0` on the macOS host (JVM 17 from the Android Studio JBR):
+
+- sync: `make -C sync test`: Swift 246 tests, 0 failures. Kotlin `:core:test` 169 and `:net:test` 56, 0 failures. `make -C sync conformance make-check` passed. `make -C sync interop`: 32 passed, 0 failed (SAS pairing in both directions included). `sync/e2e` orchestrator unit tests: 49 passed.
+- Libreta: `make -C libreta test` 281 tests (2 skipped), 0 failures. Android `:core:test` 98 (8 skipped, no CLI; up to date, core unchanged) and `:sync:test` 43 (7 skipped), 0 failures.
+- Lienzo: `make -C lienzo test` 361 tests, 0 failures. Android `:core:test` 123 (2 skipped; up to date) and `:sync:test` 52 (6 skipped), 0 failures.
+- Apps: `sync/e2e/build.sh <app> mac|ipad` built Libreta and Lienzo for macOS (build-for-testing) and the iOS Simulator. `:app:assembleDebug` and `:app:compileDebugAndroidTestKotlin` built both Android apps.
+- Lecturas: `scripts/review-step.sh core` passed at `bd1faf0`.
+
+Failed: none in this round.
+
+Blocked:
+
+- Same-network simulator and emulator runs (`make -C sync e2e`) were not attempted here. They need the GUI lock, the simulators and the e2e emulators. Libreta mac-ipad and mac-android also need Carlos to allow Local Network for the Debug Libreta app once (System Settings → Privacy & Security → Local Network; `make -C sync e2e-local-network OPEN=1`). The e2e-delivery track also reports host disk space as a blocker for the emulator pairs, which need about 6.5 GB free each.
+- New Mac XCUITests `SyncUITests.test_waitForThePeerThenApproveItsProposalAsAWhole` (Libreta, Lienzo) were compiled, not run. They need the GUI lock.
+
+Skipped:
+
+- iPad UI and Android instrumentation runs (compiled only), `make -C libreta sync-interop`, `make -C lienzo sync-interop`, Lecturas `scripts/review-step.sh full` and `:android:testDebugUnitTest` of `sync/android`.
+
+Still open (from the track notes in the merge commits):
+
+- The waiting side's 5 s rounds have no time limit. The wait is not stored, so it ends when the proposal arrives, when the user picks «Elegir desde este dispositivo», or when the app restarts.
+- There is no iPad UI test for the waiting/approval screens. The shared MochilaSyncUI screens are covered by the Mac XCUITests and the render-every-scenario test.
+- iPad→Android «Al día» without delivery is not reproduced since `9c598aa`, and it is not proven on Carlos's devices. A receiver does not show an incoming plan rejected in the last round. A Lienzo board deferred for a missing asset is left out of `changes()`, which would need a SyncChangeFeed contract change.
+- Rerun Libreta ipad-android to prove `ede12d2`, then Lienzo and Libreta android-android.
+- Kotlin twins of the Swift-only restart-between-rounds and harness move-out tests.
+- Libreta's `markScopeChange` writes dirty rows at generation+1 without bumping `sync_generation`. This was not investigated.
+- Manual Debug builds of the Mac apps outside the harness still show the login-keychain prompt after each ad-hoc rebuild. Release and stable signing are unaffected.
