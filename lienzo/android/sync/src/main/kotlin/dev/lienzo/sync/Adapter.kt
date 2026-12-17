@@ -71,7 +71,8 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
 
     override val app: String get() = APP_ID
     override val adapterVersion: Long get() = 1
-    override val supportedTypes: List<String> get() = SUPPORTED_TYPES
+    /** The types this build sends in HELLO; narrowed only to model an older build in tests (twin of Adapter.swift). */
+    override var supportedTypes: List<String> = SUPPORTED_TYPES
 
     /**
      * The library root plus every live board in its approved state: a board a pending agent batch touches shows its

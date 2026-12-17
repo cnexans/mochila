@@ -45,7 +45,10 @@ public final class LienzoSyncAdapter: SyncAdapter {
         (SyncStructuralType.allCases.map(\.syncTypeID) + ItemKind.allCases.map(\.syncTypeID)).sorted(by: SyncWire.precedes)
     }
 
-    public var supportedTypes: [String] { Self.supportedTypes }
+    /// The types this build sends in HELLO. Narrowed only to model an older build (tests, `lienzo sync serve
+    /// --without-type`, a test-environment substitute): a board with a card of a missing type is refused with
+    /// UNSUPPORTED_TYPE and arrives after the upgrade.
+    public var supportedTypes: [String] = LienzoSyncAdapter.supportedTypes
 
     // MARK: Selection
 
