@@ -138,3 +138,8 @@ tests); it never imports another track's unfinished code.
   imagen v2»); new `SyncDetachedItem` and `SyncServiceState.detached` (scope exits, dismissed with
   `dismissError(id:)`) and `SyncServiceState.synced` (wire IDs inside an approved selection, for the subtree
   explanation before deleting); fake scenario `scopeExit` / `SCOPE_EXIT`; `upToDate` fills `synced` with items 10–13.
+- 2026-12-17 (fix «flow», single proposer): additive. `SyncServiceState.awaitingProposal` (Kotlin
+  `awaitingProposal: Set<Sha256Hex>`, default empty) lists the peers this device waits for after pairing: the pairing
+  responder proposes and the initiator waits (WIRE.md «Session engine» 3). `SyncControllerDependencies.decisionTimeout` /
+  `awaitingRoundInterval` and Kotlin `Environment.awaitingRoundMillis` are defaulted. A peer's proposal is read-only in
+  both controllers: `toggleSelection` changes only this device's drafts. «Rechazar» is `cancelSelection`.

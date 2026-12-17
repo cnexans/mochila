@@ -179,6 +179,12 @@ data class SyncServiceState(
     val detached: List<SyncDetachedItem> = emptyList(),
     /** Local folders, boards and documents inside some pair's approved selection: deleting one explains the subtree. */
     val synced: Set<WireUuid> = emptySet(),
+    /**
+     * Paired devices whose user chooses what this pair syncs: this device was the pairing initiator (it scanned the
+     * QR, or dialed in code pairing) and waits for their proposal. The UI shows «Esperando a que <name> elija qué
+     * sincronizar» instead of an editable selection, then the read-only approval when the proposal arrives.
+     */
+    val awaitingProposal: Set<Sha256Hex> = emptySet(),
 )
 
 /** Every user action. */

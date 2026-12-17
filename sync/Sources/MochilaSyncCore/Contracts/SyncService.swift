@@ -324,12 +324,18 @@ public struct SyncServiceState: Equatable, Sendable {
     /// Local folders, boards and documents inside some pair's approved selection (wire IDs). Deleting one of them
     /// first explains that the deletion reaches the whole subtree on every device that syncs it.
     public var synced: Set<WireUUID>
+    /// Paired devices whose user chooses what this pair syncs: this device was the pairing initiator (it scanned the
+    /// QR, or dialed in code pairing) and waits for their proposal. The UI shows «Esperando a que <name> elija qué
+    /// sincronizar» instead of an editable selection, then the read-only approval when the proposal arrives
+    /// (WIRE.md «Session engine», single proposer after pairing).
+    public var awaitingProposal: Set<SHA256Hex>
 
     public init(consent: SyncConsentState = .off, paused: Bool = false, devices: [SyncDeviceSummary] = [],
                 pairing: SyncPairingState = .idle, proposals: [SyncProposalState] = [],
                 reviews: [SyncReviewItem] = [], trash: [SyncTrashItem] = [], errors: [SyncUserError] = [],
                 outOfSelection: [WireUUID: SHA256Hex] = [:], detached: [SyncDetachedItem] = [],
-                synced: Set<WireUUID> = []) {
+                synced: Set<WireUUID> = [], awaitingProposal: Set<SHA256Hex> = []) {
+        self.awaitingProposal = awaitingProposal
         self.consent = consent
         self.paused = paused
         self.devices = devices

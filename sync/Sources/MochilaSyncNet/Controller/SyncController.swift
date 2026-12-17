@@ -40,6 +40,13 @@ public struct SyncControllerDependencies {
     public var peerEndpoint: SyncEndpoint? = nil
     /// Code (SAS) pairing on this device (on by default since 2026-12-17; REVIEW.md «Code pairing gate»).
     public var codePairing: Bool = true
+    /// How long a round waits for this user's answer to the peer's proposal. Shorter than the session idle timer
+    /// (120 s): after it the round ends without declining and the proposal stays on screen; a later «Aprobar» is
+    /// kept as approved and reused by the next round, a later «Rechazar» declines it then.
+    public var decisionTimeout: TimeInterval = 100
+    /// While this device waits for the pairing responder to choose what to sync, how often it asks for a round so a
+    /// proposal reaches it even when the other device cannot find it (no discovery). 0 disables it.
+    public var awaitingRoundInterval: TimeInterval = 5
     /// Code (SAS) pairing: a connection that accepts whatever key the listener presents (the SAS binds both pins).
     /// The default uses `SyncCodePairingConnector` (the NWConnection connector); tests that wrap the connector replace it.
     public var codeConnect: (SyncConnector, SyncEndpoint) async throws -> SyncTransport = { connector, endpoint in
@@ -113,6 +120,13 @@ public final class SyncController: SyncService {
     @ObservationIgnored private var active = false
     @ObservationIgnored private var pairing: Pairing?
     @ObservationIgnored private var decisions: [SHA256Hex: CheckedContinuation<Bool, Never>] = [:]
+    /// The peer's proposal on screen, live (a round waits in `decisions`) or parked (that round ended unanswered).
+    @ObservationIgnored private var offers: [SHA256Hex: SyncScopeProposal] = [:]
+    /// Epochs the user rejected after their round ended: declined at the next proposal without asking again.
+    @ObservationIgnored private var declined: Set<WireUUID> = []
+    /// The transport of each running round (closed to end a round that waits too long for the user).
+    @ObservationIgnored private var transports: [SHA256Hex: SyncTransport] = [:]
+    @ObservationIgnored private var awaitingRounds: Task<Void, Never>?
     @ObservationIgnored private var sessions: [SHA256Hex: SyncSession] = [:]
     @ObservationIgnored private var progress: [SHA256Hex: (bytes: Int, of: Int)] = [:]
     /// The peer's free space in MB as its last CAPACITY reported it.
@@ -232,9 +246,7 @@ public final class SyncController: SyncService {
         case .cancelPairing: closePairing(.idle)
         case .toggleSelection(let peer, let item, let incoming): toggle(peer: peer, item: item, incoming: incoming)
         case .approveSelection(let peer): approve(peer: peer)
-        case .cancelSelection(let peer):
-            state.proposals.removeAll { $0.peer == peer }
-            decisions.removeValue(forKey: peer)?.resume(returning: false)
+        case .cancelSelection(let peer): reject(peer: peer)
         case .revokeAll(let peer): revoke(peer: peer)
         case .forget(let peer): forget(peer: peer)
         case .resolveReview(let id, let choice): resolve(review: id, choice: choice)
@@ -539,12 +551,16 @@ public final class SyncController: SyncService {
             let connector = self.connector
             run.task = Task { [weak self] in
                 var transport: SyncTransport?
+                var used: SyncEndpoint?
                 for endpoint in [payload.endpoint] + payload.alternateEndpoints where transport == nil {
                     transport = try? await connector?.connect(to: endpoint, pin: payload.pin)
+                    if transport != nil { used = endpoint }
                 }
                 guard let self, self.pairing === run else { transport?.close(); return }
                 guard let transport else { return self.closePairing(.failed(SyncUserError(code: .peerNotFound))) }
-                await self.pair(run, over: transport, method: .scannedQR(payload), store: store, identity: identity)
+                // The endpoint that answered is remembered for rounds (Kotlin twin: `pair(…, used, …)`).
+                await self.pair(run, over: transport, method: .scannedQR(payload), store: store, identity: identity,
+                                endpoint: used)
             }
         case .code:
             // Code (SAS) pairing (Carlos, 2026-12-17: released without active-interception tests; REVIEW.md records
@@ -653,7 +669,15 @@ public final class SyncController: SyncService {
             refresh()
             let summary = device(peer, store: store)
             closePairing(.paired(summary))
-            edit(peer: peer.pin)
+            // One proposer per new pair (WIRE.md «Session engine»): the pairing responder (it showed the QR; in code
+            // pairing the higher pin, which the other screen dials) chooses what to sync; the initiator waits for that
+            // proposal and then approves or rejects it as a whole.
+            if Self.proposesAfterPairing(method) {
+                edit(peer: peer.pin)
+            } else {
+                state.awaitingProposal.insert(peer.pin)
+                updateAwaitingRounds()
+            }
         } catch {
             transport.close()
             guard pairing === run else { return }
@@ -679,6 +703,36 @@ public final class SyncController: SyncService {
             default: .pairingRejected
             }
             closePairing(.failed(SyncUserError(code: code)))
+        }
+    }
+
+    /// Whether this side of a pairing proposes the first selection: the responder (`.showQR`, used for both the QR
+    /// screen and the dialed code screen). The initiator (`.scannedQR`, `.code`) waits. Kotlin twin: same name.
+    nonisolated static func proposesAfterPairing(_ method: SyncPairingMethod) -> Bool {
+        if case .showQR = method { return true }
+        return false
+    }
+
+    /// While waiting for a peer's first proposal, asks for a round every `awaitingRoundInterval` (never while paused or
+    /// in the background) so the proposal arrives even when the proposer cannot find this device.
+    private func updateAwaitingRounds() {
+        let interval = dependencies.awaitingRoundInterval
+        guard interval > 0, !state.awaitingProposal.isEmpty else {
+            awaitingRounds?.cancel()
+            awaitingRounds = nil
+            return
+        }
+        guard awaitingRounds == nil else { return }
+        awaitingRounds = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: UInt64(interval * 1e9))
+                guard let self, !Task.isCancelled else { return }
+                if self.state.awaitingProposal.isEmpty { self.awaitingRounds = nil; return }
+                guard self.active, self.engine?.state.paused == false else { continue }
+                for peer in self.state.awaitingProposal.sorted() where self.sessions[peer] == nil {
+                    self.engine?.handle(.manualSync(peer: peer))
+                }
+            }
         }
     }
 
@@ -786,7 +840,10 @@ public final class SyncController: SyncService {
     }
 
     private func edit(peer: SHA256Hex) {
-        guard decisions[peer] == nil, let store, let peerRow = try? store.peer(pin: peer) else { return }
+        guard decisions[peer] == nil, offers[peer] == nil, let store, let peerRow = try? store.peer(pin: peer) else { return }
+        // «Elegir desde este dispositivo»: the user stops waiting and proposes from here (concurrent proposals are
+        // serialized by the lower pin).
+        if state.awaitingProposal.remove(peer) != nil { updateAwaitingRounds() }
         let grant = (try? store.grants(peer: peer))?.last { $0.state != .revoked }
         let outgoing = Set(grant?.outgoing.map(\.id) ?? [])
         let roots = (try? adapter?.roots()) ?? []
@@ -802,7 +859,7 @@ public final class SyncController: SyncService {
 
     private func toggle(peer: SHA256Hex, item: WireUUID, incoming: Bool) {
         // A proposal from the peer is approved or declined as a whole (both screens confirm the exact selection).
-        guard decisions[peer] == nil, var p = state.proposals.first(where: { $0.peer == peer }) else { return }
+        guard decisions[peer] == nil, offers[peer] == nil, var p = state.proposals.first(where: { $0.peer == peer }) else { return }
         if incoming {
             if let i = p.incoming.firstIndex(where: { $0.id == item }) { p.incoming[i].selected.toggle() }
         } else if let i = p.outgoing.firstIndex(where: { $0.id == item }) {
@@ -813,7 +870,7 @@ public final class SyncController: SyncService {
 
     private func approve(peer: SHA256Hex) {
         guard let p = state.proposals.first(where: { $0.peer == peer }), p.canApprove || !(p.incoming + p.outgoing).contains(where: \.selected) else { return }
-        if let decision = decisions.removeValue(forKey: peer) {
+        if let offer = offers.removeValue(forKey: peer) {
             // «Vincular»: the local document takes the offered ID with a parentless revision, so the round that follows
             // finds two histories and opens «Revisar versiones» (never a silent merge). The rest stay separate.
             if let store, let adapter {
@@ -822,7 +879,21 @@ public final class SyncController: SyncService {
                 }
             }
             state.proposals.removeAll { $0.peer == peer }
-            decision.resume(returning: true)
+            if let decision = decisions.removeValue(forKey: peer) {
+                decision.resume(returning: true)
+            } else if let store {
+                // The round that showed it ended unanswered: keep the approval (the engine reuses an approved epoch
+                // without asking again) and ask for a round now.
+                do {
+                    let active = try store.grants(peer: peer).first { $0.state == .active }
+                    try store.saveGrant(SyncGrant(peer: peer, epoch: offer.epoch, outgoing: active?.outgoing ?? [],
+                                                  incoming: Self.offeredRoots(offer), state: .approvedLocally,
+                                                  updatedAt: dependencies.now()))
+                } catch {
+                    report(.transferFailed, peer: peer)
+                }
+                engine?.handle(.manualSync(peer: peer))
+            }
             refresh()
             return
         }
@@ -854,6 +925,25 @@ public final class SyncController: SyncService {
         engine?.handle(.manualSync(peer: peer))
     }
 
+    /// The roots a proposal offers, in the order the proposer sent them (SUBSCRIBE lists them in ROOTS order).
+    static func offeredRoots(_ p: SyncScopeProposal) -> [SyncMessage.SubscribeRoot] {
+        p.incoming.map { SyncMessage.SubscribeRoot(id: $0.id, recursive: p.recursive[$0.id] ?? ($0.kind != .document)) }
+    }
+
+    /// «Rechazar» a peer's proposal, or «Cancelar» a draft. A proposal whose round already ended is declined when the
+    /// peer proposes it again (a round is asked for now so the proposer learns it soon).
+    private func reject(peer: SHA256Hex) {
+        state.proposals.removeAll { $0.peer == peer }
+        guard let offer = offers.removeValue(forKey: peer) else { return }
+        if let decision = decisions.removeValue(forKey: peer) {
+            decision.resume(returning: false)
+        } else {
+            declined.insert(offer.epoch)
+            engine?.handle(.manualSync(peer: peer))
+        }
+        refresh()
+    }
+
     /// «Dejar de sincronizar todo» (and approving an empty selection): revokes every live grant with the peer in one
     /// transaction (the active epoch and any pending proposal), stops the running round and, unless paused, runs a
     /// round so the peer receives SCOPE(revoke) now (RFC «Bilateral grants»: revoking takes effect immediately).
@@ -882,6 +972,8 @@ public final class SyncController: SyncService {
         sessions[peer]?.cancel()
         (connector as? SyncNWConnector)?.disconnect(pin: peer)
         decisions.removeValue(forKey: peer)?.resume(returning: false)
+        offers.removeValue(forKey: peer)
+        state.awaitingProposal.remove(peer)
         state.proposals.removeAll { $0.peer == peer }
         state.errors.removeAll { $0.peer == peer }
         do {
@@ -907,13 +999,15 @@ public final class SyncController: SyncService {
                                   stagingDirectory: dependencies.stagingDirectory)
     }
 
-    func sessionStarted(peer: SHA256Hex, session: SyncSession) {
+    func sessionStarted(peer: SHA256Hex, session: SyncSession, transport: SyncTransport? = nil) {
         sessions[peer] = session
+        transports[peer] = transport
         state.errors.removeAll { $0.peer == peer && $0.code != .accessRevoked }
     }
 
     func sessionEnded(peer: SHA256Hex, summary: SyncSessionSummary) {
         sessions[peer] = nil
+        transports[peer] = nil
         progress[peer] = nil
         // `sync session peer=… end=… sent=n received=n bytesIn=n bytesOut=n`: the document (binary) bytes of the
         // session, which the e2e harness reads to check that a repeat moves nothing.
@@ -1005,7 +1099,10 @@ public final class SyncController: SyncService {
     /// The peer proposed a selection: show it and wait for «Aprobar» or «Cancelar» on this screen.
     func decide(_ proposal: SyncScopeProposal) async -> Bool {
         guard let store, let peer = try? store.peer(pin: proposal.peer) else { return false }
+        if declined.contains(proposal.epoch) { return false }
         decisions.removeValue(forKey: proposal.peer)?.resume(returning: false)
+        offers[proposal.peer] = proposal
+        if state.awaitingProposal.remove(proposal.peer) != nil { updateAwaitingRounds() }
         let item = { (e: SyncMessage.RootEntry) in
             // ROOTS discloses each root's size, so this device checks its own space before approving (PRD «Before the
             // first transfer»): a download that does not fit keeps «Sin espacio» and cannot be approved.
@@ -1017,11 +1114,16 @@ public final class SyncController: SyncService {
                                       incoming: proposal.incoming.map(item), local: nil, remote: nil,
                                       approvedLocally: false, approvedRemotely: true, duplicates: duplicates))
         refresh()
+        let wait = dependencies.decisionTimeout
         let timeout = Task { [weak self] in
-            // Answer before the session's idle timer (120 s) fires; the proposal comes back next round.
-            try? await Task.sleep(nanoseconds: 100_000_000_000)
-            guard !Task.isCancelled else { return }
-            self?.decisions.removeValue(forKey: proposal.peer)?.resume(returning: false)
+            // Before the session's idle timer (120 s) fires, end the round without declining: the proposal stays on
+            // screen (parked in `offers`) and the user's later answer is kept for the next round.
+            try? await Task.sleep(nanoseconds: UInt64(max(0, wait) * 1e9))
+            guard !Task.isCancelled, let self else { return }
+            self.dependencies.diagnostics.record("decision", [("peer", .peer(proposal.peer)), ("parked", .flag(true))])
+            // Closing first: the round's «no» below can no longer reach the peer, so nothing is declined.
+            self.transports[proposal.peer]?.close()
+            self.decisions.removeValue(forKey: proposal.peer)?.resume(returning: false)
         }
         defer { timeout.cancel() }
         return await withCheckedContinuation { decisions[proposal.peer] = $0 }
@@ -1058,7 +1160,7 @@ final class SyncControllerRunner: SyncRoundRunner, @unchecked Sendable {
         guard let controller else { throw RoundFailed() }
         let context = try await controller.sessionContext(peer: peer, trigger: trigger)
         let session = SyncSession(context: context)
-        await controller.sessionStarted(peer: peer, session: session)
+        await controller.sessionStarted(peer: peer, session: session, transport: transport)
         let summary = await session.run(over: transport)
         await controller.sessionEnded(peer: peer, summary: summary)
         if summary.end != .done { throw RoundFailed() }

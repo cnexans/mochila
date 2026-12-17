@@ -136,8 +136,17 @@ class SyncController(
          * records the decision and the accepted residual risk). Hosts may still turn it off.
          */
         val codePairing: Boolean = true,
-        /** How long a peer's proposal waits for this user's decision inside a round. */
+        /**
+         * How long a round waits for this user's answer to the peer's proposal. Shorter than the session idle timer
+         * (120 s): after it the round ends without declining and the proposal stays on screen; a later «Aprobar» is
+         * kept as approved and reused by the next round, a later «Rechazar» declines it then.
+         */
         val decisionTimeoutMillis: Long = 100_000,
+        /**
+         * While this device waits for the pairing responder to choose what to sync, how often it asks for a round so
+         * the proposal reaches it even when the other device cannot find it (no discovery). 0 turns it off.
+         */
+        val awaitingRoundMillis: Long = 5_000,
         /**
          * How often the adapter's generation is compared while sync may exchange: a local durable write (any writer,
          * editors included) becomes a debounced DurableWrite round. 0 turns the watch off.
@@ -172,6 +181,15 @@ class SyncController(
     private var responder: SyncTransport? = null
     private val drafts = LinkedHashMap<Sha256Hex, SyncProposalState>()
     private val decisions = HashMap<Sha256Hex, Pair<SyncScopeProposal, CompletableDeferred<Boolean>>>()
+    /** The peer's proposal on screen, live (a round waits in [decisions]) or parked (that round ended unanswered). */
+    private val offers = HashMap<Sha256Hex, SyncScopeProposal>()
+    /** Epochs the user rejected after their round ended: declined at the next proposal without asking again. */
+    private val declined = HashSet<WireUuid>()
+    /** The transport of each running round (closed to end a round that waits too long for the user). */
+    private val transports = HashMap<Sha256Hex, SyncTransport>()
+    /** Peers whose first proposal this device waits for (it was the pairing initiator). */
+    private val awaiting = LinkedHashSet<Sha256Hex>()
+    private var awaitingJob: Job? = null
     /** «Vincular» choices per pending proposal: the offered (remote) IDs to link on approval. */
     private val links = HashMap<Sha256Hex, Set<WireUuid>>()
     private val sessions = HashMap<Sha256Hex, SyncSession>()
@@ -262,18 +280,24 @@ class SyncController(
             is SyncServiceAction.ConfirmCode -> codeAnswer?.complete(action.matches)
             SyncServiceAction.CancelPairing -> cancelPairing()
             is SyncServiceAction.ToggleSelection -> synchronized(lock) {
-                val p = drafts[action.peer] ?: decisions[action.peer]?.let { proposalFor(it.first) } ?: return@synchronized
+                // A proposal from the peer is approved or rejected as a whole: only this device's drafts change.
+                val p = drafts[action.peer] ?: return@synchronized
                 fun flip(items: List<SyncSelectionItem>) = items.map { if (it.id == action.item) it.copy(selected = !it.selected) else it }
                 drafts[action.peer] = withCapacity(if (action.incoming) p.copy(incoming = flip(p.incoming)) else p.copy(outgoing = flip(p.outgoing)))
             }
             is SyncServiceAction.ApproveSelection -> approve(action.peer)
-            is SyncServiceAction.CancelSelection -> {
-                synchronized(lock) { drafts.remove(action.peer); links.remove(action.peer); decisions.remove(action.peer) }?.second?.complete(false)
-            }
+            is SyncServiceAction.CancelSelection -> reject(action.peer)
             is SyncServiceAction.EditSelection -> {
                 val r = running ?: return
+                if (synchronized(lock) { action.peer in offers }) return
                 val draft = draft(r, action.peer) ?: return
-                synchronized(lock) { if (action.peer !in drafts) drafts[action.peer] = draft }
+                // «Elegir desde este dispositivo»: the user stops waiting and proposes from here (concurrent proposals
+                // are serialized by the lower pin).
+                synchronized(lock) {
+                    awaiting.remove(action.peer)
+                    if (action.peer !in drafts) drafts[action.peer] = draft
+                }
+                updateAwaitingRounds()
             }
             is SyncServiceAction.RevokeAll -> {
                 val r = running ?: return
@@ -293,6 +317,8 @@ class SyncController(
                 r.store.forget(action.peer)
                 synchronized(lock) {
                     drafts.remove(action.peer)
+                    offers.remove(action.peer)
+                    awaiting.remove(action.peer)
                     decisions.remove(action.peer)?.second?.complete(false)
                     progress.remove(action.peer)
                     deviceErrors.remove(action.peer)
@@ -379,6 +405,7 @@ class SyncController(
         )
         synchronized(lock) {
             sessions[peer] = session
+            transports[peer] = transport
             progress[peer] = SyncDeviceSummary.Status.Syncing(0, 0)
             deviceErrors.remove(peer)
         }
@@ -388,6 +415,7 @@ class SyncController(
         } finally {
             synchronized(lock) {
                 sessions.remove(peer)
+                if (transports[peer] === transport) transports.remove(peer)
                 progress.remove(peer)
             }
         }
@@ -434,14 +462,25 @@ class SyncController(
         override suspend fun decide(proposal: SyncScopeProposal): Boolean {
             val answer = CompletableDeferred<Boolean>()
             synchronized(lock) {
+                if (proposal.epoch in declined) return false
                 decisions.put(peer, proposal to answer)?.second?.complete(false)
+                offers[peer] = proposal
+                awaiting.remove(peer)
                 drafts.remove(peer)
             }
+            updateAwaitingRounds()
             refresh()
-            val approved = withTimeoutOrNull(env.decisionTimeoutMillis) { answer.await() } ?: false
+            val approved = withTimeoutOrNull(env.decisionTimeoutMillis) { answer.await() }
+            if (approved == null) {
+                // Before the session's idle timer fires, end the round without declining: the proposal stays on
+                // screen (parked in offers) and the user's later answer is kept for the next round. Closing first:
+                // the round's «no» can no longer reach the peer, so nothing is declined.
+                env.diagnostics.record("decision", "peer" to SyncDiagnosticValue.Peer(peer), "parked" to SyncDiagnosticValue.Flag(true))
+                synchronized(lock) { transports[peer] }?.close()
+            }
             synchronized(lock) { if (decisions[peer]?.second === answer) decisions.remove(peer) }
             refresh()
-            return approved
+            return approved ?: false
         }
 
         override fun event(event: SyncSessionEvent) {
@@ -656,7 +695,7 @@ class SyncController(
                 when {
                     peer == null -> fail(SyncUserError.Code.PAIRING_EXPIRED)
                     synchronized(lock) { window !== w } || env.nowMillis() >= w.expiresMillis -> Unit
-                    else -> paired(r, peer, null)
+                    else -> paired(r, peer, null, proposesAfterPairing(SyncPairingMethod.ShowQr))
                 }
             } catch (e: Exception) {
                 transport.close()
@@ -683,13 +722,13 @@ class SyncController(
             transport.close()
             // Nothing is trusted after the deadline, even if the last frames arrived in time.
             if (env.nowMillis() >= deadline) return fail(SyncUserError.Code.PAIRING_EXPIRED)
-            paired(r, peer, endpoint)
+            paired(r, peer, endpoint, proposesAfterPairing(method))
         } catch (e: Exception) {
             failed(e)
         }
     }
 
-    private fun paired(r: Running, peer: SyncPeer, endpoint: SyncEndpoint?) {
+    private fun paired(r: Running, peer: SyncPeer, endpoint: SyncEndpoint?, proposes: Boolean) {
         // The same installation under a new key replaces the old pin and its grants in one transaction, and the user
         // is told (RFC «Never accept a changed key silently»).
         val replaced = r.store.peers().filter { it.installation == peer.installation && it.pin != peer.pin }.map { it.pin }
@@ -710,8 +749,12 @@ class SyncController(
             window = null
             codeAnswer = null
             pairing = SyncPairingState.Paired(device)
-            draft(r, peer.pin)?.let { drafts[peer.pin] = it }
+            // One proposer per new pair (WIRE.md «Session engine»): the pairing responder (it showed the QR; in code
+            // pairing the higher pin, which the other screen dials) chooses what to sync; the initiator waits for
+            // that proposal and then approves or rejects it as a whole.
+            if (proposes) draft(r, peer.pin)?.let { drafts[peer.pin] = it } else awaiting.add(peer.pin)
         }
+        updateAwaitingRounds()
         r.engine.setPairing(false)
         scope.launch { refresh() }
     }
@@ -830,31 +873,31 @@ class SyncController(
      */
     private suspend fun approve(peer: Sha256Hex) {
         val r = running ?: return
-        val (decision, edited) = synchronized(lock) {
-            val d = decisions[peer]
-            val shown = drafts[peer] ?: d?.let { proposalFor(it.first) }
+        val (offer, decision) = synchronized(lock) {
+            val o = offers[peer]
+            val shown = o?.let { proposalFor(it) }
             // «Sin espacio»: a download that does not fit here cannot be approved; the offer stays for the user to
-            // reduce or decline.
-            if (d != null && shown != null && (shown.incoming + shown.outgoing).any { it.selected } && !shown.canApprove) return
-            decisions.remove(peer) to drafts[peer]
+            // reject, or for the peer to reduce.
+            if (o != null && shown != null && (shown.incoming + shown.outgoing).any { it.selected } && !shown.canApprove) return
+            offers.remove(peer) to decisions.remove(peer)
         }
-        if (decision != null) {
+        if (offer != null) {
             // «Vincular»: the local document takes the offered ID with a parentless revision, so the next round finds
             // two histories and opens «Revisar versiones» (never a silent merge). The rest stay separate.
             val chosen = synchronized(lock) { links.remove(peer) ?: emptySet() }
-            for (c in runCatching { SyncDuplicates.suspected(r.adapter.roots(), decision.first.incoming) }.getOrDefault(emptyList())) {
+            for (c in runCatching { SyncDuplicates.suspected(r.adapter.roots(), offer.incoming) }.getOrDefault(emptyList())) {
                 if (c.remote !in chosen) continue
                 runCatching { SyncDuplicates.link(c, r.store, r.adapter) }.onFailure { addError(SyncUserError(code = SyncUserError.Code.TRANSFER_FAILED, peer = peer)) }
             }
-            val narrowed = edited != null && (edited.incoming + edited.outgoing).any { !it.selected }
-            synchronized(lock) { drafts.remove(peer) }
-            decision.second.complete(!narrowed)
-            if (!narrowed) return
-            val recursive = decision.first.recursive
-            val roots = { items: List<SyncSelectionItem> ->
-                grantedRoots(items).map { SyncMessage.SubscribeRoot(it.id, recursive[it.id] ?: (it.kind != SyncRootKind.DOCUMENT)) }.sortedBy { it.id }
+            if (decision != null) {
+                decision.second.complete(true)
+            } else {
+                // The round that showed it ended unanswered: keep the approval (the engine reuses an approved epoch
+                // without asking again) and ask for a round now.
+                val active = r.store.grants(peer).firstOrNull { it.state == SyncGrantState.ACTIVE }
+                r.store.saveGrant(SyncGrant(peer, offer.epoch, active?.outgoing ?: emptyList(), offeredRoots(offer), SyncGrantState.APPROVED_LOCALLY, env.nowMillis()))
+                r.engine.handle(SyncLifecycleEvent.ManualSync(peer))
             }
-            save(r, peer, roots(edited!!.outgoing), roots(edited.incoming))
             return
         }
         val draft = synchronized(lock) { drafts[peer] } ?: return
@@ -865,6 +908,56 @@ class SyncController(
         }
         save(r, peer, roots(draft.outgoing), roots(draft.incoming))
         synchronized(lock) { drafts.remove(peer) }
+    }
+
+    /**
+     * «Rechazar» a peer's proposal, or «Cancelar» a draft. A proposal whose round already ended is declined when the
+     * peer proposes it again (a round is asked for now so the proposer learns it soon).
+     */
+    private fun reject(peer: Sha256Hex) {
+        val (offer, decision) = synchronized(lock) {
+            drafts.remove(peer)
+            links.remove(peer)
+            offers.remove(peer) to decisions.remove(peer)
+        }
+        if (offer == null) return
+        if (decision != null) {
+            decision.second.complete(false)
+        } else {
+            synchronized(lock) { declined += offer.epoch }
+            running?.engine?.handle(SyncLifecycleEvent.ManualSync(peer))
+        }
+    }
+
+    /**
+     * While waiting for a peer's first proposal, asks for a round every [Environment.awaitingRoundMillis] (never while
+     * paused or in the background) so the proposal arrives even when the proposer cannot find this device.
+     */
+    private fun updateAwaitingRounds() {
+        val interval = env.awaitingRoundMillis
+        synchronized(lock) {
+            if (interval <= 0 || awaiting.isEmpty()) {
+                awaitingJob?.cancel()
+                awaitingJob = null
+                return
+            }
+            if (awaitingJob != null) return
+            awaitingJob = scope.launch {
+                while (true) {
+                    delay(interval)
+                    val peers = synchronized(lock) {
+                        if (awaiting.isEmpty()) {
+                            awaitingJob = null
+                            return@launch
+                        }
+                        awaiting.filter { it !in sessions }
+                    }
+                    val engine = running?.engine ?: continue
+                    if (!engine.state.foreground || engine.state.paused) continue
+                    peers.forEach { engine.handle(SyncLifecycleEvent.ManualSync(it)) }
+                }
+            }
+        }
     }
 
     private fun save(r: Running, peer: Sha256Hex, outgoing: List<SyncMessage.SubscribeRoot>, incoming: List<SyncMessage.SubscribeRoot>) {
@@ -904,13 +997,13 @@ class SyncController(
         val paused = env.settings.paused()
         val stored = if (r != null && consent) runCatching { snapshot(r) }.getOrNull() else null
         synchronized(lock) {
-            val proposals = drafts.values.toList() + decisions.values.mapNotNull { (p, _) -> proposalFor(p) }
+            val proposals = drafts.values.toList() + offers.values.mapNotNull { proposalFor(it) }
             flow.value = SyncServiceState(
                 consent = if (consent) SyncConsentState.ON else SyncConsentState.OFF,
                 paused = paused,
                 devices = stored?.devices?.map { d ->
                     val status = progress[d.pin] ?: deviceErrors[d.pin]?.let { SyncDeviceSummary.Status.Error(it) }
-                        ?: if (d.pin in decisions) SyncDeviceSummary.Status.AwaitingApproval else d.status
+                        ?: if (d.pin in offers) SyncDeviceSummary.Status.AwaitingApproval else d.status
                     d.copy(status = status)
                 } ?: emptyList(),
                 pairing = pairing,
@@ -921,6 +1014,7 @@ class SyncController(
                 detached = detached.toList(),
                 synced = stored?.synced ?: emptySet(),
                 outOfSelection = stored?.outOfSelection ?: emptyMap(),
+                awaitingProposal = awaiting.toSet(),
             )
         }
     }
@@ -1010,6 +1104,16 @@ class SyncController(
         const val SELF_PAIRING = "Este código es de este mismo dispositivo. Escanealo desde el otro dispositivo."
         /** How long code pairing waits before dialing again a device that refused the connection. */
         const val CODE_RETRY_MILLIS = 1_000L
+        /**
+         * Whether this side of a pairing proposes the first selection: the responder ([SyncPairingMethod.ShowQr], used
+         * for both the QR screen and the dialed code screen). The initiator (ScannedQr, Code) waits. Swift twin: same.
+         */
+        fun proposesAfterPairing(method: SyncPairingMethod): Boolean = method == SyncPairingMethod.ShowQr
+
+        /** The roots a proposal offers, in the order the proposer sent them (SUBSCRIBE lists them in ROOTS order). */
+        fun offeredRoots(p: SyncScopeProposal): List<SyncMessage.SubscribeRoot> =
+            p.incoming.map { SyncMessage.SubscribeRoot(it.id, p.recursive[it.id] ?: (it.kind != SyncRootKind.DOCUMENT)) }
+
         fun remoteRevoked(name: String) = "$name quitó el acceso. Las copias locales se conservan."
         fun remoteDeclined(name: String) = "$name no aprobó la selección. Si le falta espacio, elegí menos contenido."
 
