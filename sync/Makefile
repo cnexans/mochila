@@ -4,6 +4,7 @@
 #   make swift-test      swift test only
 #   make kotlin-test     Gradle :core and :net tests and the :peer build, with Android Studio's JDK
 #   make conformance     only the corpus-driven suites, in both languages
+#   make interop         Swift peer and Kotlin peer over 127.0.0.1 TLS 1.3, both directions, with pairing
 #   make make-check      self-check of these rules (help, targets, wrapper); builds nothing
 #   make clean           remove build products
 #
@@ -18,7 +19,7 @@ SWIFT             ?= swift
 ANDROID_JAVA_HOME ?= /Applications/Android Studio.app/Contents/jbr/Contents/Home
 GRADLE             = cd "$(ROOT)/android" && JAVA_HOME="$${JAVA_HOME:-$(ANDROID_JAVA_HOME)}" ./gradlew --console=plain
 
-.PHONY: test swift-test kotlin-test conformance conformance-swift conformance-kotlin make-check clean help
+.PHONY: test swift-test kotlin-test conformance conformance-swift conformance-kotlin make-check clean help interop
 
 # The "#   make …" lines of this file, printed verbatim (so they must not contain make variables).
 help:
@@ -38,17 +39,18 @@ kotlin-test:
 	$(GRADLE) :core:test --rerun :net:test --rerun :peer:assemble
 
 conformance-swift:
-	cd "$(ROOT)" && $(SWIFT) test --filter 'MochilaSyncCoreTests\.(StrictJSON|Frame|Message|Canonical|Manifest|Admission|RevisionGraph)'
+	cd "$(ROOT)" && $(SWIFT) test --filter 'MochilaSyncCoreTests\.(StrictJSON|Frame|Message|Canonical|Manifest|Admission|RevisionGraph)|MochilaSyncNetTests\.(Certificate|Pairing)Tests'
 
 conformance-kotlin:
 	$(GRADLE) :core:test --rerun --tests 'dev.mochila.sync.*'
+	$(GRADLE) :net:test --rerun --tests 'dev.mochila.sync.net.CertificateTest' --tests 'dev.mochila.sync.net.PairingTest'
 
 conformance: conformance-swift conformance-kotlin
 	@echo "conformance: OK (conformance-swift conformance-kotlin)"
 
 make-check:
 	@$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) help > /dev/null
-	@for t in test swift-test kotlin-test conformance clean; do \
+	@for t in test swift-test kotlin-test conformance interop clean; do \
 		$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) -n "$$t" > /dev/null 2>&1 || \
 			{ echo "make-check: target '$$t' is missing or broken" >&2; exit 1; }; \
 	done
@@ -60,10 +62,21 @@ make-check:
 	@[ -f CONTRACTS.md ] || { echo "make-check: CONTRACTS.md is missing" >&2; exit 1; }
 	@for f in conformance/json/strict.json conformance/frames.json conformance/messages/expected.json \
 		conformance/canonical/vectors.json conformance/manifests/expected.json \
-		conformance/admission/cases.json conformance/graph/scenarios.json; do \
+		conformance/admission/cases.json conformance/graph/scenarios.json \
+		conformance/certs/vectors.json conformance/pairing/uris.json conformance/pairing/messages.json \
+		conformance/sas/vectors.json scripts/interop.sh; do \
 		[ -f "$$f" ] || { echo "make-check: $$f is missing" >&2; exit 1; }; \
 	done
 	@echo "make-check: OK (help, targets, wrapper, corpus layout)"
+
+# Real TLS 1.3 sessions on 127.0.0.1 between the Swift and Kotlin peers (fake adapter): pins through files, first
+# sync then a zero-byte repeat, wrong and changed keys, QR and code pairing, both directions. Outputs stay in
+# .build/interop. See scripts/interop.sh.
+interop:
+	cd "$(ROOT)" && $(SWIFT) build --product mochila-sync-peer
+	$(GRADLE) -q :peer:installDist
+	cd "$(ROOT)" && JAVA_HOME="$${JAVA_HOME:-$(ANDROID_JAVA_HOME)}" scripts/interop.sh \
+		"$$($(SWIFT) build --show-bin-path)/mochila-sync-peer" android/peer/build/install/peer/bin/peer
 
 clean:
 	cd "$(ROOT)" && $(SWIFT) package clean
