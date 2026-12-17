@@ -173,6 +173,24 @@ final class TreeChangeTests: XCTestCase {
         await assertClean("after subtree delete")
     }
 
+    /// RFC «Deletion and restore»: a remote delete of P deletes P only. B edited C (inside P) concurrently: C's own
+    /// delete does not fast-forward over B's edit, and P's delete does not take C with it, so B's work stays live
+    /// (detached to the root) instead of going to the trash with P.
+    func testRemoteParentDeleteSparesAChildWithConcurrentWork() async throws {
+        try seed()
+        try a.service.propose(peer: b.pin, roots: [SyncMessage.SubscribeRoot(id: LienzoSyncAdapter.libraryID, recursive: true)])
+        _ = await run(a, b)
+        XCTAssertEqual(try live(b), ["P", "C", "R"])
+        let cb = try XCTUnwrap(b.local(logical(a, "C")))
+        _ = try b.store.write(actor: Actor.user) { try $0.addNote(to: cb, text: "de b") }
+        try deleteOnA("P")
+        _ = await run(a, b)
+        XCTAssertEqual(try live(b), ["C", "R"])
+        XCTAssertNil(try b.store.board(cb)?.parentId)
+        XCTAssertTrue(try b.store.items(in: cb).contains { $0.content.text == "de b" })
+        XCTAssertEqual(try b.store.integrityCheck(), "ok")
+    }
+
     /// Row «Source only»: P is shared (recursive), H is not; A moves C from P to H. B keeps C, detached to its root (never
     /// deleted, no hidden parent), P loses its card, and C's later edits stay on A.
     func testMoveOutOfTheSharedSubtreeDetachesTheChildOnThePeer() async throws {
