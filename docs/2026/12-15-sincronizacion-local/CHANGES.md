@@ -313,3 +313,55 @@ Skipped:
 - XCUITest, iPad UI and Android instrumentation runs (compiled only), Lecturas `scripts/review-step.sh full`, `make -C libreta sync-perf`, and `:android:testDebugUnitTest` of `sync/android`.
 
 Still open (from the track notes in the merge commits): Lienzo source-only move (UNAUTHORIZED), move groups, `exit` and per-peer projection; Lienzo `lienzo_sync_objects` is never collected; a board deferred for a missing asset is not counted as pending; linking a duplicate does not open «Revisar versiones»; no wire NO_SPACE reason in SCOPE; `keyChanged` for a trusted alias presenting a new key outside pairing; Android emulators sharing one identity pin and the iPad pair's QR expiring after injection (harness); offline conflict across a restart, trash/restore and A→B→C e2e steps; a Mac whose first IPv4 is non-private (Tailscale CGNAT) now fails QR display with `networkIsolated`; Kotlin lets the receiver narrow a proposal by declining and proposing back, Swift does not; WIRE.md «pending implementation» for cross-language PDF/board round trips.
+
+## 2026-12-17 — Wave fix-1 integration (round 3: code pairing on)
+
+Carlos's binding decisions of 2026-12-17: make sync work end to end first, and release code (SAS) pairing on Apple and Android without active-interception tests. The channel is TLS 1.3 with mutual authentication and SPKI pinning, the code binds both pins and the transcript, and Carlos explicitly accepts the residual risk. REVIEW.md «Code pairing gate», RFC «Connection lifecycle» 3 and WIRE.md «Pairing» record the decision and the accepted risk.
+
+Six fix-1 tracks were merged into `feat/sincronizacion-local-0.2.0` one at a time with `--no-ff`:
+
+- `6e19953` engine (`sync/fix1-engine`): code pairing enabled on Apple and Android (`SyncControllerDependencies.codePairing`, defaults flipped to true); a scanner connecting no longer expires the QR window; the in-memory discovery LAN delivers events on its own serial queue (`drain()` for tests), which removes a lock-order deadlock between two engines advertising at once.
+- `29b5914` security (`sync/fix1-security`): code pairing that interoperates: both screens open a code window, each dials the discovered untrusted services, the lower pin initiates and the higher pin answers; a dial refused because the other screen is not open yet is retried; a rejected or mismatched code ends the pairing on both screens. Kotlin bounds the initiator by the window expiry. The rest of the security issue list was already fixed on the base and re-checked against its regression tests.
+- `1a7e4b6` libreta (`sync/fix1-libreta`): a remote Lienzo board delete deletes that board only (descendants survive), Swift and Kotlin. The Libreta issues were already fixed on the base.
+- `8249776` lienzo (`sync/fix1-lienzo`): a source-only board move no longer ends the round with UNAUTHORIZED: a document the peer acknowledged but no longer lists in HEADS is not offered (`SessionEngine.planOutgoing`, Kotlin `Session.planOutgoing`).
+- `1cd2955` ui (`sync/fix1-ui`): code pairing again (third implementation), with a 1 s retry of a refused dial (`CODE_RETRY_MILLIS`), a search that continues after an attempt drops before any code is shown, and the dialed endpoint remembered for the new peer.
+- `00b8353` harness (`sync/fix1-harness`): offline conflict opens «Revisar versiones» on both sides and survives a relaunch (`relaunch`, `reviews` steps).
+
+Conflict resolutions, kept in the merge commits:
+
+- Code pairing came from three tracks. One implementation per language was kept. Swift: fix1-ui's initiator (retry, continued search, endpoint remembered) and its `byCode`/`presented` flags, reading `SyncLifecycleEngine.discoveredServices` (security). fix1-ui's `SyncTeeDiscovery` was dropped, because the asynchronous in-memory LAN (engine) already removes the deadlock and the engine filters services by app and version. Also dropped: the engine's `discoveredEndpoints` and `SyncCodePairingConnector.codePairingConnect`. The protocol method is security's `connectForCodePairing(to:) -> SyncTransport`. `SyncControllerDependencies.codeConnect` is a non-optional closure that defaults to that connector, and `codePairing` stays. Kotlin: fix1-ui's `retryAt`/`CODE_RETRY_MILLIS` and its per-window `presented` replace security's `askedUser`. Security's window-bounded initiator and its responder rule for code windows (`allowsCode || !isChallengeSpent`) stay.
+- Tests: the engine's code-pairing controller tests duplicated security's (same scenario, fewer checks) and were dropped. The security tests and fix1-ui's late-second-screen tests are kept in both languages, along with the engine's `codePairingCanStillBeTurnedOffByTheHost`. Docs and Compose comments take security's text. REVIEW.md lists all four pinning tests.
+
+Integration fixes:
+
+- `6334c28` the e2e fake world still refused code pairing on Apple. `code_pairing = True`, and `test_code_pairing_pairs_the_bonjour_sides` replaces `test_code_pairing_is_refused_by_apple_sides`. The README now says code pairing is on and that QR stays the default.
+- `1e81164` libreta/docs/SPEC.md, lienzo/docs/SPEC.md and MANUAL-DEVICE-TESTS.md no longer say code pairing is off on Apple. The manual tests now ask for one Mac ↔ Mac and one iPad ↔ Android code pairing.
+
+Verification at `1e81164` on the macOS host (JVM 17 from the Android Studio JBR):
+
+- sync: `make -C sync test`: Swift 240 tests, 0 failures. Kotlin `:core:test` 168 and `:net:test` 54, 0 failures. `make -C sync conformance make-check` passed. `make -C sync interop`: 32 passed, 0 failed (SAS pairing in both directions included). `sync/e2e` orchestrator unit tests: 48 passed.
+- Libreta: `swift test` 281 tests (2 skipped), 0 failures. Android `:core:test` 98 (8 skipped, no CLI) and `:sync:test` 43 (7 skipped, no CLI), 0 failures.
+- Lienzo: `swift test` 358 tests, 0 failures. Android `:core:test` 123 (2 skipped) and `:sync:test` 51 (6 skipped), 0 failures.
+- Apps: `sync/e2e/build.sh <app> mac|ipad` built Libreta and Lienzo for macOS and the iOS Simulator. `:app:assembleDebug` and `:app:compileDebugAndroidTestKotlin` built both Android apps.
+- Lecturas: `scripts/review-step.sh core` passed at `1e81164`.
+
+Failed: none in this round.
+
+Blocked:
+
+- Same-network simulator and emulator runs (`make -C sync e2e`), including `--pairing code` on mac-ipad, were not attempted. They need the GUI lock, the simulators and the e2e emulators. The earlier blocker also still applies: Local Network permission for the Debug apps on the Mac pairs.
+
+Skipped:
+
+- XCUITest, iPad UI and Android instrumentation runs (compiled only), including the Compose code-pairing tests. Also skipped: `make -C libreta sync-interop`, `make -C lienzo sync-interop`, Lecturas `scripts/review-step.sh full` and `:android:testDebugUnitTest` of `sync/android`.
+
+Still open (from the track notes in the merge commits):
+
+- Code comparison between two physical devices, especially Mac ↔ Mac, is Carlos's manual check.
+- A paused device does not browse, so its code screen can only be dialed.
+- The higher pin's probe dial counts as one of the responder window's three failures.
+- Lienzo per-peer projection, move groups and `exit` manifests are still missing. After a source-only move, the receiver's edits to the detached child stay local.
+- Review edit times show «Hora desconocida» (`SyncReviewPreview` has no time fields).
+- The Lienzo Android tab label «Dispositivos» vs «Mis dispositivos».
+- The e2e harness does not automate delete → Papelera → restore, A→B→C, or choosing a version in «Revisar versiones».
+- From the earlier e2e run, to recheck on a fresh run: Lienzo mac «the QR exposes no payload»; Lienzo board hierarchy on the receiver; iPad→Android edit not delivered while showing «Al día»; Android `lifecycle event=background` after pairing.
