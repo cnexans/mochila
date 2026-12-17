@@ -1,0 +1,84 @@
+import Foundation
+import LienzoCore
+import LienzoSync
+import MochilaSyncCore
+import XCTest
+
+/// Selected parent board plus subtree (PRD «First use»: the parent board and its subtree go together), in both
+/// arrival orders, and the receiver's own pending agent work (RFC: exclude unapproved agent batches).
+final class HierarchyTests: XCTestCase {
+    var a: SyncDevice!
+    var b: SyncDevice!
+
+    override func setUpWithError() throws {
+        a = try SyncDevice("a")
+        b = try SyncDevice("b")
+        // As the apps build it (SyncAppHost, SyncServices.kt): a bare adapter, not the service's. Its scope must
+        // still come from the grants, or the ownership card and the child's parent are redacted (e2e first-sync).
+        for d in [a!, b!] {
+            let bare = LienzoSyncAdapter(store: d.store)
+            try bare.enable()
+            d.adapter = bare
+        }
+    }
+
+    override func tearDown() { a = nil; b = nil }
+
+    func run(_ x: SyncDevice, _ y: SyncDevice) async -> (SyncSessionSummary, SyncSessionSummary) {
+        let (tx, ty) = SyncMemoryTransport.pair(initiatorPin: x.pin, responderPin: y.pin)
+        x.hooks.reset(); y.hooks.reset()
+        let sx = x.session(), sy = y.session()
+        async let rx = sx.run(over: tx)
+        async let ry = sy.run(over: ty)
+        return await (rx, ry)
+    }
+
+    /// Tesis (with a note) owning Capítulo (with a note); logical IDs fixed so the child sorts first or last.
+    @discardableResult
+    func seedTesis(childFirst: Bool) throws -> (tesis: WireUUID, capitulo: WireUUID) {
+        let low = WireUUID("00000000-0000-4000-8000-000000000001")!, high = WireUUID("ffffffff-ffff-4fff-bfff-ffffffffffff")!
+        let (tesis, capitulo) = childFirst ? (high, low) : (low, high)
+        try a.store.write(actor: Actor.user) { w in
+            let t = try w.createBoard(title: "E2E Tesis").board
+            _ = try w.addNote(to: t.id, text: "Idea inicial")
+            let c = try w.createBoard(title: "E2E Capítulo", parentId: t.id).board
+            _ = try w.addNote(to: c.id, text: "Borrador")
+            try self.a.service.adapter.ids.map(.board, local: t.id, logical: tesis)
+            try self.a.service.adapter.ids.map(.board, local: c.id, logical: capitulo)
+        }
+        try a.trust(b); try b.trust(a)
+        try a.service.propose(peer: b.pin, roots: [SyncMessage.SubscribeRoot(id: tesis, recursive: true)])
+        return (tesis, capitulo)
+    }
+
+    func checkHierarchy(_ ids: (tesis: WireUUID, capitulo: WireUUID), file: StaticString = #filePath, line: UInt = #line) throws {
+        let t = try XCTUnwrap(b.local(ids.tesis), file: file, line: line)
+        let c = try XCTUnwrap(b.local(ids.capitulo), file: file, line: line)
+        XCTAssertEqual(try b.store.board(c)?.parentId, t, "child parent", file: file, line: line)
+        XCTAssertEqual(try b.store.boards().filter { $0.parentId == t }.map(\.title), ["E2E Capítulo"], file: file, line: line)
+        let cards = try b.store.items(in: t).filter { $0.kind == .board }
+        XCTAssertEqual(cards.map(\.content.linkedBoardId), [c], file: file, line: line)
+        XCTAssertEqual(try b.store.integrityCheck(), "ok", file: file, line: line)
+    }
+
+    func testSelectedParentArrivesWithItsSubtreeChildFirst() async throws {
+        let ids = try seedTesis(childFirst: true)
+        let (sa, sb) = await run(a, b)
+        XCTAssertEqual(sa.end, .done); XCTAssertEqual(sb.end, .done)
+        try checkHierarchy(ids)
+        // A second round keeps it (no echo of a detachment).
+        _ = await run(b, a)
+        _ = await run(a, b)
+        try checkHierarchy(ids)
+    }
+
+    func testSelectedParentArrivesWithItsSubtreeParentFirst() async throws {
+        let ids = try seedTesis(childFirst: false)
+        let (sa, sb) = await run(a, b)
+        XCTAssertEqual(sa.end, .done); XCTAssertEqual(sb.end, .done)
+        try checkHierarchy(ids)
+        _ = await run(b, a)
+        _ = await run(a, b)
+        try checkHierarchy(ids)
+    }
+}

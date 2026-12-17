@@ -15,7 +15,6 @@ public final class LienzoSyncService {
         self.store = store
         adapter = LienzoSyncAdapter(store: store)
         engine = SQLSyncStore(sql: LienzoSyncSQL(store: store))
-        adapter.scope = { [weak self] in try self?.scopeDocuments() ?? [] }
     }
 
     /// Creates the adapter and engine tables (idempotent) and turns change capture on.
@@ -64,18 +63,7 @@ public final class LienzoSyncService {
     }
 
     /// Documents in the scope of any live grant (active, proposed or approved here) with any peer.
-    public func scopeDocuments() throws -> Set<WireUUID> {
-        var out = Set<WireUUID>()
-        for peer in try engine.peers() {
-            for g in try engine.grants(peer: peer.pin) where g.state != .revoked {
-                var byID: [WireUUID: Bool] = [:]
-                for r in g.outgoing + g.incoming { byID[r.id] = (byID[r.id] ?? false) || r.recursive }
-                let roots = byID.map { SyncMessage.SubscribeRoot(id: $0.key, recursive: $0.value) }
-                out.formUnion(try adapter.documents(in: roots))
-            }
-        }
-        return out
-    }
+    public func scopeDocuments() throws -> Set<WireUUID> { try adapter.grantScope() }
 
     /// One session with the peer at the other end of the transport given to `run(over:)`.
     public func session(localPin: SHA256Hex?, hooks: SyncSessionHooks, freeSpace: SyncFreeSpaceProvider? = nil,

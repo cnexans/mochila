@@ -12,10 +12,11 @@ public final class LienzoSyncAdapter: SyncAdapter {
     public let ids: LienzoSyncIDs
     /// Unsaved editor state probe (CanvasModel.editing): true defers apply (RFC: defer if unsaved edits exist).
     public var isEditing: (_ boardId: String) -> Bool = { _ in false }
-    /// Documents every peer of this device may see (the union of its grants' scopes, set by `LienzoSyncService`).
-    /// The engine captures one revision per change for all peers and passes only the document itself as visible;
-    /// this widens it so that a card naming another shared board (a child board, a ref) keeps its target instead
-    /// of being redacted. Targets outside every scope stay redacted.
+    /// Documents every peer of this device may see (the union of its grants' scopes). The engine captures one
+    /// revision per change for all peers and passes only the document itself as visible; this widens it so that a
+    /// card naming another shared board (a child board, a ref) keeps its target instead of being redacted. Targets
+    /// outside every scope stay redacted. nil (the default, used by the apps) reads the grants from the engine tables
+    /// in this library (`grantScope()`), so every host widens the same way; tests may override it.
     public var scope: (() throws -> Set<WireUUID>)?
 
     public init(store: LienzoStore) {
@@ -119,8 +120,25 @@ public final class LienzoSyncAdapter: SyncAdapter {
     public func export(doc: WireUUID, rev: WireUUID, parents: [WireUUID], author: WireUUID,
                        visibility: SyncVisibility) throws -> SyncExportedRevision {
         var visible = visibility
-        if let scope { visible.documents.formUnion(try scope()) }
+        visible.documents.formUnion(try scope?() ?? grantScope())
         return try LienzoSyncExporter(store: store, ids: ids).export(doc: doc, rev: rev, parents: parents, author: author, visibility: visible)
+    }
+
+    /// Documents in the scope of any live grant (active, proposed or approved here) with any peer, read from the
+    /// `mochila_sync_*` tables on this library's connection; empty when the engine tables do not exist yet.
+    public func grantScope() throws -> Set<WireUUID> {
+        guard !(try store.syncQuery("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'mochila_sync_grants'", [])).isEmpty
+        else { return [] }
+        let engine = SQLSyncStore(sql: LienzoSyncSQL(store: store))
+        var out = Set<WireUUID>()
+        for peer in try engine.peers() {
+            for g in try engine.grants(peer: peer.pin) where g.state != .revoked {
+                var byID: [WireUUID: Bool] = [:]
+                for r in g.outgoing + g.incoming { byID[r.id] = (byID[r.id] ?? false) || r.recursive }
+                out.formUnion(try documents(in: byID.map { SyncMessage.SubscribeRoot(id: $0.key, recursive: $0.value) }))
+            }
+        }
+        return out
     }
 
     public func readObject(_ hash: SHA256Hex, offset: Int, length: Int) throws -> Data {

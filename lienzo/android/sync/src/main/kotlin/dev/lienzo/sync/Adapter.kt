@@ -13,8 +13,10 @@ import dev.lienzo.core.setSyncTracking
 import dev.lienzo.core.syncDirtyBoards
 import dev.lienzo.core.syncGeneration
 import dev.lienzo.core.syncPendingBoards
+import dev.lienzo.core.syncQuery
 import dev.lienzo.core.syncTypeID
 import dev.mochila.sync.Sha256Hex
+import dev.mochila.sync.SqlSyncStore
 import dev.mochila.sync.SyncAdapter
 import dev.mochila.sync.SyncAdapterException
 import dev.mochila.sync.SyncApplyCost
@@ -22,6 +24,7 @@ import dev.mochila.sync.SyncApplyOutcome
 import dev.mochila.sync.SyncChangeFeed
 import dev.mochila.sync.SyncErrorCode
 import dev.mochila.sync.SyncExportedRevision
+import dev.mochila.sync.SyncGrantState
 import dev.mochila.sync.SyncManifest
 import dev.mochila.sync.SyncMessage
 import dev.mochila.sync.SyncReviewChoice
@@ -42,9 +45,10 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
     var isEditing: (boardId: String) -> Boolean = { false }
 
     /**
-     * Documents every peer of this device may see (the union of its grants' scopes, set by [LienzoSyncService]). The
-     * engine captures one revision per change for all peers and passes only the document itself as visible; this widens
-     * it so that a card naming another shared board keeps its target. Targets outside every scope stay redacted.
+     * Documents every peer of this device may see (the union of its grants' scopes). The engine captures one revision
+     * per change for all peers and passes only the document itself as visible; this widens it so that a card naming
+     * another shared board keeps its target. Targets outside every scope stay redacted. null (the default, used by the
+     * apps) reads the grants from the engine tables in this library ([grantScope]); tests may override it.
      */
     var scope: (() -> Set<WireUuid>)? = null
 
@@ -123,8 +127,25 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
     }
 
     override fun export(doc: WireUuid, rev: WireUuid, parents: List<WireUuid>, author: WireUuid, visibility: SyncVisibility): SyncExportedRevision {
-        val visible = scope?.let { SyncVisibility(visibility.documents + it()) } ?: visibility
+        val visible = SyncVisibility(visibility.documents + (scope?.invoke() ?: grantScope()))
         return LienzoSyncExporter(store, ids).export(doc, rev, parents, author, visible)
+    }
+
+    /**
+     * Documents in the scope of any live grant (active, proposed or approved here) with any peer, read from the
+     * `mochila_sync_*` tables on this library's connection; empty when the engine tables do not exist yet.
+     */
+    fun grantScope(): Set<WireUuid> {
+        if (store.syncQuery("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'mochila_sync_grants'").isEmpty()) return emptySet()
+        val engine = SqlSyncStore(LienzoSyncSql(store))
+        val out = HashSet<WireUuid>()
+        for (peer in engine.peers()) for (g in engine.grants(peer.pin)) {
+            if (g.state == SyncGrantState.REVOKED) continue
+            val byId = LinkedHashMap<WireUuid, Boolean>()
+            for (r in g.outgoing + g.incoming) byId[r.id] = (byId[r.id] ?: false) || r.recursive
+            out += documents(byId.map { SyncMessage.SubscribeRoot(it.key, it.value) })
+        }
+        return out
     }
 
     override fun readObject(hash: Sha256Hex, offset: Long, length: Int): ByteArray {

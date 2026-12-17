@@ -34,10 +34,6 @@ class LienzoSyncService(val store: LienzoStore) {
     val adapter = LienzoSyncAdapter(store)
     val engine = SqlSyncStore(LienzoSyncSql(store))
 
-    init {
-        adapter.scope = { scopeDocuments() }
-    }
-
     /** Creates the adapter and engine tables (idempotent) and turns change capture on. */
     fun enable() {
         adapter.enable()
@@ -80,16 +76,7 @@ class LienzoSyncService(val store: LienzoStore) {
     }
 
     /** Documents in the scope of any live grant (active, proposed or approved here) with any peer. */
-    fun scopeDocuments(): Set<WireUuid> {
-        val out = HashSet<WireUuid>()
-        for (peer in engine.peers()) for (g in engine.grants(peer.pin)) {
-            if (g.state == SyncGrantState.REVOKED) continue
-            val byId = LinkedHashMap<WireUuid, Boolean>()
-            for (r in g.outgoing + g.incoming) byId[r.id] = (byId[r.id] ?: false) || r.recursive
-            out += adapter.documents(byId.map { SyncMessage.SubscribeRoot(it.key, it.value) })
-        }
-        return out
-    }
+    fun scopeDocuments(): Set<WireUuid> = adapter.grantScope()
 
     fun session(
         localPin: Sha256Hex?,
