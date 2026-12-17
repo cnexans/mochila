@@ -755,7 +755,7 @@ final class SessionRunner {
         guard let epoch else { return [] }
         let author = try store.installation()
         var out: [OutgoingPlan] = []
-        for d in myHeads.keys.sorted() {
+        for d in try Self.ordered(myHeads.keys.sorted(), by: adapter) {
             let head = myHeads[d]!
             let base = theirHeads[d]?.rev
             if base != nil {
@@ -794,6 +794,15 @@ final class SessionRunner {
                            bytes: p.objects.reduce(0) { $0 + $1.bytes }))
         }
         return out
+    }
+
+    /// The adapter's plan order (containers before their contents, contents' deletions before their container's), kept
+    /// a permutation of `docs`: unknown IDs are dropped and anything the adapter left out follows in UUID order.
+    static func ordered(_ docs: [WireUUID], by adapter: SyncAdapter) throws -> [WireUUID] {
+        let all = Set(docs)
+        var seen = Set<WireUUID>()
+        let first = try adapter.planOrder(docs).filter { all.contains($0) && seen.insert($0).inserted }
+        return first + docs.filter { !seen.contains($0) }
     }
 
     func heldBytes(_ hash: SHA256Hex, _ bytes: Int) -> Int {

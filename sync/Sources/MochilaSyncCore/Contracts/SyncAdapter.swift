@@ -195,10 +195,15 @@ public protocol SyncAdapter: AnyObject {
     /// validated manifest, for example a notebook whose folder is a selected folder. Called only when a recursive
     /// container root could cover it; a document listed as a root is always admitted. Default: true.
     func admitsNew(_ manifest: SyncManifest, in roots: [SyncMessage.SubscribeRoot]) throws -> Bool
+    /// The order to offer `docs` in (given in UUID order): a receiver applies plans as they arrive, so containers
+    /// should come before what they hold, and a container's deletion after its contents' deletions (Libreta: a
+    /// notebook whose folder has not arrived is outside the agreed scope at commit). Default: unchanged.
+    func planOrder(_ docs: [WireUUID]) throws -> [WireUUID]
 }
 
 extension SyncAdapter {
     public func admitsNew(_ manifest: SyncManifest, in roots: [SyncMessage.SubscribeRoot]) throws -> Bool { true }
+    public func planOrder(_ docs: [WireUUID]) throws -> [WireUUID] { docs }
 }
 
 extension SyncAdapter {

@@ -106,4 +106,7 @@ interface SyncAdapter {
      * validated manifest. Called only when a recursive container root could cover it. Default: true.
      */
     fun admitsNew(manifest: SyncManifest, roots: List<SyncMessage.SubscribeRoot>): Boolean = true
+
+    /** The order to offer [docs] in (given in UUID order); Swift twin documents it. Default: unchanged. */
+    fun planOrder(docs: List<WireUuid>): List<WireUuid> = docs
 }

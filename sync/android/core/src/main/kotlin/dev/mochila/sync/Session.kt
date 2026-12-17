@@ -773,11 +773,19 @@ internal class SessionRunner(
 
     // Plan
 
+    /** The adapter's plan order kept a permutation of [docs] (Swift twin `ordered(_:by:)`). */
+    private fun ordered(docs: List<WireUuid>, adapter: SyncAdapter): List<WireUuid> {
+        val all = docs.toSet()
+        val seen = HashSet<WireUuid>()
+        val first = adapter.planOrder(docs).filter { it in all && seen.add(it) }
+        return first + docs.filter { it !in seen }
+    }
+
     private suspend fun planOutgoing(): List<OutgoingPlan> {
         val epoch = this.epoch ?: return emptyList()
         val author = store.installation()
         val out = ArrayList<OutgoingPlan>()
-        for (d in myHeads.keys.sorted()) {
+        for (d in ordered(myHeads.keys.sorted(), adapter)) {
             val head = myHeads[d]!!
             val base = theirHeads[d]?.rev
             if (base != null) {
