@@ -608,12 +608,13 @@ class SyncController(
         val down = p.incoming.filter { it.selected }.sumOf { it.bytes }
         val up = p.outgoing.filter { it.selected && it.kind == SyncRootKind.DOCUMENT }.sumOf { it.bytes }
         val reserve = SyncDefaultCapacityEstimator.DEFAULT_SAFETY_RESERVE_BYTES
-        val peak = down + reserve
+        val peak = SyncCapacityEstimate.selectionPeak(down, reserve)
         val local = SyncCapacitySummary(
             "Este dispositivo", SyncCapacityEstimate.megabytesUp(down), SyncCapacityEstimate.megabytesUp(peak),
             SyncCapacityEstimate.megabytesDown(free), peak <= free,
         )
-        val remote = SyncCapacitySummary(p.peerName, SyncCapacityEstimate.megabytesUp(up), SyncCapacityEstimate.megabytesUp(up), 0, true)
+        val remote = SyncCapacitySummary(p.peerName, SyncCapacityEstimate.megabytesUp(up),
+            SyncCapacityEstimate.megabytesUp(SyncCapacityEstimate.selectionPeak(up, reserve)), 0, true)
         return p.copy(local = local, remote = remote)
     }
 

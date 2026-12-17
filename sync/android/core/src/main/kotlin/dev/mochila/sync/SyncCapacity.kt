@@ -22,6 +22,10 @@ data class SyncCapacityEstimate(val downloadBytes: Long, val peakBytes: Long, va
         /** Costs round up, available space rounds down. MB = 10^6 bytes. */
         fun megabytesUp(bytes: Long): Long = if (bytes <= 0) 0 else (bytes - 1) / 1_000_000 + 1
         fun megabytesDown(bytes: Long): Long = maxOf(0, bytes) / 1_000_000
+
+        /** The selection screen's «Necesita» before any plan (Swift twin documents it). */
+        fun selectionPeak(downloadBytes: Long, reserveBytes: Long = SyncDefaultCapacityEstimator.DEFAULT_SAFETY_RESERVE_BYTES): Long =
+            if (downloadBytes <= 0) 0 else downloadBytes * 2 + reserveBytes
     }
 }
 

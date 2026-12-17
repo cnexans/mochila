@@ -51,6 +51,15 @@ final class CapacityTests: XCTestCase {
         }
     }
 
+    func testSelectionPeakVectors() throws {
+        let rows = try XCTUnwrap(try Corpus.json("capacity/vectors.json")["selectionPeak"]?.arrayValue)
+        XCTAssertGreaterThanOrEqual(rows.count, 4)
+        for row in rows {
+            let v = row.arrayValue!.map { $0.intValue! }
+            XCTAssertEqual(SyncCapacityEstimate.selectionPeak(downloadBytes: v[0]), v[1], "\(v[0])")
+        }
+    }
+
     func testEstimatorScenarios() throws {
         let root = try Corpus.json("capacity/vectors.json")
         let estimator = SyncDefaultCapacityEstimator(safetyReserveBytes: root["safetyReserveBytes"]!.intValue!)

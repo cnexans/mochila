@@ -31,6 +31,16 @@ class CapacityTest {
     }
 
     @Test
+    fun selectionPeakVectors() {
+        val rows = Corpus.json("capacity/vectors.json")["selectionPeak"]!!.items!!
+        assertTrue(rows.size >= 4)
+        for (row in rows) {
+            val v = row.items!!.map { it.long!! }
+            assertEquals("${v[0]}", v[1], SyncCapacityEstimate.selectionPeak(v[0]))
+        }
+    }
+
+    @Test
     fun roundingVectors() {
         val rows = Corpus.json("capacity/vectors.json")["rounding"]!!.items!!
         assertTrue(rows.size > 4)

@@ -446,12 +446,12 @@ public final class SyncController: SyncService {
         // Peak: the staged download plus its final copy plus the safety reserve (the session refines it per plan).
         let reserve = SyncDefaultCapacityEstimator.defaultSafetyReserveBytes
         let free = (try? dependencies.freeSpace.freeBytes()) ?? 0
-        let localPeak = down == 0 ? 0 : down * 2 + reserve
+        let localPeak = SyncCapacityEstimate.selectionPeak(downloadBytes: down, reserveBytes: reserve)
         let local = SyncCapacitySummary(deviceName: "Este dispositivo", downloadMB: up(down), peakMB: up(localPeak),
                                         freeMB: SyncCapacityEstimate.megabytesDown(free), ready: localPeak <= free)
         // The peer checks its own space when it approves and again before every transfer (capacity phase); until a
         // session reports it, its free figure is unknown and only what this device would send is shown.
-        let remotePeak = sent == 0 ? 0 : sent * 2 + reserve
+        let remotePeak = SyncCapacityEstimate.selectionPeak(downloadBytes: sent, reserveBytes: reserve)
         let remoteFreeMB = remoteFree[p.peer]
         let remote = SyncCapacitySummary(deviceName: p.peerName, downloadMB: up(sent), peakMB: up(remotePeak),
                                          freeMB: remoteFreeMB ?? up(remotePeak),
