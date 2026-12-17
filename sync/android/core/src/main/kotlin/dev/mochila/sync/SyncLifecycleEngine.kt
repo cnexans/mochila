@@ -121,6 +121,11 @@ class SyncLifecycleEngine(
     private var listening = false
     private var listenGeneration = 0
     private var port: Int? = null
+    /**
+     * The port the listener last bound. A listener closed by background, pause or a network change reopens on it when
+     * it is still free, so a QR shown before (its `ep` names this port) and remembered endpoints stay valid (Swift twin).
+     */
+    private var lastPort: Int? = null
     private var alias: String? = null
     private val services = sortedMapOf<String, SyncDiscoveredService>()
     private val aliasPins = HashMap<String, Sha256Hex>()
@@ -285,13 +290,17 @@ class SyncLifecycleEngine(
             listening = true
             listenGeneration += 1
             val generation = listenGeneration
+            val configured = configuration.listenPort
+            val preferred = if (configured != 0) configured else lastPort ?: 0
             scope.launch {
                 try {
-                    val bound = connector.listen(
-                        configuration.listenPort,
-                        isAcceptable = { acceptable(it) },
-                        accept = { incoming(it, generation) },
-                    )
+                    val bound = try {
+                        connector.listen(preferred, isAcceptable = { acceptable(it) }, accept = { incoming(it, generation) })
+                    } catch (e: Exception) {
+                        // The previous port is taken now: any free one.
+                        if (preferred == configured) throw e
+                        connector.listen(configured, isAcceptable = { acceptable(it) }, accept = { incoming(it, generation) })
+                    }
                     listenStarted(generation, bound)
                 } catch (e: Exception) {
                     listenFailed(generation)
@@ -336,6 +345,7 @@ class SyncLifecycleEngine(
                 return
             }
             port = bound
+            lastPort = bound
             log("listener", "open" to SyncDiagnosticValue.Flag(true))
             apply()
             notifyChange()

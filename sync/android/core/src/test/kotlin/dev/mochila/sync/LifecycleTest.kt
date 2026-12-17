@@ -144,6 +144,31 @@ class LifecycleTest {
         assertTrue(h.settings.consent())
     }
 
+    /**
+     * Back in the foreground the listener reopens on the port it had, so a QR shown before (its `ep` names that port)
+     * and the endpoints peers remembered stay valid; a port taken meanwhile falls back to any free one (Swift twin).
+     */
+    @Test
+    fun theListenerReopensOnItsPortAfterBackground() {
+        val h = Harness(consent = true)
+        h.engine.handle(SyncLifecycleEvent.Foreground)
+        eventually { h.engine.listeningPort != null }
+        val first = h.engine.listeningPort!!
+        h.engine.handle(SyncLifecycleEvent.Background)
+        assertEquals(null, h.engine.listeningPort)
+        h.engine.handle(SyncLifecycleEvent.Foreground)
+        eventually { h.engine.listeningPort != null }
+        assertEquals(first, h.engine.listeningPort)
+        assertEquals(listOf(0, first), synchronized(h.connector) { h.connector.listenPorts.toList() })
+
+        h.engine.handle(SyncLifecycleEvent.Background)
+        h.connector.busyPorts = setOf(first)
+        h.engine.handle(SyncLifecycleEvent.Foreground)
+        eventually { h.engine.listeningPort != null }
+        assertTrue(h.engine.listeningPort != first)
+        assertEquals(listOf(0, first, first, 0), synchronized(h.connector) { h.connector.listenPorts.toList() })
+    }
+
     @Test
     fun pauseBackgroundAndPermissionLossStopEverythingAndStayQuiet() {
         for (stop in listOf("pause", "background", "permission", "consent")) {
@@ -527,13 +552,20 @@ class FakeConnector(private val localPin: Sha256Hex) : SyncConnector {
         mine
     }
 
+    /** Ports asked for, in order; [busyPorts] refuse to bind (taken by another process). */
+    val listenPorts = mutableListOf<Int>()
+    @Volatile var busyPorts: Set<Int> = emptySet()
+    private var nextPort = 45_000
+
     override suspend fun listen(port: Int, isAcceptable: (Sha256Hex) -> Boolean, accept: (SyncTransport) -> Unit): Int {
         synchronized(this) {
             listenCalls += 1
+            listenPorts += port
+            if (port in busyPorts) throw SyncTransportException.Failed("address in use")
             this.isAcceptable = isAcceptable
             this.accept = accept
+            return if (port != 0) port else nextPort++
         }
-        return 45_000
     }
 
     @Synchronized
