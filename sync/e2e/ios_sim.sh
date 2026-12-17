@@ -2,7 +2,7 @@
 # The iPad simulator side of the e2e harness (simulators share this Mac's network: real Bonjour, and the step test
 # reads the host exchange directory directly).
 #
-#   ios_sim.sh boot <app> "<simulator name>"                       boot it (bounded) and terminate leftovers
+#   ios_sim.sh boot <app> "<simulator name>"                       boot it (150 s + 240 s alarms) and terminate leftovers
 #   ios_sim.sh --sim "<name>" session <app> <exchange> <log dir>   runs <Title>PadUITests/SyncE2ESteps/test_session
 #   ios_sim.sh --sim "<name>" stop    <app> <exchange> <log dir>   stops the log capture, terminates the app
 set -uo pipefail
@@ -22,7 +22,7 @@ title="$(app_title "$app")"; dir="$(app_dir "$app")"
 case "$cmd" in
 	boot)
 		name=$3; id="$(udid "$name")"
-		xcrun simctl list devices | grep -F "($id)" | grep -q Booted || xcrun simctl boot "$id" 2>/dev/null || true
+		xcrun simctl list devices | grep -F "($id)" | grep -q Booted || perl -e 'alarm 150; exec @ARGV' xcrun simctl boot "$id" 2>/dev/null || true
 		perl -e 'alarm 240; exec @ARGV' xcrun simctl bootstatus "$id" -b > /dev/null || { echo "ios_sim: '$name' did not boot" >&2; exit 4; }
 		for b in "dev.$app.${title}PadUITests.xctrunner" "dev.$app.${title}Pad"; do xcrun simctl terminate "$id" "$b" >/dev/null 2>&1 || true; done
 		echo "booted $name ($id)"

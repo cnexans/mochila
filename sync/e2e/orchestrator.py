@@ -51,6 +51,9 @@ EXCHANGE_ROOT = Path("/private/tmp")
 FORBIDDEN_SERIALS = {"emulator-5554"}  # the user's emulator (lecturas_e2e); never touched.
 MIN_FREE_GB = 5.0  # below this the real run is blocked (device logs and xcresults fill the volume mid-run)
 DEFAULT_KEEP_RUNS = 10  # e2e-artifacts keeps the newest runs only (--keep-runs; 0 keeps every run)
+# ios_sim.sh boot bounds `simctl boot` (150 s) and `simctl bootstatus` (240 s) with perl alarms; the driver timeout
+# stays above their sum so the script reports its own reason first.
+IOS_BOOT_TIMEOUT = 450
 ADB_TIMEOUT = 90.0  # seconds for one adb call (run-as, exec-out, forward); a silent emulator fails the direction
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -2161,6 +2164,10 @@ def run_driver(script: str, *args: str, log: Path | None = None, timeout: float 
     out = log.open("a") if log else subprocess.DEVNULL
     try:
         r = subprocess.run(cmd, stdout=out, stderr=subprocess.STDOUT, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        # A hung boot or build blocks only its platform (_prepare_platform catches HarnessError), never the run.
+        raise HarnessError(f"{script} {' '.join(args[:2])} timed out after {timeout:g}s"
+                           + (f" (see {log})" if log else "")) from None
     finally:
         if log:
             out.close()
@@ -2297,7 +2304,7 @@ class Runner:
         if p == "ipad":
             n = 2 if "ipad2" in roles else 1
             for name in self.app.ipad_sims[:n]:
-                run_driver("ios_sim.sh", "boot", self.app.name, name, log=log, timeout=400)
+                run_driver("ios_sim.sh", "boot", self.app.name, name, log=log, timeout=IOS_BOOT_TIMEOUT)
         elif p == "android":
             ports = self.app.emu_ports[:2 if "android2" in roles else 1]
             for port in ports:
