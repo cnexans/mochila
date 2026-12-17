@@ -481,6 +481,29 @@ class FakeScenarioTests(unittest.TestCase):
         self.assertNotIn("mochila-sync:1?", timeline, "QR payloads are redacted from the timeline")
         shutil.rmtree(art)
 
+    def test_a_failed_verification_does_not_stop_the_later_checks(self):
+        original = o.libreta_summary
+
+        def diverging(db_path, title):
+            s = original(db_path, title)
+            if s and "edit-on-a" in str(db_path) and Path(db_path).stem == "android":
+                s = dict(s, pages=s["pages"] + 1)
+            return s
+
+        o.libreta_summary = diverging
+        try:
+            code, out, art = run("--app", "libreta", "--pairs", "ipad-android", "--directions", "ab")
+        finally:
+            o.libreta_summary = original
+        self.assertEqual(code, 1, out)
+        checks = {c["name"]: c["status"] for c in self.summary(art, "libreta")["checks"]}
+        self.assertEqual(checks["ipad-android/ab edit-on-a: «E2E Cuaderno» identical on both sides"], "fail")
+        self.assertEqual(checks["ipad-android/ab edit-on-b: «E2E Cuaderno» identical on both sides"], "pass")
+        self.assertEqual(checks["ipad-android/ab revoked: B unchanged after A edits"], "pass")
+        self.assertEqual(checks["ipad-android/ab scenario"], "fail")
+        self.assertIn("FAILURE: step edit-on-a", next(art.glob("*/libreta/ipad-android/ab/failure.txt")).read_text())
+        shutil.rmtree(art)
+
     def test_list_and_clean(self):
         art = Path(tempfile.mkdtemp(prefix="e2e-selftest-"))
         (art / "20260101-000000" / "libreta").mkdir(parents=True)

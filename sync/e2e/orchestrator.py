@@ -743,16 +743,22 @@ class Ctx:
     pairing: str = "qr"
     checkpoint_n: int = 0
     peer_of: dict = dataclasses.field(default_factory=dict)
+    soft_failures: list = dataclasses.field(default_factory=list)
 
     @property
     def name(self) -> str:
         return f"{self.pair}/{self.direction}"
 
-    def check(self, name: str, ok: bool, detail: str = "", device: str | None = None, step: str | None = None):
+    def check(self, name: str, ok: bool, detail: str = "", device: str | None = None, step: str | None = None,
+              soft: bool = False):
+        """Records the check; a failed check stops the scenario unless `soft` (later checks can still run)."""
         self.report.add(Check(f"{self.name} {name}", "pass", "", device, step) if ok else
                         Check(f"{self.name} {name}", "fail", detail, device, step))
         if not ok:
-            raise HarnessError(f"{name}: {detail}", device, step)
+            error = HarnessError(f"{name}: {detail}", device, step)
+            if not soft:
+                raise error
+            self.soft_failures.append(error)
 
     def note(self, name: str, status: str, detail: str):
         self.report.add(Check(f"{self.name} {name}", status, detail))
@@ -829,8 +835,10 @@ def verify_same(ctx: Ctx, label: str, titles: list[str]) -> dict[str, Path]:
     for t in titles:
         sa = summarize(ctx.app.name, dbs[ctx.a.role], t)
         sb = summarize(ctx.app.name, dbs[ctx.b.role], t)
+        # Soft: a difference is recorded and the scenario goes on, so the later checks (edits, pending batch, move,
+        # revoke) still report.
         ctx.check(f"{label}: «{t}» identical on both sides", sa is not None and sa == sb,
-                  f"A={_short(sa)} B={_short(sb)}", ctx.b.label, label)
+                  f"A={_short(sa)} B={_short(sb)}", ctx.b.label, label, soft=True)
     return dbs
 
 
@@ -1718,6 +1726,11 @@ class Runner:
             scenario(ctx)
             if ctx.inject == "wrong-pin":
                 self.report.add(Check(f"{ctx.name} wrong pin is refused", "fail", "pairing succeeded with a wrong pin", b.label, "confirm"))
+            elif ctx.soft_failures:
+                first = ctx.soft_failures[0]
+                self.report.add(Check(f"{ctx.name} scenario", "fail", f"{len(ctx.soft_failures)} check(s) failed; first: {first}",
+                                      first.device, first.step))
+                self._failure_file(artifacts, first)
             else:
                 self.report.add(Check(f"{ctx.name} scenario", "pass"))
         except HarnessError as e:
