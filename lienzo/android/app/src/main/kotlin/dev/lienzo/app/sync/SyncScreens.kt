@@ -305,7 +305,7 @@ private fun Device(
         "forget" -> Confirm(
             "¿Olvidar ${d.name}?", "Se revocará el acceso. Las copias locales seguirán disponibles.", "Olvidar",
             onDismiss = { confirm = null },
-        ) { confirm = null; perform(SyncServiceAction.Forget(d.pin)); onNavigate(SyncRoute.Pair) }
+        ) { confirm = null; perform(SyncServiceAction.Forget(d.pin)); onNavigate(SyncRoute.Devices) }
         "revoke" -> Confirm(
             "¿Quitar el acceso de ${d.name}?", "Dejan de sincronizarse. Las copias locales se conservan en ambos dispositivos.", "Quitar acceso",
             onDismiss = { confirm = null },
