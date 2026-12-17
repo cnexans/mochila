@@ -310,6 +310,67 @@ class PrepareTests(unittest.TestCase):
         self.assertIn("every check is blocked", out.getvalue())
 
 
+class DiskTests(unittest.TestCase):
+    """Device logs filled the data volume mid-run once: runs are pruned, the free space is checked, and the log
+    streams are info-level and gzipped when a side stops."""
+
+    def test_prune_keeps_the_newest_runs_and_never_the_current_one(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for name in ("20261201-000000", "20261202-000000", "20261203-000000", "20261204-000000"):
+                (root / name / "libreta").mkdir(parents=True)
+            current = root / "20261204-000000"
+            removed = o.prune_runs(root, 2, current)
+            self.assertEqual([p.name for p in removed], ["20261201-000000", "20261202-000000"])
+            self.assertEqual(sorted(p.name for p in root.iterdir()), ["20261203-000000", "20261204-000000"])
+            self.assertEqual(o.prune_runs(root, 0), [root / "20261203-000000", root / "20261204-000000"])
+
+    def test_low_free_space_blocks_the_run(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIsNone(o.disk_blocker(Path(d) / "not" / "yet", 0))
+            why = o.disk_blocker(Path(d) / "not" / "yet", 10 ** 9)
+            self.assertIn("GB free", why)
+            self.assertIn("e2e-clean", why)
+
+    def test_real_run_with_a_full_disk_is_blocked_before_any_device(self):
+        import argparse
+        saved = (o.preflight, o.MIN_FREE_GB)
+        o.preflight = lambda *a, **k: {}
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                args = argparse.Namespace(app="libreta", pairs="ipad-ipad", directions="ab", driver="real", inject=None,
+                                          fail_step=None, base_port=47310, free_mb=None, step_timeout=5, lock_wait=0,
+                                          skip_build=True, keep_devices=False, strict=False, artifacts=d, pairing="qr",
+                                          keep_runs=10, min_free_gb=10 ** 9)
+                r = o.Runner(args)
+                seen = []
+                r._prepare = lambda roles, blocked: seen.append(dict(blocked))  # prepares only unblocked platforms
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(r.run(), 1)
+                self.assertEqual(set(seen[0]), {"ipad"})
+                self.assertIn("GB free", out.getvalue())
+        finally:
+            o.preflight, o.MIN_FREE_GB = saved
+
+    def test_side_stop_gzips_the_device_log_at_info_level(self):
+        for script in ("ios_sim.sh", "macos.sh"):
+            text = (o.E2E_DIR / script).read_text()
+            self.assertNotIn("--level debug", text, script)
+            self.assertIn("stop_log_stream", text, script)
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "logs").mkdir()
+            (d / "logs" / "device.log").write_text("line\n" * 1000)
+            stream = subprocess.Popen(["sleep", "30"])
+            (d / "logstream.pid").write_text(str(stream.pid))
+            r = subprocess.run(["/bin/bash", "-c", f'. "{o.E2E_DIR}/common.sh"; stop_log_stream "$0" "$1"; '
+                                f'stop_log_stream "$0" "$1"', str(d), str(d / "logs")], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIsNotNone(stream.wait(5), "the log stream was not stopped")
+            self.assertFalse((d / "logs" / "device.log").exists())
+            self.assertTrue((d / "logs" / "device.log.gz").exists())
+
+
 class LocalNetworkTests(unittest.TestCase):
     """The Local Network preflight reads the NetworkExtension store (an NSKeyedArchiver plist)."""
 

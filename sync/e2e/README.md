@@ -165,6 +165,11 @@ timeline; QR payloads and pins redacted), `steps/<n>-<role>-<step>.png`, `device
 `simctl spawn … log stream`, the xcresult bundle), `diagnostics/<role>.log` (redacted), `db/` and, when a step fails,
 `failure.txt` naming the step and device with pointers to the last screenshots and logs.
 
+Disk: the `log stream` captures are info-level and gzipped (`device.log.gz`) when a side stops; a real run first removes
+all but the newest 10 runs (`--keep-runs N`, 0 keeps every run; `make -C sync e2e-clean KEEP=n` by hand) and is
+blocked when the artifacts volume has less than 5 GB free (`--min-free-gb`). Every `adb` call is bounded
+(90 s), so an emulator that stops answering fails the direction and teardown releases the locks.
+
 The Mac and simulator sides hold the shared GUI lock `/private/tmp/lienzo-ui.lock` (the macOS UI test drives the mouse
 and keyboard). The harness records its owner (`<pid> <start time>`) in it, so a lock left by an interrupted harness run
 is taken over, while other suites' bare `mkdir` locks are only waited for. Ctrl-C or SIGTERM kills each side's driver

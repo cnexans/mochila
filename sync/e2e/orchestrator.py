@@ -49,6 +49,8 @@ GUI_LOCK = Path("/private/tmp/lienzo-ui.lock")
 # The sandboxed macOS UI test runner may only touch /private/tmp: exchange directories and libraries live there.
 EXCHANGE_ROOT = Path("/private/tmp")
 FORBIDDEN_SERIALS = {"emulator-5554"}  # the user's emulator (lecturas_e2e); never touched.
+MIN_FREE_GB = 5.0  # below this the real run is blocked (device logs and xcresults fill the volume mid-run)
+DEFAULT_KEEP_RUNS = 10  # e2e-artifacts keeps the newest runs only (--keep-runs; 0 keeps every run)
 ADB_TIMEOUT = 90.0  # seconds for one adb call (run-as, exec-out, forward); a silent emulator fails the direction
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -2011,6 +2013,30 @@ def preflight(app: AppSpec, roles: set[str], tools: Tools, local_network: bool =
     return blocked
 
 
+def disk_blocker(path: Path, min_gb: float) -> str | None:
+    """Why a run must not start for lack of disk: device logs, xcresults and DB copies run to gigabytes, and a full data
+    volume wedges the emulators and simulators mid-run."""
+    probe = path
+    while not probe.exists() and probe != probe.parent:
+        probe = probe.parent
+    free = shutil.disk_usage(probe).free / 2**30
+    if free < min_gb:
+        return (f"only {free:.1f} GB free on the volume of {path} (the harness needs {min_gb:g} GB; "
+                f"remove old runs with make -C sync e2e-clean KEEP=n)")
+    return None
+
+
+def prune_runs(root: Path, keep: int, current: Path | None = None) -> list[Path]:
+    """Removes all but the newest `keep` run directories of `root` (never `current`); keep <= 0 removes them all."""
+    runs = sorted(p for p in root.glob("*") if p.is_dir() and p != current) if root.exists() else []
+    if current is not None:
+        keep -= 1  # the current run counts as one of the kept
+    removed = runs[:max(0, len(runs) - max(keep, 0))]
+    for run in removed:
+        shutil.rmtree(run, ignore_errors=True)
+    return removed
+
+
 def _raise_interrupt(signum, frame):
     raise KeyboardInterrupt
 
@@ -2063,6 +2089,14 @@ class Runner:
         roles = {r for p in pairs for r in PAIRS[p]}
         blocked = {} if self.args.driver == "fake" else preflight(
             self.app, roles, self.tools, not getattr(self.args, "no_local_network_check", False))
+        if self.args.driver == "real":
+            # Retention: older runs go first, then the free space check (a full volume wedges the devices mid-run).
+            keep = getattr(self.args, "keep_runs", DEFAULT_KEEP_RUNS)
+            for old in prune_runs(Path(self.args.artifacts), keep, self.root.parent) if keep > 0 else []:
+                print(f"removed old e2e run {old.name}")
+            why = disk_blocker(self.root, getattr(self.args, "min_free_gb", MIN_FREE_GB))
+            if why:
+                blocked.update({platform_of(r): why for r in roles})
         # SIGTERM unwinds like Ctrl-C: the pair's sides are killed (process groups), exchange directories removed,
         # emulators shut down and the locks released before exiting.
         previous = signal.signal(signal.SIGTERM, _raise_interrupt) if threading.current_thread() is threading.main_thread() else None
@@ -2284,10 +2318,7 @@ def cmd_list(args) -> int:
 
 
 def cmd_clean(args) -> int:
-    root = Path(args.artifacts)
-    runs = sorted(p for p in root.glob("*") if p.is_dir()) if root.exists() else []
-    for run in runs[:max(0, len(runs) - args.keep)]:
-        shutil.rmtree(run)
+    for run in prune_runs(Path(args.artifacts), args.keep):
         print(f"removed {run}")
     for stale in EXCHANGE_ROOT.glob("mochila-e2e-*"):  # exchange directories left by interrupted runs (a day old)
         if time.time() - stale.stat().st_mtime > 86400:
@@ -2315,6 +2346,10 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--big-pdf-mb", type=int, default=None,
                      help="Libreta: size of the generated PDF for the one-stroke check (default 20; fake driver 1; 0 skips)")
     run.add_argument("--lock-wait", type=float, default=5400)
+    run.add_argument("--keep-runs", type=int, default=DEFAULT_KEEP_RUNS,
+                     help="real driver: keep only the newest N runs in the artifacts directory, this one included (0 keeps all)")
+    run.add_argument("--min-free-gb", type=float, default=MIN_FREE_GB,
+                     help="real driver: block the run when the artifacts volume has less free space")
     run.add_argument("--skip-build", action="store_true")
     run.add_argument("--keep-devices", action="store_true", help="keep exchange directories (and libraries) afterwards")
     run.add_argument("--no-local-network-check", action="store_true",

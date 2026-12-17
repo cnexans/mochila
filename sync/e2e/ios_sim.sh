@@ -29,7 +29,7 @@ case "$cmd" in
 		;;
 	session)
 		xchg=$3; logs=$4; id="$(udid "$sim")"; mkdir -p "$logs"
-		xcrun simctl spawn "$id" log stream --style compact --level debug \
+		xcrun simctl spawn "$id" log stream --style compact --level info \
 			--predicate "process == \"${title}Pad\" OR subsystem BEGINSWITH \"dev.mochila\"" > "$logs/device.log" 2>&1 &
 		echo $! > "$xchg/logstream.pid"
 		rm -rf "$logs/session.xcresult"
@@ -39,8 +39,8 @@ case "$cmd" in
 			-only-testing:"${title}PadUITests/SyncE2ESteps/test_session" -resultBundlePath "$logs/session.xcresult"
 		;;
 	stop)
-		xchg=$3; id="$(udid "$sim")"
-		[ -f "$xchg/logstream.pid" ] && kill "$(cat "$xchg/logstream.pid")" 2>/dev/null
+		xchg=$3; logs=$4; id="$(udid "$sim")"
+		stop_log_stream "$xchg" "$logs"
 		xcrun simctl terminate "$id" "dev.$app.${title}Pad" >/dev/null 2>&1 || true
 		true
 		;;
