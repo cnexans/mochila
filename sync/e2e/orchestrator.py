@@ -914,6 +914,10 @@ def pair(ctx: Ctx):
     ctx.check("paired: each side lists exactly one device", len(pa.get("pins", [])) == 1 and len(pb.get("pins", [])) == 1,
               f"A lists {len(pa.get('pins', []))}, B lists {len(pb.get('pins', []))}", b.label, "peers")
     ctx.peer_of = {a.role: pa["pins"][0], b.role: pb["pins"][0]}
+    # Each side lists the other's pin: the same pin on both means the two devices share one sync identity (e.g. two
+    # emulator clones that kept one AndroidKeyStore key); nothing can sync then, so stop here with that reason.
+    ctx.check("paired: the two sides have different sync identities", ctx.peer_of[a.role] != ctx.peer_of[b.role],
+              "both sides present the same pin (a cloned identity: reinstall the app, do not `install -r`)", b.label, "peers")
 
 
 # Starting content. Titles carry the side so «Different libraries» is visible in the databases.
@@ -1128,6 +1132,10 @@ class FakeWorld:
         self.code_pairing = False  # like the apps: code (SAS) pairing is off on Apple until its review
         self.revoked_hides_sync_now = True  # like the Apple status screen once nothing is shared
 
+    def identity(self, role: str) -> str:
+        """The key a fake device derives its pin from (tests make two roles share one to model cloned emulators)."""
+        return role
+
     def new_id(self) -> str:
         with self.lock:
             self.ids += 1
@@ -1137,7 +1145,7 @@ class FakeWorld:
 class FakeDevice:
     def __init__(self, world: FakeWorld, role: str):
         self.world, self.role = world, role
-        self.pin = hashlib.sha256(f"pin:{role}".encode()).hexdigest()
+        self.pin = hashlib.sha256(f"pin:{world.identity(role)}".encode()).hexdigest()
         self.db_path = world.root / f"{role}.sqlite"
         db = sqlite3.connect(self.db_path)
         db.executescript(FAKE_SCHEMA[world.app])

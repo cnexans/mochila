@@ -144,6 +144,25 @@ exit 0
     def test_read_only_boot(self):
         self.assertIn("-read-only", self.boot("read-only"))
 
+    def test_install_uninstalls_first_so_clones_get_their_own_identity(self):
+        """Two -read-only clones of one AVD keep the old install and its keystore key under `install -r`: the
+        install step must uninstall the app (and its test APK) before installing."""
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            sdk, repo = d / "sdk", d / "repo"
+            (sdk / "platform-tools").mkdir(parents=True)
+            (sdk / "emulator").mkdir()
+            adb = sdk / "platform-tools" / "adb"
+            adb.write_text(f'#!/bin/bash\necho "$*" >> "{d}/adb.log"\nexit 0\n')
+            adb.chmod(0o755)
+            r = subprocess.run(["/bin/bash", str(o.E2E_DIR / "android_emu.sh"), "install", "libreta", "emulator-5598"],
+                               env=dict(os.environ, ANDROID_HOME=str(sdk)), capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            calls = (d / "adb.log").read_text().splitlines()
+            self.assertEqual([c.split()[2] for c in calls], ["uninstall", "uninstall", "install", "install"], calls)
+            self.assertEqual(calls[1], "-s emulator-5598 uninstall dev.libreta.app")
+            self.assertFalse(any(" -r " in c for c in calls), "never install over a kept copy")
+
 
 class PrepareTests(unittest.TestCase):
     """Real-driver preparation with the platform drivers stubbed: failures stay per platform."""
@@ -583,6 +602,19 @@ class FakeScenarioTests(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertEqual(checks["mac-android/ab low space blocks approval («Sin espacio»)"], "pass")
         self.assertNotIn("mac-android/ab first-sync: «E2E Cuaderno» identical on both sides", checks)
+        shutil.rmtree(art)
+
+    def test_a_shared_sync_identity_stops_the_pair_with_its_reason(self):
+        original = o.FakeWorld.identity
+        o.FakeWorld.identity = lambda self, role: "android" if role.startswith("android") else role
+        try:
+            code, out, art = run("--app", "libreta", "--pairs", "android-android", "--directions", "ab")
+        finally:
+            o.FakeWorld.identity = original
+        self.assertEqual(code, 1, out)
+        checks = {c["name"]: c["status"] for c in self.summary(art, "libreta")["checks"]}
+        self.assertEqual(checks["android-android/ab paired: the two sides have different sync identities"], "fail")
+        self.assertIn("same pin", next(art.glob("*/libreta/android-android/ab/failure.txt")).read_text())
         shutil.rmtree(art)
 
     def test_list_and_clean(self):
