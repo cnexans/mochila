@@ -102,3 +102,5 @@ tests); it never imports another track's unfinished code.
 
 - 2026-12-16: interfaces frozen; `MochilaSyncNet`, `mochila-sync-peer`, `:net` and `:peer` skeletons added;
   kotlinx-coroutines-core 1.9.0 (same as the app cores) is an `api` dependency of `:core`.
+- 2026-12-16 (transport track): `SyncPairingPayload` gains defaulted `alternateEndpoints` and `expires` (Kotlin
+  `expiresMillis`) for the QR `ep` list and `exp`; `SyncPairingURI`/`SyncPairingUri` are implemented. Additive only.
