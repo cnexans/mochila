@@ -1,0 +1,81 @@
+package dev.lienzo.app.sync
+
+import dev.mochila.sync.FakeSyncService
+import dev.mochila.sync.FakeSyncService.Scenario
+import dev.mochila.sync.SyncConsentState
+import dev.mochila.sync.SyncServiceAction
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/** «Dispositivos» wording and decisions over FakeSyncService's Lienzo scenarios (the screens render these strings). */
+class SyncTextTest {
+    private fun state(s: Scenario) = FakeSyncService.state(s, "lienzo")
+    private val now = FakeSyncService.NOW
+
+    @Test
+    fun theStorageCaseOfThePrdBlocksApprovalUntilTheSelectionShrinks() = runBlocking {
+        val fake = FakeSyncService(Scenario.PROPOSAL_NO_SPACE, "lienzo")
+        val p = fake.state.value.proposals.single()
+        assertEquals("Este dispositivo · A descargar 50 MB · Necesita 70 MB · Libres 60 MB", SyncText.capacity(p.local!!))
+        assertEquals("Faltan 10 MB. Reducí la selección o liberá espacio.", SyncText.deficit(p.local!!))
+        assertEquals("Sin espacio", SyncText.approveLabel(p))
+        fake.perform(SyncServiceAction.ToggleSelection(p.peer, FakeSyncService.uuid(12), incoming = true))
+        fake.perform(SyncServiceAction.ToggleSelection(p.peer, FakeSyncService.uuid(13), incoming = true))
+        val next = fake.state.value.proposals.single()
+        assertNull(SyncText.deficit(next.local!!))
+        assertEquals("Aprobar selección", SyncText.approveLabel(next))
+    }
+
+    @Test
+    fun boardsAndSubboards() {
+        val items = FakeSyncService.items("lienzo", false)
+        assertEquals("Tesis", items[0].title)
+        assertEquals("Tablero y subtableros", SyncText.itemDetail(items[0]))
+        assertEquals(listOf(0, 1, 1, 0), items.map { SyncText.depths(items)[it.id] })
+        assertEquals("Sincronización desactivada", SyncText.footer(state(Scenario.OFF)).lines().last().substringBefore(" ·"))
+        assertTrue(SyncText.footer(state(Scenario.OFF)).endsWith(".lienzo"))
+    }
+
+    @Test
+    fun statusIsPerDevice() {
+        val d = state(Scenario.UP_TO_DATE).devices.single()
+        assertEquals("Al día con iPad", SyncText.headline(d, false))
+        assertEquals("Último encuentro · hace 1 h", SyncText.lastContact(d, now))
+        assertEquals("Sincronizando · 24 %", SyncText.status(state(Scenario.SYNCING).devices.single(), false))
+        assertEquals("Quedan 29 días", SyncText.remaining(state(Scenario.TRASH).trash.single().expiresAtMillis, now))
+    }
+
+    @Test
+    fun consentIsOffByDefault() {
+        assertEquals(SyncConsentState.OFF, SyncServices.service().state.value.consent)
+        assertNull(SyncServices.decodeQr("https://example.com"))
+    }
+
+    @Test
+    fun theQrRoundTrips() {
+        val m = SyncQrCodec.encode("mochila-sync:fake")
+        val s = 4
+        val w = m.width * s
+        val y = ByteArray(w * w) { i -> if (m[(i % w) / s, (i / w) / s]) 0 else 255.toByte() }
+        assertEquals("mochila-sync:fake", SyncQrCodec.decode(y, w, w))
+    }
+
+    /** The register decided for Lienzo's sync strings is vos, as the prototypes: no tú imperatives. */
+    @Test
+    fun syncStringsUseVos() {
+        var dir: File? = File(System.getProperty("user.dir")).absoluteFile
+        while (dir != null && !File(dir, "src/main/kotlin/dev/lienzo/app/sync").isDirectory && !File(dir, "app/src/main/kotlin/dev/lienzo/app/sync").isDirectory) dir = dir.parentFile
+        val root = File(dir, "src/main/kotlin/dev/lienzo/app/sync").takeIf { it.isDirectory } ?: File(dir, "app/src/main/kotlin/dev/lienzo/app/sync")
+        val text = root.listFiles()!!.filter { it.extension == "kt" }.joinToString("\n") { it.readText() }
+        val strings = Regex("\"((?:[^\"\\\\]|\\\\.)*)\"").findAll(text).map { it.groupValues[1] }.toList()
+        val tu = Regex("\\b(Toca|Escribe|Crea|Abre|Selecciona|Elige|Pulsa|Usa|Comprueba|Conecta|Permite|Apunta|Escanea|Aprueba|Reduce|Libera|Actualiza|Revisa|Muestra|Descarga|puedes|tienes|quieres)\\b")
+        assertEquals(emptyList<String>(), strings.filter { tu.containsMatchIn(it) })
+        assertTrue(strings.any { "Elegí" in it } && strings.any { "Escaneá" in it })
+        assertFalse(strings.isEmpty())
+    }
+}
