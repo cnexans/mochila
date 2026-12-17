@@ -212,3 +212,55 @@ Still open after wave 2 (see the track notes in the merge commits):
 - Code (SAS) pairing is off in the Apple controller.
 - `outOfSelection` is never filled by the real controllers.
 - `SyncController.kt` is duplicated in the two Android apps.
+
+## 2026-12-17 — Wave fix-1 integration
+
+Six fix-round-1 tracks were merged into `feat/sincronizacion-local-0.2.0` one at a time with `--no-ff`:
+
+- `dd95d5c` engine (`sync/fix1-engine`): plans validated against the advertised HEADS and the receiver's grant, a generation recheck under the write lock before each apply, serialized captures, trash markers and the subtree check for received deletions, streamed staged digests, revoke mid-object, connect timeout and backoff that no longer drops rounds, `admitsNew`, `selectionPeak`, per-peer staging directories, WANT_HISTORY for unheld revisions answered with `ERROR(INVALID_OBJECT)`.
+- `feb07fd` security (`sync/fix1-security`): device approval on both screens (`approvingPeer`), pairing deadline, code pairing gated, immediate narrowing, revoke of every live grant, DATA bounded to the planned size, `maxManifestBytes`, bounded read-ahead, commit-time scope recheck, handshake caps and timeouts on both listeners, AndroidKeyStore-signed WIRE certificate.
+- `d7f3673` libreta (`sync/fix1-libreta`): folder placement kept across a sync, a remote folder delete trashes only that folder, waiting without placeholder folders, one derived library ID on every device, Android drawer order.
+- `63eb22b` lienzo (`sync/fix1-lienzo`): grant scope read in the adapter, one library root ID, `outOfSelection` (`SyncAdapter.referencedOutside`, `SyncOutOfSelection`), deferred apply under a pending agent batch, detach of a child whose ownership card was removed.
+- `d3f6fe3` ui (`sync/fix1-ui`): the Android `SyncController` moved to `dev.mochila:sync-net`, controllers fill reviews, trash, synced and scope exits from the ledgers, unreachable and pending instead of «Al día», library root selection, unknown peer free space, Release builds without test substitutes, accessibility and copy.
+- `b0ed10c` harness (`sync/fix1-harness`): QR pairing for every pair, per-session byte diagnostics, pause and capacity steps, SIGINT cleanup, GUI-lock owner, Android `waitUpToDate` baseline.
+
+Conflict resolutions, kept in the merge commits:
+
+- WIRE «Session engine»: the engine's rule 8 and the security limits are both kept; security's text is rule 9.
+- `SessionEngine.swift` / `Session.kt`: the engine's capture lock, generation recheck, trash ledger and `applyLocked` are kept, and security's commit-time scope check (`OutOfScope` → plan-level `INVALID_OBJECT`) runs inside `applyLocked` after the adapter write. Objects are fetched with security's signature (nothing returned; the manifest is read back from staging). The UI track's duplicate trash-ledger write was dropped in favour of the engine's.
+- Lifecycle engines: both pause guards are kept (the policy and the incoming-connection check agree).
+- The Android controller: the UI track's rename of the Libreta app controller to `sync/android/net` carried the engine and security changes; the Lienzo-only changes were ported by hand: `outOfSelection` in the snapshot, and `wireId` now goes through the new `SyncController.currentAdapter`. Narrowing keeps the UI track's `save()` (outgoing and incoming) and revokes the wider active grant first, as the security track did (the test store does not supersede active grants). The remote capacity summary uses `selectionPeak`.
+- The harness's session-diagnostics change to the deleted Lienzo app controller was already in the shared controller through the rename; the Lienzo app copies stay deleted.
+- Swift `SyncController.refresh` fills both the ledgers (UI) and `outOfSelection` (lienzo). The change-poll baseline keeps the UI track's store-cursor seed.
+- Test reconciliations, not regenerated outputs: security's H7 test now expects the engine's PLAN-time `UNAUTHORIZED` (WIRE rule 8) instead of a plan-level reject, since a new document outside every agreed root never reaches commit; `stagedBytes()` counts files in the per-peer staging subdirectory instead of the directory entry; the UI track's new controller tests approve the device on both screens; `lowFreeSpaceBlocksApproval` became `lowFreeSpaceDoesNotBlockASelectionWithNothingToDownload`, because `selectionPeak(0) = 0` (conformance capacity vectors) and the fakes report 0-byte roots. Blocking a download that does not fit is now covered only by the vectors.
+- `SyncTextTest` (Libreta Android): both tracks' tests kept.
+
+Integration fixes:
+
+- `b0fc1ee` the in-memory LAN test double delivers Found/Lost on its own serial thread. Two lifecycle engines advertising at once deadlocked through it, which hung `:net:test` for 10 minutes.
+- `090a2a5` `SyncAdapter.planOrder` (additive, Swift and Kotlin, default unchanged): the engine offers plans in the adapter's order, kept a permutation of the heads. The transcripts are unchanged.
+- `5e0af20` Libreta orders plans by folder depth (live folders parents first, notebooks, deleted notebooks, deleted folders deepest first), and its applier writes inside the new `LibretaStore.syncUntracked` SPI (both cores, no schema change). This fixes order-dependent failures after merging: a notebook planned before its folder was refused by the commit-time scope check, and a folder delete applied before its children's deletes made them STALE_BASE through the engine's generation recheck.
+
+Verification at `5e0af20` on the macOS host (Swift 6.2.3; JVM 17 from the Android Studio JBR; `ANDROID_HOME` = `~/Library/Android/sdk`):
+
+- sync: `swift test` 207 tests, 0 failures. Kotlin `:core:test` 148, `:net:test` 19, `:android:testDebugUnitTest` 2, `:peer` compiles. `make -C sync conformance make-check` passed. `make -C sync interop`: 32 passed, 0 failed. `:net:test` was rerun three times after the deadlock fix.
+- Libreta: `make -C libreta test` 276 tests, 2 skipped (environment-gated), 1 failure (below). Android `:core:test` 95 (8 skipped, no CLI), `:app:testDebugUnitTest` 64, `:sync:test` 1 failure (below), `:app:assembleDebug` built. `make -C libreta sync-interop`: 5 tests, 0 skipped.
+- Lienzo: `swift test` 342 tests, 0 failures (before `090a2a5`; `make -C lienzo sync-test` reran 44 Swift sync tests and `:sync:test` after it). Android `:core:test` 123 (2 skipped), `:sync:test` 36 (6 skipped, no CLI), `:app:testDebugUnitTest` 78, `:app:assembleDebug` built. `make -C lienzo sync-interop` passed.
+- Apps: `sync/e2e/build.sh` built Libreta and Lienzo for macOS (`ui-build`) and for the iOS Simulator (`LibretaPad`, `LienzoPad`, build-for-testing).
+- Lecturas: `scripts/review-step.sh core` passed at `5e0af20` (with `status.showUntrackedFiles=no` for the untracked `.claude/` and `docs/.../e2e/` screenshots).
+
+Failed:
+
+- `LibretaSyncPlacementTests.testNotebookWaitsForItsFolderWithoutPlaceholder` (Swift) and `LibretaSyncPlacementTest.notebookWaitsForItsFolderWithoutPlaceholder` (Kotlin), at line «adopting the folder is not a new edit»: after the folder is granted and the waiting notebook is adopted, the next round sends one revision of the notebook. While it waited, the receiver's own edit was exported with `folderId` redacted (the folder was outside its scope); after adoption the export names the folder, so it differs from the receiver's head. Before the merge this was hidden by plan order (the owner's re-export arrived in the same round). The content is the owner's; nothing moves. Left for the Libreta fixer: export the awaited parent of a waiting notebook, or accept the extra revision.
+
+Blocked:
+
+- Same-network simulator and emulator runs (`make -C sync e2e`): not attempted. They take the GUI lock, the simulators and the e2e emulators, and the mac pairs need Local Network access granted once for the Debug apps.
+
+Skipped:
+
+- XCUITest, iPad UI and Android instrumentation runs (they compile; they did not run).
+- Lecturas `scripts/review-step.sh full`, `make -C libreta sync-perf`.
+- A test that a download which does not fit blocks approval with the real controller (see the reconciliation above).
+
+Still open (from the track notes in the merge commits): WANT_BRANCH and review-mode plans (divergence is CONFLICT only), `keep_deleted`, Libreta and Lienzo `admitsNew`, a separate wire code for a deferred apply, Lienzo move groups, `exit` and per-peer projection, the Lienzo descendant-board delete, the duplicates preview in the proposal flow, review edit times, the iPad device name, Mac-to-Mac pairing while code pairing is gated, and the Android Compose sync screens in the e2e driver.
