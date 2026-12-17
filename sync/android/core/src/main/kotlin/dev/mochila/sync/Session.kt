@@ -301,7 +301,10 @@ internal class SessionRunner(
         captureLocalChanges()
     }
 
-    private fun captureLocalChanges() {
+    /** Serialized process-wide: concurrent rounds with different peers must not each capture the same change. */
+    private fun captureLocalChanges() = synchronized(CAPTURE_LOCK) { captureUnlocked() }
+
+    private fun captureUnlocked() {
         val feed = adapter.changes(store.generationCursor())
         val author = store.installation()
         for (doc in feed.documents) {
@@ -342,6 +345,7 @@ internal class SessionRunner(
 
     companion object {
         const val PAGE = 200
+        private val CAPTURE_LOCK = Any()
 
         fun effective(g: SyncGrant): List<SyncMessage.SubscribeRoot> {
             val byId = HashMap<WireUuid, Boolean>()

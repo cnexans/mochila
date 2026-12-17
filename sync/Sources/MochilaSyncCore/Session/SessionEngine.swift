@@ -268,6 +268,15 @@ final class SessionRunner {
     /// Exports every document changed since the cursor as a new local revision, unless its content equals the head
     /// (an applied remote revision comes back unchanged and must not echo).
     func captureLocalChanges() throws {
+        // Rounds with different peers run at once; two captures of the same change would each export a sibling
+        // revision of the same head, and the device would then abandon one that a peer already received.
+        try Self.captureLock.withLock { try captureUnlocked() }
+    }
+
+    /// Process-wide: every store in this process captures one at a time (capture is short and local).
+    static let captureLock = NSLock()
+
+    private func captureUnlocked() throws {
         let feed = try adapter.changes(since: try store.generationCursor())
         let author = try store.installation()
         for doc in feed.documents {

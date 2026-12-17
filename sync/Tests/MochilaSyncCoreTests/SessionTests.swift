@@ -505,6 +505,26 @@ final class SessionTests: XCTestCase {
         }
     }
 
+    /// Rounds with two peers start together after one edit: the edit becomes one revision, never two siblings.
+    func testConcurrentRoundsWithTwoPeersCaptureOneRevisionPerEdit() async throws {
+        let c = try TestPeer("c", root: root)
+        try Sessions.grantAll(a, b, epoch: SyncIDs.label("epoch:ab"), also: [c.library])
+        try Sessions.grantAll(a, c, epoch: SyncIDs.label("epoch:ac"), also: [b.library])
+        let d = a.doc("x")
+        try a.adapter.createDoc(d, title: "X")
+        for i in 0..<10 {
+            try a.adapter.setNote(d, note: SyncIDs.label("n"), text: "v\(i)")
+            async let r1 = Sessions.run(a, b)
+            async let r2 = Sessions.run(a, c)
+            _ = await (r1, r2)
+            let ha = try a.store.heads(doc: d).first?.rev
+            XCTAssertEqual(try b.store.heads(doc: d).first?.rev, ha, "edit \(i)")
+            XCTAssertEqual(try c.store.heads(doc: d).first?.rev, ha, "edit \(i)")
+        }
+        let revs = try a.sql.query("SELECT COUNT(*) AS n FROM mochila_sync_revisions WHERE doc = ?", [.text(d.string)]).first?.int("n")
+        XCTAssertEqual(revs, 10)
+    }
+
     // MARK: Transition table
 
     static func samples(_ e: WireUUID, _ h: SHA256Hex) -> [SyncMessageType: SyncMessage] {

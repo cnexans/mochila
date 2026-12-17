@@ -500,6 +500,30 @@ class SessionTest {
         assertTrue("the unverifiable base is reported, not applied", bc.a.received.values.any { it is SyncReceiptOutcome.Conflict })
     }
 
+    @Test
+    fun concurrentRoundsWithTwoPeersCaptureOneRevisionPerEdit() = runBlocking {
+        val c = TestPeer("c", root)
+        Sessions.grantAll(a, b, SyncIds.label("epoch:ab"), listOf(c.library))
+        Sessions.grantAll(a, c, SyncIds.label("epoch:ac"), listOf(b.library))
+        val d = a.doc("x")
+        a.adapter.createDoc(d, "X")
+        for (i in 0 until 10) {
+            a.adapter.setNote(d, SyncIds.label("n"), "v$i")
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                val r1 = async { Sessions.run(a, b) }
+                val r2 = async { Sessions.run(a, c) }
+                r1.await()
+                r2.await()
+            }
+            val ha = a.store.heads(d).firstOrNull()?.rev
+            assertEquals("edit $i", ha, b.store.heads(d).firstOrNull()?.rev)
+            assertEquals("edit $i", ha, c.store.heads(d).firstOrNull()?.rev)
+        }
+        val revs = a.sql.query("SELECT COUNT(*) AS n FROM mochila_sync_revisions WHERE doc = ?", listOf(SyncSqlValue.Text(d.value)))
+            .first().long("n")
+        assertEquals(10L, revs)
+    }
+
     // Transition table
 
     private fun samples(e: WireUuid, h: Sha256Hex): Map<SyncMessageType, SyncMessage> = mapOf(
