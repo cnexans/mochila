@@ -202,7 +202,7 @@ final class SyncE2ESession {
             app.terminate()
             try launch()
             return [:]
-        case "screenshot": return [:]
+        case "screenshot": return try screenshotStep(name: a["name"] as? String ?? "", title: a["title"] as? String ?? "")
         case "quit":
             app.terminate()
             return [:]
@@ -383,7 +383,11 @@ final class SyncE2ESession {
         let capacity = [SyncAccessibilityID.selectionCapacityLocal, SyncAccessibilityID.selectionCapacityRemote]
             .map(element).filter(\.exists)
             // macOS exposes a static text's string as its value, not its label (the iPad as its label): read either.
-            .map { e -> [String: Any] in ["text": self.text(e), "ready": (e.value as? String) != "short"] }
+            // Readiness comes from the line's text (needed ≤ free): no platform exposes a state for it.
+            .map { e -> [String: Any] in
+                let line = self.text(e)
+                return ["text": line, "ready": SyncAccessibilityID.capacityLineReady(line)]
+            }
         let primary = element(SyncAccessibilityID.selectionPrimary)
         let blocked = capacity.contains(where: { $0["ready"] as? Bool == false })
             || element(SyncAccessibilityID.selectionDeficit).exists
@@ -393,9 +397,25 @@ final class SyncE2ESession {
 
     /// Makes sure `item` is ticked (the selection rows' accessibility value is «Seleccionado» / «Sin seleccionar»).
     private func ensureSelected(_ item: XCUIElement, _ title: String) throws {
-        if (item.value as? String) != SyncAccessibilityID.checkedValue { click(item) }
+        if (item.value as? String) != SyncAccessibilityID.checkedValue {
+            _ = reveal(item)
+            click(item)
+        }
         guard waitUntil(5, { (item.value as? String) == SyncAccessibilityID.checkedValue }) else {
             throw Failure("«\(title)» did not stay selected in «Qué sincronizar»")
+        }
+    }
+
+    /// The read-only «… propone sincronizar» row of `title`: it cannot be ticked here (clicking does nothing), so it is
+    /// checked, not toggled. The iPad reads the row's value; macOS exposes no value for this non-interactive row, so it
+    /// reads the selected trait and otherwise accepts the listed row (the proposal lists what the peer proposes).
+    private func ensureProposed(_ item: XCUIElement, _ title: String) throws {
+        switch item.value as? String {
+        case SyncAccessibilityID.checkedValue?: return
+        case SyncAccessibilityID.uncheckedValue?: throw Failure("«\(title)» is listed but not proposed in «… propone sincronizar»")
+        default:
+            if item.isSelected { return }
+            guard text(item).contains(title) else { throw Failure("«\(title)» is not in «… propone sincronizar»") }
         }
     }
 
@@ -443,7 +463,14 @@ final class SyncE2ESession {
             }
             click(review)
             _ = try wait(SyncAccessibilityID.selectionPrimary, 15)
-            if let title, !title.isEmpty { try ensureSelected(try selectionItem(title, timeout), title) }
+            if let title, !title.isEmpty {
+                let item = try selectionItem(title, timeout)
+                if element(SyncAccessibilityID.selectionApproval).exists {
+                    try ensureProposed(item, title)
+                } else {
+                    try ensureSelected(item, title)
+                }
+            }
             let read = selectionCapacity()
             capacity = read.capacity
             snap("selection")
@@ -487,7 +514,9 @@ final class SyncE2ESession {
     private func revoke(_ pin: String, title: String) throws -> [String: Any] {
         try openDevice(pin)
         try tap(SyncAccessibilityID.statusEdit)
-        click(try selectionItem(title))
+        let item = try selectionItem(title)
+        _ = reveal(item)
+        click(item)
         try saveSelection()
         return [:]
     }
@@ -524,8 +553,48 @@ final class SyncE2ESession {
 
     func tap(_ id: String, timeout: TimeInterval = 15) throws {
         let e = try wait(id, timeout)
-        guard waitUntil(5, { e.isHittable }) else { throw Failure("\(id) is not hittable") }
+        // Below the fold of the sync screen's ScrollView (e.g. «Guardar» under a long selection) it is not hittable
+        // until scrolled into view.
+        guard waitUntil(3, { e.isHittable }) || reveal(e) else { throw Failure("\(id) is not hittable") }
         click(e)
+    }
+
+    /// Scrolls the sync screen until `e` is hittable (towards it: up when it is above the visible area, else down).
+    @discardableResult
+    func reveal(_ e: XCUIElement, attempts: Int = 8) -> Bool {
+        if e.isHittable { return true }
+        let screen = element(SyncAccessibilityID.screen)
+        guard screen.exists else { return false }
+        for _ in 0..<attempts {
+            let above = e.frame.maxY < screen.frame.minY
+            #if os(macOS)
+            screen.scroll(byDeltaX: 0, deltaY: above ? 200 : -200)
+            #else
+            if above { screen.swipeDown() } else { screen.swipeUp() }
+            #endif
+            if waitUntil(1, { e.isHittable }) { return true }
+        }
+        return e.isHittable
+    }
+
+    /// The `screenshot` step: a named screenshot, and with a `title`, whether the scope-exit notice
+    /// («Fuera de la selección», `sync.detached.<doc>`) naming it is on screen.
+    private func screenshotStep(name: String, title: String) throws -> [String: Any] {
+        guard !title.isEmpty else {
+            if !name.isEmpty { snap(name) }
+            return [:]
+        }
+        let notices = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "sync.detached."))
+        let named = { () -> XCUIElement? in
+            notices.allElementsBoundByIndex.first { n in
+                n.label.contains(title) || n.descendants(matching: .any)
+                    .matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", title, title)).count > 0
+            }
+        }
+        _ = waitUntil(15) { named() != nil }
+        if let notice = named() { reveal(notice) }
+        if !name.isEmpty { snap(name) }
+        return ["notice": named() != nil]
     }
 
     func click(_ e: XCUIElement) {

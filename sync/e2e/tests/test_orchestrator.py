@@ -729,6 +729,11 @@ class FakeScenarioTests(unittest.TestCase):
             for d in o.DIRECTIONS:
                 self.assertEqual(names[f"{pair}/{d} scope exit: destination title absent from B's database"], "pass")
                 self.assertEqual(names[f"{pair}/{d} scope exit: B keeps the detached child"], "pass")
+                b = o.PAIRS[pair][1 if d == "ab" else 0]
+                if o.platform_of(b) == "android":
+                    self.assertEqual(names[f"{pair}/{d} scope exit: B shows the notice"], "skipped")
+                else:
+                    self.assertEqual(names[f"{pair}/{d} scope exit: B shows the «Fuera de la selección» notice"], "pass")
         shutil.rmtree(art)
 
     def test_wrong_pin_is_an_expected_failure_with_a_report(self):

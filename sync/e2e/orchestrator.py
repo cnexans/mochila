@@ -1324,7 +1324,12 @@ def lienzo_scenarios(ctx: Ctx, titles: list[str]):
               "«E2E Archivo» found in B's DB", b.label, "move-out")
     ctx.check("scope exit: destination title absent from B's diagnostics", "E2E Archivo" not in b.diagnostics(),
               "«E2E Archivo» found in diagnostics", b.label, "move-out")
-    b.send("screenshot", {"name": "detached-notice", "title": "E2E Capítulo"})
+    shown = b.send("screenshot", {"name": "detached-notice", "title": "E2E Capítulo"})
+    if "notice" in shown:
+        ctx.check("scope exit: B shows the «Fuera de la selección» notice", bool(shown["notice"]),
+                  "no sync.detached notice naming «E2E Capítulo» on screen", b.label, "move-out")
+    else:
+        ctx.note("scope exit: B shows the notice", "skipped", f"the {b.platform} driver does not read notices")
     tesis = lienzo_summary(dbs[b.role], "E2E Tesis")
     ctx.check("scope exit: the child left the selected parent on B", tesis is not None and "E2E Capítulo" not in tesis["children"],
               f"children={tesis and tesis['children']}", b.label, "move-out")
@@ -1883,7 +1888,13 @@ class FakeSide(Side):
         self.dev.approved.pop(peer.pin, None)
 
     def _step_screenshot(self, a, t):
-        return {}
+        if not a.get("title") or self.platform == "android":  # like SyncE2EDriver: Android does not read notices
+            return {}
+        db = self.dev.db()
+        try:
+            return {"notice": db.execute("SELECT 1 FROM notices WHERE doc = ?", (a["title"],)).fetchone() is not None}
+        finally:
+            db.close()
 
     def _step_relaunch(self, a, t):
         if self.platform == "android":  # like SyncE2EDriver: the instrumentation lives in the app's process

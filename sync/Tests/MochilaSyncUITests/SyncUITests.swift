@@ -47,6 +47,18 @@ final class SyncUITests: XCTestCase {
         XCTAssertEqual(SyncText.freeSpace(bytes: 850_000_000), "850 MB disponibles")
     }
 
+    /// The e2e driver reads readiness from the capacity line's text: the iPad line with 60 MB free for 106 MB needed is
+    /// short of space (the reader used to answer ready for it).
+    func testCapacityLineReadinessIsReadFromItsText() {
+        let short = SyncCapacitySummary(deviceName: "iPad", downloadMB: 51, peakMB: 106, freeMB: 60, ready: false)
+        let fits = SyncCapacitySummary(deviceName: "Mac", downloadMB: 51, peakMB: 106, freeMB: 106, ready: true)
+        let unknown = SyncCapacitySummary(deviceName: "Mac", downloadMB: 51, peakMB: 106, freeMB: nil, ready: true)
+        XCTAssertEqual(SyncText.capacity(short), "iPad · A descargar 51 MB · Necesita 106 MB · Libres 60 MB")
+        for c in [short, fits, unknown] {
+            XCTAssertEqual(SyncAccessibilityID.capacityLineReady(SyncText.capacity(c)), c.ready, SyncText.capacity(c))
+        }
+    }
+
     func testPairingWindowCountsDownTwoMinutes() {
         XCTAssertEqual(SyncText.expiry(remaining: 120), "Vence en 2:00")
         XCTAssertEqual(SyncText.expiry(remaining: 58.2), "Vence en 0:59")
