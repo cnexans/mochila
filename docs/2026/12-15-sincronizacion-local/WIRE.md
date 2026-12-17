@@ -235,6 +235,12 @@ Rationale: the initiator commits to nA before it sees nB, and the responder fixe
 
 The QR method always works on an open window. A host advertises `pair.sas.v1` in HELLO and opens code-capable windows only if it enables code pairing. Its human security review is pending ([review](REVIEW.md#code-pairing-gate)).
 
+Security review round 2 (2026-12-17):
+
+- Every `ep` host must be local: private or loopback IPv4 (10/8, 172.16/12, 192.168/16, 169.254/16, 127/8), link-local, unique-local or loopback IPv6 (fe80::/10, fc00::/7, ::1), or an mDNS name ending in `.local`. Anything else is `malformed` on decode and on encode, so scanning a QR never connects to an internet host. The emulator harness's 10.0.2.2 and adb-forwarded 127.0.0.1 are local. Hosts drop non-local interface addresses before they encode the QR.
+- A device never pairs with its own key. A scanner whose QR `fp` equals its own pin fails before it connects, with «Este código es de este mismo dispositivo». A pairing session whose TLS peer pin equals the local pin fails with REJECTED.
+- On the listener, an attempt that fails before it presents the QR challenge (wrong or spent challenge, another app or version, a protocol error or a closed connection before PAIR_HELLO is admitted) closes only that connection and counts as one failure. The QR stays on screen until the window closes (three failures, expiry, cancel or success). A failure after the challenge was spent still ends the pairing. Leaving the foreground cancels the window on both platforms.
+
 Forgetting a device closes its open connections and drops its pin and grants. Content already received stays. The listener then refuses that key until a new pairing.
 
 ## Discovery

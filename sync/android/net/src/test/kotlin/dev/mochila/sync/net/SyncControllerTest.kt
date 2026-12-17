@@ -318,6 +318,48 @@ class SyncControllerTest {
         assertFalse(a.controller.state.value.pairing is SyncPairingState.ShowingQr)
     }
 
+    /** Security review round 2: a QR scanned on the device that shows it never pairs it with itself, and never dials. */
+    @Test
+    fun scanningThisDevicesOwnQrFailsWithoutConnecting() = runBlocking {
+        val a = Side()
+        a.controller.lifecycle.handle(SyncLifecycleEvent.Foreground)
+        a.controller.perform(SyncServiceAction.SetEnabled(true))
+        a.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.ShowQr))
+        waitUntil("QR") { a.controller.state.value.pairing is SyncPairingState.ShowingQr }
+        val qr = (a.controller.state.value.pairing as SyncPairingState.ShowingQr).qrText
+        a.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.ScannedQr(SyncPairingUri.decode(qr, "libreta"))))
+        waitUntil("failed") { a.controller.state.value.pairing is SyncPairingState.Failed }
+        assertEquals(SyncController.SELF_PAIRING, (a.controller.state.value.pairing as SyncPairingState.Failed).error.message)
+        assertEquals(0, a.connector.connects.get())
+        assertTrue(a.store.peers().isEmpty())
+    }
+
+    /** Security review round 2: one bad connection (a wrong challenge) closes only that transport; the QR stays up. */
+    @Test
+    fun aWrongChallengeKeepsTheQrWindowOpen() = runBlocking {
+        val mac = Side(name = "Mac")
+        val phone = Side(name = "Pixel")
+        val other = Side(name = "Otro")
+        for (s in listOf(mac, phone, other)) {
+            s.controller.lifecycle.handle(SyncLifecycleEvent.Foreground)
+            s.controller.perform(SyncServiceAction.SetEnabled(true))
+        }
+        mac.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.ShowQr))
+        waitUntil("QR") { mac.controller.state.value.pairing is SyncPairingState.ShowingQr }
+        val qr = (mac.controller.state.value.pairing as SyncPairingState.ShowingQr).qrText
+        val forged = SyncPairingUri.decode(qr, "libreta").copy(challenge = "0".repeat(64))
+        other.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.ScannedQr(forged)))
+        waitUntil("the forged attempt fails") { other.controller.state.value.pairing is SyncPairingState.Failed }
+        Thread.sleep(200)
+        assertTrue("the QR stays up", mac.controller.state.value.pairing is SyncPairingState.ShowingQr)
+        assertTrue(mac.controller.engine!!.state.pairing)
+        phone.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.ScannedQr(SyncPairingUri.decode(qr, "libreta"))))
+        approveBoth(mac, phone)
+        waitUntil("both paired") {
+            mac.controller.state.value.pairing is SyncPairingState.Paired && phone.controller.state.value.pairing is SyncPairingState.Paired
+        }
+    }
+
     @Test
     fun cancellingTheQrClosesThePairingWindow() = runBlocking {
         val a = Side()

@@ -119,7 +119,12 @@ public final class SyncController: SyncService {
         /// The user's answer to the code comparison or to the device approval.
         var code: CheckedContinuation<Bool, Never>?
         var transport: SyncTransport?
+        /// The QR on screen, restored after a responder attempt that failed before presenting its challenge.
+        var qrText: String?
     }
+
+    /// Shown when the scanned QR is this device's own (its pin equals the local identity's).
+    public static let selfPairingMessage = "Este código es de este mismo dispositivo. Escanealo desde el otro dispositivo."
 
     public init(dependencies: SyncControllerDependencies) {
         self.dependencies = dependencies
@@ -453,6 +458,7 @@ public final class SyncController: SyncService {
                     return self.closePairing(.failed(SyncUserError(code: .networkIsolated)))
                 }
                 self.dependencies.diagnostics.record("pairing", [("qr", .flag(true))])
+                run.qrText = text
                 self.state.pairing = .showingQR(qrText: text, expiresAt: window.expires)
                 try? await Task.sleep(nanoseconds: UInt64(max(0, window.expires.timeIntervalSince(self.dependencies.now())) * 1e9))
                 if self.pairing === run, case .showingQR = self.state.pairing {
@@ -462,6 +468,9 @@ public final class SyncController: SyncService {
         case .scannedQR(let payload):
             // The scanning side dials out to the QR's pinned key; it opens no pairing window, so it never accepts
             // untrusted keys and never lifts the pause.
+            if payload.pin == identity.pin {
+                return closePairing(.failed(SyncUserError(code: .pairingRejected, message: Self.selfPairingMessage)))
+            }
             state.pairing = .connecting(peerName: nil)
             let connector = self.connector
             run.task = Task { [weak self] in
@@ -516,6 +525,14 @@ public final class SyncController: SyncService {
         } catch {
             transport.close()
             guard pairing === run else { return }
+            // One bad connection (a wrong challenge, another app, a protocol error before the QR challenge was
+            // presented) never ends the user's pairing: only this transport closes, the failure counts, and the QR
+            // stays up until the window closes (three failures, expiry, cancel).
+            if case .showQR = method, let w = run.window, w.closed == nil, !w.isChallengeSpent, let text = run.qrText {
+                run.transport = nil
+                state.pairing = .showingQR(qrText: text, expiresAt: w.expires)
+                return
+            }
             let code: SyncUserError.Code = switch error as? SyncPairingError {
             case .expired?: .pairingExpired
             case .codeMismatch?: .codeMismatch

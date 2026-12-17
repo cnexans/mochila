@@ -502,7 +502,7 @@ class SyncController(
                 pairingJob = scope.launch {
                     val port = waitForPort(r) ?: return@launch fail(SyncUserError.Code.PEER_NOT_FOUND)
                     if (method == SyncPairingMethod.ShowQr) {
-                        val endpoints = env.localEndpoints(port).take(SyncPairingUri.MAX_ENDPOINTS)
+                        val endpoints = env.localEndpoints(port).filter { SyncPairingUri.isLocal(it.host) }.take(SyncPairingUri.MAX_ENDPOINTS)
                         if (endpoints.isEmpty()) return@launch fail(SyncUserError.Code.NETWORK_ISOLATED)
                         val payload = SyncPairingPayload(
                             app = app, endpoint = endpoints[0], pin = r.identity.pin, challenge = w.challenge,
@@ -523,6 +523,7 @@ class SyncController(
                 refresh()
                 pairingJob = scope.launch {
                     val p = method.payload
+                    if (p.pin == r.identity.pin) return@launch fail(SyncUserError.Code.PAIRING_REJECTED, SELF_PAIRING)
                     if (p.expiresMillis?.let { env.nowMillis() >= it } == true) return@launch fail(SyncUserError.Code.PAIRING_EXPIRED)
                     val deadline = minOf(p.expiresMillis ?: Long.MAX_VALUE, env.nowMillis() + SyncPairingWindow.DURATION_MILLIS)
                     var transport: SyncTransport? = null
@@ -594,6 +595,11 @@ class SyncController(
                 }
             } catch (e: Exception) {
                 transport.close()
+                // One bad connection (a wrong challenge, another app, a protocol error before the QR challenge was
+                // presented) never ends the user's pairing: only this transport closes, the failure counts, and the QR
+                // stays up until the window closes (three failures, expiry, cancel).
+                if (e !is kotlinx.coroutines.CancellationException && synchronized(lock) { window === w } &&
+                    w.closed == null && !w.isChallengeSpent) return@launch
                 failed(e)
             } finally {
                 synchronized(lock) { if (responder === transport) responder = null }
@@ -643,7 +649,7 @@ class SyncController(
         fail(code)
     }
 
-    private fun fail(code: SyncUserError.Code) {
+    private fun fail(code: SyncUserError.Code, message: String? = null) {
         val engine = running?.engine
         synchronized(lock) {
             window?.cancel()
@@ -652,7 +658,7 @@ class SyncController(
             codeAnswer = null
             responder?.close()
             responder = null
-            pairing = SyncPairingState.Failed(SyncUserError(code = code))
+            pairing = SyncPairingState.Failed(SyncUserError(code = code, message = message ?: code.defaultMessage))
         }
         engine?.setPairing(false)
         scope.launch { refresh() }
@@ -874,6 +880,9 @@ class SyncController(
     }
 
     companion object {
+        /** Shown when the scanned QR is this device's own (its pin equals the local identity's). */
+        const val SELF_PAIRING = "Este código es de este mismo dispositivo. Escanealo desde el otro dispositivo."
+
         /** Selected items not covered by a selected ancestor: what a grant names. */
         fun grantedRoots(items: List<SyncSelectionItem>): List<SyncSelectionItem> {
             val byId = items.associateBy { it.id }

@@ -109,7 +109,31 @@ public enum SyncPairingURI {
     }
 
     private static func isValid(_ endpoint: SyncEndpoint) -> Bool {
-        endpoint.port > 0 && isHost(endpoint.host)
+        endpoint.port > 0 && isHost(endpoint.host) && isLocal(endpoint.host)
+    }
+
+    /// RFC «Connection lifecycle» 3: the QR carries a local endpoint, so scanning never connects to the internet.
+    /// Private and loopback IPv4 (10/8, 172.16/12, 192.168/16, 169.254/16, 127/8), link-local, unique-local and
+    /// loopback IPv6 (fe80::/10, fc00::/7, ::1), and mDNS names ending in `.local`. The harness's 10.0.2.2 and
+    /// 127.0.0.1 are private and loopback.
+    public static func isLocal(_ host: String) -> Bool {
+        if host.contains(":") {
+            if host == "::1" { return true }
+            guard let first = host.split(separator: ":", omittingEmptySubsequences: false).first, !first.isEmpty,
+                  first.count <= 4, let v = UInt16(first, radix: 16) else { return false }
+            return v & 0xFFC0 == 0xFE80 || v & 0xFE00 == 0xFC00
+        }
+        if host.hasSuffix(".local") { return host.count > ".local".count }
+        let parts = host.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 4 else { return false }
+        var o: [Int] = []
+        for p in parts {
+            guard !p.isEmpty, p.count <= 3, p.allSatisfy({ $0.isASCII && $0.isNumber }), p == "0" || p.first != "0",
+                  let n = Int(p), n <= 255 else { return false }
+            o.append(n)
+        }
+        return o[0] == 10 || o[0] == 127 || (o[0] == 172 && (16...31).contains(o[1])) || (o[0] == 192 && o[1] == 168)
+            || (o[0] == 169 && o[1] == 254)
     }
 
     /// A lowercase DNS name or IPv4 address, or an IPv6 address (written in brackets in the URI). No zone index.
@@ -136,7 +160,7 @@ public enum SyncPairingURI {
             port = text[text.index(after: colon)...]
             guard !host.contains(":") else { throw SyncPairingPayloadError.malformed("ep") }
         }
-        guard isDecimal(port), port.count <= 5, let number = UInt16(port), number > 0, isHost(String(host)) else {
+        guard isDecimal(port), port.count <= 5, let number = UInt16(port), number > 0, isHost(String(host)), isLocal(String(host)) else {
             throw SyncPairingPayloadError.malformed("ep")
         }
         return SyncEndpoint(host: String(host), port: number)

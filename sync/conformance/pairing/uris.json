@@ -50,6 +50,32 @@
       "challenge": "0000000000000000000000000000000000000000000000000000000000000000",
       "expires": 1,
       "uri": "mochila-sync:1?app=libreta&ep=127.0.0.1:1&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&exp=1"
+    },
+    {
+      "name": "private-ranges",
+      "app": "libreta",
+      "endpoints": [
+        [
+          "172.31.255.254",
+          5584
+        ],
+        [
+          "169.254.10.20",
+          5584
+        ],
+        [
+          "fd12:3456::1",
+          5584
+        ],
+        [
+          "::1",
+          5584
+        ]
+      ],
+      "pin": "d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c",
+      "challenge": "29f44e21a218cce0382e8ba294b37f27ce61575c240805e6940d96a217573fb0",
+      "expires": 1797465600,
+      "uri": "mochila-sync:1?app=libreta&ep=172.31.255.254:5584,169.254.10.20:5584,[fd12:3456::1]:5584,[::1]:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600"
     }
   ],
   "invalid": [
@@ -218,6 +244,54 @@
     {
       "name": "bad-app",
       "uri": "mochila-sync:1?app=Libreta&ep=192.168.1.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
+      "app": "libreta",
+      "error": "malformed"
+    },
+    {
+      "name": "public-ipv4",
+      "uri": "mochila-sync:1?app=libreta&ep=8.8.8.8:443&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
+      "app": "libreta",
+      "error": "malformed"
+    },
+    {
+      "name": "outside-172-16",
+      "uri": "mochila-sync:1?app=libreta&ep=172.32.0.1:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
+      "app": "libreta",
+      "error": "malformed"
+    },
+    {
+      "name": "cgnat-ipv4",
+      "uri": "mochila-sync:1?app=libreta&ep=100.64.0.1:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
+      "app": "libreta",
+      "error": "malformed"
+    },
+    {
+      "name": "public-dns",
+      "uri": "mochila-sync:1?app=libreta&ep=example.com:443&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
+      "app": "libreta",
+      "error": "malformed"
+    },
+    {
+      "name": "bare-hostname",
+      "uri": "mochila-sync:1?app=libreta&ep=mac:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
+      "app": "libreta",
+      "error": "malformed"
+    },
+    {
+      "name": "global-ipv6",
+      "uri": "mochila-sync:1?app=libreta&ep=[2001:db8::1]:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
+      "app": "libreta",
+      "error": "malformed"
+    },
+    {
+      "name": "public-alternate",
+      "uri": "mochila-sync:1?app=libreta&ep=192.168.1.20:5584,8.8.8.8:443&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
+      "app": "libreta",
+      "error": "malformed"
+    },
+    {
+      "name": "ipv4-leading-zero",
+      "uri": "mochila-sync:1?app=libreta&ep=010.0.0.1:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
       "app": "libreta",
       "error": "malformed"
     }

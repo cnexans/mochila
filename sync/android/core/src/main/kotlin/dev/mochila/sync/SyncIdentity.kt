@@ -50,7 +50,7 @@ object SyncPairingUri {
         if (payload.v != 1L) throw SyncPairingPayloadException(SyncPairingPayloadException.Code.UNSUPPORTED_VERSION)
         if (!SyncWire.isAppId(payload.app)) throw malformed("app")
         val endpoints = listOf(payload.endpoint) + payload.alternateEndpoints
-        if (endpoints.size > MAX_ENDPOINTS || !endpoints.all { it.port in 1..65535 && isHost(it.host) }) throw malformed("ep")
+        if (endpoints.size > MAX_ENDPOINTS || !endpoints.all { it.port in 1..65535 && isHost(it.host) && isLocal(it.host) }) throw malformed("ep")
         val challenge = base64Url(payload.challenge) ?: throw malformed("ch")
         val expires = payload.expiresMillis?.takeIf { it >= 0 } ?: throw malformed("exp")
         val ep = endpoints.joinToString(",") { (if (':' in it.host) "[${it.host}]" else it.host) + ":" + it.port }
@@ -85,6 +85,30 @@ object SyncPairingUri {
 
     private fun isDecimal(s: String) = s.isNotEmpty() && s.all { it in '0'..'9' } && (s == "0" || s[0] != '0')
 
+    /**
+     * RFC «Connection lifecycle» 3: the QR carries a local endpoint, so scanning never connects to the internet.
+     * Private and loopback IPv4 (10/8, 172.16/12, 192.168/16, 169.254/16, 127/8), link-local, unique-local and
+     * loopback IPv6 (fe80::/10, fc00::/7, ::1), and mDNS names ending in `.local`. Twin of the Swift check.
+     */
+    fun isLocal(host: String): Boolean {
+        if (':' in host) {
+            if (host == "::1") return true
+            val first = host.substringBefore(':')
+            if (first.isEmpty() || first.length > 4) return false
+            val v = first.toIntOrNull(16) ?: return false
+            return (v and 0xFFC0) == 0xFE80 || (v and 0xFE00) == 0xFC00
+        }
+        if (host.endsWith(".local")) return host.length > ".local".length
+        val parts = host.split(".")
+        if (parts.size != 4) return false
+        val o = parts.map { p ->
+            if (p.isEmpty() || p.length > 3 || !p.all { it in '0'..'9' } || (p != "0" && p[0] == '0')) return false
+            p.toInt().takeIf { it <= 255 } ?: return false
+        }
+        return o[0] == 10 || o[0] == 127 || (o[0] == 172 && o[1] in 16..31) || (o[0] == 192 && o[1] == 168) ||
+            (o[0] == 169 && o[1] == 254)
+    }
+
     /** A lowercase DNS name or IPv4 address, or an IPv6 address (bracketed in the URI). No zone index. */
     private fun isHost(host: String): Boolean {
         if (host.isEmpty() || host.toByteArray().size > 253) return false
@@ -111,7 +135,7 @@ object SyncPairingUri {
         }
         if (!isDecimal(port) || port.length > 5) throw malformed("ep")
         val number = port.toInt()
-        if (number !in 1..65535 || !isHost(host)) throw malformed("ep")
+        if (number !in 1..65535 || !isHost(host) || !isLocal(host)) throw malformed("ep")
         return SyncEndpoint(host, number)
     }
 

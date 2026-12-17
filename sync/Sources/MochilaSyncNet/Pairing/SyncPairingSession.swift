@@ -45,13 +45,17 @@ public final class SyncPairingSession: SyncPairing {
                      platform: SyncPlatform, delegate: SyncPairingDelegate) async throws -> SyncPeer {
         let me = SyncPairMessage.peer(installation: installation, name: deviceName, platform: platform)
         let exchange = Exchange(transport)
+        // A device never pairs with its own key (a QR scanned on the device that shows it, or a loop back to itself).
+        guard transport.peerPin != local.pin else { throw SyncPairingError.rejected }
         switch (transport.role, method) {
         case (.responder, _):
             guard let pairingWindow else { throw SyncPairingError.expired }
             do {
                 return try await respond(exchange, window: pairingWindow, me: me, local: local, delegate: delegate)
             } catch {
-                if !(error is SyncPairingError) || (error as? SyncPairingError) == .rejected { pairingWindow.recordFailure() }
+                // Every failed attempt counts toward the window's three-failure limit (a wrong challenge counts in admit).
+                let e = error as? SyncPairingError
+                if e == nil || e == .rejected || e == .incompatible { pairingWindow.recordFailure() }
                 throw error
             }
         case (.initiator, .scannedQR(let payload)):

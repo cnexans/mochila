@@ -23,6 +23,9 @@ class SyncPairingWindow(
     val openedMillis = nowMillis()
     val expiresMillis get() = openedMillis + DURATION_MILLIS
     private var challengeSpent = false
+
+    /** True once a PAIR_HELLO presented the QR challenge: the QR on screen can no longer pair anyone. */
+    val isChallengeSpent: Boolean @Synchronized get() = challengeSpent
     private var failures = 0
     private var closure: Closure? = null
 

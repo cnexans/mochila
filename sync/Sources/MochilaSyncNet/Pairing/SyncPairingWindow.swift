@@ -76,6 +76,9 @@ public final class SyncPairingWindow: @unchecked Sendable {
         }
     }
 
+    /// True once a PAIR_HELLO presented the QR challenge: the QR on screen can no longer pair anyone.
+    public var isChallengeSpent: Bool { lock.withLock { challengeSpent } }
+
     /// A failed attempt after admission: commitment mismatch, codes that differ, a rejection or a protocol error.
     public func recordFailure() { lock.withLock { failures += 1 } }
 
