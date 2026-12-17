@@ -660,6 +660,31 @@ class SessionTest {
         assertTrue(dir.listFiles()!!.none { it.name.endsWith(".part") })
     }
 
+    @Test
+    fun aSenderRevokeMidObjectStopsTheStreamAndTheReceiverRevokes() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1", image = BIG)
+        var full = 0
+        val r = Sessions.run(a, b, faultsA = SyncFaultTransport.Faults(closeWhen = { f ->
+            if (f.kind == SyncFrameKind.BINARY && f.bodySize == SyncFrameLimits.MAX_BINARY_BODY) {
+                full++
+                if (full == 1) a.store.grants(b.pin).firstOrNull { it.state == SyncGrantState.ACTIVE }?.let {
+                    a.store.saveGrant(it.copy(state = SyncGrantState.REVOKED))
+                }
+            }
+            false
+        }))
+        assertEquals(SyncSessionSummary.End.Cancelled, r.a.end)
+        assertEquals(SyncSessionSummary.End.Cancelled, r.b.end)
+        assertEquals("the rest of the object is not streamed", 1,
+            r.aSent.count { it.kind == SyncFrameKind.BINARY && it.bodySize == SyncFrameLimits.MAX_BINARY_BODY })
+        val tail = r.aMessages.takeLast(2)
+        assertEquals(SyncMessage.Scope(Sessions.EPOCH, SyncScopeState.REVOKE), tail.first())
+        assertTrue("CANCEL follows SCOPE(revoke): $tail", tail.last() is SyncMessage.Cancel)
+        assertNull("the receiver revoked too", b.activeGrant(a))
+        assertNull(b.adapter.snapshot(a.doc("a1")))
+    }
+
     // Transition table
 
     private fun samples(e: WireUuid, h: Sha256Hex): Map<SyncMessageType, SyncMessage> = mapOf(

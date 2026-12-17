@@ -230,7 +230,8 @@ internal class SessionRunner(
                     throw bad
                 }
                 if (message.type !in state.accepted) throw bad
-                if (binary && message.type != SyncMessageType.END && message.type != SyncMessageType.ERROR) throw bad
+                // Inside DATA..END only END, ERROR, CANCEL and SCOPE(revoke) may interrupt the binary frames.
+                if (binary && message.type !in BINARY_INTERRUPTS) throw bad
                 if (message is SyncMessage.ErrorReport && (message.code.closesSession || message.id == null)) {
                     throw SessionStop.Remote(message.code)
                 }
@@ -371,6 +372,7 @@ internal class SessionRunner(
     companion object {
         const val PAGE = 200
         private val CAPTURE_LOCK = Any()
+        private val BINARY_INTERRUPTS = setOf(SyncMessageType.END, SyncMessageType.ERROR, SyncMessageType.CANCEL, SyncMessageType.SCOPE)
 
         fun effective(g: SyncGrant): List<SyncMessage.SubscribeRoot> {
             val byId = HashMap<WireUuid, Boolean>()
@@ -837,7 +839,10 @@ internal class SessionRunner(
                     if (m.hash == p.plan.manifestHash) authorized += sizes.keys
                     send(SyncMessage.DataHeader(m.hash, m.offset, size - m.offset))
                     var offset = m.offset
+                    inFlight = p.plan.id
                     while (offset < size) {
+                        // A local revocation stops the object mid-stream: SCOPE(revoke), then CANCEL.
+                        if (offset > m.offset && !epochStillActive()) stopForLocalScopeChange()
                         val n = minOf(SyncFrameLimits.MAX_BINARY_BODY.toLong(), size - offset).toInt()
                         val chunk = if (m.hash == p.plan.manifestHash) {
                             p.manifestBytes.copyOfRange(offset.toInt(), offset.toInt() + n)
@@ -848,6 +853,7 @@ internal class SessionRunner(
                         sendBinary(chunk)
                         offset += n
                     }
+                    inFlight = null
                     send(SyncMessage.End(m.hash))
                 }
                 is SyncMessage.Committed -> {
@@ -1026,6 +1032,7 @@ internal class SessionRunner(
                         is Incoming.Message -> {
                             val m = item.message
                             if (m is SyncMessage.ErrorReport && m.id == p.id) throw PlanFailure(m.code)
+                            if (m is SyncMessage.Cancel && m.id == p.id) throw SessionStop.Cancelled()
                             if (m !is SyncMessage.End || m.hash != hash || got != first.length) bad()
                             file.fd.sync()
                             if (offset + got == size && staging.digest(hash) == hash) {

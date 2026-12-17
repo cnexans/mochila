@@ -192,7 +192,9 @@ final class SessionRunner {
                 return .binary(frame.body)
             }
             guard let message = try? SyncMessageCodec.decode(frame.body) else { throw SessionStop.send(.protocolViolation) }
-            guard state.accepted.contains(message.type), !(binary && message.type != .end && message.type != .error) else {
+            // Inside DATA..END only END, ERROR, CANCEL and SCOPE(revoke) may interrupt the binary frames.
+            guard state.accepted.contains(message.type),
+                  !(binary && ![.end, .error, .cancel, .scope].contains(message.type)) else {
                 throw SessionStop.send(.protocolViolation)
             }
             switch message {
@@ -833,7 +835,11 @@ final class SessionRunner {
                 if w.hash == p.plan.manifestHash { authorized.formUnion(sizes.keys) }
                 try await send(.data(SyncMessage.DataHeader(hash: w.hash, offset: w.offset, length: size - w.offset)))
                 var offset = w.offset
+                inFlight = p.plan.id
+                defer { inFlight = nil }
                 while offset < size {
+                    // A local revocation stops the object mid-stream: SCOPE(revoke), then CANCEL (WIRE «Session engine» 6).
+                    if offset > w.offset, try !epochStillActive() { try await stopForLocalScopeChange() }
                     let n = min(SyncFrameLimits.maxBinaryBody, size - offset)
                     let chunk = w.hash == p.plan.manifestHash
                         ? p.manifestBytes.subdata(in: offset..<offset + n)
@@ -1071,6 +1077,8 @@ final class SessionRunner {
                     continue attempts
                 case .message(.error(let e)) where e.id == p.id:
                     throw PlanFailure(code: e.code)
+                case .message(.cancel(let id)) where id == p.id:
+                    throw SessionStop.cancelled
                 default:
                     throw SessionStop.send(.protocolViolation)
                 }

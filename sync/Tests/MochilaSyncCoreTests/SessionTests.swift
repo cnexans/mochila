@@ -681,6 +681,38 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasSuffix(".part") }, [])
     }
 
+    /// The sender revokes while an object is streaming: it stops mid-object with SCOPE(revoke) then CANCEL, and the
+    /// receiver revokes its own grant and ends cancelled (hostile H5), committing nothing.
+    func testASenderRevokeMidObjectStopsTheStreamAndTheReceiverRevokes() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1", image: Self.big)
+        final class Revoker: @unchecked Sendable {
+            let store: SQLSyncStore, peer: SHA256Hex
+            var full = 0
+            init(_ store: SQLSyncStore, _ peer: SHA256Hex) { self.store = store; self.peer = peer }
+            func check(_ f: SyncFrame) -> Bool {
+                if f.kind == .binary, f.body.count == SyncFrameLimits.maxBinaryBody {
+                    full += 1
+                    if full == 1, var g = try? store.grants(peer: peer).first(where: { $0.state == .active }) {
+                        g.state = .revoked
+                        try? store.saveGrant(g)
+                    }
+                }
+                return false
+            }
+        }
+        let r = await Sessions.run(a, b, faultsA: .init(closeWhen: Revoker(a.store, b.pin).check))
+        XCTAssertEqual(r.a.end, .cancelled)
+        XCTAssertEqual(r.b.end, .cancelled)
+        let full = r.aSent.filter { $0.kind == .binary && $0.body.count == SyncFrameLimits.maxBinaryBody }.count
+        XCTAssertEqual(full, 1, "the rest of the object is not streamed")
+        let tail = r.aMessages.suffix(2)
+        XCTAssertEqual(tail.first, .scope(SyncMessage.Scope(epoch: Sessions.epoch, state: .revoke)))
+        if case .cancel? = tail.last {} else { XCTFail("CANCEL follows SCOPE(revoke): \(tail)") }
+        XCTAssertNil(try b.activeGrant(a), "the receiver revoked too")
+        XCTAssertNil(try b.adapter.snapshot(a.doc("a1")))
+    }
+
     // MARK: Transition table
 
     static func samples(_ e: WireUUID, _ h: SHA256Hex) -> [SyncMessageType: SyncMessage] {
