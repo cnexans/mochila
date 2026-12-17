@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 /// Libreta for iPad (docs/APP_NOTES.md "iPad"): the shared library and new-notebook sheet, and the Pencil-first
-/// editor (`PadEditorScreen`). Local only: no network, no accounts. Opening `.libreta` / PDF files from Files,
+/// editor (`PadEditorScreen`). No accounts and no internet; the local network only for personal sync, after consent. Opening `.libreta` / PDF files from Files,
 /// AirDrop or «Abrir en…» imports them (`AppModel.open(urls:)`).
 @main
 struct LibretaPadApp: App {
@@ -39,6 +39,8 @@ struct LibretaPadApp: App {
                 PerfLog.flush()
             }
         }
+        // Personal sync runs only in the foreground (RFC «Consent and lifecycle»); stops on inactive or background.
+        .onChange(of: scenePhase, initial: true) { _, phase in app.sync?.setActive(phase == .active) }
     }
 }
 
