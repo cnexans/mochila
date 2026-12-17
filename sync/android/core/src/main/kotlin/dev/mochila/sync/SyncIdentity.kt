@@ -24,16 +24,132 @@ data class SyncPairingPayload(
     val endpoint: SyncEndpoint,
     val pin: Sha256Hex,
     val challenge: String,
+    /** Further addresses of the same listener, tried in order after [endpoint]. */
+    val alternateEndpoints: List<SyncEndpoint> = emptyList(),
+    /** When the pairing window closes (whole seconds). Required in the URI; a scanner refuses an expired code. */
+    val expiresMillis: Long? = null,
 )
 
 class SyncPairingPayloadException(val code: Code, detail: String = "") : Exception("${code.id} $detail".trim()) {
     enum class Code(val id: String) { MALFORMED("malformed"), WRONG_APP("wrong_app"), UNSUPPORTED_VERSION("unsupported_version") }
 }
 
-/** The QR text encoding. Compile-only stub until T3 freezes the URI in WIRE.md and conformance/pairing. */
+/**
+ * The QR text (WIRE.md «Pairing», conformance/pairing):
+ * `mochila-sync:1?app=<app>&ep=<host:port>[,<host:port>…]&fp=<pin hex>&ch=<challenge base64url>&exp=<unix seconds>`.
+ * One canonical form: these five parameters in this order, no percent-encoding, at most four endpoints.
+ */
 object SyncPairingUri {
-    fun encode(payload: SyncPairingPayload): String = throw SyncNotImplemented("SyncPairingUri.encode (T3)")
-    fun decode(text: String, app: String): SyncPairingPayload = throw SyncNotImplemented("SyncPairingUri.decode (T3)")
+    const val SCHEME = "mochila-sync"
+    const val MAX_ENDPOINTS = 4
+    private const val ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+
+    private fun malformed(what: String) = SyncPairingPayloadException(SyncPairingPayloadException.Code.MALFORMED, what)
+
+    fun encode(payload: SyncPairingPayload): String {
+        if (payload.v != 1L) throw SyncPairingPayloadException(SyncPairingPayloadException.Code.UNSUPPORTED_VERSION)
+        if (!SyncWire.isAppId(payload.app)) throw malformed("app")
+        val endpoints = listOf(payload.endpoint) + payload.alternateEndpoints
+        if (endpoints.size > MAX_ENDPOINTS || !endpoints.all { it.port in 1..65535 && isHost(it.host) }) throw malformed("ep")
+        val challenge = base64Url(payload.challenge) ?: throw malformed("ch")
+        val expires = payload.expiresMillis?.takeIf { it >= 0 } ?: throw malformed("exp")
+        val ep = endpoints.joinToString(",") { (if (':' in it.host) "[${it.host}]" else it.host) + ":" + it.port }
+        return "$SCHEME:1?app=${payload.app}&ep=$ep&fp=${payload.pin.value}&ch=$challenge&exp=${expires / 1000}"
+    }
+
+    fun decode(text: String, app: String): SyncPairingPayload {
+        val question = text.indexOf('?')
+        if (!text.startsWith("$SCHEME:") || question < 0) throw malformed("scheme")
+        val version = text.substring(SCHEME.length + 1, question)
+        if (!isDecimal(version)) throw malformed("version")
+        if (version != "1") throw SyncPairingPayloadException(SyncPairingPayloadException.Code.UNSUPPORTED_VERSION)
+        val pairs = text.substring(question + 1).split("&")
+        val names = listOf("app", "ep", "fp", "ch", "exp")
+        if (pairs.size != names.size) throw malformed("parameters")
+        val values = pairs.zip(names).map { (pair, name) ->
+            if (!pair.startsWith("$name=")) throw malformed(name)
+            pair.substring(name.length + 1)
+        }
+        if (!SyncWire.isAppId(values[0])) throw malformed("app")
+        if (values[0] != app) throw SyncPairingPayloadException(SyncPairingPayloadException.Code.WRONG_APP)
+        val endpoints = values[1].split(",").map(::endpoint)
+        if (endpoints.isEmpty() || endpoints.size > MAX_ENDPOINTS) throw malformed("ep")
+        val pin = Sha256Hex.parse(values[2]) ?: throw malformed("fp")
+        val challenge = hex(values[3]) ?: throw malformed("ch")
+        if (!isDecimal(values[4]) || values[4].length > 15) throw malformed("exp")
+        return SyncPairingPayload(
+            app = values[0], endpoint = endpoints[0], pin = pin, challenge = challenge,
+            alternateEndpoints = endpoints.drop(1), expiresMillis = values[4].toLong() * 1000,
+        )
+    }
+
+    private fun isDecimal(s: String) = s.isNotEmpty() && s.all { it in '0'..'9' } && (s == "0" || s[0] != '0')
+
+    /** A lowercase DNS name or IPv4 address, or an IPv6 address (bracketed in the URI). No zone index. */
+    private fun isHost(host: String): Boolean {
+        if (host.isEmpty() || host.toByteArray().size > 253) return false
+        if (':' in host) return host.all { it in '0'..'9' || it in 'a'..'f' || it == ':' || it == '.' }
+        return host.all { it in '0'..'9' || it in 'a'..'z' || it == '.' || it == '-' } &&
+            host[0] != '.' && host[0] != '-' && !host.endsWith(".")
+    }
+
+    private fun endpoint(text: String): SyncEndpoint {
+        val host: String
+        val port: String
+        if (text.startsWith("[")) {
+            val close = text.indexOf(']')
+            if (close < 0 || !text.startsWith(":", close + 1)) throw malformed("ep")
+            host = text.substring(1, close)
+            port = text.substring(close + 2)
+            if (':' !in host) throw malformed("ep")
+        } else {
+            val colon = text.lastIndexOf(':')
+            if (colon < 0) throw malformed("ep")
+            host = text.substring(0, colon)
+            port = text.substring(colon + 1)
+            if (':' in host) throw malformed("ep")
+        }
+        if (!isDecimal(port) || port.length > 5) throw malformed("ep")
+        val number = port.toInt()
+        if (number !in 1..65535 || !isHost(host)) throw malformed("ep")
+        return SyncEndpoint(host, number)
+    }
+
+    /** 64 lowercase hex digits → 43 base64url characters without padding. */
+    internal fun base64Url(hex: String): String? {
+        if (!SyncWire.isSha256(hex)) return null
+        val bytes = ByteArray(32) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+        val out = StringBuilder()
+        var i = 0
+        while (i < bytes.size) {
+            val chunk = bytes.copyOfRange(i, minOf(i + 3, bytes.size))
+            var n = 0
+            chunk.forEachIndexed { k, b -> n = n or ((b.toInt() and 0xFF) shl (16 - 8 * k)) }
+            for (k in 0..chunk.size) out.append(ALPHABET[(n shr (18 - 6 * k)) and 0x3F])
+            i += 3
+        }
+        return out.toString()
+    }
+
+    /** The inverse; only the canonical 43-character form of 32 bytes is accepted. */
+    internal fun hex(text: String): String? {
+        if (text.length != 43) return null
+        var bits = 0L
+        var count = 0
+        val bytes = ArrayList<Int>()
+        for (c in text) {
+            val value = ALPHABET.indexOf(c)
+            if (value < 0) return null
+            bits = (bits shl 6) or value.toLong()
+            count += 6
+            if (count >= 8) {
+                count -= 8
+                bytes.add(((bits shr count) and 0xFF).toInt())
+            }
+        }
+        if (bytes.size != 32 || bits and ((1L shl count) - 1) != 0L) return null
+        return bytes.joinToString("") { "%02x".format(it) }
+    }
 }
 
 /** How the two devices verify each other. */

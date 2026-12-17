@@ -66,3 +66,11 @@ This review compared documents, prototype source and type mappings. The proposed
 | 4 | [Consent lifecycle](RFC.md#consent-and-lifecycle) | Physical device traffic checks |
 | 5 | [Move visibility](RFC.md#lienzo-moves-across-grants) | Interrupted and reordered group application |
 | 6 | [Space reservation](RFC.md#space-reservation) | Low disk during staging and commit |
+
+## Code pairing gate
+
+RFC «Connection lifecycle» 3 gates code pairing on a reviewed protocol and active interception tests. The decision is recorded 2026-12-16, and the [WIRE «Pairing»](WIRE.md#pairing) section specifies the protocol.
+
+- Construction: commit-reveal numeric comparison, as in SAS-MCA and Bluetooth numeric comparison. It is bound to both SPKI pins and to a hash of the PAIR_* transcript, with six digits and three attempts per two-minute window. No TLS exporter is needed, because JBR 21 lacks it.
+- Automated evidence in Swift and Kotlin: shared vectors (`sync/conformance/sas`), honest Swift↔Kotlin pairs with equal codes (`make -C sync interop`), and an in-process relay holding its own key. Over 10,000 seeded runs per language the relay's codes match at most once, against an expectation of 0.01. A reveal that breaks its commitment aborts. Replayed or reordered messages abort. A transcript change alters the code. The window locks after three failures.
+- **Pending:** human security review of the construction by Carlos, and code comparison between two physical devices. Until he signs off, hosts may keep `pair.sas.v1` disabled (`SyncPairingWindow(allowsCode: false)`), which leaves QR pairing unaffected.

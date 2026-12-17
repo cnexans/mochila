@@ -162,6 +162,62 @@ Decided 2026-12-16. The [session transcripts](../../../sync/conformance/sessions
 6. A fetch resumes from the recorded prefix of the pending row when the staged file is at least that long. If the whole-object hash then fails, the fetch restarts once from offset 0. A second failure rejects the plan with INVALID_OBJECT. A side that revokes during a transfer sends SCOPE(revoke) before CANCEL.
 7. CAPACITY counts the apply journal as the sum of the object bytes. The default reserve is 0. Each state accepts only the control messages listed by `SyncSessionState`. Anything else, including a binary frame outside DATA, is ERROR(PROTOCOL) and closes the session.
 
+## Identity and TLS
+
+Decided 2026-12-16. The [certificate vectors](../../../sync/conformance/certs/vectors.json) pin the encoding in Swift and Kotlin.
+
+- Each installation holds one P-256 key per app. Apple has no Ed25519 `SecKey`, so every platform uses P-256 with ECDSA-SHA256. The pin is the lowercase hex SHA-256 of the DER SubjectPublicKeyInfo (91 bytes for an uncompressed point).
+- The certificate is a hand-written DER X.509 v3 without extensions. Its signature algorithm is ecdsa-with-SHA256. Subject and issuer are both `CN=mochila-sync` as a UTF8String. Validity runs from UTCTime `260101000000Z` to GeneralizedTime `99991231235959Z`. The serial is the first 16 bytes of SHA-256(SPKI) with the top two bits set to `01`. The TBS therefore depends on the key alone and carries nothing personal. Peers ignore every field except the key.
+- TLS 1.3 only. Tickets, resumption, early data and false start are off. Each JSSE connection uses a fresh SSLContext on both sides, so no session cache or ticket key outlives it. Both sides must present a certificate. The verifier accepts the peer only if its key hashes to the expected pin. A client expects the pin it was given. A listener expects a trusted pin, or any key while a pairing window is open.
+- A peer counts as authenticated only after its first application frame arrives, never when the connection reports ready. A TLS 1.3 client finishes its handshake before the server checks the client certificate. A read or write that fails before the peer's first frame is therefore reported as an untrusted peer. A wrong, unknown or changed key surfaces as UNAUTHORIZED and is never retried with another key.
+- The TLS exporter is not used, because JBR 21 lacks it. Code pairing binds the keys through the SAS instead.
+
+## Pairing
+
+Decided 2026-12-16. The [QR URIs](../../../sync/conformance/pairing/uris.json), [PAIR_* messages](../../../sync/conformance/pairing/messages.json) and [SAS vectors](../../../sync/conformance/sas/vectors.json) pin this section in Swift and Kotlin.
+
+QR text, one canonical form with exactly these five parameters in this order and no percent-encoding:
+
+```
+mochila-sync:1?app=libreta&ep=192.168.1.20:5584&fp=<64 hex pin>&ch=<43 base64url characters>&exp=<unix seconds>
+```
+
+- `ep` lists one to four `host:port` endpoints separated by commas. A host is a lowercase DNS name or an IPv4 address, or an IPv6 address in brackets without a zone. Ports run from 1 to 65535 without leading zeros.
+- `ch` is the 32-byte challenge in unpadded base64url, and only the canonical encoding is accepted. In memory it is held as 64 hex digits.
+- Decoding checks the scheme and then the version. A version other than 1 is `unsupported_version`. Then come the parameter names and order, the app syntax and the app match (`wrong_app`), then the fields. Every other failure is `malformed`.
+
+PAIR_* messages are JSON frames, `type` first and the other fields in table order. They are decoded strictly, like session messages. They are the only traffic allowed on a connection whose peer key is not trusted yet.
+
+| Message | Fields after `type` |
+| --- | --- |
+| PAIR_HELLO | `v` (1), `app`, `method` (`qr` or `code`), `challenge` (64 hex for `qr`, null for `code`) |
+| PAIR_PEER | `installation` (UUID), `name` (1–64 bytes of UTF-8 display alias), `platform` (mac, ipad, iphone, android or other) |
+| PAIR_COMMIT | `commitment` (64 hex) |
+| PAIR_NONCE, PAIR_REVEAL | `nonce` (64 hex, 32 random bytes) |
+| PAIR_CONFIRM | `accepted` (boolean) |
+| PAIR_ERROR | `code`: EXPIRED, RATE_LIMITED, CHALLENGE_MISMATCH, CODE_MISMATCH, REJECTED, INCOMPATIBLE or PROTOCOL |
+
+The listener shows the QR and opens a window for two minutes. Its TLS verifier accepts a key it does not trust only while that window is open. The window closes at expiry, after a successful pairing, after three failures or on cancel. Failures are wrong or spent challenges, broken commitments, codes the user rejects, rejections and protocol violations.
+
+QR flow. The TLS client is the initiator.
+
+1. The scanner refuses an expired QR. It connects expecting the `fp` pin. TLS fails on any other key, so the challenge never reaches an impostor. It sends `PAIR_HELLO(qr, challenge)`.
+2. The listener spends the challenge on this first attempt, whatever happens next. It answers PAIR_ERROR on a closed window, a wrong or spent challenge, or another app or version. It sends no other metadata in that case.
+3. PAIR_PEER goes from listener to scanner, then from scanner to listener. Each screen asks its user to approve the other device. Each side sends PAIR_CONFIRM with its user's answer and reads the other's. Pairing succeeds only if both approved. Only then does each side store the other's pin, installation, alias and platform. A rejection stores nothing.
+
+Code flow (feature `pair.sas.v1`). This is commit-reveal numeric comparison, the construction of SAS-MCA and Bluetooth numeric comparison. The initiator connects without a pin, and the SAS then binds both keys.
+
+1. `PAIR_HELLO(code, null)`, then PAIR_PEER both ways as above.
+2. The initiator sends `PAIR_COMMIT(SHA-256("mochila-sas-commit-v1" ‖ nA ‖ fpI))`. The responder answers `PAIR_NONCE(nB)`. The initiator then sends `PAIR_REVEAL(nA)`. The responder aborts with CODE_MISMATCH if the reveal does not match the commitment. `fpI` and `fpR` are the raw 32-byte pins the two sides observed in TLS.
+3. The transcript hash is SHA-256 over the wire bytes (length, kind and body) of every frame from PAIR_HELLO through PAIR_NONCE, in protocol order.
+4. Both sides compute SHA-256("mochila-sas-v1" ‖ len(app) as one byte ‖ app ‖ fpI ‖ fpR ‖ nA ‖ nB ‖ transcript hash). They take the first four bytes as a big-endian integer modulo 10^6 and show it as six digits. Each user confirms that the codes match, and that answer is the approval. PAIR_CONFIRM is exchanged as above.
+
+Rationale: the initiator commits to nA before it sees nB, and the responder fixes nB before it sees nA. A relay that re-terminates TLS with its own key changes fpI on one side and fpR on the other. It must also commit towards the responder before it learns nA. It cannot steer both codes, so each attempt succeeds with probability about 10^-6. Three failures close the window. The `len(app)` byte and the two domain labels are additions to the original sketch: they separate the inputs and the commitment from the code. The TLS exporter is not needed. Every other message out of order, replayed or malformed aborts with PROTOCOL.
+
+The QR method always works on an open window. A host advertises `pair.sas.v1` in HELLO and opens code-capable windows only if it enables code pairing. Its human security review is pending ([review](REVIEW.md#code-pairing-gate)).
+
+Forgetting a device closes its open connections and drops its pin and grants. Content already received stays. The listener then refuses that key until a new pairing.
+
 ## Byte vectors
 
 Hexadecimal examples include the big-endian length and kind. Both implementations must decode the same bytes. Whitespace and key order in other valid JSON encodings may differ.

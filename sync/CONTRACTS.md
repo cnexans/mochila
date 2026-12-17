@@ -110,3 +110,5 @@ tests); it never imports another track's unfinished code.
   concurrent proposals). The `SyncSession` stub became the engine (Swift `Session/SessionEngine.swift`, Kotlin
   `Session.kt`); its initializer gains defaulted `clock` and `ids`. The session rules are recorded in WIRE.md
   «Session engine».
+- 2026-12-16 (transport track): `SyncPairingPayload` gains defaulted `alternateEndpoints` and `expires` (Kotlin
+  `expiresMillis`) for the QR `ep` list and `exp`; `SyncPairingURI`/`SyncPairingUri` are implemented. Additive only.

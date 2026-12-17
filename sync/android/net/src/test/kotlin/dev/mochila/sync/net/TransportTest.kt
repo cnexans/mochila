@@ -1,0 +1,232 @@
+package dev.mochila.sync.net
+
+import dev.mochila.sync.Sha256Hex
+import dev.mochila.sync.SyncEndpoint
+import dev.mochila.sync.SyncErrorCode
+import dev.mochila.sync.SyncFrame
+import dev.mochila.sync.SyncFrameKind
+import dev.mochila.sync.SyncFrameLimits
+import dev.mochila.sync.SyncLocalIdentity
+import dev.mochila.sync.SyncRole
+import dev.mochila.sync.SyncTransport
+import dev.mochila.sync.SyncTransportException
+import java.net.InetSocketAddress
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
+import javax.net.ssl.SSLSocket
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+fun newIdentity(): SyncLocalIdentity = SyncCertificate.selfSigned(SyncCertificate.generate())
+
+fun binary(s: String) = SyncFrame(SyncFrameKind.BINARY, s.toByteArray())
+
+class Inbox {
+    val all = CopyOnWriteArrayList<SyncTransport>()
+    suspend fun first(): SyncTransport = withTimeout(5_000) {
+        while (all.isEmpty()) delay(10)
+        all.first()
+    }
+}
+
+class TransportTest {
+    private val connectors = ArrayList<SyncTlsConnector>()
+
+    @After
+    fun tearDown() {
+        connectors.forEach { it.stopListening() }
+    }
+
+    private suspend fun server(
+        identity: SyncLocalIdentity,
+        inbox: Inbox,
+        counter: AtomicInteger? = null,
+        port: Int = 0,
+        acceptable: (Sha256Hex) -> Boolean,
+    ): Pair<SyncTlsConnector, Int> {
+        val connector = SyncTlsConnector(identity, "127.0.0.1")
+        connectors.add(connector)
+        val bound = connector.listen(port, { counter?.incrementAndGet(); acceptable(it) }, { inbox.all.add(it) })
+        return connector to bound
+    }
+
+    private fun local(port: Int) = SyncEndpoint("127.0.0.1", port)
+
+    @Test
+    fun mutuallyPinnedFramesFlowAndAuthenticationWaitsForTheFirstFrame() = runBlocking {
+        val a = newIdentity()
+        val b = newIdentity()
+        val inbox = Inbox()
+        val (_, port) = server(b, inbox) { it == a.pin }
+        val client = SyncTlsConnector(a).connect(local(port), b.pin) as SyncTlsTransport
+        assertEquals(b.pin, client.peerPin)
+        assertEquals(SyncRole.INITIATOR, client.role)
+        assertFalse("ready is not authentication", client.isAuthenticated)
+        client.send(binary("hello"))
+        val server = inbox.first() as SyncTlsTransport
+        assertEquals(a.pin, server.peerPin)
+        assertEquals(SyncRole.RESPONDER, server.role)
+        assertFalse(server.isAuthenticated)
+        assertArrayEquals("hello".toByteArray(), server.receive()!!.body)
+        assertTrue(server.isAuthenticated)
+        val big = SyncFrame(SyncFrameKind.BINARY, ByteArray(SyncFrameLimits.MAX_BINARY_BODY) { 7 })
+        server.send(big)
+        server.send(binary("tail"))
+        assertArrayEquals(big.body, client.receive()!!.body)
+        assertArrayEquals("tail".toByteArray(), client.receive()!!.body)
+        assertTrue(client.isAuthenticated)
+        server.close()
+        assertNull(client.receive())
+        client.close()
+        client.close()
+    }
+
+    @Test
+    fun wrongServerPinIsRefusedBeforeAnyFrame() = runBlocking {
+        val a = newIdentity()
+        val b = newIdentity()
+        val inbox = Inbox()
+        val (_, port) = server(b, inbox) { it == a.pin }
+        try {
+            SyncTlsConnector(a).connect(local(port), newIdentity().pin)
+            fail("connected to a key that is not the pin")
+        } catch (e: SyncTransportException) {
+            assertTrue(e is SyncTransportException.UntrustedPeer)
+            assertEquals(SyncErrorCode.UNAUTHORIZED, e.errorCode)
+        }
+        delay(200)
+        assertTrue(inbox.all.isEmpty())
+    }
+
+    @Test
+    fun rejectedClientReachesReadyButGetsNoFrameAndIsNeverAuthenticated() = runBlocking {
+        val a = newIdentity()
+        val b = newIdentity()
+        val inbox = Inbox()
+        val (_, port) = server(b, inbox) { false }
+        // Usually the client reaches ready and learns of the refusal on its first read; when the refusal overtakes
+        // its Finished, connect itself fails. Either way: no frame, never authenticated, UNAUTHORIZED.
+        repeat(20) {
+            val client = try {
+                SyncTlsConnector(a).connect(local(port), b.pin) as SyncTlsTransport
+            } catch (e: SyncTransportException) {
+                assertEquals(SyncErrorCode.UNAUTHORIZED, e.errorCode)
+                return@repeat
+            }
+            try {
+                client.send(binary("HELLO"))
+            } catch (e: SyncTransportException) {
+                assertEquals(SyncErrorCode.UNAUTHORIZED, e.errorCode)
+            }
+            try {
+                assertNull(client.receive())
+            } catch (e: SyncTransportException) {
+                assertEquals(SyncErrorCode.UNAUTHORIZED, e.errorCode)
+            }
+            assertFalse(client.isAuthenticated)
+            client.close()
+        }
+        assertTrue("the server never hands a rejected client to the engine", inbox.all.isEmpty())
+    }
+
+    @Test
+    fun changedServerKeyForAKnownPeerIsRefused() = runBlocking {
+        val a = newIdentity()
+        val b = newIdentity()
+        val inbox = Inbox()
+        val (first, port) = server(b, inbox) { it == a.pin }
+        SyncTlsConnector(a).connect(local(port), b.pin).close()
+        first.stopListening()
+        val (_, samePort) = server(newIdentity(), inbox, port = port) { it == a.pin }
+        assertEquals(port, samePort)
+        try {
+            SyncTlsConnector(a).connect(local(port), b.pin)
+            fail("a changed key was accepted")
+        } catch (e: SyncTransportException) {
+            assertEquals(SyncErrorCode.UNAUTHORIZED, e.errorCode)
+        }
+    }
+
+    @Test
+    fun tls12IsRefusedBothWays() = runBlocking {
+        val a = newIdentity()
+        val b = newIdentity()
+        val inbox = Inbox()
+        val (_, port) = server(b, inbox) { true }
+        val old = SyncTlsConnector(a).apply { protocols = arrayOf("TLSv1.2") }
+        try {
+            old.connect(local(port), b.pin)
+            fail("TLS 1.2 client accepted")
+        } catch (_: SyncTransportException) {
+        }
+        // Control: 1.2 and 1.3 enabled connects, so the refusal above is about the version.
+        val control = SyncTlsConnector(a).apply { protocols = arrayOf("TLSv1.2", "TLSv1.3") }.connect(local(port), b.pin)
+        control.send(binary("x"))
+        inbox.first()
+        control.close()
+        val accepted = inbox.all.size
+
+        val oldServer = SyncTlsConnector(b, "127.0.0.1").apply { protocols = arrayOf("TLSv1.2") }
+        connectors.add(oldServer)
+        val oldPort = oldServer.listen(0, { true }, { inbox.all.add(it) })
+        try {
+            SyncTlsConnector(a).connect(local(oldPort), b.pin)
+            fail("TLS 1.2 server accepted")
+        } catch (_: SyncTransportException) {
+        }
+        assertEquals(accepted, inbox.all.size)
+    }
+
+    @Test
+    fun everyConnectionRunsAFullHandshakeEvenForAClientThatCachesSessions() = runBlocking {
+        val a = newIdentity()
+        val b = newIdentity()
+        val inbox = Inbox()
+        val checks = AtomicInteger()
+        val (_, port) = server(b, inbox, checks) { it == a.pin }
+        // A client that keeps one SSLContext (and so would offer a ticket if the server issued a usable one).
+        val shared = SyncTls.context(a, SyncTls.PinningTrustManager { true })
+        val perConnection = ArrayList<Int>()
+        repeat(2) {
+            val before = checks.get()
+            val socket = shared.socketFactory.createSocket() as SSLSocket
+            socket.enabledProtocols = arrayOf("TLSv1.3")
+            socket.connect(InetSocketAddress("127.0.0.1", port))
+            socket.startHandshake()
+            socket.outputStream.write(binary("x").encoded())
+            socket.outputStream.flush()
+            withTimeout(5_000) { while (inbox.all.size < perConnection.size + 1) delay(10) }
+            perConnection.add(checks.get() - before)
+            socket.close()
+        }
+        // The trust manager (certificate presented) and the ready check ran on the second connection too.
+        assertEquals(listOf(2, 2), perConnection)
+    }
+
+    @Test
+    fun disconnectClosesLiveTransportsOfThatPeer() = runBlocking {
+        val a = newIdentity()
+        val b = newIdentity()
+        val inbox = Inbox()
+        val (server, port) = server(b, inbox) { it == a.pin }
+        val client = SyncTlsConnector(a).connect(local(port), b.pin)
+        client.send(binary("x"))
+        inbox.first()
+        server.disconnect(a.pin)
+        val after = try {
+            client.receive()
+        } catch (_: SyncTransportException) {
+            null
+        }
+        assertNull(after)
+    }
+}
