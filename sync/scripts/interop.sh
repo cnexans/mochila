@@ -1,5 +1,6 @@
 #!/bin/bash
-# Engine-level interop over 127.0.0.1 TLS 1.3 between the Swift peer and the Kotlin :peer, both directions
+# Transport-level interop over 127.0.0.1 TLS 1.3 between the Swift peer and the Kotlin :peer, both directions
+# (TLS, pinning, pairing and codecs through a fake exchange; the session engine is covered by the apps' sync-interop)
 # (make interop). Usage: scripts/interop.sh <swift-peer> <kotlin-peer>
 # Pins are exchanged through files (trust command) or by pairing (QR or code). Prints one line per check.
 set -u -o pipefail

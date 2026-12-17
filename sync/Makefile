@@ -4,7 +4,8 @@
 #   make swift-test      swift test only
 #   make kotlin-test     Gradle :core and :net tests and the :peer build, with Android Studio's JDK
 #   make conformance     only the corpus-driven suites, in both languages
-#   make interop         Swift peer and Kotlin peer over 127.0.0.1 TLS 1.3, both directions, with pairing
+#   make interop         Swift peer and Kotlin peer over 127.0.0.1 TLS 1.3, both directions, with pairing (transport,
+#                        pinning, pairing and codecs; not the session engine: README «What each interop layer proves»)
 #   make android-build   build the sync-android library and run its JVM unit tests (needs the Android SDK)
 #   make e2e APP=libreta PAIRS=mac-ipad,ipad-ipad,mac-android,ipad-android,android-android
 #                        same-network simulator harness: real Debug builds on the Mac, iPad simulators and emulators
@@ -92,7 +93,7 @@ make-check:
 	done
 	@echo "make-check: OK (help, targets, wrapper, corpus layout)"
 
-# Real TLS 1.3 sessions on 127.0.0.1 between the Swift and Kotlin peers (fake adapter): pins through files, first
+# Real TLS 1.3 connections on 127.0.0.1 between the Swift and Kotlin peers (a fake exchange, not SyncSession): pins through files, first
 # sync then a zero-byte repeat, wrong and changed keys, QR and code pairing, both directions. Outputs stay in
 # .build/interop. See scripts/interop.sh.
 interop:

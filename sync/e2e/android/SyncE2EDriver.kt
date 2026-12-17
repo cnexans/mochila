@@ -49,6 +49,7 @@ abstract class SyncE2EDriver {
 
     private companion object {
         const val SCREENSHOT_SETTLE_MS = 1_000L
+        const val SYNC_NOW_ATTEMPTS = 3
     }
 
     protected val instrumentation get() = InstrumentationRegistry.getInstrumentation()
@@ -181,6 +182,29 @@ abstract class SyncE2EDriver {
         runCatching { n.performScrollTo() }
         n.performClick()
         compose.waitForIdle()
+    }
+
+    /** A round is running for [p]: the progress bar («Mantené ambas apps abiertas») replaces «Sincronizar ahora». */
+    private fun roundRunning(p: Sha256Hex): Boolean =
+        exists("sync.progress") || state.devices.firstOrNull { it.pin == p }?.status is SyncDeviceSummary.Status.Syncing
+
+    /**
+     * «Sincronizar ahora», tolerant of the auto round that starts on resume: the status screen recomposes and
+     * `sync.now` disappears (or detaches mid-click, «node is no longer in the tree») while a round runs. A running
+     * round counts as the requested one (markBaseline already took the byte and contact baseline); otherwise the press
+     * is retried up to [SYNC_NOW_ATTEMPTS] times after the UI settles.
+     */
+    private fun syncNowOnScreen(p: Sha256Hex): JSONObject {
+        var last: Throwable? = null
+        repeat(SYNC_NOW_ATTEMPTS) { attempt ->
+            if (roundRunning(p)) return JSONObject().put("roundInProgress", true)
+            val pressed = runCatching { press("sync.now", if (attempt == 0) 15_000 else 5_000) }
+            if (pressed.isSuccess) return JSONObject().put("attempts", attempt + 1)
+            last = pressed.exceptionOrNull()
+            runCatching { compose.waitForIdle() }
+        }
+        if (roundRunning(p)) return JSONObject().put("roundInProgress", true)
+        throw StepFailure("«Sincronizar ahora» could not be pressed in $SYNC_NOW_ATTEMPTS attempts: ${last?.message}")
     }
 
     private fun openDevice(p: Sha256Hex) {
@@ -333,8 +357,7 @@ abstract class SyncE2EDriver {
             if (a.optBoolean("optional", false) && runCatching { compose.waitUntil(5_000) { exists("sync.now") } }.isFailure) {
                 JSONObject().put("skipped", true) // nothing shared: «Elegir contenido» instead of «Sincronizar ahora»
             } else {
-                press("sync.now")
-                JSONObject()
+                syncNowOnScreen(p)
             }
         }
         "waitUpToDate" -> {

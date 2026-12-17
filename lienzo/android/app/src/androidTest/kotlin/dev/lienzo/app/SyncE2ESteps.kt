@@ -13,8 +13,11 @@ import dev.lienzo.core.Writer
 import dev.lienzo.core.addNote
 import dev.lienzo.core.connect
 import dev.lienzo.core.createBoard
+import dev.lienzo.core.deleteBoard
 import dev.lienzo.core.editItem
 import dev.lienzo.core.moveBoard
+import dev.lienzo.core.restoreTrash
+import dev.lienzo.core.trashEntryForEntity
 import dev.mochila.sync.e2e.SyncE2EDriver
 import org.junit.Rule
 import org.junit.Test
@@ -99,6 +102,11 @@ object LienzoE2EOps {
             op.size >= 2 && op[0] == "edit" -> w.editItem(card(op[1]), ItemPatch(text = arg("--text")))
             op.size >= 3 && op[0] == "connect" -> w.connect(card(op[1]), card(op[2]), label = arg("--label"))
             op.size >= 2 && op[0] == "mv" -> w.moveBoard(board(op[1]), arg("--parent")?.let(::board))
+            op.size >= 3 && op[0] == "board" && op[1] == "rm" -> w.deleteBoard(board(op[2]))
+            // `trash restore <deleted board or card id>` (orchestrator trash_scenario reads the ID from the copied DB)
+            op.size >= 3 && op[0] == "trash" && op[1] == "restore" -> w.restoreTrash(
+                store.trashEntryForEntity(op[2])?.id
+                    ?: throw SyncE2EDriver.StepFailure("no restorable trash entry ${op[2]}"))
             else -> throw SyncE2EDriver.StepFailure("unsupported operation ${op.joinToString(" ")}")
         }
     }

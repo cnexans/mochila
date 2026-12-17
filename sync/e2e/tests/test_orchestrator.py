@@ -282,6 +282,33 @@ class DeadlineScriptTests(unittest.TestCase):
                 os.kill(child, 0)
 
 
+class RunDriverTests(unittest.TestCase):
+    """A hung driver script becomes a HarnessError (its platform is blocked), never a traceback that ends the run."""
+
+    def test_a_timeout_is_a_harness_error(self):
+        import time
+        with tempfile.TemporaryDirectory() as d:
+            script = Path(d) / "hang.sh"
+            script.write_text("#!/bin/bash\nsleep 30\n")
+            script.chmod(0o755)
+            log = Path(d) / "log.txt"
+            started = time.monotonic()
+            with self.assertRaises(o.HarnessError) as ctx:
+                o.run_driver(str(script), "boot", "libreta", log=log, timeout=0.5)
+            self.assertLess(time.monotonic() - started, 10)
+            self.assertIn("timed out after 0.5s", str(ctx.exception))
+            self.assertIn(str(log), str(ctx.exception))
+
+    def test_ios_boot_is_bounded_below_the_driver_timeout(self):
+        import re
+        src = (o.E2E_DIR / "ios_sim.sh").read_text()
+        boot = next(l for l in src.splitlines() if "simctl boot " in l)
+        status = next(l for l in src.splitlines() if "simctl bootstatus" in l)
+        alarms = [int(re.search(r"alarm (\d+); exec @ARGV' xcrun simctl boot", boot).group(1)),
+                  int(re.search(r"alarm (\d+); exec @ARGV' xcrun simctl bootstatus", status).group(1))]
+        self.assertGreater(o.IOS_BOOT_TIMEOUT, sum(alarms))
+
+
 class PrepareTests(unittest.TestCase):
     """Real-driver preparation with the platform drivers stubbed: failures stay per platform."""
 
@@ -303,6 +330,8 @@ class PrepareTests(unittest.TestCase):
             test.calls.append((script, *args))
             if script == "android_emu.sh" and args[0] == "boot" and getattr(test, "android_fails", False):
                 raise o.HarnessError("android_emu.sh boot libreta failed with 1")
+            if script == "ios_sim.sh" and args[0] == "boot" and getattr(test, "ipad_hangs", False):
+                raise o.HarnessError(f"ios_sim.sh boot libreta timed out after {timeout:g}s")
 
         class Lock:
             def __init__(self, *a, **k):
@@ -341,6 +370,17 @@ class PrepareTests(unittest.TestCase):
         self.assertIn("preparation failed", blocked["android"])
         self.assertIn(("ios_sim.sh", "boot", "libreta", "iPad Air 11-inch (M3)"), self.calls)
         self.assertIn(("build.sh", "libreta", "mac"), self.calls)
+
+    def test_a_hung_simulator_boot_blocks_the_ipad_only(self):
+        self.ipad_hangs = True
+        with tempfile.TemporaryDirectory() as d:
+            r = self.runner(Path(d), "mac-ipad,android-android")
+            blocked = {}
+            with contextlib.redirect_stdout(io.StringIO()):
+                r._prepare({"mac", "ipad", "android", "android2"}, blocked)
+        self.assertEqual(set(blocked), {"ipad"})
+        self.assertIn("timed out after 450s", blocked["ipad"])
+        self.assertTrue(any(c[:2] == ("android_emu.sh", "boot") for c in self.calls))
 
     def test_two_emulators_both_boot_read_only(self):
         with tempfile.TemporaryDirectory() as d:
@@ -641,6 +681,20 @@ class SummaryTests(unittest.TestCase):
                     r = subprocess.run([str(cli), "batches", "--status", "pending", "--format", "json", "--home", home],
                                        capture_output=True, text=True, env=env)
                     self.assertEqual(len(json.loads(r.stdout)), 1, "the agent note waits for approval")
+                    # trash_scenario: delete a child board, find it in «Papelera» by title, restore it by its ID.
+                    t = o.TRASH_TITLE
+                    for op in (["board", "new", t, "--parent", "E2E Tesis"], ["add", "note", t, "Nota para la papelera"],
+                               ["board", "rm", t]):
+                        r = subprocess.run([str(cli), *op, "--home", home], capture_output=True, text=True, env=env)
+                        self.assertEqual(r.returncode, 0, f"{app} {op}: {r.stderr}")
+                    self.assertIsNone(o.summarize(app, db, t))
+                    local = o.trashed_board(db, t)
+                    self.assertIsNotNone(local, "the deleted board is listed in the trash")
+                    r = subprocess.run([str(cli), "trash", "restore", local, "--home", home], capture_output=True, text=True,
+                                       env=env)
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    self.assertEqual(o.lienzo_summary(db, t)["texts"], ["Nota para la papelera"])
+                    self.assertIsNone(o.trashed_board(db, t))
 
     def test_snapshot_reads_an_open_wal_database(self):
         with tempfile.TemporaryDirectory() as d:
@@ -800,6 +854,33 @@ class FakeScenarioTests(unittest.TestCase):
                     self.assertEqual(names[f"{pair}/{d} scope exit: B shows the notice"], "skipped")
                 else:
                     self.assertEqual(names[f"{pair}/{d} scope exit: B shows the «Fuera de la selección» notice"], "pass")
+                for check in ("deletion: the board left both libraries", "deletion: B keeps the board in «Papelera»",
+                              f"trash-restore: «{o.TRASH_TITLE}» identical on both sides",
+                              "restore: the board is back on A with its card"):
+                    self.assertEqual(names[f"{pair}/{d} {check}"], "pass", f"{pair}/{d} {check}")
+        shutil.rmtree(art)
+
+    def test_a_remote_deletion_that_skips_the_trash_fails_and_restore_is_not_attempted(self):
+        original = o.FakeDevice.receive_delete
+
+        def drop(self, title):  # the receiver deletes the board outright: nothing left in «Papelera»
+            db = self.db()
+            db.execute("DELETE FROM boards WHERE title = ?", (title,))
+            db.commit()
+            db.close()
+            return 1
+
+        o.FakeDevice.receive_delete = drop
+        try:
+            code, out, art = run("--app", "lienzo", "--pairs", "ipad-ipad", "--directions", "ab")
+        finally:
+            o.FakeDevice.receive_delete = original
+        self.assertEqual(code, 1, out)
+        checks = {c["name"]: c["status"] for c in self.summary(art, "lienzo")["checks"]}
+        self.assertEqual(checks["ipad-ipad/ab deletion: the board left both libraries"], "pass")
+        self.assertEqual(checks["ipad-ipad/ab deletion: B keeps the board in «Papelera»"], "fail")
+        self.assertNotIn("ipad-ipad/ab restore: the board is back on A with its card", checks)
+        self.assertEqual(checks["ipad-ipad/ab revoked by B: B unchanged after A edits"], "pass", "later checks still run")
         shutil.rmtree(art)
 
     def test_wrong_pin_is_an_expected_failure_with_a_report(self):
@@ -993,6 +1074,35 @@ class FakeScenarioTests(unittest.TestCase):
         self.assertIn("android-android", out.getvalue())
         self.assertFalse((art / "20260101-000000").exists())
         shutil.rmtree(art)
+
+
+class AndroidDriverSourceTests(unittest.TestCase):
+    """The Android step driver (compiled only into the apps' androidTest APKs; `./gradlew :app:compileDebugAndroidTestKotlin`
+    builds it)."""
+
+    DRIVER = o.E2E_DIR / "android" / "SyncE2EDriver.kt"
+
+    def body(self, text: str, signature: str) -> str:
+        start = text.index(signature)
+        end = text.find("\n    private fun ", start + len(signature))
+        return text[start:end]
+
+    def test_sync_now_tolerates_the_auto_round_on_resume(self):
+        # Lienzo android-android/ab step 29: the auto round on resume recomposed the status screen and «Sincronizar
+        # ahora» left the tree between finding it and clicking it.
+        text = self.DRIVER.read_text()
+        step = text[text.index('"syncNow" -> {'):text.index('"waitUpToDate" -> {')]
+        self.assertIn("syncNowOnScreen(p)", step)
+        self.assertNotIn('press("sync.now")', step)
+        self.assertLess(step.index("markBaseline(p)"), step.index("syncNowOnScreen(p)"))
+        tolerant = self.body(text, "private fun syncNowOnScreen(")
+        self.assertIn("repeat(SYNC_NOW_ATTEMPTS)", tolerant)
+        self.assertIn("runCatching { press(\"sync.now\"", tolerant)
+        self.assertLess(tolerant.index("roundRunning(p)"), tolerant.index('press("sync.now"'), "a running round counts")
+        running = self.body(text, "private fun roundRunning(")
+        self.assertIn('exists("sync.progress")', running)
+        self.assertIn("Status.Syncing", running)
+        self.assertRegex(text, r"const val SYNC_NOW_ATTEMPTS = 3\b")
 
 
 class AppleStepSourceTests(unittest.TestCase):

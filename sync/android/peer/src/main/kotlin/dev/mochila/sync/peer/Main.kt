@@ -41,7 +41,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 // :peer — the Kotlin side of `make interop` (twin: mochila-sync-peer). Same commands, state layout, fake exchange
-// and key=value output; see Sources/mochila-sync-peer/main.swift.
+// and key=value output; see Sources/mochila-sync-peer/main.swift. The fake exchange is not SyncSession: transport,
+// pinning, pairing and codec interop only (README «What each interop layer proves»).
 
 private val USAGE = """
     usage: peer identity --app <app> --state <dir>
