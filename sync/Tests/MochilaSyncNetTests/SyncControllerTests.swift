@@ -4,7 +4,7 @@ import MochilaSyncCore
 import XCTest
 
 /// Counts every network entry point of a real localhost TLS connector.
-final class RecordingConnector: SyncConnector, @unchecked Sendable {
+final class RecordingConnector: SyncCodePairingConnector, @unchecked Sendable {
     let base: SyncNWConnector
     private let lock = NSLock()
     private var calls: [String: Int] = [:]
@@ -28,6 +28,11 @@ final class RecordingConnector: SyncConnector, @unchecked Sendable {
         let p = try await base.listen(port: port, isAcceptable: isAcceptable, accept: accept)
         lock.withLock { bound = p }
         return p
+    }
+
+    func codePairingConnect(to endpoint: SyncEndpoint) async throws -> SyncTransport {
+        bump("codeConnect")
+        return try await base.codePairingConnect(to: endpoint)
     }
 
     func stopListening() {
@@ -262,6 +267,47 @@ final class SyncControllerTests: XCTestCase {
         XCTAssertEqual(try pad.adapter.allDocs(), [doc], "forgetting keeps received content")
     }
 
+    /// Carlos, 2026-12-17: code (SAS) pairing is enabled on Apple as on Android. Both screens show the same code,
+    /// both confirm, both trust each other; a rejection on either screen pairs nobody.
+    func testCodePairingShowsTheSameCodeOnBothScreensAndPairs() async throws {
+        for confirmBoth in [false, true] {
+            let network = SyncMemoryDiscoveryNetwork()
+            let mac = try device("Mac", network), pad = try device("iPad", network)
+            for d in [mac, pad] {
+                d.controller.setActive(true)
+                await d.controller.perform(.setEnabled(true))
+                try await eventually("listening") { d.controller.engine?.listeningPort != nil }
+            }
+            await mac.controller.perform(.startPairing(.code))
+            await pad.controller.perform(.startPairing(.code))
+            var codes: [SyncSASCode] = []
+            for d in [mac, pad] {
+                try await eventually("code on \(d.controller.dependencies.deviceName)", timeout: 15) {
+                    if case .comparingCode = d.controller.state.pairing { true } else { false }
+                }
+                guard case .comparingCode(let code, _) = d.controller.state.pairing else { return XCTFail() }
+                codes.append(code)
+            }
+            XCTAssertEqual(codes[0], codes[1], "both screens show the same code")
+            XCTAssertEqual(mac.controller.state.devices, [], "nothing is trusted before both confirm")
+            await mac.controller.perform(.confirmCode(true))
+            await pad.controller.perform(.confirmCode(confirmBoth))
+            if confirmBoth {
+                try await eventually("paired") {
+                    if case .paired = mac.controller.state.pairing, case .paired = pad.controller.state.pairing { true } else { false }
+                }
+                XCTAssertEqual(mac.controller.state.devices.map(\.name), ["iPad"])
+                XCTAssertEqual(pad.controller.state.devices.map(\.name), ["Mac"])
+            } else {
+                try await eventually("both fail") {
+                    if case .failed = mac.controller.state.pairing, case .failed = pad.controller.state.pairing { true } else { false }
+                }
+                XCTAssertEqual(mac.controller.state.devices, [])
+                XCTAssertEqual(pad.controller.state.devices, [])
+            }
+        }
+    }
+
     /// e2e harness substitute: with no discovery between the two (separate mDNS networks, like emulators behind NAT),
     /// the side that showed the QR reaches the scanner only through the Debug peer endpoint hint.
     func testTheQRSideReachesTheScannerThroughThePeerEndpointHint() async throws {
@@ -300,8 +346,16 @@ final class SyncControllerTests: XCTestCase {
     /// Both screens ask their user to approve the other device; nothing is trusted before both say yes.
     func approveBoth(_ x: Device, _ y: Device) async throws {
         for d in [x, y] {
-            try await eventually("device approval on \(d.controller.dependencies.deviceName)") {
-                if case .approvingPeer = d.controller.state.pairing { true } else { false }
+            do {
+                try await eventually("device approval on \(d.controller.dependencies.deviceName)") {
+                    if case .approvingPeer = d.controller.state.pairing { true } else { false }
+                }
+            } catch {
+                for e in [x, y] {
+                    print("PAIRING \(e.controller.dependencies.deviceName): \(e.controller.state.pairing)\n"
+                          + e.controller.diagnosticsLines.joined(separator: "\n"))
+                }
+                throw error
             }
         }
         XCTAssertEqual(x.controller.state.devices, [], "no device is trusted before the approvals")

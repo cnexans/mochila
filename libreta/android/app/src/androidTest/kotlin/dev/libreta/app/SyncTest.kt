@@ -52,7 +52,7 @@ class SyncTest {
     }
 
     @Test
-    fun codePairingIsHiddenInTheProduct() {
+    fun codePairingCanBeHiddenByTheHost() {
         show(Scenario.NO_DEVICES, SyncRoute.Pair, codePairing = false)
         compose.onNodeWithTag("sync.pair.showQr").assertIsDisplayed()
         compose.onNodeWithTag("sync.pair.code").assertDoesNotExist()

@@ -132,10 +132,10 @@ class SyncController(
             (c as? SyncTlsConnector)?.connectForCodePairing(e) ?: throw SyncPairingException(SyncPairingException.Code.INCOMPATIBLE)
         },
         /**
-         * Code (SAS) pairing in the product UI. Off until the human security review signs it off (REVIEW.md «Code
-         * pairing gate»), as on Apple; the SAS engine tests keep covering it.
+         * Code (SAS) pairing. On by default since 2026-12-17: Carlos released it without active-interception tests and
+         * accepted the residual risk (REVIEW.md «Code pairing gate»), on Apple as on Android.
          */
-        val codePairing: Boolean = false,
+        val codePairing: Boolean = true,
         /** How long a peer's proposal waits for this user's decision inside a round. */
         val decisionTimeoutMillis: Long = 100_000,
         /**
@@ -532,8 +532,7 @@ class SyncController(
         val r = ensureRunning()
         cancelPairing()
         if (method == SyncPairingMethod.Code && !env.codePairing) {
-            // Code (SAS) pairing stays off until its security review is signed off (REVIEW.md «Code pairing gate»),
-            // as on Apple; QR pairing covers every pair.
+            // A host may still turn code (SAS) pairing off; QR pairing covers every pair.
             return fail(SyncUserError.Code.PAIRING_REJECTED)
         }
         when (method) {
