@@ -264,3 +264,52 @@ Skipped:
 - A test that a download which does not fit blocks approval with the real controller (see the reconciliation above).
 
 Still open (from the track notes in the merge commits): WANT_BRANCH and review-mode plans (divergence is CONFLICT only), `keep_deleted`, Libreta and Lienzo `admitsNew`, a separate wire code for a deferred apply, Lienzo move groups, `exit` and per-peer projection, the Lienzo descendant-board delete, the duplicates preview in the proposal flow, review edit times, the iPad device name, Mac-to-Mac pairing while code pairing is gated, and the Android Compose sync screens in the e2e driver.
+
+## 2026-12-17 — Wave fix-2 integration
+
+Six fix-round-2 tracks were merged into `feat/sincronizacion-local-0.2.0` one at a time with `--no-ff`:
+
+- `593edb7` engine (`sync/fix2-engine`): only `committed`/`stored` receipts are final (a conflict receipt is decided again); divergence and unknown bases go to review in the same round (PLAN mode=review with `base`, STORED through the review ledger, `SyncSessionEvent.reviewOpened`); CAPACITY no longer gates the session (`ERROR(NO_SPACE, id)` per plan that does not fit, free space rechecked before each WANT); list caps and saturating totals; deleted documents acknowledged by the peer stay in scope; apply side effects are not local edits; a 64-request WANT_HISTORY window; `discoveryQuiet`; `hasKeyChanged`; Lienzo generation offset and `synchronous=FULL`; Libreta exports a waiting parent whatever the visibility.
+- `b6f4c1b` security (`sync/fix2-security`): configurable peer caps (`maxPeerEntries`, `maxPeerPlans`), `narrowed` (a peer never widens recursion), pairing challenge spent once, local-only QR hosts, trust replaces pins of the same installation with a key-changed notice, self-pairing message, only active grants widen export visibility, REVIEW.md «Accepted exceptions».
+- `e3fff4f` libreta (`sync/fix2-libreta`): the placement test failure from fix-1 fixed, `collectObjects` on enable and after purge, streamed asset hashing, settable `supportedTypes`, hidden `libreta sync serve --without-type`.
+- `9831937` lienzo (`sync/fix2-lienzo`): «Both» and «Destination only» board moves converge in one round, untracked apply (`Writer.tracksSyncChanges`), `planOrder`, synced deletions kept in scope, `enable` raises generation 0 to 1, boards missing an asset file are deferred, `synchronous=FULL`.
+- `4a3f806` ui (`sync/fix2-ui`): ROOTS entries carry optional `bytes` so the receiver blocks approval for lack of space, remote revoke/decline notices, duplicates listed with a proposal and linked only on «Vincular», status page with offer, scope and documents, «A descargar N MB».
+- `b956d6a` harness (`sync/fix2-harness`): Debug `peerEndpoint` hint for NAT pairs, partial `summary.json` after every pair (`complete`), mid-step screenshots, Android driver on the Compose screens, QR field without autocorrection, Libreta `sync-layers`, `review-step.sh check`, `docs/.../e2e/` ignored.
+
+Conflict resolutions, kept in the merge commits:
+
+- Peer list caps (`SessionEngine.swift`, `Session.kt`): security's configurable `config.maxPeerEntries`/`maxPeerPlans` are the live limits; the engine's public `SessionRunner.maxListEntries`/`MAX_LIST_ENTRIES` stay and now equal the configuration default. HEADS counts every received entry (security), the PLAN guard keeps the engine's review rule (apply, or any mode with a `base`). The duplicate `total(_:)` added by both tracks was kept once.
+- Scope narrowing: the engine's `covered`/`coveredByName` decides coverage (a recursive root is never judged through this device's own documents); security's `narrowed` still caps the adopted roots' recursion. WIRE: the engine's text is «Session engine» 10, security's is 11, cross-referenced.
+- Lienzo change feed: both generation-0 fixes are kept. The adapter cursor is the store generation plus one (engine) and `enable` also raises 0 to 1 (lienzo); the missing-asset deferral was converted to cursor units (`min(current, mark)`). The engine's gen-0 tests now reset the store generation to 0 after `enable` to keep covering a library enabled by an older build.
+- Lienzo `planOrder`: both tracks added one with opposite orders for live boards. The lienzo track's order (deleted-in-place first, live parents first, then unheld, then deleted deepest first) was kept with its tests; the engine's deepest-first draft was dropped (its side-effect concern is covered by untracked apply). WIRE rule 10 points to the Lienzo plan-order bullet.
+- Libreta and Lienzo WIRE visibility text keeps security's «active grants only»; the libreta and lienzo tracks' new bullets are kept.
+- Controllers: Swift handles both `.reviewOpened` (engine) and the remote revoke notice (ui); the Kotlin companion keeps `keyChangedMessage`/`SELF_PAIRING` (security) and `remoteRevoked`/`remoteDeclined` (ui); `paired` keeps security's pin replacement and dials `endpoint ?: env.peerEndpoint()` (harness). Both tracks' controller tests are kept.
+- e2e driver and orchestrator: the harness's on-screen helpers (`tick`, `withCapacity`, `capacityOf`, `_capacity`) are kept, with the ui track's «A descargar» wording.
+- MANUAL-DEVICE-TESTS.md: both tracks' Lienzo checks; the known gaps now say divergence opens «Revisar versiones» since fix-2.
+
+Integration fix:
+
+- `dadebae` the security merge had taken the apply-only PLAN guard in `Session.kt`, so Kotlin answered PROTOCOL to review plans (4 `:core:test` failures, including transcript `05-divergent.json`). Restored the engine rule next to `maxPeerPlans`, as in Swift.
+
+Verification at `dadebae` on the macOS host (Swift 6.2.3; JVM 17 from the Android Studio JBR):
+
+- sync: `swift test` 237 tests, 0 failures (serial run). Kotlin `:core:test` 168, `:net:test` 52, 0 failures. `make -C sync conformance make-check` passed. `make -C sync interop`: 32 passed, 0 failed.
+- Libreta: `swift test` 281 tests; Android `:core:test` 98 (8 skipped, no CLI) and `:sync:test` 43 (7 skipped, no CLI), 0 failures. The fix-1 placement failure (`testNotebookWaitsForItsFolderWithoutPlaceholder`, both languages) now passes. `make -C libreta sync-interop`: 7 tests passed.
+- Lienzo: `swift test` 357 tests, 0 failures (the source-only move test is skipped unless `LIENZO_SYNC_SOURCE_ONLY_MOVE=1`). Android `:core:test` 123 (2 skipped), `:sync:test` 49 (6 skipped), 0 failures. `make -C lienzo sync-interop` passed.
+- Apps: `sync/e2e/build.sh <app> mac|ipad` built Libreta and Lienzo for macOS and the iOS Simulator; `:app:assembleDebug` and `:app:compileDebugAndroidTestKotlin` built for both Android apps.
+- Lecturas: `scripts/review-step.sh core` passed at `dadebae` (with `status.showUntrackedFiles=no` for the untracked `.claude/`).
+
+Failed (load-dependent, passed on rerun; not fixed):
+
+- First parallel `swift test` run of sync, alongside the Libreta and Lienzo suites: `SyncControllerTests.testPairSelectSyncPauseAndForget` («timed out waiting for manual round») and `testStatusShowsTheOfferTheScopeAndARemoteRevocation` («timed out waiting for device approval»). The 17 controller tests passed alone, and the full sync suite passed serially.
+- Same parallel run of Libreta: `InkPerformanceTests` thresholds (`test_outlineOf2000PointStroke` 58 ms vs 40, `test_preciseEraserScrubScalesWithThePathNearEachStroke` 636 ms vs 400). All 4 passed alone.
+
+Blocked:
+
+- Same-network simulator and emulator runs (`make -C sync e2e`): not attempted here. They need the GUI lock, the simulators and e2e emulators, and Carlos must grant Local Network to the Debug Libreta and Lienzo apps for the mac pairs.
+
+Skipped:
+
+- XCUITest, iPad UI and Android instrumentation runs (compiled only), Lecturas `scripts/review-step.sh full`, `make -C libreta sync-perf`, and `:android:testDebugUnitTest` of `sync/android`.
+
+Still open (from the track notes in the merge commits): Lienzo source-only move (UNAUTHORIZED), move groups, `exit` and per-peer projection; Lienzo `lienzo_sync_objects` is never collected; a board deferred for a missing asset is not counted as pending; linking a duplicate does not open «Revisar versiones»; no wire NO_SPACE reason in SCOPE; `keyChanged` for a trusted alias presenting a new key outside pairing; Android emulators sharing one identity pin and the iPad pair's QR expiring after injection (harness); offline conflict across a restart, trash/restore and A→B→C e2e steps; a Mac whose first IPv4 is non-private (Tailscale CGNAT) now fails QR display with `networkIsolated`; Kotlin lets the receiver narrow a proposal by declining and proposing back, Swift does not; WIRE.md «pending implementation» for cross-language PDF/board round trips.
