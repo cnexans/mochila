@@ -11,7 +11,7 @@ import SystemConfiguration
 /// Where the main area is when it does not show a board: the sync screens or the synchronized «Papelera».
 enum SyncDestination: Hashable {
     case sync(SyncRoute)
-    /// Placeholder until M28/M30 list synchronized deletions here.
+    /// The synchronized deletions (M28 recoverable trash, through `SyncService.state.trash`).
     case trash
 
     /// The sidebar selection tag (board ids never contain «:»).
@@ -22,6 +22,7 @@ enum SyncDestination: Hashable {
         case .sync(.pairing): return "sync:pairing"
         case .sync(.status(let pin)): return "sync:status:\(pin)"
         case .sync(.selection(let pin)): return "sync:selection:\(pin)"
+        case .sync(.review(let id)): return "sync:review:\(id)"
         }
     }
 
@@ -34,6 +35,7 @@ enum SyncDestination: Hashable {
         case ("pairing", nil): self = .sync(.pairing)
         case ("status", let pin?): self = .sync(.status(pin))
         case ("selection", let pin?): self = .sync(.selection(pin))
+        case ("review", let id?): self = .sync(.review(id))
         default: return nil
         }
     }
@@ -141,6 +143,13 @@ final class SyncAppHost {
     func outOfSelectionPeer(boardId: String) -> SHA256Hex? {
         guard let id = wireID(boardId) else { return nil }
         return service.state.outOfSelection[id]
+    }
+
+    /// Whether `boardId` is inside some pair's approved selection: deleting it first explains that the deletion
+    /// reaches its subtree on every device that syncs it (PRD «Deletion and recovery»).
+    func isSynced(boardId: String) -> Bool {
+        guard service.state.consent == .on, let id = wireID(boardId) else { return false }
+        return service.state.synced.contains(id)
     }
 
     /// Lifecycle hooks (macOS AppDelegate active / resign, iPad scenePhase). The controller browses, advertises,

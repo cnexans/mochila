@@ -23,6 +23,8 @@ public enum SyncFakeScenario: String, CaseIterable, Sendable {
     case unsupportedType
     /// Up to date, with item 12 (a child document or board) outside this device's selection.
     case outOfSelection
+    /// Up to date, with item 12 moved out of the pair's selection on the iPad: a detached local copy.
+    case scopeExit
 }
 
 /// A scripted `SyncService` for UI work, previews and tests. Deterministic: fixed IDs, names, sizes and clock.
@@ -128,6 +130,7 @@ public final class FakeSyncService: SyncService {
             s.devices = [device(.syncing(bytes: 12 * mb, of: 50 * mb))]
         case .upToDate:
             s.devices = [device(.upToDate)]
+            s.synced = Set((10...13).map(uuid))
         case .paused:
             s.paused = true
             s.devices = [device(.pending(documents: 2))]
@@ -139,7 +142,8 @@ public final class FakeSyncService: SyncService {
             let t = items(app: app, selected: true)[1].title
             s.reviews = [SyncReviewItem(id: uuid(30), doc: uuid(11), title: t, peerName: "iPad",
                                         waiting: scenario == .reviewWaiting, localSummary: "Editado en este dispositivo",
-                                        remoteSummary: "Editado en iPad")]
+                                        remoteSummary: "Editado en iPad", localEditedAt: now.addingTimeInterval(-1680),
+                                        remoteEditedAt: now.addingTimeInterval(-1320))]
         case .trash:
             s.devices = [device(.upToDate)]
             let t = items(app: app, selected: true)[2].title
@@ -147,10 +151,16 @@ public final class FakeSyncService: SyncService {
                                      receivedAt: now.addingTimeInterval(-86400),
                                      expiresAt: now.addingTimeInterval(29 * 86400), affected: 1)]
         case .unsupportedType:
-            s.devices = [device(.error(SyncUserError(id: uuid(92), code: .unsupportedType, peer: ipad)))]
+            let t = items(app: app, selected: true)[1].title
+            s.devices = [device(.error(SyncUserError(id: uuid(92), code: .unsupportedType, peer: ipad, document: t,
+                                                     pendingType: "imagen v2")))]
         case .outOfSelection:
             s.devices = [device(.upToDate, documents: 1)]
             s.outOfSelection = [uuid(12): ipad]
+        case .scopeExit:
+            s.devices = [device(.upToDate, documents: 2)]
+            let t = items(app: app, selected: true)[2].title
+            s.detached = [SyncDetachedItem(id: uuid(94), doc: uuid(12), title: t, peerName: "iPad")]
         }
         return s
     }
@@ -230,6 +240,7 @@ public final class FakeSyncService: SyncService {
             s.trash.removeAll { $0.doc == doc }
         case .dismissError(let id):
             s.errors.removeAll { $0.id == id }
+            s.detached.removeAll { $0.id == id }
         case .editSelection(let peer):
             if !s.proposals.contains(where: { $0.peer == peer }), let d = s.devices.first(where: { $0.pin == peer }) {
                 var p = approved[peer] ?? Self.proposal(app: app, selected: false, freeMB: 5000)

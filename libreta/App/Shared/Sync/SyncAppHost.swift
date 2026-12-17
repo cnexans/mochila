@@ -12,7 +12,8 @@ import MochilaSyncUI
 /// «Network policy for personal sync»).
 ///
 /// - `MOCHILA_SYNC_FAKE=<scenario>` (UI tests, `SyncFakeScenario` raw values) starts `FakeSyncService` in that
-///   scenario: it opens no sockets.
+///   scenario: it opens no sockets. `MOCHILA_SYNC_FAKE_FOLDER=<folder id>` maps that local folder to the fake's
+///   item 10 (synchronized in `upToDate`).
 /// - Otherwise the real `SyncController` runs over the library: off until the user allows «sincronización en la red
 ///   local»; then Bonjour `_mochila._tcp`, the TLS listener and rounds only while the app is active and not paused.
 ///   The identity is a P-256 key in the Keychain (in memory under `LIBRETA_UI_TESTING=1`, so UI tests never touch
@@ -28,13 +29,23 @@ final class SyncAppHost {
     let controller: SyncController?
     /// Unsaved editor state the adapter must not write under (RFC «defer if unsaved edits exist»).
     let probe: SyncEditorProbe
+    /// Local folder or notebook id → wire document ID (the adapter's mapping).
+    private let wireID: (String) -> WireUUID?
 
     init(service: any SyncService, config: SyncUIConfig, controller: SyncController? = nil,
-         probe: SyncEditorProbe = SyncEditorProbe()) {
+         probe: SyncEditorProbe = SyncEditorProbe(), wireID: @escaping (String) -> WireUUID? = { WireUUID($0) }) {
         self.service = service
         self.config = config
         self.controller = controller
         self.probe = probe
+        self.wireID = wireID
+    }
+
+    /// Whether the folder is inside some pair's approved selection: moving it to the Papelera first explains that
+    /// the deletion reaches its subtree on every device that syncs it (PRD «Deletion and recovery»).
+    func isSynced(folderId: String) -> Bool {
+        guard service.state.consent == .on, let id = wireID(folderId) else { return false }
+        return service.state.synced.contains(id)
     }
 
     static func make(environment: [String: String] = ProcessInfo.processInfo.environment,
@@ -51,7 +62,9 @@ final class SyncAppHost {
         #endif
         if let raw = environment["MOCHILA_SYNC_FAKE"], let scenario = SyncFakeScenario(rawValue: raw) {
             config.now = SyncUIConfig.clock(startingAt: FakeSyncService.now)
-            return SyncAppHost(service: FakeSyncService(scenario: scenario, app: "libreta"), config: config)
+            let folder = environment["MOCHILA_SYNC_FAKE_FOLDER"]
+            return SyncAppHost(service: FakeSyncService(scenario: scenario, app: "libreta"), config: config,
+                               wireID: { $0 == folder ? FakeSyncService.uuid(10) : WireUUID($0) })
         }
         guard let store else { return nil }
         let probe = SyncEditorProbe()

@@ -70,4 +70,35 @@ public enum SyncAccessibilityID {
     // «Fuera de la selección» (Lienzo cards)
     public static func outOfSelection(_ id: String) -> String { "sync.outOfSelection.\(id)" }
     public static func extendSelection(_ id: String) -> String { "sync.extendSelection.\(id)" }
+
+    // «Revisar versiones»
+    public static func reviewRow(_ id: String) -> String { "sync.review.row.\(id)" }
+    public static func reviewOpen(_ id: String) -> String { "sync.review.open.\(id)" }
+    public static let reviewLocal = "sync.review.local"
+    public static let reviewRemote = "sync.review.remote"
+    public static let reviewBoth = "sync.review.both"
+    public static let reviewOutcome = "sync.review.outcome"
+    public static let reviewLater = "sync.review.later"
+    public static let reviewApply = "sync.review.apply"
+    public static let reviewWaiting = "sync.review.waiting"
+    public static let reviewBack = "sync.review.back"
+
+    // Synchronized Papelera
+    public static let trashSection = "sync.trash.section"
+    public static let trashRetention = "sync.trash.retention"
+    public static let trashNotice = "sync.trash.notice"
+    public static func trashItem(_ doc: String) -> String { "sync.trash.item.\(doc)" }
+    public static func trashRestore(_ doc: String) -> String { "sync.trash.restore.\(doc)" }
+
+    // «Actualización necesaria», «… está sin conexión»
+    public static let statusRetry = "sync.status.retry"
+    public static let statusPendingDocument = "sync.status.pendingDocument"
+    public static let statusUpdateNotice = "sync.status.updateNotice"
+    public static let statusOffline = "sync.status.offline"
+    public static let statusConnectQR = "sync.status.connectQR"
+
+    // Scope exit and subtree deletion
+    public static func detached(_ doc: String) -> String { "sync.detached.\(doc)" }
+    public static let subtreeConfirm = "sync.subtree.confirm"
+    public static let subtreeCancel = "sync.subtree.cancel"
 }

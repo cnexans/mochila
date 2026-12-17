@@ -13,6 +13,10 @@ data class SyncUserError(
     val code: Code,
     val peer: Sha256Hex? = null,
     val message: String = code.defaultMessage,
+    /** The blocked document's title, for «Actualización necesaria» (UNSUPPORTED_TYPE); null otherwise. */
+    val document: String? = null,
+    /** What the document is waiting for, shown after «Pendiente · » («imagen v2»); null when unknown. */
+    val pendingType: String? = null,
 ) {
     enum class Code(val defaultMessage: String) {
         PERMISSION_DENIED("Sin acceso a la red local. Permití la red local en Ajustes para sincronizar."),
@@ -102,6 +106,9 @@ data class SyncReviewItem(
     val waiting: Boolean,
     val localSummary: String,
     val remoteSummary: String,
+    /** When each version was saved, for the previews; null when unknown. */
+    val localEditedAtMillis: Long? = null,
+    val remoteEditedAtMillis: Long? = null,
 )
 
 /** «Papelera». [deletedBy] is null when deleted on this device. */
@@ -115,6 +122,12 @@ data class SyncTrashItem(
 ) {
     val id get() = doc
 }
+
+/**
+ * A scope exit: a document that left a pair's selection on the other device. The local copy stays, detached, and no
+ * longer syncs with [peerName]; the destination is never named. Dismissed with [SyncServiceAction.DismissError].
+ */
+data class SyncDetachedItem(val id: WireUuid, val doc: WireUuid, val title: String, val peerName: String)
 
 /** Everything the sync screens render. */
 data class SyncServiceState(
@@ -132,6 +145,10 @@ data class SyncServiceState(
      * silently).
      */
     val outOfSelection: Map<WireUuid, Sha256Hex> = emptyMap(),
+    /** Scope exits to tell the user about («… salió de la selección»). */
+    val detached: List<SyncDetachedItem> = emptyList(),
+    /** Local folders, boards and documents inside some pair's approved selection: deleting one explains the subtree. */
+    val synced: Set<WireUuid> = emptySet(),
 )
 
 /** Every user action. */
@@ -149,6 +166,7 @@ sealed interface SyncServiceAction {
     data class Forget(val peer: Sha256Hex) : SyncServiceAction
     data class ResolveReview(val id: WireUuid, val choice: SyncReviewChoice) : SyncServiceAction
     data class Restore(val doc: WireUuid) : SyncServiceAction
+    /** Dismisses an error or a scope-exit notice ([SyncDetachedItem]) with that ID. */
     data class DismissError(val id: WireUuid) : SyncServiceAction
     /** «Editar» / «Ampliar selección»: open a draft prefilled with the pair's current selection. */
     data class EditSelection(val peer: Sha256Hex) : SyncServiceAction

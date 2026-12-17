@@ -80,7 +80,7 @@ class ContractTest {
         val swift = listOf(
             "off", "permissionDenied", "noDevices", "pairingQR", "pairingCode", "proposalEmpty", "proposalNoSpace",
             "proposalReady", "syncing", "upToDate", "paused", "unreachable", "reviewWaiting", "reviewReady", "trash",
-            "unsupportedType", "outOfSelection",
+            "unsupportedType", "outOfSelection", "scopeExit",
         )
         val snake = swift.map { it.replace(Regex("([a-z])([A-Z])"), "$1_$2").uppercase() }
         assertEquals(snake, FakeSyncService.Scenario.entries.map { it.name })
@@ -142,5 +142,21 @@ class ContractTest {
         val syncing = FakeSyncService(FakeSyncService.Scenario.SYNCING)
         syncing.perform(SyncServiceAction.CancelSync(ipad))
         assertEquals(SyncDeviceSummary.Status.Pending(3), syncing.state.value.devices.first().status)
+    }
+
+    @Test
+    fun reviewTrashCompatibilityAndScopeExitScenarios() = runBlocking {
+        val review = FakeSyncService.state(FakeSyncService.Scenario.REVIEW_READY, "libreta").reviews.single()
+        assertEquals(FakeSyncService.NOW - 1_680_000, review.localEditedAtMillis)
+        assertEquals(FakeSyncService.NOW - 1_320_000, review.remoteEditedAtMillis)
+        val e = (FakeSyncService.state(FakeSyncService.Scenario.UNSUPPORTED_TYPE, "lienzo").devices.single().status as SyncDeviceSummary.Status.Error).error
+        assertEquals("Capítulo 1", e.document)
+        assertEquals("imagen v2", e.pendingType)
+        assertNull(SyncUserError(code = SyncUserError.Code.NO_SPACE).document)
+        assertEquals(4, FakeSyncService.state(FakeSyncService.Scenario.UP_TO_DATE, "libreta").synced.size)
+        val exit = FakeSyncService(FakeSyncService.Scenario.SCOPE_EXIT)
+        assertEquals(listOf("Álgebra"), exit.state.value.detached.map { it.title })
+        exit.perform(SyncServiceAction.DismissError(FakeSyncService.uuid(94)))
+        assertTrue(exit.state.value.detached.isEmpty())
     }
 }

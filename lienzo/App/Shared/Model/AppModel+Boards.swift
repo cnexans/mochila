@@ -1,5 +1,6 @@
 import Foundation
 import LienzoCore
+import MochilaSyncUI
 
 /// Board-level actions (sidebar).
 extension AppModel {
@@ -44,6 +45,8 @@ extension AppModel {
         var parts: [String] = []
         if !descendants.isEmpty { parts.append(descendants.count == 1 ? "1 sub-tablero" : "\(descendants.count) sub-tableros") }
         parts.append(cards == 1 ? "1 tarjeta" : "\(cards) tarjetas")
-        return "Se eliminarán " + parts.joined(separator: " y ") + ". Las referencias en otros tableros quedarán sin destino."
+        let summary = "Se eliminarán " + parts.joined(separator: " y ") + ". Las referencias en otros tableros quedarán sin destino."
+        guard sync?.isSynced(boardId: board.id) == true else { return summary }
+        return summary + "\n\n" + SyncStateText.subtreeSyncNote(app: "lienzo")
     }
 }

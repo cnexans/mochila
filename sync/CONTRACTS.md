@@ -133,3 +133,8 @@ tests); it never imports another track's unfinished code.
   types in `Reconcile/Duplicates.swift` / `Duplicates.kt`: `SyncDuplicateCandidate`, `SyncDuplicates` (`suspected`,
   `normalizedTitle`, `link`, `linkedRemote`, mapping `sync.link`) and `SyncMoveGroupCheck` (a stale move group opens
   reviews and applies nothing).
+- 2026-12-16 (review-ui, M29/M30): additive. `SyncReviewItem` gains defaulted `localEditedAt`/`remoteEditedAt`
+  (Kotlin `…Millis`) for the previews; `SyncUserError` gains defaulted `document` and `pendingType` («Pendiente ·
+  imagen v2»); new `SyncDetachedItem` and `SyncServiceState.detached` (scope exits, dismissed with
+  `dismissError(id:)`) and `SyncServiceState.synced` (wire IDs inside an approved selection, for the subtree
+  explanation before deleting); fake scenario `scopeExit` / `SCOPE_EXIT`; `upToDate` fills `synced` with items 10–13.

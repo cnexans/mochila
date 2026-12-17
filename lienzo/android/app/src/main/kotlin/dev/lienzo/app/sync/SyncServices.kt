@@ -12,6 +12,7 @@ import dev.lienzo.sync.LienzoSyncAdapter
 import dev.lienzo.sync.LienzoSyncSql
 import dev.mochila.sync.FakeSyncService
 import dev.mochila.sync.SqlSyncStore
+import dev.mochila.sync.SyncConsentState
 import dev.mochila.sync.SyncEndpoint
 import dev.mochila.sync.SyncFreeSpaceOverride
 import dev.mochila.sync.SyncLifecycleSettings
@@ -20,20 +21,21 @@ import dev.mochila.sync.SyncPairingState
 import dev.mochila.sync.SyncPairingUri
 import dev.mochila.sync.SyncService
 import dev.mochila.sync.SyncServiceAction
+import dev.mochila.sync.WireUuid
 import dev.mochila.sync.android.AndroidKeyStoreIdentityProvider
 import dev.mochila.sync.android.NsdDiscovery
 import dev.mochila.sync.android.StatFsFreeSpaceProvider
 import dev.mochila.sync.android.SyncAndroidLifecycle
 import dev.mochila.sync.net.SyncTlsConnector
+import java.io.File
+import java.net.Inet4Address
+import java.net.NetworkInterface
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import java.io.File
-import java.net.Inet4Address
-import java.net.NetworkInterface
 
 /**
  * The app's one [SyncService]: the real [SyncController] once [start] ran (MainActivity), with AndroidKeyStore
@@ -60,6 +62,13 @@ object SyncServices {
     const val EXTRA_FREE_BYTES = "mochila.sync.freeBytes"
     /** Logcat tag where e2e runs read the displayed QR payload and SAS code. */
     const val LOG_TAG = "MochilaSyncE2E"
+
+    /** Debug builds only, with the fake: `--es mochila.sync.fakeBoard <board id>` maps that board to the fake's item 10. */
+    const val EXTRA_FAKE_BOARD = "mochila.sync.fakeBoard"
+
+    /** Local board id → wire document ID (the adapter's mapping once the SyncController lands). */
+    @Volatile
+    var wireId: (String) -> WireUuid? = { WireUuid.parse(it) }
 
     @Volatile
     private var installed: SyncService? = null
@@ -140,6 +149,9 @@ object SyncServices {
         if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0 || intent == null) return
         intent.getStringExtra(EXTRA_FAKE_SCENARIO)?.let { name ->
             FakeSyncService.Scenario.entries.firstOrNull { it.name == name }?.let { install(FakeSyncService(it, APP)) }
+            intent.getStringExtra(EXTRA_FAKE_BOARD)?.let { board ->
+                wireId = { if (it == board) FakeSyncService.uuid(10) else WireUuid.parse(it) }
+            }
         }
         if (intent.getStringExtra(EXTRA_E2E) != "1") return
         E2e.active = true
@@ -149,6 +161,16 @@ object SyncServices {
         intent.getStringExtra(EXTRA_INJECT_QR)?.let { decodeQr(it) }?.let { method ->
             scope.launch { service().perform(SyncServiceAction.StartPairing(method)) }
         }
+    }
+
+    /**
+     * Whether the board is inside some pair's approved selection: deleting it first explains that the deletion reaches
+     * its subtree on every device that syncs it (PRD «Deletion and recovery»).
+     */
+    fun isSynced(localId: String, service: SyncService = service()): Boolean {
+        val s = service.state.value
+        if (s.consent != SyncConsentState.ON) return false
+        return wireId(localId)?.let { it in s.synced } ?: false
     }
 
     /** A scanned QR as a pairing method, or null when it is not a pairing code for this app. */

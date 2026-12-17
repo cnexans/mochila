@@ -16,6 +16,8 @@ class FakeSyncService(val scenario: Scenario, val app: String = "libreta") : Syn
         PROPOSAL_READY, SYNCING, UP_TO_DATE, PAUSED, UNREACHABLE, REVIEW_WAITING, REVIEW_READY, TRASH, UNSUPPORTED_TYPE,
         /** Up to date, with item 12 (a child document or board) outside this device's selection. */
         OUT_OF_SELECTION,
+        /** Up to date, with item 12 moved out of the pair's selection on the iPad: a detached local copy. */
+        SCOPE_EXIT,
     }
 
     private val flow = MutableStateFlow(state(scenario, app))
@@ -81,7 +83,10 @@ class FakeSyncService(val scenario: Scenario, val app: String = "libreta") : Syn
             )
             is SyncServiceAction.ResolveReview -> s.copy(reviews = s.reviews.filterNot { it.id == action.id && !it.waiting })
             is SyncServiceAction.Restore -> s.copy(trash = s.trash.filter { it.doc != action.doc })
-            is SyncServiceAction.DismissError -> s.copy(errors = s.errors.filter { it.id != action.id })
+            is SyncServiceAction.DismissError -> s.copy(
+                errors = s.errors.filter { it.id != action.id },
+                detached = s.detached.filter { it.id != action.id },
+            )
             is SyncServiceAction.EditSelection -> {
                 val d = s.devices.firstOrNull { it.pin == action.peer }
                 if (d == null || s.proposals.any { it.peer == action.peer }) s else {
@@ -169,7 +174,7 @@ class FakeSyncService(val scenario: Scenario, val app: String = "libreta") : Syn
                     s.copy(devices = listOf(device(SyncDeviceSummary.Status.AwaitingApproval, 0)), proposals = listOf(recompute(reduced, 5000)))
                 }
                 Scenario.SYNCING -> s.copy(devices = listOf(device(SyncDeviceSummary.Status.Syncing(12 * MB, 50 * MB))))
-                Scenario.UP_TO_DATE -> s.copy(devices = listOf(up))
+                Scenario.UP_TO_DATE -> s.copy(devices = listOf(up), synced = (10..13).map { uuid(it) }.toSet())
                 Scenario.PAUSED -> s.copy(paused = true, devices = listOf(device(SyncDeviceSummary.Status.Pending(2))))
                 Scenario.UNREACHABLE -> s.copy(
                     devices = listOf(device(SyncDeviceSummary.Status.Unreachable)),
@@ -180,7 +185,7 @@ class FakeSyncService(val scenario: Scenario, val app: String = "libreta") : Syn
                     reviews = listOf(
                         SyncReviewItem(
                             uuid(30), uuid(11), items(app, true)[1].title, "iPad", scenario == Scenario.REVIEW_WAITING,
-                            "Editado en este dispositivo", "Editado en iPad",
+                            "Editado en este dispositivo", "Editado en iPad", NOW - 1_680_000, NOW - 1_320_000,
                         ),
                     ),
                 )
@@ -189,11 +194,24 @@ class FakeSyncService(val scenario: Scenario, val app: String = "libreta") : Syn
                     trash = listOf(SyncTrashItem(uuid(12), items(app, true)[2].title, "iPad", NOW - 86_400_000, NOW + 29 * 86_400_000L, 1)),
                 )
                 Scenario.UNSUPPORTED_TYPE -> s.copy(
-                    devices = listOf(device(SyncDeviceSummary.Status.Error(SyncUserError(uuid(92), SyncUserError.Code.UNSUPPORTED_TYPE, IPAD)))),
+                    devices = listOf(
+                        device(
+                            SyncDeviceSummary.Status.Error(
+                                SyncUserError(
+                                    uuid(92), SyncUserError.Code.UNSUPPORTED_TYPE, IPAD,
+                                    document = items(app, true)[1].title, pendingType = "imagen v2",
+                                ),
+                            ),
+                        ),
+                    ),
                 )
                 Scenario.OUT_OF_SELECTION -> s.copy(
                     devices = listOf(device(SyncDeviceSummary.Status.UpToDate, 1)),
                     outOfSelection = mapOf(uuid(12) to IPAD),
+                )
+                Scenario.SCOPE_EXIT -> s.copy(
+                    devices = listOf(device(SyncDeviceSummary.Status.UpToDate, 2)),
+                    detached = listOf(SyncDetachedItem(uuid(94), uuid(12), items(app, true)[2].title, "iPad")),
                 )
             }
         }

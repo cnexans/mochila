@@ -159,4 +159,52 @@ final class SyncPadUITests: PadUITestCase {
         waitForText(SyncAccessibilityID.statusTitle, containing: "Cambios pendientes")
         shot("2-cancelled")
     }
+
+    // MARK: Review, Papelera, compatibility and connectivity (M29)
+
+    private func uuid(_ n: Int) -> String { String(format: "00000000-0000-4000-8000-%012d", n) }
+
+    func test_reviewKeepBoth() {
+        launchSync("reviewReady")
+        tap(SyncAccessibilityID.sidebarDevice(ipad))
+        tap(SyncAccessibilityID.reviewOpen(uuid(30)))
+        waitForText(SyncAccessibilityID.title, containing: "Revisar versiones")
+        XCTAssertTrue(axText(element(SyncAccessibilityID.reviewRemote)).contains("Hoy,"))
+        shot("1-review")
+        tap(SyncAccessibilityID.reviewLater)
+        waitForText(SyncAccessibilityID.notice, containing: "Revisión pendiente")
+        tap(SyncAccessibilityID.reviewApply)
+        waitForText(SyncAccessibilityID.notice, containing: "Se conservaron las dos versiones")
+        shot("2-kept-both")
+    }
+
+    func test_papeleraRestoresASyncedDeletion() {
+        launchSync("trash")
+        tap(AccessibilityID.sidebarTrash)
+        waitForText(SyncAccessibilityID.trashItem(uuid(12)), containing: "Quedan 29 días")
+        shot("1-trash")
+        tap(SyncAccessibilityID.trashRestore(uuid(12)))
+        waitForText(SyncAccessibilityID.trashNotice, containing: "Álgebra se restauró")
+        shot("2-restored")
+    }
+
+    func test_updateNeededAndOffline() {
+        launchSync("unsupportedType")
+        tap(SyncAccessibilityID.sidebarDevice(ipad))
+        waitForText(SyncAccessibilityID.statusPendingDocument, containing: "Pendiente · imagen v2")
+        shot("1-update-needed")
+        app.terminate()
+        launchSync("unreachable")
+        tap(SyncAccessibilityID.sidebarDevice(ipad))
+        waitForText(SyncAccessibilityID.statusOffline, containing: "punto de acceso")
+        XCTAssertTrue(element(SyncAccessibilityID.statusConnectQR).exists)
+        shot("2-offline")
+    }
+
+    func test_scopeExitNotice() {
+        launchSync("scopeExit")
+        tap(SyncAccessibilityID.sidebarThisDevice)
+        waitForText(SyncAccessibilityID.detached(uuid(12)), containing: "salió de la selección en iPad")
+        shot("1-scope-exit")
+    }
 }

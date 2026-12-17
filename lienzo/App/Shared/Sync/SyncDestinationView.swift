@@ -16,8 +16,7 @@ struct SyncDestinationView: View {
         case .trash:
             VStack(alignment: .leading, spacing: 12) {
                 Text("Papelera").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                Text("Las eliminaciones sincronizadas se conservan durante 30 días en cada dispositivo.")
-                Text("La papelera está vacía.").foregroundStyle(.secondary)
+                SyncTrashSection(service: host.service, config: host.config, showsEmpty: true)
             }
             .padding(32)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

@@ -65,4 +65,21 @@ final class SyncHostTests: XCTestCase {
         XCTAssertEqual(try deps.freeSpace.freeBytes(), 60_000_000)
     }
     #endif
+
+    func testReviewRouteIsASyncSection() {
+        XCTAssertEqual(LibrarySection.sync(.review("r")).title, "Mis dispositivos")
+        XCTAssertNil(SyncRoute.review("r").pin)
+    }
+
+    /// A folder inside an approved selection is synced; others are not, and nothing is synced while sync is off.
+    func testSyncedFoldersFromTheFakeMapping() throws {
+        let folder = "f-universidad"
+        let host = try XCTUnwrap(SyncAppHost.make(environment: ["MOCHILA_SYNC_FAKE": "upToDate",
+                                                                "MOCHILA_SYNC_FAKE_FOLDER": folder], store: nil))
+        XCTAssertTrue(host.isSynced(folderId: folder))
+        XCTAssertFalse(host.isSynced(folderId: "otra"))
+        let off = try XCTUnwrap(SyncAppHost.make(environment: ["MOCHILA_SYNC_FAKE": "off",
+                                                               "MOCHILA_SYNC_FAKE_FOLDER": folder], store: nil))
+        XCTAssertFalse(off.isSynced(folderId: folder))
+    }
 }

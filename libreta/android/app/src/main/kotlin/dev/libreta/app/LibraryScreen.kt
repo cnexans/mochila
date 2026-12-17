@@ -474,7 +474,15 @@ private fun FolderTile(vm: AppViewModel, entry: FolderEntry, onDialog: (LibraryD
         DropdownMenu(menu, { menu = false }) {
             DropdownMenuItem({ Text("Renombrar") }, { menu = false; onDialog(LibraryDialog.RenameFolder(entry.folder)) })
             DropdownMenuItem({ Text("Mover a…") }, { menu = false; onDialog(LibraryDialog.MoveFolder(entry.folder)) })
-            DropdownMenuItem({ Text("Mover a la Papelera") }, { menu = false; vm.trashFolder(entry.folder.id) })
+            DropdownMenuItem({ Text("Mover a la Papelera") }, {
+                menu = false
+                if (dev.libreta.app.sync.SyncServices.isSynced(entry.folder.id, vm.sync)) {
+                    val (title, message) = dev.libreta.app.sync.SyncStateText.subtreeDeletion(entry.folder.title, entry.notebookCount)
+                    onDialog(LibraryDialog.DeleteForever(TrashConfirmation(title, message, "Mover a la Papelera")) { vm.trashFolder(entry.folder.id) })
+                } else {
+                    vm.trashFolder(entry.folder.id)
+                }
+            })
         }
     }
 }
@@ -557,8 +565,14 @@ private fun SearchResults(vm: AppViewModel, hits: List<SearchHit>) {
 @Composable
 private fun TrashView(vm: AppViewModel, state: LibraryState, onDialog: (LibraryDialog) -> Unit) {
     val trash = state.trash
+    val synced by vm.sync.state.collectAsState()
     if (trash == null || trash.folders.isEmpty() && trash.notebooks.isEmpty() && trash.pages.isEmpty()) {
-        Text("La Papelera está vacía", Modifier.padding(24.dp).testTag("trash.empty"), style = MaterialTheme.typography.bodyLarge)
+        Column(Modifier.padding(16.dp)) {
+            if (synced.consent == dev.mochila.sync.SyncConsentState.ON) dev.libreta.app.sync.SyncTrashSection(vm.sync)
+            if (synced.trash.isEmpty()) {
+                Text("La Papelera está vacía", Modifier.padding(8.dp, 24.dp).testTag("trash.empty"), style = MaterialTheme.typography.bodyLarge)
+            }
+        }
         return
     }
     val count = trash.folders.size + trash.notebooks.size + trash.pages.size
@@ -586,6 +600,10 @@ private fun TrashView(vm: AppViewModel, state: LibraryState, onDialog: (LibraryD
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) { Text("Vaciar Papelera") }
             }
+        }
+        if (synced.consent == dev.mochila.sync.SyncConsentState.ON && synced.trash.isNotEmpty()) {
+            item { TrashSection("Eliminado en otros dispositivos") }
+            item { dev.libreta.app.sync.SyncTrashSection(vm.sync) }
         }
         if (trash.notebooks.isNotEmpty()) item { TrashSection("Libretas") }
         items(trash.notebooks, key = { "n:" + it.id }) { n ->

@@ -37,12 +37,19 @@ public struct SyncUserError: Equatable, Hashable, Sendable, Identifiable {
     /// The device the problem concerns, if any.
     public var peer: SHA256Hex?
     public var message: String
+    /// The blocked document's title, for «Actualización necesaria» (`unsupportedType`); nil otherwise.
+    public var document: String?
+    /// What the document is waiting for, as shown after «Pendiente · » («imagen v2»); nil when unknown.
+    public var pendingType: String?
 
-    public init(id: WireUUID = .random(), code: Code, peer: SHA256Hex? = nil, message: String? = nil) {
+    public init(id: WireUUID = .random(), code: Code, peer: SHA256Hex? = nil, message: String? = nil,
+                document: String? = nil, pendingType: String? = nil) {
         self.id = id
         self.code = code
         self.peer = peer
         self.message = message ?? code.defaultMessage
+        self.document = document
+        self.pendingType = pendingType
     }
 }
 
@@ -201,9 +208,12 @@ public struct SyncReviewItem: Equatable, Sendable, Identifiable {
     public var waiting: Bool
     public var localSummary: String
     public var remoteSummary: String
+    /// When each version was saved, for the previews («Hoy, 14:32»); nil when unknown.
+    public var localEditedAt: Date?
+    public var remoteEditedAt: Date?
 
     public init(id: WireUUID, doc: WireUUID, title: String, peerName: String, waiting: Bool, localSummary: String,
-                remoteSummary: String) {
+                remoteSummary: String, localEditedAt: Date? = nil, remoteEditedAt: Date? = nil) {
         self.id = id
         self.doc = doc
         self.title = title
@@ -211,6 +221,8 @@ public struct SyncReviewItem: Equatable, Sendable, Identifiable {
         self.waiting = waiting
         self.localSummary = localSummary
         self.remoteSummary = remoteSummary
+        self.localEditedAt = localEditedAt
+        self.remoteEditedAt = remoteEditedAt
     }
 }
 
@@ -236,6 +248,23 @@ public struct SyncTrashItem: Equatable, Sendable, Identifiable {
     }
 }
 
+/// A scope exit: a document that left a pair's selection on the other device (moved out of a selected folder or
+/// board). The local copy stays, detached, and no longer syncs with `peerName`. Never names the destination (PRD
+/// «Before the first transfer»). Dismissed with `SyncServiceAction.dismissError(id:)`.
+public struct SyncDetachedItem: Equatable, Sendable, Identifiable {
+    public var id: WireUUID
+    public var doc: WireUUID
+    public var title: String
+    public var peerName: String
+
+    public init(id: WireUUID, doc: WireUUID, title: String, peerName: String) {
+        self.id = id
+        self.doc = doc
+        self.title = title
+        self.peerName = peerName
+    }
+}
+
 /// Everything the sync screens render. A value: compare snapshots in tests.
 public struct SyncServiceState: Equatable, Sendable {
     public var consent: SyncConsentState
@@ -250,11 +279,17 @@ public struct SyncServiceState: Equatable, Sendable {
     /// keep because they are outside its selection, mapped to the paired device that offers them. The UI shows
     /// «Fuera de la selección» with «Ampliar selección» and never fetches them silently (PRD «First use»).
     public var outOfSelection: [WireUUID: SHA256Hex]
+    /// Scope exits to tell the user about («… salió de la selección»).
+    public var detached: [SyncDetachedItem]
+    /// Local folders, boards and documents inside some pair's approved selection (wire IDs). Deleting one of them
+    /// first explains that the deletion reaches the whole subtree on every device that syncs it.
+    public var synced: Set<WireUUID>
 
     public init(consent: SyncConsentState = .off, paused: Bool = false, devices: [SyncDeviceSummary] = [],
                 pairing: SyncPairingState = .idle, proposals: [SyncProposalState] = [],
                 reviews: [SyncReviewItem] = [], trash: [SyncTrashItem] = [], errors: [SyncUserError] = [],
-                outOfSelection: [WireUUID: SHA256Hex] = [:]) {
+                outOfSelection: [WireUUID: SHA256Hex] = [:], detached: [SyncDetachedItem] = [],
+                synced: Set<WireUUID> = []) {
         self.consent = consent
         self.paused = paused
         self.devices = devices
@@ -264,6 +299,8 @@ public struct SyncServiceState: Equatable, Sendable {
         self.trash = trash
         self.errors = errors
         self.outOfSelection = outOfSelection
+        self.detached = detached
+        self.synced = synced
     }
 }
 
@@ -286,6 +323,7 @@ public enum SyncServiceAction: Equatable, Sendable {
     case forget(peer: SHA256Hex)
     case resolveReview(id: WireUUID, SyncReviewChoice)
     case restore(doc: WireUUID)
+    /// Dismisses an error or a scope-exit notice (`SyncDetachedItem`) with that ID.
     case dismissError(id: WireUUID)
     /// «Editar» / «Ampliar selección»: open a draft for the pair prefilled with its current selection. Approving a
     /// draft that only narrows takes effect without remote approval; expanding needs both approvals again.
