@@ -5,6 +5,7 @@
 #   make kotlin-test     Gradle :core and :net tests and the :peer build, with Android Studio's JDK
 #   make conformance     only the corpus-driven suites, in both languages
 #   make interop         Swift peer and Kotlin peer over 127.0.0.1 TLS 1.3, both directions, with pairing
+#   make android-build   build the sync-android library and run its JVM unit tests (needs the Android SDK)
 #   make make-check      self-check of these rules (help, targets, wrapper); builds nothing
 #   make clean           remove build products
 #
@@ -17,6 +18,7 @@ SHELL := /bin/bash
 ROOT              := $(abspath .)
 SWIFT             ?= swift
 ANDROID_JAVA_HOME ?= /Applications/Android Studio.app/Contents/jbr/Contents/Home
+ANDROID_SDK       ?= $(HOME)/Library/Android/sdk
 GRADLE             = cd "$(ROOT)/android" && JAVA_HOME="$${JAVA_HOME:-$(ANDROID_JAVA_HOME)}" ./gradlew --console=plain
 
 .PHONY: test swift-test kotlin-test conformance conformance-swift conformance-kotlin make-check clean help interop
@@ -38,8 +40,13 @@ swift-test:
 kotlin-test:
 	$(GRADLE) :core:test --rerun :net:test --rerun :peer:assemble
 
+.PHONY: android-build
+android-build:
+	cd "$(ROOT)/android" && ANDROID_HOME="$${ANDROID_HOME:-$(ANDROID_SDK)}" \
+		JAVA_HOME="$${JAVA_HOME:-$(ANDROID_JAVA_HOME)}" ./gradlew --console=plain :android:assembleDebug :android:testDebugUnitTest
+
 conformance-swift:
-	cd "$(ROOT)" && $(SWIFT) test --filter 'MochilaSyncCoreTests\.(StrictJSON|Frame|Message|Canonical|Manifest|Admission|RevisionGraph|Store|SessionTranscript)|MochilaSyncNetTests\.(Certificate|Pairing)Tests'
+	cd "$(ROOT)" && $(SWIFT) test --filter 'MochilaSyncCoreTests\.(StrictJSON|Frame|Message|Canonical|Manifest|Admission|RevisionGraph|Store|SessionTranscript|Capacity)|MochilaSyncNetTests\.(Certificate|Pairing)Tests'
 
 conformance-kotlin:
 	$(GRADLE) :core:test --rerun --tests 'dev.mochila.sync.*'
@@ -66,7 +73,7 @@ make-check:
 		conformance/schema-sync.sql conformance/schema-sync.golden.txt \
 		conformance/sessions/01-first-sync.json conformance/sessions/12-incompatible.json \
 		conformance/certs/vectors.json conformance/pairing/uris.json conformance/pairing/messages.json \
-		conformance/sas/vectors.json scripts/interop.sh; do \
+		conformance/sas/vectors.json scripts/interop.sh conformance/capacity/vectors.json; do \
 		[ -f "$$f" ] || { echo "make-check: $$f is missing" >&2; exit 1; }; \
 	done
 	@echo "make-check: OK (help, targets, wrapper, corpus layout)"

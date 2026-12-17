@@ -112,3 +112,9 @@ tests); it never imports another track's unfinished code.
   «Session engine».
 - 2026-12-16 (transport track): `SyncPairingPayload` gains defaulted `alternateEndpoints` and `expires` (Kotlin
   `expiresMillis`) for the QR `ep` list and `exp`; `SyncPairingURI`/`SyncPairingUri` are implemented. Additive only.
+- 2026-12-16 (lifecycle track, reconciled at the wave-1 merge): new public types `SyncLifecycleEngine`, `SyncRoundRunner`,
+  `SyncRoundTrigger`, `SyncLifecycleSettings` (store and memory variants), `SyncLifecycleConfiguration`, `SyncRandom`,
+  `SyncSeededRandom`, `SyncBackoff`, `SyncDiagnostics`, `SyncMemoryDiscovery`, the capacity types and the `:android`
+  module. The lifecycle's monotonic scheduler was renamed `SyncScheduler` / `SyncManualScheduler` /
+  `SyncDispatchScheduler` (Kotlin `SyncSystemScheduler`) so it does not collide with the session's `SyncClock`.
+  `SyncDefaultCapacityEstimator` is the capacity track's (5 MB reserve); the engine's duplicate was removed.

@@ -462,29 +462,3 @@ class SqlSyncStore(override val sql: SyncSql) : SyncStore {
             if (d != null && r != null) d to r else null
         }
 }
-
-/** The default receiver estimate. Swift twin: `SyncDefaultCapacityEstimator`, which documents the rules. */
-class SyncDefaultCapacityEstimator(val reserveBytes: Long = 0) : SyncCapacityEstimator {
-    override fun estimate(plans: List<SyncPlanCost>, held: (Sha256Hex) -> Long, freeBytes: Long): SyncCapacityEstimate {
-        val sizes = HashMap<Sha256Hex, Long>()
-        var measured = true
-        var scratch = 0L
-        var copies = 0L
-        var journal = 0L
-        for (plan in plans) {
-            plan.objects.forEach { sizes[it.hash] = maxOf(sizes[it.hash] ?: 0, it.bytes) }
-            val s = plan.apply.scratchBytes
-            val c = plan.apply.finalCopyBytes
-            val j = plan.apply.journalBytes
-            if (s == null || c == null || j == null) {
-                measured = false
-                continue
-            }
-            scratch = maxOf(scratch, s)
-            copies += c
-            journal = maxOf(journal, j)
-        }
-        val download = sizes.entries.sumOf { (hash, bytes) -> maxOf(0, bytes - minOf(maxOf(0, held(hash)), bytes)) }
-        return SyncCapacityEstimate(download, download + scratch + copies + journal + reserveBytes, freeBytes, measured)
-    }
-}

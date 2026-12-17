@@ -43,7 +43,7 @@ class TestPeer(val name: String, root: File) {
 
     fun session(clock: SyncClock = SyncSystemClock()): SyncSession {
         val config = SyncSessionConfiguration(app = app, adapterVersion = adapterVersion, localPin = pin)
-        val ctx = SyncSessionContext(config, store, adapter, SyncDefaultCapacityEstimator(), free, hooks, staging)
+        val ctx = SyncSessionContext(config, store, adapter, SyncDefaultCapacityEstimator(safetyReserveBytes = 0), free, hooks, staging)
         return SyncSession(ctx, clock, ids::next)
     }
 

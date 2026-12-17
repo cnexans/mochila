@@ -3,6 +3,8 @@
 // :android is added by track T4 (sync/CONTRACTS.md).
 plugins {
     alias(libs.plugins.kotlin.jvm) apply false
+    alias(libs.plugins.android.library) apply false
+    alias(libs.plugins.kotlin.android) apply false
 }
 
 allprojects {

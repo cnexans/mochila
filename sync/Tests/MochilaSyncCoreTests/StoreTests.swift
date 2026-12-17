@@ -200,7 +200,7 @@ final class StoreTests: XCTestCase {
     }
 
     func testCapacityEstimatorDeduplicatesAndBlocksTheTemporaryStorageCase() {
-        let est = SyncDefaultCapacityEstimator()
+        let est = SyncDefaultCapacityEstimator(safetyReserveBytes: 0)
         let h1 = Self.hash("1"), h2 = Self.hash("2")
         let plans = [
             SyncPlanCost(plan: Self.uuid("p1"), objects: [.init(hash: h1, bytes: 30_000_000), .init(hash: h2, bytes: 20_000_000)],

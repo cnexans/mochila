@@ -160,7 +160,7 @@ Decided 2026-12-16. The [session transcripts](../../../sync/conformance/sessions
 4. The plan ID is the label UUID of `plan:<author>:<doc>:<base or ->:<head>:<mode>`, so a retried plan keeps its ID and replays its receipt. A replayed ID with different peer, doc, head or manifest hash is rejected with ERROR(INVALID_OBJECT, id). A local export whose content equals the head manifest is not a new revision, which prevents echoes between three or more devices.
 5. A WANT for a hash outside the plan's manifest closure, or for a closure hash before its manifest, closes the session with UNAUTHORIZED. So does any request from a peer without a pairing. A diverged receiver answers CONFLICT at once without fetching. In this release that is a report only.
 6. A fetch resumes from the recorded prefix of the pending row when the staged file is at least that long. If the whole-object hash then fails, the fetch restarts once from offset 0. A second failure rejects the plan with INVALID_OBJECT. A side that revokes during a transfer sends SCOPE(revoke) before CANCEL.
-7. CAPACITY counts the apply journal as the sum of the object bytes. The default reserve is 0. Each state accepts only the control messages listed by `SyncSessionState`. Anything else, including a binary frame outside DATA, is ERROR(PROTOCOL) and closes the session.
+7. CAPACITY counts the apply journal as the sum of the object bytes. The reserve is the estimator's; the default estimator keeps 5 MB («Capacity estimate»). Each state accepts only the control messages listed by `SyncSessionState`. Anything else, including a binary frame outside DATA, is ERROR(PROTOCOL) and closes the session.
 
 ## Identity and TLS
 
@@ -217,6 +217,21 @@ Rationale: the initiator commits to nA before it sees nB, and the responder fixe
 The QR method always works on an open window. A host advertises `pair.sas.v1` in HELLO and opens code-capable windows only if it enables code pairing. Its human security review is pending ([review](REVIEW.md#code-pairing-gate)).
 
 Forgetting a device closes its open connections and drops its pin and grants. Content already received stays. The listener then refuses that key until a new pairing.
+
+## Discovery
+
+Decided 2026-12-16. Each device advertises the DNS-SD service `_mochila._tcp` in `local.`. The instance name is `mochila-` followed by 12 random lowercase hex digits. A new name is drawn every time advertising starts. The TXT record holds exactly two keys: `v` with the protocol major version (`1`) and `app` with the app ID. Browsers ignore services whose `app` differs or whose `v` is not `1`, and they ignore their own name. A discovered service never identifies a peer. The initiator learns which peer it reached only from the TLS pin. A connection that fails pinning means another device, and it does not count as a failed round.
+
+Only the lifecycle engine starts browsing, advertising, listening or connecting, and only while the consent policy allows it. For simultaneous connections between one pair, each side keeps the connection initiated by the lower pin, compared as lowercase hex. Failed rounds wait between half and all of min(cap, base·2^(n−1)) before retrying, with the default base 2 s and cap 300 s. A manual request ignores this delay.
+
+## Capacity estimate
+
+Decided 2026-12-16. The [capacity vectors](../../../sync/conformance/capacity/vectors.json) pin the receiver's local estimate behind CAPACITY. Only the rounded MB values and `ready` go on the wire.
+
+1. Download counts each missing hash once across every plan in the batch. The largest announced length wins, minus the verified local length.
+2. Peak adds the download, the largest scratch of any single plan, every extra final copy, every journal growth and a 5 MB safety reserve. Plans apply serially, so scratch takes the maximum and is not summed. An empty batch has peak 0.
+3. Any unknown apply bound makes the estimate unmeasured. An unmeasured estimate is not ready and reports no deficit.
+4. `ready` compares exact peak bytes with exact free bytes. When the whole batch does not fit, plans are admitted in offer order while the running estimate stays ready, and the rest are deferred to a later round.
 
 ## Byte vectors
 

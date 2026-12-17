@@ -61,7 +61,7 @@ final class TestPeer {
     func session(clock: SyncClock = SyncSystemClock()) -> SyncSession {
         let config = SyncSessionConfiguration(app: app, adapterVersion: adapterVersion, localPin: pin)
         let ctx = SyncSessionContext(configuration: config, store: store, adapter: adapter,
-                                     estimator: SyncDefaultCapacityEstimator(), freeSpace: free, hooks: hooks,
+                                     estimator: SyncDefaultCapacityEstimator(safetyReserveBytes: 0), freeSpace: free, hooks: hooks,
                                      stagingDirectory: staging)
         return SyncSession(context: ctx, clock: clock, ids: ids.next)
     }

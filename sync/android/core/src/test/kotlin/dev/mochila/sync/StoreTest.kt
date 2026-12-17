@@ -187,7 +187,7 @@ class StoreTest {
 
     @Test
     fun capacityEstimatorDeduplicatesAndBlocksTheTemporaryStorageCase() {
-        val est = SyncDefaultCapacityEstimator()
+        val est = SyncDefaultCapacityEstimator(safetyReserveBytes = 0)
         val h1 = hash("1")
         val h2 = hash("2")
         val plans = listOf(
