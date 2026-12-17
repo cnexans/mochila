@@ -8,6 +8,7 @@ import dev.lienzo.core.addItem
 import dev.lienzo.core.createBoard
 import dev.lienzo.core.deleteBoard
 import dev.lienzo.core.syncGeneration
+import dev.lienzo.core.syncQuery
 import dev.mochila.sync.Sha256Hex
 import dev.mochila.sync.SyncFaultTransport
 import dev.mochila.sync.SyncFixedFreeSpace
@@ -216,6 +217,12 @@ class SessionTest {
             store.close()
             home.deleteRecursively()
         }
+    }
+
+    /** Review round 2: acknowledged commits must survive power loss (synchronous=FULL; Swift twin). */
+    @Test
+    fun theSyncConnectionIsDurableBeforeAcknowledging() {
+        assertEquals(2L, (a.store.syncQuery("PRAGMA synchronous").first().values.first() as Number).toLong())
     }
 
     @Test

@@ -203,6 +203,13 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(try service.adapter.changes(since: first.generation).documents.count, 1, "a later edit is pending")
     }
 
+    /// Review round 2: COMMITTED/STORED are acknowledged after COMMIT, so the connection must be synchronous=FULL.
+    func testTheSyncConnectionIsDurableBeforeAcknowledging() throws {
+        let rows = try a.store.syncQuery("PRAGMA synchronous")
+        guard case .int(let level)? = rows.first?.values.first else { return XCTFail("\(rows)") }
+        XCTAssertEqual(level, 2, "synchronous=FULL")
+    }
+
     func testInterruptedTransferPublishesNothingThenResumes() async throws {
         try offer(a, b)
         let asset = try XCTUnwrap(a.service.adapter.export(doc: doc, rev: Self.rev, parents: [], author: Self.author,
