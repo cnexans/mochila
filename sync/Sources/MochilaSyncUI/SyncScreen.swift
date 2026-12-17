@@ -479,8 +479,16 @@ struct PairingView: View {
     /// Test-environment substitute for the camera (Debug, MOCHILA_SYNC_E2E=1): a typed QR payload.
     private var e2eHook: some View {
         HStack {
+            // Typed by XCUITest: no autocorrection, capitalization or smart punctuation may change the payload (a
+            // suggestion accepted mid-URI or «--» turned into a dash breaks exp or ch). The URL keyboard turns smart
+            // dashes and quotes off.
             TextField("QR escaneado (prueba)", text: $e2ePayload)
                 .textFieldStyle(.roundedBorder)
+                .autocorrectionDisabled()
+                #if os(iOS)
+                .textInputAutocapitalization(.never)
+                .keyboardType(.URL)
+                #endif
                 .accessibilityIdentifier(SyncAccessibilityID.e2eQRInput)
             Button("Usar") { submit(e2ePayload) }
                 .accessibilityIdentifier(SyncAccessibilityID.e2eQRSubmit)

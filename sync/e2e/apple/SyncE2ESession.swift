@@ -31,6 +31,10 @@ final class SyncE2ESession {
     private let homeKey: String
     private let environment: [String: String]
     private let arguments: [String]
+    /// The running step's `<seq>-<step>` and the extra screenshots it took before acting (e.g. «Qué sincronizar» before
+    /// approving); answered as `screenshots` next to the after-step `screenshot`.
+    private var shotPrefix = ""
+    private var stepShots: [String] = []
 
     /// Nil outside the harness (no `MOCHILA_E2E_DIR`): the calling test returns and passes.
     init?(test: XCTestCase, homeKey: String, environment: [String: String], arguments: [String]) {
@@ -84,6 +88,8 @@ final class SyncE2ESession {
             let args = cmd?["args"] as? [String: Any] ?? [:]
             let timeout = (cmd?["timeout"] as? NSNumber)?.doubleValue ?? 120
             var answer: [String: Any] = ["seq": seq, "step": step]
+            shotPrefix = "\(seq)-\(step)"
+            stepShots = []
             do {
                 answer["out"] = try perform(step, args, timeout: timeout)
                 answer["ok"] = true
@@ -95,6 +101,7 @@ final class SyncE2ESession {
                 let shot = "\(seq)-\(step).png"
                 screenshot(shot)
                 answer["screenshot"] = shot
+                if !stepShots.isEmpty { answer["screenshots"] = stepShots }
             }
             write("done-\(seq).json", answer)
             if step == "quit" { return }
@@ -117,6 +124,13 @@ final class SyncE2ESession {
         try? data.write(to: tmp)
         _ = try? FileManager.default.replaceItemAt(url, withItemAt: tmp)
         if !FileManager.default.fileExists(atPath: url.path) { try? FileManager.default.moveItem(at: tmp, to: url) }
+    }
+
+    /// A screenshot in the middle of the step (`<seq>-<step>-<label>.png`), before the step changes the screen.
+    func snap(_ label: String) {
+        let name = "\(shotPrefix)-\(label).png"
+        screenshot(name)
+        stepShots.append(name)
     }
 
     func screenshot(_ name: String) {
@@ -236,10 +250,34 @@ final class SyncE2ESession {
             try tap(SyncAccessibilityID.pairScan)
         }
         let field = try wait(SyncAccessibilityID.e2eQRInput, 15)
-        click(field)
-        field.typeText(payload)
+        // The field is read back before «Usar»: a keyboard suggestion or smart punctuation that changed one character
+        // (exp, ch) made the pairing fail later as «La vinculación venció». One retype, then a precise failure.
+        var typed = ""
+        for _ in 0..<2 {
+            click(field)
+            clear(field)
+            field.typeText(payload)
+            typed = field.value as? String ?? ""
+            if typed == payload { break }
+        }
+        guard typed == payload else {
+            let at = Array(zip(typed, payload)).firstIndex { $0.0 != $0.1 } ?? min(typed.count, payload.count)
+            throw Failure("the typed QR payload differs from the shown one at character \(at) (\(typed.count) vs \(payload.count) characters)")
+        }
         try tap(SyncAccessibilityID.e2eQRSubmit)
         return [:]
+    }
+
+    /// Empties a text field (whatever an earlier attempt left in it).
+    private func clear(_ field: XCUIElement) {
+        let current = field.value as? String ?? ""
+        guard !current.isEmpty, current != field.placeholderValue else { return }
+        #if os(macOS)
+        field.typeKey("a", modifierFlags: .command)
+        field.typeText(XCUIKeyboardKey.delete.rawValue)
+        #else
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count))
+        #endif
     }
 
     private func startCode(_ timeout: TimeInterval) throws -> [String: Any] {
@@ -314,19 +352,36 @@ final class SyncE2ESession {
         _ = try wait(SyncAccessibilityID.selectionPrimary, 15)
     }
 
-    /// Ticks the document, reads «Qué sincronizar»'s capacity lines (shown before approval) and approves. With a
-    /// device short of space («Sin espacio») it answers `blocked` without approving.
-    private func offer(_ pin: String, title: String) throws -> [String: Any] {
-        try openSelection(pin)
-        click(try selectionItem(title))
-        let local = element(SyncAccessibilityID.selectionCapacityLocal)
-        _ = local.waitForExistence(timeout: 10)
+    /// «Qué sincronizar»'s capacity lines (shown before approval) and whether approval is blocked: a device short of
+    /// space, a deficit line, or the disabled «Sin espacio» primary button.
+    private func selectionCapacity() -> (capacity: [[String: Any]], blocked: Bool) {
+        _ = element(SyncAccessibilityID.selectionCapacityLocal).waitForExistence(timeout: 10)
         let capacity = [SyncAccessibilityID.selectionCapacityLocal, SyncAccessibilityID.selectionCapacityRemote]
             .map(element).filter(\.exists)
             .map { e -> [String: Any] in ["text": e.label, "ready": (e.value as? String) != "short"] }
-        if capacity.contains(where: { $0["ready"] as? Bool == false }) || element(SyncAccessibilityID.selectionDeficit).exists {
-            return ["capacity": capacity, "blocked": true]
+        let primary = element(SyncAccessibilityID.selectionPrimary)
+        let blocked = capacity.contains(where: { $0["ready"] as? Bool == false })
+            || element(SyncAccessibilityID.selectionDeficit).exists
+            || (primary.exists && (!primary.isEnabled || text(primary) == "Sin espacio"))
+        return (capacity, blocked)
+    }
+
+    /// Makes sure `item` is ticked (the selection rows' accessibility value is «Seleccionado» / «Sin seleccionar»).
+    private func ensureSelected(_ item: XCUIElement, _ title: String) throws {
+        if (item.value as? String) != SyncAccessibilityID.checkedValue { click(item) }
+        guard waitUntil(5, { (item.value as? String) == SyncAccessibilityID.checkedValue }) else {
+            throw Failure("«\(title)» did not stay selected in «Qué sincronizar»")
         }
+    }
+
+    /// Ticks the document, reads «Qué sincronizar»'s capacity lines (shown before approval, and screenshotted) and
+    /// approves. With a device short of space («Sin espacio») it answers `blocked` without approving.
+    private func offer(_ pin: String, title: String) throws -> [String: Any] {
+        try openSelection(pin)
+        try ensureSelected(try selectionItem(title), title)
+        let (capacity, blocked) = selectionCapacity()
+        snap("selection")
+        if blocked { return ["capacity": capacity, "blocked": true] }
         try saveSelection()
         return ["capacity": capacity]
     }
@@ -341,18 +396,36 @@ final class SyncE2ESession {
         return ["paused": paused]
     }
 
-    /// Approves the other device's proposal. The status screen only says «Hay una selección sin aprobar» with «Elegir
-    /// contenido»: open the selection, wait for the offered item, keep it ticked, then «Revisar acceso» → «Aprobar».
+    /// Approves the other device's proposal: open the selection, wait for the offered item, keep it ticked, read the
+    /// capacity lines (screenshot of «Qué sincronizar» before tapping), then «Revisar acceso» → «Aprobar». Like
+    /// `offer`, a device short of space answers `blocked` without approving; a selection that would save nothing
+    /// («Guardar sin sincronizar») fails. The step ends only once the grant is active on this side: no proposal on the
+    /// device's status screen and no «Esperando la aprobación».
     private func accept(_ pin: String, title: String?, _ timeout: TimeInterval) throws -> [String: Any] {
         let approve = element(SyncAccessibilityID.confirmApprove)
-        if approve.exists { click(approve); return [:] }
-        try openSelection(pin)
-        if let title, !title.isEmpty {
-            let item = try selectionItem(title, timeout)
-            if (item.value as? String) == "0" { click(item) }
+        var capacity: [[String: Any]] = []
+        if approve.exists {
+            snap("confirm")
+            click(approve)
+        } else {
+            try openSelection(pin)
+            if let title, !title.isEmpty { try ensureSelected(try selectionItem(title, timeout), title) }
+            let read = selectionCapacity()
+            capacity = read.capacity
+            snap("selection")
+            if read.blocked { return ["capacity": capacity, "blocked": true] }
+            let primary = element(SyncAccessibilityID.selectionPrimary)
+            if text(primary) == "Guardar sin sincronizar" {
+                throw Failure("nothing is selected in «Qué sincronizar»: approving would save an empty selection")
+            }
+            try saveSelection()
         }
-        try saveSelection()
-        return [:]
+        try openDevice(pin)
+        let pending = [SyncAccessibilityID.statusProposal, SyncAccessibilityID.selectionWaiting].map(element)
+        guard waitUntil(min(timeout, 60), { !pending.contains(where: \.exists) }) else {
+            throw Failure("the selection is not active after approving (a proposal or «Esperando la aprobación» remains)")
+        }
+        return ["capacity": capacity]
     }
 
     /// `optional`: after a revoke the status screen offers no «Sincronizar ahora» (nothing is shared); that is reported

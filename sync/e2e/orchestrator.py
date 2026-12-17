@@ -429,6 +429,9 @@ class Side:
         shot = result.get("screenshot")
         if shot:
             self._fetch_screenshot(shot, self.artifacts / "steps" / f"{seq:02d}-{self.role}-{step}.png")
+        for extra in result.get("screenshots") or []:  # taken mid-step, before the step acted: <seq>-<step>-<label>.png
+            label = Path(extra).stem.removeprefix(f"{seq}-{step}-")
+            self._fetch_screenshot(extra, self.artifacts / "steps" / f"{seq:02d}-{self.role}-{step}-{label}.png")
         took = time.monotonic() - started
         self._log(f"<- {seq} {step} {'ok' if result.get('ok') else 'FAILED'} {took:.1f}s "
                   f"{redact(json.dumps(result.get('out') or {}, ensure_ascii=False))} {redact(result.get('error') or '')}")
@@ -964,7 +967,9 @@ def scenario(ctx: Ctx):
     offered = a.send("offer", {"peer": ctx.peer_of[a.role], "title": shared})
     if not capacity_checks(ctx, offered):
         return  # the low-space case ends here: nothing may be approved
-    b.send("accept", {"peer": ctx.peer_of[b.role], "title": shared}, ctx.timeout)
+    accepted = b.send("accept", {"peer": ctx.peer_of[b.role], "title": shared}, ctx.timeout)
+    if not capacity_checks(ctx, accepted, b, "accept"):
+        return
     both(lambda: a.send("waitUpToDate", {"peer": ctx.peer_of[a.role]}, ctx.timeout),
          lambda: b.send("waitUpToDate", {"peer": ctx.peer_of[b.role]}, ctx.timeout))
     titles = [shared] + (["E2E Capítulo"] if app == "lienzo" else [])
@@ -1011,23 +1016,25 @@ def scenario(ctx: Ctx):
 FREE_MB_RE = re.compile(r"\bLibres (\d+) MB\b")
 
 
-def capacity_checks(ctx: Ctx, offered: dict) -> bool:
+def capacity_checks(ctx: Ctx, offered: dict, side: Side | None = None, step: str = "offer") -> bool:
     """«Qué sincronizar» shows the space needed and free on both devices before approval (PRD storage case); with
     `--free-mb N` the offering device must report exactly N MB free (the Debug override took effect). The offer step
     does not approve when a device lacks space («Sin espacio») and answers `blocked`; that is expected only with a
-    `--free-mb` too small for the document. Returns whether the scenario can go on."""
-    a = ctx.a
+    `--free-mb` too small for the document. The same holds for the approving device (B, step `accept`), whose checks
+    carry « on B». Returns whether the scenario can go on."""
+    side = side or ctx.a
+    on = "" if side is ctx.a else " on B"
     capacity = offered.get("capacity") or []
-    ctx.check("capacity shown before approval", any(c.get("text") for c in capacity),
-              f"capacity lines: {capacity}", a.label, "offer", soft=True)
+    ctx.check(f"capacity shown before approval{on}", any(c.get("text") for c in capacity),
+              f"capacity lines: {capacity}", side.label, step, soft=True)
     if ctx.free_mb:
         shown = [int(m.group(1)) for c in capacity for m in [FREE_MB_RE.search(c.get("text") or "")] if m]
-        ctx.check(f"free space override shown ({ctx.free_mb} MB)", int(ctx.free_mb) in shown,
-                  f"free MB shown: {shown}", a.label, "offer", soft=True)
+        ctx.check(f"free space override shown ({ctx.free_mb} MB){on}", int(ctx.free_mb) in shown,
+                  f"free MB shown: {shown}", side.label, step, soft=True)
     if not offered.get("blocked"):
         return True
-    ctx.check("low space blocks approval («Sin espacio»)", bool(ctx.free_mb),
-              f"approval blocked without a --free-mb override: {capacity}", a.label, "offer")
+    ctx.check(f"low space blocks approval («Sin espacio»){on}", bool(ctx.free_mb),
+              f"approval blocked without a --free-mb override: {capacity}", side.label, step)
     return False
 
 
@@ -1121,6 +1128,8 @@ FAKE_SCHEMA = {
 class FakeWorld:
     """Just enough of two apps for the orchestrator: libraries as SQLite (the summaries read them like real ones),
     pairing with pins, grants, rounds that copy granted documents, revocation, and the lienzo move/pending rules."""
+
+    accept_blocked = False  # tests: only the approving side is short of space
 
     def __init__(self, app: str, root: Path):
         self.app = app
@@ -1408,7 +1417,8 @@ class FakeSide(Side):
             return {"ok": False, "error": self.faults[step], "screenshot": f"{cmd['seq']}-{step}.png"}
         try:
             out = getattr(self, "_step_" + step)(args, timeout)
-            return {"ok": True, "out": out or {}, "screenshot": f"{cmd['seq']}-{step}.png"}
+            extra = [f"{cmd['seq']}-{step}-selection.png"] if step in ("offer", "accept") else []  # like SyncE2ESession.snap
+            return {"ok": True, "out": out or {}, "screenshot": f"{cmd['seq']}-{step}.png", "screenshots": extra}
         except HarnessError as e:
             return {"ok": False, "error": str(e), "screenshot": f"{cmd['seq']}-{step}.png"}
 
@@ -1482,12 +1492,15 @@ class FakeSide(Side):
             raise HarnessError(f"unknown peer {pin[:8]}")
         return next(d for d in self._others() if d.pin == pin)
 
+    def _capacity(self, peer: FakeDevice) -> tuple[list[dict], int]:
+        free = int((self.config or {}).get("freeMB") or 51200)
+        return [{"text": f"{n} · Descarga 1 MB · Necesita 2 MB · Libres {free} MB", "ready": free >= 2}
+                for n in (self.role, peer.role)], free
+
     def _step_offer(self, a, t):
         peer = self._peer(a["peer"])
         self.dev.grants.setdefault(a["peer"], set()).add(a["title"])
-        free = int((self.config or {}).get("freeMB") or 51200)
-        capacity = [{"text": f"{n} · Descarga 1 MB · Necesita 2 MB · Libres {free} MB", "ready": free >= 2}
-                    for n in (self.role, peer.role)]
+        capacity, free = self._capacity(peer)
         if free < 2:
             self.dev.grants[a["peer"]].discard(a["title"])  # «Sin espacio»: nothing is approved
             return {"capacity": capacity, "blocked": True}
@@ -1500,10 +1513,14 @@ class FakeSide(Side):
 
     def _step_accept(self, a, t):
         peer = self._peer(a["peer"])
+        capacity, free = self._capacity(peer)
+        if free < 2 or self.world.accept_blocked:
+            return {"capacity": capacity, "blocked": True}  # «Sin espacio» on the approving side: nothing approved
         with self.world.cond:
             self.dev.approved[a["peer"]] = True
             peer.approved[self.dev.pin] = True
             self._round(peer)
+        return {"capacity": capacity}
 
     def _round(self, peer: FakeDevice) -> int:
         moved = 0
