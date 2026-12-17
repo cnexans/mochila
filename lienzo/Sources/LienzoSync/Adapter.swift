@@ -371,15 +371,32 @@ public final class LienzoSyncAdapter: SyncAdapter {
         // The engine checked `expectedHead` against its own heads under this transaction; the board itself carries no
         // revision, so a stale base is the engine's call (STALE_BASE) and the adapter only defers on unsaved edits.
         _ = expectedHead
+        let tracked = try storedScope() != nil
+        let before = tracked ? try currentScope() : []
         let outcome = try LienzoSyncApplier(store: store, ids: ids, isEditing: isEditing).apply(revision)
-        // A board received from the peer joins the scope as the peer exported it (its export here equals the head):
-        // the feed must not count it as a scope change, or the receiver showed «Cambios pendientes» after a clean round.
-        // A scope exit leaves the board outside the scope here too (the next feed read records its own exit, equal to
-        // the received head).
-        if outcome == .applied, revision.manifest.kind != .exit, try storedScope() != nil {
-            try store.syncExecute("INSERT OR IGNORE INTO \(Self.scopeTable) (doc) VALUES (?)", [.text(revision.manifest.doc.string)])
-        }
+        if outcome == .applied, tracked { try absorbScopeChange(from: before, to: try currentScope(), applied: revision.manifest) }
         return outcome
+    }
+
+    func currentScope() throws -> Set<WireUUID> { try scope?() ?? grantScope() }
+
+    /// Records in the stored scope what an apply changed, so the feed never takes it for a local scope change:
+    /// - The received board joins the scope as the peer exported it (its export here equals the head), or the receiver
+    ///   showed «Cambios pendientes» after a clean round. A received scope exit leaves it outside, and the next feed
+    ///   read records its own exit, equal to the received head.
+    /// - Other boards the apply moved in or out of the scope (a removed ownership card detaches a child until the card
+    ///   of its new parent arrives; a card adopts a child) follow the sender's revisions: recording that as a local
+    ///   scope exit made this device send an `exit` for the child and re-export the old parent with the child's links
+    ///   redacted after an interrupted move, which opened a review and erased the sender's deep links.
+    func absorbScopeChange(from before: Set<WireUUID>, to after: Set<WireUUID>, applied m: SyncManifest) throws {
+        var joined = after.subtracting(before), left = before.subtracting(after)
+        if m.kind == .exit { joined.remove(m.doc); left.remove(m.doc) } else { joined.insert(m.doc); left.remove(m.doc) }
+        try store.syncExecute("CREATE TABLE IF NOT EXISTS \(Self.exitTable) (doc TEXT PRIMARY KEY)")
+        for doc in joined.sorted() {
+            try store.syncExecute("INSERT OR IGNORE INTO \(Self.scopeTable) (doc) VALUES (?)", [.text(doc.string)])
+            try store.syncExecute("DELETE FROM \(Self.exitTable) WHERE doc = ?", [.text(doc.string)])
+        }
+        for doc in left.sorted() { try store.syncExecute("DELETE FROM \(Self.scopeTable) WHERE doc = ?", [.text(doc.string)]) }
     }
 
     // MARK: Review

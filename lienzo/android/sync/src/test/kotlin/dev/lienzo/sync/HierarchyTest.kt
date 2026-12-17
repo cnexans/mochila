@@ -6,6 +6,7 @@ import dev.lienzo.core.NewItem
 import dev.lienzo.core.addItem
 import dev.lienzo.core.addRef
 import dev.lienzo.core.createBoard
+import dev.lienzo.core.moveBoard
 import dev.mochila.sync.Sha256Hex
 import dev.mochila.sync.SyncDefaultCapacityEstimator
 import dev.mochila.sync.SyncFixedFreeSpace
@@ -181,5 +182,86 @@ class HierarchyTest {
             assertNull("repeat $round: B keeps a local root", b.store.board(cb)?.parentId)
         }
         assertEquals(a.digest(capitulo), b.digest(capitulo))
+    }
+
+    /**
+     * Twin of testInterruptedMoveConvergesWithoutEchoingTheTransientDetachment: A moves Capítulo from Tesis to Destino;
+     * the session drops right after B committed Tesis. B sends no exit for Capítulo nor a redacted Tesis, opens no review,
+     * and both sides converge (A keeps its deep link to Capítulo).
+     */
+    @Test
+    fun interruptedMoveConvergesWithoutEchoingTheTransientDetachment() {
+        val tesis = WireUuid("00000000-0000-4000-8000-000000000001")
+        val destino = WireUuid("80000000-0000-4000-8000-000000000002")
+        val capitulo = WireUuid("ffffffff-ffff-4fff-bfff-ffffffffffff")
+        val (t, c, d) = a.store.write(Actor.USER) { w ->
+            val t = w.createBoard("E2E Tesis").board
+            val c = w.createBoard("E2E Capítulo", t.id).board
+            w.addItem(c.id, NewItem.note("Borrador"))
+            val d = w.createBoard("E2E Destino", t.id).board
+            w.addItem(t.id, NewItem.note("Ver lienzo://b/${c.id}"))
+            a.service.adapter.ids.map(LienzoSyncIds.Kind.BOARD, t.id, tesis)
+            a.service.adapter.ids.map(LienzoSyncIds.Kind.BOARD, c.id, capitulo)
+            a.service.adapter.ids.map(LienzoSyncIds.Kind.BOARD, d.id, destino)
+            Triple(t.id, c.id, d.id)
+        }.value
+        a.trust(b)
+        b.trust(a)
+        a.service.propose(b.pin, listOf(SyncMessage.SubscribeRoot(tesis, true)))
+        val (s0, r0) = run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, s0.end)
+        assertEquals(SyncSessionSummary.End.Done, r0.end)
+        val link = "Ver lienzo://b/$c"
+
+        a.store.write(Actor.USER) { it.moveBoard(c, d) }
+        val (cutA, cutB) = runBlocking {
+            a.hooks.reset()
+            b.hooks.reset()
+            val (tx, ty) = SyncMemoryTransport.pair(a.pin, b.pin)
+            val rx = async { appSession(a).run(tx) }
+            val ry = async { appSession(b).run(CuttingTransport(ty, 1)) }
+            rx.await() to ry.await()
+        }
+        assertTrue("${cutA.end}", cutA.end != SyncSessionSummary.End.Done)
+        assertTrue("${cutB.end}", cutB.end != SyncSessionSummary.End.Done)
+        assertNull("B holds the transient detachment", b.store.board(b.local(capitulo)!!)?.parentId)
+
+        val (s1, r1) = run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, s1.end)
+        assertEquals(SyncSessionSummary.End.Done, r1.end)
+        assertTrue("no review", b.service.engine.reviews().none { it.state != dev.mochila.sync.SyncReviewRecord.State.RESOLVED })
+        assertEquals("no exit from B", listOf(dev.mochila.sync.SyncHeadKind.UPDATE), b.service.engine.heads(capitulo).map { it.kind })
+        assertTrue("A keeps its deep link", a.store.items(t).any { it.content.text == link })
+        val bc = b.local(capitulo)!!
+        val bd = b.local(destino)!!
+        assertEquals(bd, b.store.board(bc)?.parentId)
+        assertEquals(listOf(bd), b.store.items(b.local(tesis)!!).filter { it.kind == ItemKind.BOARD }.map { it.content.linkedBoardId })
+        assertEquals(listOf(bc), b.store.items(bd).filter { it.kind == ItemKind.BOARD }.map { it.content.linkedBoardId })
+        val visible = dev.mochila.sync.SyncVisibility(setOf(tesis, capitulo, destino))
+        for (doc in listOf(tesis, capitulo, destino)) {
+            fun digest(x: SyncDevice) = x.service.adapter.export(doc, SessionTest.REV, emptyList(), SessionTest.AUTHOR, visible).digest
+            assertEquals("$doc", digest(a), digest(b))
+        }
+        run(a, b) // Capítulo's own revision, once Destino's card brought it back into B's scope
+        assertEquals(a.service.engine.heads(capitulo).map { it.rev }, b.service.engine.heads(capitulo).map { it.rev })
+        for ((x, y) in listOf(b to a, a to b)) {
+            val (s3, r3) = run(x, y)
+            assertEquals(SyncSessionSummary.End.Done, s3.end)
+            assertEquals(SyncSessionSummary.End.Done, r3.end)
+            assertEquals("a clean repeat round", listOf(0L, 0L), listOf(s3.bytesIn, s3.bytesOut))
+        }
+        assertTrue("A keeps its deep link", a.store.items(t).any { it.content.text == link })
+    }
+
+    /** Closes the connection right after this side sent [limit] COMMITTED receipts (a connection dropped mid-session). */
+    private class CuttingTransport(private val inner: dev.mochila.sync.SyncTransport, private val limit: Int) : dev.mochila.sync.SyncTransport by inner {
+        private var commits = 0
+
+        override suspend fun send(frame: dev.mochila.sync.SyncFrame) {
+            inner.send(frame)
+            if (frame.kind == dev.mochila.sync.SyncFrameKind.JSON &&
+                dev.mochila.sync.SyncMessageCodec.decode(frame.body) is SyncMessage.Committed && ++commits >= limit
+            ) inner.close()
+        }
     }
 }
