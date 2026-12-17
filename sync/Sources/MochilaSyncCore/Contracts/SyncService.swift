@@ -58,7 +58,7 @@ extension SyncUserError.Code {
     public var defaultMessage: String {
         switch self {
         case .permissionDenied: "Sin acceso a la red local. Permití la red local en Ajustes para sincronizar."
-        case .networkIsolated: "No se encontró el dispositivo. Revisá si la red permite conexiones entre dispositivos."
+        case .networkIsolated: "No se encontró el dispositivo. Si la red no permite conexiones entre dispositivos, conectá ambos a otra red o al punto de acceso de uno de ellos; los cambios pendientes se conservan."
         case .peerNotFound: "No se encontró el dispositivo. Abrí la app en ambos y conectalos a la misma red."
         case .noSpace: "Sin espacio. Reducí la selección o liberá espacio."
         case .unsupportedType: "Actualizá la app para sincronizar este documento. Ambas versiones siguen intactas."

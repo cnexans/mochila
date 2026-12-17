@@ -53,6 +53,21 @@ final class SyncUITests: XCTestCase {
         XCTAssertTrue(SyncText.expiry(remaining: 0).hasPrefix("La vinculación venció"))
     }
 
+    func testPermissionDeniedKeepsTheScreensAndCodePairingIsOffForRealControllers() {
+        XCTAssertTrue(SyncRoute.status("x").showsConsentPage(.off))
+        XCTAssertFalse(SyncRoute.devices.showsConsentPage(.off))
+        for route in [SyncRoute.devices, .pairing, .status("x"), .selection("x")] {
+            XCTAssertFalse(route.showsConsentPage(.permissionDenied), "\(route)")
+            XCTAssertFalse(route.showsConsentPage(.on))
+        }
+        XCTAssertFalse(SyncUIConfig.libreta(thisDeviceName: "Mi Mac", canScan: false).codePairing,
+                       "no dead-end «Comparar código de verificación» while the controller gates it")
+        XCTAssertFalse(SyncUIConfig.lienzo(thisDeviceName: "Mi iPad", canScan: true).codePairing)
+        // PRD «Phone hotspot»: say how to switch networks and that queued work is kept.
+        XCTAssertTrue(SyncUserError.Code.networkIsolated.defaultMessage.contains("punto de acceso"))
+        XCTAssertTrue(SyncUserError.Code.networkIsolated.defaultMessage.hasSuffix("los cambios pendientes se conservan."))
+    }
+
     func testFolderCoversItsSubtreeAndNarrowingAChildUnchecksTheFolder() {
         let items = FakeSyncService.items(app: "libreta", selected: false)
         let folder = FakeSyncService.uuid(10), a = FakeSyncService.uuid(11), b = FakeSyncService.uuid(12)

@@ -77,7 +77,9 @@ public struct SyncScreen: View {
     }
 
     @ViewBuilder private var content: some View {
-        if state.consent != .on && route != .devices {
+        // Without the OS permission the screens stay reachable (devices, «Desactivar sincronización», the offline
+        // explanation); only «off» replaces them with the consent page.
+        if route.showsConsentPage(state.consent) {
             ConsentView(config: config, consent: state.consent) { perform(.setEnabled(true)) }
         } else {
             switch route {
@@ -153,7 +155,6 @@ struct NoticeView: View {
             .background(RoundedRectangle(cornerRadius: 8).fill(warning ? Color.orange.opacity(0.14) : Color.accentColor.opacity(0.1)))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(text)
-            .accessibilityValue(text)
     }
 }
 
@@ -252,9 +253,13 @@ struct DevicesView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Title("Mis dispositivos")
-            if state.consent != .on {
+            if state.consent == .off {
                 ConsentView(config: config, consent: state.consent) { perform(.setEnabled(true)) }
             } else {
+                if state.consent == .permissionDenied {
+                    NoticeView(text: SyncUserError.Code.permissionDenied.defaultMessage, warning: true)
+                        .accessibilityIdentifier(SyncAccessibilityID.permissionDenied)
+                }
                 Text("Cada dispositivo guarda una copia editable de lo que elijas. Sincronizan cuando ambas apps están abiertas en la misma red.")
                     .foregroundStyle(.secondary)
                 InfoRow(symbol: config.thisDeviceName.contains("Mac") ? "laptopcomputer" : "ipad",
@@ -273,6 +278,7 @@ struct DevicesView: View {
                                 + SyncText.documents(d.documents, noun: config.documentNoun),
                             id: SyncAccessibilityID.devicesRow(d.pin.string)) {
                         Button("Ver") { route = .status(d.pin.string) }.buttonStyle(.borderless)
+                            .accessibilityLabel("Ver \(d.name)")
                     }
                 }
                 HStack {
@@ -345,10 +351,12 @@ struct PairingView: View {
                     }
                     .accessibilityIdentifier(SyncAccessibilityID.pairScan)
                 }
-                Button { perform(.startPairing(.code)) } label: {
-                    Label("Comparar código de verificación", systemImage: "number")
+                if config.codePairing {
+                    Button { perform(.startPairing(.code)) } label: {
+                        Label("Comparar código de verificación", systemImage: "number")
+                    }
+                    .accessibilityIdentifier(SyncAccessibilityID.pairCode)
                 }
-                .accessibilityIdentifier(SyncAccessibilityID.pairCode)
             }
             .buttonStyle(.bordered)
             Text(SyncText.pairingIsSafe).font(.callout).foregroundStyle(.secondary)
@@ -422,7 +430,8 @@ struct PairingView: View {
             .frame(maxWidth: .infinity, minHeight: 280, maxHeight: 360)
             .accessibilityIdentifier(SyncAccessibilityID.pairScanner)
             #endif
-            Text("Si la cámara no está disponible, usá «Comparar código de verificación».")
+            Text(config.codePairing ? "Si la cámara no está disponible, usá «Comparar código de verificación»."
+                 : "Si la cámara no está disponible, mostrá el código QR en este dispositivo y escanealo desde el otro.")
                 .font(.callout).foregroundStyle(.secondary)
             Button("Cancelar") {
                 scanning = false
@@ -592,8 +601,8 @@ struct SelectionView: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title), \(detail)")
-        .accessibilityValue(on ? "1" : "0")
-        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+        .accessibilityValue(on ? SyncAccessibilityID.checkedValue : SyncAccessibilityID.uncheckedValue)
+        .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier(id)
     }
 
@@ -626,7 +635,6 @@ struct SelectionView: View {
         let text = SyncText.capacity(named)
         return Text(text)
             .accessibilityLabel(text)
-            .accessibilityValue(c.ready ? "ready" : "short")
             .accessibilityIdentifier(id)
     }
 
@@ -708,8 +716,17 @@ struct StatusView: View {
                 }
                 .accessibilityIdentifier(SyncAccessibilityID.statusProgress)
             }
-            if state.proposals.contains(where: { $0.peer == d.pin }) {
-                NoticeView(text: "Hay una selección sin aprobar para \(d.name).")
+            if let p = state.proposals.first(where: { $0.peer == d.pin }) {
+                // A proposal from the peer waits for this screen's approval of the exact selection.
+                let fromPeer = p.approvedRemotely && !p.approvedLocally
+                HStack(alignment: .top) {
+                    NoticeView(text: fromPeer
+                               ? "\(d.name) propone sincronizar: \(SyncText.scope(p.incoming + p.outgoing, folderDetail: config.folderDetail)). Revisá y aprobá la misma selección."
+                               : "Tenés una selección sin guardar para \(d.name).")
+                    Button(fromPeer ? "Revisar" : "Continuar") { route = .selection(d.pin.string) }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier(SyncAccessibilityID.statusProposal)
+                }
             }
             InfoRow(symbol: "folder", title: "Contenido sincronizado",
                     detail: d.documents == 0 ? "Sin acceso a documentos" : SyncText.documents(d.documents, noun: config.documentNoun),

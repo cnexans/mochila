@@ -15,6 +15,10 @@ public enum SyncRoute: Hashable, Sendable {
     /// «Revisar versiones» for one review (`SyncReviewItem.id` string).
     case review(String)
 
+    /// Whether the route is replaced by the consent page. Only «off» does it: without the OS permission the device
+    /// list, «Desactivar sincronización» and the offline explanation stay reachable.
+    public func showsConsentPage(_ consent: SyncConsentState) -> Bool { consent == .off && self != .devices }
+
     public var pin: String? {
         switch self {
         case .selection(let p), .status(let p): p
@@ -37,6 +41,9 @@ public struct SyncUIConfig {
     public var documentNoun: (one: String, many: String)
     /// Whether this device can scan a QR with its camera (iPad).
     public var canScan: Bool
+    /// Whether «Comparar código de verificación» is offered. Off while the real controllers gate code (SAS) pairing
+    /// (REVIEW.md); FakeSyncService scenarios turn it on.
+    public var codePairing: Bool = false
     /// Debug builds with MOCHILA_SYNC_E2E=1: expose the QR payload and accept a typed one (test-environment
     /// substitutes for the camera; never product behavior).
     public var e2e: Bool

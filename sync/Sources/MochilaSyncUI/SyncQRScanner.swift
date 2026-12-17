@@ -1,14 +1,28 @@
 #if os(iOS)
+import AVFoundation
 import SwiftUI
 import VisionKit
 
 /// The camera QR scanner of the iPad (VisionKit DataScanner). Falls back to a message when the device or the
-/// simulator cannot scan (no camera, camera access denied); «Comparar código de verificación» always remains.
+/// simulator cannot scan (no camera, camera access denied). On first use it asks for camera access, then checks
+/// availability again (DataScanner reports unavailable while access is undecided).
 struct SyncQRScanner: View {
     let onScan: (String) -> Void
+    @State private var available = SyncQRScanner.canScan
+
+    private static var canScan: Bool { DataScannerViewController.isSupported && DataScannerViewController.isAvailable }
 
     var body: some View {
-        if DataScannerViewController.isSupported && DataScannerViewController.isAvailable {
+        content.task {
+            if AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined {
+                _ = await AVCaptureDevice.requestAccess(for: .video)
+            }
+            available = Self.canScan
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        if available {
             ScannerRepresentable(onScan: onScan)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .accessibilityLabel("Cámara para escanear el código QR")

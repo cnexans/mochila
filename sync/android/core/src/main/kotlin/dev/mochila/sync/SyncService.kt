@@ -20,7 +20,7 @@ data class SyncUserError(
 ) {
     enum class Code(val defaultMessage: String) {
         PERMISSION_DENIED("Sin acceso a la red local. Permití la red local en Ajustes para sincronizar."),
-        NETWORK_ISOLATED("No se encontró el dispositivo. Revisá si la red permite conexiones entre dispositivos."),
+        NETWORK_ISOLATED("No se encontró el dispositivo. Si la red no permite conexiones entre dispositivos, conectá ambos a otra red o al punto de acceso de uno de ellos; los cambios pendientes se conservan."),
         PEER_NOT_FOUND("No se encontró el dispositivo. Abrí la app en ambos y conectalos a la misma red."),
         NO_SPACE("Sin espacio. Reducí la selección o liberá espacio."),
         UNSUPPORTED_TYPE("Actualizá la app para sincronizar este documento. Ambas versiones siguen intactas."),
