@@ -110,7 +110,7 @@ Moves travel without move groups (accepted exception pending sign-off, REVIEW.md
 
 1. Give both devices a notebook or board with the same title but different content, plus unrelated items.
 2. Select the folder on one device. Check: nothing unrelated is touched, and the same-title items stay separate.
-3. A duplicates preview before linking is the PRD target. On the CLI it exists (`lienzo sync duplicates|link`); in the apps it is not wired yet. Record what the apps show.
+3. On the device that receives the proposal, «Qué sincronizar» lists the same-title items under «Posibles duplicados», each with «Vincular» and «Mantener separados» (separate by default). Approve once with «Mantener separados» and once with «Vincular». Check: separate items stay two documents; a linked item keeps its local content, and the next round opens «Revisar versiones» for it on both devices with both histories kept (no silent merge). Record what each device shows. The CLI equivalent is `lienzo sync duplicates|link`.
 
 ### 10. A → B → C, then C → A
 
@@ -151,7 +151,7 @@ Moves travel without move groups (accepted exception pending sign-off, REVIEW.md
 
 Fixed in fix-1 and no longer expected to fail: moving a notebook to the library root propagates; the Lienzo whole-library selection survives later rounds; Android shows Unreachable and Pending device states; unticking part of a peer's proposal narrows it; the real controllers fill «Fuera de la selección» (Lienzo cards that reference boards outside the selection). File any of these as a new bug.
 
-- Since fix-2, divergence opens «Revisar versiones» in the same round (WIRE «Session engine» 10). The duplicates preview is listed with a peer's proposal, but linking does not open a review for the two parentless histories.
+- Since fix-2, divergence opens «Revisar versiones» in the same round (WIRE «Session engine» 10). The duplicates preview is listed with a peer's proposal; «Vincular» keeps both histories, and the round after the approval opens «Revisar versiones» for the linked document on both devices (SyncControllerTests, Swift controller).
 - Lienzo has no per-peer projection, and moves have no move group: the parts of a move commit separately. Since fix round 1 (2026-12-17), a source-only move sends an `exit`: the peer keeps the child detached at its root with a notice.
 - Code (SAS) pairing is on on Apple and Android since 2026-12-17, released without active-interception tests (accepted risk, REVIEW.md «Code pairing gate»). It has only in-process tests: comparing codes between two physical devices, especially Mac ↔ Mac, is still to be tried here. While sync is paused a device does not browse, so its code screen can only be dialed.
 - On the receiver, each staged object is read whole into memory after verification.

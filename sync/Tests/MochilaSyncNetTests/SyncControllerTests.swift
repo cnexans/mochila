@@ -1066,9 +1066,15 @@ final class SyncControllerTests: XCTestCase {
         try await eventually("documents received", timeout: 20) { Set((try? pad.adapter.allDocs()) ?? []).isSuperset(of: [remote, other]) }
         XCTAssertFalse(try pad.adapter.allDocs().contains(local), "the local copy took the offered ID")
         XCTAssertEqual(try SyncDuplicates.linkedRemote(of: local, store: SQLSyncStore(sql: pad.sql)), remote)
-        // Never a silent merge: the linked copy keeps its own content under a parentless revision. (Opening
-        // «Revisar versiones» for the two histories is the session engine's part; see the fix-2 ui report.)
+        // Never a silent merge: the linked copy keeps its own content under a parentless revision.
         XCTAssertEqual(try pad.adapter.snapshot(remote)?.first { $0.hasPrefix("fake.root.v1") }?.contains("física  i"), true)
         XCTAssertEqual(try SQLSyncStore(sql: pad.sql).heads(doc: remote).first?.parents, [])
+        // The next round finds two disjoint histories (unknown base) and opens «Revisar versiones» on both devices;
+        // both histories are kept and the local content stays until the user decides (MANUAL-DEVICE-TESTS 9).
+        await mac.controller.perform(.syncNow(peer: padPin))
+        try await eventually("linked histories reviewed", timeout: 20) {
+            pad.controller.state.reviews.contains { $0.doc == remote } && mac.controller.state.reviews.contains { $0.doc == remote }
+        }
+        XCTAssertEqual(try pad.adapter.snapshot(remote)?.first { $0.hasPrefix("fake.root.v1") }?.contains("física  i"), true)
     }
 }
