@@ -157,6 +157,22 @@ object SyncText {
         return "${p.peerName} propone sincronizar: $names. Revisá y aprobá la misma selección."
     }
 
+    /** The waiting side after pairing (WIRE.md «Session engine» 3: one proposer per new pair). */
+    fun awaitingTitle(peerName: String) = "Esperando a que $peerName elija qué sincronizar"
+
+    fun awaitingDetail(peerName: String) =
+        "Cuando $peerName elija, vas a ver acá exactamente qué se sincroniza y cuánto espacio ocupa, para aprobarlo o " +
+            "rechazarlo. Mantené $APP abierta en ambos dispositivos."
+
+    const val CHOOSE_HERE = "Elegir desde este dispositivo"
+
+    /** The read-only approval of the peer's proposal. */
+    fun approvalTitle(peerName: String) = "$peerName propone sincronizar"
+
+    fun approvalDetail(peerName: String) =
+        "Revisá lo que propone $peerName. Al aprobar, ambos dispositivos podrán editar, restaurar y eliminar lo " +
+            "seleccionado y la sincronización empieza sola. Quitar el acceso conserva las copias locales."
+
     /** The scanner fallback; code pairing is offered only while it is enabled. */
     fun scannerUnavailable(codePairing: Boolean) =
         "Este dispositivo no puede escanear códigos QR. Mostrá el código QR en este dispositivo y escanealo desde el otro" +

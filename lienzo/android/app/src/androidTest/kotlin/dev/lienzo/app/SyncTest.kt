@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -20,6 +21,7 @@ import dev.lienzo.app.sync.SyncRoute
 import dev.mochila.sync.FakeSyncService
 import dev.mochila.sync.FakeSyncService.Scenario
 import dev.mochila.sync.SyncConsentState
+import dev.mochila.sync.SyncServiceAction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -76,6 +78,37 @@ class SyncTest {
         click("sync.chooseContent")
         compose.onNodeWithText("Tesis").assertIsDisplayed()
         compose.onNodeWithTag("sync.approve").assertTextContains("Guardar sin sincronizar")
+    }
+
+    /**
+     * Carlos 2026-12-17: one proposer after pairing. The scanner waits, naming who chooses, and can still choose from
+     * here; the peer's proposal is read-only with «Rechazar» / «Aprobar», no toggles and no second dialog.
+     */
+    @Test
+    fun theWaitingSideNamesWhoChoosesAndApprovesReadOnly() {
+        val waiting = show(Scenario.AWAITING_PROPOSAL, SyncRoute.Device(FakeSyncService.IPAD))
+        compose.onNodeWithText("Esperando a que iPad elija qué sincronizar").assertIsDisplayed()
+        compose.onNodeWithTag("sync.approve").assertDoesNotExist()
+        click("sync.awaiting.choose")
+        compose.waitForIdle()
+        assertTrue(waiting.state.value.awaitingProposal.isEmpty())
+        compose.onNodeWithText("Qué sincronizar").assertIsDisplayed()
+    }
+
+    @Test
+    fun aPeersProposalIsApprovedAsAWhole() {
+        val fake = show(Scenario.PROPOSAL_FROM_PEER, SyncRoute.Device(FakeSyncService.IPAD))
+        compose.onNodeWithText("iPad propone sincronizar").assertIsDisplayed()
+        compose.onNodeWithTag("sync.item.in.Capítulo 1").performScrollTo().assertIsOn()
+        compose.onNodeWithTag("sync.item.in.Capítulo 1").performClick()
+        compose.waitForIdle()
+        assertTrue("rows are read-only", fake.actions.none { it is SyncServiceAction.ToggleSelection })
+        compose.onNodeWithTag("sync.selection.cancel").assertTextContains("Rechazar")
+        compose.onNodeWithTag("sync.approve").assertTextContains("Aprobar")
+        click("sync.approve")
+        compose.waitForIdle()
+        compose.onNodeWithTag("sync.confirm").assertDoesNotExist()
+        assertTrue(fake.actions.contains(SyncServiceAction.ApproveSelection(FakeSyncService.IPAD)))
     }
 
     @Test

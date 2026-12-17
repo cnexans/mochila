@@ -25,6 +25,10 @@ public enum SyncFakeScenario: String, CaseIterable, Sendable {
     case outOfSelection
     /// Up to date, with item 12 moved out of the pair's selection on the iPad: a detached local copy.
     case scopeExit
+    /// Just paired as the scanner: the iPad chooses what to sync and this device waits for its proposal.
+    case awaitingProposal
+    /// The iPad's proposal, approved there, waiting for this device's read-only «Aprobar» / «Rechazar».
+    case proposalFromPeer
 }
 
 /// A scripted `SyncService` for UI work, previews and tests. Deterministic: fixed IDs, names, sizes and clock.
@@ -161,6 +165,14 @@ public final class FakeSyncService: SyncService {
             s.devices = [device(.upToDate, documents: 2)]
             let t = items(app: app, selected: true)[2].title
             s.detached = [SyncDetachedItem(id: uuid(94), doc: uuid(12), title: t, peerName: "iPad")]
+        case .awaitingProposal:
+            s.devices = [device(.noSelection, documents: 0)]
+            s.awaitingProposal = [ipad]
+        case .proposalFromPeer:
+            s.devices = [device(.noSelection, documents: 0)]
+            var p = proposal(app: app, selected: true, freeMB: 5000)
+            p.approvedRemotely = true
+            s.proposals = [p]
         }
         return s
     }
@@ -242,6 +254,7 @@ public final class FakeSyncService: SyncService {
             s.errors.removeAll { $0.id == id }
             s.detached.removeAll { $0.id == id }
         case .editSelection(let peer):
+            s.awaitingProposal.remove(peer)
             if !s.proposals.contains(where: { $0.peer == peer }), let d = s.devices.first(where: { $0.pin == peer }) {
                 var p = approved[peer] ?? Self.proposal(app: app, selected: false, freeMB: 5000)
                 p.peerName = d.name

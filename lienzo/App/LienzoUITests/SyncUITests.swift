@@ -71,6 +71,30 @@ final class SyncUITests: LienzoUITestCase {
     }
 
     /// A parent board covers its sub-boards; the capacity box follows; approval leads to «Al día».
+    /// Carlos 2026-12-17: one proposer after pairing. The scanner waits, naming who chooses; the peer's proposal is
+    /// shown read-only and «Aprobar» starts the sync without a second sheet.
+    func test_waitForThePeerThenApproveItsProposalAsAWhole() throws {
+        try launchSync("awaitingProposal")
+        click(SyncAccessibilityID.sidebarDevice(ipad))
+        XCTAssertTrue(element(SyncAccessibilityID.selectionAwaiting).waitForExistence(timeout: uiTimeout))
+        XCTAssertFalse(element(SyncAccessibilityID.statusChoose).exists, "«Elegir contenido» while the iPad chooses")
+        shot("1-awaiting")
+        app.terminate()
+        try launchSync("proposalFromPeer")
+        click(SyncAccessibilityID.sidebarDevice(ipad))
+        click(SyncAccessibilityID.statusProposal)
+        waitForText(SyncAccessibilityID.title, containing: "iPad propone sincronizar")
+        XCTAssertTrue(element(SyncAccessibilityID.selectionApproval).waitForExistence(timeout: uiTimeout))
+        XCTAssertFalse(element(SyncAccessibilityID.selectionAll).exists, "a peer's proposal has no toggles")
+        waitForText(SyncAccessibilityID.selectionPrimary, containing: "Aprobar")
+        waitForText(SyncAccessibilityID.selectionCancel, containing: "Rechazar")
+        shot("2-approval")
+        click(SyncAccessibilityID.selectionPrimary)
+        XCTAssertFalse(element(SyncAccessibilityID.confirmApprove).waitForExistence(timeout: 2), "no second confirmation")
+        waitForText(SyncAccessibilityID.statusTitle, containing: "Al día con iPad")
+        shot("3-up-to-date")
+    }
+
     func test_selectBoardSubtreeWithCapacityThenApprove() throws {
         try launchSync("proposalEmpty")
         click(SyncAccessibilityID.sidebarDevice(ipad))

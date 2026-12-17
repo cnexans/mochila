@@ -62,6 +62,14 @@ public enum SyncAccessibilityID {
     /// «Revisar acceso», «Guardar», «Guardar sin sincronizar» or the disabled «Sin espacio».
     public static let selectionPrimary = "sync.selection.primary"
     public static let selectionWaiting = "sync.selection.waiting"
+    /// «Esperando a que … elija qué sincronizar»: this device waits for the peer's first proposal.
+    public static let selectionAwaiting = "sync.selection.awaiting"
+    /// «Elegir desde este dispositivo» on the waiting screen (ends the wait with this device's own draft).
+    public static let selectionAwaitingChoose = "sync.selection.awaiting.choose"
+    /// «Volver» on the waiting screen.
+    public static let selectionAwaitingBack = "sync.selection.awaiting.back"
+    /// The read-only approval of the peer's proposal («… propone sincronizar»).
+    public static let selectionApproval = "sync.selection.approval"
     public static let confirmApprove = "sync.confirm.approve"
     public static let confirmCancel = "sync.confirm.cancel"
 

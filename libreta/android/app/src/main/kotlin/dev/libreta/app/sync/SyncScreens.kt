@@ -57,6 +57,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -239,11 +241,13 @@ private fun Device(
         previous = d.status
     }
     val proposal = state.proposals.firstOrNull { it.peer == d.pin }
+    if (proposal == null && d.pin in state.awaitingProposal) {
+        // Just paired as the scanner (or the dialing code screen): the other device chooses what to sync.
+        Awaiting(d, perform, onNavigate)
+        return
+    }
     if (proposal != null) {
-        // A peer's proposal replaces the device page: say who proposes what, as on Apple.
-        if (proposal.approvedRemotely && !proposal.approvedLocally) {
-            Notice(SyncText.proposalNotice(proposal), Modifier.testTag("sync.proposalNotice"))
-        }
+        // A peer's proposal replaces the device page with its read-only approval (title: who proposes).
         Selection(proposal, d.scope.map { it.id }.toSet(), perform) { notice = it }
         return
     }
@@ -368,8 +372,23 @@ private fun Confirm(title: String, text: String, button: String, destructive: Bo
 
 // MARK: Selection
 
+/** «Esperando a que … elija qué sincronizar»: the other device proposes; this one approves what it receives. */
+@Composable
+private fun Awaiting(d: SyncDeviceSummary, perform: (SyncServiceAction) -> Unit, onNavigate: (SyncRoute) -> Unit) {
+    Column(Modifier.fillMaxWidth().testTag("sync.awaiting"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Title(SyncText.awaitingTitle(d.name))
+        Body(SyncText.awaitingDetail(d.name))
+        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton({ onNavigate(SyncRoute.Devices) }, Modifier.testTag("sync.awaiting.back")) { Text("Volver") }
+            TextButton({ perform(SyncServiceAction.EditSelection(d.pin)) }, Modifier.testTag("sync.awaiting.choose")) { Text(SyncText.CHOOSE_HERE) }
+        }
+    }
+}
+
 @Composable
 private fun Selection(p: SyncProposalState, granted: Set<dev.mochila.sync.WireUuid>, perform: (SyncServiceAction) -> Unit, onNotice: (String) -> Unit) {
+    if (p.approvedRemotely && !p.approvedLocally) return Approval(p, perform)
     Title("Qué sincronizar")
     Body("Ambos dispositivos podrán editar, restaurar y eliminar lo seleccionado. Quitar el acceso conserva las copias locales.")
     if (p.incoming.isNotEmpty()) {
@@ -381,6 +400,68 @@ private fun Selection(p: SyncProposalState, granted: Set<dev.mochila.sync.WireUu
         SelectionItems(p, p.outgoing, incoming = false, perform)
     }
     if (p.duplicates.isNotEmpty()) Duplicates(p, perform)
+    Capacity(p)
+    if (SyncText.waitingRemote(p)) Notice("Esperando que ${p.peerName} apruebe la selección.", Modifier.testTag("sync.waitingRemote"))
+    SelectionButtons(p, granted, perform, onNotice)
+}
+
+/**
+ * The peer's proposal, read-only: the exact items with their sizes, both devices' space, «Rechazar» / «Aprobar». The
+ * screen itself is the confirmation of the exact selection (no second dialog); approving starts the sync.
+ */
+@Composable
+private fun Approval(p: SyncProposalState, perform: (SyncServiceAction) -> Unit) {
+    Title(SyncText.approvalTitle(p.peerName))
+    Body(SyncText.approvalDetail(p.peerName))
+    Column(Modifier.fillMaxWidth().testTag("sync.approval")) {
+        if (p.incoming.isNotEmpty() && p.outgoing.isNotEmpty()) Text("Desde ${p.peerName}", style = MaterialTheme.typography.titleSmall)
+        ReadOnlyItems(p.incoming, incoming = true)
+        if (p.outgoing.isNotEmpty()) {
+            Text("Desde este dispositivo", style = MaterialTheme.typography.titleSmall)
+            ReadOnlyItems(p.outgoing, incoming = false)
+        }
+    }
+    if (p.duplicates.isNotEmpty()) Duplicates(p, perform)
+    Capacity(p)
+    val blocked = SyncText.selectedCount(p) > 0 && !p.canApprove
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton({ perform(SyncServiceAction.CancelSelection(p.peer)) }, Modifier.testTag("sync.selection.cancel")) { Text("Rechazar") }
+        Button({ perform(SyncServiceAction.ApproveSelection(p.peer)) }, Modifier.testTag("sync.approve"), enabled = !blocked) {
+            Text(if (blocked) "Sin espacio" else "Aprobar")
+        }
+    }
+}
+
+/** Rows without a toggle; the semantics keep the selected state so tests read the exact selection. */
+@Composable
+private fun ReadOnlyItems(items: List<SyncSelectionItem>, incoming: Boolean) {
+    val depths = remember(items) { SyncText.depths(items) }
+    for (item in items) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = (24 * (depths[item.id] ?: 0)).dp, top = 4.dp, bottom = 4.dp)
+                .semantics(mergeDescendants = true) { toggleableState = ToggleableState(item.selected) }
+                .testTag("sync.item.${if (incoming) "in" else "out"}.${item.title}"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                when (item.kind) {
+                    SyncRootKind.LIBRARY -> Icons.AutoMirrored.Outlined.LibraryBooks
+                    SyncRootKind.FOLDER -> Icons.Outlined.Folder
+                    SyncRootKind.DOCUMENT -> Icons.Outlined.Description
+                },
+                null,
+            )
+            Spacer(Modifier.size(8.dp))
+            Column {
+                Text(SyncText.itemTitle(item))
+                Text(SyncText.itemDetail(item), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Capacity(p: SyncProposalState) {
     Card(Modifier.fillMaxWidth().testTag("sync.capacity")) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (c in listOfNotNull(p.local, p.remote)) {
@@ -397,7 +478,10 @@ private fun Selection(p: SyncProposalState, granted: Set<dev.mochila.sync.WireUu
             Text(SyncText.TEMPORARY, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    if (SyncText.waitingRemote(p)) Notice("Esperando que ${p.peerName} apruebe la selección.", Modifier.testTag("sync.waitingRemote"))
+}
+
+@Composable
+private fun SelectionButtons(p: SyncProposalState, granted: Set<dev.mochila.sync.WireUuid>, perform: (SyncServiceAction) -> Unit, onNotice: (String) -> Unit) {
     var reviewing by remember(p.peer) { mutableStateOf(false) }
     val empty = SyncText.selectedCount(p) == 0
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -589,18 +673,23 @@ private fun Pairing(
             OutlinedButton(cancel, Modifier.testTag("sync.pair.cancel")) { Text("Cancelar") }
         }
         is SyncPairingState.Paired -> {
+            // One proposer per new pair: the device that showed the QR (or was dialed) chooses; this one may wait.
+            val waits = p.device.pin in state.awaitingProposal
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.size(8.dp))
-                Body("${p.device.name} vinculado. Elegí qué sincronizar.", Modifier.testTag("sync.paired"))
+                Body(
+                    if (waits) "${p.device.name} vinculado. ${SyncText.awaitingTitle(p.device.name)}." else "${p.device.name} vinculado. Elegí qué sincronizar.",
+                    Modifier.testTag("sync.paired"),
+                )
             }
-            // Straight to «Qué sincronizar», which starts empty (prototype and Apple), not the device page.
+            // Straight to «Qué sincronizar», which starts empty (prototype and Apple), or to the waiting screen.
             Button({
                 perform(SyncServiceAction.CancelPairing)
-                perform(SyncServiceAction.EditSelection(p.device.pin))
+                if (!waits) perform(SyncServiceAction.EditSelection(p.device.pin))
                 onNavigate(SyncRoute.Device(p.device.pin))
             }, Modifier.testTag("sync.chooseContent")) {
-                Text("Elegir contenido")
+                Text(if (waits) "Continuar" else "Elegir contenido")
             }
         }
         is SyncPairingState.Failed -> {

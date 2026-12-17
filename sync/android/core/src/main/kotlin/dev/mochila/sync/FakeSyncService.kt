@@ -18,6 +18,10 @@ class FakeSyncService(val scenario: Scenario, val app: String = "libreta") : Syn
         OUT_OF_SELECTION,
         /** Up to date, with item 12 moved out of the pair's selection on the iPad: a detached local copy. */
         SCOPE_EXIT,
+        /** Just paired as the scanner: the iPad chooses what to sync and this device waits for its proposal. */
+        AWAITING_PROPOSAL,
+        /** The iPad's proposal, approved there, waiting for this device's read-only «Aprobar» / «Rechazar». */
+        PROPOSAL_FROM_PEER,
     }
 
     private val flow = MutableStateFlow(state(scenario, app))
@@ -89,6 +93,7 @@ class FakeSyncService(val scenario: Scenario, val app: String = "libreta") : Syn
             )
             is SyncServiceAction.EditSelection -> {
                 val d = s.devices.firstOrNull { it.pin == action.peer }
+                val s = s.copy(awaitingProposal = s.awaitingProposal - action.peer)
                 if (d == null || s.proposals.any { it.peer == action.peer }) s else {
                     var p = (approved[action.peer] ?: proposal(app, false, 5000)).copy(peerName = d.name)
                     if (approved[action.peer] == null && action.peer in s.outOfSelection.values) {
@@ -215,6 +220,14 @@ class FakeSyncService(val scenario: Scenario, val app: String = "libreta") : Syn
                 Scenario.SCOPE_EXIT -> s.copy(
                     devices = listOf(device(SyncDeviceSummary.Status.UpToDate, 2)),
                     detached = listOf(SyncDetachedItem(uuid(94), uuid(12), items(app, true)[2].title, "iPad")),
+                )
+                Scenario.AWAITING_PROPOSAL -> s.copy(
+                    devices = listOf(device(SyncDeviceSummary.Status.NoSelection, 0)),
+                    awaitingProposal = setOf(IPAD),
+                )
+                Scenario.PROPOSAL_FROM_PEER -> s.copy(
+                    devices = listOf(device(SyncDeviceSummary.Status.NoSelection, 0)),
+                    proposals = listOf(proposal(app, true, 5000).copy(approvedRemotely = true)),
                 )
             }
         }
