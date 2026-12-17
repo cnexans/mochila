@@ -22,6 +22,8 @@ object SyncText {
 
     const val TITLE = "Mis dispositivos"
     const val PAIR = "Vincular dispositivo"
+    const val PAIR_ANOTHER = "Vincular otro"
+    const val THIS_DEVICE = "Este dispositivo"
     const val ENABLE = "Activar sincronización"
     const val DISABLE = "Desactivar sincronización"
     const val CONSENT_BODY =
@@ -75,7 +77,12 @@ object SyncText {
 
     fun percent(bytes: Long, of: Long): Int = if (of <= 0) 0 else ((bytes * 100) / of).toInt().coerceIn(0, 100)
 
-    fun documents(n: Int) = if (n == 1) "1 documento" else "$n documentos"
+    /** «1 libreta», «3 libretas» (Apple `documentNoun`). */
+    fun documents(n: Int) = if (n == 1) "1 libreta" else "$n libretas"
+
+    /** This device's free space in the drawer, as the Apple sidebar shows it. */
+    fun freeSpace(bytes: Long): String =
+        if (bytes >= 1_000_000_000) "${bytes / 1_000_000_000} GB disponibles" else "${bytes / 1_000_000} MB disponibles"
 
     /** «Último encuentro · hace 1 h»: never claims every device is current. */
     fun lastContact(d: SyncDeviceSummary, nowMillis: Long) = "Último encuentro · " + ago(d.lastContactMillis, nowMillis)

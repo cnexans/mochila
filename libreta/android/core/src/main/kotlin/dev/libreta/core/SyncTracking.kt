@@ -94,6 +94,17 @@ fun LibretaStore.syncLiveDocuments(): Pair<List<Folder>, List<Notebook>> = read 
     folders to notebooks
 }
 
+/**
+ * Every folder and notebook, trashed ones included (a grant still covers a document after it went to the trash, so its
+ * delete reaches the peer).
+ */
+@LibretaSyncApi
+fun LibretaStore.syncAllDocuments(): Pair<List<Folder>, List<Notebook>> = read {
+    val folders = db.query("SELECT ${LibretaStore.FOLDER_COLUMNS} FROM folders ORDER BY id").map(::folderOf)
+    val notebooks = db.query("SELECT ${LibretaStore.NOTEBOOK_COLUMNS} FROM notebooks ORDER BY id").map(::notebookOf)
+    folders to notebooks
+}
+
 /** Approximate synced size of a notebook: element rows plus the distinct assets its live content uses. */
 @LibretaSyncApi
 fun LibretaStore.syncNotebookBytes(id: String): Long = read {

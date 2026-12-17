@@ -90,6 +90,14 @@ object SyncServices {
     /** Notebooks and folders a received revision changed (the library and an open editor reload). */
     val changes: SharedFlow<LibretaSyncChange> = _changes.asSharedFlow()
 
+    /**
+     * Writes to the app's store made outside the view model (the e2e harness' seed and edit ops, a test-environment
+     * substitute for typing them in the UI): the library reloads as after a received revision.
+     */
+    fun notifyExternalWrite(notebooks: List<String> = emptyList()) {
+        _changes.tryEmit(LibretaSyncChange(notebooks, emptyList()))
+    }
+
     /** Unsaved editor state (a text session): apply defers that notebook. Set by AppViewModel. */
     @Volatile
     var editorProbe: LibretaDirtyEditorProbe? = null

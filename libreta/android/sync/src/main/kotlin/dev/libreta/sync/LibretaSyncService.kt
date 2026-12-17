@@ -77,6 +77,10 @@ class LibretaSyncService(
     val engine = SqlSyncStore(sql)
     val adapter = LibretaSyncAdapter(store, sql, SyncStoreIdMap(engine), allocator, probe)
     val hooks = LibretaSyncHooks(this)
+
+    init {
+        adapter.scope = { scopeDocuments() }
+    }
     var freeSpace: SyncFreeSpaceProvider = SyncFileFreeSpace(store.location.root)
     var clock: SyncClock = SyncSystemClock()
 
@@ -115,7 +119,24 @@ class LibretaSyncService(
         sql.execute("DELETE FROM libreta_sync_approvals WHERE peer = ?", listOf(SyncSqlValue.Text(peer.value)))
     }
 
-    fun libraryRoot() = SyncMessage.SubscribeRoot(adapter.exporter.logical(LibretaSyncKind.LIBRARY, "library"), true)
+    fun libraryRoot() = SyncMessage.SubscribeRoot(LibretaSyncExporter.LIBRARY_ID, true)
+
+    /**
+     * Documents in the scope of any live grant (proposed, approved here or active) with any peer, plus the library ID
+     * when a grant covers the whole library (then root placement is visible). Export widens visibility with it.
+     */
+    fun scopeDocuments(): Set<WireUuid> {
+        val out = HashSet<WireUuid>()
+        for (peer in engine.peers()) {
+            for (g in engine.grants(peer.pin)) {
+                if (g.state == SyncGrantState.REVOKED) continue
+                val roots = g.outgoing + g.incoming
+                if (roots.any { it.id == LibretaSyncExporter.LIBRARY_ID }) out += LibretaSyncExporter.LIBRARY_ID
+                out += adapter.documents(roots)
+            }
+        }
+        return out
+    }
 
     fun rootOfNotebook(id: String): SyncMessage.SubscribeRoot {
         val n = store.notebook(id)?.takeIf { it.deletedAt == null } ?: throw SyncAdapterException(SyncErrorCode.INVALID_OBJECT, "notebook")

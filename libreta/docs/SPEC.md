@@ -1430,17 +1430,26 @@ target real behavior ([CHANGES](../../docs/2026/12-15-sincronizacion-local/CHANG
 
 - **Documents.** Each folder and each notebook is one sync document. A notebook carries its pages, elements, PDF
   backgrounds and assets. A page removed on another device goes to the Papelera here.
+- **Placement.** A folder shared with its subtree arrives with its subfolders and notebooks in place. A parent
+  outside every grant travels as null and keeps the receiver's placement. In a library grant, a move to the root
+  propagates. A notebook whose folder has not arrived waits where it is, with no placeholder folder, and moves under
+  the folder when it arrives. A folder deleted on another device goes to the Papelera alone. Its notebooks and
+  subfolders follow only through their own deletions, so one with local edits is kept for review.
+- **Lecturas handoffs.** A receive from Lecturas is one write, so sync sees the whole «Notas — <Título>» notebook or
+  nothing. The link from the book to that notebook (`notebook_links`, `received_items`) stays on the device that
+  received it. A later Lecturas send for the same book on another device creates its own «Notas — <Título>» there,
+  and both notebooks sync as separate documents.
 - **Adapter.** `LibretaSyncAdapter` (SwiftPM target `LibretaSync`, Gradle `dev.libreta:sync`) is the same in both
   languages. The apps (macOS, iPad, Android) and the `libreta sync` CLI use it. It creates `libreta_sync_objects`,
-  `libreta_sync_approvals`, `libreta_sync_reviews` and `libreta_sync_review_objects` on enable, never in a migration,
+  `libreta_sync_approvals`, `libreta_sync_scope`, `libreta_sync_reviews` and `libreta_sync_review_objects` on enable
+  (`libreta_sync_pending_parents` on first apply), never in a migration,
   so Lecturas stores never get them.
 - **Reviews, trash and duplicates.** Divergent edits can be kept as a review input. They resolve as keep local,
   keep remote or keep both. Keep both is refused when the received side is a deletion. Deletions restore from the
   synchronized Papelera and are purged after the retention. A suspected duplicate can be relinked to the remote
   document. The session engine still reports divergence as CONFLICT. Wiring WANT_BRANCH and review plans into the
   session is pending, so in practice reviews come from the ledger APIs and CLI, not from a round.
-- **Known limits.** Moving a notebook to the library root does not propagate: a null `folderId` keeps the local
-  folder. `libreta_sync_objects` has no garbage collection. A receiver reads each verified staged object into memory,
+- **Known limits.** `libreta_sync_objects` has no garbage collection. A receiver reads each verified staged object into memory,
   which costs about 440 MB of RSS for a 200 MB PDF on Swift. Code (SAS) pairing is off in the Apple controller; QR
   pairing covers every pair.
 - **CLI.** `libreta sync enable|identity|pair|grant|approve|serve|connect|status|revoke|forget`. The CLI keeps its own

@@ -47,8 +47,12 @@ class SyncE2ESteps {
             LibraryConfig.ephemeralSettings = false
         }
 
-        // In the app's process, on its store thread, as the app's own writes.
-        override fun apply(op: List<String>) = runBlocking(Libraries.dispatcher) { LibretaE2EOps.apply(Libraries.store(context), op) }
+        // In the app's process, on its store thread, as the app's own writes. The library list only reloads on its own
+        // writes and on received revisions, so the op tells it (otherwise «Todas las libretas» stays stale).
+        override fun apply(op: List<String>) {
+            runBlocking(Libraries.dispatcher) { LibretaE2EOps.apply(Libraries.store(context), op) }
+            SyncServices.notifyExternalWrite()
+        }
     }
 
     @Test

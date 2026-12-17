@@ -13,6 +13,13 @@ public final class LibretaSyncAdapter: SyncAdapter {
     public let applier: LibretaSyncApplier
     /// Review inputs, resolution, trash and duplicate links (M26–M28).
     public let reviews: LibretaSyncReviews
+    /// Documents any peer of this device may see: the union of its live grants (set by `LibretaSyncService`). The
+    /// engine captures one revision per change for all peers and passes only the document itself as visible, so
+    /// export widens visibility with this set: a folder or notebook placed in a granted folder keeps its parent
+    /// (WIRE.md «Libreta documents»). Parents outside every grant stay redacted.
+    public var scope: (() throws -> Set<WireUUID>)?
+    /// The scope computed at the start of the current capture (`changes(since:)`), reused by its exports.
+    private var capturedScope: Set<WireUUID>?
 
     public init(store: LibretaStore, sql: SyncSQL, ids: LibretaSyncIDMap, allocator: LibretaSyncIDAllocator = .random,
                 probe: LibretaDirtyEditorProbe? = nil) {
@@ -25,13 +32,14 @@ public final class LibretaSyncAdapter: SyncAdapter {
 
     /// Adapter tables on enable (never at migration: Lecturas stores never get them).
     public static let schema = """
-        CREATE TABLE IF NOT EXISTS libreta_sync_objects (hash TEXT PRIMARY KEY NOT NULL, payload BLOB NOT NULL)
+        CREATE TABLE IF NOT EXISTS libreta_sync_objects (hash TEXT PRIMARY KEY NOT NULL, payload BLOB NOT NULL);
+        CREATE TABLE IF NOT EXISTS libreta_sync_scope (doc TEXT PRIMARY KEY NOT NULL)
         """
 
     /// Creates the adapter tables and turns change capture on (idempotent).
     public func enable() throws {
         try store.syncCreateAdapterTables()
-        try sql.execute(Self.schema, [])
+        for statement in Self.schema.split(separator: ";") { try sql.execute(String(statement), []) }
         if try !store.isSyncTrackingEnabled { try store.enableSyncTracking() }
         try reviews.enable()
     }
@@ -61,7 +69,34 @@ public final class LibretaSyncAdapter: SyncAdapter {
     // MARK: Change feed
 
     public func generation() throws -> Int64 { try store.syncGeneration() }
-    public func changes(since generation: Int64) throws -> SyncChangeFeed { try exporter.changes(since: generation) }
+    public func changes(since generation: Int64) throws -> SyncChangeFeed {
+        capturedScope = nil
+        if let scope {
+            let current = try scope()
+            try markScopeChange(current)
+            capturedScope = current
+        }
+        return try exporter.changes(since: generation)
+    }
+
+    /// When the scope changed since the last capture, marks every document in the old or new scope dirty, so the next
+    /// capture exports them again with the new visibility (a notebook captured before its folder was granted gains its
+    /// `folderId`). Unchanged exports are skipped by the engine, so this costs only the re-export.
+    func markScopeChange(_ current: Set<WireUUID>) throws {
+        let stored = Set(try sql.query("SELECT doc FROM libreta_sync_scope", []).compactMap { $0.text("doc").flatMap(WireUUID.init) })
+        guard stored != current else { return }
+        try sql.transaction {
+            for doc in stored.union(current) {
+                guard let (kind, local) = try exporter.native(doc: doc) else { continue }
+                try sql.execute("""
+                    INSERT INTO sync_dirty (doc_kind, native_id, generation) VALUES (?, ?, (SELECT value FROM sync_generation) + 1)
+                    ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation
+                    """, [.text(kind.rawValue), .text(local)])
+            }
+            try sql.execute("DELETE FROM libreta_sync_scope", [])
+            for doc in current { try sql.execute("INSERT INTO libreta_sync_scope (doc) VALUES (?)", [.text(doc.string)]) }
+        }
+    }
 
     // MARK: Objects
 
@@ -79,7 +114,9 @@ public final class LibretaSyncAdapter: SyncAdapter {
 
     public func export(doc: WireUUID, rev: WireUUID, parents: [WireUUID], author: WireUUID,
                        visibility: SyncVisibility) throws -> SyncExportedRevision {
-        let r = try exporter.export(doc: doc, rev: rev, parents: parents, author: author, visibility: visibility)
+        var visible = visibility
+        if let s = try capturedScope ?? scope?() { visible.documents.formUnion(s) }
+        let r = try exporter.export(doc: doc, rev: rev, parents: parents, author: author, visibility: visible)
         try keep(r.records)
         return r
     }

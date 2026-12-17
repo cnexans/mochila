@@ -95,6 +95,16 @@ extension LibretaStore {
         }
     }
 
+    /// Every folder and notebook, trashed ones included (a grant still covers a document after it went to the trash,
+    /// so its delete reaches the peer).
+    @_spi(Sync) public func syncAllDocuments() throws -> (folders: [Folder], notebooks: [Notebook]) {
+        try read {
+            let folders = try db.query("SELECT \(folderColumns) FROM folders ORDER BY id").map(Folder.init(row:))
+            let notebooks = try db.query("SELECT \(notebookColumns) FROM notebooks ORDER BY id").map(Notebook.init(row:))
+            return (folders, notebooks)
+        }
+    }
+
     /// Approximate synced size of a notebook: element rows plus the distinct assets its live content uses.
     @_spi(Sync) public func syncNotebookBytes(_ id: String) throws -> Int {
         try read {

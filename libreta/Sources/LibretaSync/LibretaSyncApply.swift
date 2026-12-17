@@ -143,13 +143,82 @@ public final class LibretaSyncApplier {
         return n
     }
 
-    /// A folder the revision names but that has not arrived yet: created as a placeholder at the root, so its own
-    /// revision later fills in the title and parent.
-    private func folderNative(_ logical: WireUUID) throws -> String {
-        if let l = try ids.localID(kind: LibretaSyncKind.folder, logical: logical), try store.folder(l) != nil { return l }
-        let n = try native(LibretaSyncKind.folder, logical)
-        try store.syncApplyFolder(id: n, title: "", parentId: nil)
-        return n
+    private var sql: LibretaSyncSQL { exporter.sql }
+    private var pendingReady = false
+
+    /// The native parent for a received `parentId`/`folderId` (WIRE.md «Libreta documents»): null is a parent redacted
+    /// outside the sender's grants, so the local placement stays; the library ID is the root; a live folder this
+    /// library holds is used as is. A folder that has not arrived yet is never created as a placeholder (it would be
+    /// captured as a local document and fork the peer's history): the child keeps its placement and waits in
+    /// `libreta_sync_pending_parents` until that folder's own revision arrives.
+    private func parent(_ wire: WireUUID?, current: String?, kind: SyncDocumentKind, child: String) throws -> String? {
+        if !pendingReady {
+            try sql.execute(LibretaSyncExporter.pendingSchema, [])
+            pendingReady = true
+        }
+        try sql.execute("DELETE FROM libreta_sync_pending_parents WHERE kind = ? AND native_id = ?", [.text(kind.rawValue), .text(child)])
+        guard let wire else { return current }
+        if wire == LibretaSyncExporter.libraryID { return nil }
+        if let l = try ids.localID(kind: LibretaSyncKind.folder, logical: wire), let f = try store.folder(l), f.deletedAt == nil {
+            return l
+        }
+        try sql.execute("INSERT INTO libreta_sync_pending_parents (kind, native_id, parent) VALUES (?, ?, ?)",
+                        [.text(kind.rawValue), .text(child), .text(wire.string)])
+        return current
+    }
+
+    /// Moves the children that were waiting for the folder `logical` (now live as `folder`) under it.
+    private func adoptWaiting(_ logical: WireUUID, folder: String, change: inout LibretaSyncChange) throws {
+        guard pendingReady else { return }
+        let rows = try sql.query("SELECT kind, native_id FROM libreta_sync_pending_parents WHERE parent = ?", [.text(logical.string)])
+        try sql.execute("DELETE FROM libreta_sync_pending_parents WHERE parent = ?", [.text(logical.string)])
+        for r in rows {
+            guard let id = r.text("native_id") else { continue }
+            switch SyncDocumentKind(rawValue: r.text("kind") ?? "") {
+            case .notebook:
+                if let n = try store.notebook(id), n.deletedAt == nil {
+                    try place(notebook: id, in: folder)
+                    change.notebooks.append(id)
+                }
+            case .folder:
+                guard let f = try store.folder(id), f.deletedAt == nil else { continue }
+                do {
+                    try store.moveFolder(id, to: folder)
+                    change.folders.append(id)
+                } catch let e as LibretaError where e.code == .invalid {
+                    // It would make a cycle: the child keeps its placement.
+                }
+            case nil:
+                break
+            }
+        }
+    }
+
+    /// Sets only the notebook's folder: its sort key and `updatedAt` are the received ones, so the notebook's export
+    /// still matches the revision it came from and the placement is not captured as a local edit.
+    private func place(notebook id: String, in folder: String?) throws {
+        try sql.execute("UPDATE notebooks SET folder_id = ? WHERE id = ?", [folder.map(SyncSQLValue.text) ?? .null, .text(id)])
+    }
+
+    /// A remote folder delete trashes that folder only (RFC «Deletion and restore»): its live children move to its
+    /// parent (or the root) first, so notebooks and subfolders with concurrent local work, or never shared with the
+    /// sender, are not trashed with it. Each child the sender deleted arrives as its own `delete` revision, which the
+    /// engine checks against this device's head (a concurrent edit becomes a review instead).
+    private func trashFolderAlone(_ id: String, change: inout LibretaSyncChange) throws {
+        guard let f = try store.folder(id), f.deletedAt == nil else { return }
+        var target = f.parentId
+        if let p = target, try store.folder(p)?.deletedAt != nil { target = nil }
+        let (folders, notebooks) = try store.syncLiveDocuments()
+        for n in notebooks where n.folderId == id {
+            try place(notebook: n.id, in: target)
+            change.notebooks.append(n.id)
+        }
+        for c in folders where c.parentId == id {
+            try store.moveFolder(c.id, to: target)
+            change.folders.append(c.id)
+        }
+        try store.trashFolder(id)
+        change.folders.append(id)
     }
 
     private static func translated(_ j: JSONValue, _ fields: [String: String]) -> JSONValue {
@@ -174,7 +243,7 @@ public final class LibretaSyncApplier {
                     guard let (kind, local) = try exporter.native(doc: m.doc) else { return }
                     switch kind {
                     case .folder:
-                        if let f = try store.folder(local), f.deletedAt == nil { try store.trashFolder(local); change.folders.append(local) }
+                        try trashFolderAlone(local, change: &change)
                     case .notebook:
                         if let n = try store.notebook(local), n.deletedAt == nil { try store.trashNotebook(local); change.notebooks.append(local) }
                     }
@@ -183,21 +252,19 @@ public final class LibretaSyncApplier {
                     switch d.kind {
                     case .folder:
                         let id = try native(LibretaSyncKind.folder, m.doc)
-                        let parent = try d.folder!.parent.map { try folderNative($0) }
+                        let parent = try parent(d.folder!.parent, current: try store.folder(id)?.parentId, kind: .folder, child: id)
                         try store.syncApplyFolder(id: id, title: d.folder!.title, parentId: parent)
                         change.folders.append(id)
+                        try adoptWaiting(m.doc, folder: id, change: &change)
                     case .notebook:
                         let nbID = try native(LibretaSyncKind.notebook, m.doc)
-                        var fields = ["id": nbID]
-                        var nbJSON = d.notebookJSON!
-                        if let f = nbJSON["folderId"]?.stringValue.flatMap(WireUUID.init) {
-                            fields["folderId"] = try folderNative(f)
-                        } else if let keep = try store.notebook(nbID)?.folderId {
-                            // A null folder is a parent redacted outside the peer's visibility (WIRE.md «Libreta
-                            // documents»): the local placement stays.
-                            fields["folderId"] = keep
+                        var nbJSON = Self.translated(d.notebookJSON!, ["id": nbID])
+                        let folder = try parent(d.notebookJSON!["folderId"]?.stringValue.flatMap(WireUUID.init),
+                                                current: try store.notebook(nbID)?.folderId, kind: .notebook, child: nbID)
+                        if var o = nbJSON.objectValue {
+                            o["folderId"] = folder.map(JSONValue.string) ?? .null
+                            nbJSON = .object(o)
                         }
-                        nbJSON = Self.translated(nbJSON, fields)
                         var pageNative: [WireUUID: String] = [:]
                         let pages = try d.pages.map { l, j -> JSONValue in
                             let n = try native(LibretaSyncKind.page, l)
