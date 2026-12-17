@@ -25,8 +25,9 @@ object Formatting {
         }
     }
 
-    /** "Tú" for the user; "Claude" for any `agent:claude…`; else the agent's name with an initial capital. */
+    /** "Tú" for the user; "Otro dispositivo" for a synced change; "Claude" for any `agent:claude…`; else the agent's name. */
     fun actor(actor: String): String {
+        if (Actor.isSync(actor)) return "Otro dispositivo"
         if (!Actor.isAgent(actor)) return "Tú"
         val name = Actor.displayName(actor).ifEmpty { "agente" }
         return if (name.lowercase().startsWith("claude")) "Claude" else name.replaceFirstChar { it.titlecase(spanish) }

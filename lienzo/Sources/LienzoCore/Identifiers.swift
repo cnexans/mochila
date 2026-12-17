@@ -28,15 +28,20 @@ public enum IDGenerator {
     }
 }
 
-/// Actor strings: `user` for the app, `agent:<name>` for CLI/MCP.
+/// Actor strings: `user` for the app, `agent:<name>` for CLI/MCP, `sync:<peer>` for changes another of the user's
+/// devices sent (local sync applier).
 public enum Actor {
     public static let user = "user"
     public static let defaultCLI = "agent:cli"
 
-    /// Agents are every actor that is not the human user (`user` or `user:<name>`).
+    /// Agents are every actor that is not the human user (`user` or `user:<name>`) nor a synced device (`sync:…`):
+    /// synced edits are the user's own work from another device, never agent presence or highlights.
     public static func isAgent(_ actor: String) -> Bool {
-        !(actor == user || actor.hasPrefix("user:"))
+        !(actor == user || actor.hasPrefix("user:") || isSync(actor))
     }
+
+    /// Changes applied from another of the user's devices by local sync.
+    public static func isSync(_ actor: String) -> Bool { actor.hasPrefix("sync:") }
 
     /// Normalizes CLI input: `claude` -> `agent:claude`, `user` stays `user`, empty -> `agent:cli`.
     public static func normalize(_ raw: String?) -> String {

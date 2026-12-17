@@ -32,8 +32,14 @@ object Actor {
     const val USER = "user"
     const val DEFAULT_CLI = "agent:cli"
 
-    /** Agents are every actor that is not the human user (`user` or `user:<name>`). */
-    fun isAgent(actor: String): Boolean = !(actor == USER || actor.startsWith("user:"))
+    /**
+     * Agents are every actor that is not the human user (`user` or `user:<name>`) nor a synced device (`sync:…`):
+     * synced edits are the user's own work from another device, never agent presence or highlights.
+     */
+    fun isAgent(actor: String): Boolean = !(actor == USER || actor.startsWith("user:") || isSync(actor))
+
+    /** Changes applied from another of the user's devices by local sync. */
+    fun isSync(actor: String): Boolean = actor.startsWith("sync:")
 
     /** `claude` -> `agent:claude`, `user` stays `user`, empty -> `agent:cli`. */
     fun normalize(raw: String?): String {

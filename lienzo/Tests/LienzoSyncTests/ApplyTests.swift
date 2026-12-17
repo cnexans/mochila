@@ -202,6 +202,29 @@ final class ApplyTests: LienzoSyncTestCase {
         XCTAssertEqual(onA.digest, fromC.digest)
     }
 
+    /// Synced edits are the user's own work from another device: a board whose agent permission is «confirm» or
+    /// «readonly» still takes them, applied (not pending), and they never count as agent presence.
+    func testSyncedEditsAreNotAgentWritesOnRestrictedBoards() throws {
+        let board = try store.write(actor: Actor.user) { try $0.createBoard(title: "Restringido") }.value.board
+        _ = try store.write(actor: Actor.user) { try $0.addNote(to: board.id, text: "base") }
+        let doc = try adapter.ids.logicalOrCreate(.board, board.id)
+        let b = try Replica()
+        XCTAssertEqual(try b.apply(try adapter.export(doc: doc, rev: rev, parents: [], author: author,
+                                                      visibility: SyncVisibility(documents: [doc])), from: adapter), .applied)
+        let local = try XCTUnwrap(b.adapter.ids.local(.board, doc))
+        for (k, permission) in [BoardPermission.confirm, .readonly].enumerated() {
+            try b.store.write(actor: Actor.user) { _ = try $0.setPermission(local, permission) }
+            _ = try store.write(actor: Actor.user) { try $0.addNote(to: board.id, text: "desde el otro dispositivo \(k)") }
+            let next = try adapter.export(doc: doc, rev: WireUUID.random(), parents: [rev], author: author,
+                                          visibility: SyncVisibility(documents: [doc]))
+            XCTAssertEqual(try b.apply(next, from: adapter), .applied, "\(permission)")
+            let batch = try XCTUnwrap(b.store.batches(boardId: local, limit: 1).first)
+            XCTAssertEqual(batch.status, .applied, "\(permission): a synced edit is never a pending agent batch")
+            XCTAssertFalse(Actor.isAgent(batch.actor))
+            XCTAssertTrue(try b.store.items(in: local).contains { ($0.content.text ?? "").contains("desde el otro dispositivo \(k)") })
+        }
+    }
+
     func testDeferredWhileEditingAndDeleteGoesThroughTheBoard() throws {
         let (doc, _, visible) = try seededFixture()
         let b = try Replica()
