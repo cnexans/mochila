@@ -1,5 +1,6 @@
 package dev.lienzo.app
 
+import android.view.KeyEvent
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -38,8 +39,19 @@ class SyncE2ESteps {
         override fun decodeQr(text: String) = SyncServices.decodeQr(text)
         override val compose get() = composeRule
 
-        /** The «Dispositivos» tab (bottom bar or navigation rail). */
-        override fun openDevices() = press("nav.devices")
+        /**
+         * The «Dispositivos» tab (bottom bar or navigation rail). The tab keeps its last sync screen (pairing, a device),
+         * so system back returns to the device list, as the user would (MainScreen's BackHandler).
+         */
+        override fun openDevices() {
+            press("nav.devices")
+            repeat(3) {
+                if (exists("sync.pair") || exists("sync.enable")) return
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                composeRule.waitForIdle()
+            }
+            if (!exists("sync.pair") && !exists("sync.enable")) throw StepFailure("«Mis dispositivos» did not appear")
+        }
 
         override fun launch() {
             LibraryConfig.overrideRoot = libraryRoot
