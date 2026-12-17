@@ -166,13 +166,10 @@ class SyncController(
     private var window: SyncPairingWindow? = null
     private var pairingJob: Job? = null
     private var codeAnswer: CompletableDeferred<Boolean>? = null
+    /** The window whose user was asked to compare a code or approve the device: a failure after that ends it. */
+    private var presented: SyncPairingWindow? = null
     /** The untrusted connection being paired while this screen shows the QR (closed on cancel or failure). */
     private var responder: SyncTransport? = null
-    /**
-     * The user was asked about a device (approval or code) in the current window: a failed responder attempt after
-     * that ends the pairing instead of waiting for another connection.
-     */
-    @Volatile private var askedUser = false
     private val drafts = LinkedHashMap<Sha256Hex, SyncProposalState>()
     private val decisions = HashMap<Sha256Hex, Pair<SyncScopeProposal, CompletableDeferred<Boolean>>>()
     /** «Vincular» choices per pending proposal: the offered (remote) IDs to link on approval. */
@@ -509,8 +506,8 @@ class SyncController(
         override suspend fun confirm(code: SyncSasCode, peerName: String): Boolean {
             val answer = CompletableDeferred<Boolean>()
             synchronized(lock) {
-                askedUser = true
                 codeAnswer = answer
+                presented = window
                 pairing = SyncPairingState.ComparingCode(code, peerName)
             }
             refresh()
@@ -522,8 +519,8 @@ class SyncController(
             // the QR is not an approval. Cancelling, failing or the pairing deadline answers no.
             val answer = CompletableDeferred<Boolean>()
             synchronized(lock) {
-                askedUser = true
                 codeAnswer = answer
+                presented = window
                 pairing = SyncPairingState.ApprovingPeer(peerName, platform)
             }
             refresh()
@@ -538,8 +535,10 @@ class SyncController(
         if (!env.settings.consent()) return
         val r = ensureRunning()
         cancelPairing()
-        if (method == SyncPairingMethod.Code && !env.codePairing) return fail(SyncUserError.Code.PAIRING_REJECTED)
-        askedUser = false
+        if (method == SyncPairingMethod.Code && !env.codePairing) {
+            // A host that turns code (SAS) pairing off (REVIEW.md «Code pairing gate»); QR pairing covers every pair.
+            return fail(SyncUserError.Code.PAIRING_REJECTED)
+        }
         when (method) {
             SyncPairingMethod.ShowQr, SyncPairingMethod.Code -> {
                 val w = SyncPairingWindow(app, allowsCode = method == SyncPairingMethod.Code && env.codePairing, nowMillis = env.nowMillis)
@@ -605,13 +604,19 @@ class SyncController(
     /** Code pairing on both screens: connect to unknown services; the lower pin initiates, the other waits for it. */
     private suspend fun codeInitiator(r: Running, w: SyncPairingWindow) {
         val tried = HashSet<SyncEndpoint>()
+        // A device that refused the connection may open its code screen later (the users rarely tap at the same
+        // moment): try it again, at most once a second, until the window closes.
+        val retryAt = HashMap<SyncEndpoint, Long>()
         val trusted = { pin: Sha256Hex -> r.store.peer(pin) != null }
         while (synchronized(lock) { window === w } && w.isOpen) {
             for (s in r.discovery.services()) {
-                if (s.endpoint in tried) continue
-                // A refused dial (the other screen has not opened its window yet) is retried on the next pass.
-                val t = runCatching { env.codeConnect(r.connector, s.endpoint) }.getOrNull() ?: continue
-                tried += s.endpoint
+                if (s.endpoint in tried || (retryAt[s.endpoint] ?: 0) > env.nowMillis()) continue
+                val t = runCatching { env.codeConnect(r.connector, s.endpoint) }.getOrNull()
+                if (t == null) {
+                    retryAt[s.endpoint] = env.nowMillis() + CODE_RETRY_MILLIS
+                    continue
+                }
+                tried.add(s.endpoint)
                 if (t.peerPin == r.identity.pin || trusted(t.peerPin) || r.identity.pin > t.peerPin) {
                     t.close()
                     continue
@@ -658,7 +663,8 @@ class SyncController(
                 // One bad connection (a wrong challenge, another app, a protocol error before the QR challenge was
                 // presented) never ends the user's pairing: only this transport closes, the failure counts, and the QR
                 // stays up until the window closes (three failures, expiry, cancel).
-                if (e !is kotlinx.coroutines.CancellationException && !askedUser && synchronized(lock) { window === w } &&
+                // A code mismatch or a rejection the user saw ends the pairing on this screen too.
+                if (e !is kotlinx.coroutines.CancellationException && synchronized(lock) { window === w && presented !== w } &&
                     w.closed == null && (w.allowsCode || !w.isChallengeSpent)) return@launch
                 failed(e)
             } finally {
@@ -1002,6 +1008,8 @@ class SyncController(
 
         /** Shown when the scanned QR is this device's own (its pin equals the local identity's). */
         const val SELF_PAIRING = "Este código es de este mismo dispositivo. Escanealo desde el otro dispositivo."
+        /** How long code pairing waits before dialing again a device that refused the connection. */
+        const val CODE_RETRY_MILLIS = 1_000L
         fun remoteRevoked(name: String) = "$name quitó el acceso. Las copias locales se conservan."
         fun remoteDeclined(name: String) = "$name no aprobó la selección. Si le falta espacio, elegí menos contenido."
 
