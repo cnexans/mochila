@@ -62,8 +62,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // Sync between the user's devices: builds the controller and its lifecycle hooks once; idle until consent.
-        dev.lienzo.app.sync.SyncServices.start(this)
         // Debug builds: start «Dispositivos» on a FakeSyncService scenario (UI tests, screenshots), or the e2e hooks.
         dev.lienzo.app.sync.SyncServices.applyDebugExtras(this, intent)
         savedInstanceState?.let { state ->

@@ -53,6 +53,10 @@ class SyncTextTest {
     @Test
     fun consentIsOffByDefault() {
         assertEquals(SyncConsentState.OFF, SyncServices.service().state.value.consent)
+        // Before start() the fallback is inert, never a FakeSyncService (whose scenarios would invent devices).
+        assertFalse(SyncServices.service() is dev.mochila.sync.FakeSyncService)
+        kotlinx.coroutines.runBlocking { SyncServices.service().perform(dev.mochila.sync.SyncServiceAction.SetEnabled(true)) }
+        assertEquals(SyncConsentState.OFF, SyncServices.service().state.value.consent)
         assertNull(SyncServices.decodeQr("https://example.com"))
     }
 

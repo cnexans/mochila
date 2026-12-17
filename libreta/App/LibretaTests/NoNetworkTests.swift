@@ -104,5 +104,20 @@ final class NoNetworkTests: XCTestCase {
         XCTAssertTrue(guardFile.contains("#if !DEBUG") && guardFile.contains("enum SyncE2EHooks {}"))
         let host = try String(contentsOf: sync.appendingPathComponent("SyncAppHost.swift"), encoding: .utf8)
         XCTAssertTrue(host.contains("#if DEBUG\n        SyncE2EHooks.apply"))
+        // FakeSyncService and the in-memory identity are test substitutes too: never reachable in Release.
+        XCTAssertEqual(Self.testSwitchesOutsideDebug(host, switches: ["MOCHILA_SYNC_FAKE", "MOCHILA_SYNC_FAKE_FOLDER", "LIBRETA_UI_TESTING"]), [])
+    }
+
+    /// Lines naming a test switch must sit inside `#if DEBUG` (FakeSyncService, the in-memory identity).
+    static func testSwitchesOutsideDebug(_ source: String, switches: [String]) -> [String] {
+        var stack: [Bool] = []
+        var leaks: [String] = []
+        for line in source.split(separator: "\n", omittingEmptySubsequences: false).map({ $0.trimmingCharacters(in: .whitespaces) }) {
+            if line.hasPrefix("#if") { stack.append(line == "#if DEBUG") }
+            else if line.hasPrefix("#else"), stack.popLast() != nil { stack.append(false) }
+            else if line.hasPrefix("#endif") { _ = stack.popLast() }
+            else if switches.contains(where: { line.contains("\"\($0)\"") }), !stack.contains(true) { leaks.append(line) }
+        }
+        return leaks
     }
 }
