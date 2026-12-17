@@ -58,7 +58,9 @@ public struct LienzoSyncExporter {
             }
 
             // Root.
-            let parent: WireUUID? = try board.parentId.flatMap { p -> WireUUID? in
+            // A received board still waiting for its parent exports the parent it declared, so this device never
+            // echoes a detachment it did not make.
+            let parent: WireUUID? = try (board.parentId ?? ids.declaredParent(of: boardId)).flatMap { p -> WireUUID? in
                 let t = try boardTarget(p)
                 return t == LienzoSyncCodec.unavailable ? nil : t
             }
