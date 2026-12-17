@@ -77,7 +77,7 @@ final class SyncUITests: LienzoUITestCase {
         click(SyncAccessibilityID.statusChoose)
         click(SyncAccessibilityID.selectionItem(folder))
         XCTAssertTrue(waitUntil(timeout: uiTimeout) { (self.element(SyncAccessibilityID.selectionItem(self.child)).value as? String) == SyncAccessibilityID.checkedValue })
-        waitForText(SyncAccessibilityID.selectionCapacityLocal, containing: "Descarga 45 MB")
+        waitForText(SyncAccessibilityID.selectionCapacityLocal, containing: "A descargar 45 MB")
         shot("1-subtree")
         click(SyncAccessibilityID.selectionPrimary)
         click(SyncAccessibilityID.confirmApprove)

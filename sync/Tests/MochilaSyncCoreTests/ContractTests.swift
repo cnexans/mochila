@@ -150,3 +150,18 @@ final class ContractTests: XCTestCase {
         XCTAssertTrue(exit.state.detached.isEmpty)
     }
 }
+
+final class DisplayNameTests: XCTestCase {
+    /// Two devices called «iPad» stay distinguishable: the later pairing reads «iPad (2)».
+    func testRepeatedNamesAreNumberedInPairingOrder() {
+        let a = SHA256Hex.digest(of: Data("a".utf8)), b = SHA256Hex.digest(of: Data("b".utf8)),
+            c = SHA256Hex.digest(of: Data("c".utf8))
+        let t = Date(timeIntervalSince1970: 1_000)
+        let names = SyncDisplayNames.names([
+            SyncPeer(pin: b, installation: .random(), name: "iPad", platform: .ipad, pairedAt: t.addingTimeInterval(5)),
+            SyncPeer(pin: a, installation: .random(), name: "iPad", platform: .ipad, pairedAt: t),
+            SyncPeer(pin: c, installation: .random(), name: "Mac", platform: .mac, pairedAt: t),
+        ])
+        XCTAssertEqual(names, [a: "iPad", b: "iPad (2)", c: "Mac"])
+    }
+}

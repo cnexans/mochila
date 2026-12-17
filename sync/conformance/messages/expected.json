@@ -25,6 +25,10 @@
    "type": "ROOTS",
    "exact": true
   },
+  "roots-bytes.json": {
+   "type": "ROOTS",
+   "exact": true
+  },
   "subscribe.json": {
    "type": "SUBSCRIBE",
    "exact": true
@@ -201,6 +205,8 @@
   "plan-missing-nullable-base.json": "missing_field",
   "error-missing-nullable-id.json": "missing_field",
   "roots-entry-missing-title.json": "missing_field",
+  "roots-bytes-negative.json": "invalid_value",
+  "roots-bytes-not-integer.json": "wrong_type",
   "last-not-boolean.json": "wrong_type",
   "last-null.json": "wrong_type",
   "count-string.json": "wrong_type",

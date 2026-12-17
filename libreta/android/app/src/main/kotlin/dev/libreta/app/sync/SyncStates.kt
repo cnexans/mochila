@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -202,7 +203,7 @@ internal fun ReviewCard(r: SyncReviewItem, nowMillis: Long, perform: (SyncServic
     var notice by remember(r.id) { mutableStateOf<String?>(null) }
     Card(Modifier.fillMaxWidth().testTag("sync.review")) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(SyncStateText.REVIEW_TITLE, style = MaterialTheme.typography.titleMedium)
+            Text(SyncStateText.REVIEW_TITLE, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             Text(SyncStateText.reviewIntro(r), style = MaterialTheme.typography.bodyMedium)
             if (r.waiting) {
                 Text("${SyncStateText.WAITING}. ${SyncStateText.WAITING_DETAIL}", Modifier.testTag("sync.review.waiting"), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -270,7 +271,13 @@ fun SyncTrashSection(service: SyncService, nowMillis: () -> Long = System::curre
                 supportingContent = { Text(SyncStateText.trashDetail(t, nowMillis())) },
                 leadingContent = { Icon(Icons.Outlined.Delete, null) },
                 trailingContent = {
-                    TextButton({ notice = SyncStateText.restored(t.title); scope.launch { service.perform(SyncServiceAction.Restore(t.doc)) } }, Modifier.testTag("sync.restore")) {
+                    TextButton({
+                        scope.launch {
+                            service.perform(SyncServiceAction.Restore(t.doc))
+                            // Only a restore that took effect says so; a failure shows as an error (as on Apple).
+                            if (service.state.value.trash.none { it.doc == t.doc }) notice = SyncStateText.restored(t.title)
+                        }
+                    }, Modifier.testTag("sync.restore")) {
                         Text("Restaurar")
                     }
                 },

@@ -13,6 +13,7 @@ import dev.mochila.sync.SyncPairingMethod
 import dev.mochila.sync.SyncPairingState
 import dev.mochila.sync.SyncPairingUri
 import dev.mochila.sync.SyncServiceAction
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -396,5 +397,117 @@ class SyncControllerTest {
         waitUntil("session diagnostics", timeoutMillis = 10_000) { phone.diagnostics.recent.any { it.startsWith("sync session ") } }
         val line = phone.diagnostics.recent.last { it.startsWith("sync session ") }
         assertTrue(line, Regex("""^sync session peer=peer-[0-9a-f]+ end=\S+ sent=\d+ received=\d+ bytesIn=\d+ bytesOut=\d+$""").matches(line))
+    }
+
+    /**
+     * PRD «Temporary storage» (60 MB free, a 50 MB download): ROOTS discloses each root's size, so the approving device
+     * shows «Sin espacio» and cannot approve; reducing the selection unblocks it.
+     */
+    @Test
+    fun aDownloadThatDoesNotFitCannotBeApprovedUntilTheSelectionShrinks() = runBlocking {
+        val mac = Side(name = "Mac")
+        val phone = Side(name = "Pixel")
+        showAndScan(mac, phone)
+        approveBoth(mac, phone)
+        waitUntil("paired") { phone.controller.state.value.pairing is SyncPairingState.Paired }
+        val peer = mac.identity.pin
+        phone.controller.perform(SyncServiceAction.CancelSelection(peer))
+        phone.free.bytes = 60_000_000
+        val big = dev.mochila.sync.WireUuid.random()
+        val small = dev.mochila.sync.WireUuid.random()
+        val proposal = dev.mochila.sync.SyncScopeProposal(
+            peer, dev.mochila.sync.WireUuid.random(),
+            listOf(
+                dev.mochila.sync.SyncMessage.RootEntry(big, dev.mochila.sync.SyncRootKind.DOCUMENT, "Física", 50_000_000),
+                dev.mochila.sync.SyncMessage.RootEntry(small, dev.mochila.sync.SyncRootKind.DOCUMENT, "Notas", 1_000_000),
+            ),
+            emptyList(), mapOf(big to false, small to false),
+        )
+        val answer = async(kotlinx.coroutines.Dispatchers.Default) { phone.controller.hooks(peer).decide(proposal) }
+        waitUntil("offer") { phone.controller.state.value.proposals.any { it.peer == peer && it.incoming.isNotEmpty() } }
+        val offer = phone.controller.state.value.proposals.first { it.peer == peer }
+        assertEquals(listOf(50_000_000L, 1_000_000L), offer.incoming.map { it.bytes })
+        assertEquals(51L, offer.local!!.downloadMB)
+        assertFalse(offer.local!!.ready)
+        assertFalse("«Sin espacio» blocks the approval", offer.canApprove)
+        phone.controller.perform(SyncServiceAction.ApproveSelection(peer))
+        Thread.sleep(100)
+        assertFalse("approving is refused, the offer stays", answer.isCompleted)
+
+        phone.controller.perform(SyncServiceAction.ToggleSelection(peer, big, incoming = true))
+        val reduced = phone.controller.state.value.proposals.first { it.peer == peer }
+        assertEquals(1L, reduced.local!!.downloadMB)
+        assertTrue("the reduced selection fits", reduced.canApprove)
+        phone.controller.perform(SyncServiceAction.ApproveSelection(peer))
+        assertFalse("narrowed: the offer is declined and the subset proposed back", answer.await())
+    }
+
+    /**
+     * The status page lists what was offered while it waits, then the granted scope and each document; a revocation
+     * from the other device is told instead of silently falling back to «Elegí contenido».
+     */
+    @Test
+    fun statusShowsTheOfferTheScopeAndARemoteRevocation() = runBlocking {
+        val mac = Side(name = "Mac")
+        val phone = Side(name = "Pixel")
+        showAndScan(mac, phone)
+        approveBoth(mac, phone)
+        waitUntil("paired") { phone.controller.state.value.pairing is SyncPairingState.Paired }
+        val peer = mac.identity.pin
+        val notebook = listOf(dev.mochila.sync.SyncMessage.SubscribeRoot(phone.adapter.notebook, false))
+        val proposed = dev.mochila.sync.SyncGrant(peer, dev.mochila.sync.WireUuid.random(), notebook, emptyList(), SyncGrantState.PROPOSED, 0)
+        phone.store.saveGrant(proposed)
+        phone.controller.refresh()
+        val waiting = phone.controller.state.value.devices.single()
+        assertEquals(listOf("Física I"), waiting.proposed.map { it.title })
+        assertTrue(waiting.scope.isEmpty())
+
+        phone.store.saveGrant(proposed.copy(state = SyncGrantState.ACTIVE))
+        phone.controller.refresh()
+        val active = phone.controller.state.value.devices.single()
+        assertEquals(listOf(phone.adapter.notebook), active.scope.map { it.id })
+        assertEquals(listOf("Física I"), active.synchronized.map { it.title })
+        assertTrue(active.proposed.isEmpty())
+
+        phone.store.saveGrant(proposed.copy(state = SyncGrantState.REVOKED))
+        phone.controller.hooks(peer).event(dev.mochila.sync.SyncSessionEvent.ScopeChanged(proposed.epoch, dev.mochila.sync.SyncScopeState.REVOKE))
+        waitUntil("remote revocation notice") {
+            phone.controller.state.value.errors.any { it.message == SyncController.remoteRevoked("Mac") }
+        }
+    }
+
+    /**
+     * PRD «Existing libraries»: a same-title document is previewed with the peer's proposal and kept separate unless the
+     * user links it; «Vincular» relinks the local copy to the offered ID when the proposal is approved.
+     */
+    @Test
+    fun possibleDuplicatesArePreviewedAndLinkedOnlyWhenChosen() = runBlocking {
+        val mac = Side(name = "Mac")
+        val phone = Side(name = "Pixel")
+        showAndScan(mac, phone)
+        approveBoth(mac, phone)
+        waitUntil("paired") { phone.controller.state.value.pairing is SyncPairingState.Paired }
+        val peer = mac.identity.pin
+        phone.controller.perform(SyncServiceAction.CancelSelection(peer))
+        val remote = dev.mochila.sync.WireUuid.random()
+        val other = dev.mochila.sync.WireUuid.random()
+        val proposal = dev.mochila.sync.SyncScopeProposal(
+            peer, dev.mochila.sync.WireUuid.random(),
+            listOf(
+                dev.mochila.sync.SyncMessage.RootEntry(remote, dev.mochila.sync.SyncRootKind.DOCUMENT, "física  i"),
+                dev.mochila.sync.SyncMessage.RootEntry(other, dev.mochila.sync.SyncRootKind.DOCUMENT, "Diario"),
+            ),
+            emptyList(), mapOf(remote to false, other to false),
+        )
+        val answer = async(kotlinx.coroutines.Dispatchers.Default) { phone.controller.hooks(peer).decide(proposal) }
+        waitUntil("offer") { phone.controller.state.value.proposals.any { it.peer == peer && it.incoming.isNotEmpty() } }
+        val offer = phone.controller.state.value.proposals.first { it.peer == peer }
+        assertEquals(listOf(phone.adapter.notebook to remote), offer.duplicates.map { it.local to it.remote })
+        assertTrue("kept separate unless the user links them", offer.linked.isEmpty())
+        phone.controller.perform(SyncServiceAction.SetDuplicateLink(peer, remote, true))
+        assertEquals(setOf(remote), phone.controller.state.value.proposals.first { it.peer == peer }.linked)
+        phone.controller.perform(SyncServiceAction.ApproveSelection(peer))
+        assertTrue(answer.await())
+        assertEquals(listOf(phone.adapter.notebook to remote), phone.adapter.relinked.toList())
     }
 }

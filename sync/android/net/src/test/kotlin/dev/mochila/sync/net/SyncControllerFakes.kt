@@ -129,6 +129,8 @@ class TestAdapter : SyncAdapter {
     override fun resolve(review: SyncReviewRecord, choice: SyncReviewChoice, fork: WireUuid?) = Unit
     override fun restore(doc: WireUuid) = Unit
     override fun purge(doc: WireUuid) = Unit
+    val relinked = java.util.Collections.synchronizedList(mutableListOf<Pair<WireUuid, WireUuid>>())
+    override fun relink(doc: WireUuid, remote: WireUuid) { relinked += doc to remote }
 }
 
 /** Listeners by port; a call checks the listener's pin and its acceptance of the caller like TLS pinning would. */

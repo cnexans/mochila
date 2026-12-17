@@ -197,7 +197,7 @@ abstract class SyncE2EDriver {
             val capacity = JSONArray()
             for (c in listOfNotNull(ready.local, ready.remote)) {
                 capacity.put(JSONObject().put("ready", c.ready)
-                    .put("text", "${c.deviceName} · Descarga ${c.downloadMB} MB · Necesita ${c.peakMB} MB · Libres ${c.freeMB} MB"))
+                    .put("text", "${c.deviceName} · A descargar ${c.downloadMB} MB · Necesita ${c.peakMB} MB · Libres ${c.freeMB} MB"))
             }
             if (!ready.canApprove && ready.local != null) {
                 JSONObject().put("capacity", capacity).put("blocked", true) // «Sin espacio»: nothing is approved

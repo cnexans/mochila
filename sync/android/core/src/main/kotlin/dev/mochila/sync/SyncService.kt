@@ -42,6 +42,15 @@ data class SyncDeviceSummary(
     val status: Status,
     val lastContactMillis: Long?,
     val documents: Int,
+    /**
+     * The active grant's roots, both directions (`selected` true), for «Contenido sincronizado»: «Toda la biblioteca»,
+     * a folder's title or «Selección individual». Empty without an active grant.
+     */
+    val scope: List<SyncSelectionItem> = emptyList(),
+    /** What this device proposed and still waits to be approved on the peer («Confirmar en …»). */
+    val proposed: List<SyncSelectionItem> = emptyList(),
+    /** The documents of the active grant this device holds, each with whether it waits for the next encounter. */
+    val synchronized: List<SyncDocumentLine> = emptyList(),
 ) {
     val id get() = pin
 
@@ -101,10 +110,20 @@ data class SyncProposalState(
     val remote: SyncCapacitySummary?,
     val approvedLocally: Boolean,
     val approvedRemotely: Boolean,
+    /**
+     * Possible duplicates (PRD «Existing libraries»): a local and an offered document with the same kind and title but
+     * no shared history. Shown before approving; kept separate unless the user links them.
+     */
+    val duplicates: List<SyncDuplicateCandidate> = emptyList(),
+    /** The offered (remote) IDs of [duplicates] the user chose to link («Vincular»); linked when approved. */
+    val linked: Set<WireUuid> = emptySet(),
 ) {
     val id get() = peer
     val canApprove get() = (local?.ready ?: false) && (remote?.ready ?: false)
 }
+
+/** One synchronized document on the pair's status page (ok, or [pending] changes not yet acknowledged by the peer). */
+data class SyncDocumentLine(val id: WireUuid, val title: String, val pending: Boolean)
 
 /** «Revisar versiones». [waiting] shows «Esperando la otra versión». */
 data class SyncReviewItem(
@@ -118,6 +137,8 @@ data class SyncReviewItem(
     /** When each version was saved, for the previews; null when unknown. */
     val localEditedAtMillis: Long? = null,
     val remoteEditedAtMillis: Long? = null,
+    /** The paired device the review concerns (names can repeat: two devices called «iPad»). */
+    val peer: Sha256Hex? = null,
 )
 
 /** «Papelera». [deletedBy] is null when deleted on this device. */
@@ -181,6 +202,8 @@ sealed interface SyncServiceAction {
     data class EditSelection(val peer: Sha256Hex) : SyncServiceAction
     /** «Cancelar» during «Sincronizando…»: stop the running round; unsent changes stay pending. */
     data class CancelSync(val peer: Sha256Hex) : SyncServiceAction
+    /** «Vincular» (true) or «Mantener separados» (false) for a possible duplicate in the pair's proposal. */
+    data class SetDuplicateLink(val peer: Sha256Hex, val remote: WireUuid, val link: Boolean) : SyncServiceAction
 }
 
 /** The facade. [perform] returns after [state] reflects the action's immediate effect. */

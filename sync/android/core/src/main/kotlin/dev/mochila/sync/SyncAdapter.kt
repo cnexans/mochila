@@ -3,7 +3,29 @@ package dev.mochila.sync
 import java.io.File
 
 /** A selectable root offered to a peer and shown in the selection UI. [parent] is local only, never sent. */
-data class SyncRoot(val id: WireUuid, val kind: SyncRootKind, val title: String, val parent: WireUuid?, val bytes: Long)
+data class SyncRoot(val id: WireUuid, val kind: SyncRootKind, val title: String, val parent: WireUuid?, val bytes: Long) {
+    companion object {
+        /**
+         * Bytes a selection of each root covers, as ROOTS discloses them: a document its own size; a folder its own size
+         * plus everything under it; the library every other root once (adapters differ in what they report for library
+         * and folder rows themselves, so containers are summed from their contents). Swift twin: `SyncRoot.subtreeBytes`.
+         */
+        fun subtreeBytes(roots: List<SyncRoot>): Map<WireUuid, Long> {
+            val library = roots.filter { it.kind == SyncRootKind.LIBRARY }.map { it.id }.toSet()
+            val children = roots.filter { it.kind != SyncRootKind.LIBRARY && it.parent != null }.groupBy { it.parent!! }
+            val memo = HashMap<WireUuid, Long>()
+            fun size(r: SyncRoot, depth: Int): Long {
+                memo[r.id]?.let { return it }
+                if (depth >= 64) return r.bytes
+                val total = r.bytes + (children[r.id] ?: emptyList()).sumOf { size(it, depth + 1) }
+                memo[r.id] = total
+                return total
+            }
+            val everything = roots.filter { it.kind != SyncRootKind.LIBRARY }.sumOf { it.bytes }
+            return roots.associate { r -> r.id to if (r.id in library) maxOf(r.bytes, everything) else size(r, 0) }
+        }
+    }
+}
 
 /** Documents touched since a generation. [documents] is sorted and includes deletions. */
 data class SyncChangeFeed(val generation: Long, val documents: List<WireUuid>)

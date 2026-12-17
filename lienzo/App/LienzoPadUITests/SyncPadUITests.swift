@@ -69,7 +69,7 @@ final class SyncPadUITests: PadUITestCase {
         tap(SyncAccessibilityID.sidebarDevice(ipad))
         tap(SyncAccessibilityID.statusChoose)
         tap(SyncAccessibilityID.selectionItem(folder))
-        waitForText(SyncAccessibilityID.selectionCapacityLocal, containing: "Descarga 45 MB")
+        waitForText(SyncAccessibilityID.selectionCapacityLocal, containing: "A descargar 45 MB")
         tap(SyncAccessibilityID.selectionPrimary)
         tap(SyncAccessibilityID.confirmApprove)
         waitForText(SyncAccessibilityID.statusTitle, containing: "Al día con iPad")

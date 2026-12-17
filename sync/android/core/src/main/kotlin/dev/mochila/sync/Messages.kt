@@ -114,7 +114,11 @@ sealed interface SyncMessage {
         override val type get() = SyncMessageType.HELLO
     }
 
-    data class RootEntry(val id: WireUuid, val kind: SyncRootKind, val title: String)
+    /**
+     * [bytes] is optional: the exact bytes this device would send for the root, so the approving device can check its
+     * space before approving (PRD «Before the first transfer»). Null when unknown.
+     */
+    data class RootEntry(val id: WireUuid, val kind: SyncRootKind, val title: String, val bytes: Long? = null)
 
     data class Roots(val entries: List<RootEntry>, val last: Boolean) : SyncMessage {
         override val type get() = SyncMessageType.ROOTS
@@ -290,8 +294,11 @@ object SyncMessageCodec {
                 maxBytes = f.positiveCount("maxBytes"),
             )
             SyncMessageType.ROOTS -> {
-                val entries = f.objects("entries", listOf("id", "kind", "title")) {
-                    SyncMessage.RootEntry(it.uuid("id"), it.enumeration("kind", SyncRootKind.entries), it.string("title"))
+                val entries = f.objects("entries", listOf("id", "kind", "title"), optional = listOf("bytes")) {
+                    SyncMessage.RootEntry(
+                        it.uuid("id"), it.enumeration("kind", SyncRootKind.entries), it.string("title"),
+                        if (it.has("bytes")) it.count("bytes") else null,
+                    )
                 }
                 unique(entries.map { it.id }, f.path("entries"))
                 SyncMessage.Roots(entries, f.bool("last"))
@@ -394,7 +401,13 @@ object SyncMessageCodec {
                 strings(message.types), int(message.maxBytes),
             )
             is SyncMessage.Roots -> listOf(
-                SyncJson.Arr(message.entries.map { obj("id" to uuid(it.id), "kind" to str(it.kind.wire), "title" to str(it.title)) }),
+                SyncJson.Arr(
+                    message.entries.map { e ->
+                        val members = listOf("id" to uuid(e.id), "kind" to str(e.kind.wire), "title" to str(e.title)) +
+                            listOfNotNull(e.bytes?.let { "bytes" to SyncJson.Integer(it) })
+                        obj(*members.toTypedArray())
+                    },
+                ),
                 SyncJson.Bool(message.last),
             )
             is SyncMessage.Subscribe -> listOf(
@@ -515,8 +528,11 @@ object SyncMessageCodec {
             return values
         }
 
-        fun <T> objects(name: String, fields: List<String>, decode: (Fields) -> T): List<T> =
-            array(name).mapIndexed { i, item -> decode(Fields(item, "${path(name)}[$i]", fields)) }
+        fun <T> objects(name: String, fields: List<String>, optional: List<String> = emptyList(), decode: (Fields) -> T): List<T> =
+            array(name).mapIndexed { i, item -> decode(Fields(item, "${path(name)}[$i]", fields, optional)) }
+
+        /** Whether an optional member is present. */
+        fun has(name: String): Boolean = members.any { it.first == name }
 
         private fun array(name: String): List<SyncJson> =
             (value(name) as? SyncJson.Arr)?.items ?: throw E(C.WRONG_TYPE, path(name))

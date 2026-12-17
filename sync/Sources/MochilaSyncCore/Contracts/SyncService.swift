@@ -99,15 +99,40 @@ public struct SyncDeviceSummary: Equatable, Sendable, Identifiable {
     public var lastContact: Date?
     /// Documents this pair exchanges (effective scope size).
     public var documents: Int
+    /// The active grant's roots, both directions (`selected` true), for «Contenido sincronizado»: «Toda la
+    /// biblioteca», a folder's title or «Selección individual». Empty without an active grant.
+    public var scope: [SyncSelectionItem]
+    /// What this device proposed and still waits to be approved on the peer («Confirmar en …»).
+    public var proposed: [SyncSelectionItem]
+    /// The documents of the active grant this device holds, each with whether it waits for the next encounter.
+    public var synchronized: [SyncDocumentLine]
 
     public init(pin: SHA256Hex, name: String, platform: SyncPlatform, status: Status, lastContact: Date?,
-                documents: Int) {
+                documents: Int, scope: [SyncSelectionItem] = [], proposed: [SyncSelectionItem] = [],
+                synchronized: [SyncDocumentLine] = []) {
         self.pin = pin
         self.name = name
         self.platform = platform
         self.status = status
         self.lastContact = lastContact
         self.documents = documents
+        self.scope = scope
+        self.proposed = proposed
+        self.synchronized = synchronized
+    }
+}
+
+/// One synchronized document on the pair's status page (ok or still syncing).
+public struct SyncDocumentLine: Equatable, Sendable, Identifiable {
+    public var id: WireUUID
+    public var title: String
+    /// Changes not yet acknowledged by the peer.
+    public var pending: Bool
+
+    public init(id: WireUUID, title: String, pending: Bool) {
+        self.id = id
+        self.title = title
+        self.pending = pending
     }
 }
 
@@ -184,10 +209,18 @@ public struct SyncProposalState: Equatable, Sendable, Identifiable {
     public var remote: SyncCapacitySummary?
     public var approvedLocally: Bool
     public var approvedRemotely: Bool
+    /// Possible duplicates (PRD «Existing libraries»): a local and an offered document with the same kind and title
+    /// but no shared history. Shown before approving; kept separate unless the user links them.
+    public var duplicates: [SyncDuplicateCandidate]
+    /// The offered (remote) IDs of `duplicates` the user chose to link («Vincular»); linked when the proposal is
+    /// approved, so the next round opens «Revisar versiones» instead of keeping two copies.
+    public var linked: Set<WireUUID>
 
     public init(peer: SHA256Hex, peerName: String, outgoing: [SyncSelectionItem], incoming: [SyncSelectionItem],
                 local: SyncCapacitySummary?, remote: SyncCapacitySummary?, approvedLocally: Bool,
-                approvedRemotely: Bool) {
+                approvedRemotely: Bool, duplicates: [SyncDuplicateCandidate] = [], linked: Set<WireUUID> = []) {
+        self.duplicates = duplicates
+        self.linked = linked
         self.peer = peer
         self.peerName = peerName
         self.outgoing = outgoing
@@ -208,6 +241,8 @@ public struct SyncReviewItem: Equatable, Sendable, Identifiable {
     public var doc: WireUUID
     public var title: String
     public var peerName: String
+    /// The paired device the review concerns (names can repeat: two devices called «iPad»).
+    public var peer: SHA256Hex?
     /// «Esperando la otra versión»: resolution disabled until both inputs are durable.
     public var waiting: Bool
     public var localSummary: String
@@ -217,8 +252,9 @@ public struct SyncReviewItem: Equatable, Sendable, Identifiable {
     public var remoteEditedAt: Date?
 
     public init(id: WireUUID, doc: WireUUID, title: String, peerName: String, waiting: Bool, localSummary: String,
-                remoteSummary: String, localEditedAt: Date? = nil, remoteEditedAt: Date? = nil) {
+                remoteSummary: String, localEditedAt: Date? = nil, remoteEditedAt: Date? = nil, peer: SHA256Hex? = nil) {
         self.id = id
+        self.peer = peer
         self.doc = doc
         self.title = title
         self.peerName = peerName
@@ -335,6 +371,9 @@ public enum SyncServiceAction: Equatable, Sendable {
     case editSelection(peer: SHA256Hex)
     /// «Cancelar» during «Sincronizando…»: stop the running round; unsent changes stay pending.
     case cancelSync(peer: SHA256Hex)
+    /// «Vincular» (true) or «Mantener separados» (false) for a possible duplicate in the pair's proposal (`remote` is
+    /// the offered document's ID).
+    case setDuplicateLink(peer: SHA256Hex, remote: WireUUID, link: Bool)
 }
 
 /// The facade. Implementations are observable on the main actor; `perform` returns after the state reflects the

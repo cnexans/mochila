@@ -126,7 +126,8 @@ class SyncTest {
     @Test
     fun pauseAndAManualRound() {
         val fake = show(Scenario.PAUSED, SyncRoute.Device(FakeSyncService.IPAD))
-        compose.onNodeWithText("Sincronización en pausa").assertIsDisplayed()
+        // Pending changes win over the pause in the title, as on Apple and in the prototype.
+        compose.onNodeWithText("Cambios pendientes").assertIsDisplayed()
         click("sync.now")
         compose.waitForIdle()
         // The manual round leaves pause on.

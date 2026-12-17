@@ -40,7 +40,7 @@ final class SyncUITests: XCTestCase {
         let p = FakeSyncService(scenario: .proposalNoSpace).state.proposals[0]
         var local = p.local!
         local.deviceName = "Mi iPad"
-        XCTAssertEqual(SyncText.capacity(local), "Mi iPad · Descarga 50 MB · Necesita 70 MB · Libres 60 MB")
+        XCTAssertEqual(SyncText.capacity(local), "Mi iPad · A descargar 50 MB · Necesita 70 MB · Libres 60 MB")
         XCTAssertEqual(SyncText.deficit(local), "Faltan 10 MB en Mi iPad. Reducí la selección o liberá espacio.")
         XCTAssertNil(SyncText.deficit(p.remote!))
         XCTAssertEqual(SyncText.freeSpace(bytes: 32_500_000_000), "32 GB disponibles")
@@ -54,6 +54,9 @@ final class SyncUITests: XCTestCase {
     }
 
     func testPermissionDeniedKeepsTheScreensAndCodePairingIsOffForRealControllers() {
+        XCTAssertTrue(SyncRoute.listsDevices(.permissionDenied), "the sidebars keep paired devices without the permission")
+        XCTAssertTrue(SyncRoute.listsDevices(.on))
+        XCTAssertFalse(SyncRoute.listsDevices(.off))
         XCTAssertTrue(SyncRoute.status("x").showsConsentPage(.off))
         XCTAssertFalse(SyncRoute.devices.showsConsentPage(.off))
         for route in [SyncRoute.devices, .pairing, .status("x"), .selection("x")] {
@@ -87,11 +90,59 @@ final class SyncUITests: XCTestCase {
         XCTAssertEqual(SyncText.scope(underLibrary, folderDetail: "Carpeta y subcarpetas"),
                        "Toda la biblioteca, incluido el contenido futuro")
         XCTAssertEqual(SyncText.capacity(SyncCapacitySummary(deviceName: "iPad", downloadMB: 0, peakMB: 0, freeMB: nil, ready: true)),
-                       "iPad · Descarga 0 MB · Necesita 0 MB · Libres: se comprueba al conectar")
+                       "iPad · A descargar 0 MB · Necesita 0 MB · Libres: se comprueba al conectar")
         XCTAssertTrue(SyncSelectionLogic.expands(all, from: [folder, a, b]))
         var narrowed = all
         narrowed[3].selected = false
         XCTAssertFalse(SyncSelectionLogic.expands(narrowed, from: Set(all.map(\.id))))
+        // The baseline is the active grant's roots: a granted folder covers its documents.
+        XCTAssertFalse(SyncSelectionLogic.expands(narrowed, from: [folder, top]))
+        XCTAssertTrue(SyncSelectionLogic.expands(all, from: [folder]), "Diario is beyond the grant")
+    }
+
+    /// Review round 2: the baseline is the active grant, not the draft. A peer's proposal always asks for the scope
+    /// sheet, whose copy asks for no second approval on the device that proposed it.
+    func testAPeerProposalAndADraftBeyondTheGrantAreReviewed() {
+        let all = FakeSyncService.items(app: "libreta", selected: true)
+        let folder = FakeSyncService.uuid(10), top = FakeSyncService.uuid(13)
+        var p = SyncProposalState(peer: FakeSyncService.ipad, peerName: "iPad", outgoing: [], incoming: all, local: nil,
+                                  remote: nil, approvedLocally: false, approvedRemotely: true)
+        XCTAssertTrue(SyncSelectionLogic.needsReview(p, granted: [folder, top]), "a peer's proposal is always reviewed")
+        XCTAssertFalse(SyncText.confirmMessage(p, folderDetail: "Carpeta y subcarpetas").contains("aprobá también"))
+        p.approvedRemotely = false
+        XCTAssertFalse(SyncSelectionLogic.needsReview(p, granted: [folder, top]), "re-opening an unchanged draft")
+        XCTAssertTrue(SyncSelectionLogic.needsReview(p, granted: [folder]), "ticks beyond the grant, kept in a draft")
+        XCTAssertTrue(SyncText.confirmMessage(p, folderDetail: "Carpeta y subcarpetas").contains("Después, aprobá también en iPad."))
+    }
+
+    /// PRD «Existing libraries»: look-alikes are named before approving and stay separate until linked.
+    @MainActor
+    func testPossibleDuplicatesAreNamedAndLinkedOnlyWhenChosen() async {
+        let c = SyncDuplicateCandidate(local: .random(), remote: .random(), kind: .document, localTitle: "Física I",
+                                       remoteTitle: "física i")
+        XCTAssertEqual(SyncText.duplicate(c, peerName: "iPad"), "Física I: en este dispositivo y en iPad")
+        XCTAssertEqual(SyncText.duplicateOutcome(linked: false), "Quedarán dos documentos independientes.")
+        let fake = FakeSyncService(scenario: .proposalReady)
+        let peer = fake.state.proposals[0].peer
+        await fake.perform(.setDuplicateLink(peer: peer, remote: c.remote, link: true))
+        XCTAssertEqual(fake.state.proposals[0].linked, [c.remote])
+        await fake.perform(.setDuplicateLink(peer: peer, remote: c.remote, link: false))
+        XCTAssertEqual(fake.state.proposals[0].linked, [])
+    }
+
+    /// The overview names the scope as the prototype does and says when a round completed.
+    func testStatusNamesTheScopeAndTheCompletion() {
+        let all = FakeSyncService.items(app: "libreta", selected: true)
+        let library = SyncSelectionItem(id: .random(), kind: .library, title: "Biblioteca", parent: nil, bytes: 0, selected: true)
+        XCTAssertEqual(SyncText.scopeName([]), "Sin acceso a documentos")
+        XCTAssertEqual(SyncText.scopeName([library]), "Toda la biblioteca")
+        XCTAssertEqual(SyncText.scopeName([all[0]]), "Primer cuatrimestre")
+        XCTAssertEqual(SyncText.scopeName([all[0], all[3]]), "Selección individual")
+        XCTAssertEqual(SyncText.completion(from: .syncing(bytes: 1, of: 2), to: .upToDate), "Sincronización completada.")
+        XCTAssertNil(SyncText.completion(from: .pending(documents: 1), to: .upToDate))
+        let d = SyncDeviceSummary(pin: FakeSyncService.ipad, name: "iPad", platform: .ipad, status: .pending(documents: 1),
+                                  lastContact: nil, documents: 1)
+        XCTAssertEqual(SyncText.statusDetail(d, now: now, noun: ("libreta", "libretas")), "1 libreta espera el próximo encuentro.")
     }
 
     @MainActor

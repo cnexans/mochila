@@ -391,7 +391,11 @@ final class SessionRunner {
 
     private func entries(_ roots: [SyncMessage.SubscribeRoot]) throws -> [SyncMessage.RootEntry] {
         let all = try adapter.roots()
-        return roots.compactMap { r in all.first { $0.id == r.id }.map { SyncMessage.RootEntry(id: $0.id, kind: $0.kind, title: $0.title) } }
+        let sizes = SyncRoot.subtreeBytes(all)
+        return roots.compactMap { r in
+            all.first { $0.id == r.id }.map { SyncMessage.RootEntry(id: $0.id, kind: $0.kind, title: $0.title,
+                                                       bytes: sizes[$0.id].flatMap { $0 > 0 ? $0 : nil }) }
+        }
     }
 
     private func sendStatement(_ grants: [SyncGrant]) async throws {

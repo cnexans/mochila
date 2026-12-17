@@ -49,6 +49,7 @@ final class Device {
     let adapter: SyncFakeAdapter
     let discovery: SyncMemoryDiscovery
     let identity = CountingIdentity()
+    let free = SyncFixedFreeSpace(bytes: 10_000_000_000)
     var connectors: [RecordingConnector] = []
     let controller: SyncController
     var committed: [WireUUID] = []
@@ -70,7 +71,7 @@ final class Device {
                 connectors.append(c)
                 return c
             },
-            freeSpace: SyncFixedFreeSpace(bytes: 10_000_000_000), estimator: SyncDefaultCapacityEstimator(safetyReserveBytes: 0),
+            freeSpace: free, estimator: SyncDefaultCapacityEstimator(safetyReserveBytes: 0),
             stagingDirectory: directory.appendingPathComponent("staging"),
             lifecycle: SyncLifecycleConfiguration(app: "fake", debounce: 0.05),
             qrEndpoint: { SyncEndpoint(host: "127.0.0.1", port: $0) }, changePollInterval: 0.1)
@@ -422,6 +423,7 @@ final class SyncControllerTests: XCTestCase {
         pad.controller.refresh()
         XCTAssertEqual(pad.controller.state.reviews.map(\.id), [review.id])
         XCTAssertEqual(pad.controller.state.reviews.first?.peerName, "Mac")
+        XCTAssertEqual(pad.controller.state.reviews.first?.peer, macPin, "reviews are matched to devices by pin")
         await pad.controller.perform(.resolveReview(id: review.id, .keepLocal))
         XCTAssertTrue(pad.controller.state.reviews.isEmpty)
         XCTAssertEqual(try store.review(id: review.id)?.state, .resolved)
@@ -512,5 +514,159 @@ final class SyncControllerTests: XCTestCase {
         await mac.controller.perform(.editSelection(peer: padPin))
         let edit = try XCTUnwrap(mac.controller.state.proposals.first)
         XCTAssertTrue(edit.outgoing.allSatisfy(\.selected))
+    }
+
+    /// PRD «Temporary storage» (60 MB free, a 50 MB download): ROOTS discloses each root's size, so the approving
+    /// device shows «Sin espacio» and cannot approve; declining and offering less lets the smaller selection through.
+    func testADownloadThatDoesNotFitCannotBeApprovedUntilTheSelectionShrinks() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let mac = try device("Mac", network), pad = try device("iPad", network)
+        let big = WireUUID.random(), small = WireUUID.random()
+        try mac.adapter.createDoc(big, title: "Física")
+        try mac.adapter.createDoc(small, title: "Notas")
+        mac.adapter.rootBytes = [big: 50_000_000, small: 1_000_000]
+        pad.free.value = 60_000_000
+        for d in [mac, pad] {
+            d.controller.setActive(true)
+            await d.controller.perform(.setEnabled(true))
+        }
+        await mac.controller.perform(.startPairing(.showQR))
+        try await eventually("QR") { if case .showingQR = mac.controller.state.pairing { true } else { false } }
+        guard case .showingQR(let text, _) = mac.controller.state.pairing else { return XCTFail() }
+        await pad.controller.perform(.startPairing(.scannedQR(try SyncPairingURI.decode(text, app: "fake"))))
+        try await approveBoth(mac, pad)
+        try await eventually("paired") {
+            if case .paired = mac.controller.state.pairing, case .paired = pad.controller.state.pairing { true } else { false }
+        }
+        let padPin = mac.controller.state.devices[0].pin, macPin = pad.controller.state.devices[0].pin
+        await pad.controller.perform(.cancelSelection(peer: macPin))
+
+        await mac.controller.perform(.toggleSelection(peer: padPin, item: big, incoming: false))
+        XCTAssertEqual(mac.controller.state.proposals.first?.remote?.downloadMB, 50, "the peer's download")
+        await mac.controller.perform(.approveSelection(peer: padPin))
+        try await eventually("incoming proposal") { pad.controller.state.proposals.contains { $0.peer == macPin && !$0.incoming.isEmpty } }
+        let offer = try XCTUnwrap(pad.controller.state.proposals.first { $0.peer == macPin })
+        XCTAssertEqual(offer.incoming.map(\.bytes), [50_000_000])
+        XCTAssertEqual(offer.local?.downloadMB, 50)
+        XCTAssertEqual(offer.local?.ready, false)
+        XCTAssertGreaterThan(offer.local?.deficitMB ?? 0, 0)
+        XCTAssertFalse(offer.canApprove, "«Sin espacio» blocks the approval")
+        await pad.controller.perform(.approveSelection(peer: macPin))
+        XCTAssertTrue(pad.controller.state.proposals.contains { $0.peer == macPin }, "approving is refused, the offer stays")
+        XCTAssertNil(try SQLSyncStore(sql: pad.sql).grants(peer: macPin).first { $0.state == .active })
+
+        // Reduce the selection and retry: the iPad declines, the Mac offers less, and that fits.
+        await pad.controller.perform(.cancelSelection(peer: macPin))
+        try await eventually("the Mac's proposal is declined", timeout: 20) {
+            (try? SQLSyncStore(sql: mac.sql).grants(peer: padPin).contains { $0.state == .proposed }) == false
+        }
+        await mac.controller.perform(.editSelection(peer: padPin))
+        if mac.controller.state.proposals.first?.outgoing.first(where: { $0.id == big })?.selected == true {
+            await mac.controller.perform(.toggleSelection(peer: padPin, item: big, incoming: false))
+        }
+        await mac.controller.perform(.toggleSelection(peer: padPin, item: small, incoming: false))
+        await mac.controller.perform(.approveSelection(peer: padPin))
+        try await eventually("smaller proposal", timeout: 20) {
+            pad.controller.state.proposals.contains { $0.peer == macPin && $0.incoming.map(\.id) == [small] }
+        }
+        XCTAssertTrue(try XCTUnwrap(pad.controller.state.proposals.first { $0.peer == macPin }).canApprove)
+        await pad.controller.perform(.approveSelection(peer: macPin))
+        try await eventually("document received", timeout: 20) { (try? pad.adapter.allDocs()) == [small] }
+
+        // Space that runs out after approval: the round's CAPACITY blocks the transfer and both devices say why
+        // instead of staying «Cambios pendientes».
+        pad.free.value = 0
+        try mac.adapter.setNote(small, note: .random(), text: "no entra")
+        await mac.controller.perform(.syncNow(peer: padPin))
+        try await eventually("no space on both", timeout: 20) {
+            pad.controller.state.errors.contains { $0.code == .noSpace && $0.peer == macPin }
+                && mac.controller.state.errors.contains { $0.code == .noSpace && $0.peer == padPin }
+        }
+        XCTAssertEqual(mac.controller.state.errors.first { $0.code == .noSpace }?.message,
+                       "Sin espacio en iPad. Reducí la selección o liberá espacio en iPad.")
+        guard case .error(let e) = mac.controller.state.devices.first?.status else { return XCTFail("status") }
+        XCTAssertEqual(e.code, .noSpace)
+    }
+
+    /// The status page lists what was offered while it waits, then the granted scope and each document; a revocation
+    /// on the other device is told here instead of silently falling back to «Elegí contenido».
+    func testStatusShowsTheOfferTheScopeAndARemoteRevocation() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let mac = try device("Mac", network), pad = try device("iPad", network)
+        let doc = WireUUID.random()
+        try mac.adapter.createDoc(doc, title: "Notas")
+        for d in [mac, pad] {
+            d.controller.setActive(true)
+            await d.controller.perform(.setEnabled(true))
+        }
+        await mac.controller.perform(.startPairing(.showQR))
+        try await eventually("QR") { if case .showingQR = mac.controller.state.pairing { true } else { false } }
+        guard case .showingQR(let text, _) = mac.controller.state.pairing else { return XCTFail() }
+        await pad.controller.perform(.startPairing(.scannedQR(try SyncPairingURI.decode(text, app: "fake"))))
+        try await approveBoth(mac, pad)
+        try await eventually("paired") {
+            if case .paired = mac.controller.state.pairing, case .paired = pad.controller.state.pairing { true } else { false }
+        }
+        let padPin = mac.controller.state.devices[0].pin, macPin = pad.controller.state.devices[0].pin
+        await mac.controller.perform(.toggleSelection(peer: padPin, item: doc, incoming: false))
+        await mac.controller.perform(.approveSelection(peer: padPin))
+        XCTAssertEqual(mac.controller.state.devices[0].proposed.map(\.title), ["Notas"], "the offer while it waits")
+        XCTAssertEqual(mac.controller.state.devices[0].scope, [])
+        try await eventually("incoming proposal") { pad.controller.state.proposals.contains { $0.peer == macPin && !$0.incoming.isEmpty } }
+        await pad.controller.perform(.approveSelection(peer: macPin))
+        try await eventually("document received", timeout: 20) { (try? pad.adapter.allDocs()) == [doc] }
+        try await eventually("scope") { mac.controller.state.devices[0].scope.map(\.id) == [doc] }
+        XCTAssertEqual(mac.controller.state.devices[0].proposed, [])
+        XCTAssertEqual(mac.controller.state.devices[0].synchronized.map(\.title), ["Notas"])
+        try await eventually("pad scope") { pad.controller.state.devices[0].synchronized.map(\.id) == [doc] }
+
+        await pad.controller.perform(.revokeAll(peer: macPin))
+        try await eventually("remote revocation notice", timeout: 20) {
+            mac.controller.state.errors.contains { $0.message == SyncController.remoteRevoked("iPad") }
+        }
+        XCTAssertEqual(mac.controller.state.devices[0].status, .noSelection)
+    }
+
+    /// PRD «Existing libraries»: a same-title document on both devices is previewed with the proposal and kept
+    /// separate unless the user links it; «Vincular» gives the local copy the offered ID under a parentless revision
+    /// (SyncDuplicates.link), so the two are one document with two histories instead of two documents.
+    func testPossibleDuplicatesArePreviewedAndLinkedOnlyWhenChosen() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let mac = try device("Mac", network), pad = try device("iPad", network)
+        let remote = WireUUID.random(), local = WireUUID.random(), other = WireUUID.random()
+        try mac.adapter.createDoc(remote, title: "Física I")
+        try mac.adapter.createDoc(other, title: "Diario")
+        try pad.adapter.createDoc(local, title: "física  i")
+        for d in [mac, pad] {
+            d.controller.setActive(true)
+            await d.controller.perform(.setEnabled(true))
+        }
+        await mac.controller.perform(.startPairing(.showQR))
+        try await eventually("QR") { if case .showingQR = mac.controller.state.pairing { true } else { false } }
+        guard case .showingQR(let text, _) = mac.controller.state.pairing else { return XCTFail() }
+        await pad.controller.perform(.startPairing(.scannedQR(try SyncPairingURI.decode(text, app: "fake"))))
+        try await approveBoth(mac, pad)
+        try await eventually("paired") {
+            if case .paired = mac.controller.state.pairing, case .paired = pad.controller.state.pairing { true } else { false }
+        }
+        let padPin = mac.controller.state.devices[0].pin, macPin = pad.controller.state.devices[0].pin
+        await pad.controller.perform(.cancelSelection(peer: macPin))
+        await mac.controller.perform(.toggleSelection(peer: padPin, item: remote, incoming: false))
+        await mac.controller.perform(.toggleSelection(peer: padPin, item: other, incoming: false))
+        await mac.controller.perform(.approveSelection(peer: padPin))
+        try await eventually("incoming proposal") { pad.controller.state.proposals.contains { $0.peer == macPin && !$0.incoming.isEmpty } }
+        let offer = try XCTUnwrap(pad.controller.state.proposals.first { $0.peer == macPin })
+        XCTAssertEqual(offer.duplicates.map { [$0.local, $0.remote] }, [[local, remote]], "previewed before approving")
+        XCTAssertEqual(offer.linked, [], "kept separate unless the user links them")
+        await pad.controller.perform(.setDuplicateLink(peer: macPin, remote: remote, link: true))
+        XCTAssertEqual(pad.controller.state.proposals.first?.linked, [remote])
+        await pad.controller.perform(.approveSelection(peer: macPin))
+        try await eventually("documents received", timeout: 20) { Set((try? pad.adapter.allDocs()) ?? []).isSuperset(of: [remote, other]) }
+        XCTAssertFalse(try pad.adapter.allDocs().contains(local), "the local copy took the offered ID")
+        XCTAssertEqual(try SyncDuplicates.linkedRemote(of: local, store: SQLSyncStore(sql: pad.sql)), remote)
+        // Never a silent merge: the linked copy keeps its own content under a parentless revision. (Opening
+        // «Revisar versiones» for the two histories is the session engine's part; see the fix-2 ui report.)
+        XCTAssertEqual(try pad.adapter.snapshot(remote)?.first { $0.hasPrefix("fake.root.v1") }?.contains("física  i"), true)
+        XCTAssertEqual(try SQLSyncStore(sql: pad.sql).heads(doc: remote).first?.parents, [])
     }
 }

@@ -439,7 +439,8 @@ internal class SessionRunner(
 
     private fun entries(roots: List<SyncMessage.SubscribeRoot>): List<SyncMessage.RootEntry> {
         val all = adapter.roots()
-        return roots.mapNotNull { r -> all.firstOrNull { it.id == r.id }?.let { SyncMessage.RootEntry(it.id, it.kind, it.title) } }
+        val sizes = SyncRoot.subtreeBytes(all)
+        return roots.mapNotNull { r -> all.firstOrNull { it.id == r.id }?.let { SyncMessage.RootEntry(it.id, it.kind, it.title, sizes[it.id]?.takeIf { b -> b > 0 }) } }
     }
 
     private suspend fun sendStatement(grants: List<SyncGrant>) {

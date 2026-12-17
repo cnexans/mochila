@@ -143,11 +143,15 @@ public enum SyncMessage: Equatable, Sendable {
         public var id: WireUUID
         public var kind: SyncRootKind
         public var title: String
+        /// Optional: the exact bytes this device would send for the root (documents and assets it covers), so the
+        /// approving device can check its space before approving (PRD «Before the first transfer»). Absent when unknown.
+        public var bytes: Int?
 
-        public init(id: WireUUID, kind: SyncRootKind, title: String) {
+        public init(id: WireUUID, kind: SyncRootKind, title: String, bytes: Int? = nil) {
             self.id = id
             self.kind = kind
             self.title = title
+            self.bytes = bytes
         }
     }
 
@@ -467,8 +471,9 @@ public enum SyncMessageCodec {
                 maxBytes: try f.positiveCount("maxBytes"))
             return .hello(hello)
         case .roots:
-            let entries = try f.objects("entries", fields: ["id", "kind", "title"]) { e in
-                SyncMessage.RootEntry(id: try e.uuid("id"), kind: try e.enumeration("kind"), title: try e.string("title"))
+            let entries = try f.objects("entries", fields: ["id", "kind", "title"], optional: ["bytes"]) { e in
+                SyncMessage.RootEntry(id: try e.uuid("id"), kind: try e.enumeration("kind"), title: try e.string("title"),
+                                      bytes: e.has("bytes") ? try e.count("bytes") : nil)
             }
             try unique(entries.map(\.id), f.path("entries"))
             return .roots(SyncMessage.Roots(entries: entries, last: try f.bool("last")))
@@ -575,7 +580,7 @@ public enum SyncMessageCodec {
         case .roots(let m):
             values = [.array(m.entries.map { e in
                 .object([SyncJSONMember("id", uuid(e.id)), SyncJSONMember("kind", .string(e.kind.rawValue)),
-                         SyncJSONMember("title", .string(e.title))])
+                         SyncJSONMember("title", .string(e.title))] + (e.bytes.map { [SyncJSONMember("bytes", .int($0))] } ?? []))
             }), .bool(m.last)]
         case .subscribe(let m):
             values = [uuid(m.epoch), .array(m.roots.map { r in
@@ -728,11 +733,14 @@ public enum SyncMessageCodec {
             return values
         }
 
-        func objects<T>(_ name: String, fields: [String], _ decode: (Fields) throws -> T) throws -> [T] {
+        func objects<T>(_ name: String, fields: [String], optional: [String] = [], _ decode: (Fields) throws -> T) throws -> [T] {
             try array(name).enumerated().map { i, item in
-                try decode(Fields(item, path: "\(path(name))[\(i)]", expected: fields))
+                try decode(Fields(item, path: "\(path(name))[\(i)]", expected: fields, alsoAllowed: optional))
             }
         }
+
+        /// Whether an optional member is present.
+        func has(_ name: String) -> Bool { members.contains { SyncWire.same($0.key, name) } }
 
         private func array(_ name: String) throws -> [SyncJSON] {
             guard case .array(let items) = value(name) else { throw SyncMessageError(.wrongType, path(name)) }

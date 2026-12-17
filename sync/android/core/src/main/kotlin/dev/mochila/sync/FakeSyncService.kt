@@ -98,6 +98,9 @@ class FakeSyncService(val scenario: Scenario, val app: String = "libreta") : Syn
                     s.copy(proposals = s.proposals + p)
                 }
             }
+            is SyncServiceAction.SetDuplicateLink -> s.copy(proposals = s.proposals.map {
+                if (it.peer != action.peer) it else it.copy(linked = if (action.link) it.linked + action.remote else it.linked - action.remote)
+            })
             is SyncServiceAction.CancelSync -> s.copy(devices = s.devices.map {
                 if (it.pin == action.peer && it.status is SyncDeviceSummary.Status.Syncing) {
                     it.copy(status = SyncDeviceSummary.Status.Pending(maxOf(1, it.documents)))

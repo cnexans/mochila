@@ -204,3 +204,25 @@ class CapacityTest {
         }
     }
 }
+
+/** ROOTS `bytes`: containers count everything under them once, whatever the adapter reports for the row itself. */
+class RootBytesTest {
+    @org.junit.Test
+    fun containersSumTheirContentsOnce() {
+        val lib = WireUuid.random(); val folder = WireUuid.random(); val sub = WireUuid.random()
+        val a = WireUuid.random(); val b = WireUuid.random(); val c = WireUuid.random()
+        val libreta = listOf(
+            SyncRoot(lib, SyncRootKind.LIBRARY, "", null, 60), SyncRoot(folder, SyncRootKind.FOLDER, "", lib, 0),
+            SyncRoot(sub, SyncRootKind.FOLDER, "", folder, 0), SyncRoot(a, SyncRootKind.DOCUMENT, "", folder, 10),
+            SyncRoot(b, SyncRootKind.DOCUMENT, "", sub, 20), SyncRoot(c, SyncRootKind.DOCUMENT, "", lib, 30),
+        )
+        val s = SyncRoot.subtreeBytes(libreta)
+        org.junit.Assert.assertEquals(listOf(60L, 30L, 20L, 30L), listOf(s[lib], s[folder], s[sub], s[c]))
+        val lienzo = listOf(
+            SyncRoot(lib, SyncRootKind.LIBRARY, "", null, 0), SyncRoot(folder, SyncRootKind.FOLDER, "", null, 5),
+            SyncRoot(a, SyncRootKind.DOCUMENT, "", folder, 10),
+        )
+        val t = SyncRoot.subtreeBytes(lienzo)
+        org.junit.Assert.assertEquals(listOf(15L, 15L, 10L), listOf(t[lib], t[folder], t[a]))
+    }
+}

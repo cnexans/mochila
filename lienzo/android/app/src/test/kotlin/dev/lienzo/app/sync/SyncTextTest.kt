@@ -107,4 +107,48 @@ class SyncTextTest {
         assertEquals("Vence en 0:01", SyncText.expiry(1))
         assertTrue(SyncText.expiry(0).startsWith("La vinculación venció"))
     }
+
+    /** Review round 2: the review baseline, the confirmation copy, the scope name and the completion notice. */
+    @Test
+    fun reviewFollowsTheGrantAndTheOverviewNamesTheScope() {
+        val p = FakeSyncService(Scenario.PROPOSAL_READY).state.value.proposals.single()
+        val folder = FakeSyncService.uuid(10)
+        val top = FakeSyncService.uuid(13)
+        val all = p.copy(incoming = p.incoming.map { it.copy(selected = true) })
+        assertTrue("beyond an empty grant", SyncText.needsReview(all, emptySet()))
+        assertFalse("a granted folder covers its documents", SyncText.needsReview(all, setOf(folder, top)))
+        val narrowed = all.copy(incoming = all.incoming.map { if (it.id == top) it.copy(selected = false) else it })
+        assertFalse("narrowing is saved at once", SyncText.needsReview(narrowed, setOf(folder, top)))
+        val fromPeer = all.copy(approvedRemotely = true)
+        assertTrue("a peer's proposal is always reviewed", SyncText.needsReview(fromPeer, setOf(folder, top)))
+        assertFalse(SyncText.confirmScope(fromPeer).contains("aprobá también"))
+        assertTrue(SyncText.proposalNotice(fromPeer).startsWith("iPad propone sincronizar: "))
+
+        val lib = all.incoming.first().copy(kind = dev.mochila.sync.SyncRootKind.LIBRARY)
+        assertEquals("Sin acceso a documentos", SyncText.scopeName(emptyList()))
+        assertEquals("Toda la biblioteca", SyncText.scopeName(listOf(lib)))
+        val f = all.incoming.first { it.id == folder }
+        assertEquals(f.title, SyncText.scopeName(listOf(f)))
+        assertEquals("Selección individual", SyncText.scopeName(listOf(f, all.incoming.first { it.id == top })))
+        assertEquals("Sincronización completada.", SyncText.completion(SyncDeviceSummary.Status.Syncing(1, 2), SyncDeviceSummary.Status.UpToDate))
+        assertNull(SyncText.completion(SyncDeviceSummary.Status.Pending(1), SyncDeviceSummary.Status.UpToDate))
+        assertFalse("no code pairing offered while it is off", SyncText.scannerUnavailable(false).contains("código numérico"))
+        assertTrue(SyncText.scannerUnavailable(true).contains("código numérico"))
+    }
+
+    /** PRD «Existing libraries»: look-alikes are named before approving and stay separate until linked. */
+    @Test
+    fun possibleDuplicatesAreNamedAndLinkedOnlyWhenChosen() = runBlocking {
+        val c = dev.mochila.sync.SyncDuplicateCandidate(
+            dev.mochila.sync.WireUuid.random(), dev.mochila.sync.WireUuid.random(), dev.mochila.sync.SyncRootKind.DOCUMENT, "Física I", "física i",
+        )
+        assertEquals("Física I: en este dispositivo y en iPad", SyncText.duplicate(c, "iPad"))
+        assertEquals("Quedarán dos documentos independientes.", SyncText.duplicateOutcome(false))
+        val fake = FakeSyncService(Scenario.PROPOSAL_READY)
+        val peer = fake.state.value.proposals.single().peer
+        fake.perform(SyncServiceAction.SetDuplicateLink(peer, c.remote, true))
+        assertEquals(setOf(c.remote), fake.state.value.proposals.single().linked)
+        fake.perform(SyncServiceAction.SetDuplicateLink(peer, c.remote, false))
+        assertTrue(fake.state.value.proposals.single().linked.isEmpty())
+    }
 }

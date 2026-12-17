@@ -19,6 +19,29 @@ public struct SyncRoot: Equatable, Sendable {
     }
 }
 
+extension SyncRoot {
+    /// Bytes a selection of each root covers, as ROOTS discloses them: a document its own size; a folder its own size
+    /// plus everything under it; the library every other root once (adapters differ in what they report for library
+    /// and folder rows themselves, so containers are summed from their contents). Kotlin twin: `SyncRoot.subtreeBytes`.
+    public static func subtreeBytes(_ roots: [SyncRoot]) -> [WireUUID: Int] {
+        let library = Set(roots.filter { $0.kind == .library }.map(\.id))
+        var children: [WireUUID: [SyncRoot]] = [:]
+        for r in roots where r.kind != .library { if let p = r.parent { children[p, default: []].append(r) } }
+        var memo: [WireUUID: Int] = [:]
+        func size(_ r: SyncRoot, _ depth: Int) -> Int {
+            if let m = memo[r.id] { return m }
+            guard depth < 64 else { return r.bytes }
+            let total = r.bytes + (children[r.id] ?? []).reduce(0) { $0 + size($1, depth + 1) }
+            memo[r.id] = total
+            return total
+        }
+        let everything = roots.filter { $0.kind != .library }.reduce(0) { $0 + $1.bytes }
+        var out: [WireUUID: Int] = [:]
+        for r in roots { out[r.id] = library.contains(r.id) ? max(r.bytes, everything) : size(r, 0) }
+        return out
+    }
+}
+
 /// Documents touched since a generation (RFC: a local generation is assigned on mutation; derived indexes ignored).
 public struct SyncChangeFeed: Equatable, Sendable {
     /// The generation this feed is consistent with; pass it to the next `changes(since:)`.

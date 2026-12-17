@@ -30,6 +30,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -54,6 +55,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -139,7 +141,8 @@ private fun Notice(text: String, modifier: Modifier = Modifier, action: (@Compos
 
 @Composable
 private fun Title(text: String) {
-    Text(text, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.testTag("sync.title"))
+    // A heading for TalkBack's heading navigation, as the Apple titles carry .isHeader.
+    Text(text, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.testTag("sync.title").semantics { heading() })
 }
 
 @Composable
@@ -230,9 +233,18 @@ private fun Device(
     val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf<String?>(null) }
     var notice by remember(d.pin) { mutableStateOf<String?>(null) }
+    var previous by remember(d.pin) { mutableStateOf(d.status) }
+    LaunchedEffect(d.status) {
+        SyncText.completion(previous, d.status)?.let { notice = it }
+        previous = d.status
+    }
     val proposal = state.proposals.firstOrNull { it.peer == d.pin }
     if (proposal != null) {
-        Selection(proposal, perform)
+        // A peer's proposal replaces the device page: say who proposes what, as on Apple.
+        if (proposal.approvedRemotely && !proposal.approvedLocally) {
+            Notice(SyncText.proposalNotice(proposal), Modifier.testTag("sync.proposalNotice"))
+        }
+        Selection(proposal, d.scope.map { it.id }.toSet(), perform) { notice = it }
         return
     }
     Title(SyncText.headline(d, state.paused))
@@ -254,17 +266,39 @@ private fun Device(
         else -> Body(SyncText.lastContact(d, now))
     }
     val syncing = status is SyncDeviceSummary.Status.Syncing
+    // While the offer waits, name what was offered (prototype: the selected items), not «Sin acceso».
+    val offered = d.scope.isEmpty() && d.proposed.isNotEmpty()
     ListItem(
         headlineContent = { Text("Contenido sincronizado") },
-        supportingContent = { Text(if (d.documents == 0) "Sin acceso a documentos" else SyncText.documents(d.documents)) },
+        supportingContent = { Text(if (offered) "${SyncText.scopeName(d.proposed)} · esperando aprobación" else SyncText.scopeName(d.scope)) },
         leadingContent = { Icon(Icons.Outlined.Folder, null) },
         trailingContent = {
             // «Editar» reopens the selection prefilled with the pair's grant (expand or narrow it later).
             if (!syncing) TextButton({ perform(SyncServiceAction.EditSelection(d.pin)) }, Modifier.testTag("sync.edit")) { Text("Editar") }
         },
+        modifier = Modifier.testTag("sync.scope"),
     )
+    if (offered) {
+        for (item in d.proposed) ListItem(
+            headlineContent = { Text(item.title) },
+            supportingContent = { Text("Esperando aprobación") },
+            leadingContent = { Icon(if (item.kind == SyncRootKind.DOCUMENT) Icons.Outlined.Description else Icons.Outlined.Folder, null) },
+        )
+    } else {
+        for (line in d.synchronized) {
+            val waiting = line.pending || syncing
+            ListItem(
+                headlineContent = { Text(line.title) },
+                supportingContent = { Text(if (waiting) "Cambios pendientes" else "Al día") },
+                leadingContent = { Icon(Icons.Outlined.Description, null) },
+                trailingContent = { Icon(if (waiting) Icons.Outlined.Sync else Icons.Outlined.CheckCircle, null) },
+                modifier = Modifier.testTag("sync.document"),
+            )
+        }
+    }
     if (status !is SyncDeviceSummary.Status.Syncing) AutoSyncRow(state.paused, perform)
-    for (r in state.reviews.filter { it.peerName == d.name }) ReviewCard(r, now, perform) { notice = it }
+    // Matched by pin: two devices can share a name.
+    for (r in state.reviews.filter { r -> r.peer?.let { it == d.pin } ?: (r.peerName == d.name) }) ReviewCard(r, now, perform) { notice = it }
     SyncTrashSection(service, nowMillis)
     notice?.let { Notice(it, Modifier.testTag("sync.notice")) }
     val retry = status is SyncDeviceSummary.Status.Unreachable ||
@@ -290,8 +324,11 @@ private fun Device(
             }, Modifier.testTag("sync.cancelSync")) { Text("Cancelar") }
         } else {
             OutlinedButton({ confirm = "forget" }, Modifier.testTag("sync.forget")) { Text("Olvidar dispositivo") }
-            if (d.documents > 0) OutlinedButton({ confirm = "revoke" }, Modifier.testTag("sync.revoke")) { Text("Quitar acceso") }
-            if (d.documents == 0) {
+            val granted = d.documents > 0 || d.scope.isNotEmpty()
+            if (granted) OutlinedButton({ confirm = "revoke" }, Modifier.testTag("sync.revoke")) { Text("Quitar acceso") }
+            if (!granted && d.proposed.isNotEmpty()) {
+                // The offer waits on the other device; «Editar» above changes it.
+            } else if (!granted) {
                 // Nothing selected: the primary action chooses content (prototype), not an empty round.
                 Button({ perform(SyncServiceAction.EditSelection(d.pin)) }, Modifier.testTag("sync.choose")) { Text("Elegir contenido") }
             } else {
@@ -332,7 +369,7 @@ private fun Confirm(title: String, text: String, button: String, destructive: Bo
 // MARK: Selection
 
 @Composable
-private fun Selection(p: SyncProposalState, perform: (SyncServiceAction) -> Unit) {
+private fun Selection(p: SyncProposalState, granted: Set<dev.mochila.sync.WireUuid>, perform: (SyncServiceAction) -> Unit, onNotice: (String) -> Unit) {
     Title("Qué sincronizar")
     Body("Ambos dispositivos podrán editar, restaurar y eliminar lo seleccionado. Quitar el acceso conserva las copias locales.")
     if (p.incoming.isNotEmpty()) {
@@ -343,6 +380,7 @@ private fun Selection(p: SyncProposalState, perform: (SyncServiceAction) -> Unit
         Text("Desde este dispositivo", style = MaterialTheme.typography.titleSmall)
         SelectionItems(p, p.outgoing, incoming = false, perform)
     }
+    if (p.duplicates.isNotEmpty()) Duplicates(p, perform)
     Card(Modifier.fillMaxWidth().testTag("sync.capacity")) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (c in listOfNotNull(p.local, p.remote)) {
@@ -365,8 +403,16 @@ private fun Selection(p: SyncProposalState, perform: (SyncServiceAction) -> Unit
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton({ perform(SyncServiceAction.CancelSelection(p.peer)) }, Modifier.testTag("sync.selection.cancel")) { Text("Cancelar") }
         Button(
-            // «Revisar acceso» shows the exact scope before approving; an empty selection saves (revokes) directly.
-            { if (empty) perform(SyncServiceAction.ApproveSelection(p.peer)) else reviewing = true },
+            // «Revisar acceso» shows the exact scope before approving anything beyond the grant (or a peer's
+            // proposal); a narrowing takes effect at once (prototype save()); an empty selection saves (revokes)
+            // directly and says what that keeps.
+            {
+                when {
+                    empty -> { perform(SyncServiceAction.ApproveSelection(p.peer)); onNotice(SyncText.EMPTY_SCOPE) }
+                    SyncText.needsReview(p, granted) -> reviewing = true
+                    else -> perform(SyncServiceAction.ApproveSelection(p.peer))
+                }
+            },
             Modifier.testTag("sync.approve"),
             enabled = (empty || p.canApprove) && !p.approvedLocally,
         ) { Text(SyncText.approveLabel(p)) }
@@ -379,9 +425,47 @@ private fun Selection(p: SyncProposalState, perform: (SyncServiceAction) -> Unit
     }
 }
 
+/** PRD «Existing libraries»: look-alikes are previewed before approving and stay separate unless linked. */
+@Composable
+private fun Duplicates(p: SyncProposalState, perform: (SyncServiceAction) -> Unit) {
+    Text(SyncText.DUPLICATES_TITLE, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+    Body(SyncText.DUPLICATES_INTRO)
+    for (c in p.duplicates) {
+        val linked = c.remote in p.linked
+        Column(Modifier.fillMaxWidth().testTag("sync.duplicate.${c.remote.value}")) {
+            Text(SyncText.duplicate(c, p.peerName))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(!linked, { perform(SyncServiceAction.SetDuplicateLink(p.peer, c.remote, false)) }, { Text(SyncText.KEEP_SEPARATE) },
+                    Modifier.testTag("sync.duplicate.separate"))
+                FilterChip(linked, { perform(SyncServiceAction.SetDuplicateLink(p.peer, c.remote, true)) }, { Text(SyncText.LINK) },
+                    Modifier.testTag("sync.duplicate.link"))
+            }
+            Text(SyncText.duplicateOutcome(linked), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
 @Composable
 private fun SelectionItems(p: SyncProposalState, items: List<SyncSelectionItem>, incoming: Boolean, perform: (SyncServiceAction) -> Unit) {
     val depths = remember(items) { SyncText.depths(items) }
+    if (incoming && items.none { it.kind == SyncRootKind.LIBRARY } && items.size > 1) {
+        // Selects every item offered now; only a library root covers future content (as on Apple).
+        val all = items.all { it.selected }
+        Row(
+            Modifier.fillMaxWidth().toggleable(all, role = Role.Checkbox) {
+                for (i in items) if (i.selected == all) perform(SyncServiceAction.ToggleSelection(p.peer, i.id, incoming))
+            }.testTag("sync.selectAll"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(all, null)
+            Icon(Icons.AutoMirrored.Outlined.LibraryBooks, null)
+            Spacer(Modifier.size(8.dp))
+            Column {
+                Text("Seleccionar todo")
+                Text("Todo lo que ofrece ahora ${p.peerName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
     for (item in items) {
         val tag = "sync.item.${if (incoming) "in" else "out"}.${item.title}"
         // One focusable checkbox per row for TalkBack: the row toggles, the checkbox only draws the state.
@@ -508,7 +592,12 @@ private fun Pairing(
                 Spacer(Modifier.size(8.dp))
                 Body("${p.device.name} vinculado. Elegí qué sincronizar.", Modifier.testTag("sync.paired"))
             }
-            Button({ perform(SyncServiceAction.CancelPairing); onNavigate(SyncRoute.Device(p.device.pin)) }, Modifier.testTag("sync.chooseContent")) {
+            // Straight to «Qué sincronizar», which starts empty (prototype and Apple), not the device page.
+            Button({
+                perform(SyncServiceAction.CancelPairing)
+                perform(SyncServiceAction.EditSelection(p.device.pin))
+                onNavigate(SyncRoute.Device(p.device.pin))
+            }, Modifier.testTag("sync.chooseContent")) {
                 Text("Elegir contenido")
             }
         }
@@ -520,7 +609,7 @@ private fun Pairing(
 }
 
 @Composable
-private fun ScannerUnavailable(onCancel: () -> Unit) {
-    Notice("La cámara no está disponible. Mostrá el código QR en este dispositivo o compará un código numérico.")
+internal fun ScannerUnavailable(onCancel: () -> Unit) {
+    Notice(SyncText.scannerUnavailable(LocalSyncCodePairing.current), Modifier.testTag("sync.scannerUnavailable"))
     OutlinedButton(onCancel) { Text("Volver") }
 }

@@ -198,3 +198,16 @@ public struct SyncTrashMarker: Equatable, Sendable {
 
     public var expiresAt: Date { receivedAt.addingTimeInterval(Self.retention) }
 }
+
+/// Names of paired devices as the UI shows them. Devices can share a name (every iPad advertises «iPad»), so repeats
+/// get «(2)», «(3)» in pairing order; the pin, never the name, identifies a device. Kotlin twin: `SyncDisplayNames`.
+public enum SyncDisplayNames {
+    public static func names(_ peers: [SyncPeer]) -> [SHA256Hex: String] {
+        var out: [SHA256Hex: String] = [:]
+        for group in Dictionary(grouping: peers, by: \.name).values {
+            let ordered = group.sorted { ($0.pairedAt, $0.pin.string) < ($1.pairedAt, $1.pin.string) }
+            for (i, p) in ordered.enumerated() { out[p.pin] = i == 0 ? p.name : "\(p.name) (\(i + 1))" }
+        }
+        return out
+    }
+}

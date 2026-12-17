@@ -213,3 +213,31 @@ private final class FakeReceiver {
         reservations.release(plan: plan)
     }
 }
+
+/// ROOTS `bytes`: containers count everything under them once, whatever the adapter reports for the row itself.
+final class RootBytesTests: XCTestCase {
+    func testContainersSumTheirContentsOnce() {
+        let lib = WireUUID.random(), folder = WireUUID.random(), sub = WireUUID.random()
+        let a = WireUUID.random(), b = WireUUID.random(), c = WireUUID.random()
+        // Libreta-like: the library row already totals, folders report 0.
+        let libreta = [SyncRoot(id: lib, kind: .library, title: "", parent: nil, bytes: 60),
+                       SyncRoot(id: folder, kind: .folder, title: "", parent: lib, bytes: 0),
+                       SyncRoot(id: sub, kind: .folder, title: "", parent: folder, bytes: 0),
+                       SyncRoot(id: a, kind: .document, title: "", parent: folder, bytes: 10),
+                       SyncRoot(id: b, kind: .document, title: "", parent: sub, bytes: 20),
+                       SyncRoot(id: c, kind: .document, title: "", parent: lib, bytes: 30)]
+        let s = SyncRoot.subtreeBytes(libreta)
+        XCTAssertEqual(s[lib], 60)
+        XCTAssertEqual(s[folder], 30)
+        XCTAssertEqual(s[sub], 20)
+        XCTAssertEqual(s[c], 30)
+        // Lienzo-like: the library row reports 0, top-level boards have no parent, folders have their own bytes.
+        let lienzo = [SyncRoot(id: lib, kind: .library, title: "", parent: nil, bytes: 0),
+                      SyncRoot(id: folder, kind: .folder, title: "", parent: nil, bytes: 5),
+                      SyncRoot(id: a, kind: .document, title: "", parent: folder, bytes: 10)]
+        let t = SyncRoot.subtreeBytes(lienzo)
+        XCTAssertEqual(t[lib], 15)
+        XCTAssertEqual(t[folder], 15)
+        XCTAssertEqual(t[a], 10)
+    }
+}
