@@ -160,4 +160,109 @@ final class SyncUITests: LibretaUITestCase {
         waitForText(SyncAccessibilityID.statusTitle, containing: "Cambios pendientes")
         shot("2-cancelled")
     }
+
+    // MARK: Review, Papelera, compatibility and connectivity (M29)
+
+    private func uuid(_ n: Int) -> String { String(format: "00000000-0000-4000-8000-%012d", n) }
+
+    /// «Revisar versiones»: two previews with device and time, «Más tarde» keeps it pending, «Conservar ambas» applies.
+    func test_reviewKeepBoth() {
+        launchSync("reviewReady")
+        click(SyncAccessibilityID.sidebarDevice(ipad))
+        click(SyncAccessibilityID.reviewOpen(uuid(30)))
+        waitForText(SyncAccessibilityID.title, containing: "Revisar versiones")
+        XCTAssertTrue(axText(element(SyncAccessibilityID.reviewLocal)).contains("Mi Mac"))
+        XCTAssertTrue(axText(element(SyncAccessibilityID.reviewRemote)).contains("iPad"))
+        XCTAssertTrue(axText(element(SyncAccessibilityID.reviewRemote)).contains("Hoy,"))
+        waitForText(SyncAccessibilityID.reviewOutcome, containing: "dos documentos independientes")
+        shot("1-review")
+        click(SyncAccessibilityID.reviewLater)
+        waitForText(SyncAccessibilityID.notice, containing: "Revisión pendiente")
+        click(SyncAccessibilityID.reviewRemote)
+        waitForText(SyncAccessibilityID.reviewOutcome, containing: "quedará archivada")
+        click(SyncAccessibilityID.reviewBoth)
+        click(SyncAccessibilityID.reviewApply)
+        waitForText(SyncAccessibilityID.notice, containing: "Se conservaron las dos versiones")
+        shot("2-kept-both")
+    }
+
+    /// «Esperando la otra versión»: nothing can be applied until both versions are saved here.
+    func test_reviewWaitsForTheOtherVersion() {
+        launchSync("reviewWaiting")
+        click(SyncAccessibilityID.sidebarDevice(ipad))
+        click(SyncAccessibilityID.reviewOpen(uuid(30)))
+        XCTAssertTrue(element(SyncAccessibilityID.reviewWaiting).waitForExistence(timeout: uiTimeout))
+        XCTAssertFalse(element(SyncAccessibilityID.reviewApply).isEnabled)
+        shot("1-waiting")
+    }
+
+    /// The Papelera lists synchronized deletions with the days left and restores them.
+    func test_papeleraRestoresASyncedDeletion() {
+        launchSync("trash")
+        click(AccessibilityID.sidebarTrash)
+        waitForText(SyncAccessibilityID.trashRetention, containing: "30 días en cada dispositivo")
+        waitForText(SyncAccessibilityID.trashItem(uuid(12)), containing: "Quedan 29 días")
+        shot("1-trash")
+        click(SyncAccessibilityID.trashRestore(uuid(12)))
+        waitForText(SyncAccessibilityID.trashNotice, containing: "Álgebra se restauró")
+        XCTAssertTrue(waitUntil { !self.element(SyncAccessibilityID.trashItem(self.uuid(12))).exists })
+        shot("2-restored")
+    }
+
+    /// «Actualización necesaria» names only the blocked document; «Reintentar» runs a round.
+    func test_updateNeededBlocksOneDocument() {
+        launchSync("unsupportedType")
+        click(SyncAccessibilityID.sidebarDevice(ipad))
+        waitForText(SyncAccessibilityID.statusTitle, containing: "Actualización necesaria")
+        waitForText(SyncAccessibilityID.statusPendingDocument, containing: "Pendiente · imagen v2")
+        waitForText(SyncAccessibilityID.statusUpdateNotice, containing: "Actualizá la app para sincronizar este documento")
+        shot("1-update-needed")
+        click(SyncAccessibilityID.statusRetry)
+        waitForText(SyncAccessibilityID.statusTitle, containing: "Al día con iPad")
+        shot("2-retried")
+    }
+
+    /// Offline: network isolation is explained (not the permission) and a direct QR connection is offered.
+    func test_offlineExplainsIsolationAndOffersQR() {
+        launchSync("unreachable")
+        click(SyncAccessibilityID.sidebarDevice(ipad))
+        waitForText(SyncAccessibilityID.statusTitle, containing: "iPad está sin conexión")
+        waitForText(SyncAccessibilityID.statusOffline, containing: "punto de acceso")
+        XCTAssertFalse(axText(element(SyncAccessibilityID.statusOffline)).contains("Ajustes"))
+        shot("1-offline")
+        click(SyncAccessibilityID.statusConnectQR)
+        XCTAssertTrue(element(SyncAccessibilityID.pairQR).waitForExistence(timeout: uiTimeout))
+        shot("2-qr")
+    }
+
+    /// A document that left the selection on the other device stays here, detached, with a notice.
+    func test_scopeExitNotice() {
+        launchSync("scopeExit")
+        click(SyncAccessibilityID.sidebarThisDevice)
+        waitForText(SyncAccessibilityID.detached(uuid(12)), containing: "salió de la selección en iPad")
+        shot("1-scope-exit")
+    }
+
+    /// Moving a synchronized folder to the Papelera explains the subtree first; «Cancelar» keeps it.
+    func test_subtreeExplainedBeforeTrashingASyncedFolder() throws {
+        let folder = try library.store.createFolder(title: "Universidad")
+        let nb = try library.makeNotebook("Física I")
+        _ = try library.store.moveNotebook(nb.id, to: folder.id)
+        launch(environment: ["MOCHILA_SYNC_FAKE": "upToDate", "MOCHILA_SYNC_FAKE_FOLDER": folder.id])
+        let row = element(AccessibilityID.sidebarFolder(folder.id))
+        XCTAssertTrue(row.waitForExistence(timeout: uiTimeout))
+        row.rightClick()
+        menuItem("Mover a la Papelera").click()
+        XCTAssertTrue(element(SyncAccessibilityID.subtreeConfirm).waitForExistence(timeout: uiTimeout))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "value CONTAINS %@ OR label CONTAINS %@",
+                                                             "1 libreta y sus subcarpetas", "1 libreta y sus subcarpetas"))
+            .firstMatch.exists, "no subtree explanation")
+        shot("1-subtree")
+        click(SyncAccessibilityID.subtreeCancel)
+        XCTAssertNil(try library.store.folder(folder.id)?.deletedAt)
+        row.rightClick()
+        menuItem("Mover a la Papelera").click()
+        click(SyncAccessibilityID.subtreeConfirm)
+        XCTAssertTrue(waitUntil { (try? self.library.store.folder(folder.id))??.deletedAt != nil }, "not trashed")
+    }
 }

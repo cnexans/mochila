@@ -161,7 +161,7 @@ struct LibrarySidebar: View {
                 Button("Nueva subcarpeta…") { onPrompt(.newFolder(parentId: node.id)) }
                 Button("Mover a…") { onMove(MoveRequest(item: .folder(node.id))) }
                 Divider()
-                Button("Mover a la Papelera", role: .destructive) { library.trashFolder(node.id) }
+                Button("Mover a la Papelera", role: .destructive) { library.requestTrashFolder(node.id, sync: sync) }
             }
     }
 }
@@ -187,10 +187,18 @@ struct LibraryContentView: View {
     var sidebar: SidebarToggle? = nil
 
     var body: some View {
-        if case .sync(let route) = library.section, let sync = app.sync {
-            syncScreens(sync, route: route)
-        } else {
-            libraryBody
+        Group {
+            if case .sync(let route) = library.section, let sync = app.sync {
+                syncScreens(sync, route: route)
+            } else {
+                libraryBody
+            }
+        }
+        .sheet(item: $library.folderPendingTrash) { pending in
+            SyncSubtreeSheet(pending: pending, onCancel: { library.folderPendingTrash = nil }) {
+                library.folderPendingTrash = nil
+                library.trashFolder(pending.id)
+            }
         }
     }
 
@@ -364,7 +372,9 @@ struct LibraryContentView: View {
                         Button("Renombrar…") { onPrompt(.renameFolder(id: item.folder.id, title: item.folder.title)) }
                         Button("Mover a…") { onMove(MoveRequest(item: .folder(item.folder.id))) }
                         Divider()
-                        Button("Mover a la Papelera", role: .destructive) { library.trashFolder(item.folder.id) }
+                        Button("Mover a la Papelera", role: .destructive) {
+                            library.requestTrashFolder(item.folder.id, sync: app.sync)
+                        }
                     }
                 }
                 Button(action: onImportPDF) {
@@ -612,7 +622,10 @@ struct TrashView: View {
                         .accessibilityIdentifier(AccessibilityID.trashEmpty)
                 }
             }
-            if library.trashCount == 0 {
+            if let sync = app.sync, sync.service.state.consent == .on {
+                SyncTrashSection(service: sync.service, config: sync.config)
+            }
+            if library.trashCount == 0 && (app.sync?.service.state.trash.isEmpty ?? true) {
                 Text("La Papelera está vacía").foregroundStyle(Theme.secondaryText).padding(.top, 40)
             }
             if !library.trash.notebooks.isEmpty {
@@ -687,6 +700,33 @@ struct TrashView: View {
                 }
             }
         }
+    }
+}
+
+/// The subtree explanation before a synchronized folder goes to the Papelera (a sheet so the buttons carry
+/// identifiers on macOS).
+struct SyncSubtreeSheet: View {
+    let pending: SyncFolderTrash
+    let onCancel: () -> Void
+    let onConfirm: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(pending.title).font(.title3.bold()).accessibilityAddTraits(.isHeader)
+            Text(pending.message).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button("Cancelar", action: onCancel)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier(SyncAccessibilityID.subtreeCancel)
+                Button("Mover a la Papelera", role: .destructive, action: onConfirm)
+                    .buttonStyle(.borderedProminent)
+                    .tint(.red)
+                    .accessibilityIdentifier(SyncAccessibilityID.subtreeConfirm)
+            }
+        }
+        .padding(24)
+        .frame(minWidth: 320, idealWidth: 440)
     }
 }
 

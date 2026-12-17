@@ -43,6 +43,13 @@ struct TrashListing: Hashable {
     }
 }
 
+/// The subtree explanation shown before a synchronized folder goes to the Papelera.
+struct SyncFolderTrash: Identifiable, Equatable {
+    var id: String
+    var title: String
+    var message: String
+}
+
 /// A folder with its children (sidebar tree).
 struct FolderNode: Identifiable, Hashable {
     var folder: Folder
@@ -277,6 +284,25 @@ final class LibraryModel {
 
     func trashNotebook(_ id: String) {
         run("No se pudo mover a la Papelera") { try store.trashNotebook(id) }
+    }
+
+    /// A synchronized folder waiting for the subtree explanation before it goes to the Papelera.
+    var folderPendingTrash: SyncFolderTrash?
+
+    /// «Mover a la Papelera» on a folder: synchronized folders explain the subtree first.
+    func requestTrashFolder(_ id: String, sync: SyncAppHost?) {
+        guard let sync, sync.isSynced(folderId: id), let folder = allFolders.first(where: { $0.id == id }) else {
+            return trashFolder(id)
+        }
+        let text = SyncStateText.subtreeDeletion(app: "libreta", title: folder.title,
+                                                 documents: subtreeNotebookCount(folderId: id))
+        folderPendingTrash = SyncFolderTrash(id: id, title: text.title, message: text.message)
+    }
+
+    /// Notebooks in the folder and its subfolders.
+    func subtreeNotebookCount(folderId: String) -> Int {
+        notebookCount(folderId: folderId)
+            + allFolders.filter { $0.parentId == folderId }.reduce(0) { $0 + subtreeNotebookCount(folderId: $1.id) }
     }
 
     func trashFolder(_ id: String) {

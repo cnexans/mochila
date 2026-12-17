@@ -25,4 +25,21 @@ final class SyncHostTests: XCTestCase {
         XCTAssertEqual(LibrarySection.sync(.devices).title, "Mis dispositivos")
         XCTAssertNotEqual(LibrarySection.sync(.status("a")), LibrarySection.sync(.selection("a")))
     }
+
+    func testReviewRouteIsASyncSection() {
+        XCTAssertEqual(LibrarySection.sync(.review("r")).title, "Mis dispositivos")
+        XCTAssertNil(SyncRoute.review("r").pin)
+    }
+
+    /// A folder inside an approved selection is synced; others are not, and nothing is synced while sync is off.
+    func testSyncedFoldersFromTheFakeMapping() throws {
+        let folder = "f-universidad"
+        let host = try XCTUnwrap(SyncAppHost.make(environment: ["MOCHILA_SYNC_FAKE": "upToDate",
+                                                                "MOCHILA_SYNC_FAKE_FOLDER": folder]))
+        XCTAssertTrue(host.isSynced(folderId: folder))
+        XCTAssertFalse(host.isSynced(folderId: "otra"))
+        let off = try XCTUnwrap(SyncAppHost.make(environment: ["MOCHILA_SYNC_FAKE": "off",
+                                                               "MOCHILA_SYNC_FAKE_FOLDER": folder]))
+        XCTAssertFalse(off.isSynced(folderId: folder))
+    }
 }
