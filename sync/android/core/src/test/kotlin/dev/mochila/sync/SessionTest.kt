@@ -298,14 +298,18 @@ class SessionTest {
     fun aCrashBeforeCommitLeavesNothingAndTheRetryApplies() = runBlocking {
         Sessions.grantAll(a, b)
         seed(a, "a1")
+        seed(a, "a2")
         b.adapter.failApply = true
-        assertNotEquals(SyncSessionSummary.End.Done, Sessions.run(a, b).b.end)
+        val crashed = Sessions.run(a, b)
+        // An adapter failure inside the apply transaction rejects that plan only and the round goes on.
+        assertEquals(SyncSessionSummary.End.Done, crashed.b.end)
+        assertEquals(List(2) { SyncReceiptOutcome.Rejected(SyncErrorCode.INVALID_OBJECT) }, crashed.a.sent.values.toList())
         assertNull(b.adapter.snapshot(a.doc("a1")))
         assertEquals(emptyList<SyncStoredRevision>(), b.store.heads(a.doc("a1")))
         b.adapter.failApply = false
         assertEquals(SyncSessionSummary.End.Done, Sessions.run(a, b).b.end)
         assertConverged(a, b)
-        assertEquals(1, b.adapter.totalApplies())
+        assertEquals(2, b.adapter.totalApplies())
     }
 
     @Test
@@ -522,6 +526,122 @@ class SessionTest {
         val revs = a.sql.query("SELECT COUNT(*) AS n FROM mochila_sync_revisions WHERE doc = ?", listOf(SyncSqlValue.Text(d.value)))
             .first().long("n")
         assertEquals(10L, revs)
+    }
+
+    @Test
+    fun anAdapterFailureRejectsOnlyThatPlan() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1")
+        seed(a, "a2")
+        var once = false
+        b.hooks.onEvent = { e ->
+            if (e is SyncSessionEvent.Transferred && !once) { once = true; b.adapter.failApply = true }
+            if (e is SyncSessionEvent.Outcome) b.adapter.failApply = false
+        }
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, r.b.end)
+        assertEquals(1, r.a.sent.values.count { it == SyncReceiptOutcome.Committed })
+        assertEquals(1, r.a.sent.values.count { it == SyncReceiptOutcome.Rejected(SyncErrorCode.INVALID_OBJECT) })
+    }
+
+    @Test
+    fun aPeerCannotPushANewDocumentOutsideTheReceiversGrant() = runBlocking {
+        a.trust(b)
+        b.trust(a)
+        val x = a.doc("x")
+        val y = a.doc("y")
+        seed(a, "x")
+        seed(a, "y", note = "privado")
+        val e = SyncIds.label("epoch:x")
+        a.store.saveGrant(SyncGrant(b.pin, e, listOf(SyncMessage.SubscribeRoot(x, false), SyncMessage.SubscribeRoot(y, false)), emptyList(),
+            SyncGrantState.ACTIVE, 0))
+        b.store.saveGrant(SyncGrant(a.pin, e, emptyList(), listOf(SyncMessage.SubscribeRoot(x, false)), SyncGrantState.ACTIVE, 0))
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Error(SyncErrorCode.UNAUTHORIZED), r.b.end)
+        assertNull(b.adapter.snapshot(y))
+        assertTrue(b.store.heads(y).isEmpty())
+    }
+
+    @Test
+    fun aPlanForARevisionOtherThanTheAdvertisedHeadIsRejected() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1")
+        Sessions.run(a, b)
+        a.adapter.setNote(a.doc("a1"), SyncIds.label("note:a1"), "nuevo")
+        val prior = b.store.heads(a.doc("a1")).firstOrNull()?.rev
+        val other = Sha256Hex.digest("otro".toByteArray())
+        val r = Sessions.run(a, b, faultsA = SyncFaultTransport.Faults(rewrite = { m ->
+            if (m is SyncMessage.Heads) SyncMessage.Heads(m.entries.map { it.copy(digest = other) }, m.last) else m
+        }))
+        assertEquals(SyncSessionSummary.End.Done, r.b.end)
+        assertEquals(listOf<SyncReceiptOutcome>(SyncReceiptOutcome.Rejected(SyncErrorCode.INVALID_OBJECT)), r.a.sent.values.toList())
+        assertEquals(prior, b.store.heads(a.doc("a1")).firstOrNull()?.rev)
+    }
+
+    @Test
+    fun anEditCommittedDuringTheTransferBecomesALocalRevisionAndThePlanIsStale() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1")
+        Sessions.run(a, b)
+        val d = a.doc("a1")
+        val base = b.store.heads(d).first().rev
+        a.adapter.setNote(d, SyncIds.label("note:a1"), "desde A")
+        var once = false
+        b.hooks.onEvent = { e ->
+            if (e is SyncSessionEvent.Transferred && !once) {
+                once = true
+                b.adapter.setNote(d, SyncIds.label("note:b"), "trazo nuevo")
+            }
+        }
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, r.b.end)
+        assertEquals(listOf<SyncReceiptOutcome>(SyncReceiptOutcome.Rejected(SyncErrorCode.STALE_BASE)), r.a.sent.values.toList())
+        val head = b.store.heads(d).first()
+        assertNotEquals("the local edit is a revision now", base, head.rev)
+        assertEquals(listOf(base), head.parents)
+        assertTrue(b.adapter.snapshot(d)!!.any { it.contains("trazo nuevo") })
+        b.hooks.onEvent = null
+        val next = Sessions.run(a, b)
+        assertTrue("divergence is reported: ${next.a.sent}", next.a.sent.values.first() is SyncReceiptOutcome.Conflict)
+    }
+
+    @Test
+    fun aDataLengthBeyondTheObjectIsAProtocolError() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1")
+        val r = Sessions.run(a, b, faultsA = SyncFaultTransport.Faults(rewrite = { m ->
+            if (m is SyncMessage.DataHeader) m.copy(length = m.length + 1_000_000) else m
+        }))
+        assertEquals(SyncSessionSummary.End.Error(SyncErrorCode.PROTOCOL), r.b.end)
+        assertNull(b.adapter.snapshot(a.doc("a1")))
+    }
+
+    @Test
+    fun aConflictThatDoesNotNameThePlannedHeadIsAProtocolError() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1")
+        Sessions.run(a, b)
+        val d = a.doc("a1")
+        a.adapter.setNote(d, SyncIds.label("note:a1"), "desde A")
+        b.adapter.setNote(d, SyncIds.label("note:a1"), "desde B")
+        val r = Sessions.run(a, b, faultsB = SyncFaultTransport.Faults(rewrite = { m ->
+            if (m is SyncMessage.Conflict) m.copy(heads = listOf(SyncIds.label("x"), SyncIds.label("y"))) else m
+        }))
+        assertEquals(SyncSessionSummary.End.Error(SyncErrorCode.PROTOCOL), r.a.end)
+    }
+
+    @Test
+    fun objectsAboveThePeersMaxBytesAreNotOffered() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "small")
+        seed(a, "big", image = BIG)
+        b.maxObjectBytes = 100_000
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, r.a.end)
+        assertEquals(1, r.aMessages.count { it is SyncMessage.Plan })
+        assertEquals(1, r.a.sent.values.count { it == SyncReceiptOutcome.Rejected(SyncErrorCode.INVALID_OBJECT) })
+        assertNotNull(b.adapter.snapshot(a.doc("small")))
+        assertTrue(r.b.bytesIn < 100_000)
     }
 
     // Transition table

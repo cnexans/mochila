@@ -42,6 +42,7 @@ final class TestPeer {
     let free = FixedFreeSpace(1 << 40)
     var app = "fake"
     var adapterVersion = 1
+    var maxObjectBytes = 1 << 31
 
     init(_ name: String, root: URL) throws {
         self.name = name
@@ -59,7 +60,7 @@ final class TestPeer {
     var staging: URL { dir.appendingPathComponent("staging") }
 
     func session(clock: SyncClock = SyncSystemClock()) -> SyncSession {
-        let config = SyncSessionConfiguration(app: app, adapterVersion: adapterVersion, localPin: pin)
+        let config = SyncSessionConfiguration(app: app, adapterVersion: adapterVersion, maxObjectBytes: maxObjectBytes, localPin: pin)
         let ctx = SyncSessionContext(configuration: config, store: store, adapter: adapter,
                                      estimator: SyncDefaultCapacityEstimator(safetyReserveBytes: 0), freeSpace: free, hooks: hooks,
                                      stagingDirectory: staging)

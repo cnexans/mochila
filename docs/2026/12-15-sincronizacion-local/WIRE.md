@@ -163,6 +163,15 @@ Decided 2026-12-16. The [session transcripts](../../../sync/conformance/sessions
 5. A WANT for a hash outside the plan's manifest closure, or for a closure hash before its manifest, closes the session with UNAUTHORIZED. So does any request from a peer without a pairing. A diverged receiver answers CONFLICT at once without fetching. In this release that is a report only.
 6. A fetch resumes from the recorded prefix of the pending row when the staged file is at least that long. If the whole-object hash then fails, the fetch restarts once from offset 0. A second failure rejects the plan with INVALID_OBJECT. A side that revokes during a transfer sends SCOPE(revoke) before CANCEL.
 7. CAPACITY counts the apply journal as the sum of the object bytes. The reserve is the estimator's; the default estimator keeps 5 MB («Capacity estimate»). Each state accepts only the control messages listed by `SyncSessionState`. Anything else, including a binary frame outside DATA, is ERROR(PROTOCOL) and closes the session.
+8. Decided 2026-12-17 (review round 1). A receiver checks each incoming plan against what the peer advertised and what it agreed:
+   - PLAN `head` and `manifestHash` must equal the peer's HEADS entry for that document, and a known record of that head must carry the manifest's parents and digest. Otherwise the plan gets ERROR(INVALID_OBJECT, id).
+   - A PLAN for a document the receiver does not hold is accepted only when its own agreed roots could contain it: the document is listed as a root, or a recursive root that is not one of its documents covers it and the adapter admits the validated manifest (`admitsNew`). Otherwise the session closes with UNAUTHORIZED.
+   - DATA `length` must equal the object size minus the offset. Anything else is PROTOCOL, before any byte is staged.
+   - STORED must match `id`, `doc`, `head` and `manifestHash`, and CONFLICT must name the planned head among its two heads. Otherwise PROTOCOL.
+   - A sender never plans an object larger than the peer's HELLO `maxBytes`. It reports that plan locally as rejected with INVALID_OBJECT.
+   - Under the write lock, just before the adapter applies a plan, the receiver rechecks the destination generation. A local edit committed since the round's capture is saved as a local revision first, and the plan answers STALE_BASE. The next round then finds the divergence.
+   - An adapter error raised inside the apply transaction rolls back and rejects only that plan, with the adapter's code.
+   - Captures of local changes are serialized per process, so concurrent rounds with different peers never export sibling revisions of one edit.
 
 ## Identity and TLS
 

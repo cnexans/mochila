@@ -286,16 +286,20 @@ final class SessionTests: XCTestCase {
     func testACrashBeforeCommitLeavesNothingAndTheRetryApplies() async throws {
         try Sessions.grantAll(a, b)
         try seed(a, "a1")
+        try seed(a, "a2")
         b.adapter.failApply = true
         let crashed = await Sessions.run(a, b)
-        XCTAssertNotEqual(crashed.b.end, .done)
+        // An adapter failure inside the apply transaction rejects that plan only (rolled back, nothing written) and
+        // the round goes on with the other documents.
+        XCTAssertEqual(crashed.b.end, .done)
+        XCTAssertEqual(Array(crashed.a.sent.values), [.rejected(.invalidObject), .rejected(.invalidObject)])
         XCTAssertNil(try b.adapter.snapshot(a.doc("a1")))
         XCTAssertEqual(try b.store.heads(doc: a.doc("a1")), [])
         b.adapter.failApply = false
         let retry = await Sessions.run(a, b)
         XCTAssertEqual(retry.b.end, .done)
         try assertConverged(a, b)
-        XCTAssertEqual(try b.adapter.totalApplies(), 1)
+        XCTAssertEqual(try b.adapter.totalApplies(), 2)
     }
 
     func testWantingAnUnauthorizedHashGetsUnauthorizedAndClose() async throws {
@@ -523,6 +527,131 @@ final class SessionTests: XCTestCase {
         }
         let revs = try a.sql.query("SELECT COUNT(*) AS n FROM mochila_sync_revisions WHERE doc = ?", [.text(d.string)]).first?.int("n")
         XCTAssertEqual(revs, 10)
+    }
+
+    /// One document whose apply fails does not block the next one (RFC: a failed document never prevents progress).
+    func testAnAdapterFailureRejectsOnlyThatPlan() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1")
+        try seed(a, "a2")
+        final class FailFirst: @unchecked Sendable { var done = false }
+        let once = FailFirst(), adapter = b.adapter
+        b.hooks.onEvent = { e in
+            if case .transferred = e, !once.done { once.done = true; adapter.failApply = true }
+            if case .outcome = e { adapter.failApply = false }
+        }
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.b.end, .done)
+        XCTAssertEqual(r.a.sent.values.filter { $0 == .committed }.count, 1)
+        XCTAssertEqual(r.a.sent.values.filter { $0 == .rejected(.invalidObject) }.count, 1)
+    }
+
+    /// A peer cannot push a document outside the receiver's own grant, even if its stored grant for the same epoch
+    /// lists it (hostile H7).
+    func testAPeerCannotPushANewDocumentOutsideTheReceiversGrant() async throws {
+        try a.trust(b)
+        try b.trust(a)
+        let x = a.doc("x"), y = a.doc("y")
+        try seed(a, "x")
+        try seed(a, "y", note: "privado")
+        let e = SyncIDs.label("epoch:x"), at = Date(timeIntervalSince1970: 0)
+        try a.store.saveGrant(SyncGrant(peer: b.pin, epoch: e, outgoing: [.init(id: x, recursive: false), .init(id: y, recursive: false)],
+                                        incoming: [], state: .active, updatedAt: at))
+        try b.store.saveGrant(SyncGrant(peer: a.pin, epoch: e, outgoing: [], incoming: [.init(id: x, recursive: false)],
+                                        state: .active, updatedAt: at))
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.b.end, .error(.unauthorized))
+        XCTAssertNil(try b.adapter.snapshot(y))
+        XCTAssertEqual(try b.store.heads(doc: y), [])
+    }
+
+    /// A plan whose head or manifest hash differs from the advertised head is rejected, never fast-forwarded.
+    func testAPlanForARevisionOtherThanTheAdvertisedHeadIsRejected() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1")
+        _ = await Sessions.run(a, b)
+        try a.adapter.setNote(a.doc("a1"), note: SyncIDs.label("note:a1"), text: "nuevo")
+        let prior = try b.store.heads(doc: a.doc("a1")).first?.rev
+        let r = await Sessions.run(a, b, faultsA: .init(rewrite: { m in
+            if case .heads(var h) = m {
+                h.entries = h.entries.map { var e = $0; e.digest = SHA256Hex.digest(of: Data("otro".utf8)); return e }
+                return .heads(h)
+            }
+            return m
+        }))
+        XCTAssertEqual(r.b.end, .done)
+        XCTAssertEqual(Array(r.a.sent.values), [.rejected(.invalidObject)])
+        XCTAssertEqual(try b.store.heads(doc: a.doc("a1")).first?.rev, prior)
+    }
+
+    /// A local edit committed after the round's capture and before the plan commits is never overwritten: it becomes
+    /// a local revision and the plan is stale (RFC «Incremental transfer»: recheck the generation under the lock).
+    func testAnEditCommittedDuringTheTransferBecomesALocalRevisionAndThePlanIsStale() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1")
+        _ = await Sessions.run(a, b)
+        let d = a.doc("a1")
+        let base = try b.store.heads(doc: d).first!.rev
+        try a.adapter.setNote(d, note: SyncIDs.label("note:a1"), text: "desde A")
+        final class Once: @unchecked Sendable { var done = false }
+        let once = Once(), adapter = b.adapter
+        b.hooks.onEvent = { e in
+            if case .transferred = e, !once.done {
+                once.done = true
+                try? adapter.setNote(d, note: SyncIDs.label("note:b"), text: "trazo nuevo")
+            }
+        }
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.b.end, .done)
+        XCTAssertEqual(Array(r.a.sent.values), [.rejected(.staleBase)])
+        let head = try b.store.heads(doc: d).first!
+        XCTAssertNotEqual(head.rev, base, "the local edit is a revision now")
+        XCTAssertEqual(head.parents, [base])
+        XCTAssertEqual(try b.adapter.snapshot(d)?.contains { $0.contains("trazo nuevo") }, true)
+        b.hooks.onEvent = nil
+        let next = await Sessions.run(a, b)
+        guard case .conflict? = next.a.sent.values.first else { return XCTFail("divergence is reported: \(next.a.sent)") }
+    }
+
+    /// DATA announcing more than the remaining object bytes is a protocol error before anything is staged (H3).
+    func testADataLengthBeyondTheObjectIsAProtocolError() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1")
+        let r = await Sessions.run(a, b, faultsA: .init(rewrite: { m in
+            if case .data(var h) = m { h.length += 1_000_000; return .data(h) }
+            return m
+        }))
+        XCTAssertEqual(r.b.end, .error(.protocolViolation))
+        XCTAssertNil(try b.adapter.snapshot(a.doc("a1")))
+    }
+
+    /// A CONFLICT that does not name the planned head is a protocol error.
+    func testAConflictThatDoesNotNameThePlannedHeadIsAProtocolError() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1")
+        _ = await Sessions.run(a, b)
+        let d = a.doc("a1")
+        try a.adapter.setNote(d, note: SyncIDs.label("note:a1"), text: "desde A")
+        try b.adapter.setNote(d, note: SyncIDs.label("note:a1"), text: "desde B")
+        let r = await Sessions.run(a, b, faultsB: .init(rewrite: { m in
+            if case .conflict(var c) = m { c.heads = [SyncIDs.label("x"), SyncIDs.label("y")]; return .conflict(c) }
+            return m
+        }))
+        XCTAssertEqual(r.a.end, .error(.protocolViolation))
+    }
+
+    /// The sender never offers an object larger than the receiver's HELLO maxBytes.
+    func testObjectsAboveThePeersMaxBytesAreNotOffered() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "small")
+        try seed(a, "big", image: Self.big)
+        b.maxObjectBytes = 100_000
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.a.end, .done)
+        XCTAssertEqual(r.aMessages.filter { if case .plan = $0 { return true } else { return false } }.count, 1)
+        XCTAssertEqual(r.a.sent.values.filter { $0 == .rejected(.invalidObject) }.count, 1)
+        XCTAssertNotNil(try b.adapter.snapshot(a.doc("small")))
+        XCTAssertLessThan(r.b.bytesIn, 100_000)
     }
 
     // MARK: Transition table

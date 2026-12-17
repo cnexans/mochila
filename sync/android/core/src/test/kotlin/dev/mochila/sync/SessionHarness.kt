@@ -39,10 +39,11 @@ class TestPeer(val name: String, root: File) {
     val free = FixedFreeSpace(1L shl 40)
     var app = "fake"
     var adapterVersion = 1L
+    var maxObjectBytes = 1L shl 31
     val staging: File get() = dir.resolve("staging")
 
     fun session(clock: SyncClock = SyncSystemClock()): SyncSession {
-        val config = SyncSessionConfiguration(app = app, adapterVersion = adapterVersion, localPin = pin)
+        val config = SyncSessionConfiguration(app = app, adapterVersion = adapterVersion, maxObjectBytes = maxObjectBytes, localPin = pin)
         val ctx = SyncSessionContext(config, store, adapter, SyncDefaultCapacityEstimator(safetyReserveBytes = 0), free, hooks, staging)
         return SyncSession(ctx, clock, ids::next)
     }

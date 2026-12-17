@@ -94,4 +94,10 @@ interface SyncAdapter {
     fun relink(doc: WireUuid, remote: WireUuid) {
         throw SyncNotImplemented("${this::class.simpleName}.relink")
     }
+
+    /**
+     * Whether a document this device does not hold yet lies inside [roots] (the agreed scope), judged from its
+     * validated manifest. Called only when a recursive container root could cover it. Default: true.
+     */
+    fun admitsNew(manifest: SyncManifest, roots: List<SyncMessage.SubscribeRoot>): Boolean = true
 }
