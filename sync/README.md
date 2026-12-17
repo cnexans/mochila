@@ -56,3 +56,19 @@ make make-check    # self-check of the Makefile, wrapper and corpus layout
 
 Gradle always runs with Android Studio's JBR (`JAVA_HOME` overrides it). Kotlin is pinned to 2.1.0 and the wrapper to
 Gradle 8.11.1, as in the app builds.
+
+## What each interop layer proves
+
+| Layer | Command | Swift ↔ Kotlin | Covers |
+| --- | --- | --- | --- |
+| (a) corpus and transcripts | `make conformance` | same vectors, no socket | frames, messages, canonical JSON, manifests, graph, certificates, pairing, SAS, schema, scripted session transcripts |
+| (b) engine peers | `make interop` | over 127.0.0.1 TLS 1.3 | TLS 1.3 mutual auth, SPKI pinning (wrong and changed keys), QR and code pairing, frame and message codecs |
+| (c) app CLIs | `make -C libreta sync-interop`, `make -C lienzo sync-interop` | over 127.0.0.1 TLS 1.3 | the real `SyncSession` engines with the real adapters, both directions |
+
+Layer (b) does **not** run the session engine. `mochila-sync-peer` and `:peer` exchange documents through a small
+hand-written fake exchange built from session messages (HELLO, HEADS, WANT, DATA, END, DONE with the type
+`libreta.fake.v1`), not through `SyncSession` with `SyncFakeAdapter`. On malformed input (an oversize frame, a duplicate
+key, garbage) the fake exchange closes the connection without sending `ERROR(PROTOCOL)`, where the engine sends one. Do
+not read a green `make interop` as evidence about the engine. Engine-over-TLS evidence comes from layer (c) across
+languages, and from `SessionOverTLSTests` / `SessionOverTlsTest` within each language. The engine's protocol errors
+are pinned by `HostileSessionTests` / `HostileSessionTest`.

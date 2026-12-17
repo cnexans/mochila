@@ -5,7 +5,9 @@ import MochilaSyncNet
 
 // mochila-sync-peer: the Swift side of `make interop` (twin: android/:peer). It runs real TLS 1.3 connections with
 // pinned P-256 keys, real PAIR_* pairing and a small fake-adapter exchange built from session messages, so that the
-// transport, pairing and frame/message codecs interoperate before the full session engine is wired in.
+// transport, pairing and frame/message codecs interoperate. The exchange is NOT SyncSession: it closes on malformed
+// input without ERROR(PROTOCOL). Engine-over-TLS interop is the apps' `make sync-interop` (README «What each interop
+// layer proves»).
 //
 // State directory: <app>.p256 (key), trust.json (paired peers), docs/<doc uuid> (one fake document per file).
 // Fake exchange, initiator first: HELLO both ways; HEADS both ways (one page); the initiator WANTs every document it

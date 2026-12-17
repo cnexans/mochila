@@ -101,6 +101,10 @@ tests); it never imports another track's unfinished code.
 
 ## Change log
 
+- 2026-12-17 (fix1 harness): `make interop` (layer b) is documented as transport, pinning, pairing and codec interop
+  only. The peers' fake exchange is not `SyncSession` and does not answer malformed input with `ERROR(PROTOCOL)`.
+  Engine-over-TLS interop across languages is the app `sync-interop` suites (layer c). See README «What each interop
+  layer proves».
 - 2026-12-16: interfaces frozen; `MochilaSyncNet`, `mochila-sync-peer`, `:net` and `:peer` skeletons added;
   kotlinx-coroutines-core 1.9.0 (same as the app cores) is an `api` dependency of `:core`.
 - 2026-12-16 (T1 Store): `SyncStore` gains `grants(peer:)`, `generationCursor()`, `setGenerationCursor(_:)` and
