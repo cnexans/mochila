@@ -1017,7 +1017,102 @@ def scenario(ctx: Ctx):
     if app == "lienzo":
         lienzo_scenarios(ctx, titles)
 
+    conflict_scenario(ctx)
     revoke_scenario(ctx, shared)
+
+
+CONFLICT_TITLE = "E2E Conflicto"
+
+
+def conflict_ops(app: str, side: str, n: int) -> list[list[str]]:
+    """The offline edit each side makes to the conflict document (both sides change the same document)."""
+    if app == "libreta":
+        return [["new", "text", CONFLICT_TITLE, f"Versión {n} desde {side}"]]
+    return [["add", "note", CONFLICT_TITLE, f"Versión {n} desde {side}"]]
+
+
+def conflict_seed_ops(app: str) -> list[list[str]]:
+    if app == "libreta":
+        return [["new", "notebook", CONFLICT_TITLE], ["new", "text", CONFLICT_TITLE, "Base del conflicto"]]
+    return [["board", "new", CONFLICT_TITLE], ["add", "note", CONFLICT_TITLE, "Base del conflicto"]]
+
+
+def open_reviews(db: Path) -> int:
+    """Open «Revisar versiones» rows in a copied library (0 when the sync tables are absent)."""
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    try:
+        return con.execute("SELECT COUNT(*) FROM mochila_sync_reviews WHERE state != 'resolved'").fetchone()[0]
+    except sqlite3.OperationalError:
+        return 0
+    finally:
+        con.close()
+
+
+def conflict_scenario(ctx: Ctx):
+    """PRD «Offline conflict»: a document both sides have is edited on both while A is paused; after «Reanudar» the
+    round opens «Revisar versiones» on both devices and neither copy moves. The review survives a restart of both apps
+    (the review rows in the database and the row on the sync screen). Android sides cannot restart the app under the
+    instrumentation that drives them: their relaunch is reported skipped and the database check still runs."""
+    a, b = ctx.a, ctx.b
+    app, t = ctx.app.name, CONFLICT_TITLE
+    edit(ctx, a, conflict_seed_ops(app), "conflict-seed")
+    offered = a.send("offer", {"peer": ctx.peer_of[a.role], "title": t})
+    if offered.get("blocked"):
+        ctx.check("offline conflict: the document is shared", False, f"approval blocked: {offered.get('capacity')}",
+                  a.label, "offer", soft=True)
+        return
+    b.send("accept", {"peer": ctx.peer_of[b.role], "title": t}, ctx.timeout)
+    both(lambda: a.send("waitUpToDate", {"peer": ctx.peer_of[a.role]}, ctx.timeout),
+         lambda: b.send("waitUpToDate", {"peer": ctx.peer_of[b.role]}, ctx.timeout))
+    verify_same(ctx, "conflict-base", [t])
+
+    a.send("pause", {"peer": ctx.peer_of[a.role], "paused": True})
+    edit(ctx, a, conflict_ops(app, "A", 5), "conflict-edit-a")
+    edit(ctx, b, conflict_ops(app, "B", 6), "conflict-edit-b")
+    offline = checkpoint(ctx, "conflict-offline")
+    a.send("pause", {"peer": ctx.peer_of[a.role], "paused": False})
+    a.send("syncNow", {"peer": ctx.peer_of[a.role]})
+
+    # A divergent round never reaches «Al día» for that document: poll the copied databases for the reviews instead.
+    poll = ctx.artifacts / "db" / "conflict-poll"
+    deadline = time.monotonic() + ctx.timeout
+    counts: dict[str, int] = {}
+    while True:
+        counts = {s.role: open_reviews(s.copy_db(poll / f"{s.role}.sqlite")) for s in (a, b)}
+        if all(counts.values()) or time.monotonic() > deadline:
+            break
+        time.sleep(1 if isinstance(a, FakeSide) else 5)
+    shutil.rmtree(poll, ignore_errors=True)
+    opened = checkpoint(ctx, "conflict-review")
+    for side in (a, b):
+        x = side.label[0]
+        ctx.check(f"offline conflict: «Revisar versiones» opens on {x}", counts[side.role] > 0,
+                  "no open review in the library", side.label, "conflict-review", soft=True)
+        ctx.check(f"offline conflict: {x}'s copy does not move until a choice is made",
+                  summarize(app, offline[side.role], t) == summarize(app, opened[side.role], t),
+                  f"{x}'s copy changed", side.label, "conflict-review", soft=True)
+    review_rows(ctx, "listed")
+
+    for side in (a, b):
+        x = side.label[0]
+        r = side.send("relaunch", {}, ctx.timeout)
+        if r.get("skipped"):
+            ctx.note(f"offline conflict: {x} restarts", "skipped", str(r["skipped"]))
+    restarted = checkpoint(ctx, "conflict-restarted")
+    for side in (a, b):
+        x = side.label[0]
+        ctx.check(f"offline conflict: the review on {x} survives a restart", open_reviews(restarted[side.role]) > 0,
+                  "no open review after the restart", side.label, "conflict-restarted", soft=True)
+    review_rows(ctx, "listed after a restart")
+
+
+def review_rows(ctx: Ctx, what: str):
+    """Each side's sync screen lists a «Revisar versiones» row for the conflict document."""
+    for side in (ctx.a, ctx.b):
+        x = side.label[0]
+        titles = side.send("reviews", {"peer": ctx.peer_of[side.role]}, ctx.timeout).get("titles", [])
+        ctx.check(f"offline conflict: «Revisar versiones» {what} on {x}", any(CONFLICT_TITLE in s for s in titles),
+                  f"review rows: {titles}", side.label, "reviews", soft=True)
 
 
 def revoke_scenario(ctx: Ctx, shared: str):
@@ -1201,6 +1296,7 @@ FAKE_SCHEMA = {
         CREATE TABLE notebooks (id TEXT PRIMARY KEY, title TEXT NOT NULL, deleted_at INTEGER);
         CREATE TABLE pages (id TEXT PRIMARY KEY, notebook_id TEXT, sort_key TEXT, deleted_at INTEGER);
         CREATE TABLE elements (id TEXT PRIMARY KEY, page_id TEXT, kind TEXT, data_json TEXT, stroke_blob BLOB);
+        CREATE TABLE mochila_sync_reviews (id TEXT PRIMARY KEY, doc TEXT, state TEXT);
     """,
     "lienzo": """
         CREATE TABLE boards (id TEXT PRIMARY KEY, title TEXT NOT NULL, parent_id TEXT, deleted INTEGER NOT NULL DEFAULT 0);
@@ -1209,6 +1305,7 @@ FAKE_SCHEMA = {
         CREATE TABLE connections (id TEXT PRIMARY KEY, board_id TEXT, label TEXT, deleted INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE batches (id TEXT PRIMARY KEY, status TEXT);
         CREATE TABLE notices (doc TEXT);
+        CREATE TABLE mochila_sync_reviews (id TEXT PRIMARY KEY, doc TEXT, state TEXT);
     """,
 }
 
@@ -1218,6 +1315,7 @@ class FakeWorld:
     pairing with pins, grants, rounds that copy granted documents, revocation, and the lienzo move/pending rules."""
 
     accept_blocked = False  # tests: only the approving side is short of space
+    opens_reviews = True  # tests: False models an engine that lets one side's edit win a divergence
 
     def __init__(self, app: str, root: Path):
         self.app = app
@@ -1259,6 +1357,7 @@ class FakeDevice:
         self.sent: dict[str, set[str]] = {}  # peer pin -> documents in the peer's scope
         self.assets: set[str] = set()  # content-addressed blobs held (PDF backgrounds travel once)
         self.dialable: set[str] = set()  # peer pins this device can dial (the QR it scanned, or the e2e peer hint)
+        self.base: dict[tuple[str, str], str] = {}  # (peer pin, title) -> the stamp both sides last agreed on
         world.devices[role] = self
 
     def db(self) -> sqlite3.Connection:
@@ -1281,6 +1380,28 @@ class FakeDevice:
             titles = [Path(op[1]).stem] if op[0] == "import" else [x.partition("#")[0] for x in op[1:] if x.startswith("E2E")]
             for title in titles:
                 self.edited[title] = stamp
+
+    def reviewing(self, title: str) -> bool:
+        db = self.db()
+        try:
+            return db.execute("SELECT 1 FROM mochila_sync_reviews WHERE doc = ? AND state != 'resolved'", (title,)).fetchone() is not None
+        finally:
+            db.close()
+
+    def open_review(self, title: str):
+        db = self.db()
+        try:
+            db.execute("INSERT INTO mochila_sync_reviews VALUES (?, ?, 'ready')", (self.world.new_id(), title))
+            db.commit()
+        finally:
+            db.close()
+        self.diag.append("sync review opened")
+
+    def diverged(self, title: str, other: "FakeDevice") -> bool:
+        """Both sides changed the document since the last round that left them equal (the fake's revision graph)."""
+        base = self.base.get((other.pin, title))
+        mine, theirs = self.edited.get(title, ""), other.edited.get(title, "")
+        return base is not None and mine != base and theirs != base and mine != theirs
 
     def newer(self, title: str, other: "FakeDevice") -> bool:
         """The fake has no revision graph: the side that edited a document last wins."""
@@ -1668,9 +1789,17 @@ class FakeSide(Side):
 
             for title in sorted(docs, key=lambda t: (depth(t), t)):  # parents before children
                 doc = exported[title]
+                if src.reviewing(title) or dst.reviewing(title):
+                    continue  # neither head moves until a choice is made
+                if self.world.opens_reviews and src.diverged(title, dst):
+                    src.open_review(title)
+                    dst.open_review(title)
+                    continue
                 if doc is not None and src.newer(title, dst):
                     moved += dst.import_doc(title, doc, docs)
                     dst.edited[title] = src.edited.get(title, "")
+                if src.edited.get(title) == dst.edited.get(title):
+                    src.base[(dst.pin, title)] = dst.base[(src.pin, title)] = src.edited.get(title, "")
             for title in sorted(src.sent.get(dst.pin, set()) - docs):
                 moved += dst.detach(title)  # scope exit: the receiver keeps it, detached, with a notice
             src.sent[dst.pin] = docs
@@ -1701,6 +1830,19 @@ class FakeSide(Side):
 
     def _step_screenshot(self, a, t):
         return {}
+
+    def _step_relaunch(self, a, t):
+        if self.platform == "android":  # like SyncE2EDriver: the instrumentation lives in the app's process
+            return {"skipped": "the app cannot restart under its own instrumentation"}
+        return {}
+
+    def _step_reviews(self, a, t):
+        db = self.dev.db()
+        try:
+            rows = db.execute("SELECT doc FROM mochila_sync_reviews WHERE state != 'resolved'").fetchall()
+        finally:
+            db.close()
+        return {"titles": [f"Revisar versiones · {r[0]}" for r in rows]}
 
     def _step_quit(self, a, t):
         return {}

@@ -20,7 +20,10 @@ content), turn sync on, pair, offer one document from A and approve it on B, wai
 sync, verify, edit on B and sync, verify, sync again and expect zero document bytes, (Libreta, A on the Mac or a
 simulator) import a generated PDF of `--big-pdf-mb` (default 20) on A, offer and approve it, then add one stroke and
 expect that round to move less than a tenth of the PDF's bytes, pause A and edit on it (B unchanged and no session for
-`--pause-wait` seconds), resume and sync, verify, then revoke (from B in `ab`, from A in `ba`), edit on the other side and
+`--pause-wait` seconds), resume and sync, verify, then the offline conflict: share «E2E Conflicto», pause A, edit it on
+both sides, resume and sync; both libraries must hold an open review (`mochila_sync_reviews`), neither copy may move,
+and both status screens must list «Revisar versiones · E2E Conflicto», again after both apps restart (an Android side
+cannot restart under its own instrumentation: its restart is reported skipped, the database check still runs), then revoke (from B in `ab`, from A in `ba`), edit on the other side and
 verify that the revoking side did not change. «Qué sincronizar» must show the capacity lines before approval on both
 sides (A's offer and B's approval, each screenshotted before the tap); with `--free-mb N` they must show `Libres N MB`,
 and an N too small for the document must block approval («Sin espacio»), which ends that direction. Lienzo adds: an agent batch on a board with permission «confirm» (Mac CLI) that must not
@@ -118,7 +121,9 @@ property `mochila.sync.e2e`, set by the step test before the activity starts).
   `sync session …` line (the SyncSessionSummary counters); without such a line the check is **blocked**, not passed.
 
 What this harness does not cover (Carlos tests it manually): physical Mac, iPad and Android devices on a real LAN and a
-phone hotspot, real mDNS for emulators, camera scanning, and the local-network permission prompts themselves.
+phone hotspot, real mDNS for emulators, camera scanning, the local-network permission prompts themselves, choosing a
+version in «Revisar versiones», delete → Papelera → restore (the Libreta CLI has no delete; MANUAL-DEVICE-TESTS 12) and
+A → B → C then C → A (a third device per pair; MANUAL-DEVICE-TESTS 10).
 
 **One-time setup on the Mac: Local Network.** The simulators do not enforce Local Network privacy, but the Debug macOS
 apps do (macOS 15 and later, unsandboxed or not): on first network use they ask «¿Permitir que … busque dispositivos en

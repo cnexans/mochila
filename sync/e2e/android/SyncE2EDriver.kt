@@ -361,6 +361,16 @@ abstract class SyncE2EDriver {
             }
             JSONObject()
         }
+        "reviews" -> {
+            // The «Revisar versiones» cards on the device's screen (the state the cards render).
+            val p = pin(a.optString("peer"))
+            openDevice(p)
+            runCatching { await(minOf(timeout, 30_000), "a review") { s -> s.reviews.takeIf { it.isNotEmpty() } } }
+            snap("reviews")
+            JSONObject().put("titles", JSONArray(state.reviews.map { "Revisar versiones · ${it.title}" }))
+        }
+        // The instrumentation runs in the app's process, so it cannot restart the app it drives.
+        "relaunch" -> JSONObject().put("skipped", "the app cannot restart under its own instrumentation")
         "screenshot", "quit" -> JSONObject()
         else -> throw StepFailure("unknown step $step")
     }
