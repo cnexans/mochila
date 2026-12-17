@@ -13,7 +13,9 @@ import dev.lienzo.core.setSyncTracking
 import dev.lienzo.core.syncDirtyBoards
 import dev.lienzo.core.syncGeneration
 import dev.lienzo.core.syncPendingBoards
+import dev.lienzo.core.syncExecute
 import dev.lienzo.core.syncQuery
+import dev.lienzo.core.syncTransaction
 import dev.lienzo.core.syncTypeID
 import dev.mochila.sync.Sha256Hex
 import dev.mochila.sync.SqlSyncStore
@@ -57,6 +59,9 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
         ids.enable()
         reviews.enable()
         store.setSyncTracking(true)
+        // Generation 0 means «never captured» (changes(0) lists every board): start at 1 so the engine's cursor moves
+        // past 0 at its first capture even without a tracked write, or «Al día» never shows (twin of Adapter.swift).
+        store.syncTransaction { store.syncExecute("UPDATE sync_generation SET generation = 1 WHERE id = 1 AND generation = 0") }
     }
 
     override val app: String get() = APP_ID

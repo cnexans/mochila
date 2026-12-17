@@ -262,4 +262,28 @@ final class SessionTests: XCTestCase {
         XCTAssertFalse(try b.service.engine.grants(peer: a.pin).contains { $0.state == .active })
         XCTAssertTrue(try texts(a).contains("solo aquí"))
     }
+
+    /// SyncController.pendingDocuments: documents changed since the engine's cursor, or whose head the peer has not
+    /// acknowledged.
+    func pending(_ d: SyncDevice, peer: SHA256Hex, docs: [WireUUID]) throws -> Int {
+        let engine = d.service.engine
+        var waiting = Set(try d.service.adapter.changes(since: try engine.generationCursor()).documents).intersection(docs)
+        for doc in docs where !waiting.contains(doc) {
+            guard let head = try engine.heads(doc: doc).first?.rev else { continue }
+            if try engine.acknowledgedHead(peer: peer, doc: doc) != head { waiting.insert(doc) }
+        }
+        return waiting.count
+    }
+
+    /// A library whose boards predate sync (no tracked write since enabling) reaches «Al día» after one clean round,
+    /// on both sides, without any further edit.
+    func testFirstSyncWithoutEditsIsUpToDate() async throws {
+        XCTAssertEqual(try pending(a, peer: b.pin, docs: [doc, child]), 2)
+        try offer(a, b)
+        let (sa, sb) = await run(a, b)
+        XCTAssertEqual(sa.end, .done); XCTAssertEqual(sb.end, .done)
+        XCTAssertEqual(try pending(a, peer: b.pin, docs: [doc, child]), 0)
+        XCTAssertEqual(try pending(b, peer: a.pin, docs: [doc, child]), 0)
+        XCTAssertGreaterThan(try a.service.engine.generationCursor(), 0)
+    }
 }

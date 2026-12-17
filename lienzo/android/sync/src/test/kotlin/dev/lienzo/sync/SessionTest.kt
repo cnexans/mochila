@@ -187,4 +187,29 @@ class SessionTest {
         assertFalse("solo aquí" in texts(b))
         assertFalse(b.service.engine.grants(a.pin).any { it.state == SyncGrantState.ACTIVE })
     }
+
+    /** SyncController.pendingDocuments: changed since the engine's cursor, or head not acknowledged by the peer. */
+    private fun pending(d: SyncDevice, peer: Sha256Hex, docs: List<WireUuid>): Int {
+        val engine = d.service.engine
+        val waiting = d.service.adapter.changes(engine.generationCursor()).documents.filter { it in docs }.toMutableSet()
+        for (doc in docs) {
+            if (doc in waiting) continue
+            val head = engine.heads(doc).firstOrNull()?.rev ?: continue
+            if (engine.acknowledgedHead(peer, doc) != head) waiting += doc
+        }
+        return waiting.size
+    }
+
+    /** Twin of testFirstSyncWithoutEditsIsUpToDate: «Al día» after one clean round with no edit since enabling. */
+    @Test
+    fun firstSyncWithoutEditsIsUpToDate() {
+        assertEquals(2, pending(a, b.pin, listOf(doc, child)))
+        offer(a, b)
+        val (sa, sb) = run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, sa.end)
+        assertEquals(SyncSessionSummary.End.Done, sb.end)
+        assertEquals(0, pending(a, b.pin, listOf(doc, child)))
+        assertEquals(0, pending(b, a.pin, listOf(doc, child)))
+        assertTrue(a.service.engine.generationCursor() > 0)
+    }
 }

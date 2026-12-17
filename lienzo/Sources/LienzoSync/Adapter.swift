@@ -29,6 +29,12 @@ public final class LienzoSyncAdapter: SyncAdapter {
         try ids.enable()
         try reviews.enable()
         try store.setSyncTracking(true)
+        // Generation 0 means «never captured»: `changes(since: 0)` lists every board. Starting at 1 lets the engine's
+        // cursor move past 0 at its first capture even when no tracked write follows (a library enabled and synced
+        // without edits), or every board would count as waiting forever and «Al día» would never show.
+        try store.syncTransaction {
+            try store.syncExecute("UPDATE sync_generation SET generation = 1 WHERE id = 1 AND generation = 0")
+        }
     }
 
     public var app: String { Self.appID }
