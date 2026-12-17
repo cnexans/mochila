@@ -140,4 +140,15 @@ class SyncCaptureTest {
         store.write(Actor.USER) { it.moveItems(listOf(n.id), MoveTarget.ToBoard(b.id, Placement.Auto)) }
         assertEquals(listOf(a.id, b.id).sorted(), store.syncDirtyBoards(0))
     }
+
+    /** Twin of PermissionTests.testSyncAppliesAreNoAgentPresence (BatchTests.swift): a `sync:` batch is never agent presence. */
+    @Test
+    fun syncAppliesAreNoAgentPresence() {
+        val b = board("Sync")
+        note(b.id, "from the iPad", actor = "sync:244bd562a7da")
+        assertEquals(null, store.lastAgentBatch(60.0))
+        val mine = note(b.id, "agent", actor = agent)
+        note(b.id, "again", actor = "sync:244bd562a7da")
+        assertEquals(mine.batch?.id, store.lastAgentBatch(60.0)?.id)
+    }
 }
