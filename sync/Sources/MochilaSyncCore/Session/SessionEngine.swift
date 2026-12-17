@@ -784,6 +784,8 @@ final class SessionRunner {
     // MARK: Transfer as receiver
 
     private struct PlanFailure: Error { let code: SyncErrorCode }
+    /// Rolls the apply transaction back: the applied document would fall outside the session's agreed scope.
+    private struct OutOfScope: Error {}
 
     private func fetch(_ ip: IncomingPlan) async throws {
         let p = ip.plan
@@ -869,21 +871,33 @@ final class SessionRunner {
         guard try epochStillActive() else { try await stopForLocalScopeChange() }
         let receipt = SyncStoredReceipt(plan: p.id, peer: peer, doc: p.doc, head: p.head, manifestHash: p.manifestHash,
                                         outcome: .committed, at: session.clock.now())
-        let applied: SyncApplyOutcome = try store.transaction {
-            guard try store.heads(doc: p.doc).first?.rev == p.base else { return .staleBase }
-            let o = try adapter.apply(staged, expectedHead: p.base)
-            guard o == .applied else { return o }
-            if let l = learned[p.doc] { try store.saveHistory(doc: p.doc, records: l) }
-            try store.saveRevision(SyncStoredRevision(doc: p.doc, rev: p.head, parents: manifest.parents,
-                                                      digest: p.manifestHash, kind: manifest.kind, author: manifest.author))
-            try store.saveManifest(manifestBytes, digest: p.manifestHash)
-            try store.setHead(doc: p.doc, rev: p.head)
-            try store.setAcknowledgedHead(peer: peer, doc: p.doc, rev: p.head)
-            try store.saveReceipt(receipt)
-            for t in try store.pendingTransfers(peer: peer) where t.plan == p.id {
-                try store.removePendingTransfer(plan: t.plan, hash: t.hash)
+        // RFC «Recheck authorization at commit»: a document this device did not hold yet passed the PLAN check
+        // unchecked, so after the write it must lie inside the session epoch's effective roots (a granted root, or
+        // placed under one); otherwise nothing commits and the plan is rejected. Delete and exit carry no content.
+        let roots = try store.grants(peer: peer).first { $0.state == .active && $0.epoch == epoch }.map(Self.effective) ?? []
+        let applied: SyncApplyOutcome
+        do {
+            applied = try store.transaction {
+                guard try store.heads(doc: p.doc).first?.rev == p.base else { return .staleBase }
+                let o = try adapter.apply(staged, expectedHead: p.base)
+                guard o == .applied else { return o }
+                if manifest.root != nil, try !adapter.documents(in: roots).contains(p.doc) { throw OutOfScope() }
+                if let l = learned[p.doc] { try store.saveHistory(doc: p.doc, records: l) }
+                try store.saveRevision(SyncStoredRevision(doc: p.doc, rev: p.head, parents: manifest.parents,
+                                                          digest: p.manifestHash, kind: manifest.kind, author: manifest.author))
+                try store.saveManifest(manifestBytes, digest: p.manifestHash)
+                try store.setHead(doc: p.doc, rev: p.head)
+                try store.setAcknowledgedHead(peer: peer, doc: p.doc, rev: p.head)
+                try store.saveReceipt(receipt)
+                for t in try store.pendingTransfers(peer: peer) where t.plan == p.id {
+                    try store.removePendingTransfer(plan: t.plan, hash: t.hash)
+                }
+                return .applied
             }
-            return .applied
+        } catch is OutOfScope {
+            // A plan-level code, not UNAUTHORIZED (which closes the session): a legitimate document whose container
+            // has not arrived yet (Libreta places it under a placeholder at the root) commits in a later round.
+            throw PlanFailure(code: .invalidObject)
         }
         guard applied == .applied else { throw PlanFailure(code: .staleBase) }
         for hash in closure.keys { staging.remove(hash) }

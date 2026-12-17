@@ -336,6 +336,41 @@ class SessionTest {
         assertNull("the revoke reached the peer", a.activeGrant(b))
     }
 
+    // Scope at commit (security review round 1)
+
+    /** H7: a peer whose epoch claims a wider scope pushes a new document outside the approved roots; nothing is written. */
+    @Test
+    fun aNewDocumentOutsideTheApprovedRootsIsNeverWritten() = runBlocking {
+        a.trust(b)
+        b.trust(a)
+        seed(a, "shared")
+        seed(a, "private")
+        a.store.saveGrant(SyncGrant(b.pin, Sessions.EPOCH, listOf(SyncMessage.SubscribeRoot(a.library, true)), emptyList(), SyncGrantState.ACTIVE, 0))
+        b.store.saveGrant(SyncGrant(a.pin, Sessions.EPOCH, emptyList(), listOf(SyncMessage.SubscribeRoot(a.doc("shared"), false)), SyncGrantState.ACTIVE, 0))
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, r.a.end)
+        assertEquals(SyncSessionSummary.End.Done, r.b.end)
+        assertNotNull(b.adapter.snapshot(a.doc("shared")))
+        assertNull(b.adapter.snapshot(a.doc("private")))
+        assertEquals(emptyList<SyncStoredRevision>(), b.store.heads(a.doc("private")))
+        assertEquals(1, b.adapter.totalApplies())
+        assertEquals(1, r.a.sent.values.count { it == SyncReceiptOutcome.Committed })
+        assertEquals(1, r.a.sent.values.count { it == SyncReceiptOutcome.Rejected(SyncErrorCode.INVALID_OBJECT) })
+    }
+
+    @Test
+    fun aNewDocumentUnderAGrantedRecursiveRootCommits() = runBlocking {
+        a.trust(b)
+        b.trust(a)
+        seed(a, "inside")
+        val lib = listOf(SyncMessage.SubscribeRoot(a.library, true))
+        a.store.saveGrant(SyncGrant(b.pin, Sessions.EPOCH, lib, emptyList(), SyncGrantState.ACTIVE, 0))
+        b.store.saveGrant(SyncGrant(a.pin, Sessions.EPOCH, emptyList(), lib, SyncGrantState.ACTIVE, 0))
+        val r = Sessions.run(a, b)
+        assertEquals(listOf<SyncReceiptOutcome>(SyncReceiptOutcome.Committed), r.a.sent.values.toList())
+        assertNotNull(b.adapter.snapshot(a.doc("inside")))
+    }
+
     // Limits (security review round 1)
 
     /** H3: a DATA header announcing more than the planned `size - offset` is refused before anything is staged. */

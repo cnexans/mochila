@@ -108,6 +108,9 @@ private class OutgoingPlan(val plan: SyncMessage.Plan, val manifest: SyncManifes
 
 private class PlanFailure(val code: SyncErrorCode) : Exception()
 
+/** Rolls the apply transaction back: the applied document would fall outside the session's agreed scope. */
+private class OutOfScope : Exception()
+
 internal class SessionRunner(
     private val session: SyncSession,
     private val transport: SyncTransport,
@@ -876,18 +879,26 @@ internal class SessionRunner(
         if (!check.ready) throw PlanFailure(SyncErrorCode.NO_SPACE)
         if (!epochStillActive()) stopForLocalScopeChange()
         val receipt = SyncStoredReceipt(p.id, peer, p.doc, p.head, p.manifestHash, SyncReceiptOutcome.Committed, session.clock.nowMillis())
-        val applied = store.transaction {
-            if (store.heads(p.doc).firstOrNull()?.rev != p.base) return@transaction SyncApplyOutcome.STALE_BASE
-            val o = adapter.apply(staged, p.base)
-            if (o != SyncApplyOutcome.APPLIED) return@transaction o
-            learned[p.doc]?.let { store.saveHistory(p.doc, it) }
-            store.saveRevision(SyncStoredRevision(p.doc, p.head, manifest.parents, p.manifestHash, manifest.kind, manifest.author))
-            store.saveManifest(manifestBytes, p.manifestHash)
-            store.setHead(p.doc, p.head)
-            store.setAcknowledgedHead(peer, p.doc, p.head)
-            store.saveReceipt(receipt)
-            store.pendingTransfers(peer).filter { it.plan == p.id }.forEach { store.removePendingTransfer(it.plan, it.hash) }
-            SyncApplyOutcome.APPLIED
+        // RFC «Recheck authorization at commit» (Swift twin documents it): a document new to this device must lie in
+        // the epoch's effective roots after the write, or nothing commits and the plan is rejected (plan-level code).
+        val roots = store.grants(peer).firstOrNull { it.state == SyncGrantState.ACTIVE && it.epoch == epoch }?.let(::effective) ?: emptyList()
+        val applied = try {
+            store.transaction {
+                if (store.heads(p.doc).firstOrNull()?.rev != p.base) return@transaction SyncApplyOutcome.STALE_BASE
+                val o = adapter.apply(staged, p.base)
+                if (o != SyncApplyOutcome.APPLIED) return@transaction o
+                if (manifest.root != null && p.doc !in adapter.documents(roots)) throw OutOfScope()
+                learned[p.doc]?.let { store.saveHistory(p.doc, it) }
+                store.saveRevision(SyncStoredRevision(p.doc, p.head, manifest.parents, p.manifestHash, manifest.kind, manifest.author))
+                store.saveManifest(manifestBytes, p.manifestHash)
+                store.setHead(p.doc, p.head)
+                store.setAcknowledgedHead(peer, p.doc, p.head)
+                store.saveReceipt(receipt)
+                store.pendingTransfers(peer).filter { it.plan == p.id }.forEach { store.removePendingTransfer(it.plan, it.hash) }
+                SyncApplyOutcome.APPLIED
+            }
+        } catch (e: OutOfScope) {
+            throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
         }
         if (applied != SyncApplyOutcome.APPLIED) throw PlanFailure(SyncErrorCode.STALE_BASE)
         closure.keys.forEach { staging.remove(it) }

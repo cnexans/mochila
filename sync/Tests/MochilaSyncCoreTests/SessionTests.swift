@@ -329,6 +329,46 @@ final class SessionTests: XCTestCase {
         XCTAssertNil(try a.activeGrant(b), "the revoke reached the peer")
     }
 
+    // MARK: Scope at commit (security review round 1)
+
+    /// H7: a peer whose epoch claims a wider scope pushes a document new to the receiver and outside the receiver's
+    /// approved roots. Nothing is written; the approved document still commits.
+    func testANewDocumentOutsideTheApprovedRootsIsNeverWritten() async throws {
+        try a.trust(b)
+        try b.trust(a)
+        try seed(a, "shared")
+        try seed(a, "private")
+        let at = Date(timeIntervalSince1970: 0)
+        let shared = [SyncMessage.SubscribeRoot(id: a.doc("shared"), recursive: false)]
+        try a.store.saveGrant(SyncGrant(peer: b.pin, epoch: Sessions.epoch, outgoing: [SyncMessage.SubscribeRoot(id: a.library, recursive: true)],
+                                        incoming: [], state: .active, updatedAt: at))
+        try b.store.saveGrant(SyncGrant(peer: a.pin, epoch: Sessions.epoch, outgoing: [], incoming: shared, state: .active, updatedAt: at))
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.a.end, .done)
+        XCTAssertEqual(r.b.end, .done)
+        XCTAssertNotNil(try b.adapter.snapshot(a.doc("shared")))
+        XCTAssertNil(try b.adapter.snapshot(a.doc("private")))
+        XCTAssertEqual(try b.store.heads(doc: a.doc("private")), [])
+        XCTAssertEqual(try b.adapter.totalApplies(), 1)
+        let outcomes = Dictionary(uniqueKeysWithValues: r.a.sent.map { (k, v) in (k, v) })
+        XCTAssertEqual(outcomes.values.filter { $0 == .committed }.count, 1)
+        XCTAssertEqual(outcomes.values.filter { $0 == .rejected(.invalidObject) }.count, 1)
+    }
+
+    /// The same check under a recursive grant: a document new to the receiver and placed under a granted root commits.
+    func testANewDocumentUnderAGrantedRecursiveRootCommits() async throws {
+        try a.trust(b)
+        try b.trust(a)
+        try seed(a, "inside")
+        let at = Date(timeIntervalSince1970: 0)
+        let lib = [SyncMessage.SubscribeRoot(id: a.library, recursive: true)]
+        try a.store.saveGrant(SyncGrant(peer: b.pin, epoch: Sessions.epoch, outgoing: lib, incoming: [], state: .active, updatedAt: at))
+        try b.store.saveGrant(SyncGrant(peer: a.pin, epoch: Sessions.epoch, outgoing: [], incoming: lib, state: .active, updatedAt: at))
+        let ok = await Sessions.run(a, b)
+        XCTAssertEqual(Array(ok.a.sent.values), [.committed])
+        XCTAssertNotNil(try b.adapter.snapshot(a.doc("inside")))
+    }
+
     // MARK: Limits (security review round 1)
 
     /// H3: a DATA header announcing more than the planned `size - offset` is refused before anything is staged.
