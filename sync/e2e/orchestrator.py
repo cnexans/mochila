@@ -2019,6 +2019,20 @@ def cmd_local_network(args, path: Path = NE_PREFERENCES, opener: Callable[[str],
     return 1
 
 
+def devtools_blocker(r: subprocess.CompletedProcess) -> str | None:
+    """«Developer mode is currently enabled.» passes and «… disabled» blocks. A status that cannot be read («Failed to
+    get right definition» from some shells) used to block every Apple pair as «disabled»: it only warns now."""
+    text = (r.stdout or "") + (r.stderr or "")
+    if "currently enabled" in text:
+        return None
+    if "currently disabled" in text:
+        return "developer tools access is disabled (sudo DevToolsSecurity -enable)"
+    # Unreadable is not «disabled»: warn and go on (xcodebuild then fails with its own reason if access is really off).
+    print(f"warning: developer tools access could not be read (DevToolsSecurity -status: "
+          f"{text.strip()[:160] or r.returncode}); continuing")
+    return None
+
+
 def preflight(app: AppSpec, roles: set[str], tools: Tools, local_network: bool = True) -> dict[str, str]:
     """Why each platform cannot run here (empty when everything is available)."""
     blocked = {}
@@ -2027,9 +2041,9 @@ def preflight(app: AppSpec, roles: set[str], tools: Tools, local_network: bool =
         if not shutil.which("xcodebuild"):
             blocked["mac"] = blocked["ipad"] = "xcodebuild is not installed"
         else:
-            r = subprocess.run(["DevToolsSecurity", "-status"], capture_output=True, text=True)
-            if "enabled" not in (r.stdout + r.stderr):
-                blocked["mac"] = blocked["ipad"] = "developer tools access is disabled (sudo DevToolsSecurity -enable)"
+            why = devtools_blocker(subprocess.run(["DevToolsSecurity", "-status"], capture_output=True, text=True))
+            if why:
+                blocked["mac"] = blocked["ipad"] = why
     if "mac" in platforms and "mac" not in blocked and local_network:
         # The macOS app is not sandbox-exempt from Local Network privacy (Darwin 25 prompts on first use); the
         # simulators do not enforce it.

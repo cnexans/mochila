@@ -470,6 +470,20 @@ class LocalNetworkTests(unittest.TestCase):
             self.assertEqual(opened, [])
 
 
+class DevToolsTests(unittest.TestCase):
+    def test_status_lines(self):
+        def status(out="", err="", code=0):
+            return o.devtools_blocker(subprocess.CompletedProcess([], code, out, err))
+        self.assertIsNone(status("Developer mode is currently enabled.\n"))
+        self.assertIn("is disabled", status("Developer mode is currently disabled.\n"))
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            why = status(err="DevToolsSecurity[1]: [fatal] Failed to get right definition for: system.privilege.taskport.debug",
+                         code=255)
+        self.assertIsNone(why, "an unreadable status is not «disabled»")
+        self.assertIn("could not be read", out.getvalue())
+        self.assertIn("Failed to get right definition", out.getvalue())
+
+
 class LockTests(unittest.TestCase):
     def test_acquire_wait_and_stale_takeover(self):
         with tempfile.TemporaryDirectory() as d:
