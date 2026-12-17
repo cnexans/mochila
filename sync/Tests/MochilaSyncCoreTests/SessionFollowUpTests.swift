@@ -262,4 +262,32 @@ final class SessionFollowUpTests: XCTestCase {
         XCTAssertEqual(Array(r.a.received.values), [.committed])
         XCTAssertEqual(try SyncReviewLedger(store: a.store, adapter: a.adapter).pending(), [])
     }
+
+    /// Control lists are paged by encoded size as well as by count: 150 individually selected documents with long
+    /// titles, and one title far above the JSON frame limit, still make a valid proposal (titles are display-only and
+    /// capped at 512 UTF-8 bytes).
+    func testAProposalWithLongTitlesIsPagedBySize() async throws {
+        try a.trust(b)
+        try b.trust(a)
+        var docs: [WireUUID] = []
+        for i in 0..<150 {
+            let d = a.doc("t\(i)")
+            try a.adapter.createDoc(d, title: String(repeating: "ñ", count: 300) + "\(i)")
+            docs.append(d)
+        }
+        let huge = a.doc("huge")
+        try a.adapter.createDoc(huge, title: String(repeating: "x", count: 70_000))
+        docs.append(huge)
+        try a.store.saveGrant(SyncGrant(peer: b.pin, epoch: SyncIDs.label("epoch:titles"),
+                                        outgoing: docs.map { SyncMessage.SubscribeRoot(id: $0, recursive: false) },
+                                        incoming: [], state: .proposed, updatedAt: Date()))
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.a.end, .done)
+        XCTAssertEqual(r.b.end, .done)
+        let proposal = try XCTUnwrap(b.hooks.proposals.first)
+        XCTAssertEqual(Set(proposal.incoming.map(\.id)), Set(docs))
+        XCTAssertEqual(proposal.incoming.first { $0.id == huge }?.title.utf8.count, 512)
+        XCTAssertGreaterThan(r.aSent.filter { $0.kind == .json && (try? SyncMessageCodec.decode($0.body))?.type == .roots }.count, 1)
+        XCTAssertEqual(try b.activeGrant(a)?.epoch, SyncIDs.label("epoch:titles"))
+    }
 }

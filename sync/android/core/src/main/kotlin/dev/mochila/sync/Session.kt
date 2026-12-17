@@ -432,8 +432,43 @@ internal class SessionRunner(
 
     private fun <T> pages(list: List<T>): List<List<T>> = if (list.isEmpty()) listOf(emptyList()) else list.chunked(PAGE)
 
+    /** Pages that also fit the JSON frame limit (Swift twin `pages(_:as:)` documents it). */
+    private fun <T> pages(list: List<T>, make: (List<T>, Boolean) -> SyncMessage): List<List<T>> {
+        val out = ArrayList<List<T>>()
+        fun add(page: List<T>) {
+            if (page.size <= 1 || runCatching { SyncMessageCodec.frame(make(page, false)) }.isSuccess) {
+                out += page
+                return
+            }
+            val mid = page.size / 2
+            add(page.subList(0, mid))
+            add(page.subList(mid, page.size))
+        }
+        pages(list).forEach { add(it) }
+        return out
+    }
+
     companion object {
         const val PAGE = 200
+
+        /** ROOTS titles are display-only: at most this many UTF-8 bytes go on the wire (cut at a code point). */
+        const val MAX_TITLE_BYTES = 512
+
+        fun displayTitle(title: String): String {
+            if (title.toByteArray(Charsets.UTF_8).size <= MAX_TITLE_BYTES) return title
+            val out = StringBuilder()
+            var n = 0
+            var i = 0
+            while (i < title.length) {
+                val cp = title.codePointAt(i)
+                val chunk = String(Character.toChars(cp))
+                n += chunk.toByteArray(Charsets.UTF_8).size
+                if (n > MAX_TITLE_BYTES) break
+                out.append(chunk)
+                i += Character.charCount(cp)
+            }
+            return out.toString()
+        }
 
         /** Most entries one list may accumulate from the peer (Swift twin documents it). */
         const val MAX_LIST_ENTRIES = SyncSessionConfiguration.DEFAULT_MAX_PEER_ENTRIES
@@ -467,7 +502,7 @@ internal class SessionRunner(
     private fun entries(roots: List<SyncMessage.SubscribeRoot>): List<SyncMessage.RootEntry> {
         val all = adapter.roots()
         val sizes = SyncRoot.subtreeBytes(all)
-        return roots.mapNotNull { r -> all.firstOrNull { it.id == r.id }?.let { SyncMessage.RootEntry(it.id, it.kind, it.title, sizes[it.id]?.takeIf { b -> b > 0 }) } }
+        return roots.mapNotNull { r -> all.firstOrNull { it.id == r.id }?.let { SyncMessage.RootEntry(it.id, it.kind, displayTitle(it.title), sizes[it.id]?.takeIf { b -> b > 0 }) } }
     }
 
     private suspend fun sendStatement(grants: List<SyncGrant>) {
@@ -479,13 +514,13 @@ internal class SessionRunner(
             val ids = list.map { it.id }.toSet()
             val roots = p.outgoing.filter { it.id in ids }
             proposedRoots[p.epoch] = roots
-            pages(list).let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Roots(page, i == ps.size - 1)) } }
-            pages(roots).let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Subscribe(p.epoch, page, i == ps.size - 1)) } }
+            pages(list) { e, l -> SyncMessage.Roots(e, l) }.let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Roots(page, i == ps.size - 1)) } }
+            pages(roots) { e, l -> SyncMessage.Subscribe(p.epoch, e, l) }.let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Subscribe(p.epoch, page, i == ps.size - 1)) } }
             send(SyncMessage.Scope(p.epoch, SyncScopeState.PROPOSE))
         }
         val a = grants.firstOrNull { it.state == SyncGrantState.ACTIVE }
         if (a != null) {
-            pages(effective(a)).let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Subscribe(a.epoch, page, i == ps.size - 1)) } }
+            pages(effective(a)) { e, l -> SyncMessage.Subscribe(a.epoch, e, l) }.let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Subscribe(a.epoch, page, i == ps.size - 1)) } }
             send(SyncMessage.Scope(a.epoch, SyncScopeState.ACTIVE))
         } else {
             send(SyncMessage.Scope(grants.lastOrNull { it.state == SyncGrantState.REVOKED }?.epoch ?: SyncIds.NONE, SyncScopeState.REVOKE))
@@ -731,7 +766,7 @@ internal class SessionRunner(
     private suspend fun compare() {
         for (doc in scopeDocs) store.heads(doc).firstOrNull()?.let { myHeads[doc] = it }
         val list = myHeads.keys.sorted().map { d -> myHeads[d]!!.let { SyncMessage.HeadEntry(d, it.rev, it.kind, it.digest) } }
-        pages(list).let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Heads(page, i == ps.size - 1)) } }
+        pages(list) { e, l -> SyncMessage.Heads(e, l) }.let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Heads(page, i == ps.size - 1)) } }
         var done = false
         var count = 0
         while (!done) {
@@ -921,7 +956,7 @@ internal class SessionRunner(
         }
         for (p in out) {
             send(p.plan)
-            pages(p.objects).let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Objects(p.plan.id, page, i == ps.size - 1)) } }
+            pages(p.objects) { e, l -> SyncMessage.Objects(p.plan.id, e, l) }.let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Objects(p.plan.id, page, i == ps.size - 1)) } }
             (store as? SqlSyncStore)?.savePlan(SyncStoredPlan(p.plan, peer, SyncPlanDirection.OUTGOING, "queued"))
             event(SyncSessionEvent.Planned(p.plan.id, p.plan.doc, SyncPlanDirection.OUTGOING, p.plan.mode, total(p.objects)))
         }

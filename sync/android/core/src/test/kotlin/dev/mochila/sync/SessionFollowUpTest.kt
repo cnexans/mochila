@@ -255,4 +255,29 @@ class SessionFollowUpTest {
         assertEquals(listOf<SyncReceiptOutcome>(SyncReceiptOutcome.Committed), r.a.received.values.toList())
         assertEquals(emptyList<SyncReviewRecord>(), SyncReviewLedger(a.store, a.adapter).pending())
     }
+
+    /** Swift twin `testAProposalWithLongTitlesIsPagedBySize`. */
+    @Test
+    fun aProposalWithLongTitlesIsPagedBySize() = runBlocking {
+        a.trust(b)
+        b.trust(a)
+        val docs = ArrayList<WireUuid>()
+        for (i in 0 until 150) {
+            val d = a.doc("t$i")
+            a.adapter.createDoc(d, "ñ".repeat(300) + i)
+            docs += d
+        }
+        val huge = a.doc("huge")
+        a.adapter.createDoc(huge, "x".repeat(70_000))
+        docs += huge
+        a.store.saveGrant(SyncGrant(b.pin, SyncIds.label("epoch:titles"), docs.map { SyncMessage.SubscribeRoot(it, false) }, emptyList(), SyncGrantState.PROPOSED, 0))
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, r.a.end)
+        assertEquals(SyncSessionSummary.End.Done, r.b.end)
+        val proposal = b.hooks.proposals.first()
+        assertEquals(docs.toSet(), proposal.incoming.map { it.id }.toSet())
+        assertEquals(512, proposal.incoming.first { it.id == huge }.title.toByteArray().size)
+        assertTrue(r.aMessages.count { it is SyncMessage.Roots } > 1)
+        assertEquals(SyncIds.label("epoch:titles"), b.activeGrant(a)?.epoch)
+    }
 }

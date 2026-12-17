@@ -410,6 +410,35 @@ final class SessionRunner {
         return stride(from: 0, to: list.count, by: Self.pageSize).map { Array(list[$0..<min(list.count, $0 + Self.pageSize)]) }
     }
 
+    /// Pages of at most `pageSize` entries whose message also fits the JSON frame limit: a page that does not fit is
+    /// split in halves (a single entry keeps its own page). Long titles or many entries never make a list unsendable.
+    private func pages<T>(_ list: [T], as make: ([T], Bool) -> SyncMessage) -> [[T]] {
+        var out: [[T]] = []
+        func add(_ page: [T]) {
+            if page.count <= 1 || (try? SyncMessageCodec.frame(make(page, false))) != nil { return out.append(page) }
+            let mid = page.count / 2
+            add(Array(page[..<mid]))
+            add(Array(page[mid...]))
+        }
+        pages(list).forEach(add)
+        return out
+    }
+
+    /// ROOTS titles are display-only: at most this many UTF-8 bytes go on the wire (cut at a scalar boundary).
+    static let maxTitleBytes = 512
+
+    static func displayTitle(_ title: String) -> String {
+        guard title.utf8.count > maxTitleBytes else { return title }
+        var out = String.UnicodeScalarView()
+        var n = 0
+        for scalar in title.unicodeScalars {
+            n += String(scalar).utf8.count
+            if n > maxTitleBytes { break }
+            out.append(scalar)
+        }
+        return String(out)
+    }
+
     static func effective(_ g: SyncGrant) -> [SyncMessage.SubscribeRoot] {
         var byID: [WireUUID: Bool] = [:]
         for r in g.outgoing + g.incoming { byID[r.id] = (byID[r.id] ?? false) || r.recursive }
@@ -420,7 +449,7 @@ final class SessionRunner {
         let all = try adapter.roots()
         let sizes = SyncRoot.subtreeBytes(all)
         return roots.compactMap { r in
-            all.first { $0.id == r.id }.map { SyncMessage.RootEntry(id: $0.id, kind: $0.kind, title: $0.title,
+            all.first { $0.id == r.id }.map { SyncMessage.RootEntry(id: $0.id, kind: $0.kind, title: Self.displayTitle($0.title),
                                                        bytes: sizes[$0.id].flatMap { $0 > 0 ? $0 : nil }) }
         }
     }
@@ -434,18 +463,21 @@ final class SessionRunner {
             let ids = Set(list.map(\.id))
             let roots = p.outgoing.filter { ids.contains($0.id) }
             proposedRoots[p.epoch] = roots
-            for (i, page) in pages(list).enumerated() {
-                try await send(.roots(SyncMessage.Roots(entries: page, last: i == pages(list).count - 1)))
+            let rootPages = pages(list) { .roots(SyncMessage.Roots(entries: $0, last: $1)) }
+            for (i, page) in rootPages.enumerated() {
+                try await send(.roots(SyncMessage.Roots(entries: page, last: i == rootPages.count - 1)))
             }
-            for (i, page) in pages(roots).enumerated() {
-                try await send(.subscribe(SyncMessage.Subscribe(epoch: p.epoch, roots: page, last: i == pages(roots).count - 1)))
+            let subPages = pages(roots) { .subscribe(SyncMessage.Subscribe(epoch: p.epoch, roots: $0, last: $1)) }
+            for (i, page) in subPages.enumerated() {
+                try await send(.subscribe(SyncMessage.Subscribe(epoch: p.epoch, roots: page, last: i == subPages.count - 1)))
             }
             try await send(.scope(SyncMessage.Scope(epoch: p.epoch, state: .propose)))
         }
         if let a = grants.first(where: { $0.state == .active }) {
             let roots = Self.effective(a)
-            for (i, page) in pages(roots).enumerated() {
-                try await send(.subscribe(SyncMessage.Subscribe(epoch: a.epoch, roots: page, last: i == pages(roots).count - 1)))
+            let subPages = pages(roots) { .subscribe(SyncMessage.Subscribe(epoch: a.epoch, roots: $0, last: $1)) }
+            for (i, page) in subPages.enumerated() {
+                try await send(.subscribe(SyncMessage.Subscribe(epoch: a.epoch, roots: page, last: i == subPages.count - 1)))
             }
             try await send(.scope(SyncMessage.Scope(epoch: a.epoch, state: .active)))
         } else {
@@ -702,8 +734,9 @@ final class SessionRunner {
             let h = myHeads[d]!
             return SyncMessage.HeadEntry(doc: d, rev: h.rev, kind: h.kind, digest: h.digest)
         }
-        for (i, page) in pages(list).enumerated() {
-            try await send(.heads(SyncMessage.Heads(entries: page, last: i == pages(list).count - 1)))
+        let headPages = pages(list) { .heads(SyncMessage.Heads(entries: $0, last: $1)) }
+        for (i, page) in headPages.enumerated() {
+            try await send(.heads(SyncMessage.Heads(entries: page, last: i == headPages.count - 1)))
         }
         var done = false
         var count = 0
@@ -901,8 +934,9 @@ final class SessionRunner {
         }
         for p in out {
             try await send(.plan(p.plan))
-            for (i, page) in pages(p.objects).enumerated() {
-                try await send(.objects(SyncMessage.Objects(id: p.plan.id, entries: page, last: i == pages(p.objects).count - 1)))
+            let objectPages = pages(p.objects) { .objects(SyncMessage.Objects(id: p.plan.id, entries: $0, last: $1)) }
+            for (i, page) in objectPages.enumerated() {
+                try await send(.objects(SyncMessage.Objects(id: p.plan.id, entries: page, last: i == objectPages.count - 1)))
             }
             try (store as? SQLSyncStore)?.savePlan(SyncStoredPlan(plan: p.plan, peer: peer, direction: .outgoing, state: "queued"))
             event(.planned(plan: p.plan.id, doc: p.plan.doc, direction: .outgoing, mode: p.plan.mode,
