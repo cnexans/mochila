@@ -228,7 +228,9 @@ class SyncControllerTest {
             waitUntil("listening") { mac.connector.isListening && phone.connector.isListening }
             mac.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.Code))
             phone.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.Code))
-            waitUntil("codes", 10_000) {
+            // The lower pin redials at most once a second until the other screen opens; under load (parallel suites)
+            // that took longer than 10 s. Same bound as the Swift twin and codePairingPairsTwoDevicesWithoutACamera.
+            waitUntil("codes", 20_000) {
                 mac.controller.state.value.pairing is SyncPairingState.ComparingCode &&
                     phone.controller.state.value.pairing is SyncPairingState.ComparingCode
             }
