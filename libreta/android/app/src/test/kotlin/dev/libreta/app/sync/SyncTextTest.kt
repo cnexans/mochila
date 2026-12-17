@@ -72,7 +72,7 @@ class SyncTextTest {
         assertEquals("Al día", SyncText.status(d(Scenario.UP_TO_DATE), false))
         assertEquals("Sincronizando · 24 %", SyncText.status(d(Scenario.SYNCING), false))
         assertEquals("Sincronizando…", SyncText.headline(d(Scenario.SYNCING), false))
-        assertEquals("En pausa · 2 documentos con cambios pendientes", SyncText.status(d(Scenario.PAUSED), true))
+        assertEquals("En pausa · 2 libretas con cambios pendientes", SyncText.status(d(Scenario.PAUSED), true))
         assertEquals("Sincronización en pausa", SyncText.headline(d(Scenario.PAUSED), true))
         assertEquals("iPad está sin conexión", SyncText.headline(d(Scenario.UNREACHABLE), false))
         assertEquals("Sin conexión", SyncText.status(d(Scenario.UNREACHABLE), false))
@@ -145,5 +145,12 @@ class SyncTextTest {
         assertEquals(LibraryFilter.All, parentFilter(LibraryState(filter = LibraryFilter.Devices)))
         assertTrue(LibraryFilter.Devices.isSync && LibraryFilter.Pair.isSync && LibraryFilter.Device(pin).isSync)
         assertFalse(LibraryFilter.Trash.isSync || LibraryFilter.All.isSync)
+    }
+
+    @Test fun drawerCopyMatchesApple() {
+        assertEquals("1 libreta", SyncText.documents(1))
+        assertEquals("3 libretas", SyncText.documents(3))
+        assertEquals("12 GB disponibles", SyncText.freeSpace(12_400_000_000))
+        assertEquals("850 MB disponibles", SyncText.freeSpace(850_000_000))
     }
 }

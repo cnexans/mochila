@@ -348,27 +348,55 @@ private fun LibraryDrawer(state: LibraryState, vm: AppViewModel, onPick: (Librar
             )
         }
         item {
+            // «Mis dispositivos» between Carpetas and Papelera, as in the prototype and the Apple sidebar: this device
+            // with its free space, each paired device with its status, and «Vincular dispositivo / otro».
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            NavigationDrawerItem(
+                label = { Text(SyncText.TITLE) },
+                selected = state.filter == LibraryFilter.Devices,
+                onClick = { onPick(LibraryFilter.Devices) },
+                icon = { Icon(Icons.Outlined.Devices, null) },
+                modifier = Modifier.testTag("drawer.devices"),
+            )
+            NavigationDrawerItem(
+                label = {
+                    Column {
+                        Text(SyncText.THIS_DEVICE)
+                        Text(SyncText.freeSpace(remember { vm.store.location.root.usableSpace }), style = MaterialTheme.typography.bodySmall)
+                    }
+                },
+                selected = false,
+                onClick = { onPick(LibraryFilter.Devices) },
+                modifier = Modifier.padding(start = 16.dp).testTag("drawer.thisDevice"),
+            )
+            if (sync.consent == SyncConsentState.ON) {
+                for (d in sync.devices) {
+                    NavigationDrawerItem(
+                        label = {
+                            Column {
+                                Text(d.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(SyncText.status(d, sync.paused), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        },
+                        selected = (state.filter as? LibraryFilter.Device)?.pin == d.pin.value,
+                        onClick = { onPick(LibraryFilter.Device(d.pin.value)) },
+                        modifier = Modifier.padding(start = 16.dp).testTag("drawer.device.${d.pin.value}"),
+                    )
+                }
+            }
+            NavigationDrawerItem(
+                label = { Text(if (sync.devices.isEmpty()) SyncText.PAIR else SyncText.PAIR_ANOTHER) },
+                selected = state.filter == LibraryFilter.Pair,
+                onClick = { onPick(if (sync.consent == SyncConsentState.ON) LibraryFilter.Pair else LibraryFilter.Devices) },
+                icon = { Icon(Icons.Outlined.QrCode2, null) },
+                modifier = Modifier.testTag("drawer.pair"),
+            )
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             NavigationDrawerItem(
                 label = { Text(if (state.trashCount > 0) "Papelera · ${state.trashCount}" else "Papelera") },
                 selected = state.filter == LibraryFilter.Trash, onClick = { onPick(LibraryFilter.Trash) },
                 icon = { Icon(Icons.Outlined.Delete, null) },
                 modifier = Modifier.testTag("drawer.trash"),
-            )
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            NavigationDrawerItem(
-                label = { Text(SyncText.TITLE) },
-                selected = state.filter == LibraryFilter.Devices || state.filter is LibraryFilter.Device,
-                onClick = { onPick(LibraryFilter.Devices) },
-                icon = { Icon(Icons.Outlined.Devices, null) },
-                modifier = Modifier.testTag("drawer.devices"),
-            )
-            NavigationDrawerItem(
-                label = { Text(SyncText.PAIR) },
-                selected = state.filter == LibraryFilter.Pair,
-                onClick = { onPick(if (sync.consent == SyncConsentState.ON) LibraryFilter.Pair else LibraryFilter.Devices) },
-                icon = { Icon(Icons.Outlined.QrCode2, null) },
-                modifier = Modifier.testTag("drawer.pair"),
             )
             Text(
                 SyncText.footer(sync),
