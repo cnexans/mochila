@@ -1247,9 +1247,21 @@ def big_pdf_scenario(ctx: Ctx):
         a.cli("import", str(pdf))
     finally:
         pdf.unlink(missing_ok=True)
-    offered = a.send("offer", {"peer": ctx.peer_of[a.role], "title": BIG_PDF_TITLE})
+    offered = a.send("offer", {"peer": ctx.peer_of[a.role], "title": BIG_PDF_TITLE, "reduce": True})
     if offered.get("blocked"):
-        ctx.check(name, False, f"approval blocked: {offered.get('capacity')}", a.label, "offer", soft=True)
+        # PRD «Temporary storage»: the PDF does not fit (expected only under --free-mb). The driver unticked it again
+        # («reduce the selection and retry»), read whether approval came back, and cancelled the draft, so the next
+        # offer starts from the saved selection.
+        ctx.check("big PDF: low space blocks approval («Sin espacio»)", bool(ctx.free_mb),
+                  f"approval blocked without a --free-mb override: {offered.get('capacity')}", a.label, "offer")
+        reduced = offered.get("reduced")
+        if reduced is None:
+            ctx.note("big PDF: reducing the selection allows approval again", "skipped",
+                     f"the {a.platform} driver does not reduce a blocked selection")
+        else:
+            ctx.check("big PDF: reducing the selection allows approval again", not reduced.get("blocked"),
+                      f"still blocked after unticking the PDF: {reduced.get('capacity')}", a.label, "offer")
+        ctx.note(name, "skipped", f"the {ctx.big_pdf_mb} MB PDF does not fit in --free-mb {ctx.free_mb}")
         return
     b.send("accept", {"peer": ctx.peer_of[b.role], "title": BIG_PDF_TITLE}, ctx.timeout)
     both(lambda: a.send("waitUpToDate", {"peer": ctx.peer_of[a.role]}, ctx.timeout),
@@ -1797,19 +1809,35 @@ class FakeSide(Side):
             raise HarnessError(f"unknown peer {pin[:8]}")
         return next(d for d in self._others() if d.pin == pin)
 
-    def _capacity(self, peer: FakeDevice) -> tuple[list[dict], int]:
+    def _capacity(self, peer: FakeDevice, need: int = 2) -> tuple[list[dict], int]:
         free = int((self.config or {}).get("freeMB") or 51200)
-        return [{"text": f"{n} · A descargar 1 MB · Necesita 2 MB · Libres {free} MB", "ready": free >= 2}
+        return [{"text": f"{n} · A descargar {need - 1} MB · Necesita {need} MB · Libres {free} MB", "ready": free >= need}
                 for n in (self.role, peer.role)], free
+
+    def _need_mb(self, title: str) -> int:
+        """2 MB, plus twice a PDF background's size (download and temporary copy), as the estimator counts it."""
+        if self.world.app != "libreta":
+            return 2
+        db = self.dev.db()
+        try:
+            rows = db.execute("SELECT e.data_json FROM elements e JOIN pages p ON e.page_id = p.id JOIN notebooks n "
+                              "ON p.notebook_id = n.id WHERE n.title = ? AND e.kind = 'pdf'", (title,)).fetchall()
+        finally:
+            db.close()
+        return 2 + sum(2 * -(-json.loads(r[0])["bytes"] // 1_000_000) for r in rows)
 
     def _step_offer(self, a, t):
         peer = self._peer(a["peer"])
         self.dev.awaiting.discard(a["peer"])  # «Elegir desde este dispositivo» on the waiting side
         self.dev.grants.setdefault(a["peer"], set()).add(a["title"])
-        capacity, free = self._capacity(peer)
-        if free < 2:
-            self.dev.grants[a["peer"]].discard(a["title"])  # «Sin espacio»: nothing is approved
-            return {"capacity": capacity, "blocked": True}
+        capacity, free = self._capacity(peer, self._need_mb(a["title"]))
+        if free < self._need_mb(a["title"]):
+            self.dev.grants[a["peer"]].discard(a["title"])  # «Sin espacio»: nothing is approved, the draft is cancelled
+            out = {"capacity": capacity, "blocked": True}
+            if a.get("reduce"):  # unticked again: what is left fits
+                reduced, _ = self._capacity(peer)
+                out["reduced"] = {"capacity": reduced, "blocked": free < 2}
+            return out
         return {"capacity": capacity}
 
     def _step_pause(self, a, t):

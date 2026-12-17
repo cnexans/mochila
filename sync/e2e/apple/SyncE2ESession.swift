@@ -189,7 +189,7 @@ final class SyncE2ESession {
         case "confirm": return try confirm(accept: a["accept"] as? Bool ?? true, timeout)
         case "peers": return ["pins": peers()]
         case "awaiting": return try awaiting(peer)
-        case "offer": return try offer(peer, title: a["title"] as? String ?? "")
+        case "offer": return try offer(peer, title: a["title"] as? String ?? "", reduce: a["reduce"] as? Bool ?? false)
         case "accept": return try accept(peer, title: a["title"] as? String, timeout)
         case "syncNow": return try syncNow(peer, optional: a["optional"] as? Bool ?? false)
         case "waitUpToDate": return try waitUpToDate(peer, allowPending: a["allowPending"] as? Bool ?? false, timeout)
@@ -420,15 +420,34 @@ final class SyncE2ESession {
     }
 
     /// Ticks the document, reads «Qué sincronizar»'s capacity lines (shown before approval, and screenshotted) and
-    /// approves. With a device short of space («Sin espacio») it answers `blocked` without approving.
-    private func offer(_ pin: String, title: String) throws -> [String: Any] {
+    /// approves. With a device short of space («Sin espacio») it answers `blocked` without approving and cancels the
+    /// draft («Cancelar»), so a later offer starts from the saved selection. With `reduce` it first unticks the document
+    /// again (PRD «reduce the selection and retry») and answers in `reduced` whether approval came back.
+    private func offer(_ pin: String, title: String, reduce: Bool) throws -> [String: Any] {
         try openSelection(pin)
-        try ensureSelected(try selectionItem(title), title)
+        let item = try selectionItem(title)
+        try ensureSelected(item, title)
         let (capacity, blocked) = selectionCapacity()
         snap("selection")
-        if blocked { return ["capacity": capacity, "blocked": true] }
-        try saveSelection()
-        return ["capacity": capacity]
+        guard blocked else {
+            try saveSelection()
+            return ["capacity": capacity]
+        }
+        var out: [String: Any] = ["capacity": capacity, "blocked": true]
+        if reduce {
+            if (item.value as? String) == SyncAccessibilityID.checkedValue {
+                _ = reveal(item)
+                click(item)
+            }
+            _ = waitUntil(10) { !self.selectionCapacity().blocked }
+            let after = selectionCapacity()
+            let primary = element(SyncAccessibilityID.selectionPrimary)
+            snap("reduced")
+            out["reduced"] = ["capacity": after.capacity,
+                              "blocked": after.blocked || !primary.isEnabled || text(primary) == "Sin espacio"]
+        }
+        try tap(SyncAccessibilityID.selectionCancel)
+        return out
     }
 
     /// «Pausar» / «Reanudar» on the device's status screen.

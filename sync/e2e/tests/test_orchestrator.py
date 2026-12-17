@@ -792,6 +792,20 @@ class FakeScenarioTests(unittest.TestCase):
         self.assertNotIn("mac-android/ab first-sync: «E2E Cuaderno» identical on both sides", checks)
         shutil.rmtree(art)
 
+    def test_a_blocked_big_pdf_is_reduced_and_the_direction_goes_on(self):
+        """--free-mb fits the shared notebook but not the big PDF: the blocked offer is the expected outcome, unticking
+        the PDF allows approval again, the draft is cancelled and the later scenarios (conflict) still run."""
+        code, out, art = run("--app", "libreta", "--pairs", "mac-ipad", "--directions", "ab", "--free-mb", "3")
+        checks = {c["name"]: c["status"] for c in self.summary(art, "libreta")["checks"]}
+        self.assertEqual(code, 0, out)
+        self.assertEqual(checks["mac-ipad/ab big PDF: low space blocks approval («Sin espacio»)"], "pass")
+        self.assertEqual(checks["mac-ipad/ab big PDF: reducing the selection allows approval again"], "pass")
+        self.assertEqual(checks["mac-ipad/ab big PDF: one stroke moves no PDF bytes"], "skipped")
+        self.assertEqual(checks["mac-ipad/ab offline conflict: «Revisar versiones» opens on A"], "pass")
+        timeline = next(art.glob("*/libreta/mac-ipad/ab/steps.log")).read_text()
+        self.assertIn('"reduce": true', timeline)
+        shutil.rmtree(art)
+
     def test_a_shared_sync_identity_stops_the_pair_with_its_reason(self):
         original = o.FakeWorld.identity
         o.FakeWorld.identity = lambda self, role: "android" if role.startswith("android") else role

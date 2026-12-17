@@ -28,7 +28,10 @@ and both status screens must list «Revisar versiones · E2E Conflicto», again 
 cannot restart under its own instrumentation: its restart is reported skipped, the database check still runs), then revoke (from B in `ab`, from A in `ba`), edit on the other side and
 verify that the revoking side did not change. «Qué sincronizar» must show the capacity lines before approval on both
 sides (A's offer and B's approval, each screenshotted before the tap); with `--free-mb N` they must show `Libres N MB`,
-and an N too small for the document must block approval («Sin espacio»), which ends that direction. Lienzo adds: an agent batch on a board with permission «confirm» (Mac CLI) that must not
+and an N too small for the document must block approval («Sin espacio»), which ends that direction. An N that fits
+the shared notebook but not the big PDF blocks only the PDF's offer: the driver unticks the PDF again (PRD «reduce the
+selection and retry»), checks that approval comes back, cancels the draft, and the direction goes on without the stroke
+check. Lienzo adds: an agent batch on a board with permission «confirm» (Mac CLI) that must not
 travel until accepted, and a move of the selected child board into an unselected parent (B keeps the detached child
 with a notice; the destination's title appears neither in B's database nor in its diagnostics). The pending-batch check
 is skipped when A is an emulator (the agent CLI and MCP run on the Mac only).
@@ -81,14 +84,15 @@ says the app is up. The exchange directory is `/private/tmp/mochila-e2e-<run>-<r
 | `confirm` | `accept` | `code`; fails with the reason shown when pairing fails |
 | `peers` | | `pins` of the paired devices |
 | `awaiting` | `peer` | `waiting`: this side shows «Esperando a que … elija qué sincronizar» (one proposer per new pair: the QR side proposes, the scanner waits; screenshot `-awaiting`) |
-| `offer` | `peer`, `title` | `capacity` (the lines shown before approval), `blocked` when «Sin espacio» (not approved); on a waiting side it taps «Elegir desde este dispositivo» first |
+| `offer` | `peer`, `title`, `reduce` | `capacity` (the lines shown before approval), `blocked` when «Sin espacio» (not approved; the draft is cancelled); with `reduce` a blocked offer unticks `title` again and answers `reduced` (`capacity`, `blocked`); on a waiting side it taps «Elegir desde este dispositivo» first |
 | `accept` | `peer`, `title` | (wait for the peer's proposal, check the offered item on the read-only «… propone sincronizar» screen, «Aprobar»; no second sheet) |
 | `syncNow` | `peer`, `optional` | `skipped` when `optional` and there is no «Sincronizar ahora» (nothing shared) |
 | `pause` | `peer`, `paused` | («Pausar» / «Reanudar») |
 | `waitUpToDate` | `peer`, `allowPending` | `title` |
 | `revoke` | `peer`, `title` | (Apple: deselect and save; Android: «Quitar acceso») |
 | `seed`, `edit` | `ops` | Android only: the operations run in the app's process |
-| `status`, `screenshot`, `quit` | | |
+| `screenshot` | `name`, `title` | Apple: with `title`, `notice` says whether the «Fuera de la selección» notice (`sync.detached.<doc>`) naming it is on screen |
+| `status`, `quit` | | |
 
 ### Edits
 
