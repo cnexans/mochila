@@ -102,3 +102,11 @@ tests); it never imports another track's unfinished code.
 
 - 2026-12-16: interfaces frozen; `MochilaSyncNet`, `mochila-sync-peer`, `:net` and `:peer` skeletons added;
   kotlinx-coroutines-core 1.9.0 (same as the app cores) is an `api` dependency of `:core`.
+- 2026-12-16 (T1 Store): `SyncStore` gains `grants(peer:)`, `generationCursor()`, `setGenerationCursor(_:)` and
+  `saveHistory(doc:records:)`, all with defaults, so the engine can read every epoch of a peer, resume the change feed
+  and keep HISTORY learned during a round. The schema is `conformance/schema-sync.sql`, pinned by
+  `schema-sync.golden.txt`.
+- 2026-12-16 (T2 Session): `SyncSessionConfiguration` gains a defaulted `localPin` (needed to break ties between
+  concurrent proposals). The `SyncSession` stub became the engine (Swift `Session/SessionEngine.swift`, Kotlin
+  `Session.kt`); its initializer gains defaulted `clock` and `ids`. The session rules are recorded in WIRE.md
+  «Session engine».

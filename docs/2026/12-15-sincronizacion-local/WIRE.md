@@ -150,6 +150,18 @@ Decided 2026-12-16. The [graph scenarios](../../../sync/conformance/graph/scenar
 4. After the traversal, a cycle among the expanded records aborts the document (`cycle`). This check takes precedence over every other outcome.
 5. Without a hit, missing revisions are requested with WANT_HISTORY in ascending order and the classification is repeated. With both ancestries complete, the merge bases are the common revisions that are not a parent of another common revision. One base gives `divergent` with that verified base. No common revision (`disjoint`) or several bases (`multiple_bases`) gives an unknown base and requires review.
 
+## Session engine
+
+Decided 2026-12-16. The [session transcripts](../../../sync/conformance/sessions) pin these rules. Both engines replay every transcript in both roles.
+
+1. Each side opens with its scope statement: `[SCOPE(approve)] [ROOTS* SUBSCRIBE* SCOPE(propose)] (SUBSCRIBE* SCOPE(active) | SCOPE(revoke))`. Approve names an epoch it approved and still holds pending. Propose follows the full ROOTS and SUBSCRIBE of that epoch. The statement then ends with the active epoch and its effective roots, or with revoke. Revoke carries the last revoked epoch, or the all-zero UUID when the side holds no agreement. A partial list is never activated.
+2. Equal active epochs proceed. A side adopts the peer's active epoch when it holds that epoch pending. A side keeps its own active epoch when the peer lists it as approve or propose. Otherwise the active lists are compared. A list is covered when each of its roots is listed by the other side or lies inside the other side's expansion. The covered list wins. When both are covered, the lower epoch wins. When neither is, both revoke. A round with mismatched epochs only realigns and transfers nothing. When the peer revokes, a side revokes its own active epoch unless the peer holds it pending.
+3. When both sides propose at once, the proposal from the lower pin is handled. The other waits for a later round. The receiver of a proposal answers approve or revoke. After approve, the proposer sends approve then active, and the receiver answers active. Each side persists active only after it sees the peer's active. An approval already given is reused on retry without asking the person again.
+4. The plan ID is the label UUID of `plan:<author>:<doc>:<base or ->:<head>:<mode>`, so a retried plan keeps its ID and replays its receipt. A replayed ID with different peer, doc, head or manifest hash is rejected with ERROR(INVALID_OBJECT, id). A local export whose content equals the head manifest is not a new revision, which prevents echoes between three or more devices.
+5. A WANT for a hash outside the plan's manifest closure, or for a closure hash before its manifest, closes the session with UNAUTHORIZED. So does any request from a peer without a pairing. A diverged receiver answers CONFLICT at once without fetching. In this release that is a report only.
+6. A fetch resumes from the recorded prefix of the pending row when the staged file is at least that long. If the whole-object hash then fails, the fetch restarts once from offset 0. A second failure rejects the plan with INVALID_OBJECT. A side that revokes during a transfer sends SCOPE(revoke) before CANCEL.
+7. CAPACITY counts the apply journal as the sum of the object bytes. The default reserve is 0. Each state accepts only the control messages listed by `SyncSessionState`. Anything else, including a binary frame outside DATA, is ERROR(PROTOCOL) and closes the session.
+
 ## Byte vectors
 
 Hexadecimal examples include the big-endian length and kind. Both implementations must decode the same bytes. Whitespace and key order in other valid JSON encodings may differ.
