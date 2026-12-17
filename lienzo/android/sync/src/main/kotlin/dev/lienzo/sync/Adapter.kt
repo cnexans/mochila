@@ -101,7 +101,7 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
         val out = java.util.TreeSet<WireUuid>()
         for (root in roots) {
             if (root.id == LIBRARY_ID) {
-                for (b in store.boards()) out.add(ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, b.id))
+                out += libraryDocuments()
                 continue
             }
             val local = ids.local(LienzoSyncIds.Kind.BOARD, root.id)
@@ -110,7 +110,7 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
                 continue
             }
             if (local == LIBRARY_LOCAL_ID) {
-                for (b in store.boards()) out.add(ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, b.id))
+                out += libraryDocuments()
                 continue
             }
             // A selected board counts even before it arrives (or after it went to the trash): children that came first
@@ -119,6 +119,51 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
             if (root.recursive) for (d in ids.scopeDescendants(local)) out.add(ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, d))
         }
         return out.toList()
+    }
+
+    /**
+     * Every live board plus every trashed board that was synced (has a logical ID): a deletion stays in the library
+     * scope, or the peer that still advertises the board finds it outside this device's scope (UNAUTHORIZED).
+     */
+    internal fun libraryDocuments(): Set<WireUuid> {
+        val out = HashSet<WireUuid>()
+        for (b in store.boards()) out += ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, b.id)
+        for (b in ids.trashedMappedChildren(null)) ids.logical(LienzoSyncIds.Kind.BOARD, b)?.let { out += it }
+        return out
+    }
+
+    /**
+     * Trashed boards whose parent is live first, then live boards parents before children, boards not held here next,
+     * other trashed boards last, deepest first (twin of Adapter.swift, which explains why).
+     */
+    override fun planOrder(docs: List<WireUuid>): List<WireUuid> {
+        val parentOf = HashMap<String, String>()
+        val deleted = HashSet<String>()
+        val live = HashSet<String>()
+        for (b in store.boards(includeDeleted = true)) {
+            b.parentId?.let { parentOf[b.id] = it }
+            if (b.deleted) deleted += b.id else live += b.id
+        }
+        fun depth(id: String): Int {
+            var d = 0
+            var current: String? = id
+            while (current != null && d < 64) {
+                d += 1
+                current = parentOf[current]
+            }
+            return d
+        }
+        data class Key(val group: Int, val depth: Int, val index: Int, val doc: WireUuid)
+        val keyed = docs.mapIndexed { i, doc ->
+            val local = ids.local(LienzoSyncIds.Kind.BOARD, doc)?.takeIf { it in live || it in deleted }
+            when {
+                local == null -> Key(2, 0, i, doc)
+                local !in deleted -> Key(1, depth(local), i, doc)
+                parentOf[local]?.let { it in live } == true -> Key(0, -depth(local), i, doc)
+                else -> Key(3, -depth(local), i, doc)
+            }
+        }
+        return keyed.sortedWith(compareBy({ it.group }, { it.depth }, { it.index })).map { it.doc }
     }
 
     /** Boards named by the board and ref cards of the boards in [scope] that are outside it (twin of Adapter.swift). */

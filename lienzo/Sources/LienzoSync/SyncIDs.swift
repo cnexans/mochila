@@ -139,9 +139,10 @@ public final class LienzoSyncIDs {
             .first.flatMap { if case .text(let s)? = $0.values.first { return s } else { return nil } }
     }
 
-    /// Boards under `board` in a recursive selection: live descendants, detached boards that declared it (or one of
-    /// those) as their parent and wait for adoption, and children its board cards own that have not arrived yet
-    /// (mapped, no row), with their own descendants.
+    /// Boards under `board` in a recursive selection: live descendants, trashed descendants that already have a
+    /// logical ID (synced before; their deletion must still reach the peer, which keeps advertising them), detached
+    /// boards that declared it (or one of those) as their parent and wait for adoption, and children its board cards
+    /// own that have not arrived yet (mapped, no row), with their own descendants.
     public func scopeDescendants(of board: String) throws -> [String] {
         var out: [String] = []
         var seen: Set<String> = [board]
@@ -149,9 +150,10 @@ public final class LienzoSyncIDs {
         while !queue.isEmpty {
             let b = queue.removeFirst()
             var next = try store.descendantIds(of: b)
+            next += try trashedMappedChildren(of: b)
             next += try store.syncQuery("""
                 SELECT p.board FROM lienzo_sync_parents p JOIN boards x ON x.id = p.board
-                WHERE p.parent = ? AND x.parent_id IS NULL AND x.deleted = 0 ORDER BY p.board
+                WHERE p.parent = ? AND x.parent_id IS NULL ORDER BY p.board
                 """, [.text(b)]).compactMap { if case .text(let s)? = $0.values.first { return s } else { return nil } }
             next += try store.syncQuery("""
                 SELECT DISTINCT json_extract(i.content, '$.linkedBoardId') FROM items i JOIN lienzo_sync_ids m
@@ -167,6 +169,15 @@ public final class LienzoSyncIDs {
             }
         }
         return out
+    }
+
+    /// Trashed boards with a logical ID whose parent is `board` (nil: every trashed board with a logical ID), by id.
+    func trashedMappedChildren(of board: String?) throws -> [String] {
+        let rows = try store.syncQuery("""
+            SELECT b.id FROM boards b JOIN lienzo_sync_ids m ON m.kind = 'board' AND m.local = b.id
+            WHERE b.deleted = 1 AND (? IS NULL OR b.parent_id = ?) ORDER BY b.id
+            """, [board.map { .text($0) } ?? .null, board.map { .text($0) } ?? .null])
+        return rows.compactMap { if case .text(let s)? = $0.values.first { return s } else { return nil } }
     }
 
     // MARK: Record payloads kept for `readObject` (small; assets live in the library's assets directory)

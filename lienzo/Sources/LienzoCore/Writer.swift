@@ -47,6 +47,12 @@ public final class Writer {
     /// Boards (sync documents) whose synced rows this write changed: recorded in `sync_dirty` by `finish` while
     /// sync tracking is on. Column-child x/y (`layoutColumn`) and the derived indexes never add to it.
     var syncDirtyBoards: Set<String> = []
+    /// False for a sync apply (`LienzoSync`): everything it writes is the received revision or implied by it (a child
+    /// adopted or released by its parent's ownership cards, the parent card a received board deletion removes), never
+    /// a local edit, so this write marks no board dirty. Marks already present stay, so concurrent local work is still
+    /// captured. A tracked implied write would become a local revision at the engine's pre-apply generation recheck
+    /// and hold the next plan of the same round as STALE_BASE (a board move left in conflict for good).
+    public var tracksSyncChanges = true
     /// Entities this write soft-deleted, in order: `finish` groups them into trash entries (`recordTrash`).
     var deletedInWrite: [(entity: EntityType, id: String)] = []
 
@@ -341,6 +347,7 @@ public final class Writer {
     private func recordSyncDirty() throws {
         guard !syncDirtyBoards.isEmpty else { return }
         defer { syncDirtyBoards.removeAll() }
+        guard tracksSyncChanges else { return }
         guard try db.scalarInt("SELECT enabled FROM sync_tracking WHERE id = 1") != 0 else { return }
         try db.run("UPDATE sync_generation SET generation = generation + 1 WHERE id = 1")
         let generation = try db.scalarInt("SELECT generation FROM sync_generation WHERE id = 1")

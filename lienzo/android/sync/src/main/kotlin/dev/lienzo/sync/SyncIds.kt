@@ -65,7 +65,8 @@ class LienzoSyncIds(val store: LienzoStore) {
         store.syncQuery("SELECT parent FROM lienzo_sync_parents WHERE board = ?", listOf(board)).firstOrNull()?.values?.firstOrNull() as? String
 
     /**
-     * Boards under [board] in a recursive selection: live descendants, detached boards that declared it (or one of those)
+     * Boards under [board] in a recursive selection: live descendants, trashed descendants that already have a logical
+     * ID (their deletion must still reach the peer, which keeps advertising them), detached boards that declared it (or one of those)
      * as their parent and wait for adoption, and children its board cards own that have not arrived yet (mapped, no
      * row), with their own descendants.
      */
@@ -76,9 +77,10 @@ class LienzoSyncIds(val store: LienzoStore) {
         while (queue.isNotEmpty()) {
             val b = queue.removeFirst()
             val next = ArrayList(store.descendantIds(b))
+            next += trashedMappedChildren(b)
             next += store.syncQuery(
                 "SELECT p.board FROM lienzo_sync_parents p JOIN boards x ON x.id = p.board\n" +
-                    "WHERE p.parent = ? AND x.parent_id IS NULL AND x.deleted = 0 ORDER BY p.board",
+                    "WHERE p.parent = ? AND x.parent_id IS NULL ORDER BY p.board",
                 listOf(b),
             ).mapNotNull { it.values.firstOrNull() as? String }
             next += store.syncQuery(
@@ -96,6 +98,14 @@ class LienzoSyncIds(val store: LienzoStore) {
         }
         return out
     }
+
+    /** Trashed boards with a logical ID whose parent is [board] (null: every trashed board with one), by id. */
+    internal fun trashedMappedChildren(board: String?): List<String> =
+        store.syncQuery(
+            "SELECT b.id FROM boards b JOIN lienzo_sync_ids m ON m.kind = 'board' AND m.local = b.id\n" +
+                "WHERE b.deleted = 1 AND (? IS NULL OR b.parent_id = ?) ORDER BY b.id",
+            listOf(board, board),
+        ).mapNotNull { it.values.firstOrNull() as? String }
 
     internal fun saveObject(hash: Sha256Hex, data: ByteArray) {
         store.syncExecute("INSERT OR IGNORE INTO lienzo_sync_objects (hash, data) VALUES (?, ?)", listOf(hash.value, data))

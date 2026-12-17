@@ -88,7 +88,7 @@ public final class LienzoSyncAdapter: SyncAdapter {
         var out = Set<WireUUID>()
         for root in roots {
             if root.id == Self.libraryID {
-                for b in try store.boards() { out.insert(try ids.logicalOrCreate(.board, b.id)) }
+                out.formUnion(try libraryDocuments())
                 continue
             }
             guard let local = try ids.local(.board, root.id) else {
@@ -96,7 +96,7 @@ public final class LienzoSyncAdapter: SyncAdapter {
                 continue
             }
             if local == Self.libraryLocalID {
-                for b in try store.boards() { out.insert(try ids.logicalOrCreate(.board, b.id)) }
+                out.formUnion(try libraryDocuments())
                 continue
             }
             // A selected board counts even before it arrives (or after it went to the trash): children that came
@@ -107,6 +107,49 @@ public final class LienzoSyncAdapter: SyncAdapter {
             }
         }
         return out.sorted()
+    }
+
+    /// Every live board plus every trashed board that was synced (has a logical ID): a deletion stays in the library
+    /// scope, or the peer that still advertises the board would find it outside this device's scope (UNAUTHORIZED).
+    func libraryDocuments() throws -> Set<WireUUID> {
+        var out = Set<WireUUID>()
+        for b in try store.boards() { out.insert(try ids.logicalOrCreate(.board, b.id)) }
+        for b in try ids.trashedMappedChildren(of: nil) { if let l = try ids.logical(.board, b) { out.insert(l) } }
+        return out
+    }
+
+    /// Trashed boards whose parent is live come first (the receiver deletes them where they are, so the parent's update
+    /// that drops their ownership card never releases a board about to be deleted to the root, out of a recursive
+    /// scope); then live boards, parents before children (a parent's ownership card meets its child already placed);
+    /// boards not held here next; other trashed boards last, deepest first (a deleted subtree's children arrive as
+    /// their own deletes before their parent's, and a child moved out of a deleted parent is placed before the delete).
+    public func planOrder(_ docs: [WireUUID]) throws -> [WireUUID] {
+        var parentOf: [String: String] = [:]
+        var deleted: Set<String> = []
+        var live: Set<String> = []
+        for b in try store.boards(includeDeleted: true) {
+            if let p = b.parentId { parentOf[b.id] = p }
+            if b.deleted { deleted.insert(b.id) } else { live.insert(b.id) }
+        }
+        func depth(_ id: String) -> Int {
+            var d = 0, current: String? = id
+            while let c = current, d < 64 { d += 1; current = parentOf[c] }
+            return d
+        }
+        var keyed: [(group: Int, depth: Int, index: Int, doc: WireUUID)] = []
+        for (i, doc) in docs.enumerated() {
+            guard let local = try ids.local(.board, doc), try store.board(local, includeDeleted: true) != nil else {
+                keyed.append((2, 0, i, doc)); continue
+            }
+            if !deleted.contains(local) {
+                keyed.append((1, depth(local), i, doc))
+            } else if let p = parentOf[local], live.contains(p) {
+                keyed.append((0, -depth(local), i, doc))
+            } else {
+                keyed.append((3, -depth(local), i, doc))
+            }
+        }
+        return keyed.sorted { ($0.group, $0.depth, $0.index) < ($1.group, $1.depth, $1.index) }.map(\.doc)
     }
 
     /// Boards named by the board and ref cards of the boards in `scope` that are outside it (live here; a redacted

@@ -109,7 +109,10 @@ class LienzoSyncApplier(val store: LienzoStore, val ids: LienzoSyncIds, val isEd
         if (m.kind == SyncHeadKind.DELETE || m.kind == SyncHeadKind.EXIT) {
             val local = ids.local(LienzoSyncIds.Kind.BOARD, m.doc)?.takeIf { store.board(it) != null } ?: return SyncApplyOutcome.APPLIED
             if (isBusy(local)) return SyncApplyOutcome.DEFERRED
-            store.write(actor, "sincronizar") { w -> if (m.kind == SyncHeadKind.DELETE) w.deleteBoard(local) else w.moveBoard(local, null) }
+            store.write(actor, "sincronizar") { w ->
+                w.tracksSyncChanges = false
+                if (m.kind == SyncHeadKind.DELETE) w.deleteBoard(local) else w.moveBoard(local, null)
+            }
             return SyncApplyOutcome.APPLIED
         }
         val boardLocal = ids.local(LienzoSyncIds.Kind.BOARD, m.doc) ?: allocate(LienzoSyncIds.Kind.BOARD, m.doc)
@@ -120,6 +123,8 @@ class LienzoSyncApplier(val store: LienzoStore, val ids: LienzoSyncIds, val isEd
             if (asset.id != hash.value) throw err(SyncErrorCode.INVALID_OBJECT, "assets")
         }
         store.write(actor, "sincronizar") { w ->
+            // Untracked: the received revision and what it implies (adopting or releasing children) are no local edit.
+            w.tracksSyncChanges = false
             val synced = native(d, boardLocal)
             w.applySynced(synced)
             ids.setDeclaredParent(boardLocal, synced.board.parentId)
