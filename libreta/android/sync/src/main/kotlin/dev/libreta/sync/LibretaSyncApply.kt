@@ -221,7 +221,14 @@ class LibretaSyncApplier(val exporter: LibretaSyncExporter, var probe: LibretaDi
                         val nbId = native(LibretaSyncKind.NOTEBOOK, m.doc)
                         val fields = hashMapOf("id" to nbId)
                         val root = decoded.notebookJson!!
-                        root["folderId"]?.stringValue?.let { WireUuid.parse(it) }?.let { fields["folderId"] = folderNative(it) }
+                        val folder = root["folderId"]?.stringValue?.let { WireUuid.parse(it) }
+                        if (folder != null) {
+                            fields["folderId"] = folderNative(folder)
+                        } else {
+                            // A null folder is a parent redacted outside the peer's visibility (WIRE.md «Libreta
+                            // documents»): the local placement stays.
+                            store.notebook(nbId)?.folderId?.let { fields["folderId"] = it }
+                        }
                         val nbJson = translated(root, fields)
                         val pageNative = HashMap<WireUuid, String>()
                         val pages = decoded.pages.map { (l, j) ->

@@ -1,0 +1,303 @@
+import XCTest
+@_spi(Lecturas) @_spi(Sync) @testable import LibretaCore
+import LibretaSync
+import MochilaSyncCore
+
+/// A PDF of about `bytes` bytes: one drawable page plus an unreferenced, incompressible stream object (PDF readers
+/// skip it), so size tests do not pay for text extraction. Same construction as the Kotlin `SyncInteropTest`.
+enum LargePDF {
+    static func make(bytes: Int) -> Data {
+        var out = Data("%PDF-1.4\n%\u{E2}\u{E3}\u{CF}\u{D3}\n".utf8)
+        var offsets: [Int] = []
+        func object(_ body: Data) {
+            offsets.append(out.count)
+            out.append(Data("\(offsets.count) 0 obj\n".utf8))
+            out.append(body)
+            out.append(Data("\nendobj\n".utf8))
+        }
+        let content = Data("0 0 m 200 200 l S".utf8)
+        object(Data("<< /Type /Catalog /Pages 2 0 R >>".utf8))
+        object(Data("<< /Type /Pages /Kids [3 0 R] /Count 1 >>".utf8))
+        object(Data("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents 4 0 R >>".utf8))
+        object(Data("<< /Length \(content.count) >>\nstream\n".utf8) + content + Data("\nendstream".utf8))
+        let padding = max(0, bytes - 600)
+        var bytes = [UInt8](repeating: 0, count: padding)
+        var x: UInt64 = 0x9E37_79B9_7F4A_7C15
+        for i in 0..<padding {
+            x = x &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            bytes[i] = UInt8(truncatingIfNeeded: x >> 33)
+        }
+        let filler = Data(bytes)
+        object(Data("<< /Length \(padding) >>\nstream\n".utf8) + filler + Data("\nendstream".utf8))
+        let xref = out.count
+        var table = "xref\n0 \(offsets.count + 1)\n0000000000 65535 f \n"
+        for o in offsets { table += String(format: "%010d 00000 n \n", o) }
+        table += "trailer\n<< /Size \(offsets.count + 1) /Root 1 0 R >>\nstartxref\n\(xref)\n%%EOF\n"
+        out.append(Data(table.utf8))
+        return out
+    }
+}
+
+/// One library with sync enabled and a fixed test pin (the TLS layer is not involved: memory transport).
+final class SyncLibrary {
+    let name: String
+    let home: URL
+    let store: LibretaStore
+    let service: LibretaSyncService
+    let pin: SHA256Hex
+
+    init(_ name: String, root: URL) throws {
+        self.name = name
+        home = root.appendingPathComponent(name, isDirectory: true)
+        store = try LibretaStore(home: home)
+        service = LibretaSyncService(store: store)
+        service.freeSpace = SyncFixedFreeSpace(bytes: 1 << 40)
+        try service.enable()
+        pin = SHA256Hex.digest(of: Data(("peer:" + name).utf8))
+    }
+
+    var peer: SyncPeer {
+        SyncPeer(pin: pin, installation: try! service.installation(), name: name, platform: .mac, pairedAt: Date(timeIntervalSince1970: 0))
+    }
+
+    func notebooks(titled title: String) throws -> [Notebook] {
+        try store.syncLiveDocuments().notebooks.filter { $0.title == title }
+    }
+
+    func elementCount(_ n: Notebook) throws -> Int {
+        try store.pages(notebookId: n.id).reduce(0) { $0 + (try store.elements(pageId: $1.id).count) }
+    }
+
+    func addStroke(_ n: Notebook, page: Int = 0, x: Double = 10) throws {
+        let p = try store.pages(notebookId: n.id)[page]
+        let points = (0..<8).map { i in StrokePoint(x: x + Double(i) * 5, y: 20 + Double(i) * 3, pressure: 0.5, tilt: 10, azimuth: 45, time: Double(i) * 8) }
+        try store.addElement(try .stroke(StrokeStyle(tool: .ballpoint, color: "#1C1C1EFF", width: 1.4), points: points), pageId: p.id)
+    }
+
+    func grant(_ g: SyncPeer) throws -> SyncGrant? { try service.engine.grants(peer: g.pin).last }
+}
+
+final class LibretaSyncServiceTests: XCTestCase {
+    var root: URL!
+
+    override func setUpWithError() throws {
+        root = FileManager.default.temporaryDirectory.appendingPathComponent("libreta-sync-service-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws { try? FileManager.default.removeItem(at: root) }
+
+    func pair(_ a: SyncLibrary, _ b: SyncLibrary) throws {
+        try a.service.trust(b.peer)
+        try b.service.trust(a.peer)
+    }
+
+    struct Round {
+        var a: SyncSessionSummary
+        var b: SyncSessionSummary
+        var bytes: Int { a.bytesIn + a.bytesOut }
+    }
+
+    /// One session, `a` as TLS initiator.
+    func run(_ a: SyncLibrary, _ b: SyncLibrary, faultsA: SyncFaultTransport.Faults = .init()) async -> Round {
+        let (ta, tb) = SyncMemoryTransport.pair(initiatorPin: a.pin, responderPin: b.pin)
+        let fa = SyncFaultTransport(ta, faults: faultsA)
+        async let ra = a.service.round(over: fa, localPin: a.pin)
+        async let rb = b.service.round(over: tb, localPin: b.pin)
+        let (x, y) = await (ra, rb)
+        return Round(a: x, b: y)
+    }
+
+    func share(_ n: Notebook, from a: SyncLibrary, to b: SyncLibrary) async throws -> Round {
+        try a.service.propose(peer: b.pin, roots: [try a.service.root(notebook: n.id)])
+        try b.service.approve(peer: a.pin)
+        let r = await run(a, b)
+        XCTAssertEqual(r.a.end, .done)
+        XCTAssertEqual(r.b.end, .done)
+        XCTAssertEqual(try a.grant(b.peer)?.state, .active)
+        XCTAssertEqual(try b.grant(a.peer)?.state, .active)
+        return r
+    }
+
+    /// PRD «Different libraries», both revocation ends: approve one notebook, edit it on the other side, see it come
+    /// back, revoke, and further edits stay local. Same-title notebooks stay independent; unrelated items are kept.
+    func testDifferentLibrariesRevokedFromEitherEnd() async throws {
+        for revokeOnOwner in [true, false] {
+            let a = try SyncLibrary("a-\(revokeOnOwner)", root: root), b = try SyncLibrary("b-\(revokeOnOwner)", root: root)
+            try pair(a, b)
+            let folderA = try a.store.createFolder(title: "Clases")
+            let x = try a.store.createNotebook(title: "Apuntes", folderId: folderA.id)
+            try a.addStroke(x)
+            let unrelatedA = try a.store.createNotebook(title: "Privada")
+            let sameTitleB = try b.store.createNotebook(title: "Apuntes")
+            try b.addStroke(sameTitleB, x: 200)
+            let folderB = try b.store.createFolder(title: "Mías")
+            _ = try b.store.createNotebook(title: "Diario", folderId: folderB.id)
+
+            let first = try await share(x, from: a, to: b)
+            XCTAssertGreaterThan(first.bytes, 0)
+            let copies = try b.notebooks(titled: "Apuntes")
+            XCTAssertEqual(copies.count, 2, "the same-title notebook stays independent")
+            let copy = try XCTUnwrap(copies.first { $0.id != sameTitleB.id })
+            XCTAssertEqual(try b.elementCount(copy), 1)
+            XCTAssertEqual(try b.elementCount(sameTitleB), 1)
+            XCTAssertTrue(try b.notebooks(titled: "Privada").isEmpty, "outside the grant")
+            XCTAssertEqual(try b.notebooks(titled: "Diario").first?.folderId, folderB.id)
+
+            // Edit on B, see it on A (B initiates this time).
+            try b.addStroke(copy, x: 60)
+            let back = await run(b, a)
+            XCTAssertEqual(back.a.end, .done)
+            XCTAssertEqual(try a.elementCount(x), 2)
+            XCTAssertEqual(try a.notebooks(titled: "Apuntes").count, 1, "no duplicate on the owner")
+            XCTAssertEqual(try a.store.notebook(x.id)?.folderId, folderA.id, "a redacted parent keeps the local folder")
+            XCTAssertNil(copy.folderId)
+            XCTAssertNotNil(try a.store.notebook(unrelatedA.id))
+
+            // Repeat round: zero document bytes either way.
+            let repeatRound = await run(a, b)
+            XCTAssertEqual(repeatRound.a.end, .done)
+            XCTAssertEqual(repeatRound.bytes, 0)
+            XCTAssertTrue(repeatRound.a.sent.isEmpty && repeatRound.a.received.isEmpty)
+
+            // Revoke from one end; the other learns it in the next session.
+            try (revokeOnOwner ? a : b).service.revoke(peer: (revokeOnOwner ? b : a).pin)
+            let revoked = await run(a, b)
+            XCTAssertEqual(revoked.bytes, 0)
+            XCTAssertEqual(try a.grant(b.peer)?.state, .revoked)
+            XCTAssertEqual(try b.grant(a.peer)?.state, .revoked)
+
+            // Further edits stay local, in both directions.
+            try b.addStroke(copy, x: 120)
+            try a.addStroke(x, x: 160)
+            let after = await run(b, a)
+            XCTAssertEqual(after.bytes, 0)
+            XCTAssertEqual(try a.elementCount(x), 3)
+            XCTAssertEqual(try b.elementCount(copy), 3)
+            XCTAssertEqual(try a.store.integrityCheck(), "ok")
+            XCTAssertEqual(try b.store.integrityCheck(), "ok")
+        }
+    }
+
+    /// Kill mid-DATA, then resume from the verified prefix: the second session fetches only the rest, and the notebook
+    /// arrives once.
+    func testInterruptedTransferResumesWithoutDuplicates() async throws {
+        let a = try SyncLibrary("a", root: root), b = try SyncLibrary("b", root: root)
+        try pair(a, b)
+        let pdf = LargePDF.make(bytes: 3_000_000)
+        let n = try a.store.importPDF(pdf, fileName: "clase.pdf").notebook
+        try a.service.propose(peer: b.pin, roots: [try a.service.root(notebook: n.id)])
+        try b.service.approve(peer: a.pin)
+        let cut = await run(a, b, faultsA: SyncFaultTransport.Faults(closeBeforeBinary: 6))
+        XCTAssertNotEqual(cut.b.end, .done)
+        let pending = try b.service.engine.allPendingTransfers()
+        XCTAssertFalse(pending.isEmpty, "the verified prefix is recorded")
+        let prefix = pending.map(\.received).reduce(0, +)
+        XCTAssertGreaterThan(prefix, 0)
+        XCTAssertTrue(try b.notebooks(titled: n.title).isEmpty, "nothing applied before the whole closure verified")
+
+        let resumed = await run(a, b)
+        XCTAssertEqual(resumed.a.end, .done)
+        XCTAssertEqual(resumed.b.end, .done)
+        XCTAssertLessThan(resumed.b.bytesIn, pdf.count, "resumed from the prefix, not from zero")
+        XCTAssertLessThanOrEqual(cut.b.bytesIn + resumed.b.bytesIn, pdf.count + 64 * 1024)
+        XCTAssertEqual(try b.notebooks(titled: n.title).count, 1)
+        XCTAssertTrue(try b.service.engine.allPendingTransfers().isEmpty)
+        let copy = try XCTUnwrap(b.notebooks(titled: n.title).first)
+        let page = try b.store.pages(notebookId: copy.id)[0]
+        guard case .pdf(let asset, _) = page.background else { return XCTFail("pdf background") }
+        XCTAssertEqual(try b.store.assetData(asset), pdf)
+    }
+
+    /// PRD «One pen stroke on a 200 MB PDF» at 20 MB: after the first sync, one stroke moves only the element and page
+    /// records plus the manifest.
+    func testPenStrokeOnLargePDFTransfersOnlyRecords() async throws {
+        let size = Int(ProcessInfo.processInfo.environment["LIBRETA_SYNC_PDF_BYTES"] ?? "") ?? 20_000_000
+        let a = try SyncLibrary("a", root: root), b = try SyncLibrary("b", root: root)
+        try pair(a, b)
+        let n = try a.store.importPDF(LargePDF.make(bytes: size), fileName: "libro.pdf").notebook
+        let first = try await share(n, from: a, to: b)
+        XCTAssertGreaterThanOrEqual(first.b.bytesIn, size - 1024)
+        try a.addStroke(n)
+        let stroke = await run(a, b)
+        XCTAssertEqual(stroke.b.end, .done)
+        XCTAssertEqual(stroke.a.sent.values.first, .committed)
+        XCTAssertGreaterThan(stroke.b.bytesIn, 0)
+        XCTAssertLessThan(stroke.b.bytesIn, 64 * 1024, "only the manifest, page and element records")
+        let copy = try XCTUnwrap(b.notebooks(titled: n.title).first)
+        XCTAssertEqual(try b.elementCount(copy), 1)
+        print("sync-perf pdf_bytes=\(size) first_bytes=\(first.b.bytesIn) stroke_bytes=\(stroke.b.bytesIn)")
+    }
+
+    /// PRD «A → B → C»: A shares with B, B with C, then C with A. Everything converges with no repeated imports and no
+    /// loop: once converged, every pair moves zero bytes.
+    func testMultiHopConvergesWithoutLoops() async throws {
+        let a = try SyncLibrary("a", root: root), b = try SyncLibrary("b", root: root), c = try SyncLibrary("c", root: root)
+        try pair(a, b)
+        try pair(b, c)
+        try pair(c, a)
+        let x = try a.store.createNotebook(title: "Viaje")
+        try a.addStroke(x)
+        _ = try await share(x, from: a, to: b)
+        let onB = try XCTUnwrap(b.notebooks(titled: "Viaje").first)
+        _ = try await share(onB, from: b, to: c)
+        let onC = try XCTUnwrap(c.notebooks(titled: "Viaje").first)
+        let closing = try await share(onC, from: c, to: a)
+        XCTAssertEqual(closing.bytes, 0, "A already holds the same revision")
+        XCTAssertEqual(try a.notebooks(titled: "Viaje").count, 1)
+
+        try c.addStroke(onC, x: 80)
+        let ca = await run(c, a)
+        XCTAssertEqual(ca.a.sent.count, 1)
+        XCTAssertEqual(try a.elementCount(x), 2)
+        _ = await run(a, b)
+        XCTAssertEqual(try b.elementCount(onB), 2)
+        let bc = await run(b, c)
+        XCTAssertEqual(bc.bytes, 0, "C made that revision")
+        for (p, q) in [(a, b), (b, c), (c, a), (b, a)] {
+            let r = await run(p, q)
+            XCTAssertEqual(r.a.end, .done)
+            XCTAssertEqual(r.bytes, 0, "\(p.name) ↔ \(q.name) converged")
+        }
+        for lib in [a, b, c] {
+            XCTAssertEqual(try lib.notebooks(titled: "Viaje").count, 1, lib.name)
+            XCTAssertEqual(try lib.notebooks(titled: "Viaje").first.map(lib.elementCount), 2, lib.name)
+        }
+    }
+
+    /// Reopen offline: synced content is plain library content, editable with no peer, and the change is captured.
+    func testReopenOfflineStaysEditable() async throws {
+        let a = try SyncLibrary("a", root: root), b = try SyncLibrary("b", root: root)
+        try pair(a, b)
+        let x = try a.store.createNotebook(title: "Offline")
+        _ = try await share(x, from: a, to: b)
+        let generation = try b.store.syncGeneration()
+        let reopened = try LibretaStore(home: b.home)
+        let copy = try XCTUnwrap(reopened.syncLiveDocuments().notebooks.first { $0.title == "Offline" })
+        let page = try reopened.pages(notebookId: copy.id)[0]
+        try reopened.addElement(.text(TextData(frame: Rect(x: 10, y: 10, w: 100, h: 40), markdown: "sin red")), pageId: page.id)
+        XCTAssertEqual(try reopened.elements(pageId: page.id).count, 1)
+        XCTAssertGreaterThan(try reopened.syncGeneration(), generation)
+        let service = LibretaSyncService(store: reopened)
+        XCTAssertTrue(service.isEnabled)
+        XCTAssertEqual(try service.status().peers.count, 1)
+    }
+
+    func testStatusAndForget() throws {
+        let a = try SyncLibrary("a", root: root), b = try SyncLibrary("b", root: root)
+        try pair(a, b)
+        try a.service.approve(peer: b.pin)
+        var s = try a.service.status()
+        XCTAssertTrue(s.enabled)
+        XCTAssertEqual(s.peers.map(\.peer.pin), [b.pin])
+        XCTAssertTrue(s.peers[0].approvalPending)
+        try a.service.forget(peer: b.pin)
+        s = try a.service.status()
+        XCTAssertTrue(s.peers.isEmpty)
+        XCTAssertThrowsError(try a.service.propose(peer: b.pin, roots: []))
+        // A library that never enabled sync has no engine tables.
+        let plain = try LibretaStore(home: root.appendingPathComponent("plain"))
+        XCTAssertFalse(LibretaSyncService(store: plain).isEnabled)
+        XCTAssertTrue(try plain.db.query("SELECT name FROM sqlite_master WHERE name LIKE 'mochila_sync_%'").isEmpty)
+    }
+}

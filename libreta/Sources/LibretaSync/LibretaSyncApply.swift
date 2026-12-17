@@ -190,7 +190,13 @@ public final class LibretaSyncApplier {
                         let nbID = try native(LibretaSyncKind.notebook, m.doc)
                         var fields = ["id": nbID]
                         var nbJSON = d.notebookJSON!
-                        if let f = nbJSON["folderId"]?.stringValue.flatMap(WireUUID.init) { fields["folderId"] = try folderNative(f) }
+                        if let f = nbJSON["folderId"]?.stringValue.flatMap(WireUUID.init) {
+                            fields["folderId"] = try folderNative(f)
+                        } else if let keep = try store.notebook(nbID)?.folderId {
+                            // A null folder is a parent redacted outside the peer's visibility (WIRE.md «Libreta
+                            // documents»): the local placement stays.
+                            fields["folderId"] = keep
+                        }
                         nbJSON = Self.translated(nbJSON, fields)
                         var pageNative: [WireUUID: String] = [:]
                         let pages = try d.pages.map { l, j -> JSONValue in

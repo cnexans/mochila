@@ -1,0 +1,401 @@
+package dev.libreta.sync
+
+import dev.libreta.core.JsonValue
+import dev.libreta.core.Notebook
+import dev.libreta.core.createNotebook
+import dev.libreta.core.notebook
+import dev.mochila.sync.Sha256Hex
+import dev.mochila.sync.SyncEndpoint
+import dev.mochila.sync.SyncGrantState
+import dev.mochila.sync.SyncLocalIdentity
+import dev.mochila.sync.SyncPairingDelegate
+import dev.mochila.sync.SyncPairingMethod
+import dev.mochila.sync.SyncPairingPayload
+import dev.mochila.sync.SyncPairingUri
+import dev.mochila.sync.SyncPlatform
+import dev.mochila.sync.SyncSasCode
+import dev.mochila.sync.SyncSessionSummary
+import dev.mochila.sync.net.SyncCertificate
+import dev.mochila.sync.net.SyncPairingSession
+import dev.mochila.sync.net.SyncPairingWindow
+import dev.mochila.sync.net.SyncTlsConnector
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+import java.util.concurrent.TimeUnit
+
+/**
+ * Swift CLI ↔ Kotlin JVM over 127.0.0.1 TLS 1.3 (RFC delivery step 2): the Swift side is `libreta sync …` (system
+ * property libreta.cli, from LIBRETA_CLI), the Kotlin side is [LibretaSyncService] with the JSSE transport and pairing
+ * of dev.mochila:sync-net. Both QR pairing directions and both TLS roles run. Skipped without the CLI.
+ */
+class SyncInteropTest {
+    private val cli: File? = System.getProperty("libreta.cli")?.let(::File)?.takeIf { it.canExecute() }
+    private val root: File = Files.createTempDirectory("libreta-sync-interop").toFile()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val open = ArrayList<AutoCloseable>()
+
+    @After fun tearDown() {
+        scope.cancel()
+        open.reversed().forEach { runCatching { it.close() } }
+        root.deleteRecursively()
+    }
+
+    private fun requireCli() = assumeTrue("set LIBRETA_CLI to run the Swift ↔ Kotlin sync interop", cli != null)
+
+    // MARK: Swift side
+
+    /** A long-running CLI command whose stdout is collected as it arrives. */
+    inner class Background(args: List<String>) : AutoCloseable {
+        val process: Process = ProcessBuilder(listOf(cli!!.path) + args).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+        private val lines = java.util.concurrent.CopyOnWriteArrayList<String>()
+        private val reader = Thread { process.inputStream.bufferedReader().forEachLine { lines += it } }.also { it.isDaemon = true; it.start() }
+
+        init { open += this }
+
+        val output: String get() = lines.joinToString("\n")
+
+        fun value(key: String, timeoutMillis: Long = 30_000): String {
+            val deadline = System.currentTimeMillis() + timeoutMillis
+            while (System.currentTimeMillis() < deadline) {
+                values(output)[key]?.let { return it }
+                if (!process.isAlive && !reader.isAlive) break
+                Thread.sleep(50)
+            }
+            throw AssertionError("no $key= from libreta: $output")
+        }
+
+        fun exit(): Int {
+            assertTrue("libreta timed out: $output", process.waitFor(120, TimeUnit.SECONDS))
+            reader.join(5_000)
+            return process.exitValue()
+        }
+
+        override fun close() { if (process.isAlive) process.destroyForcibly() }
+    }
+
+    private fun values(text: String): Map<String, String> {
+        val out = HashMap<String, String>()
+        for (line in text.lines()) for (part in line.split(" ")) {
+            val eq = part.indexOf('=')
+            if (eq > 0) out[part.substring(0, eq)] = part.substring(eq + 1)
+        }
+        return out
+    }
+
+    private fun run(vararg args: String, status: Int = 0): Map<String, String> {
+        val b = Background(args.toList())
+        val code = b.exit()
+        assertEquals("libreta ${args.joinToString(" ")}: ${b.output}", status, code)
+        return values(b.output)
+    }
+
+    private fun runText(vararg args: String): String {
+        val b = Background(args.toList())
+        assertEquals(0, b.exit())
+        return b.output
+    }
+
+    inner class SwiftLib(name: String) {
+        val home = File(root, name).path
+        val pin: Sha256Hex = Sha256Hex.parse(run("sync", "enable", "--home", home).getValue("pin"))!!
+
+        fun notebooks(title: String): List<String> =
+            JsonValue.parse(runText("list", "--json", "--home", home))["notebooks"]?.arrayValue.orEmpty()
+                .filter { it["title"]?.stringValue == title }.mapNotNull { it["id"]?.stringValue }
+
+        fun elements(id: String): Int =
+            JsonValue.parse(runText("show", id, "--page", "1", "--json", "--home", home))["elements"]?.arrayValue?.size ?: -1
+
+        fun stroke(id: String, x: Int = 10) = run("new", "stroke", id, "--points", "$x,10;${x + 40},50;${x + 80},20", "--home", home)
+
+        fun newNotebook(title: String): String = notebooks(title).let { before ->
+            run("new", "notebook", title, "--home", home)
+            notebooks(title).single { it !in before }
+        }
+
+        fun grantState(peer: Sha256Hex): String? =
+            JsonValue.parse(runText("sync", "status", "--json", "--home", home))["peers"]?.arrayValue.orEmpty()
+                .firstOrNull { it["pin"]?.stringValue == peer.value }?.get("grants")?.arrayValue?.lastOrNull()?.get("state")?.stringValue
+    }
+
+    // MARK: Kotlin side
+
+    inner class KotlinLib(name: String) {
+        val identity: SyncLocalIdentity = SyncCertificate.selfSigned(SyncCertificate.generate())
+        val lib = SyncLibrary(name, root, identity.pin).also { open += it }
+        val service get() = lib.service
+        val pin get() = identity.pin
+    }
+
+    private object Approve : SyncPairingDelegate {
+        override suspend fun confirm(code: SyncSasCode, peerName: String) = true
+        override suspend fun approve(peerName: String, platform: SyncPlatform) = true
+    }
+
+    /** Swift shows the QR (`sync pair --show-qr`), Kotlin scans it. */
+    private fun kotlinScans(k: KotlinLib, s: SwiftLib) = runBlocking {
+        val show = Background(listOf("sync", "pair", "--show-qr", "--home", s.home, "--timeout", "60"))
+        val payload = SyncPairingUri.decode(show.value("uri"), "libreta")
+        val t = SyncTlsConnector(k.identity).connect(payload.endpoint, payload.pin)
+        val peer = SyncPairingSession("libreta", k.service.installation())
+            .pair(t, SyncPairingMethod.ScannedQr(payload), k.identity, "kotlin-jvm", SyncPlatform.ANDROID, Approve)
+        t.close()
+        k.service.trust(peer)
+        assertEquals(s.pin, peer.pin)
+        assertEquals(0, show.exit())
+        assertEquals(k.pin.value, values(show.output)["paired"])
+    }
+
+    /** Kotlin shows the QR (a pairing window on its listener), Swift scans it (`sync pair --qr`). */
+    private fun swiftScans(k: KotlinLib, s: SwiftLib) = runBlocking {
+        val window = SyncPairingWindow("libreta", allowsCode = false)
+        val connector = SyncTlsConnector(k.identity, "127.0.0.1")
+        val paired = CompletableDeferred<Unit>()
+        val port = connector.listen(0, { SyncPairingWindow.admits(it, { p -> k.service.engine.peer(p) != null }, window) }) { t ->
+            scope.launch {
+                runCatching {
+                    val peer = SyncPairingSession("libreta", k.service.installation(), window)
+                        .pair(t, SyncPairingMethod.ShowQr, k.identity, "kotlin-jvm", SyncPlatform.ANDROID, Approve)
+                    t.close()
+                    k.service.trust(peer)
+                }.onSuccess { paired.complete(Unit) }.onFailure { paired.completeExceptionally(it) }
+            }
+        }
+        val uri = SyncPairingUri.encode(
+            SyncPairingPayload(app = "libreta", endpoint = SyncEndpoint("127.0.0.1", port), pin = k.pin, challenge = window.challenge,
+                expiresMillis = window.expiresMillis),
+        )
+        assertEquals(k.pin.value, run("sync", "pair", "--qr", uri, "--home", s.home)["paired"])
+        withTimeout(30_000) { paired.await() }
+        connector.stopListening()
+        assertTrue(k.service.engine.peer(s.pin) != null)
+    }
+
+    data class Session(val kotlin: SyncSessionSummary, val swift: Map<String, String>)
+
+    /** Swift listens (`sync serve`), Kotlin initiates. */
+    private fun kotlinConnects(k: KotlinLib, s: SwiftLib, vararg extra: String): Session = runBlocking {
+        val serve = Background(listOf("sync", "serve", "--home", s.home, "--timeout", "60") + extra)
+        val ep = serve.value("endpoint")
+        val t = SyncTlsConnector(k.identity).connect(SyncEndpoint("127.0.0.1", ep.substringAfterLast(':').toInt()), s.pin)
+        val summary = k.service.round(t, k.pin)
+        serve.exit()
+        Session(summary, values(serve.output))
+    }
+
+    /** Kotlin listens, Swift initiates (`sync connect`). */
+    private fun swiftConnects(k: KotlinLib, s: SwiftLib): Session = runBlocking {
+        val connector = SyncTlsConnector(k.identity, "127.0.0.1")
+        val done = CompletableDeferred<SyncSessionSummary>()
+        val port = connector.listen(0, { k.service.engine.peer(it) != null }) { t ->
+            scope.launch { done.complete(k.service.round(t, k.pin)) }
+        }
+        val b = Background(listOf("sync", "connect", "--home", s.home, "--endpoint", "127.0.0.1:$port", "--peer", k.pin.value))
+        b.exit()
+        val summary = withTimeout(60_000) { done.await() }
+        connector.stopListening()
+        Session(summary, values(b.output))
+    }
+
+    /** Swift ↔ Swift (`sync serve` + `sync connect`), for the multi-hop ring. */
+    private fun swiftToSwift(a: SwiftLib, b: SwiftLib): Map<String, String> {
+        val serve = Background(listOf("sync", "serve", "--home", b.home, "--timeout", "60"))
+        val ep = serve.value("endpoint")
+        val r = run("sync", "connect", "--home", a.home, "--endpoint", ep, "--peer", b.pin.value)
+        assertEquals(0, serve.exit())
+        return r
+    }
+
+    private fun Session.bytes() = kotlin.bytesIn + kotlin.bytesOut
+
+    // MARK: Scenarios
+
+    /** PRD «Different libraries», owner on the Swift side: Kotlin scans the QR and revokes. */
+    @Test fun differentLibrariesSwiftOwner() {
+        requireCli()
+        val s = SwiftLib("swift")
+        val k = KotlinLib("kotlin")
+        kotlinScans(k, s)
+        val x = s.newNotebook("Apuntes")
+        s.stroke(x)
+        s.newNotebook("Privada")
+        val sameTitle = k.lib.store.createNotebook(title = "Apuntes")
+        k.lib.addStroke(sameTitle, x = 200.0)
+
+        run("sync", "grant", "--home", s.home, "--peer", k.pin.value, "--notebook", x)
+        k.service.approve(s.pin)
+        val first = kotlinConnects(k, s)
+        assertEquals(SyncSessionSummary.End.Done, first.kotlin.end)
+        assertEquals("done", first.swift["end"])
+        val copies = k.lib.notebooks("Apuntes")
+        assertEquals(2, copies.size)
+        val copy = copies.first { it.id != sameTitle.id }
+        assertEquals(1, k.lib.elementCount(copy))
+        assertTrue(k.lib.notebooks("Privada").isEmpty())
+
+        k.lib.addStroke(copy, x = 60.0)
+        assertEquals("done", swiftConnects(k, s).swift["end"])
+        assertEquals(2, s.elements(x))
+        assertEquals(1, s.notebooks("Apuntes").size)
+
+        assertEquals(0L, kotlinConnects(k, s).bytes())
+
+        k.service.revoke(s.pin)
+        assertEquals(0L, swiftConnects(k, s).bytes())
+        assertEquals("revoked", s.grantState(k.pin))
+        assertEquals(SyncGrantState.REVOKED, k.lib.grantState(SyncLibraryRef(s.pin)))
+        s.stroke(x, 120)
+        k.lib.addStroke(copy, x = 160.0)
+        assertEquals(0L, kotlinConnects(k, s).bytes())
+        assertEquals(3, s.elements(x))
+        assertEquals(3, k.lib.elementCount(copy))
+    }
+
+    /** PRD «Different libraries», owner on the Kotlin side: Swift scans the QR, approves and revokes. */
+    @Test fun differentLibrariesKotlinOwner() {
+        requireCli()
+        val s = SwiftLib("swift")
+        val k = KotlinLib("kotlin")
+        swiftScans(k, s)
+        val x = k.lib.store.createNotebook(title = "Apuntes")
+        k.lib.addStroke(x)
+        val sameTitle = s.newNotebook("Apuntes")
+        s.stroke(sameTitle, 200)
+
+        k.service.propose(s.pin, listOf(k.service.rootOfNotebook(x.id)))
+        run("sync", "approve", "--home", s.home, "--peer", k.pin.value)
+        assertEquals("done", swiftConnects(k, s).swift["end"])
+        val copy = s.notebooks("Apuntes").single { it != sameTitle }
+        assertEquals(1, s.elements(copy))
+        assertEquals(1, s.elements(sameTitle))
+
+        s.stroke(copy, 60)
+        assertEquals(SyncSessionSummary.End.Done, kotlinConnects(k, s).kotlin.end)
+        assertEquals(2, k.lib.elementCount(x))
+        assertEquals(1, k.lib.notebooks("Apuntes").size)
+        assertEquals(0L, swiftConnects(k, s).bytes())
+
+        run("sync", "revoke", "--home", s.home, "--peer", k.pin.value)
+        assertEquals(0L, kotlinConnects(k, s).bytes())
+        assertEquals(SyncGrantState.REVOKED, k.service.engine.grants(s.pin).last().state)
+        s.stroke(copy, 120)
+        k.lib.addStroke(x, x = 160.0)
+        assertEquals(0L, swiftConnects(k, s).bytes())
+        assertEquals(3, k.lib.elementCount(x))
+        assertEquals(3, s.elements(copy))
+    }
+
+    /** The Swift sender cuts the connection mid-DATA; the Kotlin receiver resumes from its verified prefix. */
+    @Test fun interruptedTransferResumes() {
+        requireCli()
+        val s = SwiftLib("swift")
+        val k = KotlinLib("kotlin")
+        kotlinScans(k, s)
+        val pdf = LargePdf.write(File(root, "clase.pdf"), 3_000_000)
+        run("import", pdf.path, "--home", s.home)
+        val x = s.notebooks("clase").single()
+        run("sync", "grant", "--home", s.home, "--peer", k.pin.value, "--notebook", x)
+        k.service.approve(s.pin)
+        val cut = kotlinConnects(k, s, "--close-before-binary", "6")
+        assertNotEquals(SyncSessionSummary.End.Done, cut.kotlin.end)
+        assertTrue(k.service.engine.allPendingTransfers().sumOf { it.received } > 0)
+        assertTrue(k.lib.notebooks("clase").isEmpty())
+        val resumed = kotlinConnects(k, s)
+        assertEquals(SyncSessionSummary.End.Done, resumed.kotlin.end)
+        assertTrue("resumed from the prefix", resumed.kotlin.bytesIn < pdf.length())
+        assertTrue(cut.kotlin.bytesIn + resumed.kotlin.bytesIn <= pdf.length() + 64 * 1024)
+        assertEquals(1, k.lib.notebooks("clase").size)
+    }
+
+    /** One pen stroke on a large PDF (20 MB, LIBRETA_SYNC_PDF_BYTES to change) moves only records. */
+    @Test fun penStrokeOnLargePdf() {
+        requireCli()
+        val size = System.getenv("LIBRETA_SYNC_PDF_BYTES")?.toIntOrNull() ?: 20_000_000
+        val s = SwiftLib("swift")
+        val k = KotlinLib("kotlin")
+        kotlinScans(k, s)
+        val pdf = LargePdf.write(File(root, "libro.pdf"), size)
+        run("import", pdf.path, "--home", s.home)
+        val x = s.notebooks("libro").single()
+        run("sync", "grant", "--home", s.home, "--peer", k.pin.value, "--notebook", x)
+        k.service.approve(s.pin)
+        val t0 = System.nanoTime()
+        val first = kotlinConnects(k, s)
+        val firstMillis = (System.nanoTime() - t0) / 1_000_000
+        assertTrue(first.kotlin.bytesIn >= size - 1024)
+        s.stroke(x)
+        val stroke = kotlinConnects(k, s)
+        assertEquals(SyncSessionSummary.End.Done, stroke.kotlin.end)
+        assertTrue("only records: ${stroke.kotlin.bytesIn}", stroke.kotlin.bytesIn in 1 until 64 * 1024)
+        assertEquals(1, k.lib.elementCount(k.lib.notebooks("libro").single()))
+        val rt = Runtime.getRuntime()
+        println(
+            "sync-perf pdf_bytes=$size first_wire_bytes=${first.kotlin.bytesIn} first_ms=$firstMillis " +
+                "stroke_wire_bytes=${stroke.kotlin.bytesIn} jvm_used_mb=${(rt.totalMemory() - rt.freeMemory()) shr 20}",
+        )
+    }
+
+    /** PRD «A → B → C» with A and C Swift CLI libraries and B Kotlin, then C → A: converges, no repeats, no loop. */
+    @Test fun multiHopSwiftKotlinSwift() {
+        requireCli()
+        val a = SwiftLib("a")
+        val b = KotlinLib("b")
+        val c = SwiftLib("c")
+        kotlinScans(b, a)
+        swiftScans(b, c)
+        val show = Background(listOf("sync", "pair", "--show-qr", "--home", a.home, "--timeout", "60"))
+        run("sync", "pair", "--qr", show.value("uri"), "--home", c.home)
+        assertEquals(0, show.exit())
+
+        val x = a.newNotebook("Viaje")
+        a.stroke(x)
+        run("sync", "grant", "--home", a.home, "--peer", b.pin.value, "--notebook", x)
+        b.service.approve(a.pin)
+        assertEquals(SyncSessionSummary.End.Done, kotlinConnects(b, a).kotlin.end)
+        val onB: Notebook = b.lib.notebooks("Viaje").single()
+
+        b.service.propose(c.pin, listOf(b.service.rootOfNotebook(onB.id)))
+        run("sync", "approve", "--home", c.home, "--peer", b.pin.value)
+        assertEquals("done", swiftConnects(b, c).swift["end"])
+        val onC = c.notebooks("Viaje").single()
+
+        run("sync", "grant", "--home", c.home, "--peer", a.pin.value, "--notebook", onC)
+        run("sync", "approve", "--home", a.home, "--peer", c.pin.value)
+        val closing = swiftToSwift(c, a)
+        assertEquals("done", closing["end"])
+        assertEquals("0", closing["bytes_out"])
+        assertEquals(1, a.notebooks("Viaje").size)
+
+        c.stroke(onC, 80)
+        assertEquals("1/1", swiftToSwift(c, a)["sent"])
+        assertEquals(2, a.elements(x))
+        assertEquals(SyncSessionSummary.End.Done, kotlinConnects(b, a).kotlin.end)
+        assertEquals(2, b.lib.elementCount(onB))
+        assertEquals(0L, swiftConnects(b, c).bytes())
+        assertEquals(0L, kotlinConnects(b, a).bytes())
+        assertEquals("0", swiftToSwift(a, c)["bytes_in"])
+        assertEquals(1, a.notebooks("Viaje").size)
+        assertEquals(1, c.notebooks("Viaje").size)
+        assertEquals(2, c.elements(onC))
+        assertTrue(b.lib.store.notebook(onB.id) != null)
+    }
+}
+
+/** A peer reference by pin, for [SyncLibrary.grantState]. */
+private class SyncLibraryRef(val pin: Sha256Hex)
+
+private fun SyncLibrary.grantState(other: SyncLibraryRef) = service.engine.grants(other.pin).lastOrNull()?.state
