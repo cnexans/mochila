@@ -1,5 +1,6 @@
-// :app — Libreta for Android (Compose, Material 3). Stage 1: local only — the one network access is the consented
-// one-time download of the handwriting model (docs/SPEC.md "Escritura a texto").
+// :app — Libreta for Android (Compose, Material 3). The network serves two consented things only: the one-time download
+// of the handwriting model (docs/SPEC.md "Escritura a texto") and sync between the user's own devices on the local
+// network («Mis dispositivos», package `sync`), off until the user turns it on.
 // The library lives in the app's private storage (filesDir/libreta); notebooks travel as .libreta files, PDFs and
 // images through the system pickers and the share sheet. See docs/SPEC.md and docs/ANDROID_NOTES.md ("App").
 import com.android.build.api.variant.AndroidComponentsExtension
