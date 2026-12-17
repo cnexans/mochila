@@ -69,20 +69,38 @@ class SyncTextTest {
     fun deviceStatusAndHeadline() {
         fun d(s: Scenario) = state(s).devices.single()
         assertEquals("Al día con iPad", SyncText.headline(d(Scenario.UP_TO_DATE), false))
-        assertEquals("Al día", SyncText.status(d(Scenario.UP_TO_DATE), false))
-        assertEquals("Sincronizando · 24 %", SyncText.status(d(Scenario.SYNCING), false))
         assertEquals("Sincronizando…", SyncText.headline(d(Scenario.SYNCING), false))
-        assertEquals("En pausa · 2 libretas con cambios pendientes", SyncText.status(d(Scenario.PAUSED), true))
         assertEquals("pending changes win over the pause, as on Apple", "Cambios pendientes", SyncText.headline(d(Scenario.PAUSED), true))
         assertEquals("iPad está sin conexión", SyncText.headline(d(Scenario.UNREACHABLE), false))
-        assertEquals("Sin conexión", SyncText.status(d(Scenario.UNREACHABLE), false))
         assertEquals("Actualización necesaria", SyncText.headline(d(Scenario.UNSUPPORTED_TYPE), false))
-        assertEquals("Actualizá la app para sincronizar este documento. Ambas versiones siguen intactas.", SyncText.status(d(Scenario.UNSUPPORTED_TYPE), false))
         // The last contact is per device: never «todos al día».
         assertEquals("Último encuentro · hace 1 h", SyncText.lastContact(d(Scenario.UP_TO_DATE), now))
-        assertEquals("Último encuentro · Sin encuentros todavía", SyncText.lastContact(d(Scenario.UP_TO_DATE).copy(lastContactMillis = null), now))
-        assertEquals("Esperando aprobación", SyncText.status(d(Scenario.PROPOSAL_READY), false))
-        assertEquals("Sin contenido elegido", SyncText.status(d(Scenario.PROPOSAL_EMPTY).copy(status = SyncDeviceSummary.Status.NoSelection), false))
+        assertEquals("Sin encuentros todavía", SyncText.lastContact(d(Scenario.UP_TO_DATE).copy(lastContactMillis = null), now))
+    }
+
+    /** ui/README.md «Textos comunes»: the same words as Apple's SyncText.statusDetail and sidebarDetail. */
+    @Test
+    fun detailAndSidebarUseApplesWords() {
+        fun d(s: Scenario) = state(s).devices.single()
+        assertEquals("2 libretas esperan el próximo encuentro.", SyncText.statusDetail(d(Scenario.PAUSED), now))
+        assertEquals("1 libreta espera el próximo encuentro.",
+            SyncText.statusDetail(d(Scenario.PAUSED).copy(status = SyncDeviceSummary.Status.Pending(1)), now))
+        assertEquals("Abrí la app en iPad y aprobá la selección.",
+            SyncText.statusDetail(d(Scenario.UP_TO_DATE).copy(status = SyncDeviceSummary.Status.AwaitingApproval), now))
+        assertEquals("Mantené ambas apps abiertas.", SyncText.statusDetail(d(Scenario.SYNCING), now))
+        assertEquals("Elegí contenido para empezar.",
+            SyncText.statusDetail(d(Scenario.UP_TO_DATE).copy(status = SyncDeviceSummary.Status.NoSelection), now))
+        assertEquals("Último encuentro · hace 1 h", SyncText.statusDetail(d(Scenario.UP_TO_DATE), now))
+        assertEquals("Actualizá la app para sincronizar este documento. Ambas versiones siguen intactas.",
+            SyncText.statusDetail(d(Scenario.UNSUPPORTED_TYPE), now))
+
+        assertEquals("En la red local", SyncText.sidebarDetail(d(Scenario.UP_TO_DATE), false, now))
+        assertEquals("En la red local", SyncText.sidebarDetail(d(Scenario.SYNCING), false, now))
+        assertEquals("En pausa", SyncText.sidebarDetail(d(Scenario.PAUSED), true, now))
+        assertEquals("Sin conexión · hace 1 h", SyncText.sidebarDetail(d(Scenario.UNREACHABLE), false, now))
+        assertEquals("Sin conexión", SyncText.sidebarDetail(d(Scenario.UNREACHABLE).copy(lastContactMillis = null), false, now))
+        assertEquals("Requiere atención", SyncText.sidebarDetail(d(Scenario.UNSUPPORTED_TYPE), false, now))
+        assertEquals("En la red local · ${SyncText.documents(d(Scenario.UP_TO_DATE).documents)}", SyncText.deviceRow(d(Scenario.UP_TO_DATE), false, now))
     }
 
     @Test

@@ -54,15 +54,31 @@ object SyncText {
         }
     }
 
-    /** The one-line status under a device's name. */
-    fun status(d: SyncDeviceSummary, paused: Boolean): String = when (val s = d.status) {
-        SyncDeviceSummary.Status.UpToDate -> if (paused) "En pausa · al día" else "Al día"
-        is SyncDeviceSummary.Status.Syncing -> "Sincronizando · ${percent(s.bytes, s.of)} %"
-        is SyncDeviceSummary.Status.Pending -> (if (paused) "En pausa · " else "") + documents(s.documents) + " con cambios pendientes"
-        SyncDeviceSummary.Status.Unreachable -> "Sin conexión"
-        SyncDeviceSummary.Status.AwaitingApproval -> "Esperando aprobación"
-        SyncDeviceSummary.Status.NoSelection -> "Sin contenido elegido"
+    /**
+     * The line under a paired device in the drawer and the device list, as Apple's `SyncText.sidebarDetail` (ui/README.md
+     * «Textos comunes»: same words on both platforms): «En la red local», «En pausa», «Sin conexión · hace 1 h».
+     */
+    fun sidebarDetail(d: SyncDeviceSummary, paused: Boolean, nowMillis: Long): String = when {
+        d.status == SyncDeviceSummary.Status.Unreachable ->
+            d.lastContactMillis?.let { "Sin conexión · " + ago(it, nowMillis) } ?: "Sin conexión"
+        paused -> "En pausa"
+        d.status is SyncDeviceSummary.Status.Error -> "Requiere atención"
+        else -> "En la red local"
+    }
+
+    /** A device row in «Mis dispositivos»: «En la red local · 3 libretas» (Apple's devices list). */
+    fun deviceRow(d: SyncDeviceSummary, paused: Boolean, nowMillis: Long) =
+        sidebarDetail(d, paused, nowMillis) + " · " + documents(d.documents)
+
+    /** The line under a device page's title, as Apple's `SyncText.statusDetail` with the app noun. */
+    fun statusDetail(d: SyncDeviceSummary, nowMillis: Long): String = when (val s = d.status) {
+        is SyncDeviceSummary.Status.Syncing -> "Mantené ambas apps abiertas."
+        SyncDeviceSummary.Status.NoSelection -> "Elegí contenido para empezar."
+        SyncDeviceSummary.Status.AwaitingApproval -> "Abrí la app en ${d.name} y aprobá la selección."
+        is SyncDeviceSummary.Status.Pending ->
+            if (s.documents == 1) "${documents(1)} espera el próximo encuentro." else "${documents(s.documents)} esperan el próximo encuentro."
         is SyncDeviceSummary.Status.Error -> s.error.message
+        SyncDeviceSummary.Status.UpToDate, SyncDeviceSummary.Status.Unreachable -> lastContact(d, nowMillis)
     }
 
     /** The heading of a device's page (prototype «overview»). */
@@ -188,8 +204,9 @@ object SyncText {
     fun freeSpace(bytes: Long): String =
         if (bytes >= 1_000_000_000) "${bytes / 1_000_000_000} GB disponibles" else "${bytes / 1_000_000} MB disponibles"
 
-    /** «Último encuentro · hace 1 h»: never claims every device is current. */
-    fun lastContact(d: SyncDeviceSummary, nowMillis: Long) = "Último encuentro · " + ago(d.lastContactMillis, nowMillis)
+    /** «Último encuentro · hace 1 h» or «Sin encuentros todavía»: never claims every device is current. */
+    fun lastContact(d: SyncDeviceSummary, nowMillis: Long) =
+        d.lastContactMillis?.let { "Último encuentro · " + ago(it, nowMillis) } ?: "Sin encuentros todavía"
 
     /** The drawer footer that replaces «Sin sincronización». */
     fun footer(s: SyncServiceState): String = when {

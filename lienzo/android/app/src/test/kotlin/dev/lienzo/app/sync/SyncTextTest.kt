@@ -47,7 +47,14 @@ class SyncTextTest {
         val d = state(Scenario.UP_TO_DATE).devices.single()
         assertEquals("Al día con iPad", SyncText.headline(d, false))
         assertEquals("Último encuentro · hace 1 h", SyncText.lastContact(d, now))
-        assertEquals("Sincronizando · 24 %", SyncText.status(state(Scenario.SYNCING).devices.single(), false))
+        assertEquals("En la red local", SyncText.sidebarDetail(state(Scenario.SYNCING).devices.single(), false, now))
+        // ui/README.md «Textos comunes»: the detail uses the app noun, as on Apple.
+        val paused = state(Scenario.PAUSED).devices.single()
+        assertEquals("2 tableros esperan el próximo encuentro.", SyncText.statusDetail(paused, now))
+        assertEquals("1 tablero espera el próximo encuentro.", SyncText.statusDetail(paused.copy(status = SyncDeviceSummary.Status.Pending(1)), now))
+        assertEquals("Abrí la app en iPad y aprobá la selección.", SyncText.statusDetail(d.copy(status = SyncDeviceSummary.Status.AwaitingApproval), now))
+        assertEquals("En pausa", SyncText.sidebarDetail(paused, true, now))
+        assertEquals("Sin conexión · hace 1 h", SyncText.sidebarDetail(state(Scenario.UNREACHABLE).devices.single(), false, now))
         assertEquals("Quedan 29 días", SyncText.remaining(state(Scenario.TRASH).trash.single().expiresAtMillis, now))
     }
 

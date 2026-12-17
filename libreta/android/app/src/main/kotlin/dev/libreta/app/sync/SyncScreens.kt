@@ -187,7 +187,7 @@ private fun Devices(service: SyncService, state: SyncServiceState, perform: (Syn
     for (d in state.devices) {
         ListItem(
             headlineContent = { Text(d.name) },
-            supportingContent = { Text(SyncText.status(d, state.paused) + "\n" + SyncText.lastContact(d, now)) },
+            supportingContent = { Text(SyncText.deviceRow(d, state.paused, now)) },
             leadingContent = { Icon(platformIcon(d.platform), null) },
             modifier = Modifier.clickable { onNavigate(SyncRoute.Device(d.pin)) }.testTag("sync.device.${d.pin.value.take(8)}"),
         )
@@ -255,19 +255,22 @@ private fun Device(
     val status = d.status
     when (status) {
         is SyncDeviceSummary.Status.Syncing -> {
-            Body("Mantené ambas apps abiertas.")
+            Body(SyncText.statusDetail(d, now), Modifier.testTag("sync.detail"))
             LinearProgressIndicator(
                 progress = { SyncText.percent(status.bytes, status.of) / 100f },
                 modifier = Modifier.fillMaxWidth().testTag("sync.progress"),
             )
             Text("${SyncText.percent(status.bytes, status.of)} %", style = MaterialTheme.typography.bodySmall)
         }
-        SyncDeviceSummary.Status.Unreachable -> Offline(state, d, perform) { onNavigate(SyncRoute.Pair) }
+        SyncDeviceSummary.Status.Unreachable -> {
+            Body(SyncText.statusDetail(d, now), Modifier.testTag("sync.detail"))
+            Offline(state, d, perform) { onNavigate(SyncRoute.Pair) }
+        }
         is SyncDeviceSummary.Status.Error ->
             if (status.error.code == SyncUserError.Code.UNSUPPORTED_TYPE) UpdateNeeded(d, status.error)
             else Notice(status.error.message, Modifier.testTag("sync.deviceError"))
-        SyncDeviceSummary.Status.NoSelection -> Body("Elegí contenido para empezar.")
-        else -> Body(SyncText.lastContact(d, now))
+        // Same words as Apple's status detail (ui/README.md «Textos comunes»).
+        else -> Body(SyncText.statusDetail(d, now), Modifier.testTag("sync.detail"))
     }
     val syncing = status is SyncDeviceSummary.Status.Syncing
     // While the offer waits, name what was offered (prototype: the selected items), not «Sin acceso».

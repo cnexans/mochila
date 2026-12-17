@@ -375,7 +375,7 @@ private fun LibraryDrawer(state: LibraryState, vm: AppViewModel, onPick: (Librar
                         label = {
                             Column {
                                 Text(d.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(SyncText.status(d, sync.paused), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(SyncText.sidebarDetail(d, sync.paused, System.currentTimeMillis()), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         },
                         selected = (state.filter as? LibraryFilter.Device)?.pin == d.pin.value,
