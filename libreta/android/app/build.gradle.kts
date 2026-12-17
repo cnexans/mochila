@@ -142,6 +142,12 @@ dependencies {
     // Sync between personal devices (docs/2026/12-15-sincronizacion-local, sync/CONTRACTS.md): the engine contracts and
     // FakeSyncService from sync/android (composite build). The UI lives in the app's `sync` package.
     implementation("dev.mochila:sync-core")
+    // The real SyncController (package `sync`): the Libreta adapter (:sync), JSSE TLS and pairing (sync-net), and NSD,
+    // AndroidKeyStore, StatFs and ProcessLifecycleOwner (sync-android). Only the `sync` package uses them
+    // (NetworkSourceTest); nothing runs before the user turns sync on.
+    implementation(project(":sync"))
+    implementation("dev.mochila:sync-net")
+    implementation("dev.mochila:sync-android")
     // Pairing QR: drawn with ZXing core, scanned with CameraX and decoded with ZXing (THIRD_PARTY_NOTICES.md).
     implementation(libs.zxing.core)
     implementation(libs.androidx.camera.camera2)
@@ -151,6 +157,7 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 
     androidTestImplementation(testFixtures(project(":core")))
     androidTestImplementation(libs.androidx.test.runner)

@@ -20,7 +20,8 @@ import org.junit.runner.RunWith
  * CA15 (airplane mode, zero network) on Android: the app holds INTERNET only for the consented one-time download of
  * the handwriting model (docs/SPEC.md "Escritura a texto"). Everything else — the library, ink, text with formulas
  * (MathJax), PDF import and export, images — makes no network traffic at all, and ML Kit's usage logging has no
- * transport (its network backend is left out of the build). NetworkSourceTest checks the sources.
+ * transport (its network backend is left out of the build). Sync between devices stays off without consent: no key,
+ * listener or NSD. NetworkSourceTest checks the sources.
  */
 @RunWith(AndroidJUnit4::class)
 class NoNetworkTest : EditorTestBase() {
@@ -71,5 +72,11 @@ class NoNetworkTest : EditorTestBase() {
         Thread.sleep(1500)
         settle()
         assertEquals("bytes sent or received by the app", start, bytes())
+        // Sync was never turned on: the controller exists but built nothing (no key, listener or NSD).
+        val sync = dev.libreta.app.sync.SyncServices.controller
+        if (sync != null) {
+            assertTrue("sync started without consent", !sync.isStarted)
+            assertTrue("sync activity without consent", sync.lifecycle.activity.isEmpty())
+        }
     }
 }
