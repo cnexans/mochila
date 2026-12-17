@@ -202,6 +202,24 @@
    },
    {
     "json": {
+     "digest": "51bdbc4c44c910468072f1a1599eb261627d2f51b0b9687feb7af403d162614b",
+     "doc": "10f0611d-f5de-aa1d-2bba-2d9d5e7915e4",
+     "parents": [],
+     "rev": "3a0d650b-b493-c2a8-e5b6-1f57704c0944",
+     "type": "HISTORY"
+    }
+   },
+   {
+    "json": {
+     "digest": "7c07d1963a60cb5985ec04bf01c0a8f2d5eb531b85a120afef3e55aeb447fa81",
+     "doc": "72a982a9-8bec-f8a1-11eb-5a3d60373451",
+     "parents": [],
+     "rev": "84f1eaf0-d42b-bfe9-77d9-74159efa1dcb",
+     "type": "HISTORY"
+    }
+   },
+   {
+    "json": {
      "downloadMB": 0,
      "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
      "freeMB": 1099511,
@@ -325,6 +343,20 @@
      "entries": [],
      "last": true,
      "type": "HEADS"
+    }
+   },
+   {
+    "json": {
+     "doc": "10f0611d-f5de-aa1d-2bba-2d9d5e7915e4",
+     "rev": "3a0d650b-b493-c2a8-e5b6-1f57704c0944",
+     "type": "WANT_HISTORY"
+    }
+   },
+   {
+    "json": {
+     "doc": "72a982a9-8bec-f8a1-11eb-5a3d60373451",
+     "rev": "84f1eaf0-d42b-bfe9-77d9-74159efa1dcb",
+     "type": "WANT_HISTORY"
     }
    },
    {

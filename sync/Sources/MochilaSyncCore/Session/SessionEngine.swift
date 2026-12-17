@@ -109,7 +109,10 @@ final class SessionRunner {
     var theirHeads: [WireUUID: SyncMessage.HeadEntry] = [:]
     var relation: [WireUUID: SyncRevisionRelation] = [:]
     var learned: [WireUUID: [SyncRevisionRecord]] = [:]
-    var outstanding: Set<String> = []
+    /// WANT_HISTORY requests awaiting an answer: rev -> doc.
+    var outstanding: [WireUUID: WireUUID] = [:]
+    /// Revisions the peer answered as not held (ERROR(INVALID_OBJECT, rev)); classification treats them as unknown.
+    var unavailable: Set<WireUUID> = []
     private var peerPlans: [IncomingPlan] = []
     private var openPlan: IncomingPlan?
     var peerPlanned = false
@@ -594,19 +597,59 @@ final class SessionRunner {
                 let r = SyncRevisionGraph.classify(local: local.ref, remote: SyncRevisionRef(rev: remote.rev, digest: remote.digest),
                                                    records: records, budget: config.historyBudget)
                 if case .needsHistory(let missing) = r {
-                    requests += missing.map { SyncMessage.DocRevision(doc: d, rev: $0) }
-                    still.append(d)
+                    let ask = missing.filter { !unavailable.contains($0) }
+                    if ask.isEmpty {
+                        // The peer does not hold the missing ancestry (a relay that received the document new):
+                        // the base cannot be verified, so this document goes to review instead of failing the round.
+                        relation[d] = .unknownBase(.budget)
+                    } else {
+                        requests += ask.map { SyncMessage.DocRevision(doc: d, rev: $0) }
+                        still.append(d)
+                    }
                 } else {
                     relation[d] = r
                 }
             }
             open = still
             guard !requests.isEmpty else { break }
-            for r in requests {
-                outstanding.insert(r.doc.string + r.rev.string)
-                try await send(.wantHistory(r))
+            try await askHistory(requests)
+        }
+        try await fetchNewAncestry()
+    }
+
+    private func askHistory(_ requests: [SyncMessage.DocRevision]) async throws {
+        for r in requests {
+            outstanding[r.rev] = r.doc
+            try await send(.wantHistory(r))
+        }
+        while !outstanding.isEmpty { try await handlePlanning(try await message(.history)) }
+    }
+
+    /// A document this device does not hold yet arrives with its ancestry (up to the per-round bound), so this device
+    /// can later answer WANT_HISTORY for it as a relay and classify a fast-forward from a peer that holds an older
+    /// revision (multi-hop). Revisions the peer does not hold end the walk on that branch.
+    private func fetchNewAncestry() async throws {
+        var count: [WireUUID: Int] = [:]
+        var frontier: [SyncMessage.DocRevision] = theirHeads.keys.sorted().compactMap { d in
+            guard myHeads[d] == nil, (try? store.heads(doc: d).isEmpty) == true else { return nil }
+            return SyncMessage.DocRevision(doc: d, rev: theirHeads[d]!.rev)
+        }
+        var asked: Set<WireUUID> = Set(frontier.map(\.rev))
+        for r in frontier { count[r.doc] = 1 }
+        while !frontier.isEmpty {
+            let before = Set(learned.values.joined().map(\.rev))
+            try await askHistory(frontier)
+            frontier = []
+            for d in learned.keys.sorted() {
+                for record in learned[d]! where !before.contains(record.rev) {
+                    for parent in record.parents where count[d, default: 0] < config.historyBudget {
+                        guard asked.insert(parent).inserted,
+                              try store.ancestry(doc: d, from: parent, budget: 1).isEmpty else { continue }
+                        count[d, default: 0] += 1
+                        frontier.append(SyncMessage.DocRevision(doc: d, rev: parent))
+                    }
+                }
             }
-            while !outstanding.isEmpty { try await handlePlanning(try await message(.history)) }
         }
     }
 
@@ -616,11 +659,20 @@ final class SessionRunner {
         let bad = SessionStop.send(.protocolViolation)
         switch m {
         case .history(let h):
-            guard outstanding.remove(h.doc.string + h.rev.string) != nil else { throw bad }
+            guard outstanding[h.rev] == h.doc else { throw bad }
+            outstanding[h.rev] = nil
             learned[h.doc, default: []].append(SyncRevisionRecord(rev: h.rev, parents: h.parents, digest: h.digest))
+        case .error(let e):
+            // ERROR(INVALID_OBJECT, rev): the peer does not hold that revision (WIRE «Revision graph» 6).
+            guard e.code == .invalidObject, let rev = e.id, outstanding.removeValue(forKey: rev) != nil else { throw bad }
+            unavailable.insert(rev)
         case .wantHistory(let w):
             guard scopeDocs.contains(w.doc) else { throw SessionStop.send(.unauthorized) }
-            guard let r = try store.ancestry(doc: w.doc, from: w.rev, budget: 1).first else { throw bad }
+            guard let r = try store.ancestry(doc: w.doc, from: w.rev, budget: 1).first else {
+                // A relay may hold a document without part of its ancestry: say so instead of closing the session.
+                try await send(.error(SyncMessage.ErrorReport(code: .invalidObject, id: w.rev)))
+                return
+            }
             try await send(.history(SyncMessage.History(doc: w.doc, rev: r.rev, parents: r.parents, digest: r.digest)))
         case .plan(let p):
             guard openPlan == nil, p.epoch == epoch, p.mode == .apply,
@@ -844,6 +896,9 @@ final class SessionRunner {
               manifest.doc == p.doc, manifest.rev == p.head else { throw PlanFailure(code: .invalidObject) }
         if admission.checkManifest(requiredTypes: p.requiredTypes, manifest: manifest, direction: .incoming) != nil {
             throw PlanFailure(code: .unsupportedType)
+        }
+        if let h = learned[p.doc]?.first(where: { $0.rev == p.head }), h.parents != manifest.parents || h.digest != p.manifestHash {
+            throw PlanFailure(code: .invalidObject)
         }
         var closure: [SHA256Hex: Int] = [:]
         for r in manifest.records {

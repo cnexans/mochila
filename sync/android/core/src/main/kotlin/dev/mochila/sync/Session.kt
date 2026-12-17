@@ -120,7 +120,10 @@ internal class SessionRunner(
     private val theirHeads = HashMap<WireUuid, SyncMessage.HeadEntry>()
     private val relation = HashMap<WireUuid, SyncRevisionRelation>()
     private val learned = HashMap<WireUuid, MutableList<SyncRevisionRecord>>()
-    private val outstanding = HashSet<String>()
+    /** WANT_HISTORY requests awaiting an answer: rev -> doc. */
+    private val outstanding = HashMap<WireUuid, WireUuid>()
+    /** Revisions the peer answered as not held (ERROR(INVALID_OBJECT, rev)). */
+    private val unavailable = HashSet<WireUuid>()
     private val peerPlans = ArrayList<IncomingPlan>()
     private var openPlan: IncomingPlan? = null
     private var peerPlanned = false
@@ -622,19 +625,56 @@ internal class SessionRunner(
                     (learned[d] ?: emptyList())
                 val r = SyncRevisionGraph.classify(local.ref, SyncRevisionRef(remote.rev, remote.digest), records, config.historyBudget)
                 if (r is SyncRevisionRelation.NeedsHistory) {
-                    requests += r.missing.map { SyncMessage.WantHistory(d, it) }
-                    still += d
+                    val ask = r.missing.filter { it !in unavailable }
+                    if (ask.isEmpty()) {
+                        // The peer does not hold the missing ancestry: the base cannot be verified, so review.
+                        relation[d] = SyncRevisionRelation.UnknownBase(SyncRevisionRelation.UnknownBase.Reason.BUDGET)
+                    } else {
+                        requests += ask.map { SyncMessage.WantHistory(d, it) }
+                        still += d
+                    }
                 } else {
                     relation[d] = r
                 }
             }
             open = still
             if (requests.isEmpty()) break
-            for (r in requests) {
-                outstanding += r.doc.value + r.rev.value
-                send(r)
+            askHistory(requests)
+        }
+        fetchNewAncestry()
+    }
+
+    private suspend fun askHistory(requests: List<SyncMessage.WantHistory>) {
+        for (r in requests) {
+            outstanding[r.rev] = r.doc
+            send(r)
+        }
+        while (outstanding.isNotEmpty()) handlePlanning(message(SyncSessionState.HISTORY))
+    }
+
+    /** A document new to this device arrives with its ancestry (up to the per-round bound). Swift twin documents it. */
+    private suspend fun fetchNewAncestry() {
+        val count = HashMap<WireUuid, Int>()
+        var frontier = theirHeads.keys.sorted().filter { d -> myHeads[d] == null && store.heads(d).isEmpty() }
+            .map { SyncMessage.WantHistory(it, theirHeads[it]!!.rev) }
+        val asked = frontier.map { it.rev }.toHashSet()
+        frontier.forEach { count[it.doc] = 1 }
+        while (frontier.isNotEmpty()) {
+            val before = learned.values.flatten().map { it.rev }.toHashSet()
+            askHistory(frontier)
+            val next = ArrayList<SyncMessage.WantHistory>()
+            for (d in learned.keys.sorted()) {
+                for (record in learned[d]!!) {
+                    if (record.rev in before) continue
+                    for (parent in record.parents) {
+                        if ((count[d] ?: 0) >= config.historyBudget) continue
+                        if (!asked.add(parent) || store.ancestry(d, parent, 1).isNotEmpty()) continue
+                        count[d] = (count[d] ?: 0) + 1
+                        next += SyncMessage.WantHistory(d, parent)
+                    }
+                }
             }
-            while (outstanding.isNotEmpty()) handlePlanning(message(SyncSessionState.HISTORY))
+            frontier = next
         }
     }
 
@@ -642,12 +682,24 @@ internal class SessionRunner(
         fun bad(): Nothing = throw SessionStop.Send(SyncErrorCode.PROTOCOL)
         when (m) {
             is SyncMessage.History -> {
-                if (!outstanding.remove(m.doc.value + m.rev.value)) bad()
+                if (outstanding[m.rev] != m.doc) bad()
+                outstanding.remove(m.rev)
                 learned.getOrPut(m.doc) { ArrayList() } += SyncRevisionRecord(m.rev, m.parents, m.digest)
+            }
+            is SyncMessage.ErrorReport -> {
+                // ERROR(INVALID_OBJECT, rev): the peer does not hold that revision.
+                val rev = m.id
+                if (m.code != SyncErrorCode.INVALID_OBJECT || rev == null || outstanding.remove(rev) == null) bad()
+                unavailable += rev
             }
             is SyncMessage.WantHistory -> {
                 if (m.doc !in scopeDocs) throw SessionStop.Send(SyncErrorCode.UNAUTHORIZED)
-                val r = store.ancestry(m.doc, m.rev, 1).firstOrNull() ?: bad()
+                val r = store.ancestry(m.doc, m.rev, 1).firstOrNull()
+                if (r == null) {
+                    // A relay may hold a document without part of its ancestry: say so instead of closing the session.
+                    send(SyncMessage.ErrorReport(SyncErrorCode.INVALID_OBJECT, m.rev))
+                    return
+                }
                 send(SyncMessage.History(m.doc, r.rev, r.parents, r.digest))
             }
             is SyncMessage.Plan -> {
@@ -844,6 +896,9 @@ internal class SessionRunner(
         val manifest = runCatching { SyncManifestCodec.decode(manifestBytes, SyncProtocolId(1, config.app, config.adapterVersion)) }.getOrNull()
         if (manifest == null || manifest.doc != p.doc || manifest.rev != p.head) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
         if (admission.checkManifest(p.requiredTypes, manifest, SyncPlanDirection.INCOMING) != null) throw PlanFailure(SyncErrorCode.UNSUPPORTED_TYPE)
+        learned[p.doc]?.firstOrNull { it.rev == p.head }?.let {
+            if (it.parents != manifest.parents || it.digest != p.manifestHash) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
+        }
         val closure = HashMap<Sha256Hex, Long>()
         for (r in manifest.records) {
             closure[r.hash] = r.bytes

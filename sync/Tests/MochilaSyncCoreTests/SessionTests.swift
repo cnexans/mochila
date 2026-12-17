@@ -449,6 +449,62 @@ final class SessionTests: XCTestCase {
         try assertConverged(a, c)
     }
 
+    /// A relay that received a document new still answers for its ancestry: A makes r1..r3, B gets r1, D gets r2, C
+    /// gets the document new at r3. B and C then fast-forward instead of failing the round.
+    func testMultiHopThroughARelayWithPartialHistoryConverges() async throws {
+        let c = try TestPeer("c", root: root), d = try TestPeer("d", root: root)
+        try Sessions.grantAll(a, b, epoch: SyncIDs.label("epoch:ab"), also: [c.library, d.library])
+        try Sessions.grantAll(b, c, epoch: SyncIDs.label("epoch:bc"), also: [a.library, d.library])
+        try Sessions.grantAll(c, a, epoch: SyncIDs.label("epoch:ca"), also: [b.library, d.library])
+        try Sessions.grantAll(a, d, epoch: SyncIDs.label("epoch:ad"), also: [b.library, c.library])
+        let doc = a.doc("x")
+        try a.adapter.createDoc(doc, title: "X")
+        try a.adapter.setNote(doc, note: SyncIDs.label("n"), text: "1")
+        _ = await Sessions.run(a, b)
+        try a.adapter.setNote(doc, note: SyncIDs.label("n"), text: "2")
+        _ = await Sessions.run(a, d)
+        try a.adapter.setNote(doc, note: SyncIDs.label("n"), text: "3")
+        let ac = await Sessions.run(a, c)
+        XCTAssertEqual(ac.b.end, .done)
+        XCTAssertEqual(try c.store.ancestry(doc: doc, from: try c.store.heads(doc: doc).first!.rev, budget: 10).count, 3,
+                       "the new document arrives with its ancestry")
+        let bc = await Sessions.run(b, c)
+        XCTAssertEqual(bc.a.end, .done)
+        XCTAssertEqual(bc.b.end, .done)
+        XCTAssertEqual(Array(bc.a.received.values), [.committed])
+        XCTAssertEqual(try b.store.heads(doc: doc).first?.rev, try c.store.heads(doc: doc).first?.rev)
+        try assertConverged(b, c)
+    }
+
+    /// A relay that lacks an ancestor answers ERROR(INVALID_OBJECT, rev); the asker classifies an unknown base and the
+    /// round still finishes (the document is reported, not lost), and every other document keeps syncing.
+    func testAnAncestorTheRelayDoesNotHoldIsAnUnknownBaseNotAProtocolError() async throws {
+        let c = try TestPeer("c", root: root)
+        try Sessions.grantAll(a, b, epoch: SyncIDs.label("epoch:ab"), also: [c.library])
+        try Sessions.grantAll(b, c, epoch: SyncIDs.label("epoch:bc"), also: [a.library])
+        try Sessions.grantAll(c, a, epoch: SyncIDs.label("epoch:ca"), also: [b.library])
+        let doc = a.doc("x")
+        try a.adapter.createDoc(doc, title: "X")
+        try a.adapter.setNote(doc, note: SyncIDs.label("n"), text: "1")
+        _ = await Sessions.run(a, b)
+        try a.adapter.setNote(doc, note: SyncIDs.label("n"), text: "2")
+        _ = await Sessions.run(a, c)
+        try a.adapter.setNote(doc, note: SyncIDs.label("n"), text: "3")
+        _ = await Sessions.run(a, c)
+        // C lost part of its ancestry (as with a relay older than this fix).
+        let head = try c.store.heads(doc: doc).first!
+        try c.sql.execute("DELETE FROM mochila_sync_revisions WHERE doc = ? AND rev <> ?", [.text(doc.string), .text(head.rev.string)])
+        try seed(c, "other")
+        let bc = await Sessions.run(b, c)
+        XCTAssertEqual(bc.a.end, .done)
+        XCTAssertEqual(bc.b.end, .done)
+        XCTAssertTrue(bc.bMessages.contains { if case .error(let e) = $0 { return e.code == .invalidObject && e.id != nil } else { return false } })
+        XCTAssertNotNil(try b.adapter.snapshot(c.doc("other")), "an independent document still syncs")
+        guard case .conflict? = bc.a.received.values.first(where: { if case .conflict = $0 { return true } else { return false } }) else {
+            return XCTFail("the unverifiable base is reported, not applied: \(bc.a.received)")
+        }
+    }
+
     // MARK: Transition table
 
     static func samples(_ e: WireUUID, _ h: SHA256Hex) -> [SyncMessageType: SyncMessage] {

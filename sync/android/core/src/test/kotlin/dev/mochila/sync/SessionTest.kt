@@ -448,6 +448,58 @@ class SessionTest {
         assertConverged(a, c)
     }
 
+    @Test
+    fun multiHopThroughARelayWithPartialHistoryConverges() = runBlocking {
+        val c = TestPeer("c", root)
+        val d = TestPeer("d", root)
+        Sessions.grantAll(a, b, SyncIds.label("epoch:ab"), listOf(c.library, d.library))
+        Sessions.grantAll(b, c, SyncIds.label("epoch:bc"), listOf(a.library, d.library))
+        Sessions.grantAll(c, a, SyncIds.label("epoch:ca"), listOf(b.library, d.library))
+        Sessions.grantAll(a, d, SyncIds.label("epoch:ad"), listOf(b.library, c.library))
+        val doc = a.doc("x")
+        a.adapter.createDoc(doc, "X")
+        a.adapter.setNote(doc, SyncIds.label("n"), "1")
+        Sessions.run(a, b)
+        a.adapter.setNote(doc, SyncIds.label("n"), "2")
+        Sessions.run(a, d)
+        a.adapter.setNote(doc, SyncIds.label("n"), "3")
+        val ac = Sessions.run(a, c)
+        assertEquals(SyncSessionSummary.End.Done, ac.b.end)
+        assertEquals("the new document arrives with its ancestry", 3, c.store.ancestry(doc, c.store.heads(doc).first().rev, 10).size)
+        val bc = Sessions.run(b, c)
+        assertEquals(SyncSessionSummary.End.Done, bc.a.end)
+        assertEquals(SyncSessionSummary.End.Done, bc.b.end)
+        assertEquals(listOf<SyncReceiptOutcome>(SyncReceiptOutcome.Committed), bc.a.received.values.toList())
+        assertEquals(b.store.heads(doc).firstOrNull()?.rev, c.store.heads(doc).firstOrNull()?.rev)
+        assertConverged(b, c)
+    }
+
+    @Test
+    fun anAncestorTheRelayDoesNotHoldIsAnUnknownBaseNotAProtocolError() = runBlocking {
+        val c = TestPeer("c", root)
+        Sessions.grantAll(a, b, SyncIds.label("epoch:ab"), listOf(c.library))
+        Sessions.grantAll(b, c, SyncIds.label("epoch:bc"), listOf(a.library))
+        Sessions.grantAll(c, a, SyncIds.label("epoch:ca"), listOf(b.library))
+        val doc = a.doc("x")
+        a.adapter.createDoc(doc, "X")
+        a.adapter.setNote(doc, SyncIds.label("n"), "1")
+        Sessions.run(a, b)
+        a.adapter.setNote(doc, SyncIds.label("n"), "2")
+        Sessions.run(a, c)
+        a.adapter.setNote(doc, SyncIds.label("n"), "3")
+        Sessions.run(a, c)
+        val head = c.store.heads(doc).first()
+        c.sql.execute("DELETE FROM mochila_sync_revisions WHERE doc = ? AND rev <> ?",
+            listOf(SyncSqlValue.Text(doc.value), SyncSqlValue.Text(head.rev.value)))
+        seed(c, "other")
+        val bc = Sessions.run(b, c)
+        assertEquals(SyncSessionSummary.End.Done, bc.a.end)
+        assertEquals(SyncSessionSummary.End.Done, bc.b.end)
+        assertTrue(bc.bMessages.any { it is SyncMessage.ErrorReport && it.code == SyncErrorCode.INVALID_OBJECT && it.id != null })
+        assertNotNull("an independent document still syncs", b.adapter.snapshot(c.doc("other")))
+        assertTrue("the unverifiable base is reported, not applied", bc.a.received.values.any { it is SyncReceiptOutcome.Conflict })
+    }
+
     // Transition table
 
     private fun samples(e: WireUuid, h: Sha256Hex): Map<SyncMessageType, SyncMessage> = mapOf(
