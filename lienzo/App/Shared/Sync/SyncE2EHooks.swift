@@ -12,14 +12,23 @@ import MochilaSyncNet
 /// - `MOCHILA_SYNC_PORT=<n>`: a fixed listener port, so the harness can forward it;
 /// - `MOCHILA_SYNC_FREE_MB=<n>`: the free space this device reports (the screens read the same variable);
 /// - `MOCHILA_SYNC_DIAGNOSTICS=<file>`: append the redacted diagnostics lines to this file.
+/// - the identity lives in the throwaway library (`sync-e2e-identity/<app>.p256`), not in the login keychain: an
+///   ad-hoc signed Debug rebuild cannot read the item an earlier build stored without SecurityAgent's modal
+///   «… quiere usar información confidencial…», which blocks the app's main thread in an unattended run.
 /// These are the names sync/e2e sets (sync/e2e/README.md); the `MOCHILA_SYNC_E2E_*` spellings stay accepted as aliases.
 /// Reading the displayed QR and injecting a scanned one are hooks of the shared screens (SyncAccessibilityID.pairQR
 /// value and e2eQRInput).
 enum SyncE2EHooks {
     static func enabled(_ env: [String: String]) -> Bool { env["MOCHILA_SYNC_E2E"] == "1" }
 
+    /// `<library>/sync-e2e-identity`, next to the staging directory of the library.
+    static func identityDirectory(_ deps: SyncControllerDependencies) -> URL {
+        deps.stagingDirectory.deletingLastPathComponent().appendingPathComponent("sync-e2e-identity", isDirectory: true)
+    }
+
     static func apply(_ env: [String: String], to deps: inout SyncControllerDependencies) {
         guard enabled(env) else { return }
+        deps.identity = SyncKeyStorageIdentityProvider(storage: SyncFileKeyStorage(directory: identityDirectory(deps)))
         if let port = (env["MOCHILA_SYNC_PORT"] ?? env["MOCHILA_SYNC_E2E_PORT"]).flatMap(UInt16.init) { deps.lifecycle.listenPort = port }
         if let text = env["MOCHILA_SYNC_ENDPOINT"] ?? env["MOCHILA_SYNC_E2E_ENDPOINT"], let colon = text.lastIndex(of: ":"),
            let port = UInt16(text[text.index(after: colon)...]) {

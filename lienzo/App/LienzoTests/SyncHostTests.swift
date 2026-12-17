@@ -160,6 +160,14 @@ final class SyncE2EHookTests: XCTestCase {
         XCTAssertEqual(deps.qrEndpoint(1), SyncEndpoint(host: "10.0.2.2", port: 6000))
         XCTAssertEqual(deps.peerEndpoint, SyncEndpoint(host: "127.0.0.1", port: 6001))
         XCTAssertEqual(try deps.freeSpace.freeBytes(), 60_000_000)
+        // The identity is a file of the library, not the login keychain (no SecurityAgent prompt after a rebuild).
+        XCTAssertTrue((off.identity as? SyncKeyStorageIdentityProvider)?.storage is SyncKeychainKeyStorage)
+        let file = try XCTUnwrap((deps.identity as? SyncKeyStorageIdentityProvider)?.storage as? SyncFileKeyStorage)
+        XCTAssertEqual(file.directory.standardizedFileURL.path,
+                       deps.stagingDirectory.deletingLastPathComponent().appendingPathComponent("sync-e2e-identity").standardizedFileURL.path)
+        let first = try deps.identity.loadOrCreate(app: "lienzo")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.directory.appendingPathComponent("lienzo.p256").path))
+        XCTAssertEqual(try deps.identity.loadOrCreate(app: "lienzo").pin, first.pin)
     }
     #endif
 }

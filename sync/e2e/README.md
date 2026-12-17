@@ -116,6 +116,10 @@ property `mochila.sync.e2e`, set by the step test before the activity starts).
   `10.0.2.2:<port>`; an emulator listener is reached through `adb -s emulator-NNNN forward tcp:<host port> tcp:<port>`,
   at `127.0.0.1:<host port>` from the Mac and simulators and at `10.0.2.2:<host port>` from the other emulator. Real
   mDNS between emulators and the host is not exercised.
+- **Identity file**: the app keeps its sync identity in `<library>/sync-e2e-identity/<app>.p256` instead of the
+  Keychain. The Debug macOS app is ad-hoc signed, so every rebuild is a new code identity for the login keychain: reading
+  the item an earlier build stored makes SecurityAgent ask «… quiere usar información confidencial…», a modal prompt
+  that blocks the app's main thread (the step times out at «enable»). A throwaway library also gets a fresh identity.
 - **Free space**: `--free-mb N` sets `MOCHILA_SYNC_FREE_MB` / `mochila.sync.freeMB`.
 - **Diagnostics**: `MOCHILA_SYNC_DIAGNOSTICS` / `mochila.sync.diagnostics` names a file where the controller appends its
   redacted diagnostics lines (SyncDiagnostics). The zero-bytes check reads `bytesIn=` and `bytesOut=` from the last
