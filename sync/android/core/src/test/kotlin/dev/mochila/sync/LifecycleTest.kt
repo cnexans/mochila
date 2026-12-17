@@ -353,6 +353,40 @@ class LifecycleTest {
         assertEquals(0, failures)
     }
 
+    /** Swift twin `testANewerIncomingConnectionReplacesAStaleOne`. */
+    @Test
+    fun aNewerIncomingConnectionReplacesAStaleOne() {
+        val h = Harness(consent = true, trusted = listOf(PEER_A))
+        h.runner.hold = true
+        h.engine.handle(SyncLifecycleEvent.Foreground)
+        eventually { h.connector.listening }
+        val first = h.connector.deliverIncoming(PEER_A)
+        eventually { h.runner.started == 1 }
+        val second = h.connector.deliverIncoming(PEER_A)
+        assertFalse("the newer connection runs", second!!.closed)
+        eventually { h.runner.started == 2 }
+        assertTrue("the stale one is closed", first!!.closed)
+        h.runner.release()
+        eventually { h.engine.connectedPeers.isEmpty() }
+        assertEquals("the replaced round is not a failure", 0, h.engine.backoff(PEER_A).first)
+
+        val paused = Harness(consent = true, paused = true, trusted = listOf(PEER_A))
+        paused.runner.hold = true
+        paused.engine.handle(SyncLifecycleEvent.Foreground)
+        paused.engine.handle(SyncLifecycleEvent.ManualSync(PEER_A))
+        eventually { paused.connector.listening }
+        val stale = paused.connector.deliverIncoming(PEER_A)
+        eventually { paused.runner.started == 1 }
+        val redial = paused.connector.deliverIncoming(PEER_A)
+        assertFalse(redial!!.closed)
+        eventually { paused.runner.started == 2 }
+        assertTrue(stale!!.closed)
+        assertTrue("the replaced connection does not use up the encounter", paused.engine.state.manualEncounter)
+        paused.runner.release()
+        eventually { !paused.engine.state.manualEncounter }
+        assertTrue(paused.engine.state.paused)
+    }
+
     @Test
     fun duplicateConnectionKeepsTheOneInitiatedByTheLowerPin() {
         val low = Harness(localPin = LOW, consent = true)

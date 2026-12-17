@@ -267,7 +267,7 @@ Forgetting a device closes its open connections and drops its pin and grants. Co
 
 Decided 2026-12-16. Each device advertises the DNS-SD service `_mochila._tcp` in `local.`. The instance name is `mochila-` followed by 12 random lowercase hex digits. A new name is drawn every time advertising starts. The TXT record holds exactly two keys: `v` with the protocol major version (`1`) and `app` with the app ID. Browsers ignore services whose `app` differs or whose `v` is not `1`, and they ignore their own name. A discovered service never identifies a peer. The initiator learns which peer it reached only from the TLS pin. A connection that fails pinning means another device, and it does not count as a failed round.
 
-Only the lifecycle engine starts browsing, advertising, listening or connecting, and only while the consent policy allows it. For simultaneous connections between one pair, each side keeps the connection initiated by the lower pin, compared as lowercase hex. Failed rounds wait between half and all of min(cap, base·2^(n−1)) before retrying, with the default base 2 s and cap 300 s. A manual request ignores this delay.
+Only the lifecycle engine starts browsing, advertising, listening or connecting, and only while the consent policy allows it. For simultaneous connections between one pair, each side keeps the connection initiated by the lower pin, compared as lowercase hex. Two incoming connections from the same peer are not simultaneous: the peer only redials once its side of the older one is gone, so the newer one replaces the older (engine fixes round 1). Failed rounds wait between half and all of min(cap, base·2^(n−1)) before retrying, with the default base 2 s and cap 300 s. A manual request ignores this delay.
 
 ## Capacity estimate
 

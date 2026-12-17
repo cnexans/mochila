@@ -674,11 +674,14 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
             if st.paused, !(st.manualEncounter && pin == manualPeer) { return transport.close() }
             var p = peers[pin] ?? Peer()
             if let existing = p.connection {
-                if !existing.outgoing || Self.keepsOutgoing(localPin: localPin, peerPin: pin) {
-                    diagnostics.record("duplicate", [("peer", .peer(pin)), ("kept", .code(existing.outgoing ? "out" : "in"))])
+                // Outgoing against incoming: the connection initiated by the lower pin wins on both devices. Two
+                // incoming ones: the peer only redials once its side of the older one is gone (it paused, lost the
+                // network or timed out), so the newer one replaces it instead of failing at HELLO.
+                if existing.outgoing, Self.keepsOutgoing(localPin: localPin, peerPin: pin) {
+                    diagnostics.record("duplicate", [("peer", .peer(pin)), ("kept", .code("out"))])
                     return transport.close()
                 }
-                diagnostics.record("duplicate", [("peer", .peer(pin)), ("kept", .code("in"))])
+                diagnostics.record("duplicate", [("peer", .peer(pin)), ("kept", .code(existing.outgoing ? "in" : "newer"))])
                 existing.cancel()
             }
             p.retry?.cancel()

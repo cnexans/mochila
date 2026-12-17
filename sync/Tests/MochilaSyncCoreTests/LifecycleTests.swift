@@ -344,6 +344,40 @@ final class LifecycleTests: XCTestCase {
         XCTAssertFalse(SyncLifecycleEngine.keepsOutgoing(localPin: Self.high, peerPin: Self.peerA))
     }
 
+    /// A stale incoming connection (the peer already dropped its side) never blocks the peer's redial: the newer
+    /// incoming connection replaces it, also during the single encounter allowed while paused (Kotlin twin).
+    func testANewerIncomingConnectionReplacesAStaleOne() async throws {
+        let h = try Harness(consent: true, trusted: [Self.peerA])
+        h.runner.hold = true
+        h.engine.handle(.foreground)
+        await eventually { h.connector.listening }
+        let first = h.connector.deliverIncoming(from: Self.peerA)
+        await eventually { h.runner.started == 1 }
+        let second = h.connector.deliverIncoming(from: Self.peerA)
+        XCTAssertFalse(second?.isClosedForTest ?? true, "the newer connection runs")
+        await eventually { h.runner.started == 2 }
+        XCTAssertTrue(first?.isClosedForTest ?? false, "the stale one is closed")
+        h.runner.release()
+        await eventually { h.engine.connectedPeers.isEmpty }
+        XCTAssertEqual(h.engine.backoff(peer: Self.peerA).failures, 0, "the replaced round is not a failure")
+
+        let paused = try Harness(consent: true, paused: true, trusted: [Self.peerA])
+        paused.runner.hold = true
+        paused.engine.handle(.foreground)
+        paused.engine.handle(.manualSync(peer: Self.peerA))
+        await eventually { paused.connector.listening }
+        let stale = paused.connector.deliverIncoming(from: Self.peerA)
+        await eventually { paused.runner.started == 1 }
+        let redial = paused.connector.deliverIncoming(from: Self.peerA)
+        XCTAssertFalse(redial?.isClosedForTest ?? true)
+        await eventually { paused.runner.started == 2 }
+        XCTAssertTrue(stale?.isClosedForTest ?? false)
+        XCTAssertTrue(paused.engine.state.manualEncounter, "the replaced connection does not use up the encounter")
+        paused.runner.release()
+        await eventually { !paused.engine.state.manualEncounter }
+        XCTAssertTrue(paused.engine.state.paused)
+    }
+
     func testRoundsAreSerializedPerPeerAndTriggersDuringARoundCoalesce() async throws {
         let h = try Harness(consent: true, debounce: 1)
         h.runner.hold = true
