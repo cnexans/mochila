@@ -15,6 +15,8 @@ public final class SyncFakeAdapter: SyncAdapter {
     public var supportedTypes: [String]
     /// Throws from inside `apply`, as a crash before commit would.
     public var failApply = false
+    /// Tests: write the whole revision, then decline with this outcome instead of `.applied` (the engine must roll back).
+    public var declineAfterWriting: SyncApplyOutcome?
     /// Tests: other documents a deletion of the key also affects (a container's subtree).
     public var deleteAffects: [WireUUID: [WireUUID]] = [:]
     /// Tests: leave deleted documents out of `documents(in:)`, as an adapter that lists only live documents does.
@@ -295,7 +297,7 @@ public final class SyncFakeAdapter: SyncAdapter {
             let g = try bump()
             try sql.execute("UPDATE fake_docs SET dirty = ?, exported = ? WHERE doc = ?", [.int(g), .int(g), .text(other.string)])
         }
-        return .applied
+        return declineAfterWriting ?? .applied
     }
 
     // MARK: Review and trash (M25 and later)

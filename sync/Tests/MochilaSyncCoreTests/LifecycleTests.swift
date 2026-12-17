@@ -207,6 +207,29 @@ final class LifecycleTests: XCTestCase {
         XCTAssertEqual(h.traffic, before, "exactly one round")
     }
 
+    /// F-197: the peer kept its own outgoing dial (lower pin) and closed ours, then that dial failed against our closed
+    /// listener. A failed manual round must not use up the encounter: the backoff retry redials as the manual round.
+    func testAFailedManualRoundWhilePausedRetriesUntilItSucceeds() async throws {
+        let h = try Harness(consent: true, paused: true)
+        try h.peerAppears(Self.peerA)
+        h.runner.fail = true
+        h.engine.handle(.foreground)
+        h.engine.handle(.manualSync(peer: Self.peerA))
+        // A trigger that arrived while dialing (discovery) may redial at once; then only the backoff timer redials.
+        await eventually { h.runner.total >= 1 && h.engine.connectedPeers.isEmpty }
+        XCTAssertTrue(h.engine.state.manualEncounter, "a failed dial is not the encounter")
+        let failed = h.runner.total
+        h.runner.fail = false
+        h.clock.advance(by: 20)
+        await eventually { h.runner.total == failed + 1 }
+        XCTAssertEqual(h.runner.triggers(Self.peerA), Array(repeating: .manual, count: failed + 1))
+        await eventually { !h.engine.state.manualEncounter }
+        XCTAssertTrue(h.engine.state.paused)
+        h.clock.advance(by: 3600)
+        await settle()
+        XCTAssertEqual(h.runner.total, failed + 1, "one successful encounter, then nothing while paused")
+    }
+
     func testManualEncounterWhilePausedAcceptsOnlyTheNamedPeerIncomingAndTimesOut() async throws {
         let h = try Harness(consent: true, paused: true, trusted: [Self.peerA, Self.peerB])
         h.engine.handle(.foreground)
@@ -334,9 +357,11 @@ final class LifecycleTests: XCTestCase {
         await eventually { high.runner.started == 1 }
         let kept = high.connector.deliverIncoming(from: Self.peerA)
         XCTAssertFalse(kept?.isClosedForTest ?? true)
-        await eventually { high.runner.started == 2 }
         XCTAssertTrue(high.connector.outgoing.first?.isClosedForTest ?? false, "outgoing closed")
+        await settle()
+        XCTAssertEqual(high.runner.started, 1, "the kept round waits for the superseded one to end")
         high.runner.release()
+        await eventually { high.runner.started == 2 }
         await eventually { high.engine.connectedPeers.isEmpty }
         XCTAssertEqual(Set(high.runner.triggers(Self.peerA)), [.discovery, .incoming])
         XCTAssertEqual(high.engine.backoff(peer: Self.peerA).failures, 0, "the superseded round is not a failure")
@@ -355,9 +380,13 @@ final class LifecycleTests: XCTestCase {
         await eventually { h.runner.started == 1 }
         let second = h.connector.deliverIncoming(from: Self.peerA)
         XCTAssertFalse(second?.isClosedForTest ?? true, "the newer connection runs")
-        await eventually { h.runner.started == 2 }
         XCTAssertTrue(first?.isClosedForTest ?? false, "the stale one is closed")
+        // F-030: the held runner ignores cancellation, like a round inside its synchronous validate or apply step. The
+        // newer round (same per-peer staging) starts only after it ends: rounds are serialized per pair.
+        await settle()
+        XCTAssertEqual(h.runner.started, 1, "the newer round waits for the replaced one to end")
         h.runner.release()
+        await eventually { h.runner.started == 2 }
         await eventually { h.engine.connectedPeers.isEmpty }
         XCTAssertEqual(h.engine.backoff(peer: Self.peerA).failures, 0, "the replaced round is not a failure")
 
@@ -370,8 +399,10 @@ final class LifecycleTests: XCTestCase {
         await eventually { paused.runner.started == 1 }
         let redial = paused.connector.deliverIncoming(from: Self.peerA)
         XCTAssertFalse(redial?.isClosedForTest ?? true)
-        await eventually { paused.runner.started == 2 }
         XCTAssertTrue(stale?.isClosedForTest ?? false)
+        paused.runner.release()
+        paused.runner.hold = true  // hold the newer round too (it starts only after the stale one ended)
+        await eventually { paused.runner.started == 2 }
         XCTAssertTrue(paused.engine.state.manualEncounter, "the replaced connection does not use up the encounter")
         paused.runner.release()
         await eventually { !paused.engine.state.manualEncounter }

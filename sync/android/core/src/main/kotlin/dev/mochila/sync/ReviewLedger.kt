@@ -54,9 +54,14 @@ class SyncReviewLedger(
     /**
      * Stores the remote input of a review-mode plan whose manifest and closure are staged and validated (types,
      * scope, hashes, asset closure and capacity were checked as for apply). Returns the STORED receipt to send; a
-     * replay returns the same receipt without writing.
+     * replay returns the same receipt without writing. [history] is the remote ancestry fetched with WANT_HISTORY for
+     * this document; it is kept with the revision, so this device can serve it to a third device (relay duty).
      */
-    fun storeRemoteInput(plan: SyncMessage.Plan, revision: SyncStagedRevision): SyncStoredReceipt {
+    fun storeRemoteInput(
+        plan: SyncMessage.Plan,
+        revision: SyncStagedRevision,
+        history: List<SyncRevisionRecord> = emptyList(),
+    ): SyncStoredReceipt {
         SyncReceiptCheck.replay(plan, revision.peer, store.receipt(plan.id))?.let { return it }
         if (plan.mode != SyncPlanMode.REVIEW || revision.manifest.doc != plan.doc || revision.manifest.rev != plan.head ||
             revision.digest != plan.manifestHash || !revision.staging.contains(revision.digest)
@@ -73,6 +78,7 @@ class SyncReviewLedger(
             val review = base.copy(state = SyncReviewRecord.State.READY)
             adapter.storeReviewInput(revision, review)
             store.saveManifest(manifestBytes, revision.digest)
+            if (history.isNotEmpty()) store.saveHistory(plan.doc, history)
             val m = revision.manifest
             store.saveRevision(SyncStoredRevision(m.doc, m.rev, m.parents, revision.digest, m.kind, m.author))
             store.saveReview(review)

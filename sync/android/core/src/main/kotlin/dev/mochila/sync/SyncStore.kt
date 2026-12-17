@@ -69,6 +69,12 @@ interface SyncStore : SyncTrustStore {
     fun pendingTransfers(peer: Sha256Hex): List<SyncPendingTransfer>
     fun savePendingTransfer(transfer: SyncPendingTransfer)
     fun removePendingTransfer(plan: WireUuid, hash: Sha256Hex)
+    /** The peer's pending rows for one object, ordered by plan (one indexed lookup, not a scan of every row). */
+    fun pendingTransfers(peer: Sha256Hex, hash: Sha256Hex): List<SyncPendingTransfer> = pendingTransfers(peer).filter { it.hash == hash }
+    /** Removes the peer's rows of [plan] (when given) and every row of theirs for one of [hashes]. */
+    fun removePendingTransfers(peer: Sha256Hex, plan: WireUuid?, hashes: Set<Sha256Hex>) {
+        pendingTransfers(peer).filter { it.plan == plan || it.hash in hashes }.forEach { removePendingTransfer(it.plan, it.hash) }
+    }
 
     // Reviews
     fun reviews(): List<SyncReviewRecord>

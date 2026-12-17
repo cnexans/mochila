@@ -302,6 +302,27 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(try b.adapter.totalApplies(), 2)
     }
 
+    /// F-033: an adapter that writes and then declines (stale base, deferred) publishes nothing: the engine rolls the
+    /// transaction back and answers STALE_BASE; the retry applies once.
+    func testAnAdapterThatWritesAndThenDeclinesPublishesNothing() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1")
+        for outcome in [SyncApplyOutcome.staleBase, .deferred] {
+            b.adapter.declineAfterWriting = outcome
+            let r = await Sessions.run(a, b)
+            XCTAssertEqual(r.b.end, .done)
+            XCTAssertEqual(Array(r.a.sent.values), [.rejected(.staleBase)], "\(outcome)")
+            XCTAssertNil(try b.adapter.snapshot(a.doc("a1")), "\(outcome)")
+            XCTAssertEqual(try b.store.heads(doc: a.doc("a1")), [])
+            XCTAssertEqual(try b.adapter.totalApplies(), 0)
+        }
+        b.adapter.declineAfterWriting = nil
+        let retry = await Sessions.run(a, b)
+        XCTAssertEqual(retry.b.end, .done)
+        try assertConverged(a, b)
+        XCTAssertEqual(try b.adapter.totalApplies(), 1)
+    }
+
     func testWantingAnUnauthorizedHashGetsUnauthorizedAndClose() async throws {
         try Sessions.grantAll(a, b)
         try seed(a, "a1")
@@ -618,6 +639,51 @@ final class SessionTests: XCTestCase {
         XCTAssertTrue(bc.a.received.values.contains(.stored), "the unverifiable base is reviewed, not applied: \(bc.a.received)")
     }
 
+    /// F-034: the ancestry walk of documents this device does not hold is bounded per round (historyBudget x 4 WANT_HISTORY
+    /// requests) however many documents the peer advertises; the documents still arrive.
+    func testTheAncestryWalkOfNewDocumentsIsBoundedPerRound() async throws {
+        let c = try TestPeer("c", root: root)
+        try Sessions.grantAll(a, b, epoch: SyncIDs.label("epoch:ab"), also: [c.library])
+        try Sessions.grantAll(a, c, epoch: SyncIDs.label("epoch:ac"), also: [b.library])
+        // Five documents, each with three revisions on A that B has never seen.
+        let docs = (0..<5).map { a.doc("x\($0)") }
+        for (i, d) in docs.enumerated() { try a.adapter.createDoc(d, title: "X\(i)") }
+        for text in ["1", "2", "3"] {
+            for d in docs { try a.adapter.setNote(d, note: SyncIDs.label("n"), text: text) }
+            _ = await Sessions.run(a, c)
+        }
+        b.historyBudget = 2
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.b.end, .done)
+        let asked = r.bMessages.filter { if case .wantHistory = $0 { true } else { false } }.count
+        XCTAssertEqual(asked, 2 * SessionRunner.newAncestryFactor, "the walk stops at the per-round bound")
+        for d in docs { XCTAssertEqual(try b.store.heads(doc: d).first?.rev, try a.store.heads(doc: d).first?.rev) }
+    }
+
+    /// F-032: a review-mode plan keeps the remote ancestry it fetched with WANT_HISTORY, as an apply does, so this
+    /// device can later serve the stored remote revision's parents to a third device (relay duty).
+    func testAReviewKeepsTheRemoteAncestryItFetched() async throws {
+        let c = try TestPeer("c", root: root)
+        try Sessions.grantAll(a, b, epoch: SyncIDs.label("epoch:ab"), also: [c.library])
+        try Sessions.grantAll(a, c, epoch: SyncIDs.label("epoch:ac"), also: [b.library])
+        let doc = a.doc("x")
+        try a.adapter.createDoc(doc, title: "X")
+        try a.adapter.setNote(doc, note: SyncIDs.label("n"), text: "1")
+        _ = await Sessions.run(a, b)
+        // Two more revisions on A that B never sees (each round with C captures one).
+        try a.adapter.setNote(doc, note: SyncIDs.label("n"), text: "2")
+        _ = await Sessions.run(a, c)
+        try a.adapter.setNote(doc, note: SyncIDs.label("n"), text: "3")
+        _ = await Sessions.run(a, c)
+        try b.adapter.setNote(doc, note: SyncIDs.label("n"), text: "b")
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.b.end, .done)
+        XCTAssertEqual(Array(r.a.sent.values), [.stored], "divergent: the remote input is stored for review")
+        let remote = try XCTUnwrap(try a.store.heads(doc: doc).first?.rev)
+        XCTAssertEqual(try b.store.ancestry(doc: doc, from: remote, budget: 10).count, 3,
+                       "the stored remote revision keeps its fetched ancestry")
+    }
+
     /// Rounds with two peers start together after one edit: the edit becomes one revision, never two siblings.
     func testConcurrentRoundsWithTwoPeersCaptureOneRevisionPerEdit() async throws {
         let c = try TestPeer("c", root: root)
@@ -817,6 +883,36 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(r.b.end, .cancelled)
         let full = r.aSent.filter { $0.kind == .binary && $0.body.count == SyncFrameLimits.maxBinaryBody }.count
         XCTAssertEqual(full, 1, "the rest of the object is not streamed")
+        let tail = r.aMessages.suffix(2)
+        XCTAssertEqual(tail.first, .scope(SyncMessage.Scope(epoch: Sessions.epoch, state: .revoke)))
+        if case .cancel? = tail.last {} else { XCTFail("CANCEL follows SCOPE(revoke): \(tail)") }
+        XCTAssertNil(try b.activeGrant(a), "the receiver revoked too")
+        XCTAssertNil(try b.adapter.snapshot(a.doc("a1")))
+    }
+
+    /// F-031: a revoke the sender sees at a WANT, before any DATA, still sends SCOPE(revoke) then CANCEL for the plan
+    /// (the plan counts as in flight from the WANT on), and the receiver revokes too.
+    func testASenderRevokeSeenAtAWantSendsScopeRevokeThenCancel() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1")
+        final class Revoker: @unchecked Sendable {
+            let store: SQLSyncStore, peer: SHA256Hex
+            var done = false
+            init(_ store: SQLSyncStore, _ peer: SHA256Hex) { self.store = store; self.peer = peer }
+            func check(_ f: SyncFrame) -> Bool {
+                if !done, f.kind == .json, case .want? = try? SyncMessageCodec.decode(f.body),
+                   var g = try? store.grants(peer: peer).first(where: { $0.state == .active }) {
+                    done = true
+                    g.state = .revoked
+                    try? store.saveGrant(g)
+                }
+                return false
+            }
+        }
+        let r = await Sessions.run(a, b, faultsB: .init(closeWhen: Revoker(a.store, b.pin).check))
+        XCTAssertEqual(r.a.end, .cancelled)
+        XCTAssertEqual(r.b.end, .cancelled)
+        XCTAssertFalse(r.aMessages.contains { if case .data = $0 { true } else { false } }, "no DATA after the revoke")
         let tail = r.aMessages.suffix(2)
         XCTAssertEqual(tail.first, .scope(SyncMessage.Scope(epoch: Sessions.epoch, state: .revoke)))
         if case .cancel? = tail.last {} else { XCTFail("CANCEL follows SCOPE(revoke): \(tail)") }

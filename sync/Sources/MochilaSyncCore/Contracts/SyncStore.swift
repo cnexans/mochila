@@ -86,6 +86,10 @@ public protocol SyncStore: SyncTrustStore {
     func pendingTransfers(peer: SHA256Hex) throws -> [SyncPendingTransfer]
     func savePendingTransfer(_ transfer: SyncPendingTransfer) throws
     func removePendingTransfer(plan: WireUUID, hash: SHA256Hex) throws
+    /// The peer's pending rows for one object, ordered by plan (one indexed lookup, not a scan of every row).
+    func pendingTransfers(peer: SHA256Hex, hash: SHA256Hex) throws -> [SyncPendingTransfer]
+    /// Removes the peer's rows of `plan` (when given) and every row of theirs for one of `hashes`.
+    func removePendingTransfers(peer: SHA256Hex, plan: WireUUID?, hashes: Set<SHA256Hex>) throws
 
     // MARK: Reviews
 
@@ -112,6 +116,16 @@ public protocol SyncStore: SyncTrustStore {
 }
 
 extension SyncStore {
+    public func pendingTransfers(peer: SHA256Hex, hash: SHA256Hex) throws -> [SyncPendingTransfer] {
+        try pendingTransfers(peer: peer).filter { $0.hash == hash }
+    }
+
+    public func removePendingTransfers(peer: SHA256Hex, plan: WireUUID?, hashes: Set<SHA256Hex>) throws {
+        for t in try pendingTransfers(peer: peer) where t.plan == plan || hashes.contains(t.hash) {
+            try removePendingTransfer(plan: t.plan, hash: t.hash)
+        }
+    }
+
     public func grants(peer: SHA256Hex) throws -> [SyncGrant] { try grant(peer: peer).map { [$0] } ?? [] }
     public func generationCursor() throws -> Int64 { throw SyncNotImplemented("generationCursor") }
     public func setGenerationCursor(_ generation: Int64) throws { throw SyncNotImplemented("setGenerationCursor") }

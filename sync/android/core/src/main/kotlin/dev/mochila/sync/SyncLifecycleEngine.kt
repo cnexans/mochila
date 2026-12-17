@@ -582,7 +582,10 @@ class SyncLifecycleEngine(
                 "round", "peer" to SyncDiagnosticValue.Peer(pin), "dir" to code(if (connection.outgoing) "out" else "in"),
                 "outcome" to code(outcome.name.lowercase()), "failures" to SyncDiagnosticValue.Count(p.failures.toLong()),
             )
-            if (inManualEncounter(pin) && outcome != Outcome.NOT_FOUND) {
+            // Only a successful round is the encounter. A failed dial is not: the peer may have kept its own doomed
+            // outgoing connection (lower pin) while this side was still closed to it. Inside the encounter the backoff
+            // retry redials as the manual round until it succeeds or the manual timeout ends the encounter.
+            if (inManualEncounter(pin) && outcome == Outcome.SUCCESS) {
                 endManualEncounter(true)
                 notifyChange()
             } else {
@@ -611,6 +614,8 @@ class SyncLifecycleEngine(
             if (SyncActivity.EXCHANGE !in allowed()) return transport.close()
             if (st.paused && !inManualEncounter(pin)) return transport.close()
             val p = peers.getOrPut(pin) { Peer() }
+            // Rounds are serialized per pair (Swift twin documents why): the new round waits for the replaced one.
+            var previous: Job? = null
             p.connection?.let { existing ->
                 // Outgoing against incoming: the lower pin's connection wins. Two incoming: the newer one replaces the
                 // older (Swift twin documents why).
@@ -620,6 +625,7 @@ class SyncLifecycleEngine(
                 }
                 log("duplicate", "peer" to SyncDiagnosticValue.Peer(pin), "kept" to code(if (existing.outgoing) "in" else "newer"))
                 existing.cancel()
+                previous = existing.job
             }
             p.retry?.cancel()
             p.retry = null
@@ -628,9 +634,11 @@ class SyncLifecycleEngine(
             connection.transport = transport
             p.connection = connection
             log("round", "peer" to SyncDiagnosticValue.Peer(pin), "trigger" to code(SyncRoundTrigger.INCOMING.wire), "dir" to code("in"))
+            val waitFor = previous
             connection.job = scope.launch {
                 var outcome = Outcome.SUCCESS
                 try {
+                    waitFor?.join()
                     runner.runRound(pin, transport, SyncRoundTrigger.INCOMING)
                 } catch (e: Exception) {
                     outcome = Outcome.FAILURE

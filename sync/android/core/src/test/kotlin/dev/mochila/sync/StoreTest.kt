@@ -110,6 +110,22 @@ class StoreTest {
         assertEquals(uuid("a"), s.logicalId("card", "1"))
     }
 
+    /** The per-object lookup and per-plan removal the session uses instead of scanning every pending row. */
+    @Test
+    fun pendingLookupsAndRemovalAreKeyedByPeerHashAndPlan() {
+        val s = store()
+        val (p1, p2, p3) = listOf(uuid("plan:1"), uuid("plan:2"), uuid("plan:3"))
+        fun t(plan: WireUuid, peer: String, obj: String) = SyncPendingTransfer(plan, hash(peer), hash(obj), 10, 5)
+        listOf(t(p2, "peer", "x"), t(p1, "peer", "x"), t(p1, "peer", "y"), t(p2, "peer", "z"), t(p3, "other", "x")).forEach(s::savePendingTransfer)
+        assertEquals(listOf(t(p1, "peer", "x"), t(p2, "peer", "x")), s.pendingTransfers(hash("peer"), hash("x")))
+        assertEquals(emptyList<SyncPendingTransfer>(), s.pendingTransfers(hash("peer"), hash("w")))
+        s.removePendingTransfers(hash("peer"), p1, setOf(hash("z")))
+        assertEquals(listOf(t(p2, "peer", "x")), s.pendingTransfers(hash("peer")))
+        s.removePendingTransfers(hash("peer"), null, setOf(hash("x")))
+        assertEquals(emptyList<SyncPendingTransfer>(), s.pendingTransfers(hash("peer")))
+        assertEquals(listOf(t(p3, "other", "x")), s.pendingTransfers(hash("other")))
+    }
+
     @Test
     fun stagedPrefixSurvivesAReopen() {
         val dir = Files.createTempDirectory("store").toFile()

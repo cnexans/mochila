@@ -76,8 +76,10 @@ public final class SyncReviewLedger {
 
     /// Stores the remote input of a review-mode plan whose manifest and closure are staged and validated (types,
     /// scope, hashes, asset closure and capacity were checked as for apply). Returns the STORED receipt to send; a
-    /// replay returns the same receipt without writing.
-    public func storeRemoteInput(plan: SyncMessage.Plan, revision: SyncStagedRevision) throws -> SyncStoredReceipt {
+    /// replay returns the same receipt without writing. `history` is the remote ancestry fetched with WANT_HISTORY for
+    /// this document; it is kept with the revision, so this device can serve it to a third device (relay duty).
+    public func storeRemoteInput(plan: SyncMessage.Plan, revision: SyncStagedRevision,
+                                 history: [SyncRevisionRecord] = []) throws -> SyncStoredReceipt {
         if let stored = try SyncReceiptCheck.replay(plan, peer: revision.peer, stored: store.receipt(plan: plan.id)) {
             return stored
         }
@@ -99,6 +101,7 @@ public final class SyncReviewLedger {
             review.state = .ready
             try adapter.storeReviewInput(revision, review: review)
             try store.saveManifest(manifestBytes, digest: revision.digest)
+            if !history.isEmpty { try store.saveHistory(doc: plan.doc, records: history) }
             let m = revision.manifest
             try store.saveRevision(SyncStoredRevision(doc: m.doc, rev: m.rev, parents: m.parents,
                                                       digest: revision.digest, kind: m.kind, author: m.author))

@@ -45,6 +45,7 @@ final class TestPeer {
     var maxObjectBytes = 1 << 31
     var maxManifestBytes = SyncSessionConfiguration.defaultMaxManifestBytes
     var maxPeerEntries = SyncSessionConfiguration.defaultMaxPeerEntries
+    var historyBudget = SyncRevisionGraph.maxRevisionsPerRound
 
     init(_ name: String, root: URL) throws {
         self.name = name
@@ -62,8 +63,9 @@ final class TestPeer {
     var staging: URL { dir.appendingPathComponent("staging") }
 
     func session(clock: SyncClock = SyncSystemClock()) -> SyncSession {
-        let config = SyncSessionConfiguration(app: app, adapterVersion: adapterVersion, maxObjectBytes: maxObjectBytes,
+        var config = SyncSessionConfiguration(app: app, adapterVersion: adapterVersion, maxObjectBytes: maxObjectBytes,
                                               maxManifestBytes: maxManifestBytes, localPin: pin, maxPeerEntries: maxPeerEntries)
+        config.historyBudget = historyBudget
         let ctx = SyncSessionContext(configuration: config, store: store, adapter: adapter,
                                      estimator: SyncDefaultCapacityEstimator(safetyReserveBytes: 0), freeSpace: free, hooks: hooks,
                                      stagingDirectory: staging)

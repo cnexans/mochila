@@ -303,13 +303,19 @@ final class SyncControllerTests: XCTestCase {
         await pad.controller.perform(.approveSelection(peer: macPin))
         try await eventually("document received", timeout: 20) { (try? pad.adapter.allDocs()) == [doc] }
         try await eventually("commit reported") { pad.committed.contains(doc) }
-        // The e2e harness reads the document bytes of each session from the redacted diagnostics.
-        try await eventually("session diagnostics") {
-            pad.controller.diagnosticsLines.contains { $0.hasPrefix("sync session peer=peer-") && $0.contains("end=done") }
+        // The e2e harness reads the document bytes of each session from the redacted diagnostics. Automatic rounds
+        // with nothing to move may follow (bytesIn=0), so look for the round that carried the document, not the last.
+        func bytesIn(_ line: String) -> Int {
+            line.split(separator: " ").first { $0.hasPrefix("bytesIn=") }.flatMap { Int($0.dropFirst(8)) } ?? 0
         }
-        let session = try XCTUnwrap(pad.controller.diagnosticsLines.last { $0.hasPrefix("sync session ") })
-        let bytesIn = session.split(separator: " ").first { $0.hasPrefix("bytesIn=") }.flatMap { Int($0.dropFirst(8)) }
-        XCTAssertGreaterThan(bytesIn ?? 0, 0, session)
+        func carrier() -> String? {
+            pad.controller.diagnosticsLines.first {
+                $0.hasPrefix("sync session peer=peer-") && $0.contains("end=done") && bytesIn($0) > 0
+            }
+        }
+        try await eventually("session diagnostics", timeout: 20) { carrier() != nil }
+        let session = try XCTUnwrap(carrier())
+        XCTAssertGreaterThan(bytesIn(session), 0, session)
         XCTAssertTrue(session.contains(" bytesOut="), session)
         XCTAssertFalse(session.contains(macPin.string.prefix(12)), "pins never reach diagnostics")
 
@@ -332,7 +338,13 @@ final class SyncControllerTests: XCTestCase {
         try mac.adapter.setNote(doc, note: .random(), text: "otra línea")
         let before = try pad.adapter.totalApplies()
         await pad.controller.perform(.syncNow(peer: macPin))
-        try await eventually("manual round", timeout: 20) { (try? pad.adapter.totalApplies()) ?? 0 > before }
+        do {
+            try await eventually("manual round", timeout: 20) { (try? pad.adapter.totalApplies()) ?? 0 > before }
+        } catch {
+            print("MAC DIAGNOSTICS\n" + mac.controller.diagnosticsLines.joined(separator: "\n"))
+            print("PAD DIAGNOSTICS\n" + pad.controller.diagnosticsLines.joined(separator: "\n"))
+            throw error
+        }
         XCTAssertTrue(pad.controller.state.paused)
         try await eventually("manual encounter ends") { pad.controller.activity == [] }
 

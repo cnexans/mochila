@@ -395,8 +395,8 @@ public final class SQLSyncStore: SyncStore {
     }
 
     /// Saves the durable outcome of a plan. A reused plan ID with different peer, doc, head or manifest throws
-    /// `receiptMismatch`; an existing final outcome (committed, stored, conflict) is kept, so replay is stable; a
-    /// rejection may be replaced by a later outcome.
+    /// `receiptMismatch`. Committed and stored are final and kept, so replay is stable; a conflict or a rejection is
+    /// replaced by the next decision (WIRE «Session engine» 10: a held deletion is retried).
     public func saveReceipt(_ receipt: SyncStoredReceipt) throws {
         try sql.transaction {
             if let old = try self.receipt(plan: receipt.plan) {
@@ -475,6 +475,20 @@ public final class SQLSyncStore: SyncStore {
 
     public func removePendingTransfer(plan: WireUUID, hash: SHA256Hex) throws {
         try sql.execute("DELETE FROM mochila_sync_pending WHERE plan = ? AND hash = ?", [.text(plan.string), .text(hash.string)])
+    }
+
+    public func pendingTransfers(peer: SHA256Hex, hash: SHA256Hex) throws -> [SyncPendingTransfer] {
+        try sql.query("SELECT * FROM mochila_sync_pending WHERE peer = ? AND hash = ? ORDER BY plan",
+                      [.text(peer.string), .text(hash.string)]).map(pending(row:))
+    }
+
+    public func removePendingTransfers(peer: SHA256Hex, plan: WireUUID?, hashes: Set<SHA256Hex>) throws {
+        if let plan {
+            try sql.execute("DELETE FROM mochila_sync_pending WHERE peer = ? AND plan = ?", [.text(peer.string), .text(plan.string)])
+        }
+        for hash in hashes {
+            try sql.execute("DELETE FROM mochila_sync_pending WHERE peer = ? AND hash = ?", [.text(peer.string), .text(hash.string)])
+        }
     }
 
     // MARK: Reviews

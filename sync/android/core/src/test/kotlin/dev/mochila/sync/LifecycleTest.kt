@@ -248,6 +248,29 @@ class LifecycleTest {
         assertEquals("exactly one round", before, h.traffic)
     }
 
+    /** F-197: a failed manual round while paused does not use up the encounter; the backoff retry redials as manual. */
+    @Test
+    fun aFailedManualRoundWhilePausedRetriesUntilItSucceeds() {
+        val h = Harness(consent = true, paused = true)
+        h.peerAppears(PEER_A)
+        h.runner.fail = true
+        h.engine.handle(SyncLifecycleEvent.Foreground)
+        h.engine.handle(SyncLifecycleEvent.ManualSync(PEER_A))
+        // A trigger that arrived while dialing (discovery) may redial at once; then only the backoff timer redials.
+        eventually { h.runner.total >= 1 && h.engine.connectedPeers.isEmpty() }
+        assertTrue("a failed dial is not the encounter", h.engine.state.manualEncounter)
+        val failed = h.runner.total
+        h.runner.fail = false
+        h.clock.advance(20_000)
+        eventually { h.runner.total == failed + 1 }
+        assertEquals(List(failed + 1) { SyncRoundTrigger.MANUAL }, h.runner.triggers(PEER_A))
+        eventually { !h.engine.state.manualEncounter }
+        assertTrue(h.engine.state.paused)
+        h.clock.advance(3_600_000)
+        settle()
+        assertEquals("one successful encounter, then nothing while paused", failed + 1, h.runner.total)
+    }
+
     @Test
     fun manualEncounterWhilePausedAcceptsOnlyTheNamedPeerAndTimesOut() {
         val h = Harness(consent = true, paused = true, trusted = listOf(PEER_A, PEER_B))
@@ -351,6 +374,30 @@ class LifecycleTest {
         assertEquals(0L, h.engine.backoff(PEER_A).second)
         failures = h.engine.backoff(PEER_A).first
         assertEquals(0, failures)
+    }
+
+    /**
+     * F-030: a replaced round that does not stop at once (inside its synchronous validate or apply step, sharing the
+     * per-peer staging directory) delays the newer round until it ends: rounds are serialized per pair.
+     */
+    @Test
+    fun aReplacingRoundWaitsForTheReplacedOneToEnd() {
+        val h = Harness(consent = true, trusted = listOf(PEER_A))
+        h.runner.hold = true
+        h.runner.uncancellable = true
+        h.engine.handle(SyncLifecycleEvent.Foreground)
+        eventually { h.connector.listening }
+        val first = h.connector.deliverIncoming(PEER_A)
+        eventually { h.runner.started == 1 }
+        val second = h.connector.deliverIncoming(PEER_A)
+        assertFalse("the newer connection is kept", second!!.closed)
+        assertTrue("the stale one is closed", first!!.closed)
+        settle()
+        assertEquals("the newer round waits for the replaced one to end", 1, h.runner.started)
+        h.runner.release()
+        eventually { h.runner.started == 2 }
+        eventually { h.engine.connectedPeers.isEmpty() }
+        assertEquals(0, h.engine.backoff(PEER_A).first)
     }
 
     /** Swift twin `testANewerIncomingConnectionReplacesAStaleOne`. */
@@ -628,6 +675,8 @@ class FakeRunner : SyncRoundRunner {
     private val waiting = mutableListOf<CompletableDeferred<Unit>>()
     @Volatile var hold = false
     @Volatile var fail = false
+    /** A held round ignores cancellation, like a round inside its synchronous validate or apply step. */
+    @Volatile var uncancellable = false
     @Volatile var started = 0
         private set
     val total: Int get() = synchronized(this) { log.size }
@@ -647,7 +696,9 @@ class FakeRunner : SyncRoundRunner {
             started += 1
             if (hold) CompletableDeferred<Unit>().also { waiting += it } else null
         }
-        gate?.await()
+        if (gate != null) {
+            if (uncancellable) kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { gate.await() } else gate.await()
+        }
         val failing = synchronized(this) {
             log += peer to trigger
             fail

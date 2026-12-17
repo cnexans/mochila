@@ -114,6 +114,8 @@ private class PlanFailure(val code: SyncErrorCode) : Exception()
 
 /** Rolls the apply transaction back: the applied document would fall outside the session's agreed scope. */
 private class OutOfScope : Exception()
+/** Rolls the apply transaction back: the adapter declined (stale base, deferred) after possibly writing something. */
+private class NotApplied : Exception()
 
 internal class SessionRunner(
     private val session: SyncSession,
@@ -482,6 +484,9 @@ internal class SessionRunner(
 
         /** Most WANT_HISTORY requests outstanding at once. */
         const val HISTORY_WINDOW = 64
+
+        /** The ancestry walk of new documents asks for at most historyBudget times this many revisions per round. */
+        const val NEW_ANCESTRY_FACTOR = 4
         private val CAPTURE_LOCK = Any()
 
         /** Saturating sum of announced object lengths: a hostile total never wraps. */
@@ -836,9 +841,13 @@ internal class SessionRunner(
 
     /** A document new to this device arrives with its ancestry (up to the per-round bound). Swift twin documents it. */
     private suspend fun fetchNewAncestry() {
+        // Bounded before allocation (Swift twin documents it): admissible documents only, at most
+        // historyBudget * NEW_ANCESTRY_FACTOR revisions per round however many documents the peer advertises.
+        val cap = config.historyBudget * NEW_ANCESTRY_FACTOR
         val count = HashMap<WireUuid, Int>()
-        var frontier = theirHeads.keys.sorted().filter { d -> myHeads[d] == null && store.heads(d).isEmpty() }
-            .map { SyncMessage.WantHistory(it, theirHeads[it]!!.rev) }
+        var frontier = theirHeads.keys.sorted().filter { d -> myHeads[d] == null && store.heads(d).isEmpty() && couldAdmitNew(d) }
+            .take(cap).map { SyncMessage.WantHistory(it, theirHeads[it]!!.rev) }
+        var total = frontier.size
         val asked = frontier.map { it.rev }.toHashSet()
         frontier.forEach { count[it.doc] = 1 }
         while (frontier.isNotEmpty()) {
@@ -849,9 +858,10 @@ internal class SessionRunner(
                 for (record in learned[d]!!) {
                     if (record.rev in before) continue
                     for (parent in record.parents) {
-                        if ((count[d] ?: 0) >= config.historyBudget) continue
+                        if ((count[d] ?: 0) >= config.historyBudget || total >= cap) continue
                         if (!asked.add(parent) || store.ancestry(d, parent, 1).isNotEmpty()) continue
                         count[d] = (count[d] ?: 0) + 1
+                        total += 1
                         next += SyncMessage.WantHistory(d, parent)
                     }
                 }
@@ -973,7 +983,7 @@ internal class SessionRunner(
 
     private fun heldBytes(hash: Sha256Hex, bytes: Long): Long {
         if (runCatching { adapter.holds(hash) }.getOrDefault(false)) return bytes
-        val t = runCatching { store.pendingTransfers(peer).firstOrNull { it.hash == hash } }.getOrNull() ?: return 0
+        val t = runCatching { store.pendingTransfers(peer, hash).firstOrNull() }.getOrNull() ?: return 0
         return if (staging.stagedLength(hash) >= t.received) t.received else 0
     }
 
@@ -1018,11 +1028,12 @@ internal class SessionRunner(
                     val first = wanted[m.hash]
                     if (first == null) wanted[m.hash] = m.offset
                     else if (first == 0L || m.offset != 0L || !restarted.add(m.hash)) bad()
+                    // In flight from the WANT on: a local scope change seen here still CANCELs the plan (WIRE 6).
+                    inFlight = p.plan.id
                     if (!epochStillActive()) stopForLocalScopeChange()
                     if (m.hash == p.plan.manifestHash) authorized += sizes.keys
                     send(SyncMessage.DataHeader(m.hash, m.offset, size - m.offset))
                     var offset = m.offset
-                    inFlight = p.plan.id
                     while (offset < size) {
                         // A local revocation stops the object mid-stream: SCOPE(revoke), then CANCEL.
                         if (offset > m.offset && !epochStillActive()) stopForLocalScopeChange()
@@ -1107,14 +1118,14 @@ internal class SessionRunner(
      */
     private suspend fun storeReview(p: SyncMessage.Plan, staged: SyncStagedRevision, closure: Collection<Sha256Hex>) {
         val receipt = try {
-            synchronized(CAPTURE_LOCK) { SyncReviewLedger(store, adapter, session.clock::nowMillis).storeRemoteInput(p, staged) }
+            synchronized(CAPTURE_LOCK) { SyncReviewLedger(store, adapter, session.clock::nowMillis).storeRemoteInput(p, staged, learned[p.doc].orEmpty()) }
         } catch (e: SyncAdapterException) {
             throw PlanFailure(e.code)
         } catch (e: SyncReconcileException) {
             throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
         }
         val done = closure.toSet() + p.manifestHash
-        store.pendingTransfers(peer).filter { it.plan == p.id || it.hash in done }.forEach { store.removePendingTransfer(it.plan, it.hash) }
+        store.removePendingTransfers(peer, p.id, done)
         for (hash in done) staging.remove(hash)
         store.reviews().firstOrNull { it.doc == p.doc && it.peer == peer && it.remoteHead == p.head }?.let {
             event(SyncSessionEvent.ReviewOpened(it.id, p.doc))
@@ -1206,8 +1217,8 @@ internal class SessionRunner(
                     // Documents a local edit already changed since the capture are never recorded as side effects.
                     val edited = dirty.filter { !onlySideEffects(it) }.toSet()
                     val before = adapter.generation()
-                    val o = adapter.apply(staged, p.base)
-                    if (o != SyncApplyOutcome.APPLIED) return@transaction o
+                    // Whatever the adapter wrote before declining rolls back with the transaction (no partial publication).
+                    if (adapter.apply(staged, p.base) != SyncApplyOutcome.APPLIED) throw NotApplied()
                     // Read the feed before the generation: reading it may mark documents under a new generation (a
                     // Lienzo board re-entering the scope when this apply adopts it), a side effect of this apply too.
                     val implied = adapter.changes(before).documents
@@ -1227,10 +1238,12 @@ internal class SessionRunner(
                     }
                     store.saveReceipt(receipt)
                     val done = manifest.records.flatMap { r -> listOf(r.hash) + r.assets.map { it.hash } }.toSet() + p.manifestHash
-                    store.pendingTransfers(peer).filter { it.plan == p.id || it.hash in done }.forEach { store.removePendingTransfer(it.plan, it.hash) }
+                    store.removePendingTransfers(peer, p.id, done)
                     SyncApplyOutcome.APPLIED
                 }
             }
+        } catch (e: NotApplied) {
+            throw PlanFailure(SyncErrorCode.STALE_BASE)
         } catch (e: OutOfScope) {
             throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
         } catch (e: SyncAdapterException) {
@@ -1269,7 +1282,7 @@ internal class SessionRunner(
     private suspend fun fetchObject(p: SyncMessage.Plan, hash: Sha256Hex, size: Long) {
         fun bad(): Nothing = throw SessionStop.Send(SyncErrorCode.PROTOCOL)
         // Staging is keyed by hash, so a verified prefix is reused whichever plan fetched it.
-        val prior = store.pendingTransfers(peer).firstOrNull { it.hash == hash && it.bytes == size }
+        val prior = store.pendingTransfers(peer, hash).firstOrNull { it.bytes == size }
         var offset = 0L
         if (prior != null && prior.bytes == size && staging.stagedLength(hash) >= prior.received) offset = prior.received
         for (attempt in 0 until 2) {
@@ -1307,7 +1320,7 @@ internal class SessionRunner(
                                 return
                             }
                             staging.remove(hash)
-                            store.pendingTransfers(peer).filter { it.hash == hash }.forEach { store.removePendingTransfer(it.plan, it.hash) }
+                            store.removePendingTransfers(peer, null, setOf(hash))
                             if (offset == 0L || attempt == 1) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
                             offset = 0
                             restart = true

@@ -137,6 +137,26 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(try s.allPendingTransfers(), [])
     }
 
+    /// The per-object lookup and the per-plan removal the session uses instead of scanning every pending row
+    /// (a 600-object plan used to rescan all rows once per object). They never touch another peer's rows.
+    func testPendingLookupsAndRemovalAreKeyedByPeerHashAndPlan() throws {
+        let s = try store()
+        let (p1, p2, p3, other) = (Self.uuid("plan:1"), Self.uuid("plan:2"), Self.uuid("plan:3"), Self.hash("other"))
+        func t(_ plan: WireUUID, _ peer: String, _ obj: String) -> SyncPendingTransfer {
+            SyncPendingTransfer(plan: plan, peer: Self.hash(peer), hash: Self.hash(obj), bytes: 10, received: 5)
+        }
+        for row in [t(p2, "peer", "x"), t(p1, "peer", "x"), t(p1, "peer", "y"), t(p2, "peer", "z"), t(p3, "other", "x")] {
+            try s.savePendingTransfer(row)
+        }
+        XCTAssertEqual(try s.pendingTransfers(peer: Self.hash("peer"), hash: Self.hash("x")), [t(p1, "peer", "x"), t(p2, "peer", "x")])
+        XCTAssertEqual(try s.pendingTransfers(peer: Self.hash("peer"), hash: Self.hash("w")), [])
+        try s.removePendingTransfers(peer: Self.hash("peer"), plan: p1, hashes: [Self.hash("z")])
+        XCTAssertEqual(try s.pendingTransfers(peer: Self.hash("peer")), [t(p2, "peer", "x")])
+        try s.removePendingTransfers(peer: Self.hash("peer"), plan: nil, hashes: [Self.hash("x")])
+        XCTAssertEqual(try s.pendingTransfers(peer: Self.hash("peer")), [])
+        XCTAssertEqual(try s.pendingTransfers(peer: other), [t(p3, "other", "x")])
+    }
+
     func testAncestryIsBoundedAt4096() throws {
         let s = try store()
         let doc = Self.uuid("doc:long")

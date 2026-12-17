@@ -312,6 +312,26 @@ class SessionTest {
         assertEquals(2, b.adapter.totalApplies())
     }
 
+    /** F-033: an adapter that writes and then declines publishes nothing; the engine rolls back and answers STALE_BASE. */
+    @Test
+    fun anAdapterThatWritesAndThenDeclinesPublishesNothing() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1")
+        for (outcome in listOf(SyncApplyOutcome.STALE_BASE, SyncApplyOutcome.DEFERRED)) {
+            b.adapter.declineAfterWriting = outcome
+            val r = Sessions.run(a, b)
+            assertEquals(SyncSessionSummary.End.Done, r.b.end)
+            assertEquals("$outcome", listOf(SyncReceiptOutcome.Rejected(SyncErrorCode.STALE_BASE)), r.a.sent.values.toList())
+            assertNull("$outcome", b.adapter.snapshot(a.doc("a1")))
+            assertEquals(emptyList<SyncStoredRevision>(), b.store.heads(a.doc("a1")))
+            assertEquals(0, b.adapter.totalApplies())
+        }
+        b.adapter.declineAfterWriting = null
+        assertEquals(SyncSessionSummary.End.Done, Sessions.run(a, b).b.end)
+        assertConverged(a, b)
+        assertEquals(1, b.adapter.totalApplies())
+    }
+
     @Test
     fun wantingAnUnauthorizedHashGetsUnauthorizedAndClose() = runBlocking {
         Sessions.grantAll(a, b)
@@ -573,6 +593,48 @@ class SessionTest {
         assertConverged(b, c)
     }
 
+    /** F-034: the ancestry walk of documents this device does not hold is bounded per round; the documents still arrive. */
+    @Test
+    fun theAncestryWalkOfNewDocumentsIsBoundedPerRound() = runBlocking {
+        val c = TestPeer("c", root)
+        Sessions.grantAll(a, b, SyncIds.label("epoch:ab"), listOf(c.library))
+        Sessions.grantAll(a, c, SyncIds.label("epoch:ac"), listOf(b.library))
+        val docs = (0 until 5).map { a.doc("x$it") }
+        docs.forEachIndexed { i, d -> a.adapter.createDoc(d, "X$i") }
+        for (text in listOf("1", "2", "3")) {
+            for (d in docs) a.adapter.setNote(d, SyncIds.label("n"), text)
+            Sessions.run(a, c)
+        }
+        b.historyBudget = 2
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, r.b.end)
+        assertEquals("the walk stops at the per-round bound", 2 * SessionRunner.NEW_ANCESTRY_FACTOR,
+            r.bMessages.count { it is SyncMessage.WantHistory })
+        for (d in docs) assertEquals(a.store.heads(d).first().rev, b.store.heads(d).first().rev)
+    }
+
+    /** F-032: a review-mode plan keeps the remote ancestry it fetched with WANT_HISTORY (relay duty). */
+    @Test
+    fun aReviewKeepsTheRemoteAncestryItFetched() = runBlocking {
+        val c = TestPeer("c", root)
+        Sessions.grantAll(a, b, SyncIds.label("epoch:ab"), listOf(c.library))
+        Sessions.grantAll(a, c, SyncIds.label("epoch:ac"), listOf(b.library))
+        val doc = a.doc("x")
+        a.adapter.createDoc(doc, "X")
+        a.adapter.setNote(doc, SyncIds.label("n"), "1")
+        Sessions.run(a, b)
+        a.adapter.setNote(doc, SyncIds.label("n"), "2")
+        Sessions.run(a, c)
+        a.adapter.setNote(doc, SyncIds.label("n"), "3")
+        Sessions.run(a, c)
+        b.adapter.setNote(doc, SyncIds.label("n"), "b")
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, r.b.end)
+        assertEquals(listOf(SyncReceiptOutcome.Stored), r.a.sent.values.toList())
+        val remote = a.store.heads(doc).first().rev
+        assertEquals("the stored remote revision keeps its fetched ancestry", 3, b.store.ancestry(doc, remote, 10).size)
+    }
+
     @Test
     fun anAncestorTheRelayDoesNotHoldIsAnUnknownBaseNotAProtocolError() = runBlocking {
         val c = TestPeer("c", root)
@@ -775,6 +837,31 @@ class SessionTest {
         assertEquals(SyncSessionSummary.End.Cancelled, r.b.end)
         assertEquals("the rest of the object is not streamed", 1,
             r.aSent.count { it.kind == SyncFrameKind.BINARY && it.bodySize == SyncFrameLimits.MAX_BINARY_BODY })
+        val tail = r.aMessages.takeLast(2)
+        assertEquals(SyncMessage.Scope(Sessions.EPOCH, SyncScopeState.REVOKE), tail.first())
+        assertTrue("CANCEL follows SCOPE(revoke): $tail", tail.last() is SyncMessage.Cancel)
+        assertNull("the receiver revoked too", b.activeGrant(a))
+        assertNull(b.adapter.snapshot(a.doc("a1")))
+    }
+
+    /** F-031: a revoke the sender sees at a WANT, before any DATA, still sends SCOPE(revoke) then CANCEL. */
+    @Test
+    fun aSenderRevokeSeenAtAWantSendsScopeRevokeThenCancel() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1")
+        var done = false
+        val r = Sessions.run(a, b, faultsB = SyncFaultTransport.Faults(closeWhen = { f ->
+            if (!done && f.kind == SyncFrameKind.JSON && runCatching { SyncMessageCodec.decode(f.body) }.getOrNull() is SyncMessage.Want) {
+                a.store.grants(b.pin).firstOrNull { it.state == SyncGrantState.ACTIVE }?.let {
+                    done = true
+                    a.store.saveGrant(it.copy(state = SyncGrantState.REVOKED))
+                }
+            }
+            false
+        }))
+        assertEquals(SyncSessionSummary.End.Cancelled, r.a.end)
+        assertEquals(SyncSessionSummary.End.Cancelled, r.b.end)
+        assertTrue("no DATA after the revoke", r.aMessages.none { it is SyncMessage.DataHeader })
         val tail = r.aMessages.takeLast(2)
         assertEquals(SyncMessage.Scope(Sessions.EPOCH, SyncScopeState.REVOKE), tail.first())
         assertTrue("CANCEL follows SCOPE(revoke): $tail", tail.last() is SyncMessage.Cancel)

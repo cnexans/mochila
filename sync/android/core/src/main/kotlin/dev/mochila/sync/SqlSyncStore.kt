@@ -406,6 +406,14 @@ class SqlSyncStore(override val sql: SyncSql) : SyncStore {
         sql.execute("DELETE FROM mochila_sync_pending WHERE plan = ? AND hash = ?", listOf(t(plan), t(hash)))
     }
 
+    override fun pendingTransfers(peer: Sha256Hex, hash: Sha256Hex): List<SyncPendingTransfer> =
+        sql.query("SELECT * FROM mochila_sync_pending WHERE peer = ? AND hash = ? ORDER BY plan", listOf(t(peer), t(hash))).map(::pendingOf)
+
+    override fun removePendingTransfers(peer: Sha256Hex, plan: WireUuid?, hashes: Set<Sha256Hex>) {
+        if (plan != null) sql.execute("DELETE FROM mochila_sync_pending WHERE peer = ? AND plan = ?", listOf(t(peer), t(plan)))
+        for (hash in hashes) sql.execute("DELETE FROM mochila_sync_pending WHERE peer = ? AND hash = ?", listOf(t(peer), t(hash)))
+    }
+
     // Reviews
 
     private fun reviewOf(row: SyncSqlRow): SyncReviewRecord {

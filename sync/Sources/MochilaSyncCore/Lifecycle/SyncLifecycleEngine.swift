@@ -642,7 +642,10 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
             peers[pin] = p
             diagnostics.record("round", [("peer", .peer(pin)), ("dir", .code(connection.outgoing ? "out" : "in")),
                                          ("outcome", .code("\(outcome)")), ("failures", .count(p.failures))])
-            if st.manualEncounter, pin == manualPeer, outcome != .notFound {
+            // Only a successful round is the encounter. A failed dial is not: the peer may have kept its own doomed
+            // outgoing connection (lower pin) while this side was still closed to it. Inside the encounter the backoff
+            // retry redials as the manual round until it succeeds or the manual timeout ends the encounter.
+            if st.manualEncounter, pin == manualPeer, outcome == .success {
                 endManualEncounter(apply: true)  // one encounter; pause stays on
                 notify()
             } else {
@@ -673,6 +676,9 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
             guard allowed().contains(.exchange) else { return transport.close() }
             if st.paused, !(st.manualEncounter && pin == manualPeer) { return transport.close() }
             var p = peers[pin] ?? Peer()
+            // Rounds are serialized per pair (RFC): a replaced round may still be inside its synchronous validate or
+            // apply step, sharing the per-peer staging directory, so the new round starts only once it has ended.
+            var previous: Task<Void, Never>?
             if let existing = p.connection {
                 // Outgoing against incoming: the connection initiated by the lower pin wins on both devices. Two
                 // incoming ones: the peer only redials once its side of the older one is gone (it paused, lost the
@@ -683,6 +689,7 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
                 }
                 diagnostics.record("duplicate", [("peer", .peer(pin)), ("kept", .code(existing.outgoing ? "in" : "newer"))])
                 existing.cancel()
+                previous = existing.task
             }
             p.retry?.cancel()
             p.retry = nil
@@ -694,6 +701,7 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
             diagnostics.record("round", [("peer", .peer(pin)), ("trigger", .code(SyncRoundTrigger.incoming.rawValue)),
                                          ("dir", .code("in"))])
             connection.task = Task { [weak self, runner] in
+                await previous?.value
                 var outcome = Outcome.success
                 do { try await runner.runRound(peer: pin, transport: transport, trigger: .incoming) } catch { outcome = .failure }
                 transport.close()
