@@ -300,8 +300,16 @@ final class SyncControllerTests: XCTestCase {
     /// Both screens ask their user to approve the other device; nothing is trusted before both say yes.
     func approveBoth(_ x: Device, _ y: Device) async throws {
         for d in [x, y] {
-            try await eventually("device approval on \(d.controller.dependencies.deviceName)") {
-                if case .approvingPeer = d.controller.state.pairing { true } else { false }
+            do {
+                try await eventually("device approval on \(d.controller.dependencies.deviceName)") {
+                    if case .approvingPeer = d.controller.state.pairing { true } else { false }
+                }
+            } catch {
+                for e in [x, y] {
+                    print("PAIRING \(e.controller.dependencies.deviceName): \(e.controller.state.pairing)\n"
+                          + e.controller.diagnosticsLines.joined(separator: "\n"))
+                }
+                throw error
             }
         }
         XCTAssertEqual(x.controller.state.devices, [], "no device is trusted before the approvals")

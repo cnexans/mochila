@@ -509,6 +509,10 @@ public final class SyncController: SyncService {
                 run.qrText = text
                 self.state.pairing = .showingQR(qrText: text, expiresAt: window.expires)
                 try? await Task.sleep(nanoseconds: UInt64(max(0, window.expires.timeIntervalSince(self.dependencies.now())) * 1e9))
+                // A scanner connecting cancels this task (incomingPairing): the wake-up is not an expiry. Without this
+                // check the cancelled sleep closed the window before the new pairing task left «showingQR», and the
+                // scanner got PAIR_ERROR(EXPIRED).
+                guard !Task.isCancelled else { return }
                 if self.pairing === run, case .showingQR = self.state.pairing {
                     self.closePairing(.failed(SyncUserError(code: .pairingExpired)))
                 }
@@ -550,6 +554,7 @@ public final class SyncController: SyncService {
 
     private func pair(_ run: Pairing, over transport: SyncTransport, method: SyncPairingMethod, store: SyncStore,
                       identity: SyncLocalIdentity) async {
+        guard pairing === run else { return transport.close() }
         run.transport = transport
         state.pairing = .connecting(peerName: nil)
         do {
