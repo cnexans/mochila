@@ -1,0 +1,577 @@
+package dev.mochila.sync
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
+
+// The lifecycle and consent controller (RFC «Consent and lifecycle», «Connection lifecycle» 1 and 5; REVIEW P0-4).
+// Swift twin: Lifecycle/SyncLifecycleEngine.swift; the behavior and tests mirror it.
+
+/** Why a round started. */
+enum class SyncRoundTrigger(override val wire: String) : WireEnum {
+    FOREGROUND("foreground"), DISCOVERY("discovery"), RECONNECT("reconnect"), MANUAL("manual"),
+    DURABLE_WRITE("durableWrite"), RETRY("retry"), INCOMING("incoming"),
+}
+
+/** Runs one session over a verified transport. Throwing is a failed round; the engine closes the transport after. */
+fun interface SyncRoundRunner {
+    suspend fun runRound(peer: Sha256Hex, transport: SyncTransport, trigger: SyncRoundTrigger)
+}
+
+/** Where consent and pause persist; [SyncStoreLifecycleSettings] adapts a [SyncStore]. */
+interface SyncLifecycleSettings {
+    fun consent(): Boolean
+    fun setConsent(granted: Boolean)
+    fun paused(): Boolean
+    fun setPaused(paused: Boolean)
+}
+
+class SyncStoreLifecycleSettings(val store: SyncStore) : SyncLifecycleSettings {
+    override fun consent() = store.isEnabled() && store.consent()
+    override fun setConsent(granted: Boolean) {
+        if (granted) store.enable()
+        if (store.isEnabled()) store.setConsent(granted)
+    }
+    override fun paused() = store.isEnabled() && store.paused()
+    override fun setPaused(paused: Boolean) {
+        if (store.isEnabled()) store.setPaused(paused)
+    }
+}
+
+/** Consent and pause in memory; consent defaults to off. */
+class SyncMemoryLifecycleSettings(consent: Boolean = false, paused: Boolean = false) : SyncLifecycleSettings {
+    @Volatile private var granted = consent
+    @Volatile private var isPaused = paused
+
+    override fun consent() = granted
+    override fun setConsent(granted: Boolean) {
+        this.granted = granted
+    }
+    override fun paused() = isPaused
+    override fun setPaused(paused: Boolean) {
+        isPaused = paused
+    }
+}
+
+data class SyncLifecycleConfiguration(
+    val app: String,
+    val debounceMillis: Long = 2_000,
+    val backoff: SyncBackoff = SyncBackoff(),
+    /** 0 picks a free port; the e2e harness fixes it for emulator NAT forwarding (Debug only). */
+    val listenPort: Int = 0,
+    val manualTimeoutMillis: Long = 60_000,
+)
+
+class SyncLifecycleEngine(
+    val configuration: SyncLifecycleConfiguration,
+    val localPin: Sha256Hex,
+    private val settings: SyncLifecycleSettings,
+    private val trustedPins: () -> List<Sha256Hex>,
+    private val discovery: SyncDiscovery,
+    private val connector: SyncConnector,
+    private val runner: SyncRoundRunner,
+    private val clock: SyncClock = SyncSystemClock(),
+    private val random: SyncRandom = SyncSystemRandom(),
+    val diagnostics: SyncDiagnostics = SyncDiagnostics(),
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+) : SyncLifecycleController {
+    private class Connection(val id: Int, val outgoing: Boolean) {
+        @Volatile var transport: SyncTransport? = null
+        @Volatile var job: Job? = null
+        @Volatile var cancelled = false
+
+        fun cancel() {
+            cancelled = true
+            transport?.close()
+            job?.cancel()
+        }
+    }
+
+    private class Peer {
+        var connection: Connection? = null
+        var pending: SyncRoundTrigger? = null
+        var failures = 0
+        var notBefore = 0L
+        var retry: SyncCancellable? = null
+    }
+
+    private enum class Outcome { SUCCESS, FAILURE, NOT_FOUND }
+
+    private val lock = ReentrantLock()
+    private var st = SyncLifecycleState(consent = settings.consent(), paused = settings.paused())
+    private var networkAvailable = true
+    private var manualPeer: Sha256Hex? = null
+    private var manualTimer: SyncCancellable? = null
+    private var browsing = false
+    private var listening = false
+    private var listenGeneration = 0
+    private var port: Int? = null
+    private var alias: String? = null
+    private val services = sortedMapOf<String, SyncDiscoveredService>()
+    private val aliasPins = HashMap<String, Sha256Hex>()
+    private val endpoints = HashMap<Sha256Hex, SyncEndpoint>()
+    private val peers = HashMap<Sha256Hex, Peer>()
+    private var debounceTimer: SyncCancellable? = null
+    private var nextConnection = 0
+
+    /** Connections from untrusted keys while a pairing window is open. */
+    @Volatile var onUntrustedConnection: ((SyncTransport) -> Unit)? = null
+
+    /** Called after every state or activity change. */
+    @Volatile var onChange: ((SyncLifecycleState, Set<SyncActivity>) -> Unit)? = null
+
+    override val state: SyncLifecycleState get() = lock.withLock { st }
+    override val activity: Set<SyncActivity> get() = lock.withLock { allowed() }
+    val listeningPort: Int? get() = lock.withLock { port }
+    val advertisedAlias: String? get() = lock.withLock { alias }
+    val connectedPeers: List<Sha256Hex> get() = lock.withLock { peers.filter { it.value.connection != null }.keys.sorted() }
+
+    /** Consecutive failures and the earliest automatic retry time (clock millis). */
+    fun backoff(peer: Sha256Hex): Pair<Int, Long> = lock.withLock { (peers[peer]?.failures ?: 0) to (peers[peer]?.notBefore ?: 0) }
+
+    override fun handle(event: SyncLifecycleEvent) {
+        lock.withLock {
+            when (event) {
+                SyncLifecycleEvent.Foreground -> {
+                    st = st.copy(foreground = true, networkPermission = if (st.networkPermission == false) null else st.networkPermission)
+                    log("lifecycle", "event" to code("foreground"))
+                    apply()
+                    requestRounds(SyncRoundTrigger.FOREGROUND)
+                }
+                SyncLifecycleEvent.Background -> {
+                    st = st.copy(foreground = false)
+                    log("lifecycle", "event" to code("background"))
+                    apply()
+                }
+                is SyncLifecycleEvent.NetworkPermission -> {
+                    st = st.copy(networkPermission = event.granted)
+                    log("lifecycle", "event" to code("permission"), "granted" to SyncDiagnosticValue.Flag(event.granted))
+                    apply()
+                    if (event.granted) requestRounds(SyncRoundTrigger.RECONNECT)
+                }
+                is SyncLifecycleEvent.NetworkChanged -> {
+                    networkAvailable = event.available
+                    log("lifecycle", "event" to code("network"), "available" to SyncDiagnosticValue.Flag(event.available))
+                    if (event.available) {
+                        if (browsing) {
+                            browsing = false
+                            discovery.stopBrowsing()
+                            services.clear()
+                        }
+                        apply()
+                        requestRounds(SyncRoundTrigger.RECONNECT)
+                    } else {
+                        apply()
+                    }
+                }
+                SyncLifecycleEvent.DurableWrite -> {
+                    if (SyncActivity.EXCHANGE !in allowed()) return
+                    debounceTimer?.cancel()
+                    debounceTimer = clock.schedule(configuration.debounceMillis) {
+                        lock.withLock {
+                            debounceTimer = null
+                            requestRounds(SyncRoundTrigger.DURABLE_WRITE)
+                        }
+                    }
+                }
+                is SyncLifecycleEvent.ManualSync -> manualSync(event.peer)
+            }
+            notifyChange()
+        }
+    }
+
+    override fun setConsent(granted: Boolean) {
+        lock.withLock {
+            settings.setConsent(granted)
+            st = st.copy(consent = granted)
+            if (!granted) {
+                endManualEncounter(false)
+                st = st.copy(pairing = false)
+            }
+            log("consent", "granted" to SyncDiagnosticValue.Flag(granted))
+            apply()
+            if (granted) requestRounds(SyncRoundTrigger.FOREGROUND)
+            notifyChange()
+        }
+    }
+
+    override fun setPaused(paused: Boolean) {
+        lock.withLock {
+            settings.setPaused(paused)
+            st = st.copy(paused = paused)
+            if (!paused) endManualEncounter(false)
+            log("pause", "paused" to SyncDiagnosticValue.Flag(paused))
+            apply()
+            if (!paused) requestRounds(SyncRoundTrigger.FOREGROUND)
+            notifyChange()
+        }
+    }
+
+    /** Opens or closes the pairing window: advertise and listen even while paused; untrusted keys go to pairing. */
+    fun setPairing(open: Boolean) {
+        lock.withLock {
+            st = st.copy(pairing = open)
+            log("pairing", "open" to SyncDiagnosticValue.Flag(open))
+            apply()
+            notifyChange()
+        }
+    }
+
+    /** A direct endpoint for a trusted peer (QR code or previous connection); bypasses multicast failure. */
+    fun remember(endpoint: SyncEndpoint, pin: Sha256Hex) {
+        lock.withLock { endpoints[pin] = endpoint }
+    }
+
+    // Policy application
+
+    private fun allowed(): Set<SyncActivity> = if (networkAvailable) SyncLifecyclePolicy.allowed(st) else emptySet()
+
+    private fun notifyChange() {
+        onChange?.invoke(st, allowed())
+    }
+
+    private fun code(s: String) = SyncDiagnosticValue.Code(s)
+
+    private fun log(event: String, vararg fields: Pair<String, SyncDiagnosticValue>) = diagnostics.record(event, *fields)
+
+    private fun apply() {
+        val allowed = allowed()
+        if (SyncActivity.BROWSE in allowed && !browsing) {
+            browsing = true
+            try {
+                discovery.browse(configuration.app) { discovered(it) }
+                log("discovery", "browse" to SyncDiagnosticValue.Flag(true))
+            } catch (e: Exception) {
+                browsing = false
+                log("discovery", "browse" to SyncDiagnosticValue.Flag(false), "error" to code("start_failed"))
+            }
+        } else if (SyncActivity.BROWSE !in allowed && browsing) {
+            browsing = false
+            discovery.stopBrowsing()
+            services.clear()
+            log("discovery", "browse" to SyncDiagnosticValue.Flag(false))
+        }
+
+        if (SyncActivity.ADVERTISE !in allowed || SyncActivity.LISTEN !in allowed) stopAdvertising()
+
+        if (SyncActivity.LISTEN in allowed && !listening) {
+            listening = true
+            listenGeneration += 1
+            val generation = listenGeneration
+            scope.launch {
+                try {
+                    val bound = connector.listen(
+                        configuration.listenPort,
+                        isAcceptable = { acceptable(it) },
+                        accept = { incoming(it, generation) },
+                    )
+                    listenStarted(generation, bound)
+                } catch (e: Exception) {
+                    listenFailed(generation)
+                }
+            }
+        } else if (SyncActivity.LISTEN !in allowed && listening) {
+            listening = false
+            listenGeneration += 1
+            port = null
+            connector.stopListening()
+            log("listener", "open" to SyncDiagnosticValue.Flag(false))
+        }
+
+        val p = port
+        if (SyncActivity.ADVERTISE in allowed && SyncActivity.LISTEN in allowed && p != null && alias == null) startAdvertising(p)
+
+        if (SyncActivity.EXCHANGE !in allowed) stopExchange()
+    }
+
+    private fun startAdvertising(port: Int) {
+        val newAlias = "mochila-" + random.hex(12)
+        try {
+            discovery.advertise(newAlias, configuration.app, port)
+            alias = newAlias
+            log("discovery", "advertise" to SyncDiagnosticValue.Flag(true))
+        } catch (e: Exception) {
+            log("discovery", "advertise" to SyncDiagnosticValue.Flag(false), "error" to code("start_failed"))
+        }
+    }
+
+    private fun stopAdvertising() {
+        if (alias == null) return
+        alias = null
+        discovery.stopAdvertising()
+        log("discovery", "advertise" to SyncDiagnosticValue.Flag(false))
+    }
+
+    private fun listenStarted(generation: Int, bound: Int) {
+        lock.withLock {
+            if (generation != listenGeneration || !listening) {
+                if (!listening) connector.stopListening()
+                return
+            }
+            port = bound
+            log("listener", "open" to SyncDiagnosticValue.Flag(true))
+            apply()
+            notifyChange()
+        }
+    }
+
+    private fun listenFailed(generation: Int) {
+        lock.withLock {
+            if (generation != listenGeneration) return
+            listening = false
+            log("listener", "open" to SyncDiagnosticValue.Flag(false), "error" to code("start_failed"))
+        }
+    }
+
+    private fun stopExchange() {
+        debounceTimer?.cancel()
+        debounceTimer = null
+        var closed = 0L
+        for (pin in peers.keys.toList()) {
+            val p = peers.getValue(pin)
+            p.connection?.let {
+                it.cancel()
+                closed += 1
+            }
+            p.retry?.cancel()
+            peers[pin] = Peer()
+        }
+        if (closed > 0) log("exchange", "stopped" to SyncDiagnosticValue.Count(closed))
+    }
+
+    // Discovery
+
+    private fun discovered(event: SyncDiscoveryEvent) {
+        lock.withLock {
+            if (!browsing) return
+            when (event) {
+                is SyncDiscoveryEvent.Found -> {
+                    val s = event.service
+                    if (s.app != configuration.app || s.v != 1L || s.alias == alias) return
+                    services[s.alias] = s
+                    log("discovery", "found" to SyncDiagnosticValue.Count(services.size.toLong()))
+                    requestRounds(SyncRoundTrigger.DISCOVERY)
+                }
+                is SyncDiscoveryEvent.Lost -> {
+                    services.remove(event.alias)
+                    aliasPins.remove(event.alias)
+                }
+                is SyncDiscoveryEvent.Failed -> {
+                    log("discovery", "failed" to SyncDiagnosticValue.Flag(true), "permission" to SyncDiagnosticValue.Flag(!event.permissionDenied))
+                    if (event.permissionDenied) {
+                        st = st.copy(networkPermission = false)
+                        apply()
+                        notifyChange()
+                    }
+                }
+            }
+        }
+    }
+
+    // Rounds
+
+    private fun manualSync(peer: Sha256Hex?) {
+        val trusted = trustedPins().toSet()
+        if (!st.consent || !st.foreground) return
+        if (st.paused && !st.pairing) {
+            if (peer == null || peer !in trusted) return
+            if (!st.manualEncounter) {
+                st = st.copy(manualEncounter = true)
+                manualPeer = peer
+                manualTimer = clock.schedule(configuration.manualTimeoutMillis) {
+                    lock.withLock {
+                        log("manual", "timeout" to SyncDiagnosticValue.Flag(true))
+                        endManualEncounter(true)
+                        notifyChange()
+                    }
+                }
+                log("manual", "paused" to SyncDiagnosticValue.Flag(true), "peer" to SyncDiagnosticValue.Peer(peer))
+                apply()
+            }
+            requestRound(peer, SyncRoundTrigger.MANUAL)
+        } else {
+            for (pin in peer?.let { listOf(it) } ?: trustedPins()) if (pin in trusted) requestRound(pin, SyncRoundTrigger.MANUAL)
+        }
+    }
+
+    private fun endManualEncounter(apply: Boolean) {
+        manualTimer?.cancel()
+        manualTimer = null
+        if (!st.manualEncounter) return
+        st = st.copy(manualEncounter = false)
+        manualPeer = null
+        if (apply) apply()
+    }
+
+    private fun requestRounds(trigger: SyncRoundTrigger) {
+        for (pin in trustedPins()) requestRound(pin, trigger)
+    }
+
+    private fun inManualEncounter(pin: Sha256Hex) = st.manualEncounter && pin == manualPeer
+
+    private fun requestRound(pin: Sha256Hex, requested: SyncRoundTrigger) {
+        if (SyncActivity.EXCHANGE !in allowed()) return
+        if (st.paused && !st.pairing && !inManualEncounter(pin)) return
+        val trigger = if (inManualEncounter(pin)) SyncRoundTrigger.MANUAL else requested
+        val p = peers.getOrPut(pin) { Peer() }
+        if (p.connection != null) {
+            if (p.pending == null || trigger == SyncRoundTrigger.MANUAL) p.pending = trigger
+            return
+        }
+        if (trigger != SyncRoundTrigger.MANUAL && clock.nowMillis < p.notBefore) return
+        val candidates = candidates(pin)
+        if (candidates.isEmpty()) return
+        p.retry?.cancel()
+        p.retry = null
+        p.pending = null
+        nextConnection += 1
+        val connection = Connection(nextConnection, outgoing = true)
+        p.connection = connection
+        log(
+            "round", "peer" to SyncDiagnosticValue.Peer(pin), "trigger" to code(trigger.wire), "dir" to code("out"),
+            "candidates" to SyncDiagnosticValue.Count(candidates.size.toLong()),
+        )
+        connection.job = scope.launch {
+            var transport: SyncTransport? = null
+            var via: Pair<String?, SyncEndpoint>? = null
+            var reached = false
+            for (candidate in candidates) {
+                if (connection.cancelled) break
+                try {
+                    transport = connector.connect(candidate.second, pin)
+                    via = candidate
+                    break
+                } catch (e: SyncTransportException.UntrustedPeer) {
+                    // Another device's service: not a failure of this peer.
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    reached = true
+                }
+            }
+            if (transport == null || via == null) {
+                finished(connection, pin, if (reached) Outcome.FAILURE else Outcome.NOT_FOUND)
+                return@launch
+            }
+            if (!attach(transport, connection, pin, via.first, via.second)) {
+                transport.close()
+                return@launch
+            }
+            var outcome = Outcome.SUCCESS
+            try {
+                runner.runRound(pin, transport, trigger)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                outcome = Outcome.FAILURE
+            } catch (e: Exception) {
+                outcome = Outcome.FAILURE
+            }
+            transport.close()
+            finished(connection, pin, outcome)
+        }
+    }
+
+    private fun candidates(pin: Sha256Hex): List<Pair<String?, SyncEndpoint>> {
+        val out = mutableListOf<Pair<String?, SyncEndpoint>>()
+        for ((a, s) in services) if (aliasPins[a] == pin) out += a to s.endpoint
+        endpoints[pin]?.let { e -> if (out.none { it.second == e }) out += null to e }
+        for ((a, s) in services) if (aliasPins[a] == null && out.none { it.second == s.endpoint }) out += a to s.endpoint
+        return out
+    }
+
+    private fun attach(transport: SyncTransport, connection: Connection, pin: Sha256Hex, alias: String?, endpoint: SyncEndpoint): Boolean =
+        lock.withLock {
+            if (connection.cancelled || peers[pin]?.connection !== connection) return false
+            connection.transport = transport
+            if (alias != null) aliasPins[alias] = pin
+            endpoints[pin] = endpoint
+            true
+        }
+
+    private fun finished(connection: Connection, pin: Sha256Hex, outcome: Outcome) {
+        lock.withLock {
+            val p = peers[pin] ?: return
+            if (p.connection !== connection) return
+            p.connection = null
+            when (outcome) {
+                Outcome.SUCCESS -> {
+                    p.failures = 0
+                    p.notBefore = 0
+                }
+                Outcome.FAILURE -> {
+                    p.failures += 1
+                    val delay = configuration.backoff.delayMillis(p.failures, random.unit())
+                    p.notBefore = clock.nowMillis + delay
+                    p.retry?.cancel()
+                    p.retry = clock.schedule(delay) { lock.withLock { requestRound(pin, SyncRoundTrigger.RETRY) } }
+                }
+                Outcome.NOT_FOUND -> {}
+            }
+            val pending = p.pending
+            p.pending = null
+            log(
+                "round", "peer" to SyncDiagnosticValue.Peer(pin), "dir" to code(if (connection.outgoing) "out" else "in"),
+                "outcome" to code(outcome.name.lowercase()), "failures" to SyncDiagnosticValue.Count(p.failures.toLong()),
+            )
+            if (inManualEncounter(pin) && outcome != Outcome.NOT_FOUND) {
+                endManualEncounter(true)
+                notifyChange()
+            } else if (pending != null && (outcome == Outcome.SUCCESS || pending == SyncRoundTrigger.MANUAL)) {
+                requestRound(pin, pending)
+            }
+        }
+    }
+
+    // Incoming
+
+    private fun acceptable(pin: Sha256Hex): Boolean = lock.withLock {
+        SyncActivity.LISTEN in allowed() && (st.pairing || pin in trustedPins())
+    }
+
+    private fun incoming(transport: SyncTransport, generation: Int) {
+        lock.withLock {
+            val pin = transport.peerPin
+            if (generation != listenGeneration || !listening || SyncActivity.EXCHANGE !in allowed()) return transport.close()
+            if (pin !in trustedPins()) {
+                val pairing = onUntrustedConnection
+                if (st.pairing && pairing != null) pairing(transport) else transport.close()
+                return
+            }
+            if (st.paused && !st.pairing && !inManualEncounter(pin)) return transport.close()
+            val p = peers.getOrPut(pin) { Peer() }
+            p.connection?.let { existing ->
+                if (!existing.outgoing || keepsOutgoing(localPin, pin)) {
+                    log("duplicate", "peer" to SyncDiagnosticValue.Peer(pin), "kept" to code(if (existing.outgoing) "out" else "in"))
+                    return transport.close()
+                }
+                log("duplicate", "peer" to SyncDiagnosticValue.Peer(pin), "kept" to code("in"))
+                existing.cancel()
+            }
+            p.retry?.cancel()
+            p.retry = null
+            nextConnection += 1
+            val connection = Connection(nextConnection, outgoing = false)
+            connection.transport = transport
+            p.connection = connection
+            log("round", "peer" to SyncDiagnosticValue.Peer(pin), "trigger" to code(SyncRoundTrigger.INCOMING.wire), "dir" to code("in"))
+            connection.job = scope.launch {
+                var outcome = Outcome.SUCCESS
+                try {
+                    runner.runRound(pin, transport, SyncRoundTrigger.INCOMING)
+                } catch (e: Exception) {
+                    outcome = Outcome.FAILURE
+                }
+                transport.close()
+                finished(connection, pin, outcome)
+            }
+        }
+    }
+
+    companion object {
+        /** For simultaneous connections between the same pair, keep the one initiated by the lower pin. */
+        fun keepsOutgoing(localPin: Sha256Hex, peerPin: Sha256Hex) = localPin < peerPin
+    }
+}
