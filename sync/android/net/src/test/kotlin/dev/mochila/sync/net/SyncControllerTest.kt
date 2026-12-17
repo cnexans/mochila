@@ -361,4 +361,38 @@ class SyncControllerTest {
         phone.controller.perform(SyncServiceAction.ApproveSelection(peer))
         assertFalse("narrowed: the offer is declined and the subset proposed back", answer.await())
     }
+
+    /**
+     * The status page lists what was offered while it waits, then the granted scope and each document; a revocation
+     * from the other device is told instead of silently falling back to «Elegí contenido».
+     */
+    @Test
+    fun statusShowsTheOfferTheScopeAndARemoteRevocation() = runBlocking {
+        val mac = Side(name = "Mac")
+        val phone = Side(name = "Pixel")
+        showAndScan(mac, phone)
+        approveBoth(mac, phone)
+        waitUntil("paired") { phone.controller.state.value.pairing is SyncPairingState.Paired }
+        val peer = mac.identity.pin
+        val notebook = listOf(dev.mochila.sync.SyncMessage.SubscribeRoot(phone.adapter.notebook, false))
+        val proposed = dev.mochila.sync.SyncGrant(peer, dev.mochila.sync.WireUuid.random(), notebook, emptyList(), SyncGrantState.PROPOSED, 0)
+        phone.store.saveGrant(proposed)
+        phone.controller.refresh()
+        val waiting = phone.controller.state.value.devices.single()
+        assertEquals(listOf("Física I"), waiting.proposed.map { it.title })
+        assertTrue(waiting.scope.isEmpty())
+
+        phone.store.saveGrant(proposed.copy(state = SyncGrantState.ACTIVE))
+        phone.controller.refresh()
+        val active = phone.controller.state.value.devices.single()
+        assertEquals(listOf(phone.adapter.notebook), active.scope.map { it.id })
+        assertEquals(listOf("Física I"), active.synchronized.map { it.title })
+        assertTrue(active.proposed.isEmpty())
+
+        phone.store.saveGrant(proposed.copy(state = SyncGrantState.REVOKED))
+        phone.controller.hooks(peer).event(dev.mochila.sync.SyncSessionEvent.ScopeChanged(proposed.epoch, dev.mochila.sync.SyncScopeState.REVOKE))
+        waitUntil("remote revocation notice") {
+            phone.controller.state.value.errors.any { it.message == SyncController.remoteRevoked("Mac") }
+        }
+    }
 }

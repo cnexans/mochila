@@ -41,6 +41,8 @@ import dev.mochila.sync.SyncReviewItem
 import dev.mochila.sync.SyncReviewLedger
 import dev.mochila.sync.SyncReviewRecord
 import dev.mochila.sync.SyncRootKind
+import dev.mochila.sync.SyncDocumentLine
+import dev.mochila.sync.SyncDisplayNames
 import dev.mochila.sync.SyncRoundRunner
 import dev.mochila.sync.SyncRoundTrigger
 import dev.mochila.sync.SyncSasCode
@@ -444,6 +446,19 @@ class SyncController(
                 is SyncSessionEvent.Error -> {
                     val e = SyncUserError(code = errorCode(event.code), peer = peer)
                     synchronized(lock) { deviceErrors[peer] = e }
+                }
+                is SyncSessionEvent.ScopeChanged -> {
+                    if (event.state != dev.mochila.sync.SyncScopeState.REVOKE) return
+                    // Only the peer's statement revokes inside a round (a local «Quitar acceso» writes the store
+                    // directly): say so instead of silently falling back to «Elegí contenido». A dropped proposal has
+                    // no row left.
+                    val name = flow.value.devices.firstOrNull { it.pin == peer }?.name ?: "El otro dispositivo"
+                    val revoked = running?.let { r -> runCatching { r.store.grants(peer).any { it.epoch == event.epoch && it.state == SyncGrantState.REVOKED } }.getOrNull() } == true
+                    val message = if (revoked) remoteRevoked(name) else remoteDeclined(name)
+                    synchronized(lock) {
+                        errors.removeAll { it.code == SyncUserError.Code.ACCESS_REVOKED && it.peer == null }
+                        errors += SyncUserError(code = SyncUserError.Code.ACCESS_REVOKED, message = message)
+                    }
                 }
                 is SyncSessionEvent.Outcome -> {
                     // A scope exit: the document left the pair's selection on the other device; the copy stays, detached.
@@ -852,9 +867,17 @@ class SyncController(
 
     private fun snapshot(r: Running): Snapshot {
         val peers = r.store.peers().sortedBy { it.name }
-        val names = peers.associate { it.pin to it.name }
-        val authors = peers.associate { it.installation to it.name }
+        val names = SyncDisplayNames.names(peers)
+        val authors = peers.associate { it.installation to (names[it.pin] ?: it.name) }
         val synced = HashSet<WireUuid>()
+        val roots = runCatching { r.adapter.roots() }.getOrDefault(emptyList())
+        fun scopeItems(granted: List<SyncMessage.SubscribeRoot>) = granted.distinctBy { it.id }.map { g ->
+            roots.firstOrNull { it.id == g.id }?.let { SyncSelectionItem(it.id, it.kind, it.title, null, it.bytes, true) }
+                ?: SyncSelectionItem(
+                    g.id, if (g.recursive) SyncRootKind.FOLDER else SyncRootKind.DOCUMENT,
+                    runCatching { r.adapter.title(g.id) }.getOrNull() ?: "Documento", null, 0, true,
+                )
+        }
         val devices = peers.map { p ->
             val grants = r.store.grants(p.pin)
             val active = grants.firstOrNull { it.state == SyncGrantState.ACTIVE }
@@ -862,7 +885,14 @@ class SyncController(
             val documents = docs.size
             // Never claim a device is current (PRD «First use» 4): off the network it is «Sin conexión» with its last
             // contact; with changes it has not acknowledged, or before the first contact, it is pending.
-            val waiting = if (active != null) pendingDocuments(docs, p.pin, r.store, r.adapter) else 0
+            val waitingDocs = if (active != null) pendingSet(docs, p.pin, r.store, r.adapter) else emptySet()
+            val waiting = waitingDocs.size
+            // Containers (folders, the library) are listed by the scope line, not as documents.
+            val lines = docs.mapNotNull { doc ->
+                val root = roots.firstOrNull { it.id == doc }
+                if (root != null && root.kind != SyncRootKind.DOCUMENT) return@mapNotNull null
+                SyncDocumentLine(doc, root?.title ?: runCatching { r.adapter.title(doc) }.getOrNull() ?: "Documento", doc in waitingDocs)
+            }
             val status = when {
                 grants.any { it.state == SyncGrantState.PROPOSED || it.state == SyncGrantState.APPROVED_LOCALLY } -> SyncDeviceSummary.Status.AwaitingApproval
                 active == null -> SyncDeviceSummary.Status.NoSelection
@@ -874,13 +904,19 @@ class SyncController(
                 synced += effective(active).map { it.id }
                 synced += docs
             }
-            SyncDeviceSummary(p.pin, p.name, p.platform, status, p.lastContactMillis, documents)
+            SyncDeviceSummary(
+                p.pin, names[p.pin] ?: p.name, p.platform, status, p.lastContactMillis, documents,
+                scope = scopeItems(active?.let { it.outgoing + it.incoming } ?: emptyList()),
+                proposed = scopeItems(grants.lastOrNull { it.state == SyncGrantState.PROPOSED }?.outgoing ?: emptyList()),
+                synchronized = lines,
+            )
         }
         val reviews = r.store.reviews().filter { it.state != SyncReviewRecord.State.RESOLVED }.map { v ->
             val preview = runCatching { r.adapter.reviewPreview(v) }.getOrNull()
             SyncReviewItem(
                 v.id, v.doc, preview?.title ?: r.adapter.title(v.doc) ?: "Documento", names[v.peer] ?: "Otro dispositivo",
                 v.state == SyncReviewRecord.State.WAITING, preview?.localSummary ?: "", preview?.remoteSummary ?: "",
+                peer = v.peer,
             )
         }
         val trash = SyncTrashLedger(r.store, r.adapter, env.nowMillis).trashed().filter { it.restorable }.map { m ->
@@ -893,6 +929,9 @@ class SyncController(
     }
 
     companion object {
+        fun remoteRevoked(name: String) = "$name quitó el acceso. Las copias locales se conservan."
+        fun remoteDeclined(name: String) = "$name no aprobó la selección. Si le falta espacio, elegí menos contenido."
+
         /** Selected items not covered by a selected ancestor: what a grant names. */
         fun grantedRoots(items: List<SyncSelectionItem>): List<SyncSelectionItem> {
             val byId = items.associateBy { it.id }
@@ -911,8 +950,11 @@ class SyncController(
         }
 
         /** Documents of the pair whose local head the peer has not acknowledged, plus local edits not exported yet. */
-        fun pendingDocuments(docs: List<WireUuid>, peer: Sha256Hex, store: SyncStore, adapter: SyncAdapter): Int {
-            if (docs.isEmpty()) return 0
+        fun pendingDocuments(docs: List<WireUuid>, peer: Sha256Hex, store: SyncStore, adapter: SyncAdapter): Int =
+            pendingSet(docs, peer, store, adapter).size
+
+        fun pendingSet(docs: List<WireUuid>, peer: Sha256Hex, store: SyncStore, adapter: SyncAdapter): Set<WireUuid> {
+            if (docs.isEmpty()) return emptySet()
             val waiting = HashSet<WireUuid>()
             runCatching { adapter.changes(store.generationCursor()).documents }.getOrNull()?.let { feed -> waiting += feed.filter { it in docs.toSet() } }
             for (doc in docs) {
@@ -920,7 +962,7 @@ class SyncController(
                 val head = runCatching { store.heads(doc).firstOrNull()?.rev }.getOrNull() ?: continue
                 if (runCatching { store.acknowledgedHead(peer, doc) }.getOrNull() != head) waiting += doc
             }
-            return waiting.size
+            return waiting
         }
 
         /** The union of both directions' roots: what a pair keeps in step (the engine's own rule). */

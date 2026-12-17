@@ -119,3 +119,19 @@ data class SyncTrashMarker(
         const val RETENTION_MILLIS = 30L * 24 * 60 * 60 * 1000
     }
 }
+
+/**
+ * Names of paired devices as the UI shows them. Devices can share a name (every iPad advertises «iPad»), so repeats get
+ * «(2)», «(3)» in pairing order; the pin, never the name, identifies a device. Swift twin: `SyncDisplayNames`.
+ */
+object SyncDisplayNames {
+    fun names(peers: List<SyncPeer>): Map<Sha256Hex, String> {
+        val out = HashMap<Sha256Hex, String>()
+        for (group in peers.groupBy { it.name }.values) {
+            group.sortedWith(compareBy({ it.pairedAtMillis }, { it.pin.value })).forEachIndexed { i, p ->
+                out[p.pin] = if (i == 0) p.name else "${p.name} (${i + 1})"
+            }
+        }
+        return out
+    }
+}

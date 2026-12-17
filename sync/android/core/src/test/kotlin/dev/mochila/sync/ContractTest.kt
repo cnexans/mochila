@@ -162,3 +162,19 @@ class ContractTest {
         assertTrue(exit.state.value.detached.isEmpty())
     }
 }
+
+class DisplayNameTest {
+    /** Two devices called «iPad» stay distinguishable: the later pairing reads «iPad (2)». */
+    @org.junit.Test
+    fun repeatedNamesAreNumberedInPairingOrder() {
+        val a = Sha256Hex.digest("a".toByteArray()); val b = Sha256Hex.digest("b".toByteArray()); val c = Sha256Hex.digest("c".toByteArray())
+        val names = SyncDisplayNames.names(
+            listOf(
+                SyncPeer(b, WireUuid.random(), "iPad", SyncPlatform.IPAD, 1_005),
+                SyncPeer(a, WireUuid.random(), "iPad", SyncPlatform.IPAD, 1_000),
+                SyncPeer(c, WireUuid.random(), "Mac", SyncPlatform.MAC, 1_000),
+            ),
+        )
+        org.junit.Assert.assertEquals(mapOf(a to "iPad", b to "iPad (2)", c to "Mac"), names)
+    }
+}

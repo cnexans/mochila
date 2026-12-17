@@ -379,6 +379,7 @@ final class SyncControllerTests: XCTestCase {
         pad.controller.refresh()
         XCTAssertEqual(pad.controller.state.reviews.map(\.id), [review.id])
         XCTAssertEqual(pad.controller.state.reviews.first?.peerName, "Mac")
+        XCTAssertEqual(pad.controller.state.reviews.first?.peer, macPin, "reviews are matched to devices by pin")
         await pad.controller.perform(.resolveReview(id: review.id, .keepLocal))
         XCTAssertTrue(pad.controller.state.reviews.isEmpty)
         XCTAssertEqual(try store.review(id: review.id)?.state, .resolved)
@@ -511,5 +512,44 @@ final class SyncControllerTests: XCTestCase {
                        "Sin espacio en iPad. Reducí la selección o liberá espacio en iPad.")
         guard case .error(let e) = mac.controller.state.devices.first?.status else { return XCTFail("status") }
         XCTAssertEqual(e.code, .noSpace)
+    }
+
+    /// The status page lists what was offered while it waits, then the granted scope and each document; a revocation
+    /// on the other device is told here instead of silently falling back to «Elegí contenido».
+    func testStatusShowsTheOfferTheScopeAndARemoteRevocation() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let mac = try device("Mac", network), pad = try device("iPad", network)
+        let doc = WireUUID.random()
+        try mac.adapter.createDoc(doc, title: "Notas")
+        for d in [mac, pad] {
+            d.controller.setActive(true)
+            await d.controller.perform(.setEnabled(true))
+        }
+        await mac.controller.perform(.startPairing(.showQR))
+        try await eventually("QR") { if case .showingQR = mac.controller.state.pairing { true } else { false } }
+        guard case .showingQR(let text, _) = mac.controller.state.pairing else { return XCTFail() }
+        await pad.controller.perform(.startPairing(.scannedQR(try SyncPairingURI.decode(text, app: "fake"))))
+        try await approveBoth(mac, pad)
+        try await eventually("paired") {
+            if case .paired = mac.controller.state.pairing, case .paired = pad.controller.state.pairing { true } else { false }
+        }
+        let padPin = mac.controller.state.devices[0].pin, macPin = pad.controller.state.devices[0].pin
+        await mac.controller.perform(.toggleSelection(peer: padPin, item: doc, incoming: false))
+        await mac.controller.perform(.approveSelection(peer: padPin))
+        XCTAssertEqual(mac.controller.state.devices[0].proposed.map(\.title), ["Notas"], "the offer while it waits")
+        XCTAssertEqual(mac.controller.state.devices[0].scope, [])
+        try await eventually("incoming proposal") { pad.controller.state.proposals.contains { $0.peer == macPin && !$0.incoming.isEmpty } }
+        await pad.controller.perform(.approveSelection(peer: macPin))
+        try await eventually("document received", timeout: 20) { (try? pad.adapter.allDocs()) == [doc] }
+        try await eventually("scope") { mac.controller.state.devices[0].scope.map(\.id) == [doc] }
+        XCTAssertEqual(mac.controller.state.devices[0].proposed, [])
+        XCTAssertEqual(mac.controller.state.devices[0].synchronized.map(\.title), ["Notas"])
+        try await eventually("pad scope") { pad.controller.state.devices[0].synchronized.map(\.id) == [doc] }
+
+        await pad.controller.perform(.revokeAll(peer: macPin))
+        try await eventually("remote revocation notice", timeout: 20) {
+            mac.controller.state.errors.contains { $0.message == SyncController.remoteRevoked("iPad") }
+        }
+        XCTAssertEqual(mac.controller.state.devices[0].status, .noSelection)
     }
 }
