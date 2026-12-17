@@ -1,0 +1,564 @@
+{
+  "documents": [
+    {
+      "digest": "1598fc33acb6528e4331b414455e255b2b642a3c212980e7897f27d99628479a",
+      "label": "fac",
+      "manifest": {
+        "adapter": 1,
+        "affected": [],
+        "app": "libreta",
+        "author": "8c1b7b52-6354-3375-8afa-de2dedbf8836",
+        "doc": "00000000-0000-4000-8000-000000000001",
+        "group": null,
+        "kind": "update",
+        "parents": [],
+        "records": [
+          {
+            "assets": [],
+            "bytes": 80,
+            "hash": "22bb5656a33b362dd12e4d0bf1238d67aa9e999b28b2939357e051a2dc9ccaa8",
+            "id": "00000000-0000-4000-8000-000000000001",
+            "refs": [],
+            "type": "libreta.folder.v1"
+          }
+        ],
+        "rev": "cdce4f1f-5245-6399-3743-a85283ddca58",
+        "root": "00000000-0000-4000-8000-000000000001",
+        "v": 1
+      },
+      "records": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "payload": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "parentId": null,
+            "title": "Facultad"
+          },
+          "type": "libreta.folder.v1"
+        }
+      ]
+    },
+    {
+      "digest": "129cbedbb3d5830ba125e7f23033e208c13052d22f1aafae78225cbb6f97073b",
+      "label": "alg",
+      "manifest": {
+        "adapter": 1,
+        "affected": [],
+        "app": "libreta",
+        "author": "8c1b7b52-6354-3375-8afa-de2dedbf8836",
+        "doc": "00000000-0000-4000-8000-000000000002",
+        "group": null,
+        "kind": "update",
+        "parents": [],
+        "records": [
+          {
+            "assets": [],
+            "bytes": 114,
+            "hash": "eab09094b6bd0a91fe7831fe966cc814bcdbfa30ff40e1ac30ebf93ceade421f",
+            "id": "00000000-0000-4000-8000-000000000002",
+            "refs": [],
+            "type": "libreta.folder.v1"
+          }
+        ],
+        "rev": "03990572-dae5-4192-a212-8224758a2e24",
+        "root": "00000000-0000-4000-8000-000000000002",
+        "v": 1
+      },
+      "records": [
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "payload": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "parentId": "00000000-0000-4000-8000-000000000001",
+            "title": "Álgebra"
+          },
+          "type": "libreta.folder.v1"
+        }
+      ]
+    },
+    {
+      "digest": "f903832392b87c1e5f3b3de037f626d1204d7a0fca6ae66f50e9fb6e01465953",
+      "label": "empty",
+      "manifest": {
+        "adapter": 1,
+        "affected": [],
+        "app": "libreta",
+        "author": "8c1b7b52-6354-3375-8afa-de2dedbf8836",
+        "doc": "00000000-0000-4000-8000-000000000003",
+        "group": null,
+        "kind": "update",
+        "parents": [],
+        "records": [
+          {
+            "assets": [],
+            "bytes": 112,
+            "hash": "ce5dbcb914deb40910f8ffe3f98620bc3473509d3d580c169c55f203302346b2",
+            "id": "00000000-0000-4000-8000-000000000003",
+            "refs": [],
+            "type": "libreta.folder.v1"
+          }
+        ],
+        "rev": "fa836be8-7561-7994-f37b-719d90f067d3",
+        "root": "00000000-0000-4000-8000-000000000003",
+        "v": 1
+      },
+      "records": [
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "payload": {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "parentId": "00000000-0000-4000-8000-000000000002",
+            "title": "Vacía"
+          },
+          "type": "libreta.folder.v1"
+        }
+      ]
+    },
+    {
+      "digest": "6a38fe93dbf063f5b31b5104d3b21d894bc31b0e6385c12adf0ab2c4c41e275c",
+      "label": "nb",
+      "manifest": {
+        "adapter": 1,
+        "affected": [],
+        "app": "libreta",
+        "author": "8c1b7b52-6354-3375-8afa-de2dedbf8836",
+        "doc": "00000000-0000-4000-8000-000000000004",
+        "group": null,
+        "kind": "update",
+        "parents": [],
+        "records": [
+          {
+            "assets": [],
+            "bytes": 385,
+            "hash": "ca28603ab3796ef6322ac34721fc9d6d44d08573c4f066ff0441e95377d5960f",
+            "id": "00000000-0000-4000-8000-000000000004",
+            "refs": [],
+            "type": "libreta.notebook.v1"
+          },
+          {
+            "assets": [],
+            "bytes": 430,
+            "hash": "4b6940be18534ca3f74498c08bd395bee1e3aee8f91d83d55540a4fbd194718f",
+            "id": "00000000-0000-4000-8000-000000000005",
+            "refs": ["00000000-0000-4000-8000-000000000004", "9f8e0161-c509-4a14-94a3-9643967cf377"],
+            "type": "libreta.page.v1"
+          },
+          {
+            "assets": [],
+            "bytes": 325,
+            "hash": "f0e0917867f2ce5e1655e4efeeea2a95a1cfacd4c960886c000a7259ede3a263",
+            "id": "00000000-0000-4000-8000-000000000006",
+            "refs": ["00000000-0000-4000-8000-000000000005"],
+            "type": "libreta.stroke.v1"
+          },
+          {
+            "assets": [],
+            "bytes": 299,
+            "hash": "be5abc55cf2a544451876ef195e4138bc25f05384f3d8e8383e315373af6af2b",
+            "id": "00000000-0000-4000-8000-000000000007",
+            "refs": ["00000000-0000-4000-8000-000000000005"],
+            "type": "libreta.stroke.v1"
+          },
+          {
+            "assets": [],
+            "bytes": 350,
+            "hash": "513b1b6f245fec423b1cb6682bd5c0a5b86cbdabedd62f41f0006b193be82734",
+            "id": "00000000-0000-4000-8000-000000000008",
+            "refs": ["00000000-0000-4000-8000-000000000005"],
+            "type": "libreta.text.v1"
+          },
+          {
+            "assets": [
+              {
+                "bytes": 163,
+                "hash": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+                "mime": "image/png"
+              }
+            ],
+            "bytes": 427,
+            "hash": "613f290acf2cb0a927d960f514e8c040861d4399a051bd820c3ace071fa97ac9",
+            "id": "00000000-0000-4000-8000-000000000009",
+            "refs": ["00000000-0000-4000-8000-000000000004"],
+            "type": "libreta.page.v1"
+          },
+          {
+            "assets": [
+              {
+                "bytes": 163,
+                "hash": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+                "mime": "image/png"
+              }
+            ],
+            "bytes": 310,
+            "hash": "b1c05f3ca96a60e6ef6a20a8210bc8e02357185d964c1dc049db2c4285b4afff",
+            "id": "00000000-0000-4000-8000-000000000010",
+            "refs": ["00000000-0000-4000-8000-000000000009"],
+            "type": "libreta.image.v1"
+          },
+          {
+            "assets": [],
+            "bytes": 301,
+            "hash": "dd5299132a837fe98c546863a761611e3971c6933f4ee86226fcfc2995122c35",
+            "id": "00000000-0000-4000-8000-000000000011",
+            "refs": ["00000000-0000-4000-8000-000000000009"],
+            "type": "libreta.stroke.v1"
+          },
+          {
+            "assets": [],
+            "bytes": 313,
+            "hash": "f7cee484697560fa3a7cadfc0833028a2486d3b921937547f8694a4770acabe9",
+            "id": "00000000-0000-4000-8000-000000000012",
+            "refs": ["00000000-0000-4000-8000-000000000009"],
+            "type": "libreta.stroke.v1"
+          },
+          {
+            "assets": [],
+            "bytes": 430,
+            "hash": "50cb05b6ecefbdc7ecf935cc1261b95035167bc6548bb4be3c912cf25e124fe1",
+            "id": "00000000-0000-4000-8000-000000000013",
+            "refs": ["00000000-0000-4000-8000-000000000004", "9f8e0161-c509-4a14-94a3-9643967cf377"],
+            "type": "libreta.page.v1"
+          },
+          {
+            "assets": [
+              {
+                "bytes": 2651,
+                "hash": "b9c90e2c02d87e22024939d0cc0e1571a270754a92f9f1842c7dd4e767ca0274",
+                "mime": "application/pdf"
+              }
+            ],
+            "bytes": 124,
+            "hash": "6473047657d5cfe2769e675669a3082f68810fa686aad5d8bdb28434aa2ce502",
+            "id": "9f8e0161-c509-4a14-94a3-9643967cf377",
+            "refs": [],
+            "type": "libreta.pdf.v1"
+          }
+        ],
+        "rev": "c9a7f5dc-aa7f-445d-0a1a-db9be6180f81",
+        "root": "00000000-0000-4000-8000-000000000004",
+        "v": 1
+      },
+      "records": [
+        {
+          "id": "00000000-0000-4000-8000-000000000004",
+          "payload": {
+            "cover": {
+              "color": "#2F4A3A",
+              "design": "classic-green",
+              "showTitle": true
+            },
+            "createdAt": 1795996806006,
+            "defaultPaper": {
+              "color": "white",
+              "height": 841.89,
+              "margin": false,
+              "orientation": "portrait",
+              "size": "a4",
+              "template": "blank",
+              "width": 595.28
+            },
+            "folderId": "00000000-0000-4000-8000-000000000002",
+            "id": "00000000-0000-4000-8000-000000000004",
+            "sortKey": "a0",
+            "title": "Apuntes",
+            "updatedAt": 1795996815025
+          },
+          "type": "libreta.notebook.v1"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000005",
+          "payload": {
+            "background": {
+              "assetId": "b9c90e2c02d87e22024939d0cc0e1571a270754a92f9f1842c7dd4e767ca0274",
+              "kind": "pdf",
+              "pageIndex": 1
+            },
+            "bookmarked": false,
+            "createdAt": 1795996806006,
+            "id": "00000000-0000-4000-8000-000000000005",
+            "notebookId": "00000000-0000-4000-8000-000000000004",
+            "paper": {
+              "color": "white",
+              "height": 841.89,
+              "margin": false,
+              "orientation": "portrait",
+              "size": "a4",
+              "template": "blank",
+              "width": 595.28
+            },
+            "sortKey": "a0",
+            "updatedAt": 1795996809012
+          },
+          "type": "libreta.page.v1"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000006",
+          "payload": {
+            "createdAt": 1795996812018,
+            "data": {
+              "color": "#1C1C1EFF",
+              "grain": "0123456789abcdef",
+              "tool": "pencil",
+              "width": 1.4
+            },
+            "id": "00000000-0000-4000-8000-000000000006",
+            "kind": "stroke",
+            "pageId": "00000000-0000-4000-8000-000000000005",
+            "stroke": "TEJTMQQAAAAAwBaAMoAAAADAAo8DmXGOCMACkAOAcY4IwAKQA2Zxjgg=",
+            "updatedAt": 1795996812018,
+            "zKey": "a0"
+          },
+          "type": "libreta.stroke.v1"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000007",
+          "payload": {
+            "createdAt": 1795996812018,
+            "data": {
+              "color": "#0A84FFFF",
+              "tool": "ballpoint",
+              "width": 2
+            },
+            "id": "00000000-0000-4000-8000-000000000007",
+            "kind": "stroke",
+            "pageId": "00000000-0000-4000-8000-000000000005",
+            "stroke": "TEJTMQQAAAAAwBaAMoAAAADAAo8DmXGOCMACkAOAcY4IwAKQA2Zxjgg=",
+            "updatedAt": 1795996812018,
+            "zKey": "a1"
+          },
+          "type": "libreta.stroke.v1"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000008",
+          "payload": {
+            "createdAt": 1795996812018,
+            "data": {
+              "align": "left",
+              "color": "#1C1C1EFF",
+              "font": "system",
+              "frame": {
+                "h": 40,
+                "w": 200,
+                "x": 72,
+                "y": 400
+              },
+              "markdown": "Teorema **1**: ida y vuelta",
+              "math": [],
+              "mode": "markdown",
+              "size": 14
+            },
+            "id": "00000000-0000-4000-8000-000000000008",
+            "kind": "text",
+            "pageId": "00000000-0000-4000-8000-000000000005",
+            "updatedAt": 1795996812018,
+            "zKey": "a2"
+          },
+          "type": "libreta.text.v1"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000009",
+          "payload": {
+            "background": {
+              "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+              "kind": "image"
+            },
+            "bookmarked": false,
+            "createdAt": 1795996807008,
+            "id": "00000000-0000-4000-8000-000000000009",
+            "notebookId": "00000000-0000-4000-8000-000000000004",
+            "paper": {
+              "color": "yellow",
+              "height": 419.53,
+              "margin": false,
+              "orientation": "landscape",
+              "size": "a5",
+              "template": "ruled-narrow",
+              "width": 595.28
+            },
+            "sortKey": "a1",
+            "updatedAt": 1795996811016
+          },
+          "type": "libreta.page.v1"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "payload": {
+            "createdAt": 1795996813020,
+            "data": {
+              "assetId": "664240274a2bcbb1f191faa641e9abbf4ca7a7911d9bf5d60ea7f9acb8b5618f",
+              "frame": {
+                "h": 75,
+                "w": 100,
+                "x": 10,
+                "y": 20
+              },
+              "rotation": 0
+            },
+            "id": "00000000-0000-4000-8000-000000000010",
+            "kind": "image",
+            "pageId": "00000000-0000-4000-8000-000000000009",
+            "updatedAt": 1795996813020,
+            "zKey": "a0"
+          },
+          "type": "libreta.image.v1"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000011",
+          "payload": {
+            "createdAt": 1795996813020,
+            "data": {
+              "color": "#FFD60A80",
+              "tool": "highlighter",
+              "width": 8
+            },
+            "id": "00000000-0000-4000-8000-000000000011",
+            "kind": "stroke",
+            "pageId": "00000000-0000-4000-8000-000000000009",
+            "stroke": "TEJTMQQAAAAAwBaAMoAAAADAAo8DmXGOCMACkAOAcY4IwAKQA2Zxjgg=",
+            "updatedAt": 1795996813020,
+            "zKey": "a1"
+          },
+          "type": "libreta.stroke.v1"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000012",
+          "payload": {
+            "createdAt": 1795996813020,
+            "data": {
+              "color": "#3A3A3CFF",
+              "grain": "fedcba9876543210",
+              "tool": "pencil",
+              "width": 1.2
+            },
+            "id": "00000000-0000-4000-8000-000000000012",
+            "kind": "stroke",
+            "pageId": "00000000-0000-4000-8000-000000000009",
+            "stroke": "TEJTMQMAAAAAoAagBk0AAADADKAGsxxACMAMjwOAHEAI",
+            "updatedAt": 1795996813020,
+            "zKey": "a2"
+          },
+          "type": "libreta.stroke.v1"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000013",
+          "payload": {
+            "background": {
+              "assetId": "b9c90e2c02d87e22024939d0cc0e1571a270754a92f9f1842c7dd4e767ca0274",
+              "kind": "pdf",
+              "pageIndex": 0
+            },
+            "bookmarked": false,
+            "createdAt": 1795996808010,
+            "id": "00000000-0000-4000-8000-000000000013",
+            "notebookId": "00000000-0000-4000-8000-000000000004",
+            "paper": {
+              "color": "white",
+              "height": 841.89,
+              "margin": false,
+              "orientation": "portrait",
+              "size": "a4",
+              "template": "blank",
+              "width": 595.28
+            },
+            "sortKey": "a2",
+            "updatedAt": 1795996810014
+          },
+          "type": "libreta.page.v1"
+        },
+        {
+          "id": "9f8e0161-c509-4a14-94a3-9643967cf377",
+          "payload": {
+            "assetHash": "b9c90e2c02d87e22024939d0cc0e1571a270754a92f9f1842c7dd4e767ca0274",
+            "id": "9f8e0161-c509-4a14-94a3-9643967cf377"
+          },
+          "type": "libreta.pdf.v1"
+        }
+      ]
+    },
+    {
+      "digest": "b25d8dd3a6f26720b6d25f3c8682dd8bfcfe208568c9136015e6fbff567146cf",
+      "label": "loose",
+      "manifest": {
+        "adapter": 1,
+        "affected": [],
+        "app": "libreta",
+        "author": "8c1b7b52-6354-3375-8afa-de2dedbf8836",
+        "doc": "00000000-0000-4000-8000-000000000014",
+        "group": null,
+        "kind": "update",
+        "parents": [],
+        "records": [
+          {
+            "assets": [],
+            "bytes": 359,
+            "hash": "4474c45b55c462b2ceff5000e284c9ef8f6bcc8441710eaceec64ffc476c4b4a",
+            "id": "00000000-0000-4000-8000-000000000014",
+            "refs": [],
+            "type": "libreta.notebook.v1"
+          },
+          {
+            "assets": [],
+            "bytes": 338,
+            "hash": "0ba8df753f4e38f00f80037ef9a7fa5528dd2ef484144601954096e1217bf7da",
+            "id": "00000000-0000-4000-8000-000000000015",
+            "refs": ["00000000-0000-4000-8000-000000000014"],
+            "type": "libreta.page.v1"
+          }
+        ],
+        "rev": "c235f6fb-52a0-75e4-1f5b-e98034627fc4",
+        "root": "00000000-0000-4000-8000-000000000014",
+        "v": 1
+      },
+      "records": [
+        {
+          "id": "00000000-0000-4000-8000-000000000014",
+          "payload": {
+            "cover": {
+              "color": "#2F4A3A",
+              "design": "classic-green",
+              "showTitle": true
+            },
+            "createdAt": 1795996816026,
+            "defaultPaper": {
+              "color": "yellow",
+              "height": 419.53,
+              "margin": false,
+              "orientation": "landscape",
+              "size": "a5",
+              "template": "ruled-narrow",
+              "width": 595.28
+            },
+            "folderId": null,
+            "id": "00000000-0000-4000-8000-000000000014",
+            "sortKey": "a0",
+            "title": "Suelta",
+            "updatedAt": 1795996816027
+          },
+          "type": "libreta.notebook.v1"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000015",
+          "payload": {
+            "background": null,
+            "bookmarked": false,
+            "createdAt": 1795996816026,
+            "id": "00000000-0000-4000-8000-000000000015",
+            "notebookId": "00000000-0000-4000-8000-000000000014",
+            "paper": {
+              "color": "yellow",
+              "height": 419.53,
+              "margin": false,
+              "orientation": "landscape",
+              "size": "a5",
+              "template": "ruled-narrow",
+              "width": 595.28
+            },
+            "sortKey": "a0",
+            "updatedAt": 1795996816026
+          },
+          "type": "libreta.page.v1"
+        }
+      ]
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Kind of a synced Libreta document (schema v3 `sync_dirty.doc_kind`).
-@_spi(Sync) public enum SyncDocumentKind: String, Sendable, Hashable, CaseIterable {
+public enum SyncDocumentKind: String, Sendable, Hashable, CaseIterable {
     case folder
     case notebook
 }
@@ -78,6 +78,38 @@ extension LibretaStore {
                 return SyncDirtyDocument(kind: kind, nativeId: id, generation: r.int64("generation") ?? 0)
             }
             return (current, docs)
+        }
+    }
+}
+
+/// Consistent reads for the sync adapter's enumeration and export (LibretaSync).
+extension LibretaStore {
+    /// Live (not trashed) folders and notebooks, by id.
+    @_spi(Sync) public func syncLiveDocuments() throws -> (folders: [Folder], notebooks: [Notebook]) {
+        try read {
+            let folders = try db.query("SELECT \(folderColumns) FROM folders WHERE deleted_at IS NULL ORDER BY id").map(Folder.init(row:))
+            let notebooks = try db.query("SELECT \(notebookColumns) FROM notebooks WHERE deleted_at IS NULL ORDER BY id")
+                .map(Notebook.init(row:))
+            return (folders, notebooks)
+        }
+    }
+
+    /// Approximate synced size of a notebook: element rows plus the distinct assets its live content uses.
+    @_spi(Sync) public func syncNotebookBytes(_ id: String) throws -> Int {
+        try read {
+            let rows = try db.queryOne("""
+                SELECT IFNULL(SUM(length(e.data_json) + IFNULL(length(e.stroke_blob), 0)), 0) AS n
+                FROM elements e JOIN pages p ON p.id = e.page_id WHERE p.notebook_id = ? AND p.deleted_at IS NULL
+                """, [id])?.int("n") ?? 0
+            var assets = Set<String>()
+            if let n = try notebook(id), let a = n.cover.imageAssetId { assets.insert(a) }
+            for p in try pages(notebookId: id) {
+                if let a = p.background.assetId { assets.insert(a) }
+                for e in try elements(pageId: p.id) { if let a = e.content.assetId { assets.insert(a) } }
+            }
+            var bytes = rows
+            for a in assets { bytes += try asset(a)?.byteSize ?? 0 }
+            return bytes
         }
     }
 }

@@ -83,3 +83,31 @@ fun LibretaStore.syncChanges(since: Long): SyncChanges = write {
     }
     SyncChanges(current, docs)
 }
+
+/** Live (not trashed) folders and notebooks, by id (LibretaCore `syncLiveDocuments`). */
+@LibretaSyncApi
+fun LibretaStore.syncLiveDocuments(): Pair<List<Folder>, List<Notebook>> = read {
+    val folders = db.query("SELECT ${LibretaStore.FOLDER_COLUMNS} FROM folders WHERE deleted_at IS NULL ORDER BY id").map(::folderOf)
+    val notebooks = db.query("SELECT ${LibretaStore.NOTEBOOK_COLUMNS} FROM notebooks WHERE deleted_at IS NULL ORDER BY id")
+        .map(::notebookOf)
+    folders to notebooks
+}
+
+/** Approximate synced size of a notebook: element rows plus the distinct assets its live content uses. */
+@LibretaSyncApi
+fun LibretaStore.syncNotebookBytes(id: String): Long = read {
+    val rows = db.queryOne(
+        """
+        SELECT IFNULL(SUM(length(e.data_json) + IFNULL(length(e.stroke_blob), 0)), 0) AS n
+        FROM elements e JOIN pages p ON p.id = e.page_id WHERE p.notebook_id = ? AND p.deleted_at IS NULL
+        """.trimIndent(),
+        id,
+    )?.long("n") ?: 0L
+    val assets = sortedSetOf<String>()
+    notebook(id)?.cover?.imageAssetId?.let { assets.add(it) }
+    for (p in pages(id)) {
+        p.background.assetId?.let { assets.add(it) }
+        for (e in elements(p.id)) e.content.assetId?.let { assets.add(it) }
+    }
+    rows + assets.sumOf { asset(it)?.byteSize ?: 0L }
+}

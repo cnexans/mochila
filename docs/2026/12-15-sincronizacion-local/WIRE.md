@@ -150,6 +150,19 @@ Decided 2026-12-16. The [graph scenarios](../../../sync/conformance/graph/scenar
 4. After the traversal, a cycle among the expanded records aborts the document (`cycle`). This check takes precedence over every other outcome.
 5. Without a hit, missing revisions are requested with WANT_HISTORY in ascending order and the classification is repeated. With both ancestries complete, the merge bases are the common revisions that are not a parent of another common revision. One base gives `divergent` with that verified base. No common revision (`disjoint`) or several bases (`multiple_bases`) gives an unknown base and requires review.
 
+## Libreta documents
+
+Decided 2026-12-16 with the Libreta adapter (M11). The [Libreta sync fixtures](../../../libreta/conformance/sync) pin these payloads in Swift and Kotlin, and [sync-structural-types.txt](../../../libreta/conformance/sync-structural-types.txt) lists the structural IDs.
+
+- Documents are folders and notebooks. Each folder is its own document whose root record is `libreta.folder.v1` `{id, title, parentId}`. A folder document never lists its children: a notebook names its folder.
+- A notebook document has the root `libreta.notebook.v1`, which is the `.libreta` v1 notebook object (`id`, `title`, `cover`, `defaultPaper`, `createdAt`, `updatedAt`) plus `sortKey` and nullable `folderId`. Favorite, opened time, last page and trash state stay local.
+- Its live pages are `libreta.page.v1`: the page row snapshot (`id`, `notebookId`, `sortKey`, `paper`, `background`, `bookmarked`, `createdAt`, `updatedAt`) without `deletedAt`. Trashed pages are omitted, so a remote page removal trashes the local page.
+- Elements use the element allowlist with the row snapshot (`id`, `pageId`, `kind`, `zKey`, `data`, `stroke`, `createdAt`, `updatedAt`). Stroke data stays LBS1 base64, byte for byte. A pencil stroke without `grain` is exported with its seed made explicit, so its grain survives a new native ID.
+- Each PDF background asset of the notebook gets one `libreta.pdf.v1` record `{id, assetHash}`. Its ID is derived, not mapped: the first 32 hex digits of SHA-256(`libreta.pdf:` + notebook UUID + `:` + hash), formatted 8-4-4-4-12. A page with a PDF background refs that record.
+- Native IDs are replaced with logical UUIDs: `id`, `parentId`, `folderId`, `notebookId` and `pageId`. A folder outside the receiver's visibility becomes null. Asset IDs are already SHA-256 hashes and stay as they are. Images (cover, image background and image elements) are listed in the `assets` of the record that uses them, and the PDF in its `libreta.pdf.v1` record.
+- Refs: a page refs its notebook record and its PDF record. An element refs its page. Payloads are LibretaCore canonical JSON with sorted keys, no whitespace and the shared number format, identical in Swift and Kotlin.
+- A folder or notebook that is trashed or gone exports `delete` with `affected` = [doc]. Paths, `openedAt`, `lastPageId`, `favorite` and `deletedAt` never appear in payloads.
+
 ## Byte vectors
 
 Hexadecimal examples include the big-endian length and kind. Both implementations must decode the same bytes. Whitespace and key order in other valid JSON encodings may differ.
