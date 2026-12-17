@@ -150,6 +150,21 @@ Decided 2026-12-16. The [graph scenarios](../../../sync/conformance/graph/scenar
 4. After the traversal, a cycle among the expanded records aborts the document (`cycle`). This check takes precedence over every other outcome.
 5. Without a hit, missing revisions are requested with WANT_HISTORY in ascending order and the classification is repeated. With both ancestries complete, the merge bases are the common revisions that are not a parent of another common revision. One base gives `divergent` with that verified base. No common revision (`disjoint`) or several bases (`multiple_bases`) gives an unknown base and requires review.
 
+## Discovery
+
+Decided 2026-12-16. Each device advertises the DNS-SD service `_mochila._tcp` in `local.`. The instance name is `mochila-` followed by 12 random lowercase hex digits. A new name is drawn every time advertising starts. The TXT record holds exactly two keys: `v` with the protocol major version (`1`) and `app` with the app ID. Browsers ignore services whose `app` differs or whose `v` is not `1`, and they ignore their own name. A discovered service never identifies a peer. The initiator learns which peer it reached only from the TLS pin. A connection that fails pinning means another device, and it does not count as a failed round.
+
+Only the lifecycle engine starts browsing, advertising, listening or connecting, and only while the consent policy allows it. For simultaneous connections between one pair, each side keeps the connection initiated by the lower pin, compared as lowercase hex. Failed rounds wait between half and all of min(cap, base·2^(n−1)) before retrying, with the default base 2 s and cap 300 s. A manual request ignores this delay.
+
+## Capacity estimate
+
+Decided 2026-12-16. The [capacity vectors](../../../sync/conformance/capacity/vectors.json) pin the receiver's local estimate behind CAPACITY. Only the rounded MB values and `ready` go on the wire.
+
+1. Download counts each missing hash once across every plan in the batch. The largest announced length wins, minus the verified local length.
+2. Peak adds the download, the largest scratch of any single plan, every extra final copy, every journal growth and a 5 MB safety reserve. Plans apply serially, so scratch takes the maximum and is not summed. An empty batch has peak 0.
+3. Any unknown apply bound makes the estimate unmeasured. An unmeasured estimate is not ready and reports no deficit.
+4. `ready` compares exact peak bytes with exact free bytes. When the whole batch does not fit, plans are admitted in offer order while the running estimate stays ready, and the rest are deferred to a later round.
+
 ## Byte vectors
 
 Hexadecimal examples include the big-endian length and kind. Both implementations must decode the same bytes. Whitespace and key order in other valid JSON encodings may differ.
