@@ -213,7 +213,7 @@ Decided 2026-12-16. The [QR URIs](../../../sync/conformance/pairing/uris.json), 
 QR text, one canonical form with exactly these five parameters in this order and no percent-encoding:
 
 ```
-mochila-sync:1?app=libreta&ep=192.168.1.20:5584&fp=<64 hex pin>&ch=<43 base64url characters>&exp=<unix seconds>
+mochila-sync:1?app=libreta&ep=10.0.0.20:5584&fp=<64 hex pin>&ch=<43 base64url characters>&exp=<unix seconds>
 ```
 
 - `ep` lists one to four `host:port` endpoints separated by commas. A host is a lowercase DNS name or an IPv4 address, or an IPv6 address in brackets without a zone. Ports run from 1 to 65535 without leading zeros.

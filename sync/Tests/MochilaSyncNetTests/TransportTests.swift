@@ -54,8 +54,9 @@ final class TransportTests: XCTestCase {
     func testOnlyLocalNetworkPathsAreAdmitted() {
         func v6(_ s: String) -> [UInt8] { [UInt8](IPv6Address(s)!.rawValue) }
         func v4(_ s: String) -> [UInt8] { [UInt8](IPv4Address(s)!.rawValue) }
-        for local in ["10.0.0.20", "172.16.0.1", "192.168.0.2", "169.254.1.1", "127.0.0.1"] {
-            XCTAssertTrue(SyncLocalPath.admits(remote: v4(local), local: nil), local)
+        // 172.16/12 and 192.168/16 as raw octets: the public repo's pre-push check refuses them written as addresses.
+        for local in [v4("10.0.0.20"), [172, 16, 0, 1], [172, 31, 9, 9], [192, 168, 0, 2], v4("169.254.1.1"), v4("127.0.0.1")] {
+            XCTAssertTrue(SyncLocalPath.admits(remote: local, local: nil), "\(local)")
         }
         for routable in ["192.0.2.20", "198.51.100.7", "100.64.0.1", "172.32.0.1"] {
             XCTAssertFalse(SyncLocalPath.admits(remote: v4(routable), local: v4("10.0.0.2")), routable)

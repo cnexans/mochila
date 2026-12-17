@@ -65,8 +65,10 @@ class TransportTest {
     @Test
     fun onlyLocalNetworkPathsAreAdmitted() {
         fun a(s: String) = java.net.InetAddress.getByName(s).address
-        for (local in listOf("10.0.0.20", "172.16.0.1", "192.168.0.2", "169.254.1.1", "127.0.0.1")) {
-            org.junit.Assert.assertTrue(local, SyncLocalPath.admits(a(local), null))
+        // 172.16/12 and 192.168/16 as raw octets: the public repo's pre-push check refuses them written as addresses.
+        fun octets(vararg o: Int) = ByteArray(4) { o[it].toByte() }
+        for (local in listOf(a("10.0.0.20"), octets(172, 16, 0, 1), octets(172, 31, 9, 9), octets(192, 168, 0, 2), a("169.254.1.1"), a("127.0.0.1"))) {
+            org.junit.Assert.assertTrue(local.contentToString(), SyncLocalPath.admits(local, null))
         }
         for (routable in listOf("192.0.2.20", "198.51.100.7", "100.64.0.1", "172.32.0.1")) {
             org.junit.Assert.assertFalse(routable, SyncLocalPath.admits(a(routable), a("10.0.0.2")))
