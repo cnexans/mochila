@@ -119,6 +119,50 @@ final class LibretaSyncServiceTests: XCTestCase {
         return r
     }
 
+    /// The record payloads of the head manifest of `doc` on `lib`.
+    func headRecords(_ lib: SyncLibrary, _ doc: WireUUID) throws -> Set<SHA256Hex> {
+        let rows = try LibretaSyncSQL(store: lib.store).query("""
+            SELECT m.bytes AS bytes FROM mochila_sync_heads h JOIN mochila_sync_revisions r ON r.doc = h.doc AND r.rev = h.rev
+            JOIN mochila_sync_manifests m ON m.digest = r.digest WHERE h.doc = ?
+            """, [.text(doc.string)])
+        let bytes = try XCTUnwrap(rows.first?.blob("bytes"))
+        return Set(try SyncManifestCodec.decode(bytes, expecting: nil).records.map(\.hash))
+    }
+
+    /// Purging a trashed notebook after the retention also deletes its record payloads (text, strokes) from
+    /// `libreta_sync_objects`; payloads of live documents stay (fix round 2).
+    func testPurgeCollectsTheDocumentsRecordPayloads() async throws {
+        let a = try SyncLibrary("a", root: root), b = try SyncLibrary("b", root: root)
+        try pair(a, b)
+        let gone = try a.store.createNotebook(title: "Se va")
+        try a.addStroke(gone)
+        let kept = try a.store.createNotebook(title: "Se queda")
+        try a.addStroke(kept, x: 40)
+        try a.service.propose(peer: b.pin, roots: [try a.service.root(notebook: gone.id), try a.service.root(notebook: kept.id)])
+        try b.service.approve(peer: a.pin)
+        let first = await run(a, b)
+        XCTAssertEqual(first.b.end, .done)
+        let goneDoc = try a.service.adapter.exporter.logical(document: .notebook, gone.id)
+        let keptDoc = try a.service.adapter.exporter.logical(document: .notebook, kept.id)
+        let goneRecords = try headRecords(b, goneDoc), keptRecords = try headRecords(b, keptDoc)
+        let only = goneRecords.subtracting(keptRecords)
+        XCTAssertFalse(only.isEmpty)
+        for h in goneRecords.union(keptRecords) { XCTAssertTrue(try b.service.adapter.holds(h)) }
+
+        try a.store.trashNotebook(gone.id)
+        let deleted = await run(a, b)
+        XCTAssertEqual(deleted.b.end, .done)
+        let local = try XCTUnwrap(b.service.adapter.exporter.native(doc: goneDoc)).1
+        XCTAssertNotNil(try b.store.notebook(local)?.deletedAt)
+        try b.service.adapter.purge(doc: goneDoc)
+        XCTAssertNil(try b.store.notebook(local))
+        for h in only { XCTAssertFalse(try b.service.adapter.holds(h), "purged content does not survive in libreta_sync_objects") }
+        for h in keptRecords { XCTAssertTrue(try b.service.adapter.holds(h), "a live document keeps its payloads") }
+        // Nothing echoes and the kept notebook still syncs unchanged.
+        let again = await run(a, b)
+        XCTAssertEqual(again.bytes, 0)
+    }
+
     /// PRD «Different libraries», both revocation ends: approve one notebook, edit it on the other side, see it come
     /// back, revoke, and further edits stay local. Same-title notebooks stay independent; unrelated items are kept.
     /// The service's adapter delegates trash and duplicate links to LibretaSyncReviews (integration of M26–M28).

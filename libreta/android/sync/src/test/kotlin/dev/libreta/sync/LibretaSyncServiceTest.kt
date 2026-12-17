@@ -1,5 +1,8 @@
 package dev.libreta.sync
 
+import org.junit.Assert.assertFalse
+import dev.mochila.sync.SyncSqlValue
+import dev.mochila.sync.SyncManifestCodec
 import dev.libreta.core.ElementContent
 import dev.libreta.core.InkTool
 import dev.libreta.core.LibretaStore
@@ -179,6 +182,48 @@ class LibretaSyncServiceTest {
         assertEquals(SyncGrantState.ACTIVE, from.grantState(to))
         assertEquals(SyncGrantState.ACTIVE, to.grantState(from))
         return r
+    }
+
+    private fun headRecords(lib: SyncLibrary, doc: WireUuid): Set<Sha256Hex> {
+        val rows = LibretaSyncSql(lib.store).query(
+            """
+            SELECT m.bytes AS bytes FROM mochila_sync_heads h JOIN mochila_sync_revisions r ON r.doc = h.doc AND r.rev = h.rev
+            JOIN mochila_sync_manifests m ON m.digest = r.digest WHERE h.doc = ?
+            """.trimIndent(),
+            listOf(SyncSqlValue.Text(doc.value)),
+        )
+        return SyncManifestCodec.decode(rows.first().blob("bytes")!!, null).records.map { it.hash }.toSet()
+    }
+
+    /** Purging a trashed notebook also deletes its record payloads; live documents keep theirs (fix round 2). */
+    @Test fun purgeCollectsTheDocumentsRecordPayloads() {
+        val a = lib("a")
+        val b = lib("b")
+        pair(a, b)
+        val gone = a.store.createNotebook(title = "Se va")
+        a.addStroke(gone)
+        val kept = a.store.createNotebook(title = "Se queda")
+        a.addStroke(kept, x = 40.0)
+        a.service.propose(b.pin, listOf(a.service.rootOfNotebook(gone.id), a.service.rootOfNotebook(kept.id)))
+        b.service.approve(a.pin)
+        assertEquals(SyncSessionSummary.End.Done, run(a, b).b.end)
+        val goneDoc = a.service.adapter.exporter.logical(SyncDocumentKind.NOTEBOOK, gone.id)
+        val keptDoc = a.service.adapter.exporter.logical(SyncDocumentKind.NOTEBOOK, kept.id)
+        val goneRecords = headRecords(b, goneDoc)
+        val keptRecords = headRecords(b, keptDoc)
+        val only = goneRecords - keptRecords
+        assertTrue(only.isNotEmpty())
+        for (h in goneRecords + keptRecords) assertTrue(b.service.adapter.holds(h))
+
+        a.store.trashNotebook(gone.id)
+        assertEquals(SyncSessionSummary.End.Done, run(a, b).b.end)
+        val local = b.service.adapter.exporter.native(goneDoc)!!.second
+        assertNotNull(b.store.notebook(local)?.deletedAt)
+        b.service.adapter.purge(goneDoc)
+        assertNull(b.store.notebook(local))
+        for (h in only) assertFalse("purged content does not survive in libreta_sync_objects", b.service.adapter.holds(h))
+        for (h in keptRecords) assertTrue("a live document keeps its payloads", b.service.adapter.holds(h))
+        assertEquals(0L, run(a, b).bytes)
     }
 
     @Test fun differentLibrariesRevokedFromEitherEnd() {
