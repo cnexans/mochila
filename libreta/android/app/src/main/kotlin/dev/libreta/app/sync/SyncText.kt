@@ -141,6 +141,17 @@ object SyncText {
     fun completion(old: SyncDeviceSummary.Status, new: SyncDeviceSummary.Status): String? =
         if (old is SyncDeviceSummary.Status.Syncing && new == SyncDeviceSummary.Status.UpToDate) COMPLETED else null
 
+    /** PRD «Existing libraries»: possible duplicates shown before approving (same words as Apple). */
+    const val DUPLICATES_TITLE = "Posibles duplicados"
+    const val DUPLICATES_INTRO = "Estos documentos tienen el mismo nombre en ambos dispositivos pero no comparten historial. Se mantienen separados salvo que los vincules."
+    const val LINK = "Vincular"
+    const val KEEP_SEPARATE = "Mantener separados"
+
+    fun duplicate(c: dev.mochila.sync.SyncDuplicateCandidate, peerName: String) = "${c.localTitle}: en este dispositivo y en $peerName"
+
+    fun duplicateOutcome(linked: Boolean) =
+        if (linked) "Se tratarán como el mismo documento." else "Quedarán dos documentos independientes."
+
     /** «iPad propone sincronizar: …» above a peer's proposal. */
     fun proposalNotice(p: SyncProposalState): String {
         val names = confirmScope(p).substringBefore(". Los cambios")

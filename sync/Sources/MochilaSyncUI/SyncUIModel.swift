@@ -237,6 +237,22 @@ public enum SyncText {
         return individualScope
     }
 
+    /// PRD «Existing libraries»: possible duplicates shown before approving.
+    public static let duplicatesTitle = "Posibles duplicados"
+    public static let duplicatesIntro = "Estos documentos tienen el mismo nombre en ambos dispositivos pero no comparten historial. Se mantienen separados salvo que los vincules."
+    public static let link = "Vincular"
+    public static let keepSeparate = "Mantener separados"
+
+    /// «Física I: en este dispositivo y en iPad».
+    public static func duplicate(_ c: SyncDuplicateCandidate, peerName: String) -> String {
+        "\(c.localTitle): en este dispositivo y en \(peerName)"
+    }
+
+    /// What the current choice does.
+    public static func duplicateOutcome(linked: Bool) -> String {
+        linked ? "Se tratarán como el mismo documento." : "Quedarán dos documentos independientes."
+    }
+
     /// «Sincronización completada.» when a round ends with the pair up to date.
     public static func completion(from old: SyncDeviceSummary.Status, to new: SyncDeviceSummary.Status) -> String? {
         if case .syncing = old, new == .upToDate { return completed }

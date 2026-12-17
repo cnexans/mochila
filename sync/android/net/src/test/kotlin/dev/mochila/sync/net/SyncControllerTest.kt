@@ -395,4 +395,39 @@ class SyncControllerTest {
             phone.controller.state.value.errors.any { it.message == SyncController.remoteRevoked("Mac") }
         }
     }
+
+    /**
+     * PRD «Existing libraries»: a same-title document is previewed with the peer's proposal and kept separate unless the
+     * user links it; «Vincular» relinks the local copy to the offered ID when the proposal is approved.
+     */
+    @Test
+    fun possibleDuplicatesArePreviewedAndLinkedOnlyWhenChosen() = runBlocking {
+        val mac = Side(name = "Mac")
+        val phone = Side(name = "Pixel")
+        showAndScan(mac, phone)
+        approveBoth(mac, phone)
+        waitUntil("paired") { phone.controller.state.value.pairing is SyncPairingState.Paired }
+        val peer = mac.identity.pin
+        phone.controller.perform(SyncServiceAction.CancelSelection(peer))
+        val remote = dev.mochila.sync.WireUuid.random()
+        val other = dev.mochila.sync.WireUuid.random()
+        val proposal = dev.mochila.sync.SyncScopeProposal(
+            peer, dev.mochila.sync.WireUuid.random(),
+            listOf(
+                dev.mochila.sync.SyncMessage.RootEntry(remote, dev.mochila.sync.SyncRootKind.DOCUMENT, "física  i"),
+                dev.mochila.sync.SyncMessage.RootEntry(other, dev.mochila.sync.SyncRootKind.DOCUMENT, "Diario"),
+            ),
+            emptyList(), mapOf(remote to false, other to false),
+        )
+        val answer = async(kotlinx.coroutines.Dispatchers.Default) { phone.controller.hooks(peer).decide(proposal) }
+        waitUntil("offer") { phone.controller.state.value.proposals.any { it.peer == peer && it.incoming.isNotEmpty() } }
+        val offer = phone.controller.state.value.proposals.first { it.peer == peer }
+        assertEquals(listOf(phone.adapter.notebook to remote), offer.duplicates.map { it.local to it.remote })
+        assertTrue("kept separate unless the user links them", offer.linked.isEmpty())
+        phone.controller.perform(SyncServiceAction.SetDuplicateLink(peer, remote, true))
+        assertEquals(setOf(remote), phone.controller.state.value.proposals.first { it.peer == peer }.linked)
+        phone.controller.perform(SyncServiceAction.ApproveSelection(peer))
+        assertTrue(answer.await())
+        assertEquals(listOf(phone.adapter.notebook to remote), phone.adapter.relinked.toList())
+    }
 }

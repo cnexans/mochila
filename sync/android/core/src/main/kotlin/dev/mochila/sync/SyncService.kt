@@ -110,6 +110,13 @@ data class SyncProposalState(
     val remote: SyncCapacitySummary?,
     val approvedLocally: Boolean,
     val approvedRemotely: Boolean,
+    /**
+     * Possible duplicates (PRD «Existing libraries»): a local and an offered document with the same kind and title but
+     * no shared history. Shown before approving; kept separate unless the user links them.
+     */
+    val duplicates: List<SyncDuplicateCandidate> = emptyList(),
+    /** The offered (remote) IDs of [duplicates] the user chose to link («Vincular»); linked when approved. */
+    val linked: Set<WireUuid> = emptySet(),
 ) {
     val id get() = peer
     val canApprove get() = (local?.ready ?: false) && (remote?.ready ?: false)
@@ -195,6 +202,8 @@ sealed interface SyncServiceAction {
     data class EditSelection(val peer: Sha256Hex) : SyncServiceAction
     /** «Cancelar» during «Sincronizando…»: stop the running round; unsent changes stay pending. */
     data class CancelSync(val peer: Sha256Hex) : SyncServiceAction
+    /** «Vincular» (true) or «Mantener separados» (false) for a possible duplicate in the pair's proposal. */
+    data class SetDuplicateLink(val peer: Sha256Hex, val remote: WireUuid, val link: Boolean) : SyncServiceAction
 }
 
 /** The facade. [perform] returns after [state] reflects the action's immediate effect. */

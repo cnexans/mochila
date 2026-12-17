@@ -52,6 +52,9 @@ public enum SyncAccessibilityID {
     /// The local-network denial notice above the device list.
     public static let permissionDenied = "sync.devices.permissionDenied"
     public static func selectionItem(_ id: String) -> String { "sync.selection.item.\(id)" }
+    public static func selectionDuplicate(_ remote: String) -> String { "sync.selection.duplicate.\(remote)" }
+    public static func selectionDuplicateLink(_ remote: String) -> String { "sync.selection.duplicate.link.\(remote)" }
+    public static func selectionDuplicateSeparate(_ remote: String) -> String { "sync.selection.duplicate.separate.\(remote)" }
     public static let selectionCapacityLocal = "sync.selection.capacity.local"
     public static let selectionCapacityRemote = "sync.selection.capacity.remote"
     public static let selectionDeficit = "sync.selection.deficit"

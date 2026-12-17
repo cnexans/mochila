@@ -30,6 +30,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -379,6 +380,7 @@ private fun Selection(p: SyncProposalState, granted: Set<dev.mochila.sync.WireUu
         Text("Desde este dispositivo", style = MaterialTheme.typography.titleSmall)
         SelectionItems(p, p.outgoing, incoming = false, perform)
     }
+    if (p.duplicates.isNotEmpty()) Duplicates(p, perform)
     Card(Modifier.fillMaxWidth().testTag("sync.capacity")) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (c in listOfNotNull(p.local, p.remote)) {
@@ -420,6 +422,26 @@ private fun Selection(p: SyncProposalState, granted: Set<dev.mochila.sync.WireUu
             "Confirmar en ${p.peerName}", SyncText.confirmScope(p), "Aprobar", destructive = false,
             onDismiss = { reviewing = false },
         ) { reviewing = false; perform(SyncServiceAction.ApproveSelection(p.peer)) }
+    }
+}
+
+/** PRD «Existing libraries»: look-alikes are previewed before approving and stay separate unless linked. */
+@Composable
+private fun Duplicates(p: SyncProposalState, perform: (SyncServiceAction) -> Unit) {
+    Text(SyncText.DUPLICATES_TITLE, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+    Body(SyncText.DUPLICATES_INTRO)
+    for (c in p.duplicates) {
+        val linked = c.remote in p.linked
+        Column(Modifier.fillMaxWidth().testTag("sync.duplicate.${c.remote.value}")) {
+            Text(SyncText.duplicate(c, p.peerName))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(!linked, { perform(SyncServiceAction.SetDuplicateLink(p.peer, c.remote, false)) }, { Text(SyncText.KEEP_SEPARATE) },
+                    Modifier.testTag("sync.duplicate.separate"))
+                FilterChip(linked, { perform(SyncServiceAction.SetDuplicateLink(p.peer, c.remote, true)) }, { Text(SyncText.LINK) },
+                    Modifier.testTag("sync.duplicate.link"))
+            }
+            Text(SyncText.duplicateOutcome(linked), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

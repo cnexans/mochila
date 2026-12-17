@@ -557,6 +557,7 @@ struct SelectionView: View {
         if !p.outgoing.isEmpty {
             section("Enviar a \(device.name)", items: p.outgoing, incoming: false, peer: p.peer)
         }
+        if !p.duplicates.isEmpty { duplicates(p) }
         capacity(p)
         HStack {
             Button("Cancelar") { cancel() }
@@ -598,6 +599,36 @@ struct SelectionView: View {
                     toggle(SyncSelectionLogic.toggles(for: item.id, in: items), incoming: incoming, peer: peer)
                 }
                 .padding(.leading, Double(entry.depth) * 24)
+            }
+        }
+    }
+
+    /// PRD «Existing libraries»: look-alikes are previewed before approving and stay separate unless linked.
+    private func duplicates(_ p: SyncProposalState) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(SyncText.duplicatesTitle).font(.headline).accessibilityAddTraits(.isHeader)
+            Text(SyncText.duplicatesIntro).font(.callout).foregroundStyle(.secondary)
+            ForEach(p.duplicates, id: \.remote) { c in
+                let linked = p.linked.contains(c.remote)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(SyncText.duplicate(c, peerName: device.name))
+                    Picker(SyncText.duplicate(c, peerName: device.name), selection: Binding(
+                        get: { linked },
+                        set: { link in
+                            let pin = device.pin
+                            Task { @MainActor in await service.perform(.setDuplicateLink(peer: pin, remote: c.remote, link: link)) }
+                        })) {
+                        Text(SyncText.keepSeparate).tag(false)
+                            .accessibilityIdentifier(SyncAccessibilityID.selectionDuplicateSeparate(c.remote.string))
+                        Text(SyncText.link).tag(true)
+                            .accessibilityIdentifier(SyncAccessibilityID.selectionDuplicateLink(c.remote.string))
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    Text(SyncText.duplicateOutcome(linked: linked)).font(.caption).foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier(SyncAccessibilityID.selectionDuplicate(c.remote.string))
             }
         }
     }

@@ -69,6 +69,20 @@ class SyncFakeAdapter(val sql: SyncSql, val library: WireUuid, override var supp
         touch(doc)
     }
 
+    /** A confirmed duplicate link: the document takes the remote logical ID (its root record follows). */
+    override fun relink(doc: WireUuid, remote: WireUuid) = sql.transaction {
+        val title = sql.query("SELECT title FROM fake_docs WHERE doc = ? AND deleted = 0", listOf(t(doc))).firstOrNull()?.text("title")
+        if (title == null || sql.query("SELECT doc FROM fake_docs WHERE doc = ?", listOf(t(remote))).isNotEmpty()) {
+            throw SyncAdapterException(SyncErrorCode.INVALID_OBJECT, "relink")
+        }
+        sql.execute("UPDATE fake_docs SET doc = ? WHERE doc = ?", listOf(t(remote), t(doc)))
+        sql.execute("DELETE FROM fake_records WHERE doc = ? AND id = ?", listOf(t(doc), t(doc)))
+        sql.execute("UPDATE fake_records SET doc = ? WHERE doc = ?", listOf(t(remote), t(doc)))
+        putRecord(remote, remote, "fake.root.v1",
+            payload("id" to SyncJson.Str(remote.value), "library" to SyncJson.Str(library.value), "title" to SyncJson.Str(title)), null)
+        touch(remote)
+    }
+
     fun deleteDoc(doc: WireUuid) = sql.transaction {
         sql.execute("DELETE FROM fake_records WHERE doc = ?", listOf(t(doc)))
         sql.execute("UPDATE fake_docs SET deleted = 1 WHERE doc = ?", listOf(t(doc)))

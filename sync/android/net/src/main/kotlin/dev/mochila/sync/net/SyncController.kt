@@ -43,6 +43,7 @@ import dev.mochila.sync.SyncReviewRecord
 import dev.mochila.sync.SyncRootKind
 import dev.mochila.sync.SyncDocumentLine
 import dev.mochila.sync.SyncDisplayNames
+import dev.mochila.sync.SyncDuplicates
 import dev.mochila.sync.SyncRoundRunner
 import dev.mochila.sync.SyncRoundTrigger
 import dev.mochila.sync.SyncSasCode
@@ -162,6 +163,8 @@ class SyncController(
     private var responder: SyncTransport? = null
     private val drafts = LinkedHashMap<Sha256Hex, SyncProposalState>()
     private val decisions = HashMap<Sha256Hex, Pair<SyncScopeProposal, CompletableDeferred<Boolean>>>()
+    /** «Vincular» choices per pending proposal: the offered (remote) IDs to link on approval. */
+    private val links = HashMap<Sha256Hex, Set<WireUuid>>()
     private val sessions = HashMap<Sha256Hex, SyncSession>()
     private val progress = HashMap<Sha256Hex, SyncDeviceSummary.Status>()
     private val deviceErrors = HashMap<Sha256Hex, SyncUserError>()
@@ -254,7 +257,7 @@ class SyncController(
             }
             is SyncServiceAction.ApproveSelection -> approve(action.peer)
             is SyncServiceAction.CancelSelection -> {
-                synchronized(lock) { drafts.remove(action.peer); decisions.remove(action.peer) }?.second?.complete(false)
+                synchronized(lock) { drafts.remove(action.peer); links.remove(action.peer); decisions.remove(action.peer) }?.second?.complete(false)
             }
             is SyncServiceAction.EditSelection -> {
                 val r = running ?: return
@@ -300,6 +303,11 @@ class SyncController(
                 deviceErrors.entries.removeAll { it.value.id == action.id }
             }
             is SyncServiceAction.CancelSync -> synchronized(lock) { sessions[action.peer] }?.cancel()
+            is SyncServiceAction.SetDuplicateLink -> synchronized(lock) {
+                val now = links[action.peer] ?: emptySet()
+                links[action.peer] = if (action.link) now + action.remote else now - action.remote
+                drafts[action.peer]?.let { drafts[action.peer] = it.copy(linked = links[action.peer]!!) }
+            }
         }
     }
 
@@ -730,7 +738,12 @@ class SyncController(
         // ROOTS discloses each root's size, so this device checks its own space before approving (PRD «Before the
         // first transfer»): a download that does not fit keeps «Sin espacio» and cannot be approved.
         val incoming = p.incoming.map { SyncSelectionItem(it.id, it.kind, it.title, null, it.bytes ?: 0, true) }
-        return withCapacity(SyncProposalState(p.peer, name, outgoing, incoming, null, null, approvedLocally = false, approvedRemotely = true))
+        // PRD «Existing libraries»: preview look-alikes before linking; they stay separate unless the user links them.
+        val duplicates = runCatching { SyncDuplicates.suspected(r.adapter.roots(), p.incoming) }.getOrDefault(emptyList())
+        val linked = synchronized(lock) { links[p.peer] ?: emptySet() }.filter { id -> duplicates.any { it.remote == id } }.toSet()
+        return withCapacity(
+            SyncProposalState(p.peer, name, outgoing, incoming, null, null, approvedLocally = false, approvedRemotely = true, duplicates = duplicates, linked = linked),
+        )
     }
 
     /**
@@ -775,6 +788,13 @@ class SyncController(
             decisions.remove(peer) to drafts[peer]
         }
         if (decision != null) {
+            // «Vincular»: the local document takes the offered ID with a parentless revision, so the next round finds
+            // two histories and opens «Revisar versiones» (never a silent merge). The rest stay separate.
+            val chosen = synchronized(lock) { links.remove(peer) ?: emptySet() }
+            for (c in runCatching { SyncDuplicates.suspected(r.adapter.roots(), decision.first.incoming) }.getOrDefault(emptyList())) {
+                if (c.remote !in chosen) continue
+                runCatching { SyncDuplicates.link(c, r.store, r.adapter) }.onFailure { addError(SyncUserError(code = SyncUserError.Code.TRANSFER_FAILED, peer = peer)) }
+            }
             val narrowed = edited != null && (edited.incoming + edited.outgoing).any { !it.selected }
             synchronized(lock) { drafts.remove(peer) }
             decision.second.complete(!narrowed)

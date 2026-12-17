@@ -252,6 +252,10 @@ public final class FakeSyncService: SyncService {
                 }
                 s.proposals.append(p)
             }
+        case .setDuplicateLink(let peer, let remote, let link):
+            if let i = s.proposals.firstIndex(where: { $0.peer == peer }) {
+                if link { s.proposals[i].linked.insert(remote) } else { s.proposals[i].linked.remove(remote) }
+            }
         case .cancelSync(let peer):
             for i in s.devices.indices where s.devices[i].pin == peer {
                 if case .syncing = s.devices[i].status {

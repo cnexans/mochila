@@ -135,4 +135,20 @@ class SyncTextTest {
         assertFalse("no code pairing offered while it is off", SyncText.scannerUnavailable(false).contains("código numérico"))
         assertTrue(SyncText.scannerUnavailable(true).contains("código numérico"))
     }
+
+    /** PRD «Existing libraries»: look-alikes are named before approving and stay separate until linked. */
+    @Test
+    fun possibleDuplicatesAreNamedAndLinkedOnlyWhenChosen() = runBlocking {
+        val c = dev.mochila.sync.SyncDuplicateCandidate(
+            dev.mochila.sync.WireUuid.random(), dev.mochila.sync.WireUuid.random(), dev.mochila.sync.SyncRootKind.DOCUMENT, "Física I", "física i",
+        )
+        assertEquals("Física I: en este dispositivo y en iPad", SyncText.duplicate(c, "iPad"))
+        assertEquals("Quedarán dos documentos independientes.", SyncText.duplicateOutcome(false))
+        val fake = FakeSyncService(Scenario.PROPOSAL_READY)
+        val peer = fake.state.value.proposals.single().peer
+        fake.perform(SyncServiceAction.SetDuplicateLink(peer, c.remote, true))
+        assertEquals(setOf(c.remote), fake.state.value.proposals.single().linked)
+        fake.perform(SyncServiceAction.SetDuplicateLink(peer, c.remote, false))
+        assertTrue(fake.state.value.proposals.single().linked.isEmpty())
+    }
 }

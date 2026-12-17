@@ -218,6 +218,10 @@ public final class SyncController: SyncService {
             state.detached.removeAll { $0.id == id }
         case .editSelection(let peer): edit(peer: peer)
         case .cancelSync(let peer): sessions[peer]?.cancel()
+        case .setDuplicateLink(let peer, let remote, let link):
+            guard let i = state.proposals.firstIndex(where: { $0.peer == peer }),
+                  state.proposals[i].duplicates.contains(where: { $0.remote == remote }) else { return }
+            if link { state.proposals[i].linked.insert(remote) } else { state.proposals[i].linked.remove(remote) }
         }
     }
 
@@ -686,6 +690,13 @@ public final class SyncController: SyncService {
     private func approve(peer: SHA256Hex) {
         guard let p = state.proposals.first(where: { $0.peer == peer }), p.canApprove || !(p.incoming + p.outgoing).contains(where: \.selected) else { return }
         if let decision = decisions.removeValue(forKey: peer) {
+            // «Vincular»: the local document takes the offered ID with a parentless revision, so the round that follows
+            // finds two histories and opens «Revisar versiones» (never a silent merge). The rest stay separate.
+            if let store, let adapter {
+                for c in p.duplicates where p.linked.contains(c.remote) {
+                    do { try SyncDuplicates.link(c, store: store, adapter: adapter) } catch { report(.transferFailed, peer: peer) }
+                }
+            }
             state.proposals.removeAll { $0.peer == peer }
             decision.resume(returning: true)
             refresh()
@@ -873,9 +884,11 @@ public final class SyncController: SyncService {
             // first transfer»): a download that does not fit keeps «Sin espacio» and cannot be approved.
             SyncSelectionItem(id: e.id, kind: e.kind, title: e.title, parent: nil, bytes: e.bytes ?? 0, selected: true)
         }
+        // PRD «Existing libraries»: preview look-alikes before linking; they stay separate unless the user links them.
+        let duplicates = SyncDuplicates.suspected(local: (try? adapter?.roots()) ?? [], remote: proposal.incoming)
         setProposal(SyncProposalState(peer: proposal.peer, peerName: peer.name, outgoing: proposal.outgoing.map(item),
                                       incoming: proposal.incoming.map(item), local: nil, remote: nil,
-                                      approvedLocally: false, approvedRemotely: true))
+                                      approvedLocally: false, approvedRemotely: true, duplicates: duplicates))
         refresh()
         let timeout = Task { [weak self] in
             // Answer before the session's idle timer (120 s) fires; the proposal comes back next round.

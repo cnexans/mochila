@@ -209,10 +209,18 @@ public struct SyncProposalState: Equatable, Sendable, Identifiable {
     public var remote: SyncCapacitySummary?
     public var approvedLocally: Bool
     public var approvedRemotely: Bool
+    /// Possible duplicates (PRD «Existing libraries»): a local and an offered document with the same kind and title
+    /// but no shared history. Shown before approving; kept separate unless the user links them.
+    public var duplicates: [SyncDuplicateCandidate]
+    /// The offered (remote) IDs of `duplicates` the user chose to link («Vincular»); linked when the proposal is
+    /// approved, so the next round opens «Revisar versiones» instead of keeping two copies.
+    public var linked: Set<WireUUID>
 
     public init(peer: SHA256Hex, peerName: String, outgoing: [SyncSelectionItem], incoming: [SyncSelectionItem],
                 local: SyncCapacitySummary?, remote: SyncCapacitySummary?, approvedLocally: Bool,
-                approvedRemotely: Bool) {
+                approvedRemotely: Bool, duplicates: [SyncDuplicateCandidate] = [], linked: Set<WireUUID> = []) {
+        self.duplicates = duplicates
+        self.linked = linked
         self.peer = peer
         self.peerName = peerName
         self.outgoing = outgoing
@@ -363,6 +371,9 @@ public enum SyncServiceAction: Equatable, Sendable {
     case editSelection(peer: SHA256Hex)
     /// «Cancelar» during «Sincronizando…»: stop the running round; unsent changes stay pending.
     case cancelSync(peer: SHA256Hex)
+    /// «Vincular» (true) or «Mantener separados» (false) for a possible duplicate in the pair's proposal (`remote` is
+    /// the offered document's ID).
+    case setDuplicateLink(peer: SHA256Hex, remote: WireUUID, link: Bool)
 }
 
 /// The facade. Implementations are observable on the main actor; `perform` returns after the state reflects the

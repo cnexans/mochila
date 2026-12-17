@@ -80,6 +80,23 @@ public final class SyncFakeAdapter: SyncAdapter {
         }
     }
 
+    /// A confirmed duplicate link: the document takes the remote logical ID (its root record follows).
+    public func relink(doc: WireUUID, to remote: WireUUID) throws {
+        try sql.transaction {
+            guard let row = try sql.query("SELECT title FROM fake_docs WHERE doc = ? AND deleted = 0", [.text(doc.string)]).first,
+                  try sql.query("SELECT doc FROM fake_docs WHERE doc = ?", [.text(remote.string)]).isEmpty else {
+                throw SyncAdapterError(.invalidObject, "relink")
+            }
+            try sql.execute("UPDATE fake_docs SET doc = ? WHERE doc = ?", [.text(remote.string), .text(doc.string)])
+            try sql.execute("DELETE FROM fake_records WHERE doc = ? AND id = ?", [.text(doc.string), .text(doc.string)])
+            try sql.execute("UPDATE fake_records SET doc = ? WHERE doc = ?", [.text(remote.string), .text(doc.string)])
+            try putRecord(doc: remote, id: remote, type: "fake.root.v1",
+                          payload: Self.payload([("id", .string(remote.string)), ("library", .string(library.string)),
+                                                 ("title", .string(row.text("title") ?? ""))]), asset: nil)
+            try touch(remote)
+        }
+    }
+
     public func deleteDoc(_ doc: WireUUID) throws {
         try sql.transaction {
             try sql.execute("DELETE FROM fake_records WHERE doc = ?", [.text(doc.string)])

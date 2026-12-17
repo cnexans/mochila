@@ -552,4 +552,47 @@ final class SyncControllerTests: XCTestCase {
         }
         XCTAssertEqual(mac.controller.state.devices[0].status, .noSelection)
     }
+
+    /// PRD «Existing libraries»: a same-title document on both devices is previewed with the proposal and kept
+    /// separate unless the user links it; «Vincular» gives the local copy the offered ID under a parentless revision
+    /// (SyncDuplicates.link), so the two are one document with two histories instead of two documents.
+    func testPossibleDuplicatesArePreviewedAndLinkedOnlyWhenChosen() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let mac = try device("Mac", network), pad = try device("iPad", network)
+        let remote = WireUUID.random(), local = WireUUID.random(), other = WireUUID.random()
+        try mac.adapter.createDoc(remote, title: "Física I")
+        try mac.adapter.createDoc(other, title: "Diario")
+        try pad.adapter.createDoc(local, title: "física  i")
+        for d in [mac, pad] {
+            d.controller.setActive(true)
+            await d.controller.perform(.setEnabled(true))
+        }
+        await mac.controller.perform(.startPairing(.showQR))
+        try await eventually("QR") { if case .showingQR = mac.controller.state.pairing { true } else { false } }
+        guard case .showingQR(let text, _) = mac.controller.state.pairing else { return XCTFail() }
+        await pad.controller.perform(.startPairing(.scannedQR(try SyncPairingURI.decode(text, app: "fake"))))
+        try await approveBoth(mac, pad)
+        try await eventually("paired") {
+            if case .paired = mac.controller.state.pairing, case .paired = pad.controller.state.pairing { true } else { false }
+        }
+        let padPin = mac.controller.state.devices[0].pin, macPin = pad.controller.state.devices[0].pin
+        await pad.controller.perform(.cancelSelection(peer: macPin))
+        await mac.controller.perform(.toggleSelection(peer: padPin, item: remote, incoming: false))
+        await mac.controller.perform(.toggleSelection(peer: padPin, item: other, incoming: false))
+        await mac.controller.perform(.approveSelection(peer: padPin))
+        try await eventually("incoming proposal") { pad.controller.state.proposals.contains { $0.peer == macPin && !$0.incoming.isEmpty } }
+        let offer = try XCTUnwrap(pad.controller.state.proposals.first { $0.peer == macPin })
+        XCTAssertEqual(offer.duplicates.map { [$0.local, $0.remote] }, [[local, remote]], "previewed before approving")
+        XCTAssertEqual(offer.linked, [], "kept separate unless the user links them")
+        await pad.controller.perform(.setDuplicateLink(peer: macPin, remote: remote, link: true))
+        XCTAssertEqual(pad.controller.state.proposals.first?.linked, [remote])
+        await pad.controller.perform(.approveSelection(peer: macPin))
+        try await eventually("documents received", timeout: 20) { Set((try? pad.adapter.allDocs()) ?? []).isSuperset(of: [remote, other]) }
+        XCTAssertFalse(try pad.adapter.allDocs().contains(local), "the local copy took the offered ID")
+        XCTAssertEqual(try SyncDuplicates.linkedRemote(of: local, store: SQLSyncStore(sql: pad.sql)), remote)
+        // Never a silent merge: the linked copy keeps its own content under a parentless revision. (Opening
+        // «Revisar versiones» for the two histories is the session engine's part; see the fix-2 ui report.)
+        XCTAssertEqual(try pad.adapter.snapshot(remote)?.first { $0.hasPrefix("fake.root.v1") }?.contains("física  i"), true)
+        XCTAssertEqual(try SQLSyncStore(sql: pad.sql).heads(doc: remote).first?.parents, [])
+    }
 }

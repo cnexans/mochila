@@ -115,6 +115,21 @@ final class SyncUITests: XCTestCase {
         XCTAssertTrue(SyncText.confirmMessage(p, folderDetail: "Carpeta y subcarpetas").contains("Después, aprobá también en iPad."))
     }
 
+    /// PRD «Existing libraries»: look-alikes are named before approving and stay separate until linked.
+    @MainActor
+    func testPossibleDuplicatesAreNamedAndLinkedOnlyWhenChosen() async {
+        let c = SyncDuplicateCandidate(local: .random(), remote: .random(), kind: .document, localTitle: "Física I",
+                                       remoteTitle: "física i")
+        XCTAssertEqual(SyncText.duplicate(c, peerName: "iPad"), "Física I: en este dispositivo y en iPad")
+        XCTAssertEqual(SyncText.duplicateOutcome(linked: false), "Quedarán dos documentos independientes.")
+        let fake = FakeSyncService(scenario: .proposalReady)
+        let peer = fake.state.proposals[0].peer
+        await fake.perform(.setDuplicateLink(peer: peer, remote: c.remote, link: true))
+        XCTAssertEqual(fake.state.proposals[0].linked, [c.remote])
+        await fake.perform(.setDuplicateLink(peer: peer, remote: c.remote, link: false))
+        XCTAssertEqual(fake.state.proposals[0].linked, [])
+    }
+
     /// The overview names the scope as the prototype does and says when a round completed.
     func testStatusNamesTheScopeAndTheCompletion() {
         let all = FakeSyncService.items(app: "libreta", selected: true)
