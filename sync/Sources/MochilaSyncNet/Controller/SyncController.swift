@@ -1079,10 +1079,17 @@ final class SyncControllerHooks: SyncSessionHooks, @unchecked Sendable {
 
 /// Passes discovery through to the lifecycle engine and remembers what it found, for code pairing. Kotlin twin:
 /// `TeeDiscovery`.
+///
+/// Events reach the engine on a serial queue of their own, never on the caller's stack: a discovery that reports
+/// synchronously (the in-memory LAN of the tests, where one engine advertising under its lock delivers straight into
+/// another engine's lock) would otherwise deadlock two engines that advertise at the same moment.
 final class SyncTeeDiscovery: SyncDiscovery, @unchecked Sendable {
     static var serviceType: String { "_mochila._tcp" }
     private let base: SyncDiscovery
     private let lock = NSLock()
+    private let queue = DispatchQueue(label: "dev.mochila.sync.discovery")
+    /// Bumped on every browse and stop: events of an earlier browse are dropped.
+    private var generation = 0
     private var seen: [(alias: String, service: SyncDiscoveredService)] = []
 
     init(base: SyncDiscovery) { self.base = base }
@@ -1093,9 +1100,12 @@ final class SyncTeeDiscovery: SyncDiscovery, @unchecked Sendable {
     func stopAdvertising() { base.stopAdvertising() }
 
     func browse(app: String, events: @escaping @Sendable (SyncDiscoveryEvent) -> Void) throws {
+        let current = lock.withLock { generation += 1; return generation }
         try base.browse(app: app) { [weak self] event in
-            if let self {
-                self.lock.withLock {
+            guard let self else { return }
+            self.queue.async {
+                let live = self.lock.withLock { () -> Bool in
+                    guard self.generation == current else { return false }
                     switch event {
                     case .found(let s):
                         self.seen.removeAll { $0.alias == s.alias }
@@ -1103,14 +1113,18 @@ final class SyncTeeDiscovery: SyncDiscovery, @unchecked Sendable {
                     case .lost(let alias): self.seen.removeAll { $0.alias == alias }
                     case .failed: break
                     }
+                    return true
                 }
+                if live { events(event) }
             }
-            events(event)
         }
     }
 
     func stopBrowsing() {
-        lock.withLock { seen.removeAll() }
+        lock.withLock {
+            generation += 1
+            seen.removeAll()
+        }
         base.stopBrowsing()
     }
 }
