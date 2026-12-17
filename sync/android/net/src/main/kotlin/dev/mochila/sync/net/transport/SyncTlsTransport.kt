@@ -135,7 +135,11 @@ class SyncTlsTransport internal constructor(
                 output.flush()
             }
         } catch (e: IOException) {
-            throw if (closed) SyncTransportException.Closed() else SyncTls.map(e)
+            throw when {
+                closed -> SyncTransportException.Closed()
+                !isAuthenticated -> SyncTransportException.UntrustedPeer() // refused before its first frame
+                else -> SyncTls.map(e)
+            }
         }
     }
 
@@ -153,7 +157,9 @@ class SyncTlsTransport internal constructor(
                     input.read(buffer)
                 } catch (e: IOException) {
                     if (closed) return null
-                    throw SyncTls.map(e)
+                    // Before the peer's first frame, a failed read means the peer refused this connection, almost
+                    // always because it does not trust our key (TLS 1.3 clients learn that only after "ready").
+                    throw if (!isAuthenticated) SyncTransportException.UntrustedPeer() else SyncTls.map(e)
                 }
                 if (n < 0) {
                     decoder.finish()

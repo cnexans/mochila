@@ -101,7 +101,12 @@ public final class SyncNWTransport: SyncTransport, @unchecked Sendable {
         if lock.withLock({ closed }) { throw SyncTransportError.closed }
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             connection.send(content: frame.encoded(), completion: .contentProcessed { error in
-                if let error { continuation.resume(throwing: SyncTLS.map(error)) } else { continuation.resume() }
+                // Refused before its first frame: see receive().
+                if let error {
+                    continuation.resume(throwing: self.isAuthenticated ? SyncTLS.map(error) : SyncTransportError.untrustedPeer)
+                } else {
+                    continuation.resume()
+                }
             })
         }
     }
@@ -125,7 +130,9 @@ public final class SyncNWTransport: SyncTransport, @unchecked Sendable {
                 continue
             }
             if lock.withLock({ closed }) { return nil }
-            if let error { throw SyncTLS.map(error) }
+            // Before the peer's first frame, a failed read means the peer refused this connection, almost always
+            // because it does not trust our key (TLS 1.3 clients learn that only after "ready").
+            if let error { throw isAuthenticated ? SyncTLS.map(error) : SyncTransportError.untrustedPeer }
             if complete {
                 try lock.withLock { try decoder.finish() }
                 return nil
