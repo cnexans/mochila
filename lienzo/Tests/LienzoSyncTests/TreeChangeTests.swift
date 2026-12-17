@@ -172,4 +172,58 @@ final class TreeChangeTests: XCTestCase {
         XCTAssertEqual(try live(b), ["R"])
         await assertClean("after subtree delete")
     }
+
+    /// Row «Source only»: P is shared (recursive), H is not; A moves C from P to H. B keeps C, detached to its root (never
+    /// deleted, no hidden parent), P loses its card, and C's later edits stay on A.
+    func testMoveOutOfTheSharedSubtreeDetachesTheChildOnThePeer() async throws {
+        // WIRE.md «Board moves» known failure: the receiver still holds C in its recursive scope and plans it back; the
+        // source answers UNAUTHORIZED. Needs the engine to send `exit` for an acknowledged document that left the scope.
+        try XCTSkipIf(ProcessInfo.processInfo.environment["LIENZO_SYNC_SOURCE_ONLY_MOVE"] != "1",
+                      "source-only board move: engine exit projection not implemented (WIRE.md «Board moves»)")
+        try seed()
+        try a.store.write(actor: Actor.user) { w in _ = try w.createBoard(title: "H") }
+        try a.service.propose(peer: b.pin, roots: [SyncMessage.SubscribeRoot(id: try logical(a, "P"), recursive: true)])
+        _ = await run(a, b)
+        XCTAssertEqual(try live(b), ["P", "C"])
+        let c = try XCTUnwrap(a.local(logical(a, "C"))), h = try XCTUnwrap(a.local(logical(a, "H")))
+        try a.store.write(actor: Actor.user) { _ = try $0.moveBoard(c, toParent: h) }
+        let (s, r) = await run(a, b)
+        XCTAssertEqual(s.end, .done); XCTAssertEqual(r.end, .done)
+        XCTAssertEqual(a.hooks.planErrors + b.hooks.planErrors, [])
+        XCTAssertEqual(try live(b), ["P", "C"])
+        let cb = try XCTUnwrap(b.local(logical(a, "C")))
+        XCTAssertNil(try b.store.board(cb)?.parentId)
+        XCTAssertEqual(try b.store.items(in: try XCTUnwrap(b.local(logical(a, "P")))).filter { $0.kind == .board }.count, 0)
+        XCTAssertFalse(try b.store.boards().contains { $0.title == "H" })
+        await assertClean("after move out")
+        _ = try a.store.write(actor: Actor.user) { try $0.addNote(to: c, text: "ya no compartido") }
+        _ = await run(a, b)
+        XCTAssertFalse(try b.store.items(in: cb).contains { $0.content.text == "ya no compartido" })
+        XCTAssertEqual(try b.store.integrityCheck(), "ok")
+    }
+
+    /// Row «Destination only»: Q is shared (recursive), H is not; A moves C (with its note) from H into Q. B receives C
+    /// under Q with Q's ownership card and nothing of H.
+    func testMoveIntoTheSharedSubtreeInstallsTheChildOnThePeer() async throws {
+        try a.store.write(actor: Actor.user) { w in
+            let h = try w.createBoard(title: "H").board
+            let c = try w.createBoard(title: "C", parentId: h.id).board
+            _ = try w.addNote(to: c.id, text: "en C")
+            _ = try w.createBoard(title: "Q")
+        }
+        try a.service.propose(peer: b.pin, roots: [SyncMessage.SubscribeRoot(id: try logical(a, "Q"), recursive: true)])
+        _ = await run(a, b)
+        XCTAssertEqual(try live(b), ["Q"])
+        let c = try XCTUnwrap(a.local(logical(a, "C"))), q = try XCTUnwrap(a.local(logical(a, "Q")))
+        try a.store.write(actor: Actor.user) { _ = try $0.moveBoard(c, toParent: q) }
+        let (s, r) = await run(a, b)
+        XCTAssertEqual(s.end, .done); XCTAssertEqual(r.end, .done)
+        XCTAssertEqual(a.hooks.planErrors + b.hooks.planErrors, [])
+        XCTAssertEqual(try live(b), ["Q", "C"])
+        let cb = try XCTUnwrap(b.local(logical(a, "C"))), qb = try XCTUnwrap(b.local(logical(a, "Q")))
+        XCTAssertEqual(try b.store.board(cb)?.parentId, qb)
+        XCTAssertEqual(try b.store.items(in: qb).filter { $0.kind == .board }.map(\.content.linkedBoardId), [cb])
+        XCTAssertTrue(try b.store.items(in: cb).contains { $0.content.text == "en C" })
+        await assertClean("after move in")
+    }
 }

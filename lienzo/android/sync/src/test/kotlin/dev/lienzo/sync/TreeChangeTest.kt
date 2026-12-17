@@ -194,4 +194,30 @@ class TreeChangeTest {
         seed()
         checkMoveBetweenVisibleParents(b, a)
     }
+
+    /** Twin of testMoveIntoTheSharedSubtreeInstallsTheChildOnThePeer (row «Destination only»). */
+    @Test
+    fun moveIntoTheSharedSubtreeInstallsTheChildOnThePeer() {
+        a.store.write(Actor.USER) { w ->
+            val h = w.createBoard("H").board
+            val c = w.createBoard("C", h.id).board
+            w.addItem(c.id, NewItem.note("en C"))
+            w.createBoard("Q")
+        }
+        a.service.propose(b.pin, listOf(SyncMessage.SubscribeRoot(logical(a, "Q"), true)))
+        run(a, b)
+        assertEquals(setOf("Q"), live(b))
+        val c = a.local(logical(a, "C"))!!
+        val q = a.local(logical(a, "Q"))!!
+        a.store.write(Actor.USER) { it.moveBoard(c, q) }
+        assertDone("move in", run(a, b))
+        assertEquals(emptyList<Any>(), a.hooks.planErrors + b.hooks.planErrors)
+        assertEquals(setOf("Q", "C"), live(b))
+        val cb = b.local(logical(a, "C"))!!
+        val qb = b.local(logical(a, "Q"))!!
+        assertEquals(qb, b.store.board(cb)?.parentId)
+        assertEquals(listOf(cb), b.store.items(qb).filter { it.kind == ItemKind.BOARD }.map { it.content.linkedBoardId })
+        assertTrue(b.store.items(cb).any { it.content.text == "en C" })
+        assertClean("after move in")
+    }
 }
