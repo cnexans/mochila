@@ -81,6 +81,7 @@ final class Device {
             lifecycle: SyncLifecycleConfiguration(app: "fake", debounce: 0.05),
             qrEndpoint: { SyncEndpoint(host: "127.0.0.1", port: $0) }, changePollInterval: 0.1)
         deps.peerEndpoint = peerEndpoint
+        deps.codeConnect = { c, e in try await (c as! RecordingConnector).base.connectForCodePairing(to: e) }
         controller = SyncController(dependencies: deps)
         controller.onCommitted = { [weak self] in self?.committed += $0 }
         // The factory runs once, when consent starts the engine.
@@ -310,6 +311,54 @@ final class SyncControllerTests: XCTestCase {
         XCTAssertEqual(platform, .mac)
         await x.controller.perform(.confirmCode(true))
         await y.controller.perform(.confirmCode(true))
+    }
+
+    /// Carlos 2026-12-17: code (SAS) pairing is on. Two devices without a camera (Mac ↔ Mac) find each other, show the
+    /// same code, and pair once both users confirm it; a mismatch on either screen pairs nobody.
+    func testCodePairingPairsTwoDevicesWithoutACamera() async throws {
+        for confirmed in [true, false] {
+            let network = SyncMemoryDiscoveryNetwork()
+            let mac = try device("Mac", network), other = try device("Mac de estudio", network)
+            for d in [mac, other] {
+                d.controller.setActive(true)
+                await d.controller.perform(.setEnabled(true))
+            }
+            // The lower pin dials; it opens its screen first, so its first attempt finds the other screen closed and
+            // must try again once the other user opens it.
+            let (first, second) = try mac.identity.loadOrCreate(app: "fake").pin < other.identity.loadOrCreate(app: "fake").pin
+                ? (mac, other) : (other, mac)
+            await first.controller.perform(.startPairing(.code))
+            try await Task.sleep(nanoseconds: 1_500_000_000)
+            await second.controller.perform(.startPairing(.code))
+            for d in [mac, other] {
+                try await eventually("code on \(d.controller.dependencies.deviceName)", timeout: 20) {
+                    if case .comparingCode = d.controller.state.pairing { true } else { false }
+                }
+            }
+            guard case .comparingCode(let a, let aPeer) = mac.controller.state.pairing,
+                  case .comparingCode(let b, let bPeer) = other.controller.state.pairing else { return XCTFail() }
+            XCTAssertEqual(a, b, "both screens show the same code")
+            XCTAssertEqual(aPeer, "Mac de estudio")
+            XCTAssertEqual(bPeer, "Mac")
+            XCTAssertEqual(try SQLSyncStore(sql: mac.sql).peers(), [], "nothing is trusted before both confirm")
+            await mac.controller.perform(.confirmCode(true))
+            await other.controller.perform(.confirmCode(confirmed))
+            if confirmed {
+                try await eventually("paired") {
+                    if case .paired = mac.controller.state.pairing, case .paired = other.controller.state.pairing { true } else { false }
+                }
+                XCTAssertEqual(mac.controller.state.devices.map(\.name), ["Mac de estudio"])
+                XCTAssertEqual(other.controller.state.devices.map(\.name), ["Mac"])
+            } else {
+                try await eventually("both fail") {
+                    if case .failed = mac.controller.state.pairing, case .failed = other.controller.state.pairing { true } else { false }
+                }
+                XCTAssertEqual(try SQLSyncStore(sql: mac.sql).peers(), [])
+                XCTAssertEqual(try SQLSyncStore(sql: other.sql).peers(), [])
+            }
+            devices.forEach { $0.stop() }
+            devices = []
+        }
     }
 
     /// Security review round 1: scanning or showing the QR is not an approval. Rejecting on one screen pairs nobody.

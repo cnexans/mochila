@@ -45,9 +45,9 @@ public struct SyncUIConfig {
     public var documentNoun: (one: String, many: String)
     /// Whether this device can scan a QR with its camera (iPad).
     public var canScan: Bool
-    /// Whether «Comparar código de verificación» is offered. Off while the real controllers gate code (SAS) pairing
-    /// (REVIEW.md); FakeSyncService scenarios turn it on.
-    public var codePairing: Bool = false
+    /// Whether «Comparar código de verificación» is offered: the pairing without a camera (Mac ↔ Mac, a device that
+    /// cannot scan). On in the product since Carlos's 2026-12-17 decision (REVIEW.md «Code pairing gate»).
+    public var codePairing: Bool = true
     /// Debug builds with MOCHILA_SYNC_E2E=1: expose the QR payload and accept a typed one (test-environment
     /// substitutes for the camera; never product behavior).
     public var e2e: Bool

@@ -63,9 +63,9 @@ final class SyncUITests: XCTestCase {
             XCTAssertFalse(route.showsConsentPage(.permissionDenied), "\(route)")
             XCTAssertFalse(route.showsConsentPage(.on))
         }
-        XCTAssertFalse(SyncUIConfig.libreta(thisDeviceName: "Mi Mac", canScan: false).codePairing,
-                       "no dead-end «Comparar código de verificación» while the controller gates it")
-        XCTAssertFalse(SyncUIConfig.lienzo(thisDeviceName: "Mi iPad", canScan: true).codePairing)
+        XCTAssertTrue(SyncUIConfig.libreta(thisDeviceName: "Mi Mac", canScan: false).codePairing,
+                      "a Mac cannot scan: «Comparar código de verificación» pairs it with another Mac")
+        XCTAssertTrue(SyncUIConfig.lienzo(thisDeviceName: "Mi iPad", canScan: true).codePairing)
         // PRD «Phone hotspot»: say how to switch networks and that queued work is kept.
         XCTAssertTrue(SyncUserError.Code.networkIsolated.defaultMessage.contains("punto de acceso"))
         XCTAssertTrue(SyncUserError.Code.networkIsolated.defaultMessage.hasSuffix("los cambios pendientes se conservan."))

@@ -67,6 +67,7 @@ class SyncControllerTest {
                 changePollMillis = 50,
                 diagnostics = diagnostics,
                 peerEndpoint = peerEndpoint,
+                codeConnect = { c, e -> (c as MemoryConnector).connectAny(e) },
             ),
         )
     }
@@ -114,15 +115,48 @@ class SyncControllerTest {
         assertTrue(phone.store.peers().isEmpty())
     }
 
-    /** Security review round 1: code (SAS) pairing stays off in the product until its review is signed off. */
+    /**
+     * Carlos 2026-12-17: code (SAS) pairing is on. Two devices that cannot scan find each other, show the same code
+     * and pair once both users confirm it; a mismatch on either screen pairs nobody.
+     */
     @Test
-    fun codePairingIsOffUntilItsReview() = runBlocking {
-        val a = Side()
-        a.controller.lifecycle.handle(SyncLifecycleEvent.Foreground)
-        a.controller.perform(SyncServiceAction.SetEnabled(true))
-        a.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.Code))
-        assertTrue(a.controller.state.value.pairing is SyncPairingState.Failed)
-        assertFalse("no pairing window opens", a.controller.engine!!.state.pairing)
+    fun codePairingPairsTwoDevicesWithoutACamera() = runBlocking {
+        for (confirmed in listOf(true, false)) {
+            val dnsNet = SyncMemoryDiscoveryNetwork()
+            val a = Side(name = "Pixel", dnsNetwork = dnsNet)
+            val b = Side(name = "Tablet", dnsNetwork = dnsNet)
+            for (s in listOf(a, b)) {
+                s.controller.lifecycle.handle(SyncLifecycleEvent.Foreground)
+                s.controller.perform(SyncServiceAction.SetEnabled(true))
+            }
+            // The lower pin dials; it opens its screen first, so its first attempt finds the other screen closed and
+            // must try again once the other user opens it.
+            val (first, second) = if (a.identity.pin < b.identity.pin) a to b else b to a
+            first.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.Code))
+            Thread.sleep(1_500)
+            second.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.Code))
+            for (s in listOf(a, b)) waitUntil("code on ${s.name}", 15_000) { s.controller.state.value.pairing is SyncPairingState.ComparingCode }
+            val ca = a.controller.state.value.pairing as SyncPairingState.ComparingCode
+            val cb = b.controller.state.value.pairing as SyncPairingState.ComparingCode
+            assertEquals("both screens show the same code", ca.code, cb.code)
+            assertEquals("Tablet", ca.peerName)
+            assertEquals("Pixel", cb.peerName)
+            assertTrue("nothing trusted before both confirm", a.store.peers().isEmpty() && b.store.peers().isEmpty())
+            a.controller.perform(SyncServiceAction.ConfirmCode(true))
+            b.controller.perform(SyncServiceAction.ConfirmCode(confirmed))
+            if (confirmed) {
+                waitUntil("paired") {
+                    a.controller.state.value.pairing is SyncPairingState.Paired && b.controller.state.value.pairing is SyncPairingState.Paired
+                }
+                assertEquals(listOf(b.identity.pin), a.store.peers().map { it.pin })
+                assertEquals(listOf(a.identity.pin), b.store.peers().map { it.pin })
+            } else {
+                waitUntil("both fail") {
+                    a.controller.state.value.pairing is SyncPairingState.Failed && b.controller.state.value.pairing is SyncPairingState.Failed
+                }
+                assertTrue(a.store.peers().isEmpty() && b.store.peers().isEmpty())
+            }
+        }
     }
 
     /** Security review round 1: narrowing a selection takes effect at once with a new active epoch (RFC «Bilateral grants»). */
