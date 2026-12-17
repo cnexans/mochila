@@ -1,5 +1,6 @@
 // :app — Lienzo for Android (Compose, Material 3). Stage 1: the library lives in the app's private storage
-// and content arrives only as .lienzo files or through the share sheet (no sync, no CLI/MCP on the device).
+// and content arrives as .lienzo files, through the share sheet, or by sync between the user's own devices once the user
+// turns it on («Dispositivos», package `sync`; no CLI/MCP on the device).
 // See docs/SPEC-MOBILE.md and docs/MOBILE_NOTES.md ("Android").
 plugins {
     alias(libs.plugins.android.application)
@@ -71,6 +72,11 @@ dependencies {
     // Sync between personal devices (docs/2026/12-15-sincronizacion-local, sync/CONTRACTS.md): the engine contracts and
     // FakeSyncService from sync/android (composite build). The UI lives in the app's `sync` package.
     implementation("dev.mochila:sync-core")
+    // The real SyncController (package `sync`): the Lienzo adapter (:sync), JSSE TLS and pairing (sync-net), and NSD,
+    // AndroidKeyStore, StatFs and ProcessLifecycleOwner (sync-android). Nothing runs before the user turns sync on.
+    implementation(project(":sync"))
+    implementation("dev.mochila:sync-net")
+    implementation("dev.mochila:sync-android")
     // Pairing QR: drawn with ZXing core, scanned with CameraX and decoded with ZXing (THIRD_PARTY_NOTICES.md).
     implementation(libs.zxing.core)
     implementation(libs.androidx.camera.camera2)
