@@ -1398,8 +1398,9 @@ What personal sync may do (Libreta and LibretaPad on Apple; the Android app like
   and pause stays on.
 - **Protocol surface.** Bonjour `_mochila._tcp` with a rotating random alias and TXT `v` and `app` only; a TLS 1.3
   listener on local interfaces with mutual authentication and pinned P-256 keys (SPKI SHA-256); unknown keys reach it
-  only during the two-minute pairing window opened by «Mostrar código QR». Code (SAS) pairing stays off until its
-  protocol review (REVIEW.md); QR pairing covers every pair.
+  only during the two-minute pairing window opened by «Mostrar código QR» or «Comparar código de verificación». Code
+  (SAS) pairing is on since 2026-12-17, released without active-interception tests (accepted risk, REVIEW.md «Code
+  pairing gate»): both screens open a code window, the lower key fingerprint dials and both users confirm the code.
 - **Identity.** A per-app P-256 key created at first consent in the Keychain, this device only, never synchronized
   (in memory under `LIBRETA_UI_TESTING=1`).
 - **Declared keys.** Info.plist carries only `NSLocalNetworkUsageDescription` («Libreta usa la red local para encontrar
@@ -1450,8 +1451,8 @@ target real behavior ([CHANGES](../../docs/2026/12-15-sincronizacion-local/CHANG
   document. The session engine still reports divergence as CONFLICT. Wiring WANT_BRANCH and review plans into the
   session is pending, so in practice reviews come from the ledger APIs and CLI, not from a round.
 - **Known limits.** `libreta_sync_objects` has no garbage collection. A receiver reads each verified staged object into memory,
-  which costs about 440 MB of RSS for a 200 MB PDF on Swift. Code (SAS) pairing is off in the Apple controller; QR
-  pairing covers every pair.
+  which costs about 440 MB of RSS for a 200 MB PDF on Swift. Code (SAS) pairing has only in-process tests; comparing
+  codes between two physical devices is a manual check.
 - **CLI.** `libreta sync enable|identity|pair|grant|approve|serve|connect|status|revoke|forget`. The CLI keeps its own
   key in a 0600 file. `make sync-test`, `make sync-interop` (Swift CLI with Kotlin over 127.0.0.1 TLS) and the opt-in
   `make sync-perf` cover it. `make sync-e2e` runs the same-network simulator harness by hand.

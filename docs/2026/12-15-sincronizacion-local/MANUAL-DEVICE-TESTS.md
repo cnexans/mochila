@@ -36,7 +36,7 @@ Networks:
 1. Install both apps from the same commit on both devices.
 2. Open «Mis dispositivos» on both. Nothing should be advertised yet. The capture shows no `_mochila._tcp` queries.
 3. Tap «Permitir sincronización en la red local» on both. On iPad, accept the local-network prompt. Record the wording and whether denying it is explained separately from network isolation.
-4. On the device with a camera, tap «Vincular dispositivo». On the other device, tap «Mostrar código QR» and scan it. Code (SAS) pairing is disabled in the Apple apps for now, so use QR on every pair. On Android ↔ Android, the code path is compiled but untested; try it once and record the result.
+4. On the device with a camera, tap «Vincular dispositivo». On the other device, tap «Mostrar código QR» and scan it. Code (SAS) pairing is enabled on every platform since 2026-12-17: on two devices without a camera (Mac ↔ Mac), choose «Comparar código de verificación» (Apple) or «Sin cámara: comparar un código numérico» (Android) on both screens, check that both show the same six digits and confirm on both. Try it at least once on Mac ↔ Mac and once on iPad ↔ Android and record the result.
 5. Confirm on both screens. Both devices now list each other.
 
 ## Scenarios (PRD «Acceptance scenarios»)
@@ -151,7 +151,7 @@ Fixed in fix-1 and no longer expected to fail: moving a notebook to the library 
 
 - Since fix-2, divergence opens «Revisar versiones» in the same round (WIRE «Session engine» 10). The duplicates preview is listed with a peer's proposal, but linking does not open a review for the two parentless histories.
 - Lienzo has no per-peer projection, and the board-move rules (move groups, `exit`) are not enforced. Since fix-1 (round 3), a source-only move converges: the peer detaches the child to its root and the session ends normally.
-- Code (SAS) pairing is off on Apple. On Android it has only been compiled.
+- Code (SAS) pairing is on on Apple and Android since 2026-12-17, released without active-interception tests (accepted risk, REVIEW.md «Code pairing gate»). It has only in-process tests: comparing codes between two physical devices, especially Mac ↔ Mac, is still to be tried here. While sync is paused a device does not browse, so its code screen can only be dialed.
 - On the receiver, each staged object is read whole into memory after verification.
 
 ## Reporting

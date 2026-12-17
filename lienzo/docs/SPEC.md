@@ -211,8 +211,8 @@ in [SPEC-MOBILE](SPEC-MOBILE.md) «Device sync».
   not re-exported when its visibility grows until its content changes. The moves rules above are not enforced yet:
   no move group or `exit` manifest is sent. A sync update that drops an ownership card detaches the child to the
   root. A child moved out of the selection on the sending device is detached to the root on the peer, which keeps
-  it and stops offering it to the sender (WIRE.md «Lienzo records»). Code (SAS) pairing is off in the Apple
-  controller.
+  it and stops offering it to the sender (WIRE.md «Lienzo records»). Code (SAS) pairing is on in every
+  controller since 2026-12-17 (REVIEW.md «Code pairing gate»).
 - **CLI.** `lienzo sync enable|export-doc|apply-doc|identity|trust|propose|revoke|status|serve|connect` and the review
   tools `receive|commit|store-review|reviews|resolve|roots|duplicates|link`. `trust --pin` replaces QR pairing in
   tests. `make sync-interop` runs the Swift CLI against the Kotlin `:sync` tests over TLS. `make sync-e2e` runs the
