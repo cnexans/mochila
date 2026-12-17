@@ -736,6 +736,7 @@ class Ctx:
     artifacts: Path
     inject: str | None = None
     timeout: float = 180
+    pairing: str = "qr"
     checkpoint_n: int = 0
     peer_of: dict = dataclasses.field(default_factory=dict)
 
@@ -847,9 +848,12 @@ def sync_round(ctx: Ctx, initiator: Side, label: str) -> int | None:
 def pair(ctx: Ctx):
     a, b = ctx.a, ctx.b
     both(lambda: a.send("enable"), lambda: b.send("enable"))
-    code_pairing = endpoint_for(ctx.nets[b.role], ctx.nets[a.role]) is None and ctx.inject != "wrong-pin"
+    # QR for every pair: code (SAS) pairing stays off in the apps until its protocol review (pair.sas.v1 is gated;
+    # the Apple controller answers «Usá el código QR…»). `--pairing code` keeps the path for when it is enabled.
+    code_pairing = (ctx.pairing == "code" and endpoint_for(ctx.nets[b.role], ctx.nets[a.role]) is None
+                    and ctx.inject != "wrong-pin")
     if code_pairing:
-        # Real Bonjour between the Mac and simulators: code pairing, both codes read through accessibility.
+        # Real Bonjour between the Mac and simulators: both codes read through accessibility.
         ca, cb = both(lambda: a.send("startCode", {}, ctx.timeout), lambda: b.send("startCode", {"peerHint": a.platform}, ctx.timeout))
         ctx.check("pairing codes match", bool(ca.get("code")) and ca.get("code") == cb.get("code"),
                   "codes differ or are missing", b.label, "startCode")
@@ -1021,6 +1025,7 @@ class FakeWorld:
         self.lock = threading.RLock()
         self.cond = threading.Condition(self.lock)
         self.ids = 0
+        self.code_pairing = False  # like the apps: code (SAS) pairing is off on Apple until its review
 
     def new_id(self) -> str:
         with self.lock:
@@ -1336,6 +1341,9 @@ class FakeSide(Side):
         return self.world.nets[role]
 
     def _step_startCode(self, a, t):
+        if self.platform in ("mac", "ipad") and not self.world.code_pairing:
+            # SyncController.startPairing(.code) while pair.sas.v1 is gated.
+            raise HarnessError("pairing failed: «Usá el código QR para vincular este dispositivo.»")
         with self.world.cond:
             self.dev.pairing = {"code": True}
             self.world.cond.notify_all()
@@ -1636,7 +1644,8 @@ class Runner:
             self.world.nets = nets
         a = self.make_side(a_role, nets[a_role], artifacts, f"A={a_role}")
         b = self.make_side(b_role, nets[b_role], artifacts, f"B={b_role}")
-        ctx = Ctx(self.app, pair_name, direction, a, b, nets, self.report, artifacts, self.args.inject, self.args.step_timeout)
+        ctx = Ctx(self.app, pair_name, direction, a, b, nets, self.report, artifacts, self.args.inject, self.args.step_timeout,
+                  pairing=getattr(self.args, "pairing", "qr"))
         print(f"\n== {self.app.name} {pair_name} {direction}: A={a_role} B={b_role}", flush=True)
         started = []
         try:
@@ -1724,6 +1733,8 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--directions", default="ab,ba")
     run.add_argument("--driver", choices=("real", "fake"), default="real")
     run.add_argument("--inject", choices=("wrong-pin",), help="deliberate failure: the scanner gets a QR with another pin")
+    run.add_argument("--pairing", choices=("qr", "code"), default="qr",
+                     help="code: SAS code pairing between Bonjour sides (off in the apps until pair.sas.v1 is reviewed)")
     run.add_argument("--fail-step", help="fake driver: make STEP fail (STEP@A or STEP@B for one side)")
     run.add_argument("--base-port", type=int, default=47310)
     run.add_argument("--free-mb", help="Debug override of the free space both sides report (MOCHILA_SYNC_FREE_MB)")

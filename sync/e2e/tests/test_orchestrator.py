@@ -396,6 +396,19 @@ class FakeScenarioTests(unittest.TestCase):
                 self.assertIn(f"{pair}/{d} revoked: B unchanged after A edits", names)
         shots = list(art.glob("*/libreta/mac-android/ba/steps/*-android-showQR.png"))
         self.assertTrue(shots, "a screenshot per step")
+        for pair in ("mac-ipad", "ipad-ipad"):
+            timeline = next(art.glob(f"*/libreta/{pair}/ab/steps.log")).read_text()
+            self.assertIn("showQR", timeline, "Bonjour pairs pair through QR too")
+            self.assertNotIn("startCode", timeline, "code pairing is off in the apps")
+        shutil.rmtree(art)
+
+    def test_code_pairing_is_refused_by_apple_sides(self):
+        """The fake Apple devices refuse code pairing like SyncController while pair.sas.v1 is gated."""
+        code, out, art = run("--app", "libreta", "--pairs", "mac-ipad", "--directions", "ab", "--pairing", "code")
+        self.assertEqual(code, 1, out)
+        failure = next(art.glob("*/libreta/mac-ipad/ab/failure.txt")).read_text()
+        self.assertIn("step startCode", failure)
+        self.assertIn("Usá el código QR", failure)
         shutil.rmtree(art)
 
     def test_lienzo_all_pairs_with_move_and_pending_batch(self):

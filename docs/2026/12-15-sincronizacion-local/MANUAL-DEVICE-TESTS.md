@@ -157,4 +157,4 @@ These rules are not enforced yet («Known gaps»), so run this only to observe.
 
 ## Reporting
 
-Add a dated entry to [CHANGES.md](CHANGES.md) under «Manual device runs». Include the devices and OS versions, the commit and one line per scenario and direction: pass, fail with a link to the artifact folder, or blocked with the reason. File each failure as its own short note with steps to reproduce and attached logs. Use the redacted diagnostics only, never library files.
+Add a dated entry to [CHANGES.md](CHANGES.md) under a «Manual device runs» heading (add the heading with the first run). Include the devices and OS versions, the commit and one line per scenario and direction: pass, fail with a link to the artifact folder, or blocked with the reason. File each failure as its own short note with steps to reproduce and attached logs. Use the redacted diagnostics only, never library files.

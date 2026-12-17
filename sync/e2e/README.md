@@ -5,11 +5,15 @@ and syncs them pair by pair, in both directions:
 
 | Pair | Sides | Network |
 | --- | --- | --- |
-| `mac-ipad` | macOS app ↔ iPad simulator | real Bonjour; code pairing, both codes read through accessibility |
-| `ipad-ipad` | iPad Pro 11-inch (M5) ↔ iPad Air 11-inch (M3) | real Bonjour; code pairing |
+| `mac-ipad` | macOS app ↔ iPad simulator | real Bonjour; QR pairing with an injected payload |
+| `ipad-ipad` | iPad Pro 11-inch (M5) ↔ iPad Air 11-inch (M3) | real Bonjour; QR (injected) |
 | `mac-android` | macOS app ↔ Android emulator | bridged (below); QR pairing with an injected payload |
 | `ipad-android` | iPad simulator ↔ Android emulator | bridged; QR |
 | `android-android` | two emulators of the app's AVD (both `-read-only`) | bridged; QR |
+
+Every pair pairs through the QR: code (SAS) pairing stays off in the apps until its protocol review (`pair.sas.v1` is
+gated; the Apple controller answers «Usá el código QR para vincular este dispositivo.»). `--pairing code` keeps the
+code path for the Bonjour pairs for when it is enabled; the fake world's Apple devices refuse it like the apps do.
 
 Each direction (`ab`, then `ba` with the roles swapped) runs the same scenario: seed both libraries (different
 content), turn sync on, pair, offer one document from A and approve it on B, wait for «Al día», verify, edit on A and
