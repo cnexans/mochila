@@ -28,6 +28,24 @@ import java.io.File
 
 /** Validates and applies a received board document (twin of Applier.swift). */
 class LienzoSyncApplier(val store: LienzoStore, val ids: LienzoSyncIds, val isEditing: (String) -> Boolean = { false }) {
+    companion object {
+        /**
+         * Every asset a card references (`assetId`, `imageAssetId`, `iconAssetId`) is an image. A received one goes
+         * through the same checks as Lienzo's own image imports (RFC «Enforce disk, decoded size, schema and reference
+         * limits»): image bytes and at most `AssetInspector.MAX_IMAGE_PIXELS` declared pixels, so a peer cannot install an
+         * image bomb that the renderer then decodes. The declared MIME must name an image too. Otherwise INVALID_OBJECT.
+         */
+        fun importImage(store: LienzoStore, file: File, declared: SyncAssetRef): dev.lienzo.core.Asset {
+            if (!declared.mime.startsWith("image/")) throw SyncAdapterException(SyncErrorCode.INVALID_OBJECT, "assets.mime")
+            return try {
+                store.importAsset(file, requireImage = true)
+            } catch (e: dev.lienzo.core.LienzoException) {
+                if (e.code != dev.lienzo.core.LienzoErrorCode.INVALID) throw e
+                throw SyncAdapterException(SyncErrorCode.INVALID_OBJECT, "assets")
+            }
+        }
+    }
+
     class Decoded(
         val manifest: SyncManifest,
         val root: LienzoSyncCodec.Root?,
@@ -116,7 +134,7 @@ class LienzoSyncApplier(val store: LienzoStore, val ids: LienzoSyncIds, val isEd
         if (isBusy(boardLocal)) return SyncApplyOutcome.DEFERRED
         for (hash in d.assets.keys.sorted()) {
             if (store.asset(hash.value) != null) continue
-            val asset = store.importAsset(revision.staging.file(hash))
+            val asset = importImage(store, revision.staging.file(hash), d.assets.getValue(hash))
             if (asset.id != hash.value) throw err(SyncErrorCode.INVALID_OBJECT, "assets")
         }
         store.write(actor, "sincronizar") { w ->

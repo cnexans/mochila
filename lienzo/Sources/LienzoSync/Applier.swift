@@ -97,6 +97,19 @@ public struct LienzoSyncApplier {
         return decoded
     }
 
+    /// Every asset a card references (`assetId`, `imageAssetId`, `iconAssetId`) is an image. A received one goes through
+    /// the same checks as Lienzo's own image imports (RFC «Enforce disk, decoded size, schema and reference limits»):
+    /// image bytes and at most `AssetInspector.maxImagePixels` declared pixels, so a peer cannot install an image bomb
+    /// that the renderer then decodes. The declared MIME must name an image too. Anything else is INVALID_OBJECT.
+    static func importImage(_ store: LienzoStore, _ url: URL, declared: SyncAssetRef) throws -> Asset {
+        guard declared.mime.hasPrefix("image/") else { throw SyncAdapterError(.invalidObject, "assets.mime") }
+        do {
+            return try store.importAsset(fileURL: url, requireImage: true)
+        } catch let e as LienzoError where e.code == .invalid {
+            throw SyncAdapterError(.invalidObject, "assets")
+        }
+    }
+
     /// Applies a validated revision over the local board (or creates it). Assets are imported from staging first
     /// (content-addressed, so an interrupted apply leaves only unreferenced files). Unsaved editor state defers.
     public func apply(_ revision: SyncStagedRevision) throws -> SyncApplyOutcome {
@@ -120,10 +133,8 @@ public struct LienzoSyncApplier {
         if try isBusy(boardLocal) { return .deferred }
 
         for (hash, ref) in d.assets.sorted(by: { $0.key < $1.key }) where try store.asset(hash.string) == nil {
-            let url = try revision.staging.fileURL(hash)
-            let asset = try store.importAsset(fileURL: url)
+            let asset = try Self.importImage(store, try revision.staging.fileURL(hash), declared: ref)
             guard asset.id == hash.string else { throw SyncAdapterError(.invalidObject, "assets") }
-            _ = ref
         }
 
         try store.write(actor: actor, intent: "sincronizar") { w in
