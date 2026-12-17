@@ -5,7 +5,7 @@
 #   make sync-interop      the Swift CLI (libreta sync pair, serve, connect) against the Kotlin service over 127.0.0.1 TLS
 #   make sync-perf         opt-in: a 200 MB generated PDF (SYNC_PERF_BYTES), wire bytes, peak RSS and elapsed time
 
-.PHONY: sync-conformance sync-test sync-interop sync-perf
+.PHONY: sync-conformance sync-test sync-interop sync-perf sync-layers
 
 SYNC_PERF_BYTES ?= 200000000
 
@@ -48,7 +48,16 @@ sync-perf:
 	grep -ho 'sync-perf[^<]*' sync/build/test-results/test/TEST-dev.libreta.sync.SyncInteropTest.xml
 	@echo "sync-perf: OK"
 
-CONFORMANCE_EXTRA += sync-conformance sync-interop
+# Both sync layers always report: a Kotlin :sync:test failure in sync-conformance must not hide the Swift CLI <-> Kotlin
+# TLS interop (or the reverse), so `conformance` runs them through one recipe that runs both, interop first, and fails
+# if either failed.
+sync-layers:
+	@rc=0; \
+	$(MAKE) --no-print-directory sync-interop || { echo "sync-layers: sync-interop FAILED" >&2; rc=1; }; \
+	$(MAKE) --no-print-directory sync-conformance || { echo "sync-layers: sync-conformance FAILED" >&2; rc=1; }; \
+	exit $$rc
+
+CONFORMANCE_EXTRA += sync-layers
 
 # Same-network simulator harness (sync/e2e/README.md): real Debug builds on this Mac, the iPad simulators and the
 # Android emulators, throwaway libraries, both directions per pair. Manual (it takes the GUI and emulator locks).
