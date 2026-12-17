@@ -1,0 +1,306 @@
+package dev.lienzo.sync
+
+import dev.lienzo.core.Actor
+import dev.lienzo.core.ItemKind
+import dev.lienzo.core.Json
+import dev.lienzo.core.JsonValue
+import dev.lienzo.core.LienzoStore
+import dev.lienzo.core.NewItem
+import dev.lienzo.core.addItem
+import dev.lienzo.core.deleteBoard
+import dev.lienzo.core.syncGeneration
+import dev.mochila.sync.Sha256Hex
+import dev.mochila.sync.SyncAdapterException
+import dev.mochila.sync.SyncApplyOutcome
+import dev.mochila.sync.SyncErrorCode
+import dev.mochila.sync.SyncExportedRevision
+import dev.mochila.sync.SyncHeadKind
+import dev.mochila.sync.SyncManifest
+import dev.mochila.sync.SyncManifestCodec
+import dev.mochila.sync.SyncProtocolId
+import dev.mochila.sync.SyncRecordDescriptor
+import dev.mochila.sync.SyncStagedRevision
+import dev.mochila.sync.SyncVisibility
+import dev.mochila.sync.WireUuid
+import dev.mochila.sync.digest
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+import java.util.Base64
+
+/** A library with its adapter enabled. */
+class Replica(val home: File = Files.createTempDirectory("lienzo-sync-replica-").toFile()) : AutoCloseable {
+    val store = LienzoStore(home).also { it.postsNotifications = false }
+    val adapter = LienzoSyncAdapter(store).also { it.enable() }
+
+    fun staged(r: SyncExportedRevision, source: LienzoSyncAdapter, skipping: Set<Sha256Hex> = emptySet()): SyncStagedRevision {
+        val staging = LienzoMemoryStaging(File(home, ".staging/${java.util.UUID.randomUUID()}"))
+        for ((hash, data) in r.records) if (hash !in skipping) staging.add(data)
+        for (a in r.manifest.records.flatMap { it.assets }) if (a.hash !in skipping) staging.add(source.readObject(a.hash, 0, a.bytes.toInt()))
+        return SyncStagedRevision(r.manifest, r.digest, Sha256Hex("ab".repeat(32)), staging)
+    }
+
+    fun apply(r: SyncExportedRevision, source: LienzoSyncAdapter) = adapter.apply(staged(r, source), null)
+
+    fun export(doc: WireUuid, rev: WireUuid, author: WireUuid, visible: Set<WireUuid>) =
+        adapter.export(doc, rev, emptyList(), author, SyncVisibility(visible))
+
+    override fun close() {
+        store.close()
+        home.deleteRecursively()
+    }
+}
+
+/** M20 twin of ApplyTests.swift, plus the Swift CLI interop in both directions (lienzo.cli). */
+class ApplyTest {
+    private lateinit var a: Replica
+    private val rev = WireUuid("11111111-1111-4111-8111-111111111111")
+    private val author = WireUuid("22222222-2222-4222-8222-222222222222")
+    private var doc = WireUuid("00000000-0000-0000-0000-000000000000")
+    private var child = doc
+    private lateinit var visible: Set<WireUuid>
+
+    @Before
+    fun open() {
+        a = Replica()
+        val fixture = SyncFixtures.load("board.json")
+        SyncFixtures.seed(fixture, a.store, a.adapter.ids)
+        val args = SyncFixtures.exportArgs(fixture)
+        doc = args.doc
+        visible = args.visible.toSet()
+        child = visible.first { it != doc }
+    }
+
+    @After
+    fun close() = a.close()
+
+    private fun exportA(d: WireUuid) = a.export(d, rev, author, visible)
+
+    @Test
+    fun roundTripPreservesLogicalRecordsAndAssets() = Replica().use { b ->
+        assertEquals(SyncApplyOutcome.APPLIED, b.apply(exportA(child), a.adapter))
+        val main = exportA(doc)
+        assertEquals(SyncApplyOutcome.APPLIED, b.apply(main, a.adapter))
+        val again = b.export(doc, rev, author, visible)
+        assertEquals(SyncFixtures.summary(main), SyncFixtures.summary(again))
+        for (d in main.manifest.records) {
+            assertTrue(b.adapter.holds(d.hash))
+            for (asset in d.assets) assertEquals(asset.hash, Sha256Hex.digest(b.adapter.readObject(asset.hash, 0, asset.bytes.toInt())))
+        }
+        val childLocal = b.adapter.ids.local(LienzoSyncIds.Kind.BOARD, child)!!
+        assertEquals(b.adapter.ids.local(LienzoSyncIds.Kind.BOARD, doc), b.store.board(childLocal)?.parentId)
+        val g = b.store.syncGeneration()
+        assertEquals(SyncApplyOutcome.APPLIED, b.apply(main, a.adapter))
+        assertEquals(g, b.store.syncGeneration())
+    }
+
+    @Test
+    fun unselectedRefTargetIsUnavailableOnTheReceiver() = Replica().use { b ->
+        b.apply(exportA(doc), a.adapter)
+        val local = b.adapter.ids.local(LienzoSyncIds.Kind.BOARD, doc)!!
+        val ref = b.store.items(local).first { it.kind == ItemKind.REF }
+        assertEquals(LienzoSyncCodec.UNAVAILABLE.value, ref.content.linkedBoardId)
+        assertNull(ref.content.linkedItemId)
+        assertNull(b.store.board(ref.content.linkedBoardId!!))
+        assertFalse(b.store.boards().any { it.title == "Secreto" || it.title == "Privado" })
+    }
+
+    @Test
+    fun interruptedTransferWritesNothingThenResumes() = Replica().use { b ->
+        val r = exportA(doc)
+        try {
+            b.adapter.apply(b.staged(r, a.adapter, setOf(r.manifest.records[3].hash)), null)
+            fail("expected INVALID_OBJECT")
+        } catch (e: SyncAdapterException) {
+            assertEquals(SyncErrorCode.INVALID_OBJECT, e.code)
+        }
+        assertTrue(b.store.boards().isEmpty())
+        assertEquals(SyncApplyOutcome.APPLIED, b.apply(r, a.adapter))
+    }
+
+    private fun crafted(d: WireUuid, records: List<Triple<WireUuid, String, Pair<String, List<WireUuid>>>>): SyncExportedRevision {
+        val payloads = LinkedHashMap<Sha256Hex, ByteArray>()
+        val descriptors = records.map { (id, type, p) ->
+            val data = p.first.toByteArray(Charsets.UTF_8)
+            val hash = Sha256Hex.digest(data)
+            payloads[hash] = data
+            SyncRecordDescriptor(id, type, hash, data.size.toLong(), p.second.sorted(), emptyList())
+        }.sortedBy { it.id }
+        val m = SyncManifest(app = "lienzo", doc = d, rev = rev, author = author, parents = emptyList(), kind = SyncHeadKind.UPDATE, root = d, records = descriptors, affected = emptyList(), group = null)
+        return SyncExportedRevision(m, SyncManifestCodec.encode(m), payloads)
+    }
+
+    private fun u(n: Int) = WireUuid("aaaaaaaa-0000-4000-8000-%012d".format(n))
+    private fun root(id: WireUuid) = """{"createdAt":"41da4cf0d0100000","id":"${id.value}","parentId":null,"title":"Recibido"}"""
+    private fun note(id: WireUuid, parent: WireUuid? = null): String {
+        val p = parent?.let { "\"${it.value}\"" } ?: "null"
+        val xy = if (parent == null) """"x":"4044000000000000","y":"4044000000000000"""" else """"x":null,"y":null"""
+        return """{"color":null,"content":{"text":"hola"},"createdAt":"41da4cf0d0100000","h":null,"id":"${id.value}","parentItemId":$p,"sortIndex":"0000000000000000","w":"406b800000000000",$xy,"z":1}"""
+    }
+
+    private fun expectCode(code: SyncErrorCode, body: () -> Unit) {
+        try {
+            body()
+            fail("expected $code")
+        } catch (e: SyncAdapterException) {
+            assertEquals(code, e.code)
+        }
+    }
+
+    @Test
+    fun invalidConnectionEndpointOrColumnParentPublishesNothing() = Replica().use { b ->
+        val d = u(1)
+        val badConnection = crafted(
+            d,
+            listOf(
+                Triple(d, "lienzo.root.v1", root(d) to emptyList()),
+                Triple(u(2), "lienzo.note.v1", note(u(2)) to emptyList()),
+                Triple(
+                    u(3), "lienzo.connection.v1",
+                    """{"color":null,"createdAt":"41da4cf0d0100000","fromId":"${u(2).value}","id":"${u(3).value}","label":null,"style":null,"toId":"${d.value}"}""" to listOf(u(2), d),
+                ),
+            ),
+        )
+        expectCode(SyncErrorCode.INVALID_OBJECT) { b.adapter.apply(b.staged(badConnection, a.adapter), null) }
+        val badColumn = crafted(
+            d,
+            listOf(
+                Triple(d, "lienzo.root.v1", root(d) to emptyList()),
+                Triple(u(2), "lienzo.note.v1", note(u(2)) to emptyList()),
+                Triple(u(4), "lienzo.note.v1", note(u(4), u(2)) to listOf(u(2))),
+            ),
+        )
+        expectCode(SyncErrorCode.INVALID_OBJECT) { b.adapter.apply(b.staged(badColumn, a.adapter), null) }
+        assertTrue(b.store.boards().isEmpty())
+    }
+
+    @Test
+    fun unsupportedTypeBlocksOnlyThatBoardAndSucceedsAfterUpgrade() = Replica().use { b ->
+        val d = u(1)
+        val future = crafted(d, listOf(Triple(d, "lienzo.root.v1", root(d) to emptyList()), Triple(u(2), "lienzo.image.v2", note(u(2)) to emptyList())))
+        expectCode(SyncErrorCode.UNSUPPORTED_TYPE) { b.adapter.apply(b.staged(future, a.adapter), null) }
+        assertTrue(b.store.boards().isEmpty())
+        val other = WireUuid("bbbbbbbb-0000-4000-8000-000000000001")
+        assertEquals(SyncApplyOutcome.APPLIED, b.apply(crafted(other, listOf(Triple(other, "lienzo.root.v1", root(other) to emptyList()))), a.adapter))
+        val supported = crafted(d, listOf(Triple(d, "lienzo.root.v1", root(d) to emptyList()), Triple(u(2), "lienzo.note.v1", note(u(2)) to emptyList())))
+        assertEquals(SyncApplyOutcome.APPLIED, b.apply(supported, a.adapter))
+        assertEquals(2, b.store.boards().size)
+    }
+
+    @Test
+    fun chainABCThenCBackToAConverges() = Replica().use { b ->
+        Replica().use { c ->
+            for (d in listOf(child, doc)) {
+                b.apply(exportA(d), a.adapter)
+                c.apply(b.export(d, rev, author, visible), b.adapter)
+            }
+            val mainOnC = c.adapter.ids.local(LienzoSyncIds.Kind.BOARD, doc)!!
+            c.store.write(Actor.USER) { it.addItem(mainOnC, NewItem.note("desde C")) }
+            val rev2 = WireUuid("33333333-3333-4333-8333-333333333333")
+            val fromC = c.export(doc, rev2, author, visible)
+            assertEquals(SyncApplyOutcome.APPLIED, a.adapter.apply(c.staged(fromC, c.adapter), null))
+            assertEquals(fromC.digest, a.export(doc, rev2, author, visible).digest)
+        }
+    }
+
+    @Test
+    fun deferredWhileEditingAndDeleteGoesThroughTheBoard() = Replica().use { b ->
+        val r = exportA(doc)
+        b.apply(r, a.adapter)
+        val local = b.adapter.ids.local(LienzoSyncIds.Kind.BOARD, doc)!!
+        b.adapter.isEditing = { it == local }
+        assertEquals(SyncApplyOutcome.DEFERRED, b.apply(r, a.adapter))
+        b.adapter.isEditing = { false }
+        a.store.write(Actor.USER) { it.deleteBoard(a.adapter.ids.local(LienzoSyncIds.Kind.BOARD, doc)!!) }
+        val deletion = a.adapter.export(doc, WireUuid.random(), listOf(rev), author, SyncVisibility(visible))
+        assertEquals(SyncHeadKind.DELETE, deletion.manifest.kind)
+        assertEquals(SyncApplyOutcome.APPLIED, b.apply(deletion, a.adapter))
+        assertNull(b.store.board(local))
+        assertNotNull(b.store.board(local, includeDeleted = true))
+    }
+
+    // MARK: Swift CLI interop (make sync-interop)
+
+    private fun docJson(r: SyncExportedRevision, source: LienzoSyncAdapter): ByteArray {
+        val b64 = Base64.getEncoder()
+        fun entry(hash: String, data: ByteArray) = JsonValue.Obj(mapOf("hash" to JsonValue.Str(hash), "data" to JsonValue.Str(b64.encodeToString(data))))
+        val assets = r.manifest.records.flatMap { it.assets }.distinctBy { it.hash }.map { entry(it.hash.value, source.readObject(it.hash, 0, it.bytes.toInt())) }
+        return Json.encode(
+            JsonValue.Obj(
+                mapOf(
+                    "digest" to JsonValue.Str(r.digest.value),
+                    "manifest" to JsonValue.Str(b64.encodeToString(r.manifestBytes)),
+                    "records" to JsonValue.Arr(r.records.map { (h, d) -> entry(h.value, d) }),
+                    "assets" to JsonValue.Arr(assets),
+                ),
+            ),
+        ).toByteArray(Charsets.UTF_8)
+    }
+
+    private fun cliExport(home: File, d: WireUuid): JsonValue {
+        val args = mutableListOf("sync", "export-doc", "--doc", d.value, "--rev", rev.value, "--author", author.value, "--with-assets")
+        for (v in visible) args += listOf("--visible", v.value)
+        return Json.parse(SyncFixtures.runCli(home, *args.toTypedArray()))
+    }
+
+    /** Kotlin → Swift: the Swift CLI applies Kotlin's exports into its own library and re-exports the same bytes. */
+    @Test
+    fun kotlinToSwiftCli() {
+        assumeTrue("LIENZO_CLI not set", SyncFixtures.cli != null)
+        val home = Files.createTempDirectory("lienzo-sync-swift-").toFile()
+        try {
+            for (d in listOf(child, doc)) {
+                val out = Json.parse(SyncFixtures.runCli(home, "sync", "apply-doc", stdin = docJson(exportA(d), a.adapter)))
+                assertEquals("applied", out["outcome"]!!.stringValue)
+            }
+            val main = exportA(doc)
+            val swift = cliExport(home, doc)
+            assertEquals(main.digest.value, swift["digest"]!!.stringValue)
+            assertArrayEquals(main.manifestBytes, Base64.getDecoder().decode(swift["manifest"]!!.stringValue))
+            // Original asset bytes came back unchanged.
+            for (asset in (swift["assets"] as JsonValue.Arr).items) {
+                assertEquals(asset["hash"]!!.stringValue, Sha256Hex.digest(Base64.getDecoder().decode(asset["data"]!!.stringValue)).value)
+            }
+        } finally {
+            home.deleteRecursively()
+        }
+    }
+
+    /** Swift → Kotlin: Kotlin applies the Swift CLI's exports and re-exports the same bytes. */
+    @Test
+    fun swiftCliToKotlin() = Replica().use { c ->
+        assumeTrue("LIENZO_CLI not set", SyncFixtures.cli != null)
+        a.store.close()
+        val reopened = Replica(a.home)
+        try {
+            var swiftMain: JsonValue? = null
+            for (d in listOf(child, doc)) {
+                val json = cliExport(a.home, d)
+                if (d == doc) swiftMain = json
+                val manifestBytes = Base64.getDecoder().decode(json["manifest"]!!.stringValue)
+                val manifest = SyncManifestCodec.decode(manifestBytes, SyncProtocolId(1, "lienzo", 1))
+                val staging = LienzoMemoryStaging(File(c.home, ".staging/swift"))
+                for (e in (json["records"] as JsonValue.Arr).items + (json["assets"] as JsonValue.Arr).items) {
+                    staging.add(Base64.getDecoder().decode(e["data"]!!.stringValue))
+                }
+                val outcome = c.adapter.apply(SyncStagedRevision(manifest, Sha256Hex.digest(manifestBytes), Sha256Hex("cd".repeat(32)), staging), null)
+                assertEquals(SyncApplyOutcome.APPLIED, outcome)
+            }
+            val again = c.export(doc, rev, author, visible)
+            assertEquals(swiftMain!!["digest"]!!.stringValue, again.digest.value)
+        } finally {
+            reopened.close()
+            a = Replica()
+        }
+    }
+}

@@ -139,11 +139,14 @@ public final class LienzoSyncAdapter: SyncAdapter {
     }
 
     public func validate(_ revision: SyncStagedRevision) throws {
-        throw SyncNotImplemented("LienzoSyncAdapter.validate (M20)")
+        _ = try LienzoSyncApplier(store: store, ids: ids).decode(revision)
     }
 
     public func apply(_ revision: SyncStagedRevision, expectedHead: WireUUID?) throws -> SyncApplyOutcome {
-        throw SyncNotImplemented("LienzoSyncAdapter.apply (M20)")
+        // The engine checked `expectedHead` against its own heads under this transaction; the board itself carries no
+        // revision, so a stale base is the engine's call (STALE_BASE) and the adapter only defers on unsaved edits.
+        _ = expectedHead
+        return try LienzoSyncApplier(store: store, ids: ids, isEditing: isEditing).apply(revision)
     }
 
     // MARK: Review

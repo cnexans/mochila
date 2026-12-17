@@ -124,11 +124,12 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
     override fun estimateApply(manifest: SyncManifest): SyncApplyCost = LienzoSyncEstimator.cost(manifest)
 
     override fun validate(revision: SyncStagedRevision) {
-        throw SyncNotImplemented("LienzoSyncAdapter.validate (M20)")
+        LienzoSyncApplier(store, ids).decode(revision)
     }
 
+    /** The engine checks [expectedHead] against its own heads; the adapter only defers on unsaved edits. */
     override fun apply(revision: SyncStagedRevision, expectedHead: WireUuid?): SyncApplyOutcome =
-        throw SyncNotImplemented("LienzoSyncAdapter.apply (M20)")
+        LienzoSyncApplier(store, ids, isEditing).apply(revision)
 
     override fun storeReviewInput(revision: SyncStagedRevision, review: SyncReviewRecord) {
         throw SyncNotImplemented("LienzoSyncAdapter.storeReviewInput (wave 2)")
