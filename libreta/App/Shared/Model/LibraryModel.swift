@@ -1,11 +1,14 @@
 import Foundation
 import LibretaCore
+import MochilaSyncUI
 import Observation
 
 /// What the library shows (sidebar selection).
 enum LibrarySection: Hashable {
     case all, favorites, recents, trash
     case folder(String)
+    /// «Mis dispositivos» and its screens (pairing, «Qué sincronizar», a device's status).
+    case sync(SyncRoute)
 
     var title: String {
         switch self {
@@ -14,6 +17,7 @@ enum LibrarySection: Hashable {
         case .recents: return "Recientes"
         case .trash: return "Papelera"
         case .folder: return "Carpeta"
+        case .sync: return "Mis dispositivos"
         }
     }
 }
@@ -140,7 +144,7 @@ final class LibraryModel {
             case .all: notebooks = try store.notebooks(.all, sort: sort.coreSort)
             case .favorites: notebooks = try store.notebooks(.favorites, sort: sort.coreSort)
             case .recents: notebooks = try store.notebooks(.recent(limit: 30), sort: sort.coreSort)
-            case .trash: notebooks = []
+            case .trash, .sync: notebooks = []
             case .folder(let id):
                 if allFolders.contains(where: { $0.id == id }) {
                     notebooks = try store.notebooks(.folder(id), sort: sort.coreSort)

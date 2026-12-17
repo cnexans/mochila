@@ -36,4 +36,19 @@ final class NoNetworkTests: XCTestCase {
             .compactMap { $0 as? URL }.filter { $0.pathExtension == "entitlements" } ?? []
         XCTAssertEqual(entitlements, [], "the macOS app has no entitlements at all")
     }
+
+    /// Personal-device sync declares only the local network: its usage text and the _mochila._tcp Bonjour service,
+    /// on the Libreta and LibretaPad targets (never on Lecturas, which does not link MochilaSync).
+    func testSyncDeclaresOnlyTheLocalNetworkService() throws {
+        let plist = try XCTUnwrap(NSDictionary(contentsOf: appRoot.appendingPathComponent("Libreta/Info.plist")))
+        XCTAssertNotNil(plist["NSLocalNetworkUsageDescription"] as? String)
+        XCTAssertEqual(plist["NSBonjourServices"] as? [String], ["_mochila._tcp"])
+        XCTAssertNil(plist["NSAppTransportSecurity"])
+        let lecturas = appRoot.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("lecturas/App/project.yml")
+        if let yml = try? String(contentsOf: lecturas, encoding: .utf8) {
+            XCTAssertFalse(yml.contains("MochilaSync"), "Lecturas must not link the sync engine")
+            XCTAssertFalse(yml.contains("NSLocalNetworkUsageDescription"))
+        }
+    }
 }

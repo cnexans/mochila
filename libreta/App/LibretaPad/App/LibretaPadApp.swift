@@ -90,7 +90,7 @@ struct PadLibraryScreen: View {
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
-            LibrarySidebar(library: library, onPrompt: { prompt = $0 }, onMove: { move = $0 })
+            LibrarySidebar(library: library, sync: app.sync, onPrompt: { prompt = $0 }, onMove: { move = $0 })
                 .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 320)
                 // The header's «Ocultar / Mostrar barra lateral» is the only toggle (round 4: the system's own showed
                 // next to it, two controls doing the same for VoiceOver too).

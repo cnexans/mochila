@@ -93,7 +93,7 @@ e2e-ipad: project
 		[ $$status -eq 0 ] || break; \
 		result="$(ARTIFACTS)/LibretaPadUITests-$$(date +%Y%m%d-%H%M%S).xcresult"; \
 		log="$(ARTIFACTS)/LibretaPadUITests-attempt$$attempt.log"; \
-		TEST_RUNNER_LIBRETA_CA10_DIR="$$dir" TEST_RUNNER_LIBRETA_PERF_SUMMARY="$(IPAD_PERF_SUMMARY)" \
+		TEST_RUNNER_LIBRETA_CA10_DIR="$$dir" TEST_RUNNER_LIBRETA_PERF_SUMMARY="$(IPAD_PERF_SUMMARY)" TEST_RUNNER_LIBRETA_SYNC_SHOTS="$(ARTIFACTS)/sync-ipad" \
 			"$(IPAD_WATCHDOG)" --start $(IPAD_UI_START) --total $(IPAD_UI_DEADLINE) \
 			--runner LibretaPadUITests-Runner --log "$$log" -- \
 			$(IPAD_XCODEBUILD) -resultBundlePath "$$result" $(IPAD_UI_TIMEOUTS) \
@@ -117,7 +117,7 @@ e2e-ipad: project
 			rerun="$(ARTIFACTS)/LibretaPadUITests-rotation-$$(date +%Y%m%d-%H%M%S).xcresult"; \
 			results="$$result $$rerun"; \
 			"$(IPAD_SIMCTL)" reboot "$(IPAD_SIM)" && \
-			TEST_RUNNER_LIBRETA_CA10_DIR="$$dir" TEST_RUNNER_LIBRETA_PERF_SUMMARY="$(IPAD_PERF_SUMMARY)" \
+			TEST_RUNNER_LIBRETA_CA10_DIR="$$dir" TEST_RUNNER_LIBRETA_PERF_SUMMARY="$(IPAD_PERF_SUMMARY)" TEST_RUNNER_LIBRETA_SYNC_SHOTS="$(ARTIFACTS)/sync-ipad" \
 				"$(IPAD_WATCHDOG)" --start $(IPAD_UI_START) --total $$(( $(IPAD_UI_START) + 300 * count )) \
 				--runner LibretaPadUITests-Runner --log "$(ARTIFACTS)/LibretaPadUITests-rotation.log" -- \
 				$(IPAD_XCODEBUILD) -resultBundlePath "$$rerun" $(IPAD_UI_TIMEOUTS) $$stuck test-without-building \

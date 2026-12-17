@@ -15,6 +15,8 @@ final class AppModel {
     var message: UserMessage?
     /// The PDF export running in the background (progress banner with «Cancelar»; one at a time).
     var exportActivity: ExportActivity?
+    /// «Mis dispositivos»: the sync facade (nil when this build has none; see SyncAppHost).
+    let sync: SyncAppHost? = SyncAppHost.make()
     /// A file to import that arrived before the library was ready (Finder «Abrir con»).
     @ObservationIgnored var pendingOpenURLs: [URL] = []
     /// File panels and pasteboard of the platform (set by the app at launch).
