@@ -15,6 +15,10 @@ public enum SyncRoute: Hashable, Sendable {
     /// «Revisar versiones» for one review (`SyncReviewItem.id` string).
     case review(String)
 
+    /// Whether the route is replaced by the consent page. Only «off» does it: without the OS permission the device
+    /// list, «Desactivar sincronización» and the offline explanation stay reachable.
+    public func showsConsentPage(_ consent: SyncConsentState) -> Bool { consent == .off && self != .devices }
+
     public var pin: String? {
         switch self {
         case .selection(let p), .status(let p): p
@@ -37,6 +41,9 @@ public struct SyncUIConfig {
     public var documentNoun: (one: String, many: String)
     /// Whether this device can scan a QR with its camera (iPad).
     public var canScan: Bool
+    /// Whether «Comparar código de verificación» is offered. Off while the real controllers gate code (SAS) pairing
+    /// (REVIEW.md); FakeSyncService scenarios turn it on.
+    public var codePairing: Bool = false
     /// Debug builds with MOCHILA_SYNC_E2E=1: expose the QR payload and accept a typed one (test-environment
     /// substitutes for the camera; never product behavior).
     public var e2e: Bool
@@ -158,10 +165,14 @@ public enum SyncText {
     /// Decimal MB, rounded down for figures already transferred.
     public static func megabytes(_ bytes: Int) -> Int { bytes / 1_000_000 }
 
-    /// «iPad · Descarga 50 MB · Necesita 70 MB · Libres 60 MB».
+    /// «iPad · Descarga 50 MB · Necesita 70 MB · Libres 60 MB»; before the peer reports its space, «Libres: se
+    /// comprueba al conectar» (an unknown figure is never shown as zero).
     public static func capacity(_ c: SyncCapacitySummary) -> String {
-        "\(c.deviceName) · Descarga \(c.downloadMB) MB · Necesita \(c.peakMB) MB · Libres \(c.freeMB) MB"
+        let free = c.freeMB.map { "Libres \($0) MB" } ?? unknownFree
+        return "\(c.deviceName) · Descarga \(c.downloadMB) MB · Necesita \(c.peakMB) MB · \(free)"
     }
+
+    public static let unknownFree = "Libres: se comprueba al conectar"
 
     /// «Faltan 10 MB en iPad. Reducí la selección o liberá espacio.» when the device lacks room.
     public static func deficit(_ c: SyncCapacitySummary) -> String? {
@@ -188,12 +199,23 @@ public enum SyncText {
     }
 
     /// The scope sentence of «Confirmar en …».
-    public static func scope(_ items: [SyncSelectionItem], all: Bool, folderDetail: String) -> String {
-        if all { return "Toda la biblioteca, incluido el contenido futuro" }
-        let selected = SyncSelectionLogic.roots(items)
-        return selected.map { $0.kind == .folder ? "\($0.title) (\(folderDetail.lowercased()))" : $0.title }
-            .joined(separator: ", ")
+    /// Built from the granted roots: only a selected library root («Toda la biblioteca») covers future content;
+    /// ticking every current item does not.
+    public static func scope(_ items: [SyncSelectionItem], folderDetail: String) -> String {
+        SyncSelectionLogic.roots(items).map {
+            switch $0.kind {
+            case .library: libraryScope
+            case .folder: "\($0.title) (\(folderDetail.lowercased()))"
+            case .document: $0.title
+            }
+        }
+        .joined(separator: ", ")
     }
+
+    public static let libraryScope = "Toda la biblioteca, incluido el contenido futuro"
+    /// The row of a library root in «Qué sincronizar».
+    public static let libraryTitle = "Toda la biblioteca"
+    public static let libraryDetail = "Incluye contenido nuevo"
 
     public static let emptyScope = "Sin acceso a documentos. Las copias locales se conservan."
     public static let pairingIsSafe = "Vincular no comparte archivos. Elegí el contenido en el siguiente paso."

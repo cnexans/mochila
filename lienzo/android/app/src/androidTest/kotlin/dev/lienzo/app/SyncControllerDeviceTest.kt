@@ -2,7 +2,7 @@ package dev.lienzo.app
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import dev.lienzo.app.sync.SyncController
+import dev.mochila.sync.net.SyncController
 import dev.lienzo.app.sync.SyncServices
 import dev.lienzo.core.LibraryLocation
 import dev.lienzo.core.LienzoStore

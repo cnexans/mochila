@@ -22,6 +22,8 @@ class FormattingTest {
     @Test
     fun actorNames() {
         assertEquals("Tú", Formatting.actor("user"))
+        // Local sync applies the user's own edits from another device: not an agent.
+        assertEquals("Otro dispositivo", Formatting.actor("sync:0123456789ab"))
         assertEquals("Claude", Formatting.actor("agent:claude-code"))
         assertEquals("Codex", Formatting.actor("agent:codex"))
     }

@@ -197,7 +197,7 @@ internal fun DetachedNotices(items: List<SyncDetachedItem>, perform: (SyncServic
 
 /** «Revisar versiones»: two previews with device and time, «Conservar ambas», «Más tarde» and «Aplicar decisión». */
 @Composable
-internal fun ReviewCard(r: SyncReviewItem, nowMillis: Long, perform: (SyncServiceAction) -> Unit) {
+internal fun ReviewCard(r: SyncReviewItem, nowMillis: Long, perform: (SyncServiceAction) -> Unit, onResolved: (String) -> Unit = {}) {
     var choice by remember(r.id) { mutableStateOf(SyncReviewChoice.KEEP_BOTH) }
     var notice by remember(r.id) { mutableStateOf<String?>(null) }
     Card(Modifier.fillMaxWidth().testTag("sync.review")) {
@@ -223,7 +223,11 @@ internal fun ReviewCard(r: SyncReviewItem, nowMillis: Long, perform: (SyncServic
             notice?.let { StateNotice(it, Modifier.testTag("sync.review.notice")) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton({ notice = SyncStateText.DEFERRED }, Modifier.testTag("sync.review.later")) { Text(SyncStateText.LATER) }
-                Button({ perform(SyncServiceAction.ResolveReview(r.id, choice)) }, Modifier.testTag("sync.review.apply"), enabled = !r.waiting) {
+                Button({
+                    perform(SyncServiceAction.ResolveReview(r.id, choice))
+                    // The card leaves with the review: the outcome is told one level up (the devices or device page).
+                    onResolved(SyncStateText.resolved(choice, r.peerName))
+                }, Modifier.testTag("sync.review.apply"), enabled = !r.waiting) {
                     Text(SyncStateText.APPLY)
                 }
             }

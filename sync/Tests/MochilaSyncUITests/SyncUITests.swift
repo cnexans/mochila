@@ -53,6 +53,21 @@ final class SyncUITests: XCTestCase {
         XCTAssertTrue(SyncText.expiry(remaining: 0).hasPrefix("La vinculación venció"))
     }
 
+    func testPermissionDeniedKeepsTheScreensAndCodePairingIsOffForRealControllers() {
+        XCTAssertTrue(SyncRoute.status("x").showsConsentPage(.off))
+        XCTAssertFalse(SyncRoute.devices.showsConsentPage(.off))
+        for route in [SyncRoute.devices, .pairing, .status("x"), .selection("x")] {
+            XCTAssertFalse(route.showsConsentPage(.permissionDenied), "\(route)")
+            XCTAssertFalse(route.showsConsentPage(.on))
+        }
+        XCTAssertFalse(SyncUIConfig.libreta(thisDeviceName: "Mi Mac", canScan: false).codePairing,
+                       "no dead-end «Comparar código de verificación» while the controller gates it")
+        XCTAssertFalse(SyncUIConfig.lienzo(thisDeviceName: "Mi iPad", canScan: true).codePairing)
+        // PRD «Phone hotspot»: say how to switch networks and that queued work is kept.
+        XCTAssertTrue(SyncUserError.Code.networkIsolated.defaultMessage.contains("punto de acceso"))
+        XCTAssertTrue(SyncUserError.Code.networkIsolated.defaultMessage.hasSuffix("los cambios pendientes se conservan."))
+    }
+
     func testFolderCoversItsSubtreeAndNarrowingAChildUnchecksTheFolder() {
         let items = FakeSyncService.items(app: "libreta", selected: false)
         let folder = FakeSyncService.uuid(10), a = FakeSyncService.uuid(11), b = FakeSyncService.uuid(12)
@@ -64,8 +79,15 @@ final class SyncUITests: XCTestCase {
         XCTAssertEqual(SyncSelectionLogic.togglesForAll(items), [folder, a, b, top])
         XCTAssertEqual(SyncSelectionLogic.togglesForAll(all), [folder, a, b, top])
         XCTAssertEqual(SyncSelectionLogic.roots(all).map(\.id), [folder, top])
-        XCTAssertEqual(SyncText.scope(all, all: false, folderDetail: "Carpeta y subcarpetas"),
-                       "Primer cuatrimestre (carpeta y subcarpetas), Diario")
+        XCTAssertEqual(SyncText.scope(all, folderDetail: "Carpeta y subcarpetas"),
+                       "Primer cuatrimestre (carpeta y subcarpetas), Diario",
+                       "ticking every current item is not a library grant")
+        let library = SyncSelectionItem(id: .random(), kind: .library, title: "Biblioteca", parent: nil, bytes: 0, selected: true)
+        let underLibrary = [library] + all.map { var i = $0; if i.parent == nil { i.parent = library.id }; return i }
+        XCTAssertEqual(SyncText.scope(underLibrary, folderDetail: "Carpeta y subcarpetas"),
+                       "Toda la biblioteca, incluido el contenido futuro")
+        XCTAssertEqual(SyncText.capacity(SyncCapacitySummary(deviceName: "iPad", downloadMB: 0, peakMB: 0, freeMB: nil, ready: true)),
+                       "iPad · Descarga 0 MB · Necesita 0 MB · Libres: se comprueba al conectar")
         XCTAssertTrue(SyncSelectionLogic.expands(all, from: [folder, a, b]))
         var narrowed = all
         narrowed[3].selected = false

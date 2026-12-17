@@ -157,10 +157,14 @@ public final class SyncController: SyncService {
             return
         }
         guard poll == nil else { return }
+        // The baseline is what the engine last exported, taken now: an edit made before the first tick (exchange
+        // can start right after a round) still becomes a durableWrite instead of being taken as the baseline.
+        if lastGeneration == nil {
+            lastGeneration = (try? store?.generationCursor()) ?? (try? adapter?.generation())
+        }
+        // (Also: a poll task may first run long after it is created on a busy main actor, and seeding from its first
+        // read would silently swallow every write made in between — the SyncControllerTests flake.)
         let interval = UInt64(dependencies.changePollInterval * 1e9)
-        // Seed the baseline now: a poll task may first run long after it is created (a busy main actor), and seeding
-        // from its first read would silently swallow every write made in between (SyncControllerTests flake).
-        if lastGeneration == nil { lastGeneration = try? adapter?.generation() }
         poll = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: interval)
@@ -207,10 +211,11 @@ public final class SyncController: SyncService {
             decisions.removeValue(forKey: peer)?.resume(returning: false)
         case .revokeAll(let peer): revoke(peer: peer)
         case .forget(let peer): forget(peer: peer)
-        case .resolveReview, .restore:
-            // Reviews and «Papelera» are filled in by the review and trash tracks (M28/M30).
-            break
-        case .dismissError(let id): state.errors.removeAll { $0.id == id }
+        case .resolveReview(let id, let choice): resolve(review: id, choice: choice)
+        case .restore(let doc): restore(doc: doc)
+        case .dismissError(let id):
+            state.errors.removeAll { $0.id == id }
+            state.detached.removeAll { $0.id == id }
         case .editSelection(let peer): edit(peer: peer)
         case .cancelSync(let peer): sessions[peer]?.cancel()
         }
@@ -278,10 +283,13 @@ public final class SyncController: SyncService {
         s.paused = lifecycle?.paused ?? false
         // Paired devices stay listed while sync is off (the tables exist once consent was given).
         if let store, engine != nil {
-            s.devices = ((try? store.peers()) ?? []).map { device($0, store: store) }
+            let peers = (try? store.peers()) ?? []
+            s.devices = peers.map { device($0, store: store) }
+            (s.reviews, s.trash, s.synced) = ledgers(store: store, peers: peers)
             s.outOfSelection = adapter.flatMap { try? SyncOutOfSelection.compute(store: store, adapter: $0) } ?? [:]
         } else {
             s.devices = []
+            (s.reviews, s.trash, s.synced) = ([], [], [])
             s.outOfSelection = [:]
         }
         if s != state { state = s }
@@ -290,10 +298,11 @@ public final class SyncController: SyncService {
 
     private func device(_ peer: SyncPeer, store: SyncStore) -> SyncDeviceSummary {
         let grant = try? store.grant(peer: peer.pin)
-        var documents = 0
+        var docs: [WireUUID] = []
         if let grant, grant.state == .active, let adapter {
-            documents = (try? adapter.documents(in: grant.outgoing + grant.incoming).count) ?? 0
+            docs = (try? adapter.documents(in: grant.outgoing + grant.incoming)) ?? []
         }
+        let documents = docs.count
         let status: SyncDeviceSummary.Status
         if let p = progress[peer.pin] {
             status = .syncing(bytes: p.bytes, of: p.of)
@@ -303,11 +312,94 @@ public final class SyncController: SyncService {
             switch grant?.state {
             case nil, .revoked: status = .noSelection
             case .proposed, .approvedLocally: status = .awaitingApproval
-            case .active: status = peer.lastContact == nil ? .pending(documents: documents) : .upToDate
+            case .active:
+                // Never claim a device is current (PRD «First use» 4): off the network it is «Sin conexión» with its
+                // last contact; with changes it has not acknowledged, or before the first contact, it is pending.
+                let waiting = Self.pendingDocuments(docs, peer: peer.pin, store: store, adapter: adapter)
+                if engine?.isUnreachable(peer: peer.pin) == true {
+                    status = .unreachable
+                } else if waiting > 0 || peer.lastContact == nil {
+                    status = .pending(documents: waiting > 0 ? waiting : documents)
+                } else {
+                    status = .upToDate
+                }
             }
         }
         return SyncDeviceSummary(pin: peer.pin, name: peer.name, platform: peer.platform, status: status,
                                  lastContact: peer.lastContact, documents: documents)
+    }
+
+    /// «Revisar versiones», the synchronized «Papelera» and the documents inside some active selection (the
+    /// subtree-deletion warning), read from the engine ledgers. Kotlin twin: SyncController.snapshot().
+    private func ledgers(store: SyncStore, peers: [SyncPeer]) -> ([SyncReviewItem], [SyncTrashItem], Set<WireUUID>) {
+        guard let adapter else { return ([], [], []) }
+        var names: [SHA256Hex: String] = [:], authors: [WireUUID: String] = [:]
+        for p in peers {
+            names[p.pin] = p.name
+            authors[p.installation] = p.name
+        }
+        let title = { (doc: WireUUID) in ((try? adapter.title(doc: doc)) ?? nil) ?? "Documento" }
+        let reviews = ((try? store.reviews()) ?? []).filter { $0.state != .resolved }.map { v in
+            let preview = try? adapter.reviewPreview(v)
+            return SyncReviewItem(id: v.id, doc: v.doc, title: preview.map(\.title).flatMap { $0.isEmpty ? nil : $0 } ?? title(v.doc),
+                                  peerName: names[v.peer] ?? "Otro dispositivo", waiting: v.state == .waiting,
+                                  localSummary: preview?.localSummary ?? "", remoteSummary: preview?.remoteSummary ?? "")
+        }
+        let ledger = SyncTrashLedger(store: store, adapter: adapter, now: dependencies.now)
+        let trash = ((try? ledger.trashed()) ?? []).filter(\.restorable).map { m in
+            // The deletion revision's author: a paired device's installation, or this one (nil).
+            let author = (try? store.revision(doc: m.doc, rev: m.deletion))??.author
+            return SyncTrashItem(doc: m.doc, title: title(m.doc), deletedBy: author.flatMap { authors[$0] },
+                                 receivedAt: m.receivedAt, expiresAt: m.expiresAt, affected: m.affected.count)
+        }
+        var synced = Set<WireUUID>()
+        for p in peers {
+            guard let grant = try? store.grant(peer: p.pin), grant.state == .active else { continue }
+            let roots = grant.outgoing + grant.incoming
+            synced.formUnion(roots.map(\.id))
+            synced.formUnion((try? adapter.documents(in: roots)) ?? [])
+        }
+        return (reviews, trash, synced)
+    }
+
+    private func resolve(review id: WireUUID, choice: SyncReviewChoice) {
+        guard let store, let adapter, let review = try? store.review(id: id) else { return report(.transferFailed) }
+        do {
+            _ = try SyncReviewLedger(store: store, adapter: adapter, now: dependencies.now)
+                .resolve(id: id, choice: choice, visibility: SyncVisibility(documents: [review.doc]))
+            onCommitted?([review.doc])
+            engine?.handle(.durableWrite)
+        } catch {
+            report(.transferFailed, peer: review.peer)
+        }
+        refresh()
+    }
+
+    private func restore(doc: WireUUID) {
+        guard let store, let adapter else { return report(.transferFailed) }
+        do {
+            _ = try SyncTrashLedger(store: store, adapter: adapter, now: dependencies.now)
+                .restore(doc: doc, visibility: SyncVisibility(documents: [doc]))
+            onCommitted?([doc])
+            engine?.handle(.durableWrite)
+        } catch {
+            report(.transferFailed)
+        }
+        refresh()
+    }
+
+    /// Documents of the pair whose current local head the peer has not acknowledged, plus local edits not exported yet.
+    static func pendingDocuments(_ docs: [WireUUID], peer: SHA256Hex, store: SyncStore, adapter: SyncAdapter?) -> Int {
+        guard !docs.isEmpty else { return 0 }
+        var waiting = Set<WireUUID>()
+        if let adapter, let cursor = try? store.generationCursor(), let feed = try? adapter.changes(since: cursor) {
+            waiting.formUnion(Set(feed.documents).intersection(docs))
+        }
+        for doc in docs where !waiting.contains(doc) {
+            guard let head = (try? store.heads(doc: doc))?.first?.rev else { continue }
+            if (try? store.acknowledgedHead(peer: peer, doc: doc)) ?? nil != head { waiting.insert(doc) }
+        }
+        return waiting.count
     }
 
     private func report(_ code: SyncUserError.Code, peer: SHA256Hex? = nil) {
@@ -467,17 +559,44 @@ public final class SyncController: SyncService {
 
     // MARK: Selection
 
+    /// The adapter's roots as selectable items, the library root included («Toda la biblioteca · Incluye contenido
+    /// nuevo»). An item is ticked when it, or a recursive ancestor, is granted.
     private func items(_ roots: [SyncRoot], selected: Set<WireUUID>) -> [SyncSelectionItem] {
-        roots.filter { $0.kind != .library }.map {
+        let parents = Dictionary(roots.map { ($0.id, $0.parent) }, uniquingKeysWith: { a, _ in a })
+        func covered(_ id: WireUUID) -> Bool {
+            var next: WireUUID? = id
+            var seen = Set<WireUUID>()
+            while let n = next, seen.insert(n).inserted {
+                if selected.contains(n) { return true }
+                next = parents[n] ?? nil
+            }
+            return false
+        }
+        return roots.map {
             SyncSelectionItem(id: $0.id, kind: $0.kind, title: $0.title, parent: $0.parent, bytes: $0.bytes,
-                              selected: selected.contains($0.id))
+                              selected: covered($0.id))
+        }
+    }
+
+    /// Selected items not covered by a selected ancestor: what a grant names (a library or folder covers its subtree).
+    static func grantedRoots(_ items: [SyncSelectionItem]) -> [SyncSelectionItem] {
+        let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return items.filter { item in
+            guard item.selected else { return false }
+            var next = item.parent
+            var seen = Set<WireUUID>()
+            while let p = next, seen.insert(p).inserted, let parent = byID[p] {
+                if parent.selected { return false }
+                next = parent.parent
+            }
+            return true
         }
     }
 
     private func capacity(_ p: SyncProposalState) -> (SyncCapacitySummary, SyncCapacitySummary) {
         let up = { (bytes: Int) in SyncCapacityEstimate.megabytesUp(bytes) }
-        let down = p.incoming.filter(\.selected).reduce(0) { $0 + $1.bytes }
-        let sent = p.outgoing.filter(\.selected).reduce(0) { $0 + $1.bytes }
+        let down = Self.grantedRoots(p.incoming).reduce(0) { $0 + $1.bytes }
+        let sent = Self.grantedRoots(p.outgoing).reduce(0) { $0 + $1.bytes }
         // Peak: the staged download plus its final copy plus the safety reserve (the session refines it per plan).
         let reserve = SyncDefaultCapacityEstimator.defaultSafetyReserveBytes
         let free = (try? dependencies.freeSpace.freeBytes()) ?? 0
@@ -485,12 +604,11 @@ public final class SyncController: SyncService {
         let local = SyncCapacitySummary(deviceName: "Este dispositivo", downloadMB: up(down), peakMB: up(localPeak),
                                         freeMB: SyncCapacityEstimate.megabytesDown(free), ready: localPeak <= free)
         // The peer checks its own space when it approves and again before every transfer (capacity phase); until a
-        // session reports it, its free figure is unknown and only what this device would send is shown.
+        // session reports it, its free figure is unknown (nil, «se comprueba al conectar»), never a placeholder.
         let remotePeak = SyncCapacityEstimate.selectionPeak(downloadBytes: sent, reserveBytes: reserve)
         let remoteFreeMB = remoteFree[p.peer]
         let remote = SyncCapacitySummary(deviceName: p.peerName, downloadMB: up(sent), peakMB: up(remotePeak),
-                                         freeMB: remoteFreeMB ?? up(remotePeak),
-                                         ready: remoteFreeMB.map { up(remotePeak) <= $0 } ?? true)
+                                         freeMB: remoteFreeMB, ready: remoteFreeMB.map { up(remotePeak) <= $0 } ?? true)
         return (local, remote)
     }
 
@@ -536,7 +654,7 @@ public final class SyncController: SyncService {
         }
         guard let store else { return }
         let roots = { (items: [SyncSelectionItem]) in
-            items.filter(\.selected).map { SyncMessage.SubscribeRoot(id: $0.id, recursive: $0.kind != .document) }
+            Self.grantedRoots(items).map { SyncMessage.SubscribeRoot(id: $0.id, recursive: $0.kind != .document) }
                 .sorted { $0.id < $1.id }
         }
         let outgoing = roots(p.outgoing), incoming = roots(p.incoming)
@@ -645,6 +763,13 @@ public final class SyncController: SyncService {
             remoteFree[peer] = remote.freeMB
         case .outcome(_, let doc, .incoming, .committed):
             onCommitted?([doc])
+            // A scope exit: the document left the pair's selection on the other device; the copy here stays, detached.
+            if let store, (try? store.heads(doc: doc))?.first?.kind == .exit, !state.detached.contains(where: { $0.doc == doc }) {
+                let name = ((try? store.peer(pin: peer)) ?? nil)?.name ?? "Otro dispositivo"
+                let title = ((try? adapter?.title(doc: doc)) ?? nil) ?? "Documento"
+                state.detached.append(SyncDetachedItem(id: .random(), doc: doc, title: title, peerName: name))
+            }
+            refresh()
         case .error(let code, _):
             report(Self.userError(code), peer: peer)
             refresh()

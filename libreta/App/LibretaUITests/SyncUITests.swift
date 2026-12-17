@@ -89,7 +89,7 @@ final class SyncUITests: LibretaUITestCase {
         click(SyncAccessibilityID.sidebarDevice(ipad))
         click(SyncAccessibilityID.statusChoose)
         click(SyncAccessibilityID.selectionItem("00000000-0000-4000-8000-000000000010"))
-        XCTAssertTrue(waitUntil { (self.element(SyncAccessibilityID.selectionItem("00000000-0000-4000-8000-000000000012")).value as? String) == "1" },
+        XCTAssertTrue(waitUntil { (self.element(SyncAccessibilityID.selectionItem("00000000-0000-4000-8000-000000000012")).value as? String) == SyncAccessibilityID.checkedValue },
                       "the folder did not select its subtree")
         waitForText(SyncAccessibilityID.selectionCapacityLocal, containing: "Descarga 45 MB")
         waitForText(SyncAccessibilityID.selectionPrimary, containing: "Revisar acceso")

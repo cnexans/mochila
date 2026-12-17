@@ -115,6 +115,9 @@ class SyncTest {
         compose.onNodeWithTag("sync.deficit").assertDoesNotExist()
         compose.onNodeWithTag("sync.approve").assertIsEnabled()
         click("sync.approve")
+        // «Revisar acceso» shows the exact scope before approving.
+        compose.onNodeWithText("Confirmar en iPad").assertIsDisplayed()
+        compose.onNodeWithTag("sync.confirm").performClick()
         compose.waitForIdle()
         assertTrue(fake.state.value.proposals.isEmpty())
         compose.onNodeWithText("Al día con iPad").assertIsDisplayed()
@@ -132,6 +135,15 @@ class SyncTest {
         compose.waitForIdle()
         assertEquals(false, fake.state.value.paused)
         compose.onNodeWithText("Al día con iPad").assertIsDisplayed()
+    }
+
+    @Test
+    fun aPairWithNothingGrantedChoosesContentAndAGrantCanBeEdited() {
+        val fake = show(Scenario.UP_TO_DATE, SyncRoute.Device(FakeSyncService.IPAD))
+        click("sync.edit")
+        compose.waitForIdle()
+        assertTrue(fake.actions.contains(SyncServiceAction.EditSelection(FakeSyncService.IPAD)))
+        compose.onNodeWithText("Qué sincronizar").assertIsDisplayed()
     }
 
     @Test

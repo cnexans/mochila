@@ -207,8 +207,8 @@ final class SyncControllerTests: XCTestCase {
 
         // The Mac offers its document; the iPad sees the proposal and approves it.
         let draft = try XCTUnwrap(mac.controller.state.proposals.first { $0.peer == padPin })
-        XCTAssertEqual(draft.outgoing.map(\.id), [doc])
-        XCTAssertFalse(draft.outgoing[0].selected, "a new pair starts with nothing selected")
+        XCTAssertEqual(draft.outgoing.filter { $0.kind != .library }.map(\.id), [doc])
+        XCTAssertFalse(draft.outgoing.contains(where: \.selected), "a new pair starts with nothing selected")
         await mac.controller.perform(.toggleSelection(peer: padPin, item: doc, incoming: false))
         await mac.controller.perform(.approveSelection(peer: padPin))
         XCTAssertEqual(mac.controller.state.devices[0].status, .awaitingApproval)
@@ -311,5 +311,123 @@ final class SyncControllerTests: XCTestCase {
         XCTAssertEqual(SyncController.userError(.unauthorized), .accessRevoked)
         XCTAssertEqual(SyncController.userError(.incompatible), .incompatibleVersion)
         XCTAssertFalse(SyncLocalAddress.ipv4().contains("127.0.0.1"))
+    }
+
+    /// Pairs `mac` and `pad` over QR, then the Mac offers `doc` and the iPad approves; returns (padPin, macPin) once
+    /// the iPad holds the document.
+    func pairAndShare(_ mac: Device, _ pad: Device, doc: WireUUID) async throws -> (SHA256Hex, SHA256Hex) {
+        for d in [mac, pad] {
+            d.controller.setActive(true)
+            await d.controller.perform(.setEnabled(true))
+        }
+        await mac.controller.perform(.startPairing(.showQR))
+        try await eventually("QR") { if case .showingQR = mac.controller.state.pairing { true } else { false } }
+        guard case .showingQR(let text, _) = mac.controller.state.pairing else { throw TimedOut(what: "QR") }
+        await pad.controller.perform(.startPairing(.scannedQR(try SyncPairingURI.decode(text, app: "fake"))))
+        try await approveBoth(mac, pad)
+        try await eventually("paired") {
+            if case .paired = mac.controller.state.pairing, case .paired = pad.controller.state.pairing { true } else { false }
+        }
+        let padPin = mac.controller.state.devices[0].pin, macPin = pad.controller.state.devices[0].pin
+        await mac.controller.perform(.toggleSelection(peer: padPin, item: doc, incoming: false))
+        await mac.controller.perform(.approveSelection(peer: padPin))
+        try await eventually("incoming proposal") { pad.controller.state.proposals.contains { $0.peer == macPin && !$0.incoming.isEmpty } }
+        await pad.controller.perform(.approveSelection(peer: macPin))
+        try await eventually("document received", timeout: 20) { (try? pad.adapter.allDocs()) == [doc] }
+        return (padPin, macPin)
+    }
+
+    /// The real controller (not FakeSyncService) fills «Papelera», «Revisar versiones» and the synced set, and
+    /// «Restaurar» and «Aplicar decisión» act on the engine ledgers.
+    func testTrashReviewsAndSyncedComeFromTheLedgers() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let mac = try device("Mac", network), pad = try device("iPad", network)
+        let doc = WireUUID.random()
+        try mac.adapter.createDoc(doc, title: "Notas")
+        let (padPin, macPin) = try await pairAndShare(mac, pad, doc: doc)
+        try await eventually("synced set") { pad.controller.state.synced.contains(doc) && mac.controller.state.synced.contains(doc) }
+
+        // A deletion received from the Mac lands in the iPad's synchronized Papelera, attributed to the Mac.
+        try await eventually("commit reported") { pad.committed.contains(doc) }
+        try mac.adapter.deleteDoc(doc)
+        await mac.controller.perform(.syncNow(peer: padPin))
+        try await eventually("trash", timeout: 20) { pad.controller.state.trash.contains { $0.doc == doc } }
+        let item = try XCTUnwrap(pad.controller.state.trash.first { $0.doc == doc })
+        XCTAssertEqual(item.deletedBy, "Mac")
+        XCTAssertEqual(item.title, "Notas")
+        await pad.controller.perform(.restore(doc: doc))
+        XCTAssertFalse(pad.controller.state.trash.contains { $0.doc == doc }, "restored documents leave the Papelera")
+        XCTAssertEqual(try pad.adapter.snapshot(doc)?.count, 1, "the document is back in the library")
+        XCTAssertTrue(pad.controller.state.errors.isEmpty)
+
+        // A ready review shows in «Revisar versiones»; «Aplicar decisión» resolves it through the review ledger.
+        let store = SQLSyncStore(sql: pad.sql)
+        let head = try XCTUnwrap(store.heads(doc: doc).first)
+        let review = SyncReviewRecord(id: .random(), doc: doc, localHead: head.rev, remoteHead: head.parents[0],
+                                      peer: macPin, state: .ready, openedAt: Date())
+        try store.saveReview(review)
+        pad.controller.refresh()
+        XCTAssertEqual(pad.controller.state.reviews.map(\.id), [review.id])
+        XCTAssertEqual(pad.controller.state.reviews.first?.peerName, "Mac")
+        await pad.controller.perform(.resolveReview(id: review.id, .keepLocal))
+        XCTAssertTrue(pad.controller.state.reviews.isEmpty)
+        XCTAssertEqual(try store.review(id: review.id)?.state, .resolved)
+        XCTAssertTrue(pad.controller.state.errors.isEmpty)
+    }
+
+    /// PRD «First use» 4: never claim a device is current. Up to date only after a completed round with nothing left;
+    /// a device that cannot be reached shows «Sin conexión» with its last contact.
+    func testStatusIsPendingOrUnreachableUnlessARoundConfirmedIt() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let mac = try device("Mac", network), pad = try device("iPad", network)
+        let doc = WireUUID.random()
+        try mac.adapter.createDoc(doc, title: "Notas")
+        let (padPin, _) = try await pairAndShare(mac, pad, doc: doc)
+        try await eventually("up to date after the round") { mac.controller.state.devices.first?.status == .upToDate }
+
+        // The iPad leaves (background closes its listener); a local edit cannot reach it.
+        pad.controller.setActive(false)
+        try mac.adapter.setNote(doc, note: .random(), text: "sin red")
+        await mac.controller.perform(.syncNow(peer: padPin))
+        try await eventually("unreachable", timeout: 20) { mac.controller.state.devices.first?.status == .unreachable }
+        XCTAssertNotNil(mac.controller.state.devices.first?.lastContact, "the last contact stays visible")
+    }
+
+    /// PRD «All current and future notebooks/boards»: the library root is offered for what this device sends, is
+    /// granted as one recursive root, and the peer's free space stays unknown until it reports it.
+    func testLibraryRootIsSelectableAndPeerSpaceStaysUnknown() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let mac = try device("Mac", network), pad = try device("iPad", network)
+        let doc = WireUUID.random()
+        try mac.adapter.createDoc(doc, title: "Notas")
+        for d in [mac, pad] {
+            d.controller.setActive(true)
+            await d.controller.perform(.setEnabled(true))
+        }
+        await mac.controller.perform(.startPairing(.showQR))
+        try await eventually("QR") { if case .showingQR = mac.controller.state.pairing { true } else { false } }
+        guard case .showingQR(let text, _) = mac.controller.state.pairing else { return XCTFail() }
+        await pad.controller.perform(.startPairing(.scannedQR(try SyncPairingURI.decode(text, app: "fake"))))
+        try await approveBoth(mac, pad)
+        try await eventually("paired") { if case .paired = mac.controller.state.pairing { true } else { false } }
+        let padPin = mac.controller.state.devices[0].pin
+        let draft = try XCTUnwrap(mac.controller.state.proposals.first)
+        let library = try XCTUnwrap(draft.outgoing.first { $0.kind == .library })
+        XCTAssertEqual(draft.outgoing.first { $0.id == doc }?.parent, library.id)
+        XCTAssertNil(draft.remote?.freeMB, "the peer has not reported its space yet")
+
+        await mac.controller.perform(.toggleSelection(peer: padPin, item: library.id, incoming: false))
+        await mac.controller.perform(.toggleSelection(peer: padPin, item: doc, incoming: false))
+        let sizes = try XCTUnwrap(mac.controller.state.proposals.first)
+        XCTAssertNil(sizes.remote?.freeMB)
+        await mac.controller.perform(.approveSelection(peer: padPin))
+        let grant = try XCTUnwrap(SQLSyncStore(sql: mac.sql).grant(peer: padPin))
+        XCTAssertEqual(grant.outgoing, [SyncMessage.SubscribeRoot(id: library.id, recursive: true)],
+                       "the library covers its documents and future ones")
+
+        // «Editar» reopens the draft with the library and everything under it ticked.
+        await mac.controller.perform(.editSelection(peer: padPin))
+        let edit = try XCTUnwrap(mac.controller.state.proposals.first)
+        XCTAssertTrue(edit.outgoing.allSatisfy(\.selected))
     }
 }

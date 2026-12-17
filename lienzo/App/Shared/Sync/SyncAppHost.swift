@@ -95,13 +95,17 @@ final class SyncAppHost {
         let deviceName = "iPad"
         #endif
         let networkAllowed = networkAllowed(env)
+        // Test substitute (UI tests and previews): Debug builds only, like SyncE2EHooks.
+        #if DEBUG
         if let raw = env["MOCHILA_SYNC_FAKE"], let scenario = SyncFakeScenario(rawValue: raw) {
             config.now = SyncUIConfig.clock(startingAt: FakeSyncService.now)
+            config.codePairing = true  // the fake implements code pairing; the real controller gates it
             let board = env["MOCHILA_SYNC_FAKE_BOARD"]
             return SyncAppHost(service: FakeSyncService(scenario: scenario, app: "lienzo"), config: config,
                                networkAllowed: networkAllowed,
                                wireID: { $0 == board ? FakeSyncService.uuid(12) : WireUUID($0) })
         }
+        #endif
         guard let store else { return nil }
         let probe = SyncBoardProbe()
         let controller = SyncController(dependencies: dependencies(environment: env, store: store, probe: probe,
@@ -116,7 +120,12 @@ final class SyncAppHost {
                              deviceName: String, platform: SyncPlatform) -> SyncControllerDependencies {
         let sql = LienzoSyncSQL(store: store)
         let root = store.location.root
+        // UI tests keep the identity in memory instead of the Keychain: Debug builds only.
+        #if DEBUG
         let uiTesting = env["LIENZO_UI_TESTING"] == "1"
+        #else
+        let uiTesting = false
+        #endif
         var deps = SyncControllerDependencies(
             app: "lienzo", deviceName: deviceName, platform: platform,
             openStore: { SQLSyncStore(sql: sql) },

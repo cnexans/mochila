@@ -74,7 +74,7 @@ dependencies {
     // Sync between personal devices (docs/2026/12-15-sincronizacion-local, sync/CONTRACTS.md): the engine contracts and
     // FakeSyncService from sync/android (composite build). The UI lives in the app's `sync` package.
     implementation("dev.mochila:sync-core")
-    // The real SyncController (package `sync`): the Lienzo adapter (:sync), JSSE TLS and pairing (sync-net), and NSD,
+    // The real SyncController (dev.mochila:sync-net, shared with the other app): the Lienzo adapter (:sync), JSSE TLS and pairing (sync-net), and NSD,
     // AndroidKeyStore, StatFs and ProcessLifecycleOwner (sync-android). Nothing runs before the user turns sync on.
     implementation(project(":sync"))
     implementation("dev.mochila:sync-net")

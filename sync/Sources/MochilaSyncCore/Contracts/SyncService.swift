@@ -58,7 +58,7 @@ extension SyncUserError.Code {
     public var defaultMessage: String {
         switch self {
         case .permissionDenied: "Sin acceso a la red local. Permití la red local en Ajustes para sincronizar."
-        case .networkIsolated: "No se encontró el dispositivo. Revisá si la red permite conexiones entre dispositivos."
+        case .networkIsolated: "No se encontró el dispositivo. Si la red no permite conexiones entre dispositivos, conectá ambos a otra red o al punto de acceso de uno de ellos; los cambios pendientes se conservan."
         case .peerNotFound: "No se encontró el dispositivo. Abrí la app en ambos y conectalos a la misma red."
         case .noSpace: "Sin espacio. Reducí la selección o liberá espacio."
         case .unsupportedType: "Actualizá la app para sincronizar este documento. Ambas versiones siguen intactas."
@@ -155,10 +155,11 @@ public struct SyncCapacitySummary: Equatable, Sendable {
     public var deviceName: String
     public var downloadMB: Int
     public var peakMB: Int
-    public var freeMB: Int
+    /// nil until the device itself reports it (a peer's CAPACITY): never shown as a computed placeholder.
+    public var freeMB: Int?
     public var ready: Bool
 
-    public init(deviceName: String, downloadMB: Int, peakMB: Int, freeMB: Int, ready: Bool) {
+    public init(deviceName: String, downloadMB: Int, peakMB: Int, freeMB: Int?, ready: Bool) {
         self.deviceName = deviceName
         self.downloadMB = downloadMB
         self.peakMB = peakMB
@@ -167,7 +168,7 @@ public struct SyncCapacitySummary: Equatable, Sendable {
     }
 
     /// «Faltan N MB» when not ready.
-    public var deficitMB: Int { max(0, peakMB - freeMB) }
+    public var deficitMB: Int { freeMB.map { max(0, peakMB - $0) } ?? 0 }
 }
 
 /// The selection for one pair being edited or approved. Starts with nothing selected.

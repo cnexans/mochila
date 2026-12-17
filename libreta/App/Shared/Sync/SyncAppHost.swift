@@ -60,12 +60,16 @@ final class SyncAppHost {
         let platform = SyncPlatform.ipad
         let deviceName = "iPad"
         #endif
+        // Test substitute (UI tests and previews): Debug builds only, like SyncE2EHooks.
+        #if DEBUG
         if let raw = environment["MOCHILA_SYNC_FAKE"], let scenario = SyncFakeScenario(rawValue: raw) {
             config.now = SyncUIConfig.clock(startingAt: FakeSyncService.now)
+            config.codePairing = true  // the fake implements code pairing; the real controller gates it
             let folder = environment["MOCHILA_SYNC_FAKE_FOLDER"]
             return SyncAppHost(service: FakeSyncService(scenario: scenario, app: "libreta"), config: config,
                                wireID: { $0 == folder ? FakeSyncService.uuid(10) : WireUUID($0) })
         }
+        #endif
         guard let store else { return nil }
         let probe = SyncEditorProbe()
         let controller = SyncController(dependencies: dependencies(environment: environment, store: store, probe: probe,
@@ -82,7 +86,12 @@ final class SyncAppHost {
                              deviceName: String, platform: SyncPlatform) -> SyncControllerDependencies {
         let sql = LibretaSyncSQL(store: store)
         let root = store.location.root
+        // UI tests keep the identity in memory instead of the Keychain: Debug builds only.
+        #if DEBUG
         let uiTesting = environment["LIBRETA_UI_TESTING"] == "1"
+        #else
+        let uiTesting = false
+        #endif
         var deps = SyncControllerDependencies(
             app: "libreta", deviceName: deviceName, platform: platform,
             openStore: { SQLSyncStore(sql: sql) },

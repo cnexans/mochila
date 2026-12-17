@@ -41,6 +41,13 @@ public enum SyncAccessibilityID {
 
     // Selection («Qué sincronizar»)
     public static let selectionAll = "sync.selection.all"
+    /// Spoken value of a check or choice (VoiceOver reads it after the label; UI tests compare it).
+    public static let checkedValue = "Seleccionado"
+    public static let uncheckedValue = "Sin seleccionar"
+    /// «<Device> propone sincronizar …» · «Revisar» on the device page.
+    public static let statusProposal = "sync.status.proposal"
+    /// The local-network denial notice above the device list.
+    public static let permissionDenied = "sync.devices.permissionDenied"
     public static func selectionItem(_ id: String) -> String { "sync.selection.item.\(id)" }
     public static let selectionCapacityLocal = "sync.selection.capacity.local"
     public static let selectionCapacityRemote = "sync.selection.capacity.remote"

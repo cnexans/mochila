@@ -3,6 +3,7 @@ package dev.lienzo.app.sync
 import dev.mochila.sync.FakeSyncService
 import dev.mochila.sync.FakeSyncService.Scenario
 import dev.mochila.sync.SyncConsentState
+import dev.mochila.sync.SyncDeviceSummary
 import dev.mochila.sync.SyncServiceAction
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -28,7 +29,7 @@ class SyncTextTest {
         fake.perform(SyncServiceAction.ToggleSelection(p.peer, FakeSyncService.uuid(13), incoming = true))
         val next = fake.state.value.proposals.single()
         assertNull(SyncText.deficit(next.local!!))
-        assertEquals("Aprobar selección", SyncText.approveLabel(next))
+        assertEquals("Revisar acceso", SyncText.approveLabel(next))
     }
 
     @Test
@@ -52,6 +53,10 @@ class SyncTextTest {
 
     @Test
     fun consentIsOffByDefault() {
+        assertEquals(SyncConsentState.OFF, SyncServices.service().state.value.consent)
+        // Before start() the fallback is inert, never a FakeSyncService (whose scenarios would invent devices).
+        assertFalse(SyncServices.service() is dev.mochila.sync.FakeSyncService)
+        kotlinx.coroutines.runBlocking { SyncServices.service().perform(dev.mochila.sync.SyncServiceAction.SetEnabled(true)) }
         assertEquals(SyncConsentState.OFF, SyncServices.service().state.value.consent)
         assertNull(SyncServices.decodeQr("https://example.com"))
     }
@@ -77,5 +82,29 @@ class SyncTextTest {
         assertEquals(emptyList<String>(), strings.filter { tu.containsMatchIn(it) })
         assertTrue(strings.any { "Elegí" in it } && strings.any { "Escaneá" in it })
         assertFalse(strings.isEmpty())
+    }
+
+    @Test
+    fun headlinesMatchTheAppleScreens() {
+        val base = FakeSyncService(Scenario.UP_TO_DATE).state.value.devices.single()
+        fun err(code: dev.mochila.sync.SyncUserError.Code) =
+            base.copy(status = SyncDeviceSummary.Status.Error(dev.mochila.sync.SyncUserError(code = code)))
+        // Only an unreadable type asks for an update; other errors ask to check the device.
+        assertEquals("Revisá iPad", SyncText.headline(err(dev.mochila.sync.SyncUserError.Code.NO_SPACE), false))
+        assertEquals("Actualización necesaria", SyncText.headline(err(dev.mochila.sync.SyncUserError.Code.UNSUPPORTED_TYPE), false))
+        assertEquals("Confirmar en iPad", SyncText.headline(base.copy(status = SyncDeviceSummary.Status.AwaitingApproval), false))
+    }
+
+    @Test
+    fun libraryRootsReadAsTheWholeLibraryAndTheQrShowsItsDeadline() {
+        val p = FakeSyncService(Scenario.PROPOSAL_READY).state.value.proposals.single()
+        val lib = (p.incoming + p.outgoing).first().copy(kind = dev.mochila.sync.SyncRootKind.LIBRARY, title = "library", parent = null, selected = true)
+        assertEquals("Toda la biblioteca", SyncText.itemTitle(lib))
+        val scope = SyncText.confirmScope(p.copy(incoming = listOf(lib), outgoing = emptyList()))
+        assertTrue(scope, scope.startsWith("Toda la biblioteca, incluido el contenido futuro."))
+        assertTrue(scope.contains("aprobá también en ${p.peerName}"))
+        assertEquals("Vence en 2:00", SyncText.expiry(120_000))
+        assertEquals("Vence en 0:01", SyncText.expiry(1))
+        assertTrue(SyncText.expiry(0).startsWith("La vinculación venció"))
     }
 }

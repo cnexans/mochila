@@ -93,7 +93,6 @@ public struct SyncSidebarDeviceRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel("\(device.name), \(detail)")
-        .accessibilityValue(detail)
         .accessibilityIdentifier(SyncAccessibilityID.sidebarDevice(device.pin.string))
     }
 }

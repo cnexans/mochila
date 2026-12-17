@@ -20,7 +20,7 @@ data class SyncUserError(
 ) {
     enum class Code(val defaultMessage: String) {
         PERMISSION_DENIED("Sin acceso a la red local. Permití la red local en Ajustes para sincronizar."),
-        NETWORK_ISOLATED("No se encontró el dispositivo. Revisá si la red permite conexiones entre dispositivos."),
+        NETWORK_ISOLATED("No se encontró el dispositivo. Si la red no permite conexiones entre dispositivos, conectá ambos a otra red o al punto de acceso de uno de ellos; los cambios pendientes se conservan."),
         PEER_NOT_FOUND("No se encontró el dispositivo. Abrí la app en ambos y conectalos a la misma red."),
         NO_SPACE("Sin espacio. Reducí la selección o liberá espacio."),
         UNSUPPORTED_TYPE("Actualizá la app para sincronizar este documento. Ambas versiones siguen intactas."),
@@ -80,8 +80,15 @@ data class SyncSelectionItem(
 )
 
 /** Space figures for one device, in decimal MB as disclosed. */
-data class SyncCapacitySummary(val deviceName: String, val downloadMB: Long, val peakMB: Long, val freeMB: Long, val ready: Boolean) {
-    val deficitMB get() = maxOf(0, peakMB - freeMB)
+data class SyncCapacitySummary(
+    val deviceName: String,
+    val downloadMB: Long,
+    val peakMB: Long,
+    /** null until the device itself reports it (a peer's CAPACITY): never shown as a computed placeholder. */
+    val freeMB: Long?,
+    val ready: Boolean,
+) {
+    val deficitMB get() = freeMB?.let { maxOf(0, peakMB - it) } ?: 0
 }
 
 /** The selection for one pair being edited or approved. Starts with nothing selected. */

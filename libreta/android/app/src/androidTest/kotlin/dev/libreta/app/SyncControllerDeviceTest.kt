@@ -2,7 +2,7 @@ package dev.libreta.app
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import dev.libreta.app.sync.SyncController
+import dev.mochila.sync.net.SyncController
 import dev.libreta.app.sync.SyncServices
 import dev.libreta.core.LibraryLocation
 import dev.libreta.core.LibretaStore

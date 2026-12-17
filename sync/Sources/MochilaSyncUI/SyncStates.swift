@@ -208,8 +208,7 @@ struct ReviewView: View {
                 .buttonStyle(.bordered)
                 .tint(choice == .keepBoth ? .accentColor : .secondary)
                 .disabled(r.waiting)
-                .accessibilityValue(choice == .keepBoth ? "1" : "0")
-                .accessibilityAddTraits(choice == .keepBoth ? .isSelected : [])
+                .accessibilityValue(choice == .keepBoth ? SyncAccessibilityID.checkedValue : SyncAccessibilityID.uncheckedValue)
                 .accessibilityIdentifier(SyncAccessibilityID.reviewBoth)
             Text(SyncStateText.outcome(choice))
                 .foregroundStyle(.secondary)
@@ -250,8 +249,8 @@ struct ReviewView: View {
         .disabled(review.waiting)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Versión de \(device), \(time). \(summary)")
-        .accessibilityValue(on ? "1" : "0")
-        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+        .accessibilityValue(on ? SyncAccessibilityID.checkedValue : SyncAccessibilityID.uncheckedValue)
+        .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier(id)
     }
 }
@@ -291,8 +290,11 @@ public struct SyncTrashSection: View {
                 InfoRow(symbol: "doc", title: t.title, detail: SyncStateText.trashDetail(t, now: config.now()),
                         id: SyncAccessibilityID.trashItem(t.doc.string)) {
                     Button("Restaurar") {
-                        notice = SyncStateText.restored(t.title)
-                        Task { @MainActor in await service.perform(.restore(doc: t.doc)) }
+                        Task { @MainActor in
+                            await service.perform(.restore(doc: t.doc))
+                            // Only a restore that took effect says so; a failure shows as an error.
+                            if !service.state.trash.contains(where: { $0.doc == t.doc }) { notice = SyncStateText.restored(t.title) }
+                        }
                     }
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier(SyncAccessibilityID.trashRestore(t.doc.string))
@@ -338,7 +340,6 @@ struct OfflineView: View {
             Label(SyncStateText.offlineSaved, systemImage: "wifi.slash")
             Text(SyncStateText.offlineExplanation(reason, appName: config.appName))
                 .fixedSize(horizontal: false, vertical: true)
-                .accessibilityValue(String(describing: reason))
                 .accessibilityIdentifier(SyncAccessibilityID.statusOffline)
             if reason != .permissionDenied {
                 Text(SyncStateText.qrOffer).font(.callout).foregroundStyle(.secondary)

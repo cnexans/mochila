@@ -30,6 +30,7 @@ import dev.mochila.sync.android.AndroidKeyStoreIdentityProvider
 import dev.mochila.sync.android.NsdDiscovery
 import dev.mochila.sync.android.StatFsFreeSpaceProvider
 import dev.mochila.sync.android.SyncAndroidLifecycle
+import dev.mochila.sync.net.SyncController
 import dev.mochila.sync.net.SyncTlsConnector
 import java.io.File
 import java.net.Inet4Address
@@ -112,8 +113,17 @@ object SyncServices {
 
     private var freeSpace: SyncFreeSpaceOverride? = null
 
-    fun service(): SyncService = installed ?: synchronized(this) {
-        installed ?: FakeSyncService(FakeSyncService.Scenario.OFF, APP).also { installed = it }
+    /**
+     * The installed service. Before [start] ran (an entry point that never reached the Application) sync is simply
+     * off and inert: a FakeSyncService is only ever installed by debug scenarios, never as a fallback.
+     */
+    fun service(): SyncService = installed ?: Inert
+
+    /** Sync off; every action is ignored. */
+    internal object Inert : SyncService {
+        override val state: kotlinx.coroutines.flow.StateFlow<dev.mochila.sync.SyncServiceState> =
+            kotlinx.coroutines.flow.MutableStateFlow(dev.mochila.sync.SyncServiceState())
+        override suspend fun perform(action: SyncServiceAction) = Unit
     }
 
     /** Replaces the service (tests and debug scenarios). */

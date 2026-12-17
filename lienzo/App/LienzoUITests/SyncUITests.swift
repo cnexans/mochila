@@ -76,7 +76,7 @@ final class SyncUITests: LienzoUITestCase {
         click(SyncAccessibilityID.sidebarDevice(ipad))
         click(SyncAccessibilityID.statusChoose)
         click(SyncAccessibilityID.selectionItem(folder))
-        XCTAssertTrue(waitUntil(timeout: uiTimeout) { (self.element(SyncAccessibilityID.selectionItem(self.child)).value as? String) == "1" })
+        XCTAssertTrue(waitUntil(timeout: uiTimeout) { (self.element(SyncAccessibilityID.selectionItem(self.child)).value as? String) == SyncAccessibilityID.checkedValue })
         waitForText(SyncAccessibilityID.selectionCapacityLocal, containing: "Descarga 45 MB")
         shot("1-subtree")
         click(SyncAccessibilityID.selectionPrimary)
@@ -127,7 +127,7 @@ final class SyncUITests: LienzoUITestCase {
         shot("1-card")
         click(SyncAccessibilityID.extendSelection(sub.id))
         waitForText(SyncAccessibilityID.title, containing: "Qué sincronizar")
-        XCTAssertEqual(element(SyncAccessibilityID.selectionItem(child)).value as? String, "0",
+        XCTAssertEqual(element(SyncAccessibilityID.selectionItem(child)).value as? String, SyncAccessibilityID.uncheckedValue,
                        "the child must not be selected without the user")
         shot("2-selection")
     }

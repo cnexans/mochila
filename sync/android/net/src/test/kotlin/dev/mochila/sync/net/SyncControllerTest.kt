@@ -1,4 +1,4 @@
-package dev.libreta.app.sync
+package dev.mochila.sync.net
 
 import dev.mochila.sync.SyncConsentState
 import dev.mochila.sync.SyncDeviceSummary
@@ -13,7 +13,6 @@ import dev.mochila.sync.SyncPairingMethod
 import dev.mochila.sync.SyncPairingState
 import dev.mochila.sync.SyncPairingUri
 import dev.mochila.sync.SyncServiceAction
-import dev.mochila.sync.net.SyncCertificate
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -86,7 +85,7 @@ class SyncControllerTest {
         }
         mac.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.ShowQr))
         waitUntil("QR") { mac.controller.state.value.pairing is SyncPairingState.ShowingQr }
-        phone.controller.perform(SyncServiceAction.StartPairing(SyncServices.decodeQr((mac.controller.state.value.pairing as SyncPairingState.ShowingQr).qrText)!!))
+        phone.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.ScannedQr(SyncPairingUri.decode((mac.controller.state.value.pairing as SyncPairingState.ShowingQr).qrText, "libreta"))))
     }
 
     /** Security review round 1: showing or scanning the QR is not an approval; rejecting on one screen pairs nobody. */
@@ -226,7 +225,7 @@ class SyncControllerTest {
         val payload = SyncPairingUri.decode(qr, "libreta")
         assertEquals(mac.identity.pin, payload.pin)
 
-        val scanned = SyncServices.decodeQr(qr)
+        val scanned: SyncPairingMethod? = SyncPairingMethod.ScannedQr(SyncPairingUri.decode(qr, "libreta"))
         assertNotNull(scanned)
         phone.controller.perform(SyncServiceAction.StartPairing(scanned!!))
         approveBoth(mac, phone)
@@ -259,7 +258,7 @@ class SyncControllerTest {
     }
 
     @Test
-    fun lowFreeSpaceBlocksApproval() = runBlocking {
+    fun lowFreeSpaceDoesNotBlockASelectionWithNothingToDownload() = runBlocking {
         val mac = Side(name = "Mac")
         val phone = Side(name = "Pixel")
         for (s in listOf(mac, phone)) {
@@ -269,14 +268,13 @@ class SyncControllerTest {
         mac.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.ShowQr))
         waitUntil("QR") { mac.controller.state.value.pairing is SyncPairingState.ShowingQr }
         phone.free.bytes = 1_000_000
-        phone.controller.perform(SyncServiceAction.StartPairing(SyncServices.decodeQr((mac.controller.state.value.pairing as SyncPairingState.ShowingQr).qrText)!!))
+        phone.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.ScannedQr(SyncPairingUri.decode((mac.controller.state.value.pairing as SyncPairingState.ShowingQr).qrText, "libreta"))))
         approveBoth(mac, phone)
         waitUntil("paired") { phone.controller.state.value.proposals.isNotEmpty() }
-        val p = phone.controller.state.value.proposals.single()
-        assertFalse(p.canApprove)
-        assertEquals(1L, p.local?.freeMB)
-        phone.controller.perform(SyncServiceAction.ApproveSelection(mac.identity.pin))
-        assertTrue("nothing proposed without space", phone.store.grants(mac.identity.pin).isEmpty())
+        // Nothing to download needs no space (SyncCapacityEstimate.selectionPeak, conformance capacity vectors).
+        assertTrue(phone.controller.state.value.proposals.single().canApprove)
+        // Blocking a download that does not fit is covered only by the selectionPeak vectors (CapacityTest): the fakes
+        // here report 0-byte roots and run no rounds.
     }
 
     @Test
@@ -302,7 +300,7 @@ class SyncControllerTest {
         }
         mac.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.ShowQr))
         waitUntil("QR") { mac.controller.state.value.pairing is SyncPairingState.ShowingQr }
-        phone.controller.perform(SyncServiceAction.StartPairing(SyncServices.decodeQr((mac.controller.state.value.pairing as SyncPairingState.ShowingQr).qrText)!!))
+        phone.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.ScannedQr(SyncPairingUri.decode((mac.controller.state.value.pairing as SyncPairingState.ShowingQr).qrText, "libreta"))))
         approveBoth(mac, phone)
         waitUntil("paired") { phone.controller.state.value.pairing is SyncPairingState.Paired }
         val before = phone.connector.connects.get()
