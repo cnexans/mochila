@@ -157,7 +157,12 @@ public protocol SyncCodePairingConnector: SyncConnector {
     func connectForCodePairing(to endpoint: SyncEndpoint) async throws -> SyncTransport
 }
 
-public final class SyncNWConnector: SyncConnector, SyncCodePairingConnector, @unchecked Sendable {
+/// A connector that can close every open connection with one peer (forget, or a re-pair that replaced its key).
+public protocol SyncDisconnectingConnector: SyncConnector {
+    func disconnect(pin: SHA256Hex)
+}
+
+public final class SyncNWConnector: SyncConnector, SyncCodePairingConnector, SyncDisconnectingConnector, @unchecked Sendable {
     public let identity: SyncLocalIdentity
     /// Bind the listener to this address only (the interop peer uses 127.0.0.1); nil listens on every interface.
     public let listenHost: String?

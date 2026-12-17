@@ -658,6 +658,8 @@ public final class SyncController: SyncService {
                 for old in replaced { try store.forget(pin: old) }
                 try store.trust(peer)
             }
+            // A round already running under a replaced key ends now (security round 1; Kotlin disconnects too).
+            for old in replaced { dropLive(peer: old) }
             if !replaced.isEmpty {
                 state.errors.removeAll { $0.peer.map(replaced.contains) == true }
                 state.errors.append(SyncUserError(code: .keyChanged, peer: peer.pin, message: Self.keyChangedMessage(peer.name)))
@@ -969,12 +971,7 @@ public final class SyncController: SyncService {
     }
 
     private func forget(peer: SHA256Hex) {
-        sessions[peer]?.cancel()
-        (connector as? SyncNWConnector)?.disconnect(pin: peer)
-        decisions.removeValue(forKey: peer)?.resume(returning: false)
-        offers.removeValue(forKey: peer)
-        state.awaitingProposal.remove(peer)
-        state.proposals.removeAll { $0.peer == peer }
+        dropLive(peer: peer)
         state.errors.removeAll { $0.peer == peer }
         do {
             try store?.forget(pin: peer)
@@ -983,6 +980,16 @@ public final class SyncController: SyncService {
             report(.transferFailed)
         }
         refresh()
+    }
+
+    /// Ends whatever runs under `peer`'s key: its round, its open connections and any pending decision.
+    private func dropLive(peer: SHA256Hex) {
+        sessions[peer]?.cancel()
+        (connector as? SyncDisconnectingConnector)?.disconnect(pin: peer)
+        decisions.removeValue(forKey: peer)?.resume(returning: false)
+        offers.removeValue(forKey: peer)
+        state.awaitingProposal.remove(peer)
+        state.proposals.removeAll { $0.peer == peer }
     }
 
     // MARK: Rounds (called by SyncControllerRunner)
