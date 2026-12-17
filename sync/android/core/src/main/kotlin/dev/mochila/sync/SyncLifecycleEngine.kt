@@ -422,7 +422,14 @@ class SyncLifecycleEngine(
             if (p.pending == null || trigger == SyncRoundTrigger.MANUAL) p.pending = trigger
             return
         }
-        if (trigger != SyncRoundTrigger.MANUAL && clock.nowMillis < p.notBefore) return
+        if (trigger != SyncRoundTrigger.MANUAL && trigger != SyncRoundTrigger.RETRY && clock.nowMillis < p.notBefore) {
+            // Backing off: the retry timer runs the round; make sure there is one. The retry itself always runs.
+            if (p.retry == null) {
+                p.retry = clock.schedule(p.notBefore - clock.nowMillis) { lock.withLock { requestRound(pin, SyncRoundTrigger.RETRY) } }
+            }
+            log("deferred", "peer" to SyncDiagnosticValue.Peer(pin), "trigger" to code(trigger.wire))
+            return
+        }
         val candidates = candidates(pin)
         if (candidates.isEmpty()) return
         p.retry?.cancel()

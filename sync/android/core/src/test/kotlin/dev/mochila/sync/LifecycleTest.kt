@@ -34,6 +34,7 @@ class LifecycleTest {
         paused: Boolean = false,
         trusted: List<Sha256Hex> = listOf(PEER_A),
         debounceMillis: Long = 2_000,
+        earlyMillis: Long = 0,
     ) {
         val network = SyncMemoryDiscoveryNetwork()
         val discovery = SyncMemoryDiscovery(network)
@@ -41,11 +42,16 @@ class LifecycleTest {
         val connector = FakeConnector(localPin)
         val runner = FakeRunner()
         val clock = SyncManualScheduler()
+        /** What the engine sees: timers firing [earlyMillis] before their deadline. */
+        private val scheduler: SyncScheduler = if (earlyMillis == 0L) clock else object : SyncScheduler {
+            override val nowMillis get() = clock.nowMillis
+            override fun schedule(delayMillis: Long, work: () -> Unit) = clock.schedule(maxOf(0, delayMillis - earlyMillis), work)
+        }
         val settings = SyncMemoryLifecycleSettings(consent, paused)
         val lines = java.util.Collections.synchronizedList(mutableListOf<String>())
         val engine = SyncLifecycleEngine(
             SyncLifecycleConfiguration("libreta", debounceMillis, SyncBackoff(2_000, 60_000, 0.5)),
-            localPin, settings, { trusted }, discovery, connector, runner, clock, SyncSeededRandom(7),
+            localPin, settings, { trusted }, discovery, connector, runner, scheduler, SyncSeededRandom(7),
             SyncDiagnostics(SyncSeededRandom(9)) { lines += it },
         )
 
@@ -227,6 +233,22 @@ class LifecycleTest {
         assertEquals(listOf("e220a8397b1dcdaf", "6e789e6aa1b965f4", "06c45d188009454f"),
             List(3) { java.lang.Long.toHexString(r.next()).padStart(16, '0') })
         assertEquals("e220a8397b1dcdaf6e78", SyncSeededRandom(0).hex(20))
+    }
+
+    @Test
+    fun aRetryTimerFiringEarlyStillRunsTheRoundAndAWriteDuringBackoffIsNotLost() {
+        val h = Harness(consent = true, earlyMillis = 10)
+        h.runner.fail = true
+        h.engine.handle(SyncLifecycleEvent.Foreground)
+        h.peerAppears(PEER_A)
+        eventually { h.engine.backoff(PEER_A).first == 1 }
+        h.runner.fail = false
+        h.engine.handle(SyncLifecycleEvent.DurableWrite)
+        val wait = h.engine.backoff(PEER_A).second - h.clock.nowMillis
+        h.clock.advance(wait - 5)
+        eventually { h.runner.total == 2 }
+        eventually { h.engine.backoff(PEER_A).first == 0 }
+        assertEquals(SyncRoundTrigger.RETRY, h.runner.triggers(PEER_A).last())
     }
 
     @Test

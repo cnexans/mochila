@@ -17,12 +17,15 @@ final class LifecycleTests: XCTestCase {
         let connector: FakeConnector
         let runner = FakeRunner()
         let clock = SyncManualScheduler()
+        /// What the engine sees: the manual clock, with timers firing `early` seconds before their deadline.
+        let scheduler: SyncScheduler
         let settings: SyncMemoryLifecycleSettings
         var lines: [String] = []
         let engine: SyncLifecycleEngine
 
         init(localPin: SHA256Hex = LifecycleTests.low, consent: Bool = false, paused: Bool = false,
-             trusted: [SHA256Hex] = [LifecycleTests.peerA], debounce: TimeInterval = 2) throws {
+             trusted: [SHA256Hex] = [LifecycleTests.peerA], debounce: TimeInterval = 2, early: TimeInterval = 0) throws {
+            scheduler = early > 0 ? EarlyScheduler(clock, early: early) : clock
             discovery = SyncMemoryDiscovery(network: network)
             remote = SyncMemoryDiscovery(network: network)
             connector = FakeConnector(localPin: localPin)
@@ -32,7 +35,7 @@ final class LifecycleTests: XCTestCase {
                 configuration: SyncLifecycleConfiguration(app: "libreta", debounce: debounce,
                                                           backoff: SyncBackoff(base: 2, cap: 60, jitter: 0.5)),
                 localPin: localPin, settings: settings, trustedPins: { trusted }, discovery: discovery,
-                connector: connector, runner: runner, clock: clock, random: SyncSeededRandom(seed: 7),
+                connector: connector, runner: runner, clock: scheduler, random: SyncSeededRandom(seed: 7),
                 diagnostics: SyncDiagnostics(random: SyncSeededRandom(seed: 9), sink: { box.append($0) }))
             self.box = box
         }
@@ -48,6 +51,16 @@ final class LifecycleTests: XCTestCase {
         var traffic: [Int] {
             [discovery.count("browse"), discovery.count("advertise"), connector.listenCalls, connector.connectCalls,
              runner.total]
+        }
+    }
+
+    /// Fires timers slightly before their deadline, as a real timer may relative to the uptime clock.
+    final class EarlyScheduler: SyncScheduler, @unchecked Sendable {
+        let base: SyncManualScheduler, early: TimeInterval
+        init(_ base: SyncManualScheduler, early: TimeInterval) { self.base = base; self.early = early }
+        var now: TimeInterval { base.now }
+        func schedule(after seconds: TimeInterval, _ work: @escaping @Sendable () -> Void) -> SyncCancellable {
+            base.schedule(after: max(0, seconds - early), work)
         }
     }
 
@@ -257,6 +270,23 @@ final class LifecycleTests: XCTestCase {
         await eventually { h.engine.backoff(peer: Self.peerA).failures == 0 }
         XCTAssertEqual(h.runner.triggers(Self.peerA).last, .manual)
         XCTAssertEqual(h.engine.backoff(peer: Self.peerA).notBefore, 0)
+    }
+
+    /// The retry timer is the backoff: a timer that fires a hair early still runs the round, and a write made while
+    /// backing off runs at the retry instead of waiting for another trigger (SyncControllerTests flake).
+    func testARetryTimerFiringEarlyStillRunsTheRoundAndAWriteDuringBackoffIsNotLost() async throws {
+        let h = try Harness(consent: true, early: 0.01)
+        h.runner.fail = true
+        h.engine.handle(.foreground)
+        try h.peerAppears(Self.peerA)
+        await eventually { h.engine.backoff(peer: Self.peerA).failures == 1 }
+        h.runner.fail = false
+        h.engine.handle(.durableWrite)
+        let wait = h.engine.backoff(peer: Self.peerA).notBefore - h.clock.now
+        h.clock.advance(by: wait - 0.005)
+        await eventually { h.runner.total == 2 }
+        await eventually { h.engine.backoff(peer: Self.peerA).failures == 0 }
+        XCTAssertEqual(h.runner.triggers(Self.peerA).last, .retry)
     }
 
     // MARK: Tie-break, serialization, debounce

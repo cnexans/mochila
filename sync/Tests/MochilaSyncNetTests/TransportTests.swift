@@ -81,6 +81,20 @@ final class TransportTests: XCTestCase {
         client.close()
     }
 
+    /// A dial that never completes (an unroutable address) fails after the connect timeout instead of holding the
+    /// peer's connection slot forever.
+    func testAConnectThatNeverCompletesTimesOut() async throws {
+        let a = try newIdentity()
+        let connector = SyncNWConnector(identity: a)
+        connector.connectTimeout = 0.5
+        let start = Date()
+        do {
+            _ = try await connector.connect(to: SyncEndpoint(host: "10.255.255.1", port: 5584), pin: a.pin)
+            XCTFail("connected to an unroutable address")
+        } catch {}
+        XCTAssertLessThan(Date().timeIntervalSince(start), 5)
+    }
+
     func testWrongServerPinIsRefusedBeforeAnyFrame() async throws {
         let (a, b, other) = (try newIdentity(), try newIdentity(), try newIdentity())
         let inbox = Inbox()
