@@ -1,0 +1,43 @@
+// :sync — the Libreta personal-device sync adapter (dev.libreta:sync; Swift twin: the LibretaSync target). Pure
+// Kotlin/JVM over :core and MochilaSync's :core (dev.mochila:sync-core, included from ../../sync/android). No network
+// code: transport and discovery live in the app.
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+}
+
+group = "dev.libreta"
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        optIn.add("dev.libreta.core.LibretaSyncApi")
+        optIn.add("dev.libreta.core.LibretaInternalApi")
+    }
+}
+
+dependencies {
+    api(project(":core"))
+    api("dev.mochila:sync-core")
+    testImplementation(libs.junit)
+    testImplementation(testFixtures(project(":core")))
+}
+
+tasks.test {
+    val conformanceDir = rootProject.projectDir.resolve("../conformance").canonicalFile
+    systemProperty("libreta.conformance.dir", conformanceDir.path)
+    inputs.dir(conformanceDir).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("conformance")
+    System.getenv("LIBRETA_CLI")?.takeIf { it.isNotEmpty() && file(it).isFile }?.let {
+        systemProperty("libreta.cli", it)
+        inputs.file(it).withPropertyName("libretaCli")
+    }
+    environment("LIBRETA_HOME", temporaryDir.resolve("home").path)
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}

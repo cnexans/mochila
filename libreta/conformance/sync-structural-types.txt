@@ -1,0 +1,4 @@
+libreta.folder.v1
+libreta.notebook.v1
+libreta.page.v1
+libreta.pdf.v1

@@ -274,6 +274,8 @@ internal fun LibretaStore.referencedAssetIds(): Set<String> {
     for (r in db.query("SELECT cover_json FROM notebooks")) {
         r.string("cover_json")?.let { s -> runCatching { JsonValue.parse(s)["imageAssetId"]?.stringValue }.getOrNull()?.let(ids::add) }
     }
+    // Personal-device sync: staged transfers, review inputs and retained deletion payloads (nothing when off).
+    ids.addAll(syncPinnedAssetIds())
     return ids
 }
 

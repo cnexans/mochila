@@ -1,0 +1,306 @@
+{
+ "note": "M11 export fixture (WIRE.md «Libreta documents»): a nested folder tree, a notebook with PDF and image backgrounds, pencil strokes with grain (a stroke without grain gets its native id's seed, which is random, so that path is tested outside the shared expectation), text, an image and two papers, plus a trashed page that must not be exported. Logical IDs come from the sequence allocator in export order; revisions are derived from 'rev:'+label and the author from 'author:fixture'.",
+ "steps": [
+  {
+   "do": "createFolder",
+   "title": "Facultad",
+   "as": "fac"
+  },
+  {
+   "do": "createFolder",
+   "title": "Álgebra",
+   "parent": "@fac",
+   "as": "alg"
+  },
+  {
+   "do": "createFolder",
+   "title": "Vacía",
+   "parent": "@alg",
+   "as": "empty"
+  },
+  {
+   "do": "storeFile",
+   "file": "assets/two-pages.pdf",
+   "as": "pdf"
+  },
+  {
+   "do": "storeFile",
+   "file": "assets/pixel.png",
+   "as": "img"
+  },
+  {
+   "do": "createNotebook",
+   "title": "Apuntes",
+   "folder": "@alg",
+   "paper": {
+    "template": "blank",
+    "color": "white",
+    "size": "a4",
+    "orientation": "portrait"
+   },
+   "as": "nb"
+  },
+  {
+   "do": "addPage",
+   "notebook": "@nb",
+   "paper": {
+    "template": "ruled-narrow",
+    "color": "yellow",
+    "size": "a5",
+    "orientation": "landscape"
+   },
+   "as": "p2"
+  },
+  {
+   "do": "addPage",
+   "notebook": "@nb",
+   "paper": {
+    "template": "blank",
+    "color": "white",
+    "size": "a4",
+    "orientation": "portrait"
+   },
+   "as": "p3"
+  },
+  {
+   "do": "setBackground",
+   "page": "@nb/1",
+   "pdf": "@pdf",
+   "pageIndex": 1
+  },
+  {
+   "do": "setBackground",
+   "page": "@p3",
+   "pdf": "@pdf",
+   "pageIndex": 0
+  },
+  {
+   "do": "setBackground",
+   "page": "@p2",
+   "image": "@img"
+  },
+  {
+   "do": "addElements",
+   "page": "@nb/1",
+   "elements": [
+    {
+     "kind": "stroke",
+     "style": {
+      "tool": "pencil",
+      "color": "#1C1C1EFF",
+      "width": 1.4,
+      "grain": "0123456789abcdef"
+     },
+     "points": [
+      [
+       72,
+       160,
+       0.5
+      ],
+      [
+       80,
+       150,
+       0.6,
+       40,
+       200,
+       8
+      ],
+      [
+       88,
+       160,
+       0.5,
+       40,
+       200,
+       16
+      ],
+      [
+       96,
+       170,
+       0.4,
+       40,
+       200,
+       24
+      ]
+     ]
+    },
+    {
+     "kind": "stroke",
+     "style": {
+      "tool": "ballpoint",
+      "color": "#0A84FFFF",
+      "width": 2
+     },
+     "points": [
+      [
+       72,
+       160,
+       0.5
+      ],
+      [
+       80,
+       150,
+       0.6,
+       40,
+       200,
+       8
+      ],
+      [
+       88,
+       160,
+       0.5,
+       40,
+       200,
+       16
+      ],
+      [
+       96,
+       170,
+       0.4,
+       40,
+       200,
+       24
+      ]
+     ]
+    },
+    {
+     "kind": "text",
+     "data": {
+      "frame": {
+       "x": 72,
+       "y": 400,
+       "w": 200,
+       "h": 40
+      },
+      "markdown": "Teorema **1**: ida y vuelta",
+      "mode": "markdown"
+     }
+    }
+   ]
+  },
+  {
+   "do": "addElements",
+   "page": "@p2",
+   "elements": [
+    {
+     "kind": "image",
+     "data": {
+      "frame": {
+       "x": 10,
+       "y": 20,
+       "w": 100,
+       "h": 75
+      },
+      "rotation": 0,
+      "assetId": "@img"
+     }
+    },
+    {
+     "kind": "stroke",
+     "style": {
+      "tool": "highlighter",
+      "color": "#FFD60A80",
+      "width": 8
+     },
+     "points": [
+      [
+       72,
+       160,
+       0.5
+      ],
+      [
+       80,
+       150,
+       0.6,
+       40,
+       200,
+       8
+      ],
+      [
+       88,
+       160,
+       0.5,
+       40,
+       200,
+       16
+      ],
+      [
+       96,
+       170,
+       0.4,
+       40,
+       200,
+       24
+      ]
+     ]
+    },
+    {
+     "kind": "stroke",
+     "style": {
+      "tool": "pencil",
+      "color": "#3A3A3CFF",
+      "width": 1.2,
+      "grain": "fedcba9876543210"
+     },
+     "points": [
+      [
+       20,
+       20,
+       0.3
+      ],
+      [
+       60,
+       40,
+       0.7,
+       10,
+       90,
+       8
+      ],
+      [
+       100,
+       30,
+       0.5,
+       10,
+       90,
+       16
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "do": "addPage",
+   "notebook": "@nb",
+   "paper": {
+    "template": "blank",
+    "color": "white",
+    "size": "a4",
+    "orientation": "portrait"
+   },
+   "as": "gone"
+  },
+  {
+   "do": "deletePages",
+   "pages": [
+    "@gone"
+   ]
+  },
+  {
+   "do": "createNotebook",
+   "title": "Suelta",
+   "paper": {
+    "template": "ruled-narrow",
+    "color": "yellow",
+    "size": "a5",
+    "orientation": "landscape"
+   },
+   "as": "loose"
+  }
+ ],
+ "export": [
+  "fac",
+  "alg",
+  "empty",
+  "nb",
+  "loose"
+ ]
+}

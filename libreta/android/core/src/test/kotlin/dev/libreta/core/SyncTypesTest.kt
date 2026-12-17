@@ -17,4 +17,17 @@ class SyncTypesTest {
             assertNull(ElementKind.fromSyncTypeID(id))
         }
     }
+
+    @Test
+    fun structuralTypes() {
+        val expected = File(System.getProperty("libreta.conformance.dir"), "sync-structural-types.txt").readLines()
+        assertEquals(expected, SyncStructure.entries.map { it.syncTypeID }.sorted())
+        for (s in SyncStructure.entries) {
+            assertEquals(s, SyncStructure.fromSyncTypeID(s.syncTypeID))
+            assertNull(ElementKind.fromSyncTypeID(s.syncTypeID))
+        }
+        for (id in listOf("", "libreta.stroke.v1", "libreta.page.v2", "lienzo.root.v1")) {
+            assertNull(SyncStructure.fromSyncTypeID(id))
+        }
+    }
 }
