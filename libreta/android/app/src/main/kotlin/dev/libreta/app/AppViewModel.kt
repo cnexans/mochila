@@ -147,6 +147,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private var searchJob: Job? = null
 
+    private val syncProbe = dev.libreta.sync.LibretaDirtyEditorProbe { id ->
+        _editor.value?.let { it.notebookId == id && it.state.value.text != null } == true
+    }
+
     init {
         Tools.load(app)
         viewModelScope.launch {
@@ -156,6 +160,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             refresh()
         }
+        // Sync: apply defers a notebook with a text session open in the editor, and received revisions reload the
+        // library and the open notebook (the store's data_version does not move for writes on the same connection).
+        dev.libreta.app.sync.SyncServices.editorProbe = syncProbe
+        viewModelScope.launch {
+            dev.libreta.app.sync.SyncServices.changes.collect { change ->
+                refresh()
+                val e = _editor.value
+                if (e != null && e.notebookId in change.notebooks && e.state.value.text == null) {
+                    openNotebook(e.notebookId, e.state.value.currentPage?.id)
+                }
+            }
+        }
+    }
+
+    override fun onCleared() {
+        if (dev.libreta.app.sync.SyncServices.editorProbe === syncProbe) dev.libreta.app.sync.SyncServices.editorProbe = null
+        super.onCleared()
     }
 
     private val context: Context get() = getApplication()

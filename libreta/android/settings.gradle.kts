@@ -30,6 +30,7 @@ includeBuild("../../sync/android") {
     dependencySubstitution {
         substitute(module("dev.mochila:sync-core")).using(project(":core"))
         substitute(module("dev.mochila:sync-net")).using(project(":net"))
+        substitute(module("dev.mochila:sync-android")).using(project(":android"))
     }
 }
 // :sync — the Libreta sync adapter (dev.libreta:sync): LibretaCore + MochilaSync core, no network code.

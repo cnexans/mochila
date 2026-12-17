@@ -89,6 +89,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -161,6 +162,12 @@ fun LienzoApp(state: LibraryState, vm: LibraryViewModel, host: AppHost) {
     val controllers = remember { HashMap<String, CanvasController>() }
     val view = state.board
     val controller = view?.let { v -> controllers.getOrPut(v.board.id) { CanvasController(v.board.id) } }
+    // Sync defers applying a received board while one of its cards is being edited here.
+    DisposableEffect(controllers) {
+        val probe = { boardId: String -> controllers[boardId]?.editingId != null }
+        SyncServices.editingProbe = probe
+        onDispose { if (SyncServices.editingProbe === probe) SyncServices.editingProbe = null }
+    }
     val snackbar = remember { SnackbarHostState() }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()

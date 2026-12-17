@@ -142,6 +142,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // Debug e2e hooks also arrive on a running activity (`am start` with extras, singleTop).
+        dev.libreta.app.sync.SyncServices.applyDebugExtras(this, intent)
         handleIntent(intent)
     }
 
