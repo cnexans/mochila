@@ -24,7 +24,6 @@ import dev.mochila.sync.SyncErrorCode
 import dev.mochila.sync.SyncExportedRevision
 import dev.mochila.sync.SyncManifest
 import dev.mochila.sync.SyncMessage
-import dev.mochila.sync.SyncNotImplemented
 import dev.mochila.sync.SyncReviewChoice
 import dev.mochila.sync.SyncReviewPreview
 import dev.mochila.sync.SyncReviewRecord
@@ -52,6 +51,7 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
     /** Creates the adapter tables and turns change capture on (idempotent; never run by a migration). */
     fun enable() {
         ids.enable()
+        reviews.enable()
         store.setSyncTracking(true)
     }
 
@@ -151,16 +151,16 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
     override fun apply(revision: SyncStagedRevision, expectedHead: WireUuid?): SyncApplyOutcome =
         LienzoSyncApplier(store, ids, isEditing).apply(revision)
 
-    override fun storeReviewInput(revision: SyncStagedRevision, review: SyncReviewRecord) {
-        throw SyncNotImplemented("LienzoSyncAdapter.storeReviewInput (wave 2)")
-    }
+    /** Board-side review storage and resolution (Review.kt). */
+    val reviews: LienzoSyncReviews get() = LienzoSyncReviews(store, ids, isEditing)
 
-    override fun reviewPreview(review: SyncReviewRecord): SyncReviewPreview =
-        SyncReviewPreview(title(review.doc) ?: "Tablero", "Versión de este dispositivo", "Versión recibida")
+    override fun storeReviewInput(revision: SyncStagedRevision, review: SyncReviewRecord) = reviews.storeInput(revision, review)
 
-    override fun resolve(review: SyncReviewRecord, choice: SyncReviewChoice, fork: WireUuid?) {
-        throw SyncNotImplemented("LienzoSyncAdapter.resolve (wave 2)")
-    }
+    override fun reviewPreview(review: SyncReviewRecord): SyncReviewPreview = reviews.preview(review)
+
+    override fun resolve(review: SyncReviewRecord, choice: SyncReviewChoice, fork: WireUuid?) = reviews.resolve(review, choice, fork)
+
+    override fun relink(doc: WireUuid, remote: WireUuid) = reviews.relink(doc, remote)
 
     override fun restore(doc: WireUuid) {
         val local = ids.local(LienzoSyncIds.Kind.BOARD, doc) ?: return

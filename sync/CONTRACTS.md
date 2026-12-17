@@ -128,3 +128,8 @@ tests); it never imports another track's unfinished code.
   rounds through `SyncLifecycleEngine` and `SyncSession`), `SyncControllerDependencies`, `SyncKeychainKeyStorage`
   (+ `SyncKeychainError`) and `SyncLocalAddress`. Code (SAS) pairing stays off in the controller until the REVIEW.md
   protocol review; QR covers every pair. Reviews and «Papelera» actions are no-ops until M28/M30 fill them in.
+- 2026-12-16 (review-storage, M26): additive. `SyncAdapter.relink(doc:to:)` (Kotlin `relink(doc, remote)`), defaulted
+  to throw `SyncNotImplemented`, gives a local document the remote logical ID after a confirmed duplicate link. New
+  types in `Reconcile/Duplicates.swift` / `Duplicates.kt`: `SyncDuplicateCandidate`, `SyncDuplicates` (`suspected`,
+  `normalizedTitle`, `link`, `linkedRemote`, mapping `sync.link`) and `SyncMoveGroupCheck` (a stale move group opens
+  reviews and applies nothing).

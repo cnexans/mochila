@@ -14,7 +14,8 @@ struct SyncCommand: ParsableCommand {
         abstract: "Personal-device sync: identity, trust, selection, sessions over TLS, and adapter tools.",
         subcommands: [SyncEnableCommand.self, SyncExportDocCommand.self, SyncApplyDocCommand.self, SyncIdentityCommand.self,
                       SyncTrustCommand.self, SyncProposeCommand.self, SyncRevokeCommand.self, SyncStatusCommand.self,
-                      SyncServeCommand.self, SyncConnectCommand.self])
+                      SyncServeCommand.self, SyncConnectCommand.self]
+            + SyncCommand.reviewSubcommands)
 }
 
 struct SyncEnableCommand: ParsableCommand {
@@ -334,4 +335,12 @@ struct SyncConnectCommand: ParsableCommand {
         Console.out(Console.jsonLine(line))
         if line["end"]?.stringValue != "done" { throw ExitCode(1) }
     }
+}
+
+extension SyncCommand {
+    /// Review and existing-library tools (SyncReviewCommands.swift).
+    static let reviewSubcommands: [ParsableCommand.Type] = [
+        SyncReceiveCommand.self, SyncCommitCommand.self, SyncStoreReviewCommand.self, SyncReviewsCommand.self,
+        SyncResolveCommand.self, SyncRootsCommand.self, SyncDuplicatesCommand.self, SyncLinkCommand.self,
+    ]
 }

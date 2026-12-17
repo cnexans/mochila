@@ -13,7 +13,7 @@ SYNC_PERF_BYTES ?= 200000000
 # the real library.
 sync-conformance:
 	LIBRETA_HOME="$$(mktemp -d -t libreta-sync-conformance)" $(SWIFT) test \
-		--filter 'LibretaCoreTests\.(SyncTrackingTests|SyncTypesTests|LibretaSyncExportTests|LibretaSyncApplyTests|LibretaSyncSQLTests)'
+		--filter 'LibretaCoreTests\.(SyncTrackingTests|SyncTypesTests|LibretaSyncExportTests|LibretaSyncApplyTests|LibretaSyncSQLTests|LibretaSyncReviewTests)'
 	cd android && LIBRETA_HOME="$$(mktemp -d -t libreta-sync-kotlin)" $(ANDROID_ENV) ./gradlew --console=plain -q :sync:test --rerun
 	@echo "sync-conformance: OK (Swift and Kotlin sync suites)"
 
