@@ -182,6 +182,36 @@ Frontmatter `name: lienzo`, description triggering on boards/mind maps/"organiza
 
 Makefile targets: `build`, `test` (core+CLI+MCP), `app` (xcodegen + xcodebuild build), `e2e-noui` (test + durability + perf), `e2e-ui` (XCUITest; takes control of mouse/keyboard), `perf-ui` (CA6 measurements; takes control of mouse/keyboard, never fails on the numbers), `e2e` (all), `install` (copies `lienzo` to `~/.local/bin` and the app to `~/Applications`). UI test failures save screenshots + DB copy to `e2e-artifacts/`.
 
-## Personal sync moves (0.2.0 proposal)
+## Personal sync moves (0.2.0, not yet enforced)
 
 Apply the [visibility and atomicity rules](../../docs/2026/12-15-sincronizacion-local/RFC.md#lienzo-moves-across-grants) to synchronized ownership changes. Maintain the single-parent tree and rebuild derived links atomically. Test interrupted moves in all four visibility combinations. Preserve local reference removal, manual import ID remapping and agent permissions.
+
+## Personal sync: what 0.2.0 delivers (status 2026-12-16)
+
+Serverless sync between the user's own devices on the local network, off until consent
+([PRD](../../docs/2026/12-15-sincronizacion-local/PRD.md), [RFC](../../docs/2026/12-15-sincronizacion-local/RFC.md),
+[CHANGES](../../docs/2026/12-15-sincronizacion-local/CHANGES.md),
+[manual device guide](../../docs/2026/12-15-sincronizacion-local/MANUAL-DEVICE-TESTS.md)). Mobile network rules are
+in [SPEC-MOBILE](SPEC-MOBILE.md) «Device sync».
+
+- **Documents.** A board document holds `lienzo.root.v1`, its cards and its connections. Derived columns (x/y),
+  links and FTS stay local. Targets outside the selection are redacted (WIRE.md «Lienzo boards»).
+- **Engine and adapter.** `LienzoSyncAdapter` and `LienzoSyncService` (`LienzoSync` / `dev.lienzo:sync`) are the same
+  in Swift and Kotlin. Writer schema v2 keeps the generation and the dirty log. `applySynced` writes as
+  `sync:<peer>`. The adapter tables `lienzo_sync_parents`, `lienzo_sync_reviews` and `lienzo_sync_pins` are created on
+  enable.
+- **Apps.** macOS, iPad and Android run the real SyncController behind consent («Mis dispositivos» / «Dispositivos»).
+  They use a P-256 identity in the Keychain or AndroidKeyStore, Bonjour or NSD `_mochila._tcp`, and TLS 1.3 with
+  pinned keys. Exchange happens only in the foreground. LienzoShare links no sync code.
+- **Reviews and trash.** Divergent board edits can be stored, previewed and resolved. In keep both, child-board
+  cards in a fork become reference cards. Synchronized deletions are recoverable from the Papelera. The session
+  engine still answers divergence with CONFLICT only; the WANT_BRANCH and review-plan wiring is pending.
+- **Known limits.** There is no per-peer projection: export visibility is the union of all live grants. A peer can
+  therefore learn the logical ID (never the title or content) of a board selected only for another peer. Selecting
+  the whole library fails after the first round; selecting board roots works. A parent is not re-exported when its
+  visibility grows until its content changes. The moves rules above are not enforced yet. Code (SAS) pairing is off
+  in the Apple controller.
+- **CLI.** `lienzo sync enable|export-doc|apply-doc|identity|trust|propose|revoke|status|serve|connect` and the review
+  tools `receive|commit|store-review|reviews|resolve|roots|duplicates|link`. `trust --pin` replaces QR pairing in
+  tests. `make sync-interop` runs the Swift CLI against the Kotlin `:sync` tests over TLS. `make sync-e2e` runs the
+  simulator harness by hand.

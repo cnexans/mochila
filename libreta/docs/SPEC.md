@@ -1408,9 +1408,10 @@ What personal sync may do (Libreta and LibretaPad on Apple; the Android app like
 - **Where the code lives.** Network APIs (`MochilaSyncNet`, Network.framework, interface addresses) appear only in
   `App/Shared/Sync`; no app source uses `URLSession`, web views or URL opening.
 - **Test-environment substitutes.** Debug builds under `MOCHILA_SYNC_E2E=1` accept a typed QR payload instead of the
-  camera, expose the displayed QR as an accessibility value, and take `MOCHILA_SYNC_E2E_ENDPOINT`,
-  `MOCHILA_SYNC_E2E_PORT`, `MOCHILA_SYNC_FREE_MB` and `MOCHILA_SYNC_E2E_DIAGNOSTICS` for the simulator harness
-  (`sync/e2e`). They are compiled out of Release (`App/Shared/Sync/SyncReleaseGuard.swift` fails the Release build if
+  camera, expose the displayed QR as an accessibility value, and take `MOCHILA_SYNC_ENDPOINT`,
+  `MOCHILA_SYNC_PORT`, `MOCHILA_SYNC_FREE_MB` and `MOCHILA_SYNC_DIAGNOSTICS` for the simulator harness (`sync/e2e`;
+  the older `MOCHILA_SYNC_E2E_*` spellings are accepted as aliases). Android debuggable builds read the same hooks as
+  the system properties `mochila.sync.e2e`, `.port`, `.endpoint`, `.freeMB` and `.diagnostics`, set by the step test. They are compiled out of Release (`App/Shared/Sync/SyncReleaseGuard.swift` fails the Release build if
   they leak) and are never product behavior.
 
 Tests: LibretaTests/NoNetworkTests and LibretaPadTests/NoNetworkPadTests (APIs only in `Shared/Sync`, exact Info.plist
@@ -1419,3 +1420,29 @@ browser before consent, everything stops on resign-active, one manual encounter 
 sync/Tests/MochilaSyncNetTests/SyncControllerTests (pairing, selection, a round, pause and forget over localhost TLS).
 On devices (Carlos, manual): zero sync packets and listeners before opt-in, after denial, in background and during
 pause, with backup and handwriting enabled to check separate consent and traffic attribution.
+
+## Personal sync: what 0.2.0 delivers (status 2026-12-16)
+
+The rules above bound the network. This section records what the sync code does today, so tests and manual checks
+target real behavior ([CHANGES](../../docs/2026/12-15-sincronizacion-local/CHANGES.md),
+[WIRE](../../docs/2026/12-15-sincronizacion-local/WIRE.md) «Libreta documents»,
+[manual device guide](../../docs/2026/12-15-sincronizacion-local/MANUAL-DEVICE-TESTS.md)).
+
+- **Documents.** Each folder and each notebook is one sync document. A notebook carries its pages, elements, PDF
+  backgrounds and assets. A page removed on another device goes to the Papelera here.
+- **Adapter.** `LibretaSyncAdapter` (SwiftPM target `LibretaSync`, Gradle `dev.libreta:sync`) is the same in both
+  languages. The apps (macOS, iPad, Android) and the `libreta sync` CLI use it. It creates `libreta_sync_objects`,
+  `libreta_sync_approvals`, `libreta_sync_reviews` and `libreta_sync_review_objects` on enable, never in a migration,
+  so Lecturas stores never get them.
+- **Reviews, trash and duplicates.** Divergent edits can be kept as a review input. They resolve as keep local,
+  keep remote or keep both. Keep both is refused when the received side is a deletion. Deletions restore from the
+  synchronized Papelera and are purged after the retention. A suspected duplicate can be relinked to the remote
+  document. The session engine still reports divergence as CONFLICT. Wiring WANT_BRANCH and review plans into the
+  session is pending, so in practice reviews come from the ledger APIs and CLI, not from a round.
+- **Known limits.** Moving a notebook to the library root does not propagate: a null `folderId` keeps the local
+  folder. `libreta_sync_objects` has no garbage collection. A receiver reads each verified staged object into memory,
+  which costs about 440 MB of RSS for a 200 MB PDF on Swift. Code (SAS) pairing is off in the Apple controller; QR
+  pairing covers every pair.
+- **CLI.** `libreta sync enable|identity|pair|grant|approve|serve|connect|status|revoke|forget`. The CLI keeps its own
+  key in a 0600 file. `make sync-test`, `make sync-interop` (Swift CLI with Kotlin over 127.0.0.1 TLS) and the opt-in
+  `make sync-perf` cover it. `make sync-e2e` runs the same-network simulator harness by hand.

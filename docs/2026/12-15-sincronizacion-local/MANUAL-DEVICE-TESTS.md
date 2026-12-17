@@ -1,0 +1,160 @@
+# Manual device tests · personal sync 0.2.0
+
+This guide is for Carlos's runs on physical devices. Automated runs cannot cover these checks: real Wi-Fi and hotspots, local-network prompts, camera QR scanning, NSD between phones, real low disk and traffic captures. Automated coverage ends at localhost TLS between the Swift and Kotlin peers (`make -C sync interop`, `make -C libreta sync-interop`, `make -C lienzo sync-interop`) and at the simulator harness (`make -C sync e2e`). The [PRD](PRD.md) acceptance scenarios are the checklist. [CHANGES](CHANGES.md) lists what is known to be incomplete. Read «Known gaps» first so expected failures are not filed as new bugs.
+
+## Devices and builds
+
+| Role | Device | App builds |
+| --- | --- | --- |
+| Mac | The development Mac, macOS 14+ | `make -C libreta install-app`, `make -C lienzo install` (Release in `~/Applications`) |
+| iPad A | A real iPad, iPadOS 17+ | Libreta: open `libreta/App/Libreta.xcodeproj`, scheme `LibretaPad`, choose the device, Run. Lienzo: `make -C lienzo ipad-device IPAD_TEAM=<team>` |
+| Android A | Android tablet or phone, Android 14+ (minSdk 34) | `cd libreta/android && ./gradlew :app:assembleDebug`, then `adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk`. Same for `lienzo/android` |
+| Android B or iPad B | A second phone or tablet | Only needed for A → B → C, client-to-client hotspot and Android ↔ Android |
+
+Record the commit (`git rev-parse --short HEAD`) and each OS version. Use throwaway libraries, never real notes: on the Mac set `LIBRETA_HOME` or `LIENZO_HOME` to an empty folder before launch, and on mobile start with a fresh install. Never use the e2e hooks (`MOCHILA_SYNC_E2E`) on devices. They are simulator substitutes.
+
+Networks:
+
+- **Home LAN**: an ordinary Wi-Fi router.
+- **Hotspot**: a phone hotspot with mobile data off.
+- **Isolated network** (optional): a guest network with client isolation.
+
+## What to record for every step
+
+1. Pass, fail or blocked, with one sentence of what you saw.
+2. A screenshot of «Mis dispositivos» (Libreta) or «Dispositivos» (Lienzo) on both devices after each round: the status line, «Al día con …» and the last-contact times.
+3. Logs from the failing step, as plain text, for any failure:
+   - Mac: `log stream --predicate 'subsystem CONTAINS "mochila" OR process == "Libreta" OR process == "Lienzo"' > mac.log`
+   - iPad: Console.app with the device selected, filtered by process.
+   - Android: `adb -s <serial> logcat -v time > android.log`.
+   Diagnostics are redacted: they show peer and document tags, never names or contents. Check this too: a title or a file name in any sync log line is a bug.
+4. For traffic checks, a capture: Wireshark or `tcpdump -i en0 -w run.pcap 'tcp or udp port 5353'` on the Mac, or PCAPdroid on Android.
+5. File results under `sync/e2e-artifacts/manual/<date>/<scenario>/`. That folder is gitignored, so summarize the results in a CHANGES.md entry.
+
+## Setup once per pair
+
+1. Install both apps from the same commit on both devices.
+2. Open «Mis dispositivos» on both. Nothing should be advertised yet. The capture shows no `_mochila._tcp` queries.
+3. Tap «Permitir sincronización en la red local» on both. On iPad, accept the local-network prompt. Record the wording and whether denying it is explained separately from network isolation.
+4. On the device with a camera, tap «Vincular dispositivo». On the other device, tap «Mostrar código QR» and scan it. Code (SAS) pairing is disabled in the Apple apps for now, so use QR on every pair. On Android ↔ Android, the code path is compiled but untested; try it once and record the result.
+5. Confirm on both screens. Both devices now list each other.
+
+## Scenarios (PRD «Acceptance scenarios»)
+
+Run each one in both directions and on every platform pair you have: Mac ↔ iPad, Mac ↔ Android, iPad ↔ Android, Android ↔ Android.
+
+### 1. Different libraries
+
+1. Create a folder «Curso» with two notebooks on device A. On device B, create an unrelated notebook «Privada».
+2. On A, select only one notebook for B. The selection screen should start with nothing selected and show the incoming and outgoing selection, the download size and the free space.
+3. Approve on both devices. Check: B shows the notebook, and «Privada» never appears on A.
+4. Edit on B (add a stroke and a page), return to A, and wait for the round or tap «Sincronizar ahora». Check: the edits are on A.
+5. Revoke from B. Edit on A. Check: B does not change.
+6. Repeat, but revoke from A this time.
+7. Record the time from foreground entry to «Al día con …».
+
+Lienzo: the same steps with one board root. A whole-library selection fails after the first round («Known gaps»), so select board roots.
+
+### 2. Offline conflict
+
+1. With a notebook synced, turn Wi-Fi off on both devices. Edit the same page differently on each.
+2. Restart both apps. Turn Wi-Fi back on.
+3. Expected today: the round reports a conflict for that document, and other documents keep syncing. «Revisar versiones» with both versions is the PRD target, but the session engine does not create reviews yet («Known gaps»). Record what the screen shows.
+4. Retry twice. Check: neither device gains an extra copy of the notebook.
+
+### 3. Adapter compatibility
+
+1. Sync notebooks that contain each element kind (ink, text, math, image, PDF background) from Apple to Android, then from Android to Apple. Open each one and compare it page by page.
+2. Lienzo: sync boards with each card kind and connections, then compare.
+3. Unsupported type: this needs a build with an extra type and cannot be reproduced on release builds. Skip it and mark it blocked.
+
+### 4. Consent and pause
+
+1. Fresh install with the capture running and the app open. Before consent: no mDNS for `_mochila._tcp`, no listener (`lsof -iTCP -sTCP:LISTEN | grep -i -e libreta -e lienzo` on the Mac), and no TLS.
+2. After consent, background the app. Within a few seconds advertising, browsing and the listener stop.
+3. Tap «Pausar». Check: no traffic. Tap «Sincronizar ahora» on one device. Check: exactly one round runs, then traffic stops and pause stays on.
+4. Deny the local-network permission (iPad Settings → Privacy → Local Network). Check: the app explains it and sends no traffic.
+5. Withdraw consent with «Desactivar sincronización». Check: traffic stops.
+
+### 5. Board move (Lienzo)
+
+These rules are not enforced yet («Known gaps»), so run this only to observe.
+
+1. Move a synced board under a parent that the peer has not selected.
+2. Record whether the peer sees the destination title. It must not.
+
+### 6. Temporary storage
+
+1. On the receiver, fill the disk until about 60 MB is free. A large file in Downloads works.
+2. Offer a selection of about 50 MB, for example a notebook with a large PDF.
+3. Check: the selection screen names the device that lacks space and shows the deficit. The transfer does not start.
+4. Reduce the selection and retry. Free space and retry again.
+5. Android before approval counts only local free space. The binding check is CAPACITY inside the round. Record which screen blocks.
+
+### 7. Two platforms, internet disconnected
+
+1. Use a router with its WAN unplugged, or a hotspot with mobile data off.
+2. Pair, then sync in both directions.
+3. Turn Wi-Fi off and reopen the synced notebooks or boards. Check: they are editable.
+4. Sync again with nothing changed. Check: the round moves zero document bytes. Use the capture size, or `libreta sync status` on a CLI copy.
+
+### 8. Phone hotspot
+
+1. Host ↔ client: the phone that runs the hotspot syncs with a tablet joined to it.
+2. Client ↔ client: two devices joined to the same hotspot.
+3. If the hotspot blocks client-to-client traffic, record the message shown. Check: queued edits survive switching to another network.
+
+### 9. Existing libraries
+
+1. Give both devices a notebook or board with the same title but different content, plus unrelated items.
+2. Select the folder on one device. Check: nothing unrelated is touched, and the same-title items stay separate.
+3. A duplicates preview before linking is the PRD target. On the CLI it exists (`lienzo sync duplicates|link`); in the apps it is not wired yet. Record what the apps show.
+
+### 10. A → B → C, then C → A
+
+1. Sync a notebook A → B. Turn A off. Sync B → C.
+2. Edit on C. Turn B off, turn A on, and sync C → A.
+3. Check: A converges, there are no duplicate notebooks, and no round repeats forever. Watch for 2 minutes with both apps open.
+
+### 11. One pen stroke on a 200 MB PDF
+
+1. Import a PDF of about 200 MB into a synced notebook and let it sync once.
+2. Add one stroke. Sync and measure the bytes of that round from the capture.
+3. Check: a few KB, not about 200 MB.
+4. Record the peak memory of the receiver: Xcode Debug navigator on iPad, Android Studio profiler on Android. About 440 MB of RSS on Swift is a known issue.
+
+### 12. Concurrent edits or edit versus delete
+
+1. Edit a notebook on A and delete it on B, both offline. Reconnect.
+2. Check: nothing is lost silently. Today you should see a conflict, with the deleted copy recoverable from the Papelera on B.
+3. Restore it from the Papelera. Check: the restored notebook syncs back.
+
+### 13. Cancellation, low storage or crash
+
+1. During a large transfer, tap «Cancelar». On the next attempt, force-quit the receiver mid-transfer (iPad app switcher, or `adb shell am force-stop <package>`).
+2. Reopen. Check: the receiver has either the previous version or the complete new one, never a partial notebook. On retry the transfer resumes and creates no duplicate.
+
+### 14. App or scope unauthorized
+
+1. Pair Libreta on two devices, then open Lienzo on one of them. Check: Lienzo does not trust the Libreta pairing without its own consent.
+2. With a narrow selection, search the receiver's logs and UI for any title or file name outside the selection. None may appear.
+3. Lienzo: with two peers that have different selections, one peer may learn the logical ID of a board selected for the other peer, but never its title or content. This is documented in «Known gaps». Record whether any title leaks.
+
+### 15. Forget and revoke without contact
+
+1. Turn device B off. On A, tap «Olvidar dispositivo». Turn B on. Check: A refuses B, and B shows an error or unreachable state, not a silent sync.
+2. Content that was already received stays on both devices.
+
+## Known gaps on this commit (expected results, not new bugs)
+
+- The engine reports divergence as CONFLICT. Review inputs, «Revisar versiones» from a round, keep both and the duplicates preview exist in the adapters and the CLI but are not driven by a session yet.
+- Moving a notebook to the library root does not propagate.
+- Lienzo has no per-peer projection, its whole-library selection fails after the first round, and the board-move rules are not enforced.
+- Code (SAS) pairing is off on Apple. On Android it has only been compiled.
+- Android shows no Unreachable or Pending device status. Unticking part of a peer's proposal does not narrow it: approval is all or nothing.
+- «Fuera de la selección» is filled only by the fake service.
+- On the receiver, each staged object is read whole into memory after verification.
+
+## Reporting
+
+Add a dated entry to [CHANGES.md](CHANGES.md) under «Manual device runs». Include the devices and OS versions, the commit and one line per scenario and direction: pass, fail with a link to the artifact folder, or blocked with the reason. File each failure as its own short note with steps to reproduce and attached logs. Use the redacted diagnostics only, never library files.
