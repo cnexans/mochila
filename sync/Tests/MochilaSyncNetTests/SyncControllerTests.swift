@@ -859,6 +859,39 @@ final class SyncControllerTests: XCTestCase {
         XCTAssertNotNil(mac.controller.state.devices.first?.lastContact, "the last contact stays visible")
     }
 
+    /// PRD «Compatibility»: a document the peer cannot read is rejected per plan and the round still ends DONE. Both
+    /// devices name the blocked document («Actualizá la app…») instead of «Al día», until an update lets it through.
+    func testAnUnsupportedDocumentIsNamedOnBothDevicesAndTheDeviceIsNotUpToDate() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let mac = try device("Mac", network), pad = try device("iPad", network)
+        let doc = WireUUID.random()
+        try mac.adapter.createDoc(doc, title: "Notas")
+        let (padPin, _) = try await pairAndShare(mac, pad, doc: doc)
+        try await eventually("up to date") { mac.controller.state.devices.first?.status == .upToDate }
+
+        // The iPad's app is older: its HELLO leaves the image type out. The Mac adds an image to «Notas».
+        pad.adapter.supportedTypes = ["fake.note.v1", "fake.root.v1"]
+        try mac.adapter.addImage(doc, image: .random(), bytes: Data([1, 2, 3]))
+        await mac.controller.perform(.syncNow(peer: padPin))
+        func blocked(_ d: Device) -> SyncUserError? {
+            if case .error(let e) = d.controller.state.devices.first?.status, e.code == .unsupportedType { return e }
+            return nil
+        }
+        for d in [mac, pad] {
+            try await eventually("unsupported on \(d.controller.dependencies.deviceName)", timeout: 20) { blocked(d) != nil }
+            XCTAssertEqual(blocked(d)?.document, "Notas")
+            XCTAssertEqual(blocked(d)?.message, SyncUserError.Code.unsupportedType.defaultMessage)
+            XCTAssertNotEqual(d.controller.state.devices.first?.status, .upToDate)
+        }
+
+        // Updated: the next round delivers it and the notice goes away.
+        pad.adapter.supportedTypes = SyncFakeAdapter.allTypes
+        await mac.controller.perform(.syncNow(peer: padPin))
+        try await eventually("up to date after the update", timeout: 20) {
+            mac.controller.state.devices.first?.status == .upToDate && blocked(pad) == nil
+        }
+    }
+
     /// PRD «All current and future notebooks/boards»: the library root is offered for what this device sends, is
     /// granted as one recursive root, and the peer's free space stays unknown until it reports it.
     func testLibraryRootIsSelectableAndPeerSpaceStaysUnknown() async throws {
@@ -1045,9 +1078,15 @@ final class SyncControllerTests: XCTestCase {
         try await eventually("documents received", timeout: 20) { Set((try? pad.adapter.allDocs()) ?? []).isSuperset(of: [remote, other]) }
         XCTAssertFalse(try pad.adapter.allDocs().contains(local), "the local copy took the offered ID")
         XCTAssertEqual(try SyncDuplicates.linkedRemote(of: local, store: SQLSyncStore(sql: pad.sql)), remote)
-        // Never a silent merge: the linked copy keeps its own content under a parentless revision. (Opening
-        // «Revisar versiones» for the two histories is the session engine's part; see the fix-2 ui report.)
+        // Never a silent merge: the linked copy keeps its own content under a parentless revision.
         XCTAssertEqual(try pad.adapter.snapshot(remote)?.first { $0.hasPrefix("fake.root.v1") }?.contains("física  i"), true)
         XCTAssertEqual(try SQLSyncStore(sql: pad.sql).heads(doc: remote).first?.parents, [])
+        // The next round finds two disjoint histories (unknown base) and opens «Revisar versiones» on both devices;
+        // both histories are kept and the local content stays until the user decides (MANUAL-DEVICE-TESTS 9).
+        await mac.controller.perform(.syncNow(peer: padPin))
+        try await eventually("linked histories reviewed", timeout: 20) {
+            pad.controller.state.reviews.contains { $0.doc == remote } && mac.controller.state.reviews.contains { $0.doc == remote }
+        }
+        XCTAssertEqual(try pad.adapter.snapshot(remote)?.first { $0.hasPrefix("fake.root.v1") }?.contains("física  i"), true)
     }
 }

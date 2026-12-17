@@ -125,13 +125,13 @@ public enum SyncStateText {
         case .networkIsolated:
             "La red no permite conexiones entre dispositivos (pasa en algunas redes públicas o de invitados). Conectá ambos al punto de acceso de tu teléfono o a otra red. Los cambios pendientes se conservan."
         case .notFound:
-            "Conectá ambos dispositivos a la misma red o al punto de acceso de tu teléfono. Permití el acceso a la red local y abrí \(appName) en ambos."
+            "Conectá ambos dispositivos a la misma red o al punto de acceso de tu teléfono. Permití el acceso a la red local y abrí \(appName) en ambos. Los cambios pendientes se conservan."
         }
     }
 
     /// After «Reintentar» while the device is still not found.
     public static func stillUnreachable(peerName: String) -> String {
-        "No se encontró \(peerName). Revisá si la red permite conexiones entre dispositivos."
+        "No se encontró \(peerName). Revisá si la red permite conexiones entre dispositivos. Los cambios pendientes se conservan."
     }
 
     // MARK: Scope exit and subtree
@@ -176,7 +176,7 @@ struct ReviewRow: View {
                 detail: review.waiting ? SyncStateText.waiting : "Editado en este dispositivo y en \(review.peerName)",
                 id: SyncAccessibilityID.reviewRow(review.id.string)) {
             Button("Revisar", action: open)
-                .buttonStyle(.borderless)
+                .syncRowAction()
                 .accessibilityIdentifier(SyncAccessibilityID.reviewOpen(review.id.string))
         }
     }
@@ -296,7 +296,7 @@ public struct SyncTrashSection: View {
                             if !service.state.trash.contains(where: { $0.doc == t.doc }) { notice = SyncStateText.restored(t.title) }
                         }
                     }
-                    .buttonStyle(.borderless)
+                    .syncRowAction()
                     .accessibilityIdentifier(SyncAccessibilityID.trashRestore(t.doc.string))
                 }
             }
@@ -358,7 +358,7 @@ struct DetachedNotice: View {
     var body: some View {
         HStack(alignment: .top) {
             NoticeView(text: SyncStateText.scopeExit(item))
-            Button("Cerrar", action: dismiss).buttonStyle(.borderless)
+            Button("Cerrar", action: dismiss).syncRowAction()
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(SyncAccessibilityID.detached(item.doc.string))

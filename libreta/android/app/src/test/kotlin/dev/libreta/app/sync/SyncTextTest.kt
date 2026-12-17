@@ -29,8 +29,12 @@ class SyncTextTest {
         val p = state(Scenario.PROPOSAL_NO_SPACE).proposals.single()
         val local = p.local!!
         assertEquals("Este dispositivo · A descargar 50 MB · Necesita 70 MB · Libres 60 MB", SyncText.capacity(local))
-        assertEquals("Faltan 10 MB. Reducí la selección o liberá espacio.", SyncText.deficit(local))
+        assertEquals("Faltan 10 MB en este dispositivo. Reducí la selección o liberá espacio.", SyncText.deficit(local))
         assertNull(SyncText.deficit(p.remote!!))
+        // The read-only approval of a peer's proposal cannot reduce it: it asks the proposer (Apple's words).
+        assertEquals("Faltan 10 MB en este dispositivo. Liberá espacio o pedí a iPad que reduzca la selección.", SyncText.deficit(local, "iPad"))
+        assertEquals("Faltan 10 MB en iPad. Pedí a iPad que reduzca la selección o libere espacio.",
+            SyncText.deficit(local.copy(deviceName = "iPad"), "iPad"))
         assertEquals("Sin espacio", SyncText.approveLabel(p))
         assertFalse(p.canApprove)
     }
@@ -69,20 +73,38 @@ class SyncTextTest {
     fun deviceStatusAndHeadline() {
         fun d(s: Scenario) = state(s).devices.single()
         assertEquals("Al día con iPad", SyncText.headline(d(Scenario.UP_TO_DATE), false))
-        assertEquals("Al día", SyncText.status(d(Scenario.UP_TO_DATE), false))
-        assertEquals("Sincronizando · 24 %", SyncText.status(d(Scenario.SYNCING), false))
         assertEquals("Sincronizando…", SyncText.headline(d(Scenario.SYNCING), false))
-        assertEquals("En pausa · 2 libretas con cambios pendientes", SyncText.status(d(Scenario.PAUSED), true))
         assertEquals("pending changes win over the pause, as on Apple", "Cambios pendientes", SyncText.headline(d(Scenario.PAUSED), true))
         assertEquals("iPad está sin conexión", SyncText.headline(d(Scenario.UNREACHABLE), false))
-        assertEquals("Sin conexión", SyncText.status(d(Scenario.UNREACHABLE), false))
         assertEquals("Actualización necesaria", SyncText.headline(d(Scenario.UNSUPPORTED_TYPE), false))
-        assertEquals("Actualizá la app para sincronizar este documento. Ambas versiones siguen intactas.", SyncText.status(d(Scenario.UNSUPPORTED_TYPE), false))
         // The last contact is per device: never «todos al día».
         assertEquals("Último encuentro · hace 1 h", SyncText.lastContact(d(Scenario.UP_TO_DATE), now))
-        assertEquals("Último encuentro · Sin encuentros todavía", SyncText.lastContact(d(Scenario.UP_TO_DATE).copy(lastContactMillis = null), now))
-        assertEquals("Esperando aprobación", SyncText.status(d(Scenario.PROPOSAL_READY), false))
-        assertEquals("Sin contenido elegido", SyncText.status(d(Scenario.PROPOSAL_EMPTY).copy(status = SyncDeviceSummary.Status.NoSelection), false))
+        assertEquals("Sin encuentros todavía", SyncText.lastContact(d(Scenario.UP_TO_DATE).copy(lastContactMillis = null), now))
+    }
+
+    /** ui/README.md «Textos comunes»: the same words as Apple's SyncText.statusDetail and sidebarDetail. */
+    @Test
+    fun detailAndSidebarUseApplesWords() {
+        fun d(s: Scenario) = state(s).devices.single()
+        assertEquals("2 libretas esperan el próximo encuentro.", SyncText.statusDetail(d(Scenario.PAUSED), now))
+        assertEquals("1 libreta espera el próximo encuentro.",
+            SyncText.statusDetail(d(Scenario.PAUSED).copy(status = SyncDeviceSummary.Status.Pending(1)), now))
+        assertEquals("Abrí la app en iPad y aprobá la selección.",
+            SyncText.statusDetail(d(Scenario.UP_TO_DATE).copy(status = SyncDeviceSummary.Status.AwaitingApproval), now))
+        assertEquals("Mantené ambas apps abiertas.", SyncText.statusDetail(d(Scenario.SYNCING), now))
+        assertEquals("Elegí contenido para empezar.",
+            SyncText.statusDetail(d(Scenario.UP_TO_DATE).copy(status = SyncDeviceSummary.Status.NoSelection), now))
+        assertEquals("Último encuentro · hace 1 h", SyncText.statusDetail(d(Scenario.UP_TO_DATE), now))
+        assertEquals("Actualizá la app para sincronizar este documento. Ambas versiones siguen intactas.",
+            SyncText.statusDetail(d(Scenario.UNSUPPORTED_TYPE), now))
+
+        assertEquals("En la red local", SyncText.sidebarDetail(d(Scenario.UP_TO_DATE), false, now))
+        assertEquals("En la red local", SyncText.sidebarDetail(d(Scenario.SYNCING), false, now))
+        assertEquals("En pausa", SyncText.sidebarDetail(d(Scenario.PAUSED), true, now))
+        assertEquals("Sin conexión · hace 1 h", SyncText.sidebarDetail(d(Scenario.UNREACHABLE), false, now))
+        assertEquals("Sin conexión", SyncText.sidebarDetail(d(Scenario.UNREACHABLE).copy(lastContactMillis = null), false, now))
+        assertEquals("Requiere atención", SyncText.sidebarDetail(d(Scenario.UNSUPPORTED_TYPE), false, now))
+        assertEquals("En la red local · ${SyncText.documents(d(Scenario.UP_TO_DATE).documents)}", SyncText.deviceRow(d(Scenario.UP_TO_DATE), false, now))
     }
 
     @Test
@@ -106,6 +128,22 @@ class SyncTextTest {
         assertEquals(listOf(0, 1, 1, 0), items.map { depths[it.id] })
         assertEquals("Carpeta y subcarpetas", SyncText.itemDetail(items[0]))
         assertEquals("30 MB", SyncText.itemDetail(items[1]))
+    }
+
+    /** ui/README.md «Textos comunes»: pairing, consent and selection words are Apple's (SyncScreen.swift). */
+    @Test
+    fun pairingConsentAndSelectionUseApplesWords() {
+        assertEquals("Activar sincronización local", SyncText.ENABLE)
+        assertEquals("Escanear código QR", SyncText.SCAN_QR)
+        assertEquals("Comparar código de verificación", SyncText.COMPARE_CODE)
+        assertEquals("Tenés dos minutos para confirmar.", SyncText.CODE_WINDOW)
+        assertEquals("Vincular no comparte archivos. Elegí el contenido en el siguiente paso.", SyncText.PAIRING_IS_SAFE)
+        assertEquals("Ese código QR no es de Libreta. Abrí «Vincular dispositivo» en Libreta en el otro dispositivo.", SyncText.QR_REJECTED)
+        assertEquals("Escaneá el código con Libreta en el otro dispositivo, desde «Vincular dispositivo → Escanear código QR».", SyncText.SCAN_HINT)
+        assertEquals("Abrí «Mis dispositivos → Vincular dispositivo» en Libreta en el otro dispositivo. Conectá ambos a la misma red o al punto de acceso de tu teléfono.", SyncText.PAIR_BODY)
+        assertEquals("Recibir de iPad", SyncText.receiveFrom("iPad"))
+        assertEquals("Enviar a iPad", SyncText.sendTo("iPad"))
+        assertEquals("4 8 2 9 1 3", SyncText.spokenCode(dev.mochila.sync.SyncSasCode.parse("482913")!!))
     }
 
     @Test
@@ -206,8 +244,8 @@ class SyncTextTest {
         assertEquals("Selección individual", SyncText.scopeName(listOf(f, all.incoming.first { it.id == top })))
         assertEquals("Sincronización completada.", SyncText.completion(SyncDeviceSummary.Status.Syncing(1, 2), SyncDeviceSummary.Status.UpToDate))
         assertNull(SyncText.completion(SyncDeviceSummary.Status.Pending(1), SyncDeviceSummary.Status.UpToDate))
-        assertFalse("no code pairing offered while it is off", SyncText.scannerUnavailable(false).contains("código numérico"))
-        assertTrue(SyncText.scannerUnavailable(true).contains("código numérico"))
+        assertFalse("no code pairing offered while it is off", SyncText.scannerUnavailable(false).contains("Comparar código de verificación"))
+        assertTrue(SyncText.scannerUnavailable(true).contains("Comparar código de verificación"))
     }
 
     /** PRD «Existing libraries»: look-alikes are named before approving and stay separate until linked. */

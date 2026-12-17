@@ -25,12 +25,28 @@ object SyncText {
     const val PAIR = "Vincular dispositivo"
     const val PAIR_ANOTHER = "Vincular otro"
     const val THIS_DEVICE = "Este dispositivo"
-    const val ENABLE = "Activar sincronización"
+    const val ENABLE = "Activar sincronización local"
     const val DISABLE = "Desactivar sincronización"
     const val CONSENT_BODY =
         "Sincronizá tus $DOCUMENTS entre tus propios dispositivos en la misma red local o el punto de acceso de tu teléfono. " +
             "No hay servidor ni cuenta: los dispositivos se conectan entre sí. Hasta que la actives, $APP no usa la red local."
-    const val PAIR_BODY = "Abrí $TITLE → $PAIR en $APP en el otro dispositivo. Vincular no comparte archivos: elegí el contenido en el siguiente paso."
+    const val PAIR_BODY = "Abrí «$TITLE → $PAIR» en $APP en el otro dispositivo. Conectá ambos a la misma red o al punto de acceso de tu teléfono."
+
+    /** Pairing words shared with Apple's SyncScreen (ui/README.md «Textos comunes»: same words on both platforms). */
+    const val PAIRING_IS_SAFE = "Vincular no comparte archivos. Elegí el contenido en el siguiente paso."
+    const val SHOW_QR = "Mostrar código QR"
+    const val SCAN_QR = "Escanear código QR"
+    const val COMPARE_CODE = "Comparar código de verificación"
+    const val CODE_WINDOW = "Tenés dos minutos para confirmar."
+
+    /** What TalkBack reads for the verification code: digit by digit («4 8 2 9 1 3»), as Apple's spaced-digit label. */
+    fun spokenCode(code: dev.mochila.sync.SyncSasCode) = code.digits.toList().joinToString(" ")
+    const val SCAN_HINT = "Escaneá el código con $APP en el otro dispositivo, desde «$PAIR → $SCAN_QR»."
+    const val QR_REJECTED = "Ese código QR no es de $APP. Abrí «$PAIR» en $APP en el otro dispositivo."
+
+    /** The direction headers of «Qué sincronizar» and of a peer's proposal (Apple: «Recibir de iPad» / «Enviar a iPad»). */
+    fun receiveFrom(peerName: String) = "Recibir de $peerName"
+    fun sendTo(peerName: String) = "Enviar a $peerName"
     const val NO_DEVICES = "Todavía no vinculaste ningún dispositivo."
 
     fun platform(p: SyncPlatform) = when (p) {
@@ -54,15 +70,31 @@ object SyncText {
         }
     }
 
-    /** The one-line status under a device's name. */
-    fun status(d: SyncDeviceSummary, paused: Boolean): String = when (val s = d.status) {
-        SyncDeviceSummary.Status.UpToDate -> if (paused) "En pausa · al día" else "Al día"
-        is SyncDeviceSummary.Status.Syncing -> "Sincronizando · ${percent(s.bytes, s.of)} %"
-        is SyncDeviceSummary.Status.Pending -> (if (paused) "En pausa · " else "") + documents(s.documents) + " con cambios pendientes"
-        SyncDeviceSummary.Status.Unreachable -> "Sin conexión"
-        SyncDeviceSummary.Status.AwaitingApproval -> "Esperando aprobación"
-        SyncDeviceSummary.Status.NoSelection -> "Sin contenido elegido"
+    /**
+     * The line under a paired device in the drawer and the device list, as Apple's `SyncText.sidebarDetail` (ui/README.md
+     * «Textos comunes»: same words on both platforms): «En la red local», «En pausa», «Sin conexión · hace 1 h».
+     */
+    fun sidebarDetail(d: SyncDeviceSummary, paused: Boolean, nowMillis: Long): String = when {
+        d.status == SyncDeviceSummary.Status.Unreachable ->
+            d.lastContactMillis?.let { "Sin conexión · " + ago(it, nowMillis) } ?: "Sin conexión"
+        paused -> "En pausa"
+        d.status is SyncDeviceSummary.Status.Error -> "Requiere atención"
+        else -> "En la red local"
+    }
+
+    /** A device row in «Mis dispositivos»: «En la red local · 3 libretas» (Apple's devices list). */
+    fun deviceRow(d: SyncDeviceSummary, paused: Boolean, nowMillis: Long) =
+        sidebarDetail(d, paused, nowMillis) + " · " + documents(d.documents)
+
+    /** The line under a device page's title, as Apple's `SyncText.statusDetail` with the app noun. */
+    fun statusDetail(d: SyncDeviceSummary, nowMillis: Long): String = when (val s = d.status) {
+        is SyncDeviceSummary.Status.Syncing -> "Mantené ambas apps abiertas."
+        SyncDeviceSummary.Status.NoSelection -> "Elegí contenido para empezar."
+        SyncDeviceSummary.Status.AwaitingApproval -> "Abrí la app en ${d.name} y aprobá la selección."
+        is SyncDeviceSummary.Status.Pending ->
+            if (s.documents == 1) "${documents(1)} espera el próximo encuentro." else "${documents(s.documents)} esperan el próximo encuentro."
         is SyncDeviceSummary.Status.Error -> s.error.message
+        SyncDeviceSummary.Status.UpToDate, SyncDeviceSummary.Status.Unreachable -> lastContact(d, nowMillis)
     }
 
     /** The heading of a device's page (prototype «overview»). */
@@ -177,7 +209,7 @@ object SyncText {
     /** The scanner fallback; code pairing is offered only while it is enabled. */
     fun scannerUnavailable(codePairing: Boolean) =
         "Este dispositivo no puede escanear códigos QR. Mostrá el código QR en este dispositivo y escanealo desde el otro" +
-            (if (codePairing) ", o compará un código numérico." else ".")
+            (if (codePairing) ", o usá «$COMPARE_CODE»." else ".")
 
     fun percent(bytes: Long, of: Long): Int = if (of <= 0) 0 else ((bytes * 100) / of).toInt().coerceIn(0, 100)
 
@@ -188,8 +220,9 @@ object SyncText {
     fun freeSpace(bytes: Long): String =
         if (bytes >= 1_000_000_000) "${bytes / 1_000_000_000} GB disponibles" else "${bytes / 1_000_000} MB disponibles"
 
-    /** «Último encuentro · hace 1 h»: never claims every device is current. */
-    fun lastContact(d: SyncDeviceSummary, nowMillis: Long) = "Último encuentro · " + ago(d.lastContactMillis, nowMillis)
+    /** «Último encuentro · hace 1 h» or «Sin encuentros todavía»: never claims every device is current. */
+    fun lastContact(d: SyncDeviceSummary, nowMillis: Long) =
+        d.lastContactMillis?.let { "Último encuentro · " + ago(it, nowMillis) } ?: "Sin encuentros todavía"
 
     /** The drawer footer that replaces «Sin sincronización». */
     fun footer(s: SyncServiceState): String = when {
@@ -209,8 +242,24 @@ object SyncText {
         "${c.deviceName} · A descargar ${c.downloadMB} MB · Necesita ${c.peakMB} MB · " +
             (c.freeMB?.let { "Libres $it MB" } ?: "Libres: se comprueba al conectar")
 
-    fun deficit(c: SyncCapacitySummary): String? =
-        if (c.deficitMB > 0) "Faltan ${c.deficitMB} MB. Reducí la selección o liberá espacio." else null
+    /**
+     * «Faltan 10 MB en iPad. Reducí la selección o liberá espacio.», Apple's words (ui/README.md «Textos comunes»):
+     * both capacity lines show together, so the line names the device. On the read-only approval of [proposer]'s
+     * selection this side cannot change it: it asks the proposer instead.
+     */
+    fun deficit(c: SyncCapacitySummary, proposer: String? = null): String? {
+        if (c.deficitMB <= 0) return null
+        val name = if (c.deviceName == THIS_DEVICE_NAME) "este dispositivo" else c.deviceName
+        val missing = "Faltan ${c.deficitMB} MB en $name."
+        return when {
+            proposer == null -> "$missing Reducí la selección o liberá espacio."
+            c.deviceName == proposer -> "$missing Pedí a $proposer que reduzca la selección o libere espacio."
+            else -> "$missing Liberá espacio o pedí a $proposer que reduzca la selección."
+        }
+    }
+
+    /** The controllers' name for the local capacity line. */
+    private const val THIS_DEVICE_NAME = "Este dispositivo"
 
     const val TEMPORARY = "El espacio necesario incluye archivos temporales."
 

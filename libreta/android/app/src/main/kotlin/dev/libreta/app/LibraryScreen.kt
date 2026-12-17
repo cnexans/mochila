@@ -196,6 +196,8 @@ fun LibraryScreen(vm: AppViewModel, host: AppHost, snackbar: SnackbarHostState) 
                         if (!wide) IconButton({ scope.launch { drawer.open() } }) { Icon(Icons.Outlined.Menu, "Menú de la biblioteca") }
                     },
                     actions = {
+                        // «Mis dispositivos» has nothing to search or sort.
+                        if (state.filter.isSync) return@TopAppBar
                         if (searching) {
                             IconButton({ searchOpen = false; vm.search("") }, Modifier.testTag("library.closeSearch")) { Icon(Icons.Outlined.Close, "Cerrar búsqueda") }
                         } else {
@@ -375,7 +377,7 @@ private fun LibraryDrawer(state: LibraryState, vm: AppViewModel, onPick: (Librar
                         label = {
                             Column {
                                 Text(d.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(SyncText.status(d, sync.paused), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(SyncText.sidebarDetail(d, sync.paused, System.currentTimeMillis()), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         },
                         selected = (state.filter as? LibraryFilter.Device)?.pin == d.pin.value,

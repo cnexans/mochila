@@ -479,9 +479,10 @@ public final class SyncController: SyncService {
         return waiting
     }
 
-    private func report(_ code: SyncUserError.Code, peer: SHA256Hex? = nil, message: String? = nil) {
+    private func report(_ code: SyncUserError.Code, peer: SHA256Hex? = nil, message: String? = nil,
+                        document: String? = nil) {
         state.errors.removeAll { $0.code == code && $0.peer == peer }
-        state.errors.append(SyncUserError(code: code, peer: peer, message: message))
+        state.errors.append(SyncUserError(code: code, peer: peer, message: message, document: document))
     }
 
     // MARK: Pairing
@@ -1092,6 +1093,18 @@ public final class SyncController: SyncService {
                 let title = ((try? adapter?.title(doc: doc)) ?? nil) ?? "Documento"
                 state.detached.append(SyncDetachedItem(id: .random(), doc: doc, title: title, peerName: name))
             }
+            refresh()
+        case .outcome(_, let doc, let direction, .rejected(let code)) where code == .unsupportedType || code == .noSpace:
+            // A plan the peer (or this device) refused per document: the round still ends DONE, so the device would
+            // otherwise read «Al día» while that document stays blocked. Name the document (PRD «Compatibility»);
+            // the next round clears it at its start and reports it again while it stays blocked.
+            let title = ((try? adapter?.title(doc: doc)) ?? nil)
+            var message: String?
+            if code == .noSpace, direction == .outgoing {
+                let name = ((try? store?.peer(pin: peer)) ?? nil)?.name ?? "el otro dispositivo"
+                message = "Sin espacio en \(name). Reducí la selección o liberá espacio en \(name)."
+            }
+            report(Self.userError(code), peer: peer, message: message, document: title)
             refresh()
         case .error(let code, _):
             report(Self.userError(code), peer: peer)

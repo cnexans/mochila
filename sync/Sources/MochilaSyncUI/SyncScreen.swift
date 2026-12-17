@@ -51,7 +51,7 @@ public struct SyncScreen: View {
             ForEach(state.errors) { error in
                 HStack(alignment: .top) {
                     NoticeView(text: error.message, warning: true)
-                    Button("Cerrar") { perform(.dismissError(id: error.id)) }.buttonStyle(.borderless)
+                    Button("Cerrar") { perform(.dismissError(id: error.id)) }.syncRowAction()
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier(SyncAccessibilityID.error)
@@ -102,7 +102,10 @@ public struct SyncScreen: View {
                 }
             case .review(let id):
                 if let review = state.reviews.first(where: { $0.id.string == id }) {
+                    // One view identity per review: the pick of review A («mi versión») never carries into review B,
+                    // which starts at «Conservar ambas» like Android (keyed by the review ID there too).
                     ReviewView(review: review, config: config, notice: $notice, perform: perform)
+                        .id(review.id)
                 } else {
                     VStack(alignment: .leading, spacing: 12) {
                         Title(SyncStateText.reviewTitle)
@@ -279,7 +282,7 @@ struct DevicesView: View {
                             detail: SyncText.sidebarDetail(d, paused: state.paused, now: config.now()) + " · "
                                 + SyncText.documents(d.documents, noun: config.documentNoun),
                             id: SyncAccessibilityID.devicesRow(d.pin.string)) {
-                        Button("Ver") { route = .status(d.pin.string) }.buttonStyle(.borderless)
+                        Button("Ver") { route = .status(d.pin.string) }.syncRowAction()
                             .accessibilityLabel("Ver \(d.name)")
                     }
                 }
@@ -431,7 +434,8 @@ struct PairingView: View {
             VStack(spacing: 6) {
                 Text("Código de verificación").font(.caption).foregroundStyle(.secondary)
                 Text(code.description)
-                    .font(.system(size: 40, weight: .semibold, design: .rounded))
+                    // Scales with Dynamic Type (a fixed point size did not).
+                    .font(.system(.largeTitle, design: .rounded).weight(.semibold))
                     .monospacedDigit()
                     .accessibilityLabel(code.digits.map(String.init).joined(separator: " "))
                     // Read once: the value is for the e2e harness only.
@@ -590,7 +594,7 @@ struct SelectionView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(SyncAccessibilityID.selectionApproval)
         if !p.duplicates.isEmpty { duplicates(p) }
-        capacity(p)
+        capacity(p, approving: true)
         HStack {
             Button("Rechazar") { cancel() }
                 .accessibilityIdentifier(SyncAccessibilityID.selectionCancel)
@@ -752,7 +756,8 @@ struct SelectionView: View {
         .accessibilityIdentifier(id)
     }
 
-    @ViewBuilder private func capacity(_ p: SyncProposalState) -> some View {
+    /// `approving`: the read-only approval of the peer's selection, which this side cannot reduce.
+    @ViewBuilder private func capacity(_ p: SyncProposalState, approving: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if let local = p.local {
                 capacityLine(local, name: config.thisDeviceName, id: SyncAccessibilityID.selectionCapacityLocal)
@@ -763,7 +768,7 @@ struct SelectionView: View {
             ForEach([p.local, p.remote].compactMap { $0 }.compactMap { c -> String? in
                 var named = c
                 named.deviceName = c.deviceName == "Este dispositivo" ? config.thisDeviceName : c.deviceName
-                return SyncText.deficit(named)
+                return SyncText.deficit(named, proposer: approving ? device.name : nil)
             }, id: \.self) { text in
                 Text(text).bold().foregroundStyle(.red)
                     .accessibilityIdentifier(SyncAccessibilityID.selectionDeficit)
@@ -895,7 +900,7 @@ struct StatusView: View {
                     id: SyncAccessibilityID.statusScope) {
                 if syncing == nil {
                     Button("Editar") { route = .selection(d.pin.string) }
-                        .buttonStyle(.borderless)
+                        .syncRowAction()
                         .accessibilityIdentifier(SyncAccessibilityID.statusEdit)
                 }
             }
@@ -920,7 +925,7 @@ struct StatusView: View {
                         detail: state.paused ? "En pausa" : "Con ambas apps abiertas",
                         id: SyncAccessibilityID.statusAutomatic) {
                     Button(state.paused ? "Reanudar" : "Pausar") { perform(.setPaused(!state.paused)) }
-                        .buttonStyle(.borderless)
+                        .syncRowAction()
                         .accessibilityIdentifier(SyncAccessibilityID.statusPause)
                 }
             }

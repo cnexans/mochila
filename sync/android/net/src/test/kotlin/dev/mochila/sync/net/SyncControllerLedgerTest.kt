@@ -160,6 +160,41 @@ class SyncControllerLedgerTest {
         assertNotNull(mac.state.devices.single().lastContactMillis)
     }
 
+    /**
+     * PRD «Compatibility»: a document the peer cannot read is rejected per plan and the round still ends DONE. Both
+     * devices name the blocked document («Actualizá la app…») instead of «Al día», until an update lets it through.
+     */
+    @Test
+    fun anUnsupportedDocumentIsNamedOnBothDevicesAndTheDeviceIsNotUpToDate() = runBlocking {
+        val mac = RealSide("Mac")
+        val phone = RealSide("Pixel")
+        val doc = WireUuid.random()
+        mac.adapter.createDoc(doc, "Notas")
+        val (_, phonePin) = pair(mac, phone)
+        share(mac, phone, listOf(doc))
+        waitUntil("up to date") { mac.state.devices.singleOrNull()?.status == SyncDeviceSummary.Status.UpToDate }
+
+        // The phone's app is older: its HELLO leaves the image type out. The Mac adds an image to «Notas».
+        phone.adapter.supportedTypes = listOf("fake.note.v1", "fake.root.v1")
+        mac.adapter.addImage(doc, WireUuid.random(), byteArrayOf(1, 2, 3))
+        mac.controller.perform(SyncServiceAction.SyncNow(phonePin))
+        fun blocked(s: RealSide) = (s.state.devices.singleOrNull()?.status as? SyncDeviceSummary.Status.Error)?.error
+            ?.takeIf { it.code == SyncUserError.Code.UNSUPPORTED_TYPE }
+        for (s in listOf(mac, phone)) {
+            waitUntil("unsupported on ${s.name}", 20_000) { blocked(s) != null }
+            assertEquals("Notas", blocked(s)?.document)
+            assertEquals(SyncUserError.Code.UNSUPPORTED_TYPE.defaultMessage, blocked(s)?.message)
+            assertTrue(s.state.devices.single().status != SyncDeviceSummary.Status.UpToDate)
+        }
+
+        // Updated: the next round delivers it and the notice goes away.
+        phone.adapter.supportedTypes = SyncFakeAdapter.ALL_TYPES
+        mac.controller.perform(SyncServiceAction.SyncNow(phonePin))
+        waitUntil("up to date after the update", 20_000) {
+            mac.state.devices.single().status == SyncDeviceSummary.Status.UpToDate && blocked(phone) == null
+        }
+    }
+
     /** PRD: either side can revoke access immediately; narrowing needs no remote approval; expanding does. */
     @Test
     fun narrowingTakesEffectAtOnceAndAnEmptySelectionRevokes() = runBlocking {

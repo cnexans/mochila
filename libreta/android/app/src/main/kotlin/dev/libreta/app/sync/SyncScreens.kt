@@ -187,9 +187,9 @@ private fun Devices(service: SyncService, state: SyncServiceState, perform: (Syn
     for (d in state.devices) {
         ListItem(
             headlineContent = { Text(d.name) },
-            supportingContent = { Text(SyncText.status(d, state.paused) + "\n" + SyncText.lastContact(d, now)) },
+            supportingContent = { Text(SyncText.deviceRow(d, state.paused, now)) },
             leadingContent = { Icon(platformIcon(d.platform), null) },
-            modifier = Modifier.clickable { onNavigate(SyncRoute.Device(d.pin)) }.testTag("sync.device.${d.pin.value.take(8)}"),
+            modifier = Modifier.clickable(role = Role.Button) { onNavigate(SyncRoute.Device(d.pin)) }.testTag("sync.device.${d.pin.value.take(8)}"),
         )
     }
     OutlinedButton({ onNavigate(SyncRoute.Pair) }, Modifier.testTag("sync.pair")) {
@@ -202,7 +202,7 @@ private fun Devices(service: SyncService, state: SyncServiceState, perform: (Syn
     // Lienzo has no other Papelera: its section is always here. Libreta's Papelera also lists them.
     val ownTrash = SyncText.APP == "Lienzo"
     if (ownTrash || state.trash.isNotEmpty()) {
-        Text("Papelera", style = MaterialTheme.typography.titleSmall)
+        Text("Papelera", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
         SyncTrashSection(service, nowMillis, showsEmpty = ownTrash)
     }
     TextButton({ perform(SyncServiceAction.SetEnabled(false)) }, Modifier.testTag("sync.disable")) { Text(SyncText.DISABLE) }
@@ -255,19 +255,22 @@ private fun Device(
     val status = d.status
     when (status) {
         is SyncDeviceSummary.Status.Syncing -> {
-            Body("Mantené ambas apps abiertas.")
+            Body(SyncText.statusDetail(d, now), Modifier.testTag("sync.detail"))
             LinearProgressIndicator(
                 progress = { SyncText.percent(status.bytes, status.of) / 100f },
                 modifier = Modifier.fillMaxWidth().testTag("sync.progress"),
             )
             Text("${SyncText.percent(status.bytes, status.of)} %", style = MaterialTheme.typography.bodySmall)
         }
-        SyncDeviceSummary.Status.Unreachable -> Offline(state, d, perform) { onNavigate(SyncRoute.Pair) }
+        SyncDeviceSummary.Status.Unreachable -> {
+            Body(SyncText.statusDetail(d, now), Modifier.testTag("sync.detail"))
+            Offline(state, d, perform) { onNavigate(SyncRoute.Pair) }
+        }
         is SyncDeviceSummary.Status.Error ->
             if (status.error.code == SyncUserError.Code.UNSUPPORTED_TYPE) UpdateNeeded(d, status.error)
             else Notice(status.error.message, Modifier.testTag("sync.deviceError"))
-        SyncDeviceSummary.Status.NoSelection -> Body("Elegí contenido para empezar.")
-        else -> Body(SyncText.lastContact(d, now))
+        // Same words as Apple's status detail (ui/README.md «Textos comunes»).
+        else -> Body(SyncText.statusDetail(d, now), Modifier.testTag("sync.detail"))
     }
     val syncing = status is SyncDeviceSummary.Status.Syncing
     // While the offer waits, name what was offered (prototype: the selected items), not «Sin acceso».
@@ -347,7 +350,7 @@ private fun Device(
         "forget" -> Confirm(
             "¿Olvidar ${d.name}?", "Se revocará el acceso. Las copias locales seguirán disponibles.", "Olvidar",
             onDismiss = { confirm = null },
-        ) { confirm = null; perform(SyncServiceAction.Forget(d.pin)); onNavigate(SyncRoute.Devices) }
+        ) { confirm = null; perform(SyncServiceAction.Forget(d.pin)); onNavigate(SyncRoute.Pair) } // ui/README: back to pairing, as Apple
         "revoke" -> Confirm(
             "¿Quitar el acceso de ${d.name}?", "Dejan de sincronizarse. Las copias locales se conservan en ambos dispositivos.", "Quitar acceso",
             onDismiss = { confirm = null },
@@ -392,11 +395,12 @@ private fun Selection(p: SyncProposalState, granted: Set<dev.mochila.sync.WireUu
     Title("Qué sincronizar")
     Body("Ambos dispositivos podrán editar, restaurar y eliminar lo seleccionado. Quitar el acceso conserva las copias locales.")
     if (p.incoming.isNotEmpty()) {
-        Text("Desde ${p.peerName}", style = MaterialTheme.typography.titleSmall)
+        // As Apple: the receive header only when both directions are listed.
+        if (p.outgoing.isNotEmpty()) Text(SyncText.receiveFrom(p.peerName), style = MaterialTheme.typography.titleSmall)
         SelectionItems(p, p.incoming, incoming = true, perform)
     }
     if (p.outgoing.isNotEmpty()) {
-        Text("Desde este dispositivo", style = MaterialTheme.typography.titleSmall)
+        Text(SyncText.sendTo(p.peerName), style = MaterialTheme.typography.titleSmall)
         SelectionItems(p, p.outgoing, incoming = false, perform)
     }
     if (p.duplicates.isNotEmpty()) Duplicates(p, perform)
@@ -414,15 +418,16 @@ private fun Approval(p: SyncProposalState, perform: (SyncServiceAction) -> Unit)
     Title(SyncText.approvalTitle(p.peerName))
     Body(SyncText.approvalDetail(p.peerName))
     Column(Modifier.fillMaxWidth().testTag("sync.approval")) {
-        if (p.incoming.isNotEmpty() && p.outgoing.isNotEmpty()) Text("Desde ${p.peerName}", style = MaterialTheme.typography.titleSmall)
+        if (p.incoming.isNotEmpty() && p.outgoing.isNotEmpty()) Text(SyncText.receiveFrom(p.peerName), style = MaterialTheme.typography.titleSmall)
         ReadOnlyItems(p.incoming, incoming = true)
         if (p.outgoing.isNotEmpty()) {
-            Text("Desde este dispositivo", style = MaterialTheme.typography.titleSmall)
+            Text(SyncText.sendTo(p.peerName), style = MaterialTheme.typography.titleSmall)
             ReadOnlyItems(p.outgoing, incoming = false)
         }
     }
     if (p.duplicates.isNotEmpty()) Duplicates(p, perform)
-    Capacity(p)
+    // Read-only: a deficit asks the proposer to reduce the selection instead of this side.
+    Capacity(p, proposer = p.peerName)
     val blocked = SyncText.selectedCount(p) > 0 && !p.canApprove
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton({ perform(SyncServiceAction.CancelSelection(p.peer)) }, Modifier.testTag("sync.selection.cancel")) { Text("Rechazar") }
@@ -461,12 +466,12 @@ private fun ReadOnlyItems(items: List<SyncSelectionItem>, incoming: Boolean) {
 }
 
 @Composable
-private fun Capacity(p: SyncProposalState) {
+private fun Capacity(p: SyncProposalState, proposer: String? = null) {
     Card(Modifier.fillMaxWidth().testTag("sync.capacity")) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (c in listOfNotNull(p.local, p.remote)) {
                 Text(SyncText.capacity(c), style = MaterialTheme.typography.bodyMedium)
-                SyncText.deficit(c)?.let {
+                SyncText.deficit(c, proposer)?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("sync.deficit"))
                 }
             }
@@ -580,7 +585,7 @@ private fun SelectionItems(p: SyncProposalState, items: List<SyncSelectionItem>,
 // MARK: Pairing
 
 /**
- * Shows «Sin cámara: comparar un código numérico». On in the product, as on Apple (Carlos, 2026-12-17; REVIEW.md «Code
+ * Shows «Comparar código de verificación». On in the product, as on Apple (Carlos, 2026-12-17; REVIEW.md «Code
  * pairing gate»); a host may still hide it.
  */
 val LocalSyncCodePairing = staticCompositionLocalOf { true }
@@ -610,28 +615,30 @@ private fun Pairing(
             Body("Apuntá la cámara al código QR del otro dispositivo.")
             scanner({ text ->
                 val method = decodeQr(text)
-                if (method == null) scanError = "Ese código no es para vincular ${SyncText.APP}." else { scanning = false; scanError = null; perform(SyncServiceAction.StartPairing(method)) }
+                if (method == null) scanError = SyncText.QR_REJECTED else { scanning = false; scanError = null; perform(SyncServiceAction.StartPairing(method)) }
             }, { scanning = false })
             scanError?.let { Notice(it, Modifier.testTag("sync.scanError")) }
         } else {
             Body(SyncText.PAIR_BODY)
-            Button({ perform(SyncServiceAction.StartPairing(SyncPairingMethod.ShowQr)) }, Modifier.fillMaxWidth().testTag("sync.pair.showQr")) { Text("Mostrar código QR") }
-            OutlinedButton({ scanning = true }, Modifier.fillMaxWidth().testTag("sync.pair.scan")) { Text("Escanear código") }
+            Button({ perform(SyncServiceAction.StartPairing(SyncPairingMethod.ShowQr)) }, Modifier.fillMaxWidth().testTag("sync.pair.showQr")) { Text(SyncText.SHOW_QR) }
+            OutlinedButton({ scanning = true }, Modifier.fillMaxWidth().testTag("sync.pair.scan")) { Text(SyncText.SCAN_QR) }
             // Code (SAS) pairing, offered on every platform (REVIEW.md «Code pairing gate»).
             if (LocalSyncCodePairing.current) {
                 TextButton({ perform(SyncServiceAction.StartPairing(SyncPairingMethod.Code)) }, Modifier.fillMaxWidth().testTag("sync.pair.code")) {
-                    Text("Sin cámara: comparar un código numérico")
+                    Text(SyncText.COMPARE_CODE)
                 }
             }
+            Body(SyncText.PAIRING_IS_SAFE, Modifier.testTag("sync.pair.safe"))
         }
         is SyncPairingState.ShowingQr -> {
-            Body("Escaneá este código con ${SyncText.APP} en el otro dispositivo.")
+            Body(SyncText.SCAN_HINT)
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { QrImage(p.qrText, Modifier.size(240.dp).testTag("sync.qr")) }
             var nowMs by remember(p.expiresAtMillis) { mutableStateOf(System.currentTimeMillis()) }
             LaunchedEffect(p.expiresAtMillis) {
                 while (nowMs < p.expiresAtMillis) { delay(1_000); nowMs = System.currentTimeMillis() }
             }
             Text(SyncText.expiry(p.expiresAtMillis - nowMs), Modifier.testTag("sync.qr.expiry"), style = MaterialTheme.typography.bodySmall)
+            Body(SyncText.PAIRING_IS_SAFE)
             OutlinedButton(cancel, Modifier.testTag("sync.pair.cancel")) { Text("Cancelar") }
         }
         is SyncPairingState.Connecting -> {
@@ -646,10 +653,11 @@ private fun Pairing(
             Body("Comprobá que ${p.peerName} muestre el mismo código.")
             Text("Código de verificación", style = MaterialTheme.typography.labelLarge)
             Text(
-                p.code.toString(), Modifier.testTag("sync.sas"),
+                p.code.toString(), Modifier.testTag("sync.sas").semantics { contentDescription = SyncText.spokenCode(p.code) },
                 style = MaterialTheme.typography.displaySmall.copy(fontFamily = FontFamily.Monospace, letterSpacing = 4.sp),
             )
-            Body("Vincular no comparte archivos. Elegí el contenido en el siguiente paso.")
+            Text(SyncText.CODE_WINDOW, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Body(SyncText.PAIRING_IS_SAFE)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton({ perform(SyncServiceAction.ConfirmCode(false)) }, Modifier.testTag("sync.sas.reject")) { Text("No coinciden") }
                 Button({ perform(SyncServiceAction.ConfirmCode(true)) }, Modifier.testTag("sync.sas.accept")) { Text("Los códigos coinciden") }
@@ -658,7 +666,7 @@ private fun Pairing(
         is SyncPairingState.ApprovingPeer -> {
             // Each screen approves the other device before it is trusted (RFC «Connection lifecycle» 3).
             Body("${p.peerName} (${platformName(p.platform)}) quiere vincularse con este dispositivo. Aprobalo solo si es tuyo y lo tenés delante.", Modifier.testTag("sync.approvingPeer"))
-            Body("Vincular no comparte archivos. Elegí el contenido en el siguiente paso.")
+            Body(SyncText.PAIRING_IS_SAFE)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton({ perform(SyncServiceAction.ConfirmCode(false)) }, Modifier.testTag("sync.pair.reject")) { Text("Rechazar") }
                 Button({ perform(SyncServiceAction.ConfirmCode(true)) }, Modifier.testTag("sync.pair.accept")) { Text("Vincular") }

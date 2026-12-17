@@ -147,10 +147,10 @@ object SyncStateText {
         Offline.NETWORK_ISOLATED ->
             "La red no permite conexiones entre dispositivos (pasa en algunas redes públicas o de invitados). Conectá ambos al punto de acceso de tu teléfono o a otra red. Los cambios pendientes se conservan."
         Offline.NOT_FOUND ->
-            "Conectá ambos dispositivos a la misma red o al punto de acceso de tu teléfono. Permití el acceso a la red local y abrí ${SyncText.APP} en ambos."
+            "Conectá ambos dispositivos a la misma red o al punto de acceso de tu teléfono. Permití el acceso a la red local y abrí ${SyncText.APP} en ambos. Los cambios pendientes se conservan."
     }
 
-    fun stillUnreachable(peerName: String) = "No se encontró $peerName. Revisá si la red permite conexiones entre dispositivos."
+    fun stillUnreachable(peerName: String) = "No se encontró $peerName. Revisá si la red permite conexiones entre dispositivos. Los cambios pendientes se conservan."
 
     fun scopeExit(d: SyncDetachedItem) =
         "${d.title} salió de la selección en ${d.peerName}. La copia de este dispositivo se conserva y ya no se sincroniza con ${d.peerName}."

@@ -512,8 +512,23 @@ class SyncController(
                     }
                 }
                 is SyncSessionEvent.Outcome -> {
-                    // A scope exit: the document left the pair's selection on the other device; the copy stays, detached.
                     val r = running ?: return
+                    val rejected = (event.outcome as? dev.mochila.sync.SyncReceiptOutcome.Rejected)?.code
+                    if (rejected == SyncErrorCode.UNSUPPORTED_TYPE || rejected == SyncErrorCode.NO_SPACE) {
+                        // A plan refused per document: the round still ends DONE, so the device would otherwise read
+                        // «Al día» while that document stays blocked. Name it (PRD «Compatibility»); the next round
+                        // clears it at its start and reports it again while it stays blocked (Swift twin).
+                        val title = runCatching { r.adapter.title(event.doc) }.getOrNull()
+                        val message = if (rejected == SyncErrorCode.NO_SPACE && event.direction == dev.mochila.sync.SyncPlanDirection.OUTGOING) {
+                            val name = runCatching { r.store.peer(peer)?.name }.getOrNull() ?: "el otro dispositivo"
+                            "Sin espacio en $name. Reducí la selección o liberá espacio en $name."
+                        } else errorCode(rejected).defaultMessage
+                        val e = SyncUserError(code = errorCode(rejected), peer = peer, message = message, document = title)
+                        synchronized(lock) { deviceErrors[peer] = e }
+                        scope.launch { refresh() }
+                        return
+                    }
+                    // A scope exit: the document left the pair's selection on the other device; the copy stays, detached.
                     if (event.direction != dev.mochila.sync.SyncPlanDirection.INCOMING || event.outcome != dev.mochila.sync.SyncReceiptOutcome.Committed) return
                     if (runCatching { r.store.heads(event.doc).firstOrNull()?.kind }.getOrNull() != dev.mochila.sync.SyncHeadKind.EXIT) return
                     val name = runCatching { r.store.peer(peer)?.name }.getOrNull() ?: "Otro dispositivo"

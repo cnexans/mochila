@@ -72,7 +72,9 @@ class SyncStateTextTest {
         assertTrue(texts[0].contains("Ajustes"))
         assertTrue(texts[1].contains("punto de acceso"))
         assertFalse(texts[1].contains("Ajustes"))
-        assertEquals("No se encontró iPad. Revisá si la red permite conexiones entre dispositivos.", SyncStateText.stillUnreachable("iPad"))
+        assertEquals("No se encontró iPad. Revisá si la red permite conexiones entre dispositivos. Los cambios pendientes se conservan.", SyncStateText.stillUnreachable("iPad"))
+        // PRD «Phone hotspot»: a paired device that cannot be reached is always NOT_FOUND; queued work is kept.
+        assertTrue(texts[2].endsWith("Los cambios pendientes se conservan."))
         // PRD «Phone hotspot»: how to switch networks, and queued work is kept.
         assertTrue(dev.mochila.sync.SyncUserError.Code.NETWORK_ISOLATED.defaultMessage.endsWith("los cambios pendientes se conservan."))
     }

@@ -43,6 +43,13 @@ final class SyncUITests: XCTestCase {
         XCTAssertEqual(SyncText.capacity(local), "Mi iPad · A descargar 50 MB · Necesita 70 MB · Libres 60 MB")
         XCTAssertEqual(SyncText.deficit(local), "Faltan 10 MB en Mi iPad. Reducí la selección o liberá espacio.")
         XCTAssertNil(SyncText.deficit(p.remote!))
+        // The read-only approval cannot reduce the proposer's selection: it asks the proposer.
+        XCTAssertEqual(SyncText.deficit(local, proposer: "Mac"),
+                       "Faltan 10 MB en Mi iPad. Liberá espacio o pedí a Mac que reduzca la selección.")
+        var remote = local
+        remote.deviceName = "Mac"
+        XCTAssertEqual(SyncText.deficit(remote, proposer: "Mac"),
+                       "Faltan 10 MB en Mac. Pedí a Mac que reduzca la selección o libere espacio.")
         XCTAssertEqual(SyncText.freeSpace(bytes: 32_500_000_000), "32 GB disponibles")
         XCTAssertEqual(SyncText.freeSpace(bytes: 850_000_000), "850 MB disponibles")
     }
@@ -314,7 +321,9 @@ final class SyncUITests: XCTestCase {
         XCTAssertTrue(texts[1].contains("punto de acceso"))
         XCTAssertFalse(texts[1].contains("Ajustes"))
         XCTAssertEqual(SyncStateText.stillUnreachable(peerName: "iPad"),
-                       "No se encontró iPad. Revisá si la red permite conexiones entre dispositivos.")
+                       "No se encontró iPad. Revisá si la red permite conexiones entre dispositivos. Los cambios pendientes se conservan.")
+        // PRD «Phone hotspot»: a paired device that cannot be reached is always .notFound; queued work is kept.
+        XCTAssertTrue(texts[2].hasSuffix("Los cambios pendientes se conservan."))
     }
 
     @MainActor
