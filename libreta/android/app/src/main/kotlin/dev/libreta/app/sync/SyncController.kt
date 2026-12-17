@@ -9,6 +9,7 @@ import dev.mochila.sync.SyncConnector
 import dev.mochila.sync.SyncConsentState
 import dev.mochila.sync.SyncDefaultCapacityEstimator
 import dev.mochila.sync.SyncDeviceSummary
+import dev.mochila.sync.SyncDiagnosticValue
 import dev.mochila.sync.SyncDiagnostics
 import dev.mochila.sync.SyncDiscoveredService
 import dev.mochila.sync.SyncDiscovery
@@ -354,10 +355,29 @@ class SyncController(
                 progress.remove(peer)
             }
         }
+        // `sync session peer=… end=… sent=n received=n bytesIn=n bytesOut=n`: the session's document (binary) bytes,
+        // which the e2e harness reads to check that a repeat moves nothing.
+        env.diagnostics.record(
+            "session",
+            "peer" to SyncDiagnosticValue.Peer(peer),
+            "end" to SyncDiagnosticValue.Code(endCode(summary.end)),
+            "sent" to SyncDiagnosticValue.Count(summary.sent.size.toLong()),
+            "received" to SyncDiagnosticValue.Count(summary.received.size.toLong()),
+            "bytesIn" to SyncDiagnosticValue.Count(summary.bytesIn),
+            "bytesOut" to SyncDiagnosticValue.Count(summary.bytesOut),
+        )
         val failure = userError(summary.end, peer)
         synchronized(lock) { if (failure != null) deviceErrors[peer] = failure }
         refresh()
         if (summary.end != SyncSessionSummary.End.Done) throw IllegalStateException("round ended: ${summary.end::class.simpleName}")
+    }
+
+    private fun endCode(end: SyncSessionSummary.End): String = when (end) {
+        SyncSessionSummary.End.Done -> "done"
+        SyncSessionSummary.End.Cancelled -> "cancelled"
+        SyncSessionSummary.End.TimedOut -> "timedOut"
+        is SyncSessionSummary.End.Error -> "error." + end.code.wire
+        is SyncSessionSummary.End.Transport -> "transport"
     }
 
     private fun userError(end: SyncSessionSummary.End, peer: Sha256Hex): SyncUserError? = when (end) {

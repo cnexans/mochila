@@ -572,6 +572,13 @@ public final class SyncController: SyncService {
     func sessionEnded(peer: SHA256Hex, summary: SyncSessionSummary) {
         sessions[peer] = nil
         progress[peer] = nil
+        // `sync session peer=… end=… sent=n received=n bytesIn=n bytesOut=n`: the document (binary) bytes of the
+        // session, which the e2e harness reads to check that a repeat moves nothing.
+        dependencies.diagnostics.record("session", [
+            ("peer", .peer(peer)), ("end", .code(Self.endCode(summary.end))),
+            ("sent", .count(summary.sent.count)), ("received", .count(summary.received.count)),
+            ("bytesIn", .count(summary.bytesIn)), ("bytesOut", .count(summary.bytesOut)),
+        ])
         switch summary.end {
         case .done:
             try? store?.recordContact(pin: peer, at: dependencies.now())
@@ -583,6 +590,16 @@ public final class SyncController: SyncService {
         let committed = summary.received.filter { $0.value == .committed }.map(\.key)
         if !committed.isEmpty { onCommitted?(committed.sorted()) }
         refresh()
+    }
+
+    static func endCode(_ end: SyncSessionSummary.End) -> String {
+        switch end {
+        case .done: "done"
+        case .cancelled: "cancelled"
+        case .timedOut: "timedOut"
+        case .error(let code): "error." + code.rawValue
+        case .transport: "transport"
+        }
     }
 
     func sessionEvent(peer: SHA256Hex, _ event: SyncSessionEvent) {

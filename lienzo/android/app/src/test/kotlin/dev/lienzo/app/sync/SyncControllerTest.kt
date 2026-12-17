@@ -17,6 +17,7 @@ import dev.mochila.sync.net.SyncCertificate
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import dev.mochila.sync.SyncDiagnostics
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,6 +44,7 @@ class SyncControllerTest {
         val created = AtomicInteger()
         val free = FixedFreeSpace(10_000_000_000)
         val staging: File = Files.createTempDirectory("sync-staging").toFile()
+        val diagnostics = SyncDiagnostics()
         val controller = SyncController(
             "lienzo",
             SyncController.Environment(
@@ -58,6 +60,7 @@ class SyncControllerTest {
                 deviceName = { name },
                 localEndpoints = { port -> listOf(SyncEndpoint("127.0.0.1", port)) },
                 changePollMillis = 50,
+                diagnostics = diagnostics,
             ),
         )
     }
@@ -237,5 +240,9 @@ class SyncControllerTest {
         phone.adapter.generationValue += 1
         // DurableWrite is debounced (2 s), then the engine dials the endpoint remembered from the QR.
         waitUntil("a round after the write", timeoutMillis = 6_000) { phone.connector.connects.get() > before }
+        // Each session leaves its document bytes in the redacted diagnostics (read by the e2e harness).
+        waitUntil("session diagnostics", timeoutMillis = 10_000) { phone.diagnostics.recent.any { it.startsWith("sync session ") } }
+        val line = phone.diagnostics.recent.last { it.startsWith("sync session ") }
+        assertTrue(line, Regex("""^sync session peer=peer-[0-9a-f]+ end=\S+ sent=\d+ received=\d+ bytesIn=\d+ bytesOut=\d+$""").matches(line))
     }
 }
