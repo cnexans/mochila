@@ -94,7 +94,7 @@ e2e-ipad: project
 	mkdir -p "$(ARTIFACTS)"; \
 	result="$(ARTIFACTS)/LienzoPadUITests-$$(date +%Y%m%d-%H%M%S).xcresult"; \
 	status=0; \
-	TEST_RUNNER_LIENZO_CA16_DIR="$$dir" TEST_RUNNER_LIENZO_ALLOW_SHARE_SKIP="$(LIENZO_ALLOW_SHARE_SKIP)" \
+	TEST_RUNNER_LIENZO_CA16_DIR="$$dir" TEST_RUNNER_LIENZO_ALLOW_SHARE_SKIP="$(LIENZO_ALLOW_SHARE_SKIP)" TEST_RUNNER_LIENZO_SYNC_SHOTS="$(ARTIFACTS)/sync-ipad" \
 		$(IPAD_XCODEBUILD) -resultBundlePath "$$result" $(IPAD_UI_TIMEOUTS) \
 		-only-testing:LienzoPadUITests test-without-building || status=$$?; \
 	rmdir "$(IPAD_UI_LOCK)" 2>/dev/null || true; \

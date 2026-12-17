@@ -57,8 +57,14 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_mochila._tcp</string>
+	</array>
 	<key>NSHumanReadableCopyright</key>
 	<string>Lienzo</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Lienzo usa la red local para encontrar tus dispositivos vinculados y sincronizar los tableros que elijas. Nada sale de tu red.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>UTExportedTypeDeclarations</key>
