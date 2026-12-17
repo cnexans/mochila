@@ -24,12 +24,25 @@ object SyncText {
 
     const val TITLE = "Mis dispositivos"
     const val PAIR = "Vincular dispositivo"
-    const val ENABLE = "Activar sincronización"
+    const val ENABLE = "Activar sincronización local"
     const val DISABLE = "Desactivar sincronización"
     const val CONSENT_BODY =
         "Sincronizá tus $DOCUMENTS entre tus propios dispositivos en la misma red local o el punto de acceso de tu teléfono. " +
             "No hay servidor ni cuenta: los dispositivos se conectan entre sí. Hasta que la actives, $APP no usa la red local."
-    const val PAIR_BODY = "Abrí $TITLE → $PAIR en $APP en el otro dispositivo. Vincular no comparte archivos: elegí el contenido en el siguiente paso."
+    const val PAIR_BODY = "Abrí «$TITLE → $PAIR» en $APP en el otro dispositivo. Conectá ambos a la misma red o al punto de acceso de tu teléfono."
+
+    /** Pairing words shared with Apple's SyncScreen (ui/README.md «Textos comunes»: same words on both platforms). */
+    const val PAIRING_IS_SAFE = "Vincular no comparte archivos. Elegí el contenido en el siguiente paso."
+    const val SHOW_QR = "Mostrar código QR"
+    const val SCAN_QR = "Escanear código QR"
+    const val COMPARE_CODE = "Comparar código de verificación"
+    const val CODE_WINDOW = "Tenés dos minutos para confirmar."
+    const val SCAN_HINT = "Escaneá el código con $APP en el otro dispositivo, desde «$PAIR → $SCAN_QR»."
+    const val QR_REJECTED = "Ese código QR no es de $APP. Abrí «$PAIR» en $APP en el otro dispositivo."
+
+    /** The direction headers of «Qué sincronizar» and of a peer's proposal (Apple: «Recibir de iPad» / «Enviar a iPad»). */
+    fun receiveFrom(peerName: String) = "Recibir de $peerName"
+    fun sendTo(peerName: String) = "Enviar a $peerName"
     const val NO_DEVICES = "Todavía no vinculaste ningún dispositivo."
 
     fun platform(p: SyncPlatform) = when (p) {
@@ -192,7 +205,7 @@ object SyncText {
     /** The scanner fallback; code pairing is offered only while it is enabled. */
     fun scannerUnavailable(codePairing: Boolean) =
         "Este dispositivo no puede escanear códigos QR. Mostrá el código QR en este dispositivo y escanealo desde el otro" +
-            (if (codePairing) ", o compará un código numérico." else ".")
+            (if (codePairing) ", o usá «$COMPARE_CODE»." else ".")
 
     fun percent(bytes: Long, of: Long): Int = if (of <= 0) 0 else ((bytes * 100) / of).toInt().coerceIn(0, 100)
 

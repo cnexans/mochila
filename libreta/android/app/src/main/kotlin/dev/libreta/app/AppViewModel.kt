@@ -107,8 +107,8 @@ data class LibraryState(
             LibraryFilter.Favorites -> "Favoritas"
             LibraryFilter.Recent -> "Recientes"
             LibraryFilter.Trash -> "Papelera"
-            LibraryFilter.Devices, is LibraryFilter.Device -> "Mis dispositivos"
-            LibraryFilter.Pair -> "Vincular dispositivo"
+            // «Vincular dispositivo» is the pairing page's own heading: the bar names the destination, as in Lienzo.
+            LibraryFilter.Devices, is LibraryFilter.Device, LibraryFilter.Pair -> "Mis dispositivos"
             is LibraryFilter.InFolder -> folders.firstOrNull { it.id == f.folderId }?.title ?: "Carpeta"
         }
 }

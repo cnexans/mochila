@@ -58,6 +58,21 @@ class SyncTextTest {
         assertEquals("Quedan 29 días", SyncText.remaining(state(Scenario.TRASH).trash.single().expiresAtMillis, now))
     }
 
+    /** ui/README.md «Textos comunes»: pairing, consent and selection words are Apple's (SyncScreen.swift). */
+    @Test
+    fun pairingConsentAndSelectionUseApplesWords() {
+        assertEquals("Activar sincronización local", SyncText.ENABLE)
+        assertEquals("Escanear código QR", SyncText.SCAN_QR)
+        assertEquals("Comparar código de verificación", SyncText.COMPARE_CODE)
+        assertEquals("Tenés dos minutos para confirmar.", SyncText.CODE_WINDOW)
+        assertEquals("Vincular no comparte archivos. Elegí el contenido en el siguiente paso.", SyncText.PAIRING_IS_SAFE)
+        assertEquals("Ese código QR no es de Lienzo. Abrí «Vincular dispositivo» en Lienzo en el otro dispositivo.", SyncText.QR_REJECTED)
+        assertEquals("Escaneá el código con Lienzo en el otro dispositivo, desde «Vincular dispositivo → Escanear código QR».", SyncText.SCAN_HINT)
+        assertEquals("Abrí «Mis dispositivos → Vincular dispositivo» en Lienzo en el otro dispositivo. Conectá ambos a la misma red o al punto de acceso de tu teléfono.", SyncText.PAIR_BODY)
+        assertEquals("Recibir de iPad", SyncText.receiveFrom("iPad"))
+        assertEquals("Enviar a iPad", SyncText.sendTo("iPad"))
+    }
+
     @Test
     fun consentIsOffByDefault() {
         assertEquals(SyncConsentState.OFF, SyncServices.service().state.value.consent)
@@ -142,8 +157,8 @@ class SyncTextTest {
         // The app noun, like Apple and ui/README.md («2 tableros esperan…»), never «documentos».
         assertEquals("1 tablero", SyncText.documents(1))
         assertEquals("3 tableros", SyncText.documents(3))
-        assertFalse("no code pairing offered while it is off", SyncText.scannerUnavailable(false).contains("código numérico"))
-        assertTrue(SyncText.scannerUnavailable(true).contains("código numérico"))
+        assertFalse("no code pairing offered while it is off", SyncText.scannerUnavailable(false).contains("Comparar código de verificación"))
+        assertTrue(SyncText.scannerUnavailable(true).contains("Comparar código de verificación"))
     }
 
     /** PRD «Existing libraries»: look-alikes are named before approving and stay separate until linked. */
