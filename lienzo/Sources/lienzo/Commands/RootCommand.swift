@@ -21,7 +21,7 @@ struct LienzoCommand: ParsableCommand {
             TreeCommand.self, LsCommand.self, CatCommand.self, NeighborsCommand.self, BacklinksCommand.self, PathCommand.self,
             LayoutCommand.self, ApplyCommand.self, ImportCommand.self, ExportCommand.self, SearchCommand.self,
             ActivityCommand.self, UndoCommand.self, BatchesCommand.self, AcceptCommand.self, DiscardCommand.self,
-            WatchCommand.self, OpenCommand.self, MCPCommand.self, SkillCommand.self, VersionCommand.self, SyncCommand.self,
+            WatchCommand.self, OpenCommand.self, MCPCommand.self, SkillCommand.self, VersionCommand.self, SyncCommand.self, TrashCommand.self,
         ])
 }
 

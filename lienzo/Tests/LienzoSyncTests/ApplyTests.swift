@@ -217,5 +217,15 @@ final class ApplyTests: LienzoSyncTestCase {
         XCTAssertEqual(try b.apply(deletion, from: adapter), .applied)
         XCTAssertNil(try b.store.board(local))
         XCTAssertNotNil(try b.store.board(local, includeDeleted: true), "soft-deleted, recoverable")
+        // M28: the synced deletion is in B's trash; the adapter restores it with the same content.
+        XCTAssertEqual(try b.store.trashList().map(\.entityId), [local])
+        try b.adapter.restore(doc: doc)
+        XCTAssertNotNil(try b.store.board(local))
+        XCTAssertEqual(SyncFixtures.summary(try b.export(doc, rev: rev, author: author, visible: visible)), SyncFixtures.summary(r))
+        try b.adapter.restore(doc: doc)  // idempotent
+        try b.store.write(actor: Actor.user) { _ = try $0.deleteBoard(local) }
+        try b.adapter.purge(doc: doc)
+        XCTAssertEqual(try b.store.trashList(), [])
+        XCTAssertThrowsError(try b.adapter.restore(doc: doc))
     }
 }

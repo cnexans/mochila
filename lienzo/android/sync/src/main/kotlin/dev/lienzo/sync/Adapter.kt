@@ -1,5 +1,11 @@
 package dev.lienzo.sync
 
+import dev.lienzo.core.Actor
+import dev.lienzo.core.TrashEntry
+import dev.lienzo.core.purgeTrash
+import dev.lienzo.core.restoreTrash
+import dev.lienzo.core.trashEntryForEntity
+import dev.lienzo.core.trashList
 import dev.lienzo.core.ItemKind
 import dev.lienzo.core.LienzoStore
 import dev.lienzo.core.SyncStructuralType
@@ -143,11 +149,17 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
     }
 
     override fun restore(doc: WireUuid) {
-        throw SyncNotImplemented("LienzoSyncAdapter.restore (M28)")
+        val local = ids.local(LienzoSyncIds.Kind.BOARD, doc) ?: return
+        if (store.board(local) != null) return
+        val entry = store.trashEntryForEntity(local) ?: throw SyncAdapterException(SyncErrorCode.INVALID_OBJECT, "restore.doc")
+        store.write(Actor.USER, "restaurar de la papelera") { it.restoreTrash(entry.id) }
     }
 
     override fun purge(doc: WireUuid) {
-        throw SyncNotImplemented("LienzoSyncAdapter.purge (M28)")
+        val local = ids.local(LienzoSyncIds.Kind.BOARD, doc) ?: return
+        store.write(Actor.USER, "vaciar papelera") { w ->
+            for (entry in store.trashList()) if (entry.entity == TrashEntry.Entity.BOARD && entry.entityId == local) w.purgeTrash(entry.id)
+        }
     }
 
     companion object {

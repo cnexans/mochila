@@ -167,11 +167,19 @@ public final class LienzoSyncAdapter: SyncAdapter {
     // MARK: Trash
 
     public func restore(doc: WireUUID) throws {
-        throw SyncNotImplemented("LienzoSyncAdapter.restore (M28)")
+        // A board that is live already (restored by an earlier attempt) needs nothing.
+        guard let local = try ids.local(.board, doc), try store.board(local) == nil else { return }
+        guard let entry = try store.trashEntry(forEntity: local) else {
+            throw SyncAdapterError(.invalidObject, "restore.doc")
+        }
+        try store.write(actor: Actor.user, intent: "restaurar de la papelera") { _ = try $0.restoreTrash(entry.id) }
     }
 
     public func purge(doc: WireUUID) throws {
-        throw SyncNotImplemented("LienzoSyncAdapter.purge (M28)")
+        guard let local = try ids.local(.board, doc) else { return }
+        try store.write(actor: Actor.user, intent: "vaciar papelera") { w in
+            for entry in try self.store.trashList() where entry.entity == .board && entry.entityId == local { try w.purgeTrash(entry.id) }
+        }
     }
 }
 

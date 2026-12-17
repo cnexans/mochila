@@ -47,6 +47,8 @@ public final class Writer {
     /// Boards (sync documents) whose synced rows this write changed: recorded in `sync_dirty` by `finish` while
     /// sync tracking is on. Column-child x/y (`layoutColumn`) and the derived indexes never add to it.
     var syncDirtyBoards: Set<String> = []
+    /// Entities this write soft-deleted, in order: `finish` groups them into trash entries (`recordTrash`).
+    var deletedInWrite: [(entity: EntityType, id: String)] = []
 
     init(store: LienzoStore, actor: String, intent: String?, continuing batchId: String? = nil) {
         self.store = store
@@ -132,6 +134,8 @@ public final class Writer {
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, [batchId, boardId, entity.rawValue, id, op.rawValue, actor, beforeJSON, afterJSON, Date()])
         changeCount += 1
+        // Undo and discard of pending work revert creations: those are not user deletions and never reach the trash.
+        if op == .delete, undoOf == nil, revertingPendingDepth == 0 { deletedInWrite.append((entity, id)) }
     }
 
     /// Writes a board row (insert or update), bumping version and recording the change.
@@ -351,6 +355,7 @@ public final class Writer {
     /// Called by the store before commit: refreshes wiki links and stores the batch row.
     func finish() throws {
         try refreshWikiLinks()
+        try recordTrash()
         try recordSyncDirty()
         guard changeCount > 0 else { return }
         let status: BatchStatus = pendingByPermission ? .pending : .applied

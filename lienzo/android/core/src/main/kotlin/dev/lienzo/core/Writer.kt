@@ -26,6 +26,8 @@ class Writer internal constructor(val store: LienzoStore, val actor: String, var
      * tracking is on. Column-child x/y ([layoutColumn]) and the derived indexes never add to it.
      */
     internal val syncDirtyBoards = java.util.TreeSet<String>()
+    /** Entities this write soft-deleted, in order: `finish` groups them into trash entries (`recordTrash`). */
+    internal val deletedInWrite = ArrayList<Pair<EntityType, String>>()
     private var pendingByPermission = false
     internal var undoOf: String? = null
     internal var modifiedOtherRows = false
@@ -129,6 +131,8 @@ class Writer internal constructor(val store: LienzoStore, val actor: String, var
             LienzoClock.now(),
         )
         changeCount++
+        // Undo and discard of pending work revert creations: those are not user deletions and never reach the trash.
+        if (op == ChangeOp.DELETE && undoOf == null && revertingPendingDepth == 0) deletedInWrite.add(entity to id)
     }
 
     internal fun commit(board: Board, before: Board?): Board {
@@ -346,6 +350,7 @@ class Writer internal constructor(val store: LienzoStore, val actor: String, var
 
     internal fun finish() {
         refreshWikiLinks()
+        recordTrash()
         recordSyncDirty()
         if (changeCount == 0) return
         val status = if (pendingByPermission) BatchStatus.PENDING else BatchStatus.APPLIED

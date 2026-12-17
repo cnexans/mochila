@@ -9,6 +9,7 @@ import dev.lienzo.core.NewItem
 import dev.lienzo.core.addItem
 import dev.lienzo.core.deleteBoard
 import dev.lienzo.core.syncGeneration
+import dev.lienzo.core.trashList
 import dev.mochila.sync.Sha256Hex
 import dev.mochila.sync.SyncAdapterException
 import dev.mochila.sync.SyncApplyOutcome
@@ -227,6 +228,16 @@ class ApplyTest {
         assertEquals(SyncApplyOutcome.APPLIED, b.apply(deletion, a.adapter))
         assertNull(b.store.board(local))
         assertNotNull(b.store.board(local, includeDeleted = true))
+        // M28: the synced deletion is in B's trash; the adapter restores it with the same content.
+        assertEquals(listOf(local), b.store.trashList().map { it.entityId })
+        b.adapter.restore(doc)
+        assertNotNull(b.store.board(local))
+        assertEquals(SyncFixtures.summary(r), SyncFixtures.summary(b.export(doc, rev, author, visible)))
+        b.adapter.restore(doc)
+        b.store.write(Actor.USER) { it.deleteBoard(local) }
+        b.adapter.purge(doc)
+        assertTrue(b.store.trashList().isEmpty())
+        expectCode(SyncErrorCode.INVALID_OBJECT) { b.adapter.restore(doc) }
     }
 
     // MARK: Swift CLI interop (make sync-interop)
