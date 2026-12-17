@@ -99,4 +99,23 @@ public protocol SyncStore: SyncTrustStore {
     func saveTrashMarker(_ marker: SyncTrashMarker) throws
     /// Marks payloads older than the retention as not restorable and returns the affected documents. Markers stay.
     func expireTrash(now: Date) throws -> [WireUUID]
+
+    // MARK: Engine bookkeeping (added by the engine track; defaulted so other conformers still compile)
+
+    /// Every grant row for the peer, oldest first: at most one active agreement plus pending or revoked epochs.
+    func grants(peer: SHA256Hex) throws -> [SyncGrant]
+    /// The adapter generation up to which local changes were captured as revisions.
+    func generationCursor() throws -> Int64
+    func setGenerationCursor(_ generation: Int64) throws
+    /// Records ancestry learned from HISTORY (no kind or author); `ancestry` walks these too.
+    func saveHistory(doc: WireUUID, records: [SyncRevisionRecord]) throws
+}
+
+extension SyncStore {
+    public func grants(peer: SHA256Hex) throws -> [SyncGrant] { try grant(peer: peer).map { [$0] } ?? [] }
+    public func generationCursor() throws -> Int64 { throw SyncNotImplemented("generationCursor") }
+    public func setGenerationCursor(_ generation: Int64) throws { throw SyncNotImplemented("setGenerationCursor") }
+    public func saveHistory(doc: WireUUID, records: [SyncRevisionRecord]) throws {
+        throw SyncNotImplemented("saveHistory")
+    }
 }

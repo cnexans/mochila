@@ -11,6 +11,8 @@ data class SyncSessionConfiguration(
     val idleTimeoutMillis: Long = 120_000,
     val historyBudget: Int = SyncRevisionGraph.MAX_REVISIONS_PER_ROUND,
     val manual: Boolean = false,
+    /** This device's own SPKI pin; the lower of both pins coordinates concurrent scope proposals. */
+    val localPin: Sha256Hex? = null,
 )
 
 enum class SyncSessionPhase(override val wire: String) : WireEnum {
@@ -78,14 +80,4 @@ class SyncSessionContext(
 interface SyncSessionEngine {
     suspend fun run(transport: SyncTransport): SyncSessionSummary
     fun cancel()
-}
-
-/** Compile-only stub until T2 lands the engine; T2 replaces the body, keeping the constructor. */
-class SyncSession(val context: SyncSessionContext) : SyncSessionEngine {
-    override suspend fun run(transport: SyncTransport): SyncSessionSummary {
-        transport.close()
-        return SyncSessionSummary(SyncSessionSummary.End.Error(SyncErrorCode.PROTOCOL))
-    }
-
-    override fun cancel() {}
 }

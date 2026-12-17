@@ -1,0 +1,143 @@
+{
+ "name": "10-narrowed",
+ "description": "One side narrowed its grant: the covered list wins, the round only realigns epochs and transfers nothing.",
+ "setup": [
+  {
+   "epoch": "epoch:1",
+   "op": "grant"
+  },
+  {
+   "doc": "a1",
+   "op": "create",
+   "peer": "a",
+   "title": "Doc a1"
+  },
+  {
+   "doc": "a2",
+   "op": "create",
+   "peer": "a",
+   "title": "Doc a2"
+  },
+  {
+   "op": "sync"
+  },
+  {
+   "doc": "a1",
+   "epoch": "epoch:narrow",
+   "op": "narrow",
+   "peer": "a"
+  }
+ ],
+ "a": {
+  "end": "done",
+  "outcomes": {
+   "received": [],
+   "sent": []
+  },
+  "heads": {
+   "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68": "3a0d650b-b493-c2a8-e5b6-1f57704c0944",
+   "5b54980d-e88e-23d6-ec56-3afc2255e981": "84f1eaf0-d42b-bfe9-77d9-74159efa1dcb"
+  },
+  "sent": [
+   {
+    "json": {
+     "adapter": 1,
+     "app": "fake",
+     "features": [],
+     "maxBytes": 2147483648,
+     "type": "HELLO",
+     "types": [
+      "fake.image.v1",
+      "fake.note.v1",
+      "fake.root.v1"
+     ],
+     "v": 1
+    }
+   },
+   {
+    "json": {
+     "epoch": "79433bbf-c542-de35-cd5b-007c8cc74c2e",
+     "last": true,
+     "roots": [
+      {
+       "id": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
+       "recursive": false
+      }
+     ],
+     "type": "SUBSCRIBE"
+    }
+   },
+   {
+    "json": {
+     "epoch": "79433bbf-c542-de35-cd5b-007c8cc74c2e",
+     "state": "active",
+     "type": "SCOPE"
+    }
+   },
+   {
+    "json": {
+     "epoch": "79433bbf-c542-de35-cd5b-007c8cc74c2e",
+     "type": "DONE"
+    }
+   }
+  ]
+ },
+ "b": {
+  "end": "done",
+  "outcomes": {
+   "received": [],
+   "sent": []
+  },
+  "heads": {
+   "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68": "3a0d650b-b493-c2a8-e5b6-1f57704c0944",
+   "5b54980d-e88e-23d6-ec56-3afc2255e981": "84f1eaf0-d42b-bfe9-77d9-74159efa1dcb"
+  },
+  "sent": [
+   {
+    "json": {
+     "adapter": 1,
+     "app": "fake",
+     "features": [],
+     "maxBytes": 2147483648,
+     "type": "HELLO",
+     "types": [
+      "fake.image.v1",
+      "fake.note.v1",
+      "fake.root.v1"
+     ],
+     "v": 1
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "last": true,
+     "roots": [
+      {
+       "id": "378e2e40-369f-518e-0ded-d0773d0568ee",
+       "recursive": true
+      },
+      {
+       "id": "90c9dbbb-54a3-7438-b293-4ab761e3fe30",
+       "recursive": true
+      }
+     ],
+     "type": "SUBSCRIBE"
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "state": "active",
+     "type": "SCOPE"
+    }
+   },
+   {
+    "json": {
+     "epoch": "79433bbf-c542-de35-cd5b-007c8cc74c2e",
+     "type": "DONE"
+    }
+   }
+  ]
+ }
+}

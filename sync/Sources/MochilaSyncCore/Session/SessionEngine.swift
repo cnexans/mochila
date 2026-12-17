@@ -1,0 +1,941 @@
+import Foundation
+
+/// Where the engine is while it waits for the peer, and which control messages it accepts there (the explicit
+/// transition table of M04). ERROR is accepted everywhere; SCOPE after selection only as `revoke` for the session
+/// epoch; binary frames only while fetching, between DATA and END. Anything else is answered with ERROR(PROTOCOL)
+/// and the connection closes. Kotlin twin: `SyncSessionState`.
+public enum SyncSessionState: String, CaseIterable, Sendable {
+    case hello, statement, approval, heads, history, plans, capacity, serving, fetching, done
+
+    public var accepted: Set<SyncMessageType> {
+        switch self {
+        case .hello: [.hello, .error]
+        case .statement: [.roots, .subscribe, .scope, .error]
+        case .approval: [.scope, .error]
+        case .heads: [.heads, .scope, .error]
+        case .history: [.history, .wantHistory, .plan, .objects, .planned, .scope, .error]
+        case .plans: [.wantHistory, .plan, .objects, .planned, .scope, .error]
+        case .capacity: [.capacity, .scope, .error]
+        case .serving: [.want, .committed, .stored, .conflict, .cancel, .scope, .error]
+        case .fetching: [.data, .end, .cancel, .scope, .error]
+        case .done: [.done, .scope, .error]
+        }
+    }
+
+    /// States after selection, where SCOPE(revoke) for the session epoch stops the round.
+    var afterSelect: Bool { ![.hello, .statement, .approval].contains(self) }
+}
+
+/// The session engine (RFC «Session protocol v1», WIRE.md). One instance runs one session over one transport. Both
+/// sides run the same code; the TLS initiator's inventory and plans go first. Kotlin twin: `SyncSession` in Session.kt.
+public final class SyncSession: SyncSessionEngine {
+    public let context: SyncSessionContext
+    let clock: SyncClock
+    let ids: () -> WireUUID
+    private let mailbox = SyncMailbox()
+    /// The state of every receive, in order (diagnostics and the transition-table tests).
+    public private(set) var trace: [SyncSessionState] = []
+
+    public init(context: SyncSessionContext, clock: SyncClock = SyncSystemClock(),
+                ids: @escaping () -> WireUUID = WireUUID.random) {
+        self.context = context
+        self.clock = clock
+        self.ids = ids
+    }
+
+    public func run(over transport: SyncTransport) async -> SyncSessionSummary {
+        let runner = SessionRunner(session: self, transport: transport, mailbox: mailbox)
+        let reader = Task { [mailbox] in
+            do {
+                while let frame = try await transport.receive() { mailbox.push(.frame(frame)) }
+                mailbox.push(.end)
+            } catch {
+                mailbox.push(.failure(error))
+            }
+        }
+        let summary = await runner.run()
+        trace = runner.trace
+        transport.close()
+        reader.cancel()
+        return summary
+    }
+
+    public func cancel() { mailbox.cancel() }
+}
+
+/// Why a session stops early. Internal control flow only.
+enum SessionStop: Error {
+    case send(SyncErrorCode)
+    case remote(SyncErrorCode)
+    case transport(SyncTransportError)
+    case timedOut
+    case cancelled
+    case revoked
+}
+
+private struct Statement {
+    var approved: WireUUID?
+    var proposal: (epoch: WireUUID, roots: [SyncMessage.SubscribeRoot], entries: [SyncMessage.RootEntry])?
+    var active: (epoch: WireUUID, roots: [SyncMessage.SubscribeRoot])?
+    var revoked: WireUUID?
+}
+
+private struct IncomingPlan {
+    var plan: SyncMessage.Plan
+    var objects: [SyncMessage.ObjectEntry]
+}
+
+private enum Incoming {
+    case message(SyncMessage)
+    case binary(Data)
+}
+
+final class SessionRunner {
+    let session: SyncSession
+    let transport: SyncTransport
+    let mailbox: SyncMailbox
+    var trace: [SyncSessionState] = []
+
+    var ctx: SyncSessionContext { session.context }
+    var store: SyncStore { ctx.store }
+    var adapter: SyncAdapter { ctx.adapter }
+    var config: SyncSessionConfiguration { ctx.configuration }
+    var peer: SHA256Hex { transport.peerPin }
+
+    var epoch: WireUUID?
+    var admission: SyncTypeAdmission?
+    var scopeDocs: Set<WireUUID> = []
+    var myHeads: [WireUUID: SyncStoredRevision] = [:]
+    var theirHeads: [WireUUID: SyncMessage.HeadEntry] = [:]
+    var relation: [WireUUID: SyncRevisionRelation] = [:]
+    var learned: [WireUUID: [SyncRevisionRecord]] = [:]
+    var outstanding: Set<String> = []
+    private var peerPlans: [IncomingPlan] = []
+    private var openPlan: IncomingPlan?
+    var peerPlanned = false
+    var inFlight: WireUUID?
+    var sent: [WireUUID: SyncReceiptOutcome] = [:]
+    var received: [WireUUID: SyncReceiptOutcome] = [:]
+    var bytesIn = 0
+    var bytesOut = 0
+    var staging: SyncFileStaging?
+
+    init(session: SyncSession, transport: SyncTransport, mailbox: SyncMailbox) {
+        self.session = session
+        self.transport = transport
+        self.mailbox = mailbox
+    }
+
+    func event(_ e: SyncSessionEvent) { ctx.hooks.event(e) }
+
+    func summary(_ end: SyncSessionSummary.End) -> SyncSessionSummary {
+        SyncSessionSummary(end: end, sent: sent, received: received, bytesIn: bytesIn, bytesOut: bytesOut)
+    }
+
+    func run() async -> SyncSessionSummary {
+        do {
+            try await body()
+            return summary(.done)
+        } catch let stop as SessionStop {
+            switch stop {
+            case .send(let code):
+                event(.error(code, plan: nil))
+                try? await send(.error(SyncMessage.ErrorReport(code: code, id: nil)))
+                return summary(.error(code))
+            case .remote(let code):
+                event(.error(code, plan: nil))
+                return summary(.error(code))
+            case .transport(let e): return summary(.transport(e))
+            case .timedOut: return summary(.timedOut)
+            case .cancelled:
+                if let plan = inFlight { try? await send(.cancel(id: plan)) }
+                return summary(.cancelled)
+            case .revoked: return summary(.cancelled)
+            }
+        } catch let e as SyncTransportError {
+            return summary(.transport(e))
+        } catch {
+            // A local store or adapter failure: stop without blaming the peer.
+            return summary(.transport(.failed(reason: "local")))
+        }
+    }
+
+    // MARK: Frames
+
+    func send(_ message: SyncMessage) async throws {
+        let frame: SyncFrame
+        do { frame = try SyncMessageCodec.frame(message) } catch { throw SessionStop.send(.protocolViolation) }
+        do { try await transport.send(frame) } catch let e as SyncTransportError { throw SessionStop.transport(e) }
+    }
+
+    func sendBinary(_ data: Data) async throws {
+        do { try await transport.send(try SyncFrame(kind: .binary, body: data)) } catch let e as SyncTransportError {
+            throw SessionStop.transport(e)
+        }
+        bytesOut += data.count
+    }
+
+    private func receive(_ state: SyncSessionState, binary: Bool = false) async throws -> Incoming {
+        trace.append(state)
+        switch await mailbox.next(clock: session.clock, timeout: config.idleTimeout) {
+        case .frame(let frame):
+            if frame.kind == .binary {
+                guard binary else { throw SessionStop.send(.protocolViolation) }
+                bytesIn += frame.body.count
+                return .binary(frame.body)
+            }
+            guard let message = try? SyncMessageCodec.decode(frame.body) else { throw SessionStop.send(.protocolViolation) }
+            guard state.accepted.contains(message.type), !(binary && message.type != .end && message.type != .error) else {
+                throw SessionStop.send(.protocolViolation)
+            }
+            switch message {
+            case .error(let report) where report.code.closesSession || report.id == nil:
+                throw SessionStop.remote(report.code)
+            case .scope(let s) where state.afterSelect:
+                guard s.state == .revoke, s.epoch == epoch else { throw SessionStop.send(.protocolViolation) }
+                try revokeLocally(s.epoch)
+                throw SessionStop.revoked
+            default:
+                return .message(message)
+            }
+        case .end: throw SessionStop.transport(.closed)
+        case .failure(let e):
+            if e is SyncFrameError { throw SessionStop.send(.protocolViolation) }
+            throw SessionStop.transport((e as? SyncTransportError) ?? .failed(reason: "receive"))
+        case .timeout: throw SessionStop.timedOut
+        case .cancelled: throw SessionStop.cancelled
+        }
+    }
+
+    private func message(_ state: SyncSessionState) async throws -> SyncMessage {
+        guard case .message(let m) = try await receive(state) else { throw SessionStop.send(.protocolViolation) }
+        return m
+    }
+
+    // MARK: Flow
+
+    private func body() async throws {
+        try startup()
+        event(.phase(.negotiate))
+        try await negotiate()
+        event(.phase(.select))
+        guard try await select(), let epoch else {
+            try await finish(epoch ?? SyncIDs.none)
+            return
+        }
+        event(.phase(.compare))
+        try await compare()
+        event(.phase(.plan))
+        let mine = try await planOutgoing()
+        try await send(.planned(epoch: epoch))
+        while !peerPlanned { try await handlePlanning(try await message(.plans)) }
+        event(.phase(.capacity))
+        let ready = try await capacity()
+        if ready {
+            event(.phase(.transfer))
+            let queue: [(SyncMessage.Plan, Bool)] = transport.role == .initiator
+                ? mine.map { ($0.plan, true) } + peerPlans.map { ($0.plan, false) }
+                : peerPlans.map { ($0.plan, false) } + mine.map { ($0.plan, true) }
+            for (plan, outgoing) in queue {
+                if outgoing {
+                    try await serve(mine.first { $0.plan.id == plan.id }!)
+                } else {
+                    try await fetch(peerPlans.first { $0.plan.id == plan.id }!)
+                }
+            }
+        }
+        try await finish(epoch)
+    }
+
+    private func finish(_ epoch: WireUUID) async throws {
+        event(.phase(.finish))
+        try await send(.done(epoch: epoch))
+        guard case .done(let e) = try await message(.done), e == epoch else { throw SessionStop.send(.protocolViolation) }
+        try store.recordContact(pin: peer, at: session.clock.now())
+    }
+
+    private func startup() throws {
+        let staging = try SyncFileStaging(directory: ctx.stagingDirectory)
+        let pending = try (store as? SQLSyncStore)?.allPendingTransfers() ?? store.pendingTransfers(peer: peer)
+        staging.removeOrphans(keeping: Set(pending.map(\.hash)))
+        self.staging = staging
+        try captureLocalChanges()
+    }
+
+    /// Exports every document changed since the cursor as a new local revision, unless its content equals the head
+    /// (an applied remote revision comes back unchanged and must not echo).
+    func captureLocalChanges() throws {
+        let feed = try adapter.changes(since: try store.generationCursor())
+        let author = try store.installation()
+        for doc in feed.documents {
+            let head = try store.heads(doc: doc).first
+            let exported = try adapter.export(doc: doc, rev: session.ids(), parents: head.map { [$0.rev] } ?? [],
+                                              author: author, visibility: SyncVisibility(documents: [doc]))
+            let m = exported.manifest
+            if let head, let bytes = try store.manifest(digest: head.digest),
+               let old = try? SyncManifestCodec.decode(bytes, expecting: nil),
+               old.kind == m.kind, old.root == m.root, old.records == m.records, old.affected == m.affected,
+               old.group == m.group {
+                continue
+            }
+            if head == nil && m.kind == .delete { continue }
+            try store.transaction {
+                try store.saveRevision(SyncStoredRevision(doc: doc, rev: m.rev, parents: m.parents, digest: exported.digest,
+                                                          kind: m.kind, author: author))
+                try store.saveManifest(exported.manifestBytes, digest: exported.digest)
+                try store.setHead(doc: doc, rev: m.rev)
+            }
+        }
+        try store.setGenerationCursor(feed.generation)
+    }
+
+    private func negotiate() async throws {
+        let types = adapter.supportedTypes
+        try await send(.hello(SyncMessage.Hello(v: 1, app: config.app, adapter: config.adapterVersion,
+                                                features: config.features, types: types, maxBytes: config.maxObjectBytes)))
+        guard case .hello(let hello) = try await message(.hello) else { throw SessionStop.send(.protocolViolation) }
+        guard hello.v == 1, hello.app == config.app, hello.adapter == config.adapterVersion,
+              let admission = try? SyncTypeAdmission(app: config.app, local: types, remote: hello.types) else {
+            throw SessionStop.send(.incompatible)
+        }
+        self.admission = admission
+        guard try store.peer(pin: peer) != nil else { throw SessionStop.send(.unauthorized) }
+    }
+
+    // MARK: Select
+
+    private static let pageSize = 200
+
+    private func pages<T>(_ list: [T]) -> [[T]] {
+        guard !list.isEmpty else { return [[]] }
+        return stride(from: 0, to: list.count, by: Self.pageSize).map { Array(list[$0..<min(list.count, $0 + Self.pageSize)]) }
+    }
+
+    static func effective(_ g: SyncGrant) -> [SyncMessage.SubscribeRoot] {
+        var byID: [WireUUID: Bool] = [:]
+        for r in g.outgoing + g.incoming { byID[r.id] = (byID[r.id] ?? false) || r.recursive }
+        return byID.keys.sorted().map { SyncMessage.SubscribeRoot(id: $0, recursive: byID[$0]!) }
+    }
+
+    private func entries(_ roots: [SyncMessage.SubscribeRoot]) throws -> [SyncMessage.RootEntry] {
+        let all = try adapter.roots()
+        return roots.compactMap { r in all.first { $0.id == r.id }.map { SyncMessage.RootEntry(id: $0.id, kind: $0.kind, title: $0.title) } }
+    }
+
+    private func sendStatement(_ grants: [SyncGrant]) async throws {
+        if let a = grants.last(where: { $0.state == .approvedLocally }) {
+            try await send(.scope(SyncMessage.Scope(epoch: a.epoch, state: .approve)))
+        }
+        if let p = grants.last(where: { $0.state == .proposed }) {
+            let list = try entries(p.outgoing)
+            let ids = Set(list.map(\.id))
+            let roots = p.outgoing.filter { ids.contains($0.id) }
+            for (i, page) in pages(list).enumerated() {
+                try await send(.roots(SyncMessage.Roots(entries: page, last: i == pages(list).count - 1)))
+            }
+            for (i, page) in pages(roots).enumerated() {
+                try await send(.subscribe(SyncMessage.Subscribe(epoch: p.epoch, roots: page, last: i == pages(roots).count - 1)))
+            }
+            try await send(.scope(SyncMessage.Scope(epoch: p.epoch, state: .propose)))
+        }
+        if let a = grants.first(where: { $0.state == .active }) {
+            let roots = Self.effective(a)
+            for (i, page) in pages(roots).enumerated() {
+                try await send(.subscribe(SyncMessage.Subscribe(epoch: a.epoch, roots: page, last: i == pages(roots).count - 1)))
+            }
+            try await send(.scope(SyncMessage.Scope(epoch: a.epoch, state: .active)))
+        } else {
+            let revoked = grants.last(where: { $0.state == .revoked })?.epoch ?? SyncIDs.none
+            try await send(.scope(SyncMessage.Scope(epoch: revoked, state: .revoke)))
+        }
+    }
+
+    private func readStatement() async throws -> Statement {
+        var st = Statement()
+        var rootEntries: [SyncMessage.RootEntry] = []
+        var rootsDone = false
+        var sub: (epoch: WireUUID, roots: [SyncMessage.SubscribeRoot])?
+        var subDone = false
+        let bad = SessionStop.send(.protocolViolation)
+        while true {
+            switch try await message(.statement) {
+            case .roots(let r):
+                guard !rootsDone, sub == nil, st.proposal == nil, st.active == nil else { throw bad }
+                rootEntries += r.entries
+                rootsDone = r.last
+            case .subscribe(let s):
+                guard !subDone, sub == nil || sub!.epoch == s.epoch else { throw bad }
+                sub = (s.epoch, (sub?.roots ?? []) + s.roots)
+                subDone = s.last
+                guard Set(sub!.roots.map(\.id)).count == sub!.roots.count else { throw bad }
+            case .scope(let s):
+                switch s.state {
+                case .approve:
+                    guard st.approved == nil, st.proposal == nil, sub == nil, !rootsDone else { throw bad }
+                    st.approved = s.epoch
+                case .propose:
+                    guard st.proposal == nil, rootsDone, subDone, let proposed = sub, proposed.epoch == s.epoch,
+                          Set(proposed.roots.map(\.id)) == Set(rootEntries.map(\.id)),
+                          rootEntries.count == proposed.roots.count
+                    else { throw bad }
+                    for e in rootEntries where e.kind != .document {
+                        guard proposed.roots.first(where: { $0.id == e.id })?.recursive == true else { throw bad }
+                    }
+                    st.proposal = (s.epoch, proposed.roots, rootEntries)
+                    rootEntries = []
+                    rootsDone = false
+                    subDone = false
+                    sub = nil
+                case .active:
+                    guard subDone, let sub, sub.epoch == s.epoch else { throw bad }
+                    st.active = (s.epoch, sub.roots)
+                    return st
+                case .revoke:
+                    guard sub == nil, !rootsDone || st.proposal != nil else { throw bad }
+                    st.revoked = s.epoch
+                    return st
+                }
+            default: throw bad
+            }
+        }
+    }
+
+    private func save(_ g: SyncGrant) throws {
+        try store.saveGrant(g)
+        event(.scopeChanged(epoch: g.epoch, state: g.state == .active ? .active : g.state == .revoked ? .revoke : .approve))
+    }
+
+    private func drop(_ g: SyncGrant) throws {
+        if let sql = store as? SQLSyncStore {
+            try sql.deleteGrant(peer: g.peer, epoch: g.epoch)
+        } else {
+            var r = g
+            r.state = .revoked
+            try store.saveGrant(r)
+        }
+    }
+
+    func revokeLocally(_ e: WireUUID) throws {
+        guard var g = try store.grants(peer: peer).first(where: { $0.epoch == e && $0.state == .active }) else { return }
+        g.state = .revoked
+        g.updatedAt = session.clock.now()
+        try save(g)
+    }
+
+    /// Exchanges scope statements and runs at most one proposal. Returns true when both sides hold the same active
+    /// epoch and inventory may run; `epoch` is then set.
+    private func select() async throws -> Bool {
+        let grants = try store.grants(peer: peer)
+        try await sendStatement(grants)
+        let theirs = try await readStatement()
+        let now = session.clock.now()
+        var active = grants.first { $0.state == .active }
+        let pending = grants.filter { $0.state == .proposed || $0.state == .approvedLocally }
+        var proceed = false
+
+        func adopt(_ p: SyncGrant) throws {
+            var g = p
+            g.state = .active
+            g.updatedAt = now
+            try save(g)
+            active = g
+        }
+
+        if let t = theirs.active {
+            if let a = active, a.epoch == t.epoch {
+                proceed = true
+            } else if let p = pending.last(where: { $0.epoch == t.epoch }) {
+                try adopt(p)
+                proceed = true
+            } else if let a = active, theirs.approved == a.epoch || theirs.proposal?.epoch == a.epoch {
+                proceed = true
+            } else if let a = active {
+                // Mismatch without a pending activation: a narrowing by one side. The list covered by the other
+                // (each root listed there or inside its expansion here) wins; equal coverage picks the lower epoch;
+                // otherwise nothing is agreed. This round transfers nothing either way.
+                let mine = Self.effective(a)
+                let mineCovered = try covered(mine, by: t.roots), theirsCovered = try covered(t.roots, by: mine)
+                if mineCovered && (!theirsCovered || a.epoch < t.epoch) {
+                    // Keep mine; the peer adopts it.
+                } else if theirsCovered {
+                    try adopt(SyncGrant(peer: peer, epoch: t.epoch, outgoing: t.roots, incoming: [], state: .active,
+                                        updatedAt: now))
+                    if let sql = store as? SQLSyncStore { try sql.deleteGrant(peer: peer, epoch: a.epoch) }
+                } else {
+                    try revokeLocally(a.epoch)
+                    active = nil
+                }
+            }
+        } else if let a = active {
+            if theirs.approved == a.epoch || theirs.proposal?.epoch == a.epoch {
+                proceed = true
+            } else {
+                try revokeLocally(a.epoch)
+                active = nil
+            }
+        }
+
+        // Proposals: the lower pin coordinates when both sides propose; the other proposal waits for a later round.
+        let mine = pending.last { $0.state == .proposed && $0.epoch != active?.epoch }
+        let other = theirs.proposal.flatMap { $0.epoch != active?.epoch ? $0 : nil }
+        var runMine = mine != nil, runTheirs = other != nil
+        if runMine && runTheirs {
+            if let me = config.localPin { runMine = me < peer; runTheirs = !runMine } else { runMine = false; runTheirs = false }
+        }
+        let bad = SessionStop.send(.protocolViolation)
+        if runMine, let p = mine {
+            guard case .scope(let s) = try await message(.approval), s.epoch == p.epoch else { throw bad }
+            if s.state == .approve {
+                try await send(.scope(SyncMessage.Scope(epoch: p.epoch, state: .approve)))
+                try await send(.scope(SyncMessage.Scope(epoch: p.epoch, state: .active)))
+                guard case .scope(let a) = try await message(.approval), a.epoch == p.epoch, a.state == .active else { throw bad }
+                try adopt(SyncGrant(peer: peer, epoch: p.epoch, outgoing: p.outgoing, incoming: active?.incoming ?? p.incoming,
+                                    state: .active, updatedAt: now))
+                proceed = true
+            } else if s.state == .revoke {
+                try drop(p)
+                event(.scopeChanged(epoch: p.epoch, state: .revoke))
+            } else {
+                throw bad
+            }
+        } else if runTheirs, let p = other {
+            let prior = pending.last { $0.epoch == p.epoch && $0.state == .approvedLocally }
+            let approved: Bool
+            if let prior, prior.incoming == p.roots {
+                approved = true
+            } else {
+                let proposal = SyncScopeProposal(peer: peer, epoch: p.epoch, incoming: p.entries,
+                                                 outgoing: try entries(active?.outgoing ?? []),
+                                                 recursive: Dictionary(uniqueKeysWithValues: p.roots.map { ($0.id, $0.recursive) }))
+                approved = await ctx.hooks.decide(proposal)
+            }
+            if approved {
+                let g = SyncGrant(peer: peer, epoch: p.epoch, outgoing: active?.outgoing ?? [], incoming: p.roots,
+                                  state: .approvedLocally, updatedAt: now)
+                try save(g)
+                try await send(.scope(SyncMessage.Scope(epoch: p.epoch, state: .approve)))
+                guard case .scope(let s) = try await message(.approval), s.epoch == p.epoch else { throw bad }
+                if s.state == .approve {
+                    guard case .scope(let a) = try await message(.approval), a.epoch == p.epoch, a.state == .active else { throw bad }
+                    try await send(.scope(SyncMessage.Scope(epoch: p.epoch, state: .active)))
+                    try adopt(g)
+                    proceed = true
+                } else if s.state == .revoke {
+                    try drop(g)
+                } else {
+                    throw bad
+                }
+            } else {
+                if let prior { try drop(prior) }
+                try await send(.scope(SyncMessage.Scope(epoch: p.epoch, state: .revoke)))
+            }
+        }
+        epoch = active?.epoch
+        if proceed, let active {
+            scopeDocs = Set(try adapter.documents(in: Self.effective(active)))
+        }
+        return proceed && active != nil
+    }
+
+    private func covered(_ list: [SyncMessage.SubscribeRoot], by other: [SyncMessage.SubscribeRoot]) throws -> Bool {
+        let ids = Set(other.map(\.id)), docs = Set(try adapter.documents(in: other))
+        return list.allSatisfy { ids.contains($0.id) || docs.contains($0.id) }
+    }
+
+    /// True while the session epoch is still this device's active grant (rechecked before every blob request).
+    func epochStillActive() throws -> Bool {
+        try store.grants(peer: peer).contains { $0.state == .active && $0.epoch == epoch }
+    }
+
+    /// Stops the round after a local narrowing or revocation: cancels the plan in flight and tells the peer.
+    func stopForLocalScopeChange() async throws -> Never {
+        let grants = try store.grants(peer: peer)
+        if let epoch, !grants.contains(where: { $0.state == .active }) {
+            try? await send(.scope(SyncMessage.Scope(epoch: epoch, state: .revoke)))
+        }
+        if let plan = inFlight { try? await send(.cancel(id: plan)); inFlight = nil }
+        throw SessionStop.revoked
+    }
+
+    // MARK: Compare
+
+    private func compare() async throws {
+        for doc in scopeDocs { if let h = try store.heads(doc: doc).first { myHeads[doc] = h } }
+        let list = myHeads.keys.sorted().map { d -> SyncMessage.HeadEntry in
+            let h = myHeads[d]!
+            return SyncMessage.HeadEntry(doc: d, rev: h.rev, kind: h.kind, digest: h.digest)
+        }
+        for (i, page) in pages(list).enumerated() {
+            try await send(.heads(SyncMessage.Heads(entries: page, last: i == pages(list).count - 1)))
+        }
+        var done = false
+        while !done {
+            guard case .heads(let h) = try await message(.heads) else { throw SessionStop.send(.protocolViolation) }
+            for e in h.entries where theirHeads[e.doc] == nil {
+                // A document this device holds outside the scope is ignored: never compared, sent or accepted.
+                if !scopeDocs.contains(e.doc), try !store.heads(doc: e.doc).isEmpty { continue }
+                theirHeads[e.doc] = e
+            }
+            done = h.last
+        }
+        var open = myHeads.keys.filter { d in theirHeads[d].map { $0.rev != myHeads[d]!.rev } ?? false }.sorted()
+        for d in myHeads.keys where theirHeads[d]?.rev == myHeads[d]!.rev {
+            relation[d] = .same
+            try store.setAcknowledgedHead(peer: peer, doc: d, rev: myHeads[d]!.rev)
+        }
+        while !open.isEmpty {
+            var requests: [SyncMessage.DocRevision] = []
+            var still: [WireUUID] = []
+            for d in open {
+                let local = myHeads[d]!, remote = theirHeads[d]!
+                var records = try store.ancestry(doc: d, from: local.rev, budget: config.historyBudget)
+                records += try store.ancestry(doc: d, from: remote.rev, budget: config.historyBudget)
+                records += learned[d] ?? []
+                let r = SyncRevisionGraph.classify(local: local.ref, remote: SyncRevisionRef(rev: remote.rev, digest: remote.digest),
+                                                   records: records, budget: config.historyBudget)
+                if case .needsHistory(let missing) = r {
+                    requests += missing.map { SyncMessage.DocRevision(doc: d, rev: $0) }
+                    still.append(d)
+                } else {
+                    relation[d] = r
+                }
+            }
+            open = still
+            guard !requests.isEmpty else { break }
+            for r in requests {
+                outstanding.insert(r.doc.string + r.rev.string)
+                try await send(.wantHistory(r))
+            }
+            while !outstanding.isEmpty { try await handlePlanning(try await message(.history)) }
+        }
+    }
+
+    /// Handles what may arrive while comparing and planning: HISTORY answers, WANT_HISTORY requests and the peer's
+    /// PLAN, OBJECTS and PLANNED, which are queued.
+    private func handlePlanning(_ m: SyncMessage) async throws {
+        let bad = SessionStop.send(.protocolViolation)
+        switch m {
+        case .history(let h):
+            guard outstanding.remove(h.doc.string + h.rev.string) != nil else { throw bad }
+            learned[h.doc, default: []].append(SyncRevisionRecord(rev: h.rev, parents: h.parents, digest: h.digest))
+        case .wantHistory(let w):
+            guard scopeDocs.contains(w.doc) else { throw SessionStop.send(.unauthorized) }
+            guard let r = try store.ancestry(doc: w.doc, from: w.rev, budget: 1).first else { throw bad }
+            try await send(.history(SyncMessage.History(doc: w.doc, rev: r.rev, parents: r.parents, digest: r.digest)))
+        case .plan(let p):
+            guard openPlan == nil, p.epoch == epoch, p.mode == .apply,
+                  !peerPlans.contains(where: { $0.plan.id == p.id }), !peerPlanned else { throw bad }
+            if !scopeDocs.contains(p.doc), try !store.heads(doc: p.doc).isEmpty { throw SessionStop.send(.unauthorized) }
+            openPlan = IncomingPlan(plan: p, objects: [])
+        case .objects(let o):
+            guard var open = openPlan, open.plan.id == o.id else { throw bad }
+            open.objects += o.entries
+            guard Set(open.objects.map(\.hash)).count == open.objects.count else { throw bad }
+            if o.last {
+                peerPlans.append(open)
+                openPlan = nil
+                event(.planned(plan: open.plan.id, doc: open.plan.doc, direction: .incoming, mode: open.plan.mode,
+                               bytes: open.objects.reduce(0) { $0 + $1.bytes }))
+            } else {
+                openPlan = open
+            }
+        case .planned(let e):
+            guard e == epoch, openPlan == nil, !peerPlanned else { throw bad }
+            peerPlanned = true
+        default: throw bad
+        }
+    }
+
+    // MARK: Plan
+
+    struct OutgoingPlan {
+        var plan: SyncMessage.Plan
+        var manifest: SyncManifest
+        var manifestBytes: Data
+        var objects: [SyncMessage.ObjectEntry]
+    }
+
+    private func planOutgoing() async throws -> [OutgoingPlan] {
+        guard let epoch else { return [] }
+        let author = try store.installation()
+        var out: [OutgoingPlan] = []
+        for d in myHeads.keys.sorted() {
+            let head = myHeads[d]!
+            let base = theirHeads[d]?.rev
+            if base != nil {
+                switch relation[d] {
+                case .descendant?, .divergent?, .unknownBase?: break
+                default: continue
+                }
+            }
+            guard let bytes = try store.manifest(digest: head.digest),
+                  let manifest = try? SyncManifestCodec.decode(bytes, expecting: nil) else { continue }
+            var sizes: [SHA256Hex: Int] = [:]
+            for r in manifest.records {
+                sizes[r.hash] = r.bytes
+                for a in r.assets { sizes[a.hash] = a.bytes }
+            }
+            sizes[head.digest] = nil
+            let objects = [SyncMessage.ObjectEntry(hash: head.digest, bytes: bytes.count)]
+                + sizes.keys.sorted().map { SyncMessage.ObjectEntry(hash: $0, bytes: sizes[$0]!) }
+            let plan = SyncMessage.Plan(id: SyncIDs.plan(author: author, doc: d, base: base, head: head.rev, mode: .apply),
+                                        doc: d, base: base, head: head.rev, epoch: epoch, manifestHash: head.digest,
+                                        bytes: bytes.count, requiredTypes: manifest.requiredTypes, mode: .apply)
+            out.append(OutgoingPlan(plan: plan, manifest: manifest, manifestBytes: bytes, objects: objects))
+        }
+        for p in out {
+            try await send(.plan(p.plan))
+            for (i, page) in pages(p.objects).enumerated() {
+                try await send(.objects(SyncMessage.Objects(id: p.plan.id, entries: page, last: i == pages(p.objects).count - 1)))
+            }
+            try (store as? SQLSyncStore)?.savePlan(SyncStoredPlan(plan: p.plan, peer: peer, direction: .outgoing, state: "queued"))
+            event(.planned(plan: p.plan.id, doc: p.plan.doc, direction: .outgoing, mode: .apply,
+                           bytes: p.objects.reduce(0) { $0 + $1.bytes }))
+        }
+        return out
+    }
+
+    func heldBytes(_ hash: SHA256Hex, _ bytes: Int) -> Int {
+        if (try? adapter.holds(hash)) == true { return bytes }
+        if let staging, let t = try? store.pendingTransfers(peer: peer).first(where: { $0.hash == hash }),
+           staging.stagedLength(hash) >= t.received { return t.received }
+        return 0
+    }
+
+    private func capacity() async throws -> Bool {
+        guard let epoch else { return false }
+        let costs = peerPlans.map { p in
+            SyncPlanCost(plan: p.plan.id, objects: p.objects,
+                         apply: SyncApplyCost(scratchBytes: 0, finalCopyBytes: 0, journalBytes: p.objects.reduce(0) { $0 + $1.bytes }))
+        }
+        var sizes: [SHA256Hex: Int] = [:]
+        for p in peerPlans { for o in p.objects { sizes[o.hash] = o.bytes } }
+        let free = try ctx.freeSpace.freeBytes()
+        let local = ctx.estimator.estimate(plans: costs, held: { self.heldBytes($0, sizes[$0] ?? 0) }, freeBytes: free)
+        try await send(.capacity(local.capacity(epoch: epoch)))
+        guard case .capacity(let remote) = try await message(.capacity), remote.epoch == epoch else {
+            throw SessionStop.send(.protocolViolation)
+        }
+        event(.capacity(local: local, remote: remote))
+        return local.ready && remote.ready
+    }
+
+    // MARK: Transfer as sender
+
+    private func serve(_ p: OutgoingPlan) async throws {
+        var authorized: Set<SHA256Hex> = [p.plan.manifestHash]
+        let sizes = Dictionary(p.objects.map { ($0.hash, $0.bytes) }, uniquingKeysWith: { a, _ in a })
+        while true {
+            switch try await message(.serving) {
+            case .want(let w):
+                guard authorized.contains(w.hash), let size = sizes[w.hash] else { throw SessionStop.send(.unauthorized) }
+                guard w.offset <= size else { throw SessionStop.send(.protocolViolation) }
+                guard try epochStillActive() else { try await stopForLocalScopeChange() }
+                if w.hash == p.plan.manifestHash { authorized.formUnion(sizes.keys) }
+                try await send(.data(SyncMessage.DataHeader(hash: w.hash, offset: w.offset, length: size - w.offset)))
+                var offset = w.offset
+                while offset < size {
+                    let n = min(SyncFrameLimits.maxBinaryBody, size - offset)
+                    let chunk = w.hash == p.plan.manifestHash
+                        ? p.manifestBytes.subdata(in: offset..<offset + n)
+                        : try adapter.readObject(w.hash, offset: offset, length: n)
+                    guard chunk.count == n else { throw SessionStop.transport(.failed(reason: "object read")) }
+                    try await sendBinary(chunk)
+                    offset += n
+                }
+                try await send(.end(hash: w.hash))
+            case .committed(let r):
+                guard r.id == p.plan.id, r.doc == p.plan.doc, r.head == p.plan.head, r.manifestHash == p.plan.manifestHash else {
+                    throw SessionStop.send(.protocolViolation)
+                }
+                try store.setAcknowledgedHead(peer: peer, doc: p.plan.doc, rev: p.plan.head)
+                return outcome(p.plan, .outgoing, .committed)
+            case .stored(let r):
+                guard r.id == p.plan.id else { throw SessionStop.send(.protocolViolation) }
+                return outcome(p.plan, .outgoing, .stored)
+            case .conflict(let c):
+                guard c.id == p.plan.id else { throw SessionStop.send(.protocolViolation) }
+                return outcome(p.plan, .outgoing, .conflict(heads: c.heads))
+            case .error(let e):
+                guard e.id == p.plan.id else { throw SessionStop.send(.protocolViolation) }
+                return outcome(p.plan, .outgoing, .rejected(e.code))
+            case .cancel(let id):
+                guard id == p.plan.id else { throw SessionStop.send(.protocolViolation) }
+                throw SessionStop.cancelled
+            default: throw SessionStop.send(.protocolViolation)
+            }
+        }
+    }
+
+    private func outcome(_ plan: SyncMessage.Plan, _ direction: SyncPlanDirection, _ o: SyncReceiptOutcome) {
+        if direction == .outgoing { sent[plan.id] = o } else { received[plan.id] = o }
+        try? (store as? SQLSyncStore)?.savePlan(SyncStoredPlan(plan: plan, peer: peer, direction: direction, state: {
+            switch o {
+            case .committed: "committed"
+            case .stored: "stored"
+            case .conflict: "conflict"
+            case .rejected: "rejected"
+            }
+        }()))
+        event(.outcome(plan: plan.id, doc: plan.doc, direction: direction, o))
+    }
+
+    // MARK: Transfer as receiver
+
+    private struct PlanFailure: Error { let code: SyncErrorCode }
+
+    private func fetch(_ ip: IncomingPlan) async throws {
+        let p = ip.plan
+        do {
+            try await receivePlan(ip)
+        } catch let f as PlanFailure {
+            inFlight = nil
+            try await send(.error(SyncMessage.ErrorReport(code: f.code, id: p.id)))
+            event(.error(f.code, plan: p.id))
+            outcome(p, .incoming, .rejected(f.code))
+        }
+    }
+
+    private func reply(_ r: SyncStoredReceipt) async throws {
+        let receipt = SyncMessage.Receipt(id: r.plan, doc: r.doc, head: r.head, manifestHash: r.manifestHash)
+        switch r.outcome {
+        case .committed: try await send(.committed(receipt))
+        case .stored: try await send(.stored(receipt))
+        case .conflict(let heads): try await send(.conflict(SyncMessage.Conflict(id: r.plan, heads: heads)))
+        case .rejected(let code): try await send(.error(SyncMessage.ErrorReport(code: code, id: r.plan)))
+        }
+        outcome(SyncMessage.Plan(id: r.plan, doc: r.doc, base: nil, head: r.head, epoch: epoch ?? SyncIDs.none,
+                                 manifestHash: r.manifestHash, bytes: 0, requiredTypes: [], mode: .apply), .incoming, r.outcome)
+    }
+
+    private func receivePlan(_ ip: IncomingPlan) async throws {
+        let p = ip.plan
+        if let r = try store.receipt(plan: p.id) {
+            guard r.peer == peer, r.doc == p.doc, r.head == p.head, r.manifestHash == p.manifestHash else {
+                throw PlanFailure(code: .invalidObject)
+            }
+            if case .rejected = r.outcome {} else {
+                // Replay: the stored outcome, without writing again; heads are compared again next round.
+                return try await reply(r)
+            }
+        }
+        guard let admission else { throw SessionStop.send(.protocolViolation) }
+        if admission.checkPlan(requiredTypes: p.requiredTypes, direction: .incoming) != nil {
+            throw PlanFailure(code: .unsupportedType)
+        }
+        let head = try store.heads(doc: p.doc).first
+        guard head?.rev == p.base else { throw PlanFailure(code: .staleBase) }
+        if let head {
+            switch relation[p.doc] {
+            case .ancestor?: break
+            default:
+                let r = SyncStoredReceipt(plan: p.id, peer: peer, doc: p.doc, head: p.head, manifestHash: p.manifestHash,
+                                          outcome: .conflict(heads: [head.rev, p.head]), at: session.clock.now())
+                try store.saveReceipt(r)
+                return try await reply(r)
+            }
+        }
+        let sizes = Dictionary(ip.objects.map { ($0.hash, $0.bytes) }, uniquingKeysWith: { a, _ in a })
+        guard sizes[p.manifestHash] == p.bytes, p.bytes <= config.maxObjectBytes else { throw PlanFailure(code: .invalidObject) }
+        inFlight = p.id
+        let manifestBytes = try await object(p, p.manifestHash, p.bytes)
+        guard let staging else { throw SessionStop.send(.protocolViolation) }
+        guard let manifest = try? SyncManifestCodec.decode(manifestBytes, expecting: SyncProtocolID(app: config.app, adapter: config.adapterVersion)),
+              manifest.doc == p.doc, manifest.rev == p.head else { throw PlanFailure(code: .invalidObject) }
+        if admission.checkManifest(requiredTypes: p.requiredTypes, manifest: manifest, direction: .incoming) != nil {
+            throw PlanFailure(code: .unsupportedType)
+        }
+        var closure: [SHA256Hex: Int] = [:]
+        for r in manifest.records {
+            closure[r.hash] = r.bytes
+            for a in r.assets { closure[a.hash] = a.bytes }
+        }
+        for (hash, bytes) in closure {
+            guard sizes[hash] == bytes, bytes <= config.maxObjectBytes else { throw PlanFailure(code: .invalidObject) }
+        }
+        for hash in closure.keys.sorted() where try !adapter.holds(hash) && !staging.contains(hash) {
+            _ = try await object(p, hash, closure[hash]!)
+        }
+        let staged = SyncStagedRevision(manifest: manifest, digest: p.manifestHash, peer: peer, staging: staging)
+        do { try adapter.validate(staged) } catch let e as SyncAdapterError { throw PlanFailure(code: e.code) }
+        let cost = try adapter.estimateApply(manifest)
+        let check = ctx.estimator.estimate(plans: [SyncPlanCost(plan: p.id, objects: [], apply: cost)], held: { _ in 0 },
+                                           freeBytes: try ctx.freeSpace.freeBytes())
+        guard check.ready else { throw PlanFailure(code: .noSpace) }
+        guard try epochStillActive() else { try await stopForLocalScopeChange() }
+        let receipt = SyncStoredReceipt(plan: p.id, peer: peer, doc: p.doc, head: p.head, manifestHash: p.manifestHash,
+                                        outcome: .committed, at: session.clock.now())
+        let applied: SyncApplyOutcome = try store.transaction {
+            guard try store.heads(doc: p.doc).first?.rev == p.base else { return .staleBase }
+            let o = try adapter.apply(staged, expectedHead: p.base)
+            guard o == .applied else { return o }
+            if let l = learned[p.doc] { try store.saveHistory(doc: p.doc, records: l) }
+            try store.saveRevision(SyncStoredRevision(doc: p.doc, rev: p.head, parents: manifest.parents,
+                                                      digest: p.manifestHash, kind: manifest.kind, author: manifest.author))
+            try store.saveManifest(manifestBytes, digest: p.manifestHash)
+            try store.setHead(doc: p.doc, rev: p.head)
+            try store.setAcknowledgedHead(peer: peer, doc: p.doc, rev: p.head)
+            try store.saveReceipt(receipt)
+            for t in try store.pendingTransfers(peer: peer) where t.plan == p.id {
+                try store.removePendingTransfer(plan: t.plan, hash: t.hash)
+            }
+            return .applied
+        }
+        guard applied == .applied else { throw PlanFailure(code: .staleBase) }
+        for hash in closure.keys { staging.remove(hash) }
+        staging.remove(p.manifestHash)
+        if manifest.kind == .delete { event(.trashed(doc: p.doc)) }
+        inFlight = nil
+        try await reply(receipt)
+    }
+
+    /// Fetches one authorized object into staging and verifies it whole. Resumes at the recorded verified prefix of
+    /// the same digest when the staged file still holds it; a prefix that fails verification restarts from 0 once.
+    private func object(_ p: SyncMessage.Plan, _ hash: SHA256Hex, _ size: Int) async throws -> Data {
+        guard let staging else { throw SessionStop.send(.protocolViolation) }
+        let prior = try store.pendingTransfers(peer: peer).first { $0.plan == p.id && $0.hash == hash }
+        var offset = 0
+        if let prior, prior.bytes == size, staging.stagedLength(hash) >= prior.received { offset = prior.received }
+        attempts: for attempt in 0..<2 {
+            guard try epochStillActive() else { try await stopForLocalScopeChange() }
+            let handle = try staging.open(hash, at: offset)
+            defer { try? handle.close() }
+            try await send(.want(SyncMessage.Want(hash: hash, offset: offset)))
+            guard case .message(let first) = try await receive(.fetching) else { throw SessionStop.send(.protocolViolation) }
+            if case .error(let e) = first, e.id == p.id { throw PlanFailure(code: e.code) }
+            if case .cancel = first { throw SessionStop.cancelled }
+            guard case .data(let header) = first, header.hash == hash, header.offset == offset else {
+                throw SessionStop.send(.protocolViolation)
+            }
+            var got = 0
+            while true {
+                switch try await receive(.fetching, binary: true) {
+                case .binary(let chunk):
+                    guard got + chunk.count <= header.length else { throw SessionStop.send(.protocolViolation) }
+                    try handle.write(contentsOf: chunk)
+                    got += chunk.count
+                    try store.savePendingTransfer(SyncPendingTransfer(plan: p.id, peer: peer, hash: hash, bytes: size,
+                                                                      received: min(size, offset + got)))
+                    event(.transferred(plan: p.id, bytes: offset + got, of: size))
+                case .message(.end(let h)):
+                    guard h == hash, got == header.length else { throw SessionStop.send(.protocolViolation) }
+                    try handle.synchronize()
+                    if offset + got == size, try staging.digest(hash) == hash {
+                        staging.markVerified(hash)
+                        return try staging.data(hash)
+                    }
+                    staging.remove(hash)
+                    try store.removePendingTransfer(plan: p.id, hash: hash)
+                    if offset == 0 || attempt == 1 { throw PlanFailure(code: .invalidObject) }
+                    offset = 0
+                    continue attempts
+                case .message(.error(let e)) where e.id == p.id:
+                    throw PlanFailure(code: e.code)
+                default:
+                    throw SessionStop.send(.protocolViolation)
+                }
+            }
+        }
+        throw PlanFailure(code: .invalidObject)
+    }
+}

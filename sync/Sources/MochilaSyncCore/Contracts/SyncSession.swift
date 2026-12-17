@@ -14,10 +14,13 @@ public struct SyncSessionConfiguration: Equatable, Sendable {
     public var historyBudget: Int
     /// A manual encounter while paused: run exactly one round and stop.
     public var manual: Bool
+    /// This device's own SPKI pin, which the TLS layer knows. The lower of both pins coordinates concurrent scope
+    /// proposals; without it this device never wins a concurrent proposal.
+    public var localPin: SHA256Hex?
 
     public init(app: String, adapterVersion: Int = 1, features: [String] = [], maxObjectBytes: Int = 1 << 31,
                 idleTimeout: TimeInterval = 120, historyBudget: Int = SyncRevisionGraph.maxRevisionsPerRound,
-                manual: Bool = false) {
+                manual: Bool = false, localPin: SHA256Hex? = nil) {
         self.app = app
         self.adapterVersion = adapterVersion
         self.features = features
@@ -25,6 +28,7 @@ public struct SyncSessionConfiguration: Equatable, Sendable {
         self.idleTimeout = idleTimeout
         self.historyBudget = historyBudget
         self.manual = manual
+        self.localPin = localPin
     }
 }
 
@@ -133,20 +137,4 @@ public protocol SyncSessionEngine: AnyObject {
     func run(over transport: SyncTransport) async -> SyncSessionSummary
     /// Sends CANCEL for uncommitted work, closes the transport and makes `run` return `.cancelled`.
     func cancel()
-}
-
-/// Compile-only stub of the engine until T2 lands it; T2 replaces the body, keeping the initializer.
-public final class SyncSession: SyncSessionEngine {
-    public let context: SyncSessionContext
-
-    public init(context: SyncSessionContext) {
-        self.context = context
-    }
-
-    public func run(over transport: SyncTransport) async -> SyncSessionSummary {
-        transport.close()
-        return SyncSessionSummary(end: .error(.protocolViolation))
-    }
-
-    public func cancel() {}
 }

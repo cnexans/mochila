@@ -1,0 +1,353 @@
+{
+ "name": "06-history",
+ "description": "The side behind asks WANT_HISTORY for each revision it lacks before classifying.",
+ "setup": [
+  {
+   "epoch": "epoch:1",
+   "op": "grant"
+  },
+  {
+   "doc": "a1",
+   "op": "create",
+   "peer": "a",
+   "title": "Doc a1"
+  },
+  {
+   "doc": "a1",
+   "note": "note:a1",
+   "op": "note",
+   "peer": "a",
+   "text": "hola"
+  },
+  {
+   "op": "sync"
+  },
+  {
+   "doc": "a1",
+   "note": "note:a1",
+   "op": "note",
+   "peer": "b",
+   "text": "uno"
+  },
+  {
+   "op": "capture",
+   "peer": "b"
+  },
+  {
+   "doc": "a1",
+   "note": "note:a1",
+   "op": "note",
+   "peer": "b",
+   "text": "dos"
+  }
+ ],
+ "a": {
+  "end": "done",
+  "outcomes": {
+   "received": [
+    "b8eb27ee-7909-7f01-1614-b8f802866b4b committed"
+   ],
+   "sent": []
+  },
+  "heads": {
+   "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68": "dd277a44-572a-897e-adfb-18415409f2db"
+  },
+  "sent": [
+   {
+    "json": {
+     "adapter": 1,
+     "app": "fake",
+     "features": [],
+     "maxBytes": 2147483648,
+     "type": "HELLO",
+     "types": [
+      "fake.image.v1",
+      "fake.note.v1",
+      "fake.root.v1"
+     ],
+     "v": 1
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "last": true,
+     "roots": [
+      {
+       "id": "378e2e40-369f-518e-0ded-d0773d0568ee",
+       "recursive": true
+      },
+      {
+       "id": "90c9dbbb-54a3-7438-b293-4ab761e3fe30",
+       "recursive": true
+      }
+     ],
+     "type": "SUBSCRIBE"
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "state": "active",
+     "type": "SCOPE"
+    }
+   },
+   {
+    "json": {
+     "entries": [
+      {
+       "digest": "6df77088ad0cb1b0dd429c44c31141065dccb1da9c1ccc4932d136237ecb301a",
+       "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
+       "kind": "update",
+       "rev": "3a0d650b-b493-c2a8-e5b6-1f57704c0944"
+      }
+     ],
+     "last": true,
+     "type": "HEADS"
+    }
+   },
+   {
+    "json": {
+     "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
+     "rev": "dd277a44-572a-897e-adfb-18415409f2db",
+     "type": "WANT_HISTORY"
+    }
+   },
+   {
+    "json": {
+     "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
+     "rev": "d04f5c05-2704-9839-ccb9-f751b18b4c9e",
+     "type": "WANT_HISTORY"
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "type": "PLANNED"
+    }
+   },
+   {
+    "json": {
+     "downloadMB": 1,
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "freeMB": 1099511,
+     "peakMB": 1,
+     "ready": true,
+     "type": "CAPACITY"
+    }
+   },
+   {
+    "json": {
+     "hash": "8e7c1d181ac04ef616fcca592bae6237c9e70c203cf147088b5ebc3584159e30",
+     "offset": 0,
+     "type": "WANT"
+    }
+   },
+   {
+    "json": {
+     "hash": "b697b6b6fc2b2526a9fa9777de0c34de9830fc5a963c681b22dc9d1174d888aa",
+     "offset": 0,
+     "type": "WANT"
+    }
+   },
+   {
+    "json": {
+     "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
+     "head": "dd277a44-572a-897e-adfb-18415409f2db",
+     "id": "b8eb27ee-7909-7f01-1614-b8f802866b4b",
+     "manifestHash": "8e7c1d181ac04ef616fcca592bae6237c9e70c203cf147088b5ebc3584159e30",
+     "type": "COMMITTED"
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "type": "DONE"
+    }
+   }
+  ]
+ },
+ "b": {
+  "end": "done",
+  "outcomes": {
+   "received": [],
+   "sent": [
+    "b8eb27ee-7909-7f01-1614-b8f802866b4b committed"
+   ]
+  },
+  "heads": {
+   "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68": "dd277a44-572a-897e-adfb-18415409f2db"
+  },
+  "sent": [
+   {
+    "json": {
+     "adapter": 1,
+     "app": "fake",
+     "features": [],
+     "maxBytes": 2147483648,
+     "type": "HELLO",
+     "types": [
+      "fake.image.v1",
+      "fake.note.v1",
+      "fake.root.v1"
+     ],
+     "v": 1
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "last": true,
+     "roots": [
+      {
+       "id": "378e2e40-369f-518e-0ded-d0773d0568ee",
+       "recursive": true
+      },
+      {
+       "id": "90c9dbbb-54a3-7438-b293-4ab761e3fe30",
+       "recursive": true
+      }
+     ],
+     "type": "SUBSCRIBE"
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "state": "active",
+     "type": "SCOPE"
+    }
+   },
+   {
+    "json": {
+     "entries": [
+      {
+       "digest": "8e7c1d181ac04ef616fcca592bae6237c9e70c203cf147088b5ebc3584159e30",
+       "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
+       "kind": "update",
+       "rev": "dd277a44-572a-897e-adfb-18415409f2db"
+      }
+     ],
+     "last": true,
+     "type": "HEADS"
+    }
+   },
+   {
+    "json": {
+     "base": "3a0d650b-b493-c2a8-e5b6-1f57704c0944",
+     "bytes": 673,
+     "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "head": "dd277a44-572a-897e-adfb-18415409f2db",
+     "id": "b8eb27ee-7909-7f01-1614-b8f802866b4b",
+     "manifestHash": "8e7c1d181ac04ef616fcca592bae6237c9e70c203cf147088b5ebc3584159e30",
+     "mode": "apply",
+     "requiredTypes": [
+      "fake.note.v1",
+      "fake.root.v1"
+     ],
+     "type": "PLAN"
+    }
+   },
+   {
+    "json": {
+     "entries": [
+      {
+       "bytes": 673,
+       "hash": "8e7c1d181ac04ef616fcca592bae6237c9e70c203cf147088b5ebc3584159e30"
+      },
+      {
+       "bytes": 111,
+       "hash": "6774bae0f24d8fea4cd5b106918ba5a93393a625b083eb227c065ae1ee9c9d93"
+      },
+      {
+       "bytes": 58,
+       "hash": "b697b6b6fc2b2526a9fa9777de0c34de9830fc5a963c681b22dc9d1174d888aa"
+      }
+     ],
+     "id": "b8eb27ee-7909-7f01-1614-b8f802866b4b",
+     "last": true,
+     "type": "OBJECTS"
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "type": "PLANNED"
+    }
+   },
+   {
+    "json": {
+     "digest": "8e7c1d181ac04ef616fcca592bae6237c9e70c203cf147088b5ebc3584159e30",
+     "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
+     "parents": [
+      "d04f5c05-2704-9839-ccb9-f751b18b4c9e"
+     ],
+     "rev": "dd277a44-572a-897e-adfb-18415409f2db",
+     "type": "HISTORY"
+    }
+   },
+   {
+    "json": {
+     "digest": "55caa97e91dc91b985c00ff25cd9113d6eb8470bb5942d9a409e907b88aed260",
+     "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
+     "parents": [
+      "3a0d650b-b493-c2a8-e5b6-1f57704c0944"
+     ],
+     "rev": "d04f5c05-2704-9839-ccb9-f751b18b4c9e",
+     "type": "HISTORY"
+    }
+   },
+   {
+    "json": {
+     "downloadMB": 0,
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "freeMB": 1099511,
+     "peakMB": 0,
+     "ready": true,
+     "type": "CAPACITY"
+    }
+   },
+   {
+    "json": {
+     "hash": "8e7c1d181ac04ef616fcca592bae6237c9e70c203cf147088b5ebc3584159e30",
+     "length": 673,
+     "offset": 0,
+     "type": "DATA"
+    }
+   },
+   {
+    "binary": "eyJhZGFwdGVyIjoxLCJhZmZlY3RlZCI6W10sImFwcCI6ImZha2UiLCJhdXRob3IiOiJjMTZkNzhjNi00YjNlLWE2ZWQtZWEwNS0yZDU3YWI4N2NiNWEiLCJkb2MiOiIwNTM3MmI5Yi00YmIzLTdiMTktMWYyYy1lODRkZDQ0YmJmNjgiLCJncm91cCI6bnVsbCwia2luZCI6InVwZGF0ZSIsInBhcmVudHMiOlsiZDA0ZjVjMDUtMjcwNC05ODM5LWNjYjktZjc1MWIxOGI0YzllIl0sInJlY29yZHMiOlt7ImFzc2V0cyI6W10sImJ5dGVzIjoxMTEsImhhc2giOiI2Nzc0YmFlMGYyNGQ4ZmVhNGNkNWIxMDY5MThiYTVhOTMzOTNhNjI1YjA4M2ViMjI3YzA2NWFlMWVlOWM5ZDkzIiwiaWQiOiIwNTM3MmI5Yi00YmIzLTdiMTktMWYyYy1lODRkZDQ0YmJmNjgiLCJyZWZzIjpbXSwidHlwZSI6ImZha2Uucm9vdC52MSJ9LHsiYXNzZXRzIjpbXSwiYnl0ZXMiOjU4LCJoYXNoIjoiYjY5N2I2YjZmYzJiMjUyNmE5ZmE5Nzc3ZGUwYzM0ZGU5ODMwZmM1YTk2M2M2ODFiMjJkYzlkMTE3NGQ4ODhhYSIsImlkIjoiNjliYmVhYTktNGQyZi0wOTFlLWZhMTEtZjYzNGE2NTIzN2Y4IiwicmVmcyI6W10sInR5cGUiOiJmYWtlLm5vdGUudjEifV0sInJldiI6ImRkMjc3YTQ0LTU3MmEtODk3ZS1hZGZiLTE4NDE1NDA5ZjJkYiIsInJvb3QiOiIwNTM3MmI5Yi00YmIzLTdiMTktMWYyYy1lODRkZDQ0YmJmNjgiLCJ2IjoxfQ=="
+   },
+   {
+    "json": {
+     "hash": "8e7c1d181ac04ef616fcca592bae6237c9e70c203cf147088b5ebc3584159e30",
+     "type": "END"
+    }
+   },
+   {
+    "json": {
+     "hash": "b697b6b6fc2b2526a9fa9777de0c34de9830fc5a963c681b22dc9d1174d888aa",
+     "length": 58,
+     "offset": 0,
+     "type": "DATA"
+    }
+   },
+   {
+    "binary": "eyJpZCI6IjY5YmJlYWE5LTRkMmYtMDkxZS1mYTExLWY2MzRhNjUyMzdmOCIsInRleHQiOiJkb3MifQ=="
+   },
+   {
+    "json": {
+     "hash": "b697b6b6fc2b2526a9fa9777de0c34de9830fc5a963c681b22dc9d1174d888aa",
+     "type": "END"
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "type": "DONE"
+    }
+   }
+  ]
+ }
+}

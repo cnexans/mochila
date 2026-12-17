@@ -81,4 +81,16 @@ interface SyncStore : SyncTrustStore {
 
     /** Marks payloads older than the retention as not restorable and returns the affected documents. */
     fun expireTrash(nowMillis: Long): List<WireUuid>
+
+    // Engine bookkeeping (added by the engine track; defaulted so other implementations still compile)
+
+    /** Every grant row for the peer, oldest first: at most one active agreement plus pending or revoked epochs. */
+    fun grants(peer: Sha256Hex): List<SyncGrant> = listOfNotNull(grant(peer))
+
+    /** The adapter generation up to which local changes were captured as revisions. */
+    fun generationCursor(): Long = throw SyncNotImplemented("generationCursor")
+    fun setGenerationCursor(generation: Long): Unit = throw SyncNotImplemented("setGenerationCursor")
+
+    /** Records ancestry learned from HISTORY (no kind or author); [ancestry] walks these too. */
+    fun saveHistory(doc: WireUuid, records: List<SyncRevisionRecord>): Unit = throw SyncNotImplemented("saveHistory")
 }
