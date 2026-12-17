@@ -39,6 +39,7 @@ extension LibretaStore {
     /// Turns tracking on and marks every folder and notebook (trashed ones included) dirty as the baseline, in one
     /// write. Idempotent: enabling again re-marks everything, which is harmless.
     @_spi(Sync) public func enableSyncTracking() throws {
+        try syncCreateAdapterTables()
         try write {
             try db.run("UPDATE sync_tracking SET enabled = 1")
             for (kind, table) in [("folder", "folders"), ("notebook", "notebooks")] {
