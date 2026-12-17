@@ -477,6 +477,20 @@ public final class SQLSyncStore: SyncStore {
         try sql.execute("DELETE FROM mochila_sync_pending WHERE plan = ? AND hash = ?", [.text(plan.string), .text(hash.string)])
     }
 
+    public func pendingTransfers(peer: SHA256Hex, hash: SHA256Hex) throws -> [SyncPendingTransfer] {
+        try sql.query("SELECT * FROM mochila_sync_pending WHERE peer = ? AND hash = ? ORDER BY plan",
+                      [.text(peer.string), .text(hash.string)]).map(pending(row:))
+    }
+
+    public func removePendingTransfers(peer: SHA256Hex, plan: WireUUID?, hashes: Set<SHA256Hex>) throws {
+        if let plan {
+            try sql.execute("DELETE FROM mochila_sync_pending WHERE peer = ? AND plan = ?", [.text(peer.string), .text(plan.string)])
+        }
+        for hash in hashes {
+            try sql.execute("DELETE FROM mochila_sync_pending WHERE peer = ? AND hash = ?", [.text(peer.string), .text(hash.string)])
+        }
+    }
+
     // MARK: Reviews
 
     private func review(row: SyncSQLRow) throws -> SyncReviewRecord {

@@ -118,6 +118,8 @@ final class OutboxTests: XCTestCase {
 
     /// Both sides send more PLAN and OBJECTS pages than the read-ahead plus the transport buffer hold. Before the
     /// outbox both engines blocked in send and the round never ended (no timeout covered a blocked write).
+    /// The watchdog only catches a deadlock: the round takes seconds (it took about a minute while every object
+    /// rescanned all pending rows), so 120 s leaves room for a loaded machine.
     func testBothSidesWithLongPlanListsStillConverge() async throws {
         try Sessions.grantAll(a, b)
         try fill(a, docs: 4, notes: 600)
@@ -125,7 +127,7 @@ final class OutboxTests: XCTestCase {
         let (ta, tb) = BoundedPipe.pair(initiatorPin: a.pin, responderPin: b.pin, capacity: 2)
         let sa = a.session(), sb = b.session()
         let watchdog = Task {
-            try await Task.sleep(nanoseconds: 60_000_000_000)
+            try await Task.sleep(nanoseconds: 120_000_000_000)
             sa.cancel(); sb.cancel(); ta.close()
         }
         async let ra = sa.run(over: ta)

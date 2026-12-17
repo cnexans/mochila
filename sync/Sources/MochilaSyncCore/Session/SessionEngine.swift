@@ -964,7 +964,7 @@ final class SessionRunner {
 
     func heldBytes(_ hash: SHA256Hex, _ bytes: Int) -> Int {
         if (try? adapter.holds(hash)) == true { return bytes }
-        if let staging, let t = try? store.pendingTransfers(peer: peer).first(where: { $0.hash == hash }),
+        if let staging, let t = try? store.pendingTransfers(peer: peer, hash: hash).first,
            staging.stagedLength(hash) >= t.received { return t.received }
         return 0
     }
@@ -1260,9 +1260,7 @@ final class SessionRunner {
             throw PlanFailure(code: .invalidObject)
         }
         let done = Set(closure + [p.manifestHash])
-        for t in try store.pendingTransfers(peer: peer) where t.plan == p.id || done.contains(t.hash) {
-            try store.removePendingTransfer(plan: t.plan, hash: t.hash)
-        }
+        try store.removePendingTransfers(peer: peer, plan: p.id, hashes: done)
         for hash in done { staging.remove(hash) }
         if let r = try store.reviews().first(where: { $0.doc == p.doc && $0.peer == peer && $0.remoteHead == p.head }) {
             event(.reviewOpened(review: r.id, doc: p.doc))
@@ -1309,9 +1307,7 @@ final class SessionRunner {
         }
         try store.saveReceipt(receipt)
         let done = Set(staged.manifest.records.flatMap { [$0.hash] + $0.assets.map(\.hash) } + [p.manifestHash])
-        for t in try store.pendingTransfers(peer: peer) where t.plan == p.id || done.contains(t.hash) {
-            try store.removePendingTransfer(plan: t.plan, hash: t.hash)
-        }
+        try store.removePendingTransfers(peer: peer, plan: p.id, hashes: done)
         return .applied
     }
 
@@ -1322,7 +1318,7 @@ final class SessionRunner {
     private func object(_ p: SyncMessage.Plan, _ hash: SHA256Hex, _ size: Int) async throws {
         guard let staging else { throw SessionStop.send(.protocolViolation) }
         // Staging is keyed by hash, so a verified prefix is reused whichever plan fetched it.
-        let prior = try store.pendingTransfers(peer: peer).first { $0.hash == hash && $0.bytes == size }
+        let prior = try store.pendingTransfers(peer: peer, hash: hash).first { $0.bytes == size }
         var offset = 0
         if let prior, prior.bytes == size, staging.stagedLength(hash) >= prior.received { offset = prior.received }
         attempts: for attempt in 0..<2 {
@@ -1359,9 +1355,7 @@ final class SessionRunner {
                         return
                     }
                     staging.remove(hash)
-                    for t in try store.pendingTransfers(peer: peer) where t.hash == hash {
-                        try store.removePendingTransfer(plan: t.plan, hash: t.hash)
-                    }
+                    try store.removePendingTransfers(peer: peer, plan: nil, hashes: [hash])
                     if offset == 0 || attempt == 1 { throw PlanFailure(code: .invalidObject) }
                     offset = 0
                     continue attempts

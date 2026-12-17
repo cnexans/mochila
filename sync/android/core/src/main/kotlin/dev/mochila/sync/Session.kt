@@ -973,7 +973,7 @@ internal class SessionRunner(
 
     private fun heldBytes(hash: Sha256Hex, bytes: Long): Long {
         if (runCatching { adapter.holds(hash) }.getOrDefault(false)) return bytes
-        val t = runCatching { store.pendingTransfers(peer).firstOrNull { it.hash == hash } }.getOrNull() ?: return 0
+        val t = runCatching { store.pendingTransfers(peer, hash).firstOrNull() }.getOrNull() ?: return 0
         return if (staging.stagedLength(hash) >= t.received) t.received else 0
     }
 
@@ -1114,7 +1114,7 @@ internal class SessionRunner(
             throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
         }
         val done = closure.toSet() + p.manifestHash
-        store.pendingTransfers(peer).filter { it.plan == p.id || it.hash in done }.forEach { store.removePendingTransfer(it.plan, it.hash) }
+        store.removePendingTransfers(peer, p.id, done)
         for (hash in done) staging.remove(hash)
         store.reviews().firstOrNull { it.doc == p.doc && it.peer == peer && it.remoteHead == p.head }?.let {
             event(SyncSessionEvent.ReviewOpened(it.id, p.doc))
@@ -1227,7 +1227,7 @@ internal class SessionRunner(
                     }
                     store.saveReceipt(receipt)
                     val done = manifest.records.flatMap { r -> listOf(r.hash) + r.assets.map { it.hash } }.toSet() + p.manifestHash
-                    store.pendingTransfers(peer).filter { it.plan == p.id || it.hash in done }.forEach { store.removePendingTransfer(it.plan, it.hash) }
+                    store.removePendingTransfers(peer, p.id, done)
                     SyncApplyOutcome.APPLIED
                 }
             }
@@ -1269,7 +1269,7 @@ internal class SessionRunner(
     private suspend fun fetchObject(p: SyncMessage.Plan, hash: Sha256Hex, size: Long) {
         fun bad(): Nothing = throw SessionStop.Send(SyncErrorCode.PROTOCOL)
         // Staging is keyed by hash, so a verified prefix is reused whichever plan fetched it.
-        val prior = store.pendingTransfers(peer).firstOrNull { it.hash == hash && it.bytes == size }
+        val prior = store.pendingTransfers(peer, hash).firstOrNull { it.bytes == size }
         var offset = 0L
         if (prior != null && prior.bytes == size && staging.stagedLength(hash) >= prior.received) offset = prior.received
         for (attempt in 0 until 2) {
@@ -1307,7 +1307,7 @@ internal class SessionRunner(
                                 return
                             }
                             staging.remove(hash)
-                            store.pendingTransfers(peer).filter { it.hash == hash }.forEach { store.removePendingTransfer(it.plan, it.hash) }
+                            store.removePendingTransfers(peer, null, setOf(hash))
                             if (offset == 0L || attempt == 1) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
                             offset = 0
                             restart = true

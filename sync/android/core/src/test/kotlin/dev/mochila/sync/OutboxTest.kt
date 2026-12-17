@@ -82,7 +82,7 @@ class OutboxTest {
         val (ta, tb) = BoundedPipe.pair(a.pin, b.pin, 2)
         val sa = a.session()
         val sb = b.session()
-        withTimeout(60_000) {
+        withTimeout(120_000) {
             val ra = async { sa.run(ta) }
             val rb = async { sb.run(tb) }
             assertEquals(SyncSessionSummary.End.Done, ra.await().end)
