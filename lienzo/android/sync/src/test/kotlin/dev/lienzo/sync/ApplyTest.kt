@@ -1,6 +1,7 @@
 package dev.lienzo.sync
 
 import dev.lienzo.core.Actor
+import dev.lienzo.core.batches
 import dev.lienzo.core.moveBoard
 import dev.lienzo.core.createBoard
 import dev.lienzo.core.syncPendingBoards
@@ -109,10 +110,43 @@ class ApplyTest {
             for (asset in d.assets) assertEquals(asset.hash, Sha256Hex.digest(b.adapter.readObject(asset.hash, 0, asset.bytes.toInt())))
         }
         val childLocal = b.adapter.ids.local(LienzoSyncIds.Kind.BOARD, child)!!
-        assertEquals(b.adapter.ids.local(LienzoSyncIds.Kind.BOARD, doc), b.store.board(childLocal)?.parentId)
+        val mainLocal = b.adapter.ids.local(LienzoSyncIds.Kind.BOARD, doc)!!
+        assertEquals(mainLocal, b.store.board(childLocal)?.parentId)
+        // Link and video cards (RFC «Mandatory type allowlist») arrive with their preview image and poster.
+        for ((kind, title) in listOf(ItemKind.LINK to "Artículo de ejemplo", ItemKind.VIDEO to "Video de ejemplo")) {
+            val card = b.store.items(mainLocal).first { it.kind == kind }
+            assertEquals(title, card.content.title)
+            val asset = card.content.imageAssetId!!
+            assertEquals(asset, Sha256Hex.digest(b.store.assetData(asset)).value)
+        }
+        assertEquals("dQw4w9WgXcQ", b.store.items(mainLocal).first { it.kind == ItemKind.VIDEO }.content.videoId)
         val g = b.store.syncGeneration()
         assertEquals(SyncApplyOutcome.APPLIED, b.apply(main, a.adapter))
         assertEquals(g, b.store.syncGeneration())
+    }
+
+    /**
+     * Twin of testSyncedEditsAreNotAgentWritesOnRestrictedBoards: synced edits are the user's own work from another
+     * device, so a board whose agent permission is «confirm» or «readonly» still takes them, applied (not pending), and
+     * they never count as agent presence.
+     */
+    @Test
+    fun syncedEditsAreNotAgentWritesOnRestrictedBoards() = Replica().use { b ->
+        val board = a.store.write(Actor.USER) { it.createBoard("Restringido") }.value.board
+        a.store.write(Actor.USER) { it.addItem(board.id, NewItem.note("base")) }
+        val d = a.adapter.ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, board.id)
+        assertEquals(SyncApplyOutcome.APPLIED, b.apply(a.export(d, rev, author, setOf(d)), a.adapter))
+        val local = b.adapter.ids.local(LienzoSyncIds.Kind.BOARD, d)!!
+        for ((k, permission) in listOf(BoardPermission.CONFIRM, BoardPermission.READONLY).withIndex()) {
+            b.store.write(Actor.USER) { it.setPermission(local, permission) }
+            a.store.write(Actor.USER) { it.addItem(board.id, NewItem.note("desde el otro dispositivo $k")) }
+            val next = a.adapter.export(d, WireUuid.random(), listOf(rev), author, SyncVisibility(setOf(d)))
+            assertEquals("$permission", SyncApplyOutcome.APPLIED, b.apply(next, a.adapter))
+            val batch = b.store.batches(boardId = local, limit = 1).first()
+            assertEquals("$permission: a synced edit is never a pending agent batch", BatchStatus.APPLIED, batch.status)
+            assertFalse(Actor.isAgent(batch.actor))
+            assertTrue(b.store.items(local).any { (it.content.text ?: "").contains("desde el otro dispositivo $k") })
+        }
     }
 
     /** Security review round 2: a received image bomb is rejected with INVALID_OBJECT before it is stored. */

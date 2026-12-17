@@ -1,6 +1,8 @@
 package dev.lienzo.sync
 
 import dev.lienzo.core.Actor
+import dev.lienzo.core.ItemPatch
+import dev.lienzo.core.editItem
 import dev.lienzo.core.ItemKind
 import dev.lienzo.core.Json
 import dev.lienzo.core.JsonValue
@@ -168,6 +170,11 @@ class SyncInteropTest {
         val image = items.first { it.kind == ItemKind.IMAGE }.content.assetIds.first()
         assertEquals(image, Sha256Hex.digest(kotlin.store.assetData(image)).value)
         assertEquals(LienzoSyncCodec.UNAVAILABLE.value, items.first { it.kind == ItemKind.REF }.content.linkedBoardId)
+        // Link and video cards with their preview image and poster (RFC «Mandatory type allowlist»).
+        for (kind in listOf(ItemKind.LINK, ItemKind.VIDEO)) {
+            val asset = items.first { it.kind == kind }.content.imageAssetId!!
+            assertEquals(asset, Sha256Hex.digest(kotlin.store.assetData(asset)).value)
+        }
         assertFalse(kotlin.store.boards().any { it.title == "Secreto" || it.title == "Privado" })
 
         // Repeat: zero bytes either way.
@@ -176,7 +183,12 @@ class SyncInteropTest {
         assertEquals(listOf(0L, 0L), listOf(k2.bytesIn, k2.bytesOut))
 
         // Kotlin edits; the Swift CLI connects to Kotlin's listener and pulls the edit.
-        kotlin.store.write(Actor.USER) { it.addItem(main, NewItem.note("desde Kotlin")) }
+        kotlin.store.write(Actor.USER) { w ->
+            w.addItem(main, NewItem.note("desde Kotlin"))
+            // Link and video cards edited on Kotlin travel back to Swift (compared by digest below).
+            w.editItem(items.first { it.kind == ItemKind.LINK }.id, ItemPatch(title = "Artículo editado en Kotlin"))
+            w.editItem(items.first { it.kind == ItemKind.VIDEO }.id, ItemPatch(title = "Video editado en Kotlin"))
+        }
         val (k3, s3) = swiftConnects()
         assertEquals(SyncSessionSummary.End.Done, k3.end)
         assertEquals("committed", s3["received"]!![doc.value]!!.stringValue)

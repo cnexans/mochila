@@ -18,8 +18,11 @@ final class ExportTests: LienzoSyncTestCase {
         // The manifest is canonical, validates and declares exactly the types of its records.
         let decoded = try SyncManifestCodec.decode(r.manifestBytes, expecting: SyncProtocolID(app: "lienzo"))
         XCTAssertEqual(decoded, r.manifest)
+        // Every advertised type (conformance/sync-types.txt) plus the structural ones: link and video included.
         XCTAssertEqual(decoded.requiredTypes, ["lienzo.board.v1", "lienzo.column.v1", "lienzo.connection.v1", "lienzo.image.v1",
-                                               "lienzo.note.v1", "lienzo.ref.v1", "lienzo.root.v1"])
+                                               "lienzo.link.v1", "lienzo.note.v1", "lienzo.ref.v1", "lienzo.root.v1",
+                                               "lienzo.video.v1"])
+        XCTAssertEqual(Set(decoded.requiredTypes), Set(LienzoSyncAdapter.supportedTypes))
         // Every payload decodes strictly and hashes to its descriptor.
         for d in r.manifest.records {
             let payload = try XCTUnwrap(r.records[d.hash])
