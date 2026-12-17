@@ -408,10 +408,17 @@ class PairingTest {
             server.disconnect(a.identity.pin)
             trustB.forget(a.identity.pin)
             assertNull(runCatching { again.receive() }.getOrNull())
-            val refused = SyncTlsConnector(a.identity).connect(scanned.endpoint, b.identity.pin) as SyncTlsTransport
-            runCatching { refused.send(binary("HELLO")) }
-            assertNull(runCatching { refused.receive() }.getOrNull())
-            assertFalse(refused.isAuthenticated)
+            // After forget the listener refuses the client. Its refusal (an alert during the TLS 1.3 handshake) may
+            // overtake the client's own handshake, so connect() either throws UntrustedPeer or returns a transport
+            // whose first read fails: both are a refusal.
+            runCatching { SyncTlsConnector(a.identity).connect(scanned.endpoint, b.identity.pin) as SyncTlsTransport }.fold(
+                { refused ->
+                    runCatching { refused.send(binary("HELLO")) }
+                    assertNull(runCatching { refused.receive() }.getOrNull())
+                    assertFalse(refused.isAuthenticated)
+                },
+                { e -> assertTrue("refused with $e", e is SyncTransportException.UntrustedPeer) },
+            )
             assertEquals(2, inbox.all.size)
         } finally {
             server.stopListening()
