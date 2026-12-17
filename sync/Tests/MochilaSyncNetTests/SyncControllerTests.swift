@@ -374,8 +374,9 @@ final class SyncControllerTests: XCTestCase {
             guard case .comparingCode(let a, let aPeer) = mac.controller.state.pairing,
                   case .comparingCode(let b, let bPeer) = other.controller.state.pairing else { return XCTFail() }
             XCTAssertEqual(a, b, "both screens show the same code")
-            XCTAssertEqual(aPeer, "Mac de estudio")
-            XCTAssertEqual(bPeer, "Mac")
+            // Security round 1: device names travel only after both confirmations; the comparison shows the platform.
+            XCTAssertEqual(aPeer, SyncPairingSession.genericName(.mac))
+            XCTAssertEqual(bPeer, SyncPairingSession.genericName(.mac))
             XCTAssertEqual(try SQLSyncStore(sql: mac.sql).peers(), [], "nothing is trusted before both confirm")
             await mac.controller.perform(.confirmCode(true))
             await other.controller.perform(.confirmCode(confirmed))
@@ -444,8 +445,9 @@ final class SyncControllerTests: XCTestCase {
             guard case .comparingCode(let a, let nameA) = mac.controller.state.pairing,
                   case .comparingCode(let b, let nameB) = pad.controller.state.pairing else { return XCTFail() }
             XCTAssertEqual(a, b, "both screens show the same code")
-            XCTAssertEqual(nameA, "iPad")
-            XCTAssertEqual(nameB, "Mac")
+            // Both fakes run on platform .mac; the real names arrive only after both confirmations (checked below).
+            XCTAssertEqual(nameA, SyncPairingSession.genericName(.mac))
+            XCTAssertEqual(nameB, SyncPairingSession.genericName(.mac))
             XCTAssertEqual(mac.controller.state.devices, [], "nothing is trusted before both confirm")
             await mac.controller.perform(.confirmCode(true))
             await pad.controller.perform(.confirmCode(accept))

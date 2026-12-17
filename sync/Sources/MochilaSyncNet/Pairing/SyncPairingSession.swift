@@ -44,6 +44,10 @@ public final class SyncPairingSession: SyncPairing {
     private func run(over transport: SyncTransport, method: SyncPairingMethod, local: SyncLocalIdentity, deviceName: String,
                      platform: SyncPlatform, delegate: SyncPairingDelegate) async throws -> SyncPeer {
         let me = SyncPairMessage.peer(installation: installation, name: deviceName, platform: platform)
+        // Code pairing admits any key until both users confirm the code: until then this device introduces itself with a
+        // throwaway installation UUID and its platform's generic name, never the device name or the stable installation
+        // (security round 1). Its real PAIR_PEER follows both PAIR_CONFIRM(true) on the now authenticated channel.
+        let anonymous = SyncPairMessage.peer(installation: .random(), name: Self.genericName(platform), platform: platform)
         let exchange = Exchange(transport)
         // A device never pairs with its own key (a QR scanned on the device that shows it, or a loop back to itself).
         guard transport.peerPin != local.pin else { throw SyncPairingError.rejected }
@@ -51,7 +55,8 @@ public final class SyncPairingSession: SyncPairing {
         case (.responder, _):
             guard let pairingWindow else { throw SyncPairingError.expired }
             do {
-                return try await respond(exchange, window: pairingWindow, me: me, local: local, delegate: delegate)
+                return try await respond(exchange, window: pairingWindow, me: me, anonymous: anonymous, local: local,
+                                         delegate: delegate)
             } catch {
                 // Every failed attempt counts toward the window's three-failure limit (a wrong challenge counts in admit).
                 let e = error as? SyncPairingError
@@ -61,7 +66,7 @@ public final class SyncPairingSession: SyncPairing {
         case (.initiator, .scannedQR(let payload)):
             return try await scan(exchange, payload: payload, me: me, delegate: delegate)
         case (.initiator, .code):
-            return try await compare(exchange, me: me, local: local, delegate: delegate)
+            return try await compare(exchange, me: me, anonymous: anonymous, local: local, delegate: delegate)
         case (.initiator, .showQR):
             throw SyncPairingError.incompatible
         }
@@ -87,11 +92,11 @@ public final class SyncPairingSession: SyncPairing {
         return peer.trusted(pin: x.transport.peerPin, at: now())
     }
 
-    private func compare(_ x: Exchange, me: SyncPairMessage, local: SyncLocalIdentity,
+    private func compare(_ x: Exchange, me: SyncPairMessage, anonymous: SyncPairMessage, local: SyncLocalIdentity,
                          delegate: SyncPairingDelegate) async throws -> SyncPeer {
         try await x.send(.hello(v: 1, app: app, method: .code, challenge: nil))
         let peer = try await x.expectPeer()
-        try await x.send(me)
+        try await x.send(anonymous)
         let nonceA = random(32)
         try await x.send(.commit(commitment: SyncSAS.commitment(nonce: nonceA, initiatorPin: local.pin)))
         let nonceB = try await x.expect("PAIR_NONCE") { if case .nonce(let n) = $0 { SyncHex.decode(n) } else { nil } }
@@ -101,20 +106,37 @@ public final class SyncPairingSession: SyncPairing {
                                 responderNonce: nonceB, transcriptHash: SyncSAS.transcriptHash(x.transcript))
         let confirmed = await delegate.confirm(code: code, peerName: peer.name)
         try await finish(x, approved: confirmed, failure: .codeMismatch)
-        return peer.trusted(pin: x.transport.peerPin, at: now())
+        return try await introduce(x, me: me).trusted(pin: x.transport.peerPin, at: now())
+    }
+
+    /// The generic name a device shows before code pairing is confirmed. Kotlin twin: `SyncPairingSession.genericName`.
+    public static func genericName(_ platform: SyncPlatform) -> String {
+        switch platform {
+        case .mac: "Mac"
+        case .ipad: "iPad"
+        case .iphone: "iPhone"
+        case .android: "Android"
+        case .other: "Dispositivo"
+        }
+    }
+
+    /// After both confirmations (code method): each side sends its real PAIR_PEER, then reads the other's.
+    private func introduce(_ x: Exchange, me: SyncPairMessage) async throws -> SyncPairedPeer {
+        try await x.send(me)
+        return try await x.expectPeer()
     }
 
     // MARK: responder
 
-    private func respond(_ x: Exchange, window: SyncPairingWindow, me: SyncPairMessage, local: SyncLocalIdentity,
-                         delegate: SyncPairingDelegate) async throws -> SyncPeer {
+    private func respond(_ x: Exchange, window: SyncPairingWindow, me: SyncPairMessage, anonymous: SyncPairMessage,
+                         local: SyncLocalIdentity, delegate: SyncPairingDelegate) async throws -> SyncPeer {
         let (v, helloApp, method, challenge) = try await x.expect("PAIR_HELLO") {
             if case let .hello(v, app, method, challenge) = $0 { (v, app, method, challenge) } else { nil }
         }
         guard v == 1, helloApp == app else { throw try await x.fail(.incompatible) }
         if let refusal = window.admit(method: method, challenge: challenge) { throw try await x.fail(refusal) }
-        try await x.send(me)
-        let peer = try await x.expectPeer()
+        try await x.send(method == .code ? anonymous : me)
+        var peer = try await x.expectPeer()
         switch method {
         case .qr:
             let approved = await delegate.approve(peerName: peer.name, platform: peer.platform)
@@ -138,6 +160,7 @@ public final class SyncPairingSession: SyncPairing {
                 window.recordFailure()
                 throw SyncPairingError.codeMismatch
             }
+            peer = try await introduce(x, me: me)
         }
         window.complete()
         return peer.trusted(pin: x.transport.peerPin, at: now())

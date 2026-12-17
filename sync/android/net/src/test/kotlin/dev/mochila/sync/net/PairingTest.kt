@@ -267,6 +267,43 @@ class PairingTest {
         assertEquals(SyncPairingWindow.Closure.PAIRED, window.closed)
     }
 
+    /** Security round 1: before both PAIR_CONFIRM(true) neither side discloses its device name or installation UUID. */
+    @Test
+    fun codePairingDisclosesNamesAndInstallationsOnlyAfterBothConfirmations() = runBlocking {
+        for (confirms in listOf(true, false)) {
+            val a = Side()
+            val b = Side(screen = Screen(confirms = confirms))
+            val window = window()
+            val (ti, tr) = SyncMemoryTransport.pair(a.identity.pin, b.identity.pin)
+            val li = dev.mochila.sync.SyncFaultTransport(ti)
+            val lr = dev.mochila.sync.SyncFaultTransport(tr)
+            val (l, r) = coroutineScope {
+                val left = async { runCatching { SyncPairingSession("libreta", a.installation).pair(li, SyncPairingMethod.Code, a.identity, "iPad de Ana", SyncPlatform.IPAD, a.screen) } }
+                val right = async { runCatching { SyncPairingSession("libreta", b.installation, window).pair(lr, SyncPairingMethod.ShowQr, b.identity, "Mac de Ana", SyncPlatform.MAC, b.screen) } }
+                left.await() to right.await()
+            }
+            for ((log, name, installation) in listOf(Triple(li.log, "iPad de Ana", a.installation), Triple(lr.log, "Mac de Ana", b.installation))) {
+                val messages = log.map { SyncPairMessageCodec.decode(it.body) }
+                val confirmed = messages.indexOfFirst { it is SyncPairMessage.Confirm }.let { if (it < 0) messages.size else it }
+                for (m in messages.subList(0, confirmed).filterIsInstance<SyncPairMessage.Peer>()) {
+                    assertFalse(m.installation == installation)
+                    assertFalse(m.name == name)
+                }
+                val late = messages.subList(confirmed, messages.size).any { it is SyncPairMessage.Peer }
+                assertEquals("the real PAIR_PEER only after both confirmations", confirms, late)
+            }
+            assertEquals(a.screen.codes.toList(), b.screen.codes.toList())
+            if (confirms) {
+                assertEquals("Mac de Ana", l.getOrThrow().name)
+                assertEquals(b.installation, l.getOrThrow().installation)
+                assertEquals("iPad de Ana", r.getOrThrow().name)
+                assertEquals(a.installation, r.getOrThrow().installation)
+            } else {
+                assertTrue(l.isFailure)
+            }
+        }
+    }
+
     @Test
     fun aWindowWithoutCodePairingRefusesIt() = runBlocking {
         val window = SyncPairingWindow("libreta", allowsCode = false)
@@ -317,8 +354,9 @@ class PairingTest {
             ir.receive()
             put(ra, SyncPairMessage.Reveal(hex(if (cheatReveal) rng.bytes(32) else fakeA)))
             // Each side sends exactly one PAIR_CONFIRM (or an error and closes).
-            val up = async { runCatching { ra.send(ir.receive()!!) }.onFailure { ra.close() } }
-            val down = async { runCatching { ir.send(ra.receive()!!) }.onFailure { ir.close() } }
+            // When both confirm, each then sends its real PAIR_PEER: forward at most two frames each way.
+            val up = async { runCatching { repeat(2) { ra.send(ir.receive()!!) } }.onFailure { ra.close() } }
+            val down = async { runCatching { repeat(2) { ir.send(ra.receive()!!) } }.onFailure { ir.close() } }
             up.await()
             down.await()
         }

@@ -185,8 +185,9 @@ class SyncControllerTest {
             val ca = a.controller.state.value.pairing as SyncPairingState.ComparingCode
             val cb = b.controller.state.value.pairing as SyncPairingState.ComparingCode
             assertEquals("both screens show the same code", ca.code, cb.code)
-            assertEquals("Tablet", ca.peerName)
-            assertEquals("Pixel", cb.peerName)
+            // Security round 1: device names travel only after both confirmations; the comparison shows the platform.
+            assertEquals(SyncPairingSession.genericName(dev.mochila.sync.SyncPlatform.ANDROID), ca.peerName)
+            assertEquals(SyncPairingSession.genericName(dev.mochila.sync.SyncPlatform.ANDROID), cb.peerName)
             assertTrue("nothing trusted before both confirm", a.store.peers().isEmpty() && b.store.peers().isEmpty())
             a.controller.perform(SyncServiceAction.ConfirmCode(true))
             b.controller.perform(SyncServiceAction.ConfirmCode(confirmed))
@@ -234,8 +235,9 @@ class SyncControllerTest {
             val a = mac.controller.state.value.pairing as SyncPairingState.ComparingCode
             val b = phone.controller.state.value.pairing as SyncPairingState.ComparingCode
             assertEquals("both screens show the same code", a.code, b.code)
-            assertEquals("Pixel", a.peerName)
-            assertEquals("Mac", b.peerName)
+            // Both fakes run on the default platform; real names arrive only after both confirmations.
+            assertEquals(SyncPairingSession.genericName(dev.mochila.sync.SyncPlatform.ANDROID), a.peerName)
+            assertEquals(SyncPairingSession.genericName(dev.mochila.sync.SyncPlatform.ANDROID), b.peerName)
             assertTrue("nothing is trusted before both confirm", mac.store.peers().isEmpty())
             mac.controller.perform(SyncServiceAction.ConfirmCode(true))
             phone.controller.perform(SyncServiceAction.ConfirmCode(accept))
