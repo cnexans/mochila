@@ -64,13 +64,16 @@ public final class SQLSyncStore: SyncStore {
             .filter { !$0.isEmpty }
     }
 
-    public func enable() throws {
+    public func enable() throws { try enable(installation: nil) }
+
+    /// `enable()` with a fixed installation UUID on first call (fixtures and transcripts).
+    public func enable(installation fixed: WireUUID?) throws {
         try sql.transaction {
             for statement in Self.schemaStatements { try sql.execute(statement) }
             try sql.execute("INSERT OR IGNORE INTO mochila_sync_meta (key, value) VALUES ('schema', ?)",
                             [.text(String(Self.schemaVersion))])
             try sql.execute("INSERT OR IGNORE INTO mochila_sync_meta (key, value) VALUES ('installation', ?)",
-                            [.text(WireUUID.random().string)])
+                            [.text((fixed ?? WireUUID.random()).string)])
         }
     }
 
