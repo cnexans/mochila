@@ -13,15 +13,20 @@ import dev.libreta.core.StrokeStyle
 import dev.libreta.core.SyncDocumentKind
 import dev.libreta.core.TextData
 import dev.libreta.core.addElement
+import dev.libreta.core.addPage
 import dev.libreta.core.assetData
 import dev.libreta.core.createFolder
 import dev.libreta.core.createNotebook
+import dev.libreta.core.deletePages
+import dev.libreta.core.deletePagesForever
 import dev.libreta.core.elements
 import dev.libreta.core.importPdf
 import dev.libreta.core.notebook
 import dev.libreta.core.pages
+import dev.libreta.core.restorePages
 import dev.libreta.core.syncLiveDocuments
 import dev.libreta.core.syncTypeID
+import dev.libreta.core.trash
 import dev.libreta.core.trashNotebook
 import dev.mochila.sync.Sha256Hex
 import dev.mochila.sync.SyncErrorCode
@@ -229,6 +234,49 @@ class LibretaSyncServiceTest {
         assertEquals(listOf(SyncReceiptOutcome.Committed), upgraded.a.sent.values.toList())
         assertEquals(2, b.elementCount(b.notebooks("Mixta").single()))
         assertEquals(0L, run(a, b).bytes)
+    }
+
+    private fun liveKeys(lib: SyncLibrary, n: Notebook) = lib.store.pages(n.id).map { it.sortKey }
+
+    /**
+     * A page key reused after a purge on one device, while the peer still holds that page in its Papelera: restoring it
+     * re-keys it after the live page that took its key, and a notebook with two live pages sharing a key (an older
+     * build) is still accepted, so edits keep syncing. Twin of Swift `testRestoredPageWhoseKeyWasReusedKeepsSyncing`.
+     */
+    @Test fun restoredPageWhoseKeyWasReusedKeepsSyncing() {
+        val a = lib("a")
+        val b = lib("b")
+        pair(a, b)
+        val n = a.store.createNotebook(title = "Claves")
+        val p = a.store.addPage(n.id)
+        share(n, a, b)
+        val nb = b.notebooks("Claves").first()
+
+        a.store.deletePages(listOf(p.id))
+        run(a, b)
+        val pb = b.store.trash().pages.first { it.sortKey == p.sortKey }
+        a.store.deletePagesForever(listOf(p.id))
+        val q = a.store.addPage(n.id)
+        assertEquals("the purged page's key is reused", p.sortKey, q.sortKey)
+        run(a, b)
+        b.store.restorePages(listOf(pb.id))
+        val keysB = liveKeys(b, nb)
+        assertEquals(3, keysB.size)
+        assertEquals("the restored page is re-keyed after the one that took its key", 3, keysB.toSet().size)
+        val r = run(b, a)
+        assertEquals(listOf(SyncReceiptOutcome.Committed), r.a.sent.values.toList() + r.b.sent.values.toList())
+        assertEquals(keysB, liveKeys(a, n))
+
+        // Two live pages with the same key (written by an older build): the revision is accepted and edits keep coming.
+        val pages = b.store.pages(nb.id)
+        b.store.db.run("UPDATE pages SET sort_key = ? WHERE id = ?", pages[2].sortKey, pages[1].id)
+        b.addStroke(nb)
+        val dup = run(b, a)
+        assertEquals("B is the initiator: ${dup.a.sent}", listOf(SyncReceiptOutcome.Committed), dup.a.sent.values.toList())
+        assertEquals(1, a.elementCount(n))
+        b.addStroke(nb, x = 60.0)
+        assertEquals(listOf(SyncReceiptOutcome.Committed), run(b, a).a.sent.values.toList())
+        assertEquals(2, a.elementCount(n))
     }
 
     private fun headRecords(lib: SyncLibrary, doc: WireUuid): Set<Sha256Hex> {

@@ -176,11 +176,10 @@ extension LibretaStore {
             throw LibretaError(.invalid, "La carpeta de la libreta recibida no existe o está en la Papelera")
         }
         if let a = n.cover.imageAssetId, try asset(a) == nil { throw LibretaError(.invalid, "La portada recibida no está en la biblioteca") }
-        var pageIds = Set<String>(), keys = Set<String>()
+        var pageIds = Set<String>()
         for p in image.pages {
             guard IDGenerator.isID(p.id), pageIds.insert(p.id).inserted else { throw LibretaError(.invalid, "Página recibida con un id no válido") }
             guard SortKey.isValid(p.sortKey) else { throw LibretaError(.invalid, "Clave de orden no válida: \(p.sortKey)") }
-            guard keys.insert(p.sortKey).inserted else { throw LibretaError(.invalid, "Dos páginas recibidas tienen la misma clave de orden") }
             if let other = try page(p.id), other.notebookId != n.id {
                 throw LibretaError(.invalid, "Una página recibida pertenece a otra libreta")
             }
