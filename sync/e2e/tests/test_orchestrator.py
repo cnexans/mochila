@@ -512,6 +512,7 @@ class FakeScenarioTests(unittest.TestCase):
         s = self.summary(art, "libreta")
         self.assertEqual(code, 0, out)
         self.assertEqual(s["counts"]["fail"], 0)
+        self.assertTrue(s["complete"])
         names = {c["name"] for c in s["checks"]}
         for pair in o.PAIRS:
             for d in o.DIRECTIONS:
@@ -639,6 +640,34 @@ class FakeScenarioTests(unittest.TestCase):
         self.assertEqual((blocked["status"], blocked["step"], blocked["device"]), ("fail", "accept", "B=ipad2"))
         self.assertEqual(checks["ipad-ipad/ab capacity shown before approval on B"]["status"], "pass")
         self.assertNotIn("ipad-ipad/ab first-sync: «E2E Cuaderno» identical on both sides", checks)
+        shutil.rmtree(art)
+
+    def test_the_summary_is_written_after_every_pair_and_marks_an_aborted_run(self):
+        original = o.scenario
+        seen = []
+
+        def scenario(ctx):
+            if ctx.direction == "ba":
+                summary = json.loads(next(Path(ctx.report.root).glob("summary.json")).read_text())
+                seen.append(summary)
+                raise RuntimeError("harness bug")
+            original(ctx)
+
+        o.scenario = scenario
+        art = Path(tempfile.mkdtemp(prefix="e2e-selftest-"))
+        try:
+            with self.assertRaises(RuntimeError), contextlib.redirect_stdout(io.StringIO()):
+                o.main(["--artifacts", str(art), "run", "--driver", "fake", "--step-timeout", "5", "--app", "libreta",
+                        "--pairs", "ipad-ipad"])
+        finally:
+            o.scenario = original
+        self.assertFalse(seen[0]["complete"])
+        self.assertIn("ipad-ipad/ab scenario", {c["name"] for c in seen[0]["checks"]}, "written before the next pair")
+        root = next(art.glob("*/libreta"))
+        final = json.loads((root / "summary.json").read_text())
+        self.assertFalse(final["complete"])
+        self.assertIn("aborted: RuntimeError: harness bug", {c["detail"] for c in final["checks"]})
+        self.assertIn("PARTIAL", (root / "summary.txt").read_text())
         shutil.rmtree(art)
 
     def test_list_and_clean(self):

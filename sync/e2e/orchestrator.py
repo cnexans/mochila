@@ -376,11 +376,17 @@ class Report:
     def ok(self) -> bool:
         return self.counts()["fail"] == 0
 
-    def write(self):
+    def write(self, complete: bool = True):
+        """summary.json and summary.txt. Rewritten after every pair with `complete: false`, so a run that dies (even
+        SIGKILL) leaves the checks recorded so far; the final write says whether the run completed."""
         self.root.mkdir(parents=True, exist_ok=True)
-        data = {"app": self.app, "counts": self.counts(), "checks": [dataclasses.asdict(c) for c in self.checks]}
-        (self.root / "summary.json").write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
-        lines = [f"sync e2e · {self.app} · " + " ".join(f"{k}={v}" for k, v in self.counts().items())]
+        with self.lock:
+            checks = list(self.checks)
+        data = {"app": self.app, "complete": complete, "counts": self.counts(),
+                "checks": [dataclasses.asdict(c) for c in checks]}
+        _atomic_write(self.root / "summary.json", json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+        lines = [f"sync e2e · {self.app} · " + " ".join(f"{k}={v}" for k, v in self.counts().items())
+                 + ("" if complete else " · PARTIAL (the run is in progress or was aborted)")]
         for status in self.STATUSES:
             group = [c for c in self.checks if c.status == status]
             if not group:
@@ -389,7 +395,7 @@ class Report:
             for c in group:
                 where = f" [step {c.step} on {c.device}]" if c.step or c.device else ""
                 lines.append(f"  {c.name}{where}" + (f": {c.detail}" if c.detail else ""))
-        (self.root / "summary.txt").write_text("\n".join(lines) + "\n")
+        _atomic_write(self.root / "summary.txt", "\n".join(lines) + "\n")
         return "\n".join(lines)
 
 
@@ -1720,8 +1726,9 @@ class Runner:
         # SIGTERM unwinds like Ctrl-C: the pair's sides are killed (process groups), exchange directories removed,
         # emulators shut down and the locks released before exiting.
         previous = signal.signal(signal.SIGTERM, _raise_interrupt) if threading.current_thread() is threading.main_thread() else None
-        interrupted = False
+        interrupted = finished = False
         try:
+            self.report.write(complete=False)
             if self.args.driver == "real":
                 self._prepare(roles, blocked)
             for p in pairs:
@@ -1730,13 +1737,20 @@ class Runner:
                     if why:
                         self.report.add(Check(f"{p}/{d}", "blocked", why))
                         continue
-                    self.run_pair(p, d)
+                    try:
+                        self.run_pair(p, d)
+                    finally:
+                        self.report.write(complete=False)
+            finished = True
         except KeyboardInterrupt:
             interrupted = True
             self.report.add(Check("run", "fail", "interrupted (SIGINT or SIGTERM)"))
+        except Exception as e:  # a harness bug: record it, keep the partial summary, then let it surface
+            self.report.add(Check("run", "fail", f"aborted: {type(e).__name__}: {e}"))
+            raise
         finally:
             self._teardown()
-            text = self.report.write()
+            text = self.report.write(complete=finished)
             if previous is not None:
                 signal.signal(signal.SIGTERM, previous)
         print("\n" + text)
@@ -1918,8 +1932,10 @@ def cmd_list(args) -> int:
     print(f"\nRuns in {root}:" + ("" if runs else " none"))
     for run in runs[-20:]:
         for summary in sorted(run.glob("*/summary.json")):
-            counts = json.loads(summary.read_text()).get("counts", {})
-            print(f"  {run.name} {summary.parent.name:8} " + " ".join(f"{k}={v}" for k, v in counts.items()))
+            data = json.loads(summary.read_text())
+            counts = data.get("counts", {})
+            print(f"  {run.name} {summary.parent.name:8} " + " ".join(f"{k}={v}" for k, v in counts.items())
+                  + ("" if data.get("complete", True) else " (partial)"))
     return 0
 
 
