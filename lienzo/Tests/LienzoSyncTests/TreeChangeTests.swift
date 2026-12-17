@@ -176,10 +176,9 @@ final class TreeChangeTests: XCTestCase {
     /// Row «Source only»: P is shared (recursive), H is not; A moves C from P to H. B keeps C, detached to its root (never
     /// deleted, no hidden parent), P loses its card, and C's later edits stay on A.
     func testMoveOutOfTheSharedSubtreeDetachesTheChildOnThePeer() async throws {
-        // WIRE.md «Board moves» known failure: the receiver still holds C in its recursive scope and plans it back; the
-        // source answers UNAUTHORIZED. Needs the engine to send `exit` for an acknowledged document that left the scope.
-        try XCTSkipIf(ProcessInfo.processInfo.environment["LIENZO_SYNC_SOURCE_ONLY_MOVE"] != "1",
-                      "source-only board move: engine exit projection not implemented (WIRE.md «Board moves»)")
+        // Regression: B still held C in its recursive scope and planned it back (base nil); A, holding C outside its
+        // scope, answered UNAUTHORIZED and closed the round. The engine no longer offers a document the peer
+        // acknowledged but stopped advertising.
         try seed()
         try a.store.write(actor: Actor.user) { w in _ = try w.createBoard(title: "H") }
         try a.service.propose(peer: b.pin, roots: [SyncMessage.SubscribeRoot(id: try logical(a, "P"), recursive: true)])

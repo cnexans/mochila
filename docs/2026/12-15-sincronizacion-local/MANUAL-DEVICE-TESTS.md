@@ -150,7 +150,7 @@ These rules are not enforced yet («Known gaps»), so run this only to observe.
 Fixed in fix-1 and no longer expected to fail: moving a notebook to the library root propagates; the Lienzo whole-library selection survives later rounds; Android shows Unreachable and Pending device states; unticking part of a peer's proposal narrows it; the real controllers fill «Fuera de la selección» (Lienzo cards that reference boards outside the selection). File any of these as a new bug.
 
 - Since fix-2, divergence opens «Revisar versiones» in the same round (WIRE «Session engine» 10). The duplicates preview is listed with a peer's proposal, but linking does not open a review for the two parentless histories.
-- Lienzo has no per-peer projection, and the board-move rules (move groups, `exit`) are not enforced; a source-only move still ends the session with UNAUTHORIZED.
+- Lienzo has no per-peer projection, and the board-move rules (move groups, `exit`) are not enforced. Since fix-1 (round 3), a source-only move converges: the peer detaches the child to its root and the session ends normally.
 - Code (SAS) pairing is off on Apple. On Android it has only been compiled.
 - On the receiver, each staged object is read whole into memory after verification.
 

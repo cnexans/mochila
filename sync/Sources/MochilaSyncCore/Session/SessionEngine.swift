@@ -839,6 +839,11 @@ final class SessionRunner {
                 case .descendant?, .divergent?, .unknownBase?: break
                 default: continue
                 }
+            } else if try store.acknowledgedHead(peer: peer, doc: d) != nil {
+                // The peer holds this document (it acknowledged a revision) but no longer advertises it: it left the
+                // peer's scope (a board moved out of the shared subtree there). The peer would refuse the plan with
+                // UNAUTHORIZED and close the round, so it is not offered (RFC «Lienzo moves across grants», source only).
+                continue
             }
             guard let bytes = try store.manifest(digest: head.digest),
                   let manifest = try? SyncManifestCodec.decode(bytes, expecting: nil) else { continue }
