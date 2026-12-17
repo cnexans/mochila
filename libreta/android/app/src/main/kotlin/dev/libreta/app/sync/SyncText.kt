@@ -38,6 +38,9 @@ object SyncText {
     const val SCAN_QR = "Escanear código QR"
     const val COMPARE_CODE = "Comparar código de verificación"
     const val CODE_WINDOW = "Tenés dos minutos para confirmar."
+
+    /** What TalkBack reads for the verification code: digit by digit («4 8 2 9 1 3»), as Apple's spaced-digit label. */
+    fun spokenCode(code: dev.mochila.sync.SyncSasCode) = code.digits.toList().joinToString(" ")
     const val SCAN_HINT = "Escaneá el código con $APP en el otro dispositivo, desde «$PAIR → $SCAN_QR»."
     const val QR_REJECTED = "Ese código QR no es de $APP. Abrí «$PAIR» en $APP en el otro dispositivo."
 

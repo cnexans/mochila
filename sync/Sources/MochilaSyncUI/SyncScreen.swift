@@ -434,7 +434,8 @@ struct PairingView: View {
             VStack(spacing: 6) {
                 Text("Código de verificación").font(.caption).foregroundStyle(.secondary)
                 Text(code.description)
-                    .font(.system(size: 40, weight: .semibold, design: .rounded))
+                    // Scales with Dynamic Type (a fixed point size did not).
+                    .font(.system(.largeTitle, design: .rounded).weight(.semibold))
                     .monospacedDigit()
                     .accessibilityLabel(code.digits.map(String.init).joined(separator: " "))
                     // Read once: the value is for the e2e harness only.

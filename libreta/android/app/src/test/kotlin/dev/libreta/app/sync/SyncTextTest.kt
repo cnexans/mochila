@@ -143,6 +143,7 @@ class SyncTextTest {
         assertEquals("Abrí «Mis dispositivos → Vincular dispositivo» en Libreta en el otro dispositivo. Conectá ambos a la misma red o al punto de acceso de tu teléfono.", SyncText.PAIR_BODY)
         assertEquals("Recibir de iPad", SyncText.receiveFrom("iPad"))
         assertEquals("Enviar a iPad", SyncText.sendTo("iPad"))
+        assertEquals("4 8 2 9 1 3", SyncText.spokenCode(dev.mochila.sync.SyncSasCode.parse("482913")!!))
     }
 
     @Test

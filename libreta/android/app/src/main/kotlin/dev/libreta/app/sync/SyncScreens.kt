@@ -189,7 +189,7 @@ private fun Devices(service: SyncService, state: SyncServiceState, perform: (Syn
             headlineContent = { Text(d.name) },
             supportingContent = { Text(SyncText.deviceRow(d, state.paused, now)) },
             leadingContent = { Icon(platformIcon(d.platform), null) },
-            modifier = Modifier.clickable { onNavigate(SyncRoute.Device(d.pin)) }.testTag("sync.device.${d.pin.value.take(8)}"),
+            modifier = Modifier.clickable(role = Role.Button) { onNavigate(SyncRoute.Device(d.pin)) }.testTag("sync.device.${d.pin.value.take(8)}"),
         )
     }
     OutlinedButton({ onNavigate(SyncRoute.Pair) }, Modifier.testTag("sync.pair")) {
@@ -202,7 +202,7 @@ private fun Devices(service: SyncService, state: SyncServiceState, perform: (Syn
     // Lienzo has no other Papelera: its section is always here. Libreta's Papelera also lists them.
     val ownTrash = SyncText.APP == "Lienzo"
     if (ownTrash || state.trash.isNotEmpty()) {
-        Text("Papelera", style = MaterialTheme.typography.titleSmall)
+        Text("Papelera", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
         SyncTrashSection(service, nowMillis, showsEmpty = ownTrash)
     }
     TextButton({ perform(SyncServiceAction.SetEnabled(false)) }, Modifier.testTag("sync.disable")) { Text(SyncText.DISABLE) }
@@ -653,7 +653,7 @@ private fun Pairing(
             Body("Comprobá que ${p.peerName} muestre el mismo código.")
             Text("Código de verificación", style = MaterialTheme.typography.labelLarge)
             Text(
-                p.code.toString(), Modifier.testTag("sync.sas"),
+                p.code.toString(), Modifier.testTag("sync.sas").semantics { contentDescription = SyncText.spokenCode(p.code) },
                 style = MaterialTheme.typography.displaySmall.copy(fontFamily = FontFamily.Monospace, letterSpacing = 4.sp),
             )
             Text(SyncText.CODE_WINDOW, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
