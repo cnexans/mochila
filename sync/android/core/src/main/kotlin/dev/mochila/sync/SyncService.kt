@@ -63,6 +63,8 @@ sealed interface SyncPairingState {
     data object Scanning : SyncPairingState
     data class Connecting(val peerName: String?) : SyncPairingState
     data class ComparingCode(val code: SyncSasCode, val peerName: String) : SyncPairingState
+    /** The other device authenticated (QR); this screen approves or rejects it with ConfirmCode(true|false). */
+    data class ApprovingPeer(val peerName: String, val platform: SyncPlatform) : SyncPairingState
     data class AwaitingPeer(val peerName: String) : SyncPairingState
     data class Paired(val device: SyncDeviceSummary) : SyncPairingState
     data class Failed(val error: SyncUserError) : SyncPairingState

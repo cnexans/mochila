@@ -112,6 +112,11 @@ public final class SyncController: SyncService {
         let id = UUID()
         var window: SyncPairingWindow?
         var task: Task<Void, Never>?
+        /// The pairing ends at this time whatever its step (a peer that connects and then stalls cannot keep this
+        /// device in pairing mode), and nothing is trusted after it.
+        var expires: Date = .distantFuture
+        var deadline: Task<Void, Never>?
+        /// The user's answer to the code comparison or to the device approval.
         var code: CheckedContinuation<Bool, Never>?
         var transport: SyncTransport?
     }
@@ -312,10 +317,24 @@ public final class SyncController: SyncService {
         }
         let run = Pairing()
         pairing = run
+        let expires: Date
+        if case .scannedQR(let payload) = method, let e = payload.expires {
+            expires = min(e, dependencies.now().addingTimeInterval(SyncPairingWindow.duration))
+        } else {
+            expires = dependencies.now().addingTimeInterval(SyncPairingWindow.duration)
+        }
+        run.expires = expires
+        run.deadline = Task { [weak self] in
+            let wait = max(0, expires.timeIntervalSince(self?.dependencies.now() ?? expires))
+            try? await Task.sleep(nanoseconds: UInt64(wait * 1e9))
+            guard !Task.isCancelled, let self, self.pairing === run else { return }
+            self.closePairing(.failed(SyncUserError(code: .pairingExpired)))
+        }
         switch method {
         case .showQR:
             let window = SyncPairingWindow(app: dependencies.app, allowsCode: false, now: dependencies.now)
             run.window = window
+            run.expires = min(run.expires, window.expires)
             engine.setPairing(true)
             state.pairing = .connecting(peerName: nil)
             run.task = Task { [weak self] in
@@ -341,7 +360,8 @@ public final class SyncController: SyncService {
                 }
             }
         case .scannedQR(let payload):
-            engine.setPairing(true)
+            // The scanning side dials out to the QR's pinned key; it opens no pairing window, so it never accepts
+            // untrusted keys and never lifts the pause.
             state.pairing = .connecting(peerName: nil)
             let connector = self.connector
             run.task = Task { [weak self] in
@@ -384,6 +404,8 @@ public final class SyncController: SyncService {
                                               delegate: delegate)
             transport.close()
             guard pairing === run else { return }
+            // Nothing is trusted once the pairing expired, even if the last frames arrived in time.
+            guard dependencies.now() < run.expires else { throw SyncPairingError.expired }
             try store.trust(peer)
             pins.set(try store.peers().map(\.pin))
             dependencies.diagnostics.record("pairing", [("paired", .peer(peer.pin))])
@@ -410,11 +432,15 @@ public final class SyncController: SyncService {
         return await withCheckedContinuation { c in p.code = c }
     }
 
-    fileprivate func approvePairing(peerName: String, run: UUID) -> Bool {
+    /// Each screen asks its user to approve the other device (RFC «Connection lifecycle» 3, WIRE «Pairing» step 3):
+    /// showing or scanning the QR is not an approval. The answer comes through `.confirmCode`; cancelling, leaving
+    /// the screen or the pairing deadline answers no.
+    fileprivate func approvePairing(peerName: String, platform: SyncPlatform, run: UUID) async -> Bool {
         guard let p = pairing, p.id == run else { return false }
-        // Showing the QR (or scanning it) inside the two-minute window is this screen's approval.
-        state.pairing = .awaitingPeer(peerName: peerName)
-        return true
+        state.pairing = .approvingPeer(peerName: peerName, platform: platform)
+        let approved = await withCheckedContinuation { c in p.code = c }
+        if approved, pairing === p { state.pairing = .awaitingPeer(peerName: peerName) }
+        return approved
     }
 
     private func closePairing(_ next: SyncPairingState) {
@@ -422,6 +448,7 @@ public final class SyncController: SyncService {
             pairing = nil
             run.window?.cancel()
             run.task?.cancel()
+            run.deadline?.cancel()
             run.code?.resume(returning: false)
             run.code = nil
             run.transport?.close()
@@ -527,12 +554,28 @@ public final class SyncController: SyncService {
         engine?.handle(.manualSync(peer: peer))
     }
 
+    /// «Dejar de sincronizar todo» (and approving an empty selection): revokes every live grant with the peer in one
+    /// transaction (the active epoch and any pending proposal), stops the running round and, unless paused, runs a
+    /// round so the peer receives SCOPE(revoke) now (RFC «Bilateral grants»: revoking takes effect immediately).
     private func revoke(peer: SHA256Hex) {
-        guard let store, var g = (try? store.grants(peer: peer))?.last(where: { $0.state != .revoked }) else { return }
-        g.state = .revoked
-        g.updatedAt = dependencies.now()
-        do { try store.saveGrant(g) } catch { report(.transferFailed, peer: peer) }
+        guard let store else { return }
+        let live = ((try? store.grants(peer: peer)) ?? []).filter { $0.state != .revoked }
+        guard !live.isEmpty else { return }
+        let now = dependencies.now()
+        do {
+            try store.transaction {
+                for var g in live {
+                    g.state = .revoked
+                    g.updatedAt = now
+                    try store.saveGrant(g)
+                }
+            }
+        } catch {
+            report(.transferFailed, peer: peer)
+        }
+        sessions[peer]?.cancel()
         refresh()
+        if engine?.state.paused == false { engine?.handle(.manualSync(peer: peer)) }
     }
 
     private func forget(peer: SHA256Hex) {
@@ -649,7 +692,7 @@ final class SyncControllerPairingDelegate: SyncPairingDelegate, @unchecked Senda
     }
 
     func approve(peerName: String, platform: SyncPlatform) async -> Bool {
-        await controller?.approvePairing(peerName: peerName, run: run) ?? false
+        await controller?.approvePairing(peerName: peerName, platform: platform, run: run) ?? false
     }
 }
 
