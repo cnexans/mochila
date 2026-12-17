@@ -44,11 +44,3 @@ public final class SyncNWConnector: SyncConnector {
 
     public func stopListening() {}
 }
-
-/// Self-signed X.509 for a P-256 key, written by hand in DER, and its SPKI pin (owner: T3). Compile-only stub; the
-/// DER encoder itself may live in MochilaSyncCore so the CLI and tests share it.
-public enum SyncCertificate {
-    public static func selfSigned(privateKey: P256.Signing.PrivateKey) throws -> SyncLocalIdentity {
-        throw SyncNotImplemented("SyncCertificate.selfSigned (T3)")
-    }
-}
