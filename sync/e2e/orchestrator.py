@@ -31,6 +31,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import sqlite3
 import subprocess
 import sys
@@ -446,6 +447,22 @@ class Side:
     def stop(self):
         pass
 
+    def kill(self):
+        """Interrupted run: end the driver's whole process group (xcodebuild, log stream, am instrument) at once."""
+        proc = getattr(self, "proc", None)
+        if not proc or proc.poll() is not None:
+            return
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            try:
+                os.killpg(proc.pid, sig)
+            except (ProcessLookupError, PermissionError):
+                return
+            try:
+                proc.wait(5)
+                return
+            except subprocess.TimeoutExpired:
+                continue
+
     def _exchange(self, cmd: dict, timeout: float) -> dict:
         raise NotImplementedError
 
@@ -535,6 +552,11 @@ class ExchangeSide(Side):
         if diag.exists():
             (self.artifacts / "diagnostics").mkdir(exist_ok=True)
             (self.artifacts / "diagnostics" / f"{self.role}.log").write_text(redact(diag.read_text(errors="replace")))
+
+    def kill(self):
+        super().kill()
+        subprocess.run(self.driver + ["stop", self.app.name, str(self.dir), str(self.artifacts / "devices" / self.role)],
+                       capture_output=True, timeout=60)
 
     def copy_db(self, dest):
         return snapshot_db(self.home / self.app.db_name, dest)
@@ -640,6 +662,11 @@ class AdbSide(Side):
             (self.artifacts / "diagnostics").mkdir(exist_ok=True)
             (self.artifacts / "diagnostics" / f"{self.role}.log").write_text(diag)
 
+    def kill(self):
+        super().kill()
+        self._adb("shell", "am", "force-stop", self.app.android_package, check=False)
+        self._adb("forward", "--remove", f"tcp:{self.net.forward_port}", check=False)
+
     def copy_db(self, dest):
         tmp = Path(tempfile.mkdtemp(prefix="mochila-e2e-db-"))
         try:
@@ -677,10 +704,14 @@ def _started(pid: int) -> str:
 
 
 class DirLock:
-    """`mkdir` lock. With `owner=True` it writes `<pid> <start time>` and takes over a lock whose holder is gone."""
+    """`mkdir` lock. With `owner=True` it writes `<pid> <start time>` and takes over a lock whose holder is gone (an
+    ownerless lock counts as gone after 30 s). With `write_owner=True` only (the shared GUI lock, which other suites take
+    with a bare `mkdir`) it writes its owner too and takes over only a lock whose recorded owner is gone, so an
+    interrupted run cannot leave the GUI lock behind for the next one, and other suites' locks are never touched."""
 
-    def __init__(self, path: Path, owner: bool, wait: float, poll: float = 5):
+    def __init__(self, path: Path, owner: bool, wait: float, poll: float = 5, write_owner: bool = False):
         self.path, self.owner, self.wait, self.poll = path, owner, wait, poll
+        self.write_owner = owner or write_owner
         self.me = f"{os.getpid()} {_started(os.getpid())}"
         self.held = False
 
@@ -705,12 +736,12 @@ class DirLock:
         while True:
             try:
                 self.path.mkdir()
-                if self.owner:
+                if self.write_owner:
                     (self.path / "owner").write_text(self.me + "\n")
                 self.held = True
                 return True
             except FileExistsError:
-                if self.owner and self._stale():
+                if self.write_owner and self._stale():
                     print(f"Taking over a stale lock {self.path}", flush=True)
                     shutil.rmtree(self.path, ignore_errors=True)
                     continue
@@ -1541,6 +1572,10 @@ def preflight(app: AppSpec, roles: set[str], tools: Tools, local_network: bool =
     return blocked
 
 
+def _raise_interrupt(signum, frame):
+    raise KeyboardInterrupt
+
+
 def emulator_mode(instances: int) -> str:
     """The emulator refuses a second instance of an AVD unless every instance runs `-read-only`."""
     return "read-only" if instances > 1 else "writable"
@@ -1589,6 +1624,10 @@ class Runner:
         roles = {r for p in pairs for r in PAIRS[p]}
         blocked = {} if self.args.driver == "fake" else preflight(
             self.app, roles, self.tools, not getattr(self.args, "no_local_network_check", False))
+        # SIGTERM unwinds like Ctrl-C: the pair's sides are killed (process groups), exchange directories removed,
+        # emulators shut down and the locks released before exiting.
+        previous = signal.signal(signal.SIGTERM, _raise_interrupt) if threading.current_thread() is threading.main_thread() else None
+        interrupted = False
         try:
             if self.args.driver == "real":
                 self._prepare(roles, blocked)
@@ -1599,11 +1638,18 @@ class Runner:
                         self.report.add(Check(f"{p}/{d}", "blocked", why))
                         continue
                     self.run_pair(p, d)
+        except KeyboardInterrupt:
+            interrupted = True
+            self.report.add(Check("run", "fail", "interrupted (SIGINT or SIGTERM)"))
         finally:
             self._teardown()
             text = self.report.write()
+            if previous is not None:
+                signal.signal(signal.SIGTERM, previous)
         print("\n" + text)
         print(f"\nArtifacts: {self.root}")
+        if interrupted:
+            return 130
         counts = self.report.counts()
         if counts["blocked"] and not (counts["pass"] or counts["fail"]):
             print("\nNothing ran: every check is blocked (see the reasons above).")
@@ -1615,7 +1661,7 @@ class Runner:
         log = self.root / "prepare.log"
         platforms = {platform_of(r) for r in roles} - set(blocked)
         if platforms & {"mac", "ipad"}:
-            lock = DirLock(GUI_LOCK, owner=False, wait=self.args.lock_wait)
+            lock = DirLock(GUI_LOCK, owner=False, wait=self.args.lock_wait, write_owner=True)
             print(f"Waiting for the GUI lock {GUI_LOCK}…", flush=True)
             if not lock.acquire():
                 for p in ("mac", "ipad"):
@@ -1711,6 +1757,7 @@ class Runner:
                   pairing=getattr(self.args, "pairing", "qr"))
         print(f"\n== {self.app.name} {pair_name} {direction}: A={a_role} B={b_role}", flush=True)
         started = []
+        interrupted = False
         try:
             for side, other in ((a, b), (b, a)):
                 env = {"MOCHILA_SYNC_E2E": "1", "app": self.app.name, "role": side.role, "run": self.run_id}
@@ -1721,8 +1768,8 @@ class Runner:
                         env["endpoint"] = format_endpoint(*ep)
                 if self.args.free_mb:
                     env["freeMB"] = self.args.free_mb
+                started.append(side)  # before start: an interrupt during start still kills its driver
                 side.start(env)
-                started.append(side)
             scenario(ctx)
             if ctx.inject == "wrong-pin":
                 self.report.add(Check(f"{ctx.name} wrong pin is refused", "fail", "pairing succeeded with a wrong pin", b.label, "confirm"))
@@ -1741,10 +1788,13 @@ class Runner:
                 if not any(c.status == "fail" and c.name.startswith(ctx.name) for c in self.report.checks):
                     self.report.add(Check(f"{ctx.name} scenario", "fail", str(e), e.device, e.step))
                 self._failure_file(artifacts, e)
+        except KeyboardInterrupt:
+            interrupted = True
+            raise
         finally:
             for side in started:
                 try:
-                    side.stop()
+                    side.kill() if interrupted else side.stop()
                 except Exception as e:  # keep tearing down the other side
                     print(f"stop {side.label}: {e}", flush=True)
             for side in (a, b):

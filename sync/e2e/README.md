@@ -134,7 +134,10 @@ timeline; QR payloads and pins redacted), `steps/<n>-<role>-<step>.png`, `device
 `failure.txt` naming the step and device with pointers to the last screenshots and logs.
 
 The Mac and simulator sides hold the shared GUI lock `/private/tmp/lienzo-ui.lock` (the macOS UI test drives the mouse
-and keyboard); the Android sides hold `/private/tmp/<app>-android.lock` (the protocol of
+and keyboard). The harness records its owner (`<pid> <start time>`) in it, so a lock left by an interrupted harness run
+is taken over, while other suites' bare `mkdir` locks are only waited for. Ctrl-C or SIGTERM kills each side's driver
+process group (xcodebuild, `log stream`, `am instrument`), removes the exchange directories, shuts the emulators down,
+releases the locks and exits 130; the Android sides hold `/private/tmp/<app>-android.lock` (the protocol of
 libreta/android/app/scripts/emulator-lock.sh). Libreta uses `libreta_e2e` on 5584 and a second instance on 5590; Lienzo uses
 `lienzo_e2e` on 5580 and 5582. One instance boots writable; when two are needed both boot `-read-only` (the emulator
 refuses a second instance of an AVD otherwise). emulator-5554 is never touched.

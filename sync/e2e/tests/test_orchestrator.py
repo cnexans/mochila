@@ -283,6 +283,70 @@ class LockTests(unittest.TestCase):
             self.assertFalse(path.exists())
 
 
+class InterruptTests(unittest.TestCase):
+    def test_gui_lock_records_its_owner_and_never_takes_over_an_ownerless_lock(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "ui.lock"
+            path.mkdir()  # another suite's bare `mkdir` lock
+            os.utime(path, (0, 0))
+            self.assertFalse(o.DirLock(path, owner=False, wait=0, poll=0.01, write_owner=True).acquire())
+            path.rmdir()
+            mine = o.DirLock(path, owner=False, wait=0, poll=0.01, write_owner=True)
+            self.assertTrue(mine.acquire())
+            self.assertTrue((path / "owner").read_text().startswith(f"{os.getpid()} "))
+            mine.held = False  # an interrupted run that never released it, whose process is gone
+            p = subprocess.Popen(["true"])
+            p.wait()
+            (path / "owner").write_text(f"{p.pid} Thu Jan  1 00:00:00 1970\n")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertTrue(o.DirLock(path, owner=False, wait=0, poll=0.01, write_owner=True).acquire())
+            shutil.rmtree(path)
+
+    def test_kill_ends_the_driver_and_its_children(self):
+        with tempfile.TemporaryDirectory() as d:
+            script = Path(d) / "driver.sh"
+            script.write_text("""#!/bin/bash
+[ "$1" = stop ] && exit 0
+sleep 300 &
+echo $! > "$3/child.pid"
+echo '{"ok": true}' > "$3/ready.json"
+wait
+""")
+            script.chmod(0o755)
+            side = o.ExchangeSide("mac", o.APPS["libreta"], o.SideNet("mac", 47400), Path(d) / "art", "A=mac",
+                                  [str(script)], "test")
+            try:
+                side.start({})
+                child = int((side.dir / "child.pid").read_text())
+                side.kill()
+                self.assertIsNotNone(side.proc.poll(), "the driver is gone")
+                for _ in range(50):
+                    try:
+                        os.kill(child, 0)
+                    except ProcessLookupError:
+                        break
+                    import time
+                    time.sleep(0.1)
+                else:
+                    self.fail("the driver's child (xcodebuild, log stream) survived")
+            finally:
+                side.timeline.close()
+                side.remove()
+
+    def test_an_interrupted_run_reports_and_exits_130(self):
+        art = Path(tempfile.mkdtemp(prefix="e2e-selftest-"))
+        saved = o.Runner.run_pair
+        o.Runner.run_pair = lambda self, p, d: (_ for _ in ()).throw(KeyboardInterrupt())
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = o.main(["--artifacts", str(art), "run", "--driver", "fake", "--app", "libreta", "--pairs", "mac-ipad"])
+        finally:
+            o.Runner.run_pair = saved
+        self.assertEqual(code, 130)
+        self.assertIn("interrupted", next(art.glob("*/libreta/summary.txt")).read_text())
+        shutil.rmtree(art)
+
+
 class SummaryTests(unittest.TestCase):
     """The summaries read the real schemas: checked through the apps' CLIs when they are built."""
 
