@@ -354,6 +354,25 @@ class LifecycleTest {
     }
 
     @Test
+    fun openingPairingWhilePausedNeverSyncsTrustedPeers() {
+        val h = Harness(consent = true, paused = true)
+        h.engine.handle(SyncLifecycleEvent.Foreground)
+        h.engine.setPairing(true)
+        eventually { h.connector.listening }
+        h.peerAppears(PEER_A)
+        h.engine.handle(SyncLifecycleEvent.DurableWrite)
+        h.clock.advance(10_000)
+        settle()
+        assertEquals(0, h.runner.total)
+        assertTrue(h.connector.deliverIncoming(PEER_A)?.closed ?: true)
+        settle()
+        assertEquals(0, h.runner.total)
+        h.engine.handle(SyncLifecycleEvent.ManualSync(PEER_A))
+        eventually { h.runner.total == 1 }
+        assertEquals(listOf(SyncRoundTrigger.MANUAL), h.runner.triggers(PEER_A))
+    }
+
+    @Test
     fun pairingWindowRoutesUntrustedKeysAndOtherwiseClosesThem() {
         val h = Harness(consent = true, paused = true)
         var handed = 0

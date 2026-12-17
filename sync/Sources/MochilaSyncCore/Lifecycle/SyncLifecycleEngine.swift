@@ -423,7 +423,7 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
     private func manualSync(_ peer: SHA256Hex?) {
         let trusted = Set(trustedPins())
         guard st.consent, st.foreground else { return }
-        if st.paused, !st.pairing {
+        if st.paused {
             guard let peer, trusted.contains(peer) else { return }
             if !st.manualEncounter {
                 st.manualEncounter = true
@@ -460,7 +460,8 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
 
     private func requestRound(_ pin: SHA256Hex, _ requested: SyncRoundTrigger) {
         guard allowed().contains(.exchange) else { return }
-        if st.paused, !st.pairing, !(st.manualEncounter && pin == manualPeer) { return }
+        // An open pairing window advertises and listens while paused, but never lifts the pause for trusted peers.
+        if st.paused, !(st.manualEncounter && pin == manualPeer) { return }
         // Inside a manual encounter every round with the named peer is the manual one (it bypasses backoff).
         let trigger: SyncRoundTrigger = st.manualEncounter && pin == manualPeer ? .manual : requested
         var p = peers[pin] ?? Peer()
@@ -605,7 +606,7 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
                 if st.pairing, let untrusted { untrusted(transport) } else { transport.close() }
                 return
             }
-            if st.paused, !st.pairing, !(st.manualEncounter && pin == manualPeer) { return transport.close() }
+            if st.paused, !(st.manualEncounter && pin == manualPeer) { return transport.close() }
             var p = peers[pin] ?? Peer()
             if let existing = p.connection {
                 if !existing.outgoing || Self.keepsOutgoing(localPin: localPin, peerPin: pin) {

@@ -374,6 +374,26 @@ final class LifecycleTests: XCTestCase {
         XCTAssertEqual(handed, 1)
     }
 
+    /// Opening pairing while paused advertises and listens for the new device only: trusted peers stay paused (no
+    /// rounds out, incoming closed) until a manual sync names one.
+    func testOpeningPairingWhilePausedNeverSyncsTrustedPeers() async throws {
+        let h = try Harness(consent: true, paused: true)
+        h.engine.handle(.foreground)
+        h.engine.setPairing(true)
+        await eventually { h.connector.listening }
+        try h.peerAppears(Self.peerA)
+        h.engine.handle(.durableWrite)
+        h.clock.advance(by: 10)
+        await settle()
+        XCTAssertEqual(h.runner.total, 0)
+        XCTAssertTrue(h.connector.deliverIncoming(from: Self.peerA)?.isClosedForTest ?? true)
+        await settle()
+        XCTAssertEqual(h.runner.total, 0)
+        h.engine.handle(.manualSync(peer: Self.peerA))
+        await eventually { h.runner.total == 1 }
+        XCTAssertEqual(h.runner.triggers(Self.peerA), [.manual])
+    }
+
     // MARK: Diagnostics
 
     func testDiagnosticsNeverContainTitlesIDsPinsOrEndpoints() async throws {
