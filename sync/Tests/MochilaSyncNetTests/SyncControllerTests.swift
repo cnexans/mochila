@@ -135,6 +135,22 @@ final class SyncControllerTests: XCTestCase {
         return d
     }
 
+    /// Security round: a peer's title and kind never describe content of this device. The library ID labelled as a
+    /// folder is refused; under its real kind it reads «Toda la biblioteca»; a local document keeps its own title.
+    func testAPeerCannotRelabelLocalContentInItsProposal() {
+        let library = WireUUID.random(), doc = WireUUID.random(), remote = WireUUID.random()
+        let local = [SyncRoot(id: library, kind: .library, title: "Biblioteca", parent: nil, bytes: 0),
+                     SyncRoot(id: doc, kind: .document, title: "Diario", parent: library, bytes: 10)]
+        XCTAssertNil(SyncController.incomingItems([.init(id: library, kind: .folder, title: "Fotos del viaje")], local: local))
+        XCTAssertNil(SyncController.incomingItems([.init(id: doc, kind: .folder, title: "Fotos")], local: local))
+        let items = SyncController.incomingItems([.init(id: library, kind: .library, title: "Fotos del viaje"),
+                                                  .init(id: doc, kind: .document, title: "Fotos"),
+                                                  .init(id: remote, kind: .document, title: "Recetas", bytes: 5)], local: local)
+        XCTAssertEqual(items?.map(\.title), ["Toda la biblioteca", "Diario (\(SyncController.alsoHere))", "Recetas"])
+        XCTAssertEqual(items?.map(\.kind), [.library, .document, .document])
+        XCTAssertFalse(items?.contains { $0.title.contains("Fotos") } ?? true)
+    }
+
     /// RFC «Consent and lifecycle»: before consent no identity, no tables, no browse, advertise or listen, even in the
     /// foreground and even when the user opens pairing.
     func testNothingBeforeConsent() async throws {

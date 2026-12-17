@@ -72,6 +72,55 @@ class HostileSessionTest {
 
     private fun aRoots() = SessionRunner.effective(a.store.grants(b.pin).first())
 
+    private val proposalEpoch = SyncIds.label("epoch:proposal")
+
+    /** A peer proposes [entries] (ROOTS + recursive SUBSCRIBE + SCOPE propose) without any active grant. */
+    private fun proposing(entries: List<SyncMessage.RootEntry>): List<SyncFrame> = listOf(
+        frame(SyncMessage.Hello(1, "fake", 1, emptyList(), b.adapter.supportedTypes, 1L shl 31)),
+        frame(SyncMessage.Roots(entries, true)),
+        frame(SyncMessage.Subscribe(proposalEpoch, entries.map { SyncMessage.SubscribeRoot(it.id, it.kind != SyncRootKind.DOCUMENT) }, true)),
+        frame(SyncMessage.Scope(proposalEpoch, SyncScopeState.PROPOSE)),
+        frame(SyncMessage.Scope(SyncIds.NONE, SyncScopeState.REVOKE)),
+    )
+
+    /** Security round: a peer relabels this device's library as an innocuous folder; never shown, ERROR(PROTOCOL). */
+    @Test
+    fun aProposalThatRelabelsTheLocalLibraryIsAProtocolError() = runBlocking {
+        a.trust(b)
+        b.trust(a)
+        seedB()
+        val fake = SyncMessage.RootEntry(b.library, SyncRootKind.FOLDER, "Fotos del viaje")
+        val (end, sent) = script(proposing(listOf(fake))) { it is SyncMessage.ErrorReport }
+        assertEquals(SyncSessionSummary.End.Error(SyncErrorCode.PROTOCOL), end.end)
+        assertEquals(SyncMessage.ErrorReport(SyncErrorCode.PROTOCOL, null), sent.last())
+        assertEquals(0, b.hooks.proposals.size)
+        assertEquals(0, b.store.grants(a.pin).size)
+    }
+
+    @Test
+    fun aProposalThatRelabelsALocalDocumentKindIsAProtocolError() = runBlocking {
+        a.trust(b)
+        b.trust(a)
+        seedB()
+        val fake = SyncMessage.RootEntry(b.doc("d"), SyncRootKind.FOLDER, "Recetas")
+        val (end, _) = script(proposing(listOf(fake))) { it is SyncMessage.ErrorReport }
+        assertEquals(SyncSessionSummary.End.Error(SyncErrorCode.PROTOCOL), end.end)
+        assertEquals(0, b.hooks.proposals.size)
+    }
+
+    @Test
+    fun aProposalOfTheLibraryWithItsLocalKindIsShown() = runBlocking {
+        a.trust(b)
+        b.trust(a)
+        b.hooks.approve = false
+        val entry = SyncMessage.RootEntry(b.library, SyncRootKind.LIBRARY, "Fotos del viaje")
+        val (_, sent) = script(proposing(listOf(entry))) {
+            it is SyncMessage.Scope && it.state == SyncScopeState.REVOKE && it.epoch == proposalEpoch
+        }
+        assertEquals(listOf(listOf(entry)), b.hooks.proposals.map { it.incoming })
+        assertEquals(0, sent.count { it is SyncMessage.ErrorReport })
+    }
+
     /** 1025 entries of 2^53-1 bytes: the totals saturate instead of wrapping negative, and the round is not ready. */
     @Test
     fun objectTotalsAtTheCountLimitSaturateInsteadOfWrapping() = runBlocking {

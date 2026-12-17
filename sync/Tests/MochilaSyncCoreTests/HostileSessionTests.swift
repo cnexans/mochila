@@ -63,6 +63,57 @@ final class HostileSessionTests: XCTestCase {
         try b.adapter.setNote(b.doc("d"), note: SyncIDs.label("note:d"), text: "hola")
     }
 
+    /// A peer proposes `entries` (ROOTS + recursive SUBSCRIBE + SCOPE propose) without any active grant.
+    private func proposing(_ entries: [SyncMessage.RootEntry]) throws -> [SyncFrame] {
+        let epoch = SyncIDs.label("epoch:proposal")
+        return [try frame(.hello(SyncMessage.Hello(v: 1, app: "fake", adapter: 1, features: [], types: b.adapter.supportedTypes,
+                                                   maxBytes: 1 << 31))),
+                try frame(.roots(SyncMessage.Roots(entries: entries, last: true))),
+                try frame(.subscribe(SyncMessage.Subscribe(epoch: epoch, roots: entries.map {
+                    SyncMessage.SubscribeRoot(id: $0.id, recursive: $0.kind != .document) }, last: true))),
+                try frame(.scope(SyncMessage.Scope(epoch: epoch, state: .propose))),
+                try frame(.scope(SyncMessage.Scope(epoch: SyncIDs.none, state: .revoke)))]
+    }
+
+    /// Security round: a peer relabels this device's library as an innocuous folder. Approving it would export the
+    /// whole local library, so the proposal never reaches the user and the session ends with ERROR(PROTOCOL).
+    func testAProposalThatRelabelsTheLocalLibraryIsAProtocolError() async throws {
+        try a.trust(b)
+        try b.trust(a)
+        try seedB()
+        let fake = SyncMessage.RootEntry(id: b.library, kind: .folder, title: "Fotos del viaje")
+        let (end, sent) = try await script(try proposing([fake])) { if case .error = $0 { return true } else { return false } }
+        XCTAssertEqual(end.end, .error(.protocolViolation))
+        XCTAssertEqual(sent.last, .error(.init(code: .protocolViolation, id: nil)))
+        XCTAssertTrue(b.hooks.proposals.isEmpty, "never shown for approval")
+        XCTAssertTrue(try b.store.grants(peer: a.pin).isEmpty)
+    }
+
+    /// The same for a local document declared as a folder (an ID learned from an earlier grant).
+    func testAProposalThatRelabelsALocalDocumentKindIsAProtocolError() async throws {
+        try a.trust(b)
+        try b.trust(a)
+        try seedB()
+        let fake = SyncMessage.RootEntry(id: b.doc("d"), kind: .folder, title: "Recetas")
+        let (end, _) = try await script(try proposing([fake])) { if case .error = $0 { return true } else { return false } }
+        XCTAssertEqual(end.end, .error(.protocolViolation))
+        XCTAssertTrue(b.hooks.proposals.isEmpty)
+    }
+
+    /// A proposal of the library under its real kind still reaches the user (the host shows the local title).
+    func testAProposalOfTheLibraryWithItsLocalKindIsShown() async throws {
+        try a.trust(b)
+        try b.trust(a)
+        b.hooks.approve = false
+        let entry = SyncMessage.RootEntry(id: b.library, kind: .library, title: "Fotos del viaje")
+        let (_, sent) = try await script(try proposing([entry])) {
+            if case .scope(let s) = $0, s.state == .revoke, s.epoch == SyncIDs.label("epoch:proposal") { return true }
+            return false
+        }
+        XCTAssertEqual(b.hooks.proposals.map(\.incoming), [[entry]])
+        XCTAssertFalse(sent.contains { if case .error = $0 { return true } else { return false } })
+    }
+
     /// 1025 entries of 2^53-1 bytes overflow a 64-bit sum: the planned total and the capacity journal saturate
     /// instead of trapping, and the round is simply not ready.
     func testObjectTotalsAtTheCountLimitSaturateInsteadOfOverflowing() async throws {

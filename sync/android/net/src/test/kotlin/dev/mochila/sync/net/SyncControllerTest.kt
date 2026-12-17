@@ -35,6 +35,35 @@ import java.util.concurrent.atomic.AtomicInteger
  * controllers trusts both pins; an approved selection becomes a proposed grant.
  */
 class SyncControllerTest {
+    /** Security round: a peer's title and kind never describe content of this device (Swift twin in SyncControllerTests). */
+    @Test
+    fun aPeerCannotRelabelLocalContentInItsProposal() {
+        val library = dev.mochila.sync.WireUuid.random()
+        val doc = dev.mochila.sync.WireUuid.random()
+        val remote = dev.mochila.sync.WireUuid.random()
+        val local = listOf(
+            dev.mochila.sync.SyncRoot(library, dev.mochila.sync.SyncRootKind.LIBRARY, "Biblioteca", null, 0),
+            dev.mochila.sync.SyncRoot(doc, dev.mochila.sync.SyncRootKind.DOCUMENT, "Diario", library, 10),
+        )
+        fun entry(id: dev.mochila.sync.WireUuid, kind: dev.mochila.sync.SyncRootKind, title: String) =
+            dev.mochila.sync.SyncMessage.RootEntry(id, kind, title)
+        assertEquals(null, SyncController.incomingItems(listOf(entry(library, dev.mochila.sync.SyncRootKind.FOLDER, "Fotos del viaje")), local))
+        assertEquals(null, SyncController.incomingItems(listOf(entry(doc, dev.mochila.sync.SyncRootKind.FOLDER, "Fotos")), local))
+        val items = SyncController.incomingItems(
+            listOf(
+                entry(library, dev.mochila.sync.SyncRootKind.LIBRARY, "Fotos del viaje"),
+                entry(doc, dev.mochila.sync.SyncRootKind.DOCUMENT, "Fotos"),
+                entry(remote, dev.mochila.sync.SyncRootKind.DOCUMENT, "Recetas"),
+            ),
+            local,
+        )!!
+        assertEquals(listOf("Toda la biblioteca", "Diario (${SyncController.ALSO_HERE})", "Recetas"), items.map { it.title })
+        assertEquals(
+            listOf(dev.mochila.sync.SyncRootKind.LIBRARY, dev.mochila.sync.SyncRootKind.DOCUMENT, dev.mochila.sync.SyncRootKind.DOCUMENT),
+            items.map { it.kind },
+        )
+    }
+
     private val lan = MemoryNetwork()
     private val dns = SyncMemoryDiscoveryNetwork()
 

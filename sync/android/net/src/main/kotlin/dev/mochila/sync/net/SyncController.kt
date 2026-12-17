@@ -40,6 +40,7 @@ import dev.mochila.sync.SyncProposalState
 import dev.mochila.sync.SyncReviewItem
 import dev.mochila.sync.SyncReviewLedger
 import dev.mochila.sync.SyncReviewRecord
+import dev.mochila.sync.SyncRoot
 import dev.mochila.sync.SyncRootKind
 import dev.mochila.sync.SyncDocumentLine
 import dev.mochila.sync.SyncDisplayNames
@@ -448,6 +449,9 @@ class SyncController(
     internal fun hooks(peer: Sha256Hex) = object : SyncSessionHooks {
         override suspend fun decide(proposal: SyncScopeProposal): Boolean {
             val answer = CompletableDeferred<Boolean>()
+            // The engine already rejects a kind that differs from the local root (PROTOCOL); never offer one either.
+            val local = runCatching { running?.adapter?.roots() }.getOrNull().orEmpty()
+            if (incomingItems(proposal.incoming, local) == null) return false
             synchronized(lock) {
                 if (proposal.epoch in declined) return false
                 decisions.put(peer, proposal to answer)?.second?.complete(false)
@@ -818,9 +822,11 @@ class SyncController(
         val outgoing = p.outgoing.map { SyncSelectionItem(it.id, it.kind, it.title, null, it.bytes ?: 0, true) }
         // ROOTS discloses each root's size, so this device checks its own space before approving (PRD «Before the
         // first transfer»): a download that does not fit keeps «Sin espacio» and cannot be approved.
-        val incoming = p.incoming.map { SyncSelectionItem(it.id, it.kind, it.title, null, it.bytes ?: 0, true) }
+        val localRoots = runCatching { r.adapter.roots() }.getOrDefault(emptyList())
+        // The engine already rejects a kind that differs from the local root (PROTOCOL); never show one either.
+        val incoming = incomingItems(p.incoming, localRoots) ?: return null
         // PRD «Existing libraries»: preview look-alikes before linking; they stay separate unless the user links them.
-        val duplicates = runCatching { SyncDuplicates.suspected(r.adapter.roots(), p.incoming) }.getOrDefault(emptyList())
+        val duplicates = runCatching { SyncDuplicates.suspected(localRoots, p.incoming) }.getOrDefault(emptyList())
         val linked = synchronized(lock) { links[p.peer] ?: emptySet() }.filter { id -> duplicates.any { it.remote == id } }.toSet()
         return withCapacity(
             SyncProposalState(p.peer, name, outgoing, incoming, null, null, approvedLocally = false, approvedRemotely = true, duplicates = duplicates, linked = linked),
@@ -865,6 +871,7 @@ class SyncController(
             val shown = o?.let { proposalFor(it) }
             // «Sin espacio»: a download that does not fit here cannot be approved; the offer stays for the user to
             // reject, or for the peer to reduce.
+            if (o != null && shown == null) return
             if (o != null && shown != null && (shown.incoming + shown.outgoing).any { it.selected } && !shown.canApprove) return
             offers.remove(peer) to decisions.remove(peer)
         }
@@ -1084,6 +1091,29 @@ class SyncController(
     }
 
     companion object {
+        const val ALSO_HERE = "también en este dispositivo: se sincroniza en ambos sentidos"
+
+        /**
+         * What the peer offers, as this user approves it. A root whose ID also names something on this device is shown
+         * with the local title and kind (approving it shares this device's copy too, RFC «Bilateral grants»): the
+         * peer's title is never trusted for local content, and the library always reads «Toda la biblioteca». null
+         * when a declared kind differs from the local one. Swift twin: `SyncController.incomingItems`.
+         */
+        fun incomingItems(entries: List<SyncMessage.RootEntry>, local: List<SyncRoot>): List<SyncSelectionItem>? {
+            val out = mutableListOf<SyncSelectionItem>()
+            for (e in entries) {
+                val l = local.firstOrNull { it.id == e.id }
+                if (l == null) {
+                    out += SyncSelectionItem(e.id, e.kind, e.title, null, e.bytes ?: 0, true)
+                    continue
+                }
+                if (l.kind != e.kind) return null
+                val title = if (l.kind == SyncRootKind.LIBRARY) "Toda la biblioteca" else "${l.title} ($ALSO_HERE)"
+                out += SyncSelectionItem(e.id, l.kind, title, null, e.bytes ?: 0, true)
+            }
+            return out
+        }
+
         internal fun endCode(end: SyncSessionSummary.End): String = when (end) {
             SyncSessionSummary.End.Done -> "done"
             SyncSessionSummary.End.Cancelled -> "cancelled"

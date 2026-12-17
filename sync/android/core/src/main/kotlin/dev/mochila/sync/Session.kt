@@ -502,6 +502,13 @@ internal class SessionRunner(
                         for (e in rootEntries) {
                             if (e.kind != SyncRootKind.DOCUMENT && proposed.second.firstOrNull { it.id == e.id }?.recursive != true) bad()
                         }
+                        // A proposed root naming something on this device must declare its local kind: approving it shares
+                        // this device's content under that ID too, so a peer cannot relabel the library or a local folder.
+                        val local = adapter.roots()
+                        for (e in rootEntries) {
+                            val l = local.firstOrNull { it.id == e.id }
+                            if (l != null && l.kind != e.kind) bad()
+                        }
                         st.proposal = Triple(m.epoch, proposed.second, rootEntries.toList())
                         rootEntries.clear()
                         rootsDone = false
