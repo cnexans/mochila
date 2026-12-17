@@ -218,6 +218,11 @@ class SyncTlsConnector(val identity: SyncLocalIdentity, val listenHost: String? 
             socket.close()
             throw SyncTransportException.Failed("unreachable")
         }
+        // RFC «Connection lifecycle» 5: never an internet path, even to a remembered endpoint.
+        if (!SyncLocalPath.admits(socket.inetAddress?.address, socket.localAddress?.address)) {
+            socket.close()
+            throw SyncTransportException.Failed("not local")
+        }
         try {
             socket.soTimeout = handshakeTimeoutMillis
             socket.startHandshake()
@@ -249,6 +254,12 @@ class SyncTlsConnector(val identity: SyncLocalIdentity, val listenHost: String? 
                         listener.accept()
                     } catch (_: IOException) {
                         break
+                    }
+                    // RFC «Connection lifecycle» 5: only peers on the local network, before any TLS byte (a cellular or
+                    // otherwise routable source never reaches the pairing window).
+                    if (!SyncLocalPath.admits(plain.inetAddress?.address, plain.localAddress?.address)) {
+                        runCatching { plain.close() }
+                        continue
                     }
                     // At most MAX_PENDING_HANDSHAKES unauthenticated sockets at a time; the excess is closed at once.
                     if (pendingHandshakes.incrementAndGet() > MAX_PENDING_HANDSHAKES) {
@@ -315,4 +326,37 @@ class SyncTlsConnector(val identity: SyncLocalIdentity, val listenHost: String? 
         transport.onClose = { live.remove(transport) }
         return transport
     }
+}
+
+/**
+ * Whether a connection between [remote] and [local] (raw 4- or 16-byte addresses) stays on the local network (RFC
+ * «Connection lifecycle» 5). Private, loopback and link-local IPv4 (an IPv4-mapped IPv6 address counts as its IPv4);
+ * loopback, link-local and unique-local IPv6; a global IPv6 peer only when it shares this end's /64 prefix (the same
+ * link: SLAAC hosts of one LAN share it, an internet host over cellular never does). Swift twin: `SyncLocalPath`.
+ */
+object SyncLocalPath {
+    fun admits(remote: ByteArray?, local: ByteArray?): Boolean {
+        val r = remote?.let(::unmapped) ?: return false
+        if (r.size == 4) return isLocalV4(r)
+        if (r.size != 16) return false
+        val b0 = r[0].toInt() and 0xFF
+        val b1 = r[1].toInt() and 0xFF
+        val loopback = r.copyOfRange(0, 15).all { it == 0.toByte() } && r[15] == 1.toByte()
+        if (loopback || (b0 == 0xFE && (b1 and 0xC0) == 0x80) || (b0 and 0xFE) == 0xFC) return true
+        val l = local?.let(::unmapped) ?: return false
+        return l.size == 16 && r.copyOfRange(0, 8).contentEquals(l.copyOfRange(0, 8))
+    }
+
+    private fun isLocalV4(o: ByteArray): Boolean {
+        val a = o[0].toInt() and 0xFF
+        val b = o[1].toInt() and 0xFF
+        return a == 10 || a == 127 || (a == 172 && b in 16..31) || (a == 192 && b == 168) || (a == 169 && b == 254)
+    }
+
+    private fun unmapped(a: ByteArray): ByteArray =
+        if (a.size == 16 && a.copyOfRange(0, 10).all { it == 0.toByte() } && a[10] == 0xFF.toByte() && a[11] == 0xFF.toByte()) {
+            a.copyOfRange(12, 16)
+        } else {
+            a
+        }
 }

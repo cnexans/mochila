@@ -50,6 +50,24 @@ final class TransportTests: XCTestCase {
         return (connector, bound)
     }
 
+    /// Security round 1 (RFC «Connection lifecycle» 5): only local-network peers. Addresses are RFC 5737/3849 examples.
+    func testOnlyLocalNetworkPathsAreAdmitted() {
+        func v6(_ s: String) -> [UInt8] { [UInt8](IPv6Address(s)!.rawValue) }
+        func v4(_ s: String) -> [UInt8] { [UInt8](IPv4Address(s)!.rawValue) }
+        for local in ["10.0.0.20", "172.16.0.1", "192.168.0.2", "169.254.1.1", "127.0.0.1"] {
+            XCTAssertTrue(SyncLocalPath.admits(remote: v4(local), local: nil), local)
+        }
+        for routable in ["192.0.2.20", "198.51.100.7", "100.64.0.1", "172.32.0.1"] {
+            XCTAssertFalse(SyncLocalPath.admits(remote: v4(routable), local: v4("10.0.0.2")), routable)
+        }
+        XCTAssertTrue(SyncLocalPath.admits(remote: v6("::ffff:10.0.0.20"), local: nil))
+        XCTAssertFalse(SyncLocalPath.admits(remote: v6("::ffff:192.0.2.20"), local: nil))
+        for local in ["::1", "fe80::1", "fd00::5"] { XCTAssertTrue(SyncLocalPath.admits(remote: v6(local), local: nil), local) }
+        XCTAssertTrue(SyncLocalPath.admits(remote: v6("2001:db8:1:2::5"), local: v6("2001:db8:1:2::9")), "same /64: same link")
+        XCTAssertFalse(SyncLocalPath.admits(remote: v6("2001:db8:9:9::5"), local: v6("2001:db8:1:2::9")), "another /64")
+        XCTAssertFalse(SyncLocalPath.admits(remote: v6("2001:db8:9:9::5"), local: nil))
+    }
+
     func testMutuallyPinnedFramesFlowAndAuthenticationWaitsForTheFirstFrame() async throws {
         let (a, b) = (try newIdentity(), try newIdentity())
         let inbox = Inbox()
