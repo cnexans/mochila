@@ -201,10 +201,17 @@ class SyncTlsConnector(val identity: SyncLocalIdentity, val listenHost: String? 
         try {
             socket.enabledProtocols = protocols
             socket.connect(InetSocketAddress(endpoint.host, endpoint.port), 10_000)
-            socket.startHandshake()
         } catch (e: IOException) {
             socket.close()
-            throw if (trust.rejected) SyncTransportException.UntrustedPeer() else SyncTls.map(e)
+            throw SyncTransportException.Failed("unreachable")
+        }
+        try {
+            socket.startHandshake()
+        } catch (e: IOException) {
+            // Our pin check failed, or the listener refused this key or version (an alert, or a reset when its
+            // refusal overtakes our Finished): either way the peer is not authenticated.
+            socket.close()
+            throw SyncTransportException.UntrustedPeer()
         }
         val pin = SyncTls.peerPin(socket)
         if (pin == null || (expected != null && pin != expected)) {

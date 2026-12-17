@@ -100,17 +100,29 @@ final class TransportTests: XCTestCase {
         let (a, b) = (try newIdentity(), try newIdentity())
         let inbox = Inbox()
         let (_, port) = try await server(b, acceptable: { _ in false }, inbox: inbox)
-        let client = try await SyncNWConnector(identity: a).connect(to: SyncEndpoint(host: "127.0.0.1", port: port), pin: b.pin) as! SyncNWTransport
-        try? await client.send(binary("HELLO"))
-        do {
-            let frame = try await client.receive()
-            XCTAssertNil(frame)
-        } catch let error as SyncTransportError {
-            XCTAssertEqual(error.errorCode, .unauthorized)
+        var readied = 0
+        for _ in 0..<20 {
+            let client: SyncNWTransport
+            do {
+                client = try await SyncNWConnector(identity: a).connect(to: SyncEndpoint(host: "127.0.0.1", port: port), pin: b.pin) as! SyncNWTransport
+            } catch let error as SyncTransportError {
+                // The refusal overtook the client's Finished: also unauthorized.
+                XCTAssertEqual(error.errorCode, .unauthorized)
+                continue
+            }
+            readied += 1
+            do { try await client.send(binary("HELLO")) } catch let error as SyncTransportError { XCTAssertEqual(error.errorCode, .unauthorized) }
+            do {
+                let frame = try await client.receive()
+                XCTAssertNil(frame)
+            } catch let error as SyncTransportError {
+                XCTAssertEqual(error.errorCode, .unauthorized)
+            }
+            XCTAssertFalse(client.isAuthenticated)
+            client.close()
         }
-        XCTAssertFalse(client.isAuthenticated)
+        XCTAssertGreaterThan(readied, 0, "a TLS 1.3 client normally reaches ready before the refusal")
         XCTAssertTrue(inbox.all.isEmpty, "the server never hands a rejected client to the engine")
-        client.close()
     }
 
     func testChangedServerKeyForAKnownPeerIsRefused() async throws {

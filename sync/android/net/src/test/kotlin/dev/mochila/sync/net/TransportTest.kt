@@ -113,19 +113,29 @@ class TransportTest {
         val b = newIdentity()
         val inbox = Inbox()
         val (_, port) = server(b, inbox) { false }
-        val client = SyncTlsConnector(a).connect(local(port), b.pin) as SyncTlsTransport
-        try {
-            client.send(binary("HELLO"))
-        } catch (_: SyncTransportException) {
+        // Usually the client reaches ready and learns of the refusal on its first read; when the refusal overtakes
+        // its Finished, connect itself fails. Either way: no frame, never authenticated, UNAUTHORIZED.
+        repeat(20) {
+            val client = try {
+                SyncTlsConnector(a).connect(local(port), b.pin) as SyncTlsTransport
+            } catch (e: SyncTransportException) {
+                assertEquals(SyncErrorCode.UNAUTHORIZED, e.errorCode)
+                return@repeat
+            }
+            try {
+                client.send(binary("HELLO"))
+            } catch (e: SyncTransportException) {
+                assertEquals(SyncErrorCode.UNAUTHORIZED, e.errorCode)
+            }
+            try {
+                assertNull(client.receive())
+            } catch (e: SyncTransportException) {
+                assertEquals(SyncErrorCode.UNAUTHORIZED, e.errorCode)
+            }
+            assertFalse(client.isAuthenticated)
+            client.close()
         }
-        try {
-            assertNull(client.receive())
-        } catch (e: SyncTransportException) {
-            assertEquals(SyncErrorCode.UNAUTHORIZED, e.errorCode)
-        }
-        assertFalse(client.isAuthenticated)
         assertTrue("the server never hands a rejected client to the engine", inbox.all.isEmpty())
-        client.close()
     }
 
     @Test
