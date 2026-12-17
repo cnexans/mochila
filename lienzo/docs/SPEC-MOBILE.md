@@ -45,7 +45,7 @@ Base spec: docs/SPEC.md (data model, kinds, addressing, `.lienzo` format, accept
 Stage 1 shipped with no sync: each device had its own independent library and content moved only as `.lienzo` files (share sheet,
 Files, AirDrop, Quick Share), which remains available. Version 0.2.0 adds serverless personal-device sync
 ([docs/2026/12-15-sincronizacion-local](../../docs/2026/12-15-sincronizacion-local/PRD.md)): «Mis dispositivos» in the sidebar,
-pairing by QR or verification code, a per-device selection of boards with capacity, both devices approving, over the local network
+pairing by QR (verification-code pairing waits for its protocol review), a per-device selection of boards with capacity, both devices approving, over the local network
 only (Bonjour `_mochila._tcp`, TLS with pinned keys). It is off until the user enables it; nothing is browsed, advertised or listened
 on before consent, in the background or while paused. No accounts, servers or cloud. The Share Extension never links sync code.
 

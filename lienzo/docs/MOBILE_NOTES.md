@@ -100,8 +100,13 @@ navigation through `AppModel.onRememberCurrentBoard`), else the first board
 (`PadLibrary.preferredShareBoard`).
 Device sync (0.2.0, docs/2026/12-15-sincronizacion-local) lives in the app, not the extension: «Mis dispositivos» in
 `PadSidebarView` (with the synchronized «Papelera» placeholder), the shared MochilaSyncUI screens in `PadBoardDetailView`
-(`AppModel.syncDestination`), the facade in `App/Shared/Sync/SyncAppHost.swift` (FakeSyncService until the SyncController
-lands; `MOCHILA_SYNC_FAKE=<scenario>` in UI tests). The sidebar footer names the sync state; `.lienzo` files still work.
+(`AppModel.syncDestination`), the facade in `App/Shared/Sync/SyncAppHost.swift`: the real `SyncController`
+(MochilaSyncNet) over the library, off until consent, active only while `scenePhase == .active`, with the P-256 identity
+in the Keychain; `MOCHILA_SYNC_FAKE=<scenario>` swaps in FakeSyncService for UI tests, `LIENZO_NO_NETWORK=1` forces sync
+off unless `MOCHILA_SYNC_E2E=1`, and Debug-only e2e hooks (`SyncE2EHooks.swift`, compiled out of Release by
+`SyncReleaseGuard.swift`) fix the listener port, the QR endpoint and the free space for the simulator harness. Applying
+received boards defers while the open board has unsaved interaction state (`SyncAppHost.probe`). The sidebar footer
+names the sync state; `.lienzo` files still work.
 
 ### Input model
 
@@ -149,8 +154,8 @@ lands; `MOCHILA_SYNC_FAKE=<scenario>` in UI tests). The sidebar footer names the
   inspector ("Este tablero" / "Actividad") and the command palette are the shared views. Actividad shows
   the pending-batch badge and count (`ActivityToolbarLabel`, shared with the Mac) and pins pending batches at
   the top of the panel.
-- Sidebar: board tree, "Mapa de tableros" and the footer "Biblioteca local de este iPad · Sin sync hasta
-  la etapa 2 · se comparte con .lienzo" (the in-app hint that iPad content does not sync).
+- Sidebar: board tree, "Mapa de tableros", «Mis dispositivos» and a footer that names the sync state (stage 1 said
+  "Sin sync hasta la etapa 2"; 0.2.0 replaced it, see «Device sync» above).
 - Paste (⌘V, "Pegar aquí") reads `UIPasteboard` with the macOS rules (image unless there is real text,
   text / URLs / deep links, files). Drag & drop from Files, Photos and Safari (Split View, Slide Over)
   lands at the drop point; `.lienzo` files dropped or opened are imported.

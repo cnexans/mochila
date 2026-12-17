@@ -34,8 +34,8 @@ final class AppModel {
     #endif
 
     var statusMessage: StatusMessage?
-    /// «Mis dispositivos»: the sync facade (nil when this build has none; see SyncAppHost).
-    @ObservationIgnored var sync: SyncAppHost? = SyncAppHost.make()
+    /// «Mis dispositivos»: the sync facade over this library (see SyncAppHost).
+    @ObservationIgnored var sync: SyncAppHost?
     /// The sync screens or «Papelera» replace the canvas while set; opening a board clears it.
     var syncDestination: SyncDestination?
     var urlPrompt: URLPromptKind?
@@ -89,6 +89,30 @@ final class AppModel {
         self.library = library
         library.onExternalChange = { [weak self] boards, changes in
             self?.handleExternalChange(boards: boards, changes: changes)
+        }
+        sync = SyncAppHost.make(store: library.store)
+        sync?.controller?.onCommitted = { [weak self] _ in self?.syncCommitted() }
+        trackEditingForSync()
+    }
+
+    /// A sync round committed received boards on this process's connection (PRAGMA data_version does not move):
+    /// refresh the board list and the open board. A board being edited was never written under (the adapter deferred).
+    func syncCommitted() {
+        library.refreshBoardList()
+        navigation.prune(keeping: Set(library.boardsById.keys))
+        reloadCurrentBoard()
+    }
+
+    /// Keeps `SyncAppHost.probe` equal to the board with unsaved interaction state (typing, dragging, resizing,
+    /// connecting), so personal sync defers applying to it.
+    private func trackEditingForSync() {
+        guard let probe = sync?.probe else { return }
+        withObservationTracking {
+            let busy = canvas.editing != nil || canvas.labelEditing != nil || canvas.drag != nil || canvas.resize != nil
+                || canvas.connectDrag != nil || canvas.nudge != nil
+            probe.set(editingBoard: busy ? navigation.currentBoardId : nil)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.trackEditingForSync() }
         }
     }
 

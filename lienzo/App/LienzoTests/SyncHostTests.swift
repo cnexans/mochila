@@ -1,5 +1,6 @@
 import LienzoCore
 import MochilaSyncCore
+import MochilaSyncNet
 import MochilaSyncUI
 import XCTest
 
@@ -11,13 +12,17 @@ final class SyncHostTests: XCTestCase {
     private var appRoot: URL { URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent() }
 
     func testDefaultIsOffAndNoNetworkKeepsTheControllerOff() throws {
-        let host = try XCTUnwrap(SyncAppHost.make(environment: [:]))
+        let h = try AppHarness()
+        defer { h.tearDown() }
+        let host = try XCTUnwrap(SyncAppHost.make(environment: [:], store: h.store))
+        XCTAssertNotNil(host.controller, "every build runs the real controller")
         XCTAssertEqual(host.service.state.consent, .off, "sync is silent until consent")
         XCTAssertTrue(host.networkAllowed)
-        XCTAssertFalse(try XCTUnwrap(SyncAppHost.make(environment: ["LIENZO_NO_NETWORK": "1"])).networkAllowed)
-        XCTAssertTrue(try XCTUnwrap(SyncAppHost.make(environment: ["LIENZO_NO_NETWORK": "1", "MOCHILA_SYNC_E2E": "1"]))
-            .networkAllowed)
-        let fake = try XCTUnwrap(SyncAppHost.make(environment: ["MOCHILA_SYNC_FAKE": "proposalNoSpace"]))
+        XCTAssertFalse(try XCTUnwrap(SyncAppHost.make(environment: ["LIENZO_NO_NETWORK": "1"], store: h.store)).networkAllowed)
+        XCTAssertTrue(try XCTUnwrap(SyncAppHost.make(environment: ["LIENZO_NO_NETWORK": "1", "MOCHILA_SYNC_E2E": "1"],
+                                                     store: h.store)).networkAllowed)
+        XCTAssertNil(SyncAppHost.make(environment: [:], store: nil))
+        let fake = try XCTUnwrap(SyncAppHost.make(environment: ["MOCHILA_SYNC_FAKE": "proposalNoSpace"], store: nil))
         XCTAssertEqual(fake.config.app, "lienzo")
         XCTAssertEqual(fake.config.folderDetail, "Tablero y subtableros")
         XCTAssertEqual(fake.service.state.proposals.first?.local?.peakMB, 70)
@@ -82,4 +87,41 @@ final class SyncHostTests: XCTestCase {
         XCTAssertNil(share["NSLocalNetworkUsageDescription"])
         XCTAssertNil(share["NSBonjourServices"])
     }
+}
+
+/// Debug-only e2e hooks: inside `#if DEBUG`, redeclared in Release by SyncReleaseGuard.swift so a leak fails the build,
+/// and inert without MOCHILA_SYNC_E2E=1.
+@MainActor
+final class SyncE2EHookTests: XCTestCase {
+    private var syncDir: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Shared/Sync")
+    }
+
+    func testHooksAreDebugOnly() throws {
+        let hooks = try String(contentsOf: syncDir.appendingPathComponent("SyncE2EHooks.swift"), encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        XCTAssertTrue(hooks.hasPrefix("#if DEBUG"))
+        XCTAssertTrue(hooks.hasSuffix("#endif"))
+        XCTAssertEqual(hooks.components(separatedBy: "#endif").count, 2)
+        let guardFile = try String(contentsOf: syncDir.appendingPathComponent("SyncReleaseGuard.swift"), encoding: .utf8)
+        XCTAssertTrue(guardFile.contains("#if !DEBUG") && guardFile.contains("enum SyncE2EHooks {}"))
+    }
+
+    #if DEBUG
+    func testHooksOnlyUnderTheFlag() throws {
+        let h = try AppHarness()
+        defer { h.tearDown() }
+        let env = ["MOCHILA_SYNC_E2E_PORT": "5582", "MOCHILA_SYNC_E2E_ENDPOINT": "10.0.2.2:6000", "MOCHILA_SYNC_FREE_MB": "60"]
+        let off = SyncAppHost.dependencies(environment: env, store: h.store, probe: SyncBoardProbe(), deviceName: "Mac",
+                                           platform: .mac)
+        XCTAssertEqual(off.lifecycle.listenPort, 0)
+        var on = env
+        on["MOCHILA_SYNC_E2E"] = "1"
+        let deps = SyncAppHost.dependencies(environment: on, store: h.store, probe: SyncBoardProbe(), deviceName: "Mac",
+                                            platform: .mac)
+        XCTAssertEqual(deps.lifecycle.listenPort, 5582)
+        XCTAssertEqual(deps.qrEndpoint(1), SyncEndpoint(host: "10.0.2.2", port: 6000))
+        XCTAssertEqual(try deps.freeSpace.freeBytes(), 60_000_000)
+    }
+    #endif
 }

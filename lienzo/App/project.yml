@@ -50,6 +50,10 @@ targets:
         product: MochilaSyncCore
       - package: MochilaSync
         product: MochilaSyncUI
+      - package: MochilaSync
+        product: MochilaSyncNet
+      - package: LienzoPackage
+        product: LienzoSync
     info:
       path: Lienzo/Info.plist
       properties:
@@ -131,6 +135,10 @@ targets:
         product: MochilaSyncCore
       - package: MochilaSync
         product: MochilaSyncUI
+      - package: MochilaSync
+        product: MochilaSyncNet
+      - package: LienzoPackage
+        product: LienzoSync
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.lienzo.LienzoTests
@@ -186,6 +194,10 @@ targets:
         product: MochilaSyncCore
       - package: MochilaSync
         product: MochilaSyncUI
+      - package: MochilaSync
+        product: MochilaSyncNet
+      - package: LienzoPackage
+        product: LienzoSync
       - target: LienzoShare
         embed: true
     info:
@@ -339,6 +351,10 @@ targets:
         product: MochilaSyncCore
       - package: MochilaSync
         product: MochilaSyncUI
+      - package: MochilaSync
+        product: MochilaSyncNet
+      - package: LienzoPackage
+        product: LienzoSync
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.lienzo.LienzoPadTests
