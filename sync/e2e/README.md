@@ -1,0 +1,126 @@
+# Same-network simulator harness (M18 Libreta, M24 Lienzo)
+
+`make -C sync e2e APP=libreta|lienzo PAIRS=…` runs real Debug builds of the apps on this Mac with throwaway libraries
+and syncs them pair by pair, in both directions:
+
+| Pair | Sides | Network |
+| --- | --- | --- |
+| `mac-ipad` | macOS app ↔ iPad simulator | real Bonjour; code pairing, both codes read through accessibility |
+| `ipad-ipad` | iPad Pro 11-inch (M5) ↔ iPad Air 11-inch (M3) | real Bonjour; code pairing |
+| `mac-android` | macOS app ↔ Android emulator | bridged (below); QR pairing with an injected payload |
+| `ipad-android` | iPad simulator ↔ Android emulator | bridged; QR |
+| `android-android` | two emulators of the app's AVD (the second `-read-only`) | bridged; QR |
+
+Each direction (`ab`, then `ba` with the roles swapped) runs the same scenario: seed both libraries (different
+content), turn sync on, pair, offer one document from A and approve it on B, wait for «Al día», verify, edit on A and
+sync, verify, edit on B and sync, verify, sync again and expect zero document bytes, then revoke from B, edit on A and
+verify that B did not change. Lienzo adds: an agent batch on a board with permission «confirm» (Mac CLI) that must not
+travel until accepted, and a move of the selected child board into an unselected parent (B keeps the detached child
+with a notice; the destination's title appears neither in B's database nor in its diagnostics). The pending-batch check
+is skipped when A is an emulator (the agent CLI and MCP run on the Mac only).
+
+```
+make -C sync e2e APP=libreta PAIRS=mac-ipad,ipad-ipad,mac-android,ipad-android,android-android
+make -C sync e2e APP=lienzo PAIRS=mac-ipad E2E_FLAGS="--directions ab --skip-build"
+make -C sync e2e APP=libreta PAIRS=mac-android E2E_FLAGS="--inject wrong-pin"   # deliberate failure
+make -C sync e2e-list            # pairs and earlier runs
+make -C sync e2e-clean KEEP=3    # keep the newest 3 runs
+make -C sync e2e-selftest        # the orchestrator against fake devices (no simulators, no emulators)
+make -C libreta sync-e2e         # the same as APP=libreta (also lienzo)
+```
+
+Results are reported as pass, fail, blocked and skipped separately. A platform that is not available (no simulator of
+that name, no AVD, developer tools access disabled, a lock held by another run) makes its pairs **blocked**, not failed;
+`--strict` fails the run on blocked checks too.
+
+## Pieces
+
+- `orchestrator.py` (`python3 -I`, standard library only): plan, bridging, step protocol, verification, report. With
+  `--driver fake` it runs the scenarios against an in-process fake world, which is how the orchestrator itself is
+  tested (`tests/test_orchestrator.py`).
+- `build.sh` (CLI, `make <app> ui-build`, the iPad UI test bundle, the debug and androidTest APKs), `macos.sh`,
+  `ios_sim.sh`, `android_emu.sh`: one driver per platform (boot, install, run the step test, logs).
+- Step tests, one long session per side, synchronized through files:
+  - macOS and iPad: `<App>UITests/SyncE2ESteps` and `<App>PadUITests/SyncE2ESteps` (`test_session`), built on the shared
+    `apple/SyncE2ESession.swift` (added to the four UI test targets in `App/project.yml`).
+  - Android: `androidTest/.../SyncE2ESteps#session`, run with `am instrument -e class … -e mochilaE2E 1`, built on the
+    shared `android/SyncE2EDriver.kt` (added to the androidTest source set in `app/build.gradle.kts`).
+  - Outside the harness these tests do nothing and pass, so ordinary UI runs are unaffected.
+
+## Step protocol
+
+The orchestrator writes `config.json`, then `cmd-<n>.json` = `{"seq", "step", "args", "timeout"}`; the device answers
+`done-<n>.json` = `{"seq", "step", "ok", "out", "error", "screenshot"}` and leaves `shots/<n>-<step>.png`. `ready.json`
+says the app is up. The exchange directory is `/private/tmp/mochila-e2e-<run>-<role>-…` for the Mac and the simulators
+(the sandboxed macOS UI test runner may only use /private/tmp; simulators share the Mac's file system) and the app's
+`files/mochila-e2e` on Android (written and read through `adb … run-as`, debuggable builds only).
+
+| Step | Args | Out |
+| --- | --- | --- |
+| `enable` | | |
+| `showQR` | | `payload` (the QR text) |
+| `injectQR` | `payload` | |
+| `startCode` | | `code` (six digits shown) |
+| `confirm` | `accept` | `code`; fails with the reason shown when pairing fails |
+| `peers` | | `pins` of the paired devices |
+| `offer` | `peer`, `title` | (select the document in «Qué sincronizar», «Revisar acceso», approve) |
+| `accept` | `peer` | (approve the other device's proposal) |
+| `syncNow` | `peer` | |
+| `waitUpToDate` | `peer`, `allowPending` | `title` |
+| `revoke` | `peer`, `title` | (Apple: deselect and save; Android: «Quitar acceso») |
+| `seed`, `edit` | `ops` | Android only: the operations run in the app's process |
+| `status`, `screenshot`, `quit` | | |
+
+### Edits
+
+Seeds and edits are lists of operations in the apps' CLI syntax (`orchestrator.py` `seeds`/`edits`). On the Mac and the
+simulators the libraries are on this Mac's disk, so they run through the app's CLI (`<app> … --home <library>`), the
+way agent edits reach a running app. On Android the step test runs the same subset on the Kotlin core inside the app
+process (`LibretaE2EOps`, `LienzoE2EOps`).
+
+## Test-environment substitutes (never product behavior)
+
+Everything below is compiled only into Debug builds and active only under `MOCHILA_SYNC_E2E=1` (Android: the system
+property `mochila.sync.e2e`, set by the step test before the activity starts).
+
+- **QR**: the shown payload is read from the QR's accessibility value (Apple) or the service state (Android), and the
+  scanned payload is typed into `sync.e2e.qrInput` (Apple) or handed to the service (Android): simulators and
+  emulators have no camera.
+- **Endpoint rewrite**: for emulator NAT the orchestrator replaces the QR's `ep` with the bridged address; the pin,
+  challenge and expiry are unchanged, so TLS still checks the real key. `--inject wrong-pin` changes the pin instead and
+  must be refused.
+- **Fixed listener port and peer endpoint**: `MOCHILA_SYNC_PORT` / `mochila.sync.port` fixes the listener port and
+  `MOCHILA_SYNC_ENDPOINT` / `mochila.sync.endpoint` is where to dial the other side when discovery cannot see it.
+- **Bridging**: emulators sit behind NAT (the host is 10.0.2.2). A Mac or simulator listener is dialed by the emulator at
+  `10.0.2.2:<port>`; an emulator listener is reached through `adb -s emulator-NNNN forward tcp:<host port> tcp:<port>`,
+  at `127.0.0.1:<host port>` from the Mac and simulators and at `10.0.2.2:<host port>` from the other emulator. Real
+  mDNS between emulators and the host is not exercised.
+- **Free space**: `--free-mb N` sets `MOCHILA_SYNC_FREE_MB` / `mochila.sync.freeMB`.
+- **Diagnostics**: `MOCHILA_SYNC_DIAGNOSTICS` / `mochila.sync.diagnostics` names a file where the controller appends its
+  redacted diagnostics lines (SyncDiagnostics). The zero-bytes check reads `bytesIn=` and `bytesOut=` from the last
+  `sync session …` line (the SyncSessionSummary counters); without such a line the check is **blocked**, not passed.
+
+What this harness does not cover (Carlos tests it manually): physical Mac, iPad and Android devices on a real LAN and a
+phone hotspot, real mDNS for emulators, camera scanning, and local-network permission prompts (not enforced on
+simulators or on the unsandboxed macOS build).
+
+## Verification
+
+After each sync both libraries are copied out (SQLite backup from the library directory on the Mac and simulators;
+`adb exec-out run-as … cat` of the database and its WAL on Android) into `db/<nn>-<checkpoint>/`, summarized
+(`<role>.summary.json`: notebook pages and element digests, or board cards, arrows, children and parent, without local
+IDs or timestamps) and compared. On the first sync `<app> export` runs on both copies, and `<app> sync status --json`
+when the CLI has it (otherwise that check is skipped).
+
+## Artifacts and locks
+
+`sync/e2e-artifacts/<time>/<app>/`: `summary.txt` and `summary.json` (every check, grouped by status, with the step and
+device of each failure), `prepare.log`, `logcat-emulator-NNNN.txt`, and per `<pair>/<direction>/`: `steps.log` (the
+timeline; QR payloads and pins redacted), `steps/<n>-<role>-<step>.png`, `devices/<role>/` (driver output, `log stream` or
+`simctl spawn … log stream`, the xcresult bundle), `diagnostics/<role>.log` (redacted), `db/` and, when a step fails,
+`failure.txt` naming the step and device with pointers to the last screenshots and logs.
+
+The Mac and simulator sides hold the shared GUI lock `/private/tmp/lienzo-ui.lock` (the macOS UI test drives the mouse
+and keyboard); the Android sides hold `/private/tmp/<app>-android.lock` (the protocol of
+libreta/android/app/scripts/emulator-lock.sh). Libreta uses `libreta_e2e` on 5584 and a second `-read-only` instance on
+5590; Lienzo uses `lienzo_e2e` on 5580 and 5582. emulator-5554 is never touched.

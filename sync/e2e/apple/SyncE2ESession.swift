@@ -1,0 +1,356 @@
+import Foundation
+import XCTest
+
+/// Device side of the e2e step protocol (sync/e2e/README.md «Step protocol») for the macOS and iPad apps of Libreta and
+/// Lienzo. Compiled into each app's UI test bundle next to `SyncAccessibilityID.swift`; each bundle's
+/// `SyncE2ESteps/test_session` creates one and calls `run()`.
+///
+/// The orchestrator passes `TEST_RUNNER_MOCHILA_E2E_DIR=<exchange dir>` (seen here as `MOCHILA_E2E_DIR`). Without it the
+/// test does nothing and passes, so ordinary UI test runs are unaffected. The session launches the app once on the
+/// throwaway library named in `config.json`, writes `ready.json`, then executes `cmd-<n>.json` in order, answering each
+/// with `done-<n>.json` and a screenshot `shots/<n>-<step>.png`, until `quit`. A step that cannot complete answers
+/// `ok: false` with the reason; it never aborts the loop (the orchestrator decides).
+///
+/// Test-environment substitutes (Debug builds, `MOCHILA_SYNC_E2E=1`, never product behavior): the QR payload is read
+/// from the QR's accessibility value and a scanned payload is typed into `sync.e2e.qrInput`; the controller reads
+/// `MOCHILA_SYNC_PORT`, `MOCHILA_SYNC_ENDPOINT`, `MOCHILA_SYNC_FREE_MB` and `MOCHILA_SYNC_DIAGNOSTICS`.
+@MainActor
+final class SyncE2ESession {
+    struct Failure: Error, CustomStringConvertible {
+        let description: String
+        init(_ d: String) { description = d }
+    }
+
+    let test: XCTestCase
+    let dir: URL
+    let config: [String: Any]
+    let app = XCUIApplication()
+    private let homeKey: String
+    private let environment: [String: String]
+    private let arguments: [String]
+
+    /// Nil outside the harness (no `MOCHILA_E2E_DIR`): the calling test returns and passes.
+    init?(test: XCTestCase, homeKey: String, environment: [String: String], arguments: [String]) {
+        guard let path = ProcessInfo.processInfo.environment["MOCHILA_E2E_DIR"], !path.isEmpty else { return nil }
+        self.test = test
+        dir = URL(fileURLWithPath: path, isDirectory: true)
+        let data = (try? Data(contentsOf: dir.appendingPathComponent("config.json"))) ?? Data("{}".utf8)
+        config = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        self.homeKey = homeKey
+        self.environment = environment
+        self.arguments = arguments
+    }
+
+    private func setting(_ key: String) -> String? {
+        guard let v = config[key], !(v is NSNull) else { return nil }
+        return "\(v)"
+    }
+
+    /// The app's environment: the throwaway library and the Debug-only sync hooks.
+    var launchEnvironment: [String: String] {
+        var env = environment
+        env[homeKey] = setting("home")
+        env["MOCHILA_SYNC_E2E"] = "1"
+        let hooks = ["port": "MOCHILA_SYNC_PORT", "endpoint": "MOCHILA_SYNC_ENDPOINT", "freeMB": "MOCHILA_SYNC_FREE_MB",
+                     "diagnostics": "MOCHILA_SYNC_DIAGNOSTICS"]
+        for (key, name) in hooks { if let v = setting(key) { env[name] = v } }
+        return env
+    }
+
+    // MARK: Loop
+
+    func run() {
+        try? FileManager.default.createDirectory(at: dir.appendingPathComponent("shots"), withIntermediateDirectories: true)
+        var readyError: String?
+        do { try launch() } catch { readyError = "\(error)" }
+        write("ready.json", ["ok": readyError == nil, "error": readyError ?? NSNull(), "platform": platform])
+        var seq = 1
+        let idle = Double(setting("idleSeconds") ?? "") ?? 3600
+        while true {
+            let cmdURL = dir.appendingPathComponent("cmd-\(seq).json")
+            let deadline = Date().addingTimeInterval(idle)
+            var cmd: [String: Any]?
+            while cmd == nil {
+                if let data = try? Data(contentsOf: cmdURL) { cmd = try? JSONSerialization.jsonObject(with: data) as? [String: Any] }
+                if cmd == nil {
+                    if Date() > deadline { return }
+                    RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+                }
+            }
+            let step = cmd?["step"] as? String ?? "?"
+            let args = cmd?["args"] as? [String: Any] ?? [:]
+            let timeout = (cmd?["timeout"] as? NSNumber)?.doubleValue ?? 120
+            var answer: [String: Any] = ["seq": seq, "step": step]
+            do {
+                answer["out"] = try perform(step, args, timeout: timeout)
+                answer["ok"] = true
+            } catch {
+                answer["ok"] = false
+                answer["error"] = "\(error)"
+            }
+            if step != "quit" {
+                let shot = "\(seq)-\(step).png"
+                screenshot(shot)
+                answer["screenshot"] = shot
+            }
+            write("done-\(seq).json", answer)
+            if step == "quit" { return }
+            seq += 1
+        }
+    }
+
+    private var platform: String {
+        #if os(macOS)
+        "mac"
+        #else
+        "ipad"
+        #endif
+    }
+
+    private func write(_ name: String, _ object: [String: Any]) {
+        let url = dir.appendingPathComponent(name)
+        let tmp = dir.appendingPathComponent(name + ".tmp")
+        guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) else { return }
+        try? data.write(to: tmp)
+        _ = try? FileManager.default.replaceItemAt(url, withItemAt: tmp)
+        if !FileManager.default.fileExists(atPath: url.path) { try? FileManager.default.moveItem(at: tmp, to: url) }
+    }
+
+    func screenshot(_ name: String) {
+        let image = app.state == .runningForeground && app.windows.firstMatch.exists
+            ? app.windows.firstMatch.screenshot() : XCUIScreen.main.screenshot()
+        let attachment = XCTAttachment(screenshot: image)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        test.add(attachment)
+        try? image.pngRepresentation.write(to: dir.appendingPathComponent("shots").appendingPathComponent(name))
+    }
+
+    // MARK: Steps
+
+    private func perform(_ step: String, _ a: [String: Any], timeout: TimeInterval) throws -> [String: Any] {
+        let peer = a["peer"] as? String ?? ""
+        switch step {
+        case "enable": return try enable()
+        case "showQR": return try showQR()
+        case "injectQR": return try injectQR(a["payload"] as? String ?? "")
+        case "startCode": return try startCode(timeout)
+        case "confirm": return try confirm(accept: a["accept"] as? Bool ?? true, timeout)
+        case "peers": return ["pins": peers()]
+        case "offer": return try offer(peer, title: a["title"] as? String ?? "")
+        case "accept": return try accept(peer, timeout)
+        case "syncNow": return try syncNow(peer)
+        case "waitUpToDate": return try waitUpToDate(peer, allowPending: a["allowPending"] as? Bool ?? false, timeout)
+        case "revoke": return try revoke(peer, title: a["title"] as? String ?? "")
+        case "status": return try status(peer)
+        case "screenshot": return [:]
+        case "quit":
+            app.terminate()
+            return [:]
+        case "seed", "edit":
+            throw Failure("\(step) runs on the host (the app's CLI on this library), not in the UI test")
+        default: throw Failure("unknown step \(step)")
+        }
+    }
+
+    func launch() throws {
+        app.launchEnvironment = launchEnvironment
+        app.launchArguments = arguments
+        #if os(iOS)
+        XCUIDevice.shared.orientation = .landscapeLeft  // the sidebar is collapsed in portrait
+        #endif
+        app.launch()
+        guard app.wait(for: .runningForeground, timeout: 30) else { throw Failure("the app did not reach the foreground") }
+        _ = try wait(SyncAccessibilityID.sidebarThisDevice, 60)
+    }
+
+    private func enable() throws -> [String: Any] {
+        try tap(SyncAccessibilityID.sidebarThisDevice)
+        if element(SyncAccessibilityID.enable).waitForExistence(timeout: 5) { try tap(SyncAccessibilityID.enable) }
+        _ = try wait(SyncAccessibilityID.sidebarPair, 30)
+        return [:]
+    }
+
+    private func openPairing() throws {
+        try tap(SyncAccessibilityID.sidebarPair)
+    }
+
+    private func showQR() throws -> [String: Any] {
+        try openPairing()
+        try tap(SyncAccessibilityID.pairShowQR)
+        let qr = try wait(SyncAccessibilityID.pairQR, 30)
+        var payload = ""
+        _ = waitUntil(15) {
+            payload = (qr.value as? String) ?? ""
+            return payload.hasPrefix("mochila-sync:")
+        }
+        guard payload.hasPrefix("mochila-sync:") else {
+            throw Failure("the QR exposes no payload (is this a Debug build with MOCHILA_SYNC_E2E=1?)")
+        }
+        return ["payload": payload]
+    }
+
+    private func injectQR(_ payload: String) throws -> [String: Any] {
+        try openPairing()
+        if !element(SyncAccessibilityID.e2eQRInput).waitForExistence(timeout: 5),
+           element(SyncAccessibilityID.pairScan).exists {
+            try tap(SyncAccessibilityID.pairScan)
+        }
+        let field = try wait(SyncAccessibilityID.e2eQRInput, 15)
+        click(field)
+        field.typeText(payload)
+        try tap(SyncAccessibilityID.e2eQRSubmit)
+        return [:]
+    }
+
+    private func startCode(_ timeout: TimeInterval) throws -> [String: Any] {
+        try openPairing()
+        try tap(SyncAccessibilityID.pairCode)
+        let value = try wait(SyncAccessibilityID.pairCodeValue, timeout)
+        var code = ""
+        _ = waitUntil(timeout) {
+            code = self.text(value).filter(\.isNumber)
+            return code.count == 6
+        }
+        guard code.count == 6 else { throw Failure("no six-digit code on screen («\(text(value))»)") }
+        return ["code": code]
+    }
+
+    /// Approves the other device: «Los códigos coinciden» (code) or the device approval (QR). A pairing that fails
+    /// shows `sync.pair.message`, which becomes the step's error.
+    private func confirm(accept: Bool, _ timeout: TimeInterval) throws -> [String: Any] {
+        let button = element(accept ? SyncAccessibilityID.pairAccept : SyncAccessibilityID.pairReject)
+        let message = element(SyncAccessibilityID.pairMessage)
+        _ = waitUntil(timeout) { button.exists || (message.exists && !self.text(message).isEmpty) }
+        guard button.exists else {
+            throw Failure("pairing failed: " + (message.exists ? text(message) : "no approval was offered in \(Int(timeout)) s"))
+        }
+        let code = element(SyncAccessibilityID.pairCodeValue)
+        let shown = code.exists ? text(code).filter(\.isNumber) : ""
+        click(button)
+        let paired = waitUntil(timeout) {
+            !self.peers().isEmpty || (message.exists && !self.text(message).isEmpty && !button.exists)
+        }
+        if !paired || peers().isEmpty {
+            throw Failure("pairing failed: " + (message.exists ? text(message) : "no paired device after approving"))
+        }
+        return ["code": shown]
+    }
+
+    private func peers() -> [String] {
+        let prefix = SyncAccessibilityID.sidebarDevice("")
+        let query = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix))
+        return Array(Set(query.allElementsBoundByIndex.map { String($0.identifier.dropFirst(prefix.count)) })).sorted()
+    }
+
+    private func openDevice(_ pin: String) throws {
+        try tap(SyncAccessibilityID.sidebarDevice(pin))
+    }
+
+    private func selectionItem(_ title: String, _ timeout: TimeInterval = 20) throws -> XCUIElement {
+        let prefix = SyncAccessibilityID.selectionItem("")
+        let query = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@ AND (label CONTAINS %@ OR value CONTAINS %@)", prefix, title, title))
+        let item = query.firstMatch
+        guard item.waitForExistence(timeout: timeout) else { throw Failure("«\(title)» is not in «Qué sincronizar»") }
+        return item
+    }
+
+    private func saveSelection() throws {
+        try tap(SyncAccessibilityID.selectionPrimary)
+        if element(SyncAccessibilityID.confirmApprove).waitForExistence(timeout: 10) { try tap(SyncAccessibilityID.confirmApprove) }
+    }
+
+    private func offer(_ pin: String, title: String) throws -> [String: Any] {
+        try openDevice(pin)
+        if !element(SyncAccessibilityID.selectionPrimary).waitForExistence(timeout: 5) {
+            for id in [SyncAccessibilityID.statusChoose, SyncAccessibilityID.statusEdit] where element(id).exists {
+                try tap(id)
+                break
+            }
+        }
+        click(try selectionItem(title))
+        try saveSelection()
+        return [:]
+    }
+
+    private func accept(_ pin: String, _ timeout: TimeInterval) throws -> [String: Any] {
+        try openDevice(pin)
+        let approve = element(SyncAccessibilityID.confirmApprove)
+        let primary = element(SyncAccessibilityID.selectionPrimary)
+        guard waitUntil(timeout, { approve.exists || primary.exists }) else {
+            throw Failure("no selection to approve from this device in \(Int(timeout)) s")
+        }
+        if approve.exists { click(approve) } else { try saveSelection() }
+        return [:]
+    }
+
+    private func syncNow(_ pin: String) throws -> [String: Any] {
+        try openDevice(pin)
+        try tap(SyncAccessibilityID.statusSyncNow)
+        return [:]
+    }
+
+    private func waitUpToDate(_ pin: String, allowPending: Bool, _ timeout: TimeInterval) throws -> [String: Any] {
+        try openDevice(pin)
+        let title = try wait(SyncAccessibilityID.statusTitle, 15)
+        let ok = waitUntil(timeout) {
+            let t = self.text(title)
+            return t.hasPrefix("Al día") || (allowPending && (t.contains("pendientes") || t.contains("vinculado")))
+        }
+        guard ok else { throw Failure("still «\(text(title))» after \(Int(timeout)) s") }
+        return ["title": text(title)]
+    }
+
+    private func revoke(_ pin: String, title: String) throws -> [String: Any] {
+        try openDevice(pin)
+        try tap(SyncAccessibilityID.statusEdit)
+        click(try selectionItem(title))
+        try saveSelection()
+        return [:]
+    }
+
+    private func status(_ pin: String) throws -> [String: Any] {
+        try openDevice(pin)
+        return ["title": text(try wait(SyncAccessibilityID.statusTitle, 15)),
+                "detail": element(SyncAccessibilityID.statusDetail).exists ? text(element(SyncAccessibilityID.statusDetail)) : ""]
+    }
+
+    // MARK: UI helpers (non-asserting: a failed step reports, the loop goes on)
+
+    func element(_ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    func text(_ e: XCUIElement) -> String { e.label.isEmpty ? (e.value as? String ?? "") : e.label }
+
+    @discardableResult
+    func wait(_ id: String, _ timeout: TimeInterval) throws -> XCUIElement {
+        let e = element(id)
+        guard e.waitForExistence(timeout: timeout) else { throw Failure("\(id) did not appear in \(Int(timeout)) s") }
+        return e
+    }
+
+    func tap(_ id: String, timeout: TimeInterval = 15) throws {
+        let e = try wait(id, timeout)
+        guard waitUntil(5, { e.isHittable }) else { throw Failure("\(id) is not hittable") }
+        click(e)
+    }
+
+    func click(_ e: XCUIElement) {
+        #if os(macOS)
+        e.click()
+        #else
+        e.tap()
+        #endif
+    }
+
+    func waitUntil(_ timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if condition() { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        } while Date() < deadline
+        return condition()
+    }
+}
