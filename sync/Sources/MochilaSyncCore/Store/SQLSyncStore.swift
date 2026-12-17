@@ -395,8 +395,8 @@ public final class SQLSyncStore: SyncStore {
     }
 
     /// Saves the durable outcome of a plan. A reused plan ID with different peer, doc, head or manifest throws
-    /// `receiptMismatch`; an existing final outcome (committed, stored, conflict) is kept, so replay is stable; a
-    /// rejection may be replaced by a later outcome.
+    /// `receiptMismatch`. Committed and stored are final and kept, so replay is stable; a conflict or a rejection is
+    /// replaced by the next decision (WIRE «Session engine» 10: a held deletion is retried).
     public func saveReceipt(_ receipt: SyncStoredReceipt) throws {
         try sql.transaction {
             if let old = try self.receipt(plan: receipt.plan) {
