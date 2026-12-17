@@ -54,13 +54,6 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
      */
     var scope: (() -> Set<WireUuid>)? = null
 
-    /**
-     * The grant scope the previous capture in this process saw. When it changes (a grant activated, narrowed or was
-     * revoked) every board in the old or new scope is exported again, so its link targets follow the new visibility;
-     * the engine skips exports equal to the head.
-     */
-    private var capturedScope: Set<WireUuid>? = null
-
     /** Creates the adapter tables and turns change capture on (idempotent; never run by a migration). */
     fun enable() {
         ids.enable()
@@ -199,15 +192,10 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
      * file is missing is deferred too, and the returned generation stays below its mark (twin of Adapter.swift).
      */
     override fun changes(since: Long): SyncChangeFeed {
+        markScopeChange(this.scope?.invoke() ?: grantScope())
         var current = generation()
         val locals = java.util.TreeSet(store.syncDirtyBoards(maxOf(0L, since - 1)))
         if (since == 0L) locals.addAll(store.boards().map { it.id })
-        val scope = this.scope?.invoke() ?: grantScope()
-        val last = capturedScope
-        if (last != null && last != scope) {
-            for (doc in last + scope) ids.local(LienzoSyncIds.Kind.BOARD, doc)?.let { locals += it }
-        }
-        capturedScope = scope
         locals.removeAll(store.syncPendingBoards())
         for (board in locals.toList()) {
             if (!missesAsset(board)) continue
@@ -217,6 +205,54 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
             current = maxOf(since, minOf(current, mark)) // cursor = store generation + 1
         }
         return SyncChangeFeed(current, locals.map { ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, it) }.sorted())
+    }
+
+    /**
+     * When the grant scope differs from the one the feed last saw (a grant activated, narrowed or was revoked), marks
+     * every board in the old or new scope dirty under a new generation, so the next capture exports it again with the
+     * new visibility (a child exported while nothing else was visible gains its `parentId`, a parent its board card);
+     * the engine skips exports equal to the head. The scope is persisted (`lienzo_sync_scope`), never kept in memory:
+     * a read of the feed (the status screen polls it) or a restart between the activation and the capture must not
+     * lose the change, or the child arrives detached (parent=null). The first read only records it, like a fresh
+     * install whose first capture lists every board anyway. A board applied from the peer joins the recorded scope
+     * in [apply] (its export equals the head), so the receiver does not show «Cambios pendientes» after a clean
+     * round. Swift twin: `markScopeChange`.
+     */
+    internal fun markScopeChange(scope: Set<WireUuid>) {
+        // Read first: the status screen polls the feed, and an unchanged scope must not open a write transaction.
+        if (storedScope() == scope) return
+        store.syncTransaction {
+            val stored = storedScope()
+            if (stored == scope) return@syncTransaction
+            // Only boards held here can be exported again: a scope that differs only in boards not here yet (the
+            // children a received parent names, before they arrive) is recorded without marking anything.
+            fun held(docs: Set<WireUuid>): Set<String> = docs.mapNotNull { doc ->
+                ids.local(LienzoSyncIds.Kind.BOARD, doc)?.takeIf { store.board(it, includeDeleted = true) != null }
+            }.toSet()
+            if (stored != null) {
+                val old = held(stored)
+                val new = held(scope)
+                if (old != new) {
+                    store.syncExecute("UPDATE sync_generation SET generation = generation + 1 WHERE id = 1")
+                    for (board in (old + new).sorted()) {
+                        store.syncExecute(
+                            "INSERT INTO sync_dirty (board_id, generation) SELECT ?, generation FROM sync_generation WHERE id = 1\n" +
+                                "ON CONFLICT(board_id) DO UPDATE SET generation = excluded.generation",
+                            listOf(board),
+                        )
+                    }
+                }
+            }
+            store.syncExecute("CREATE TABLE IF NOT EXISTS $SCOPE_TABLE (doc TEXT PRIMARY KEY)")
+            store.syncExecute("DELETE FROM $SCOPE_TABLE")
+            for (doc in scope.sorted()) store.syncExecute("INSERT INTO $SCOPE_TABLE (doc) VALUES (?)", listOf(doc.value))
+        }
+    }
+
+    /** The grant scope the feed last saw: null before its first read. */
+    internal fun storedScope(): Set<WireUuid>? {
+        if (store.syncQuery("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", listOf(SCOPE_TABLE)).isEmpty()) return null
+        return store.syncQuery("SELECT doc FROM $SCOPE_TABLE").mapNotNull { row -> (row.values.firstOrNull() as? String)?.let { WireUuid.parse(it) } }.toSet()
     }
 
     /** True when a live card of [board] names an asset whose row or file is missing here. */
@@ -282,8 +318,15 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
     }
 
     /** The engine checks [expectedHead] against its own heads; the adapter only defers on unsaved edits. */
-    override fun apply(revision: SyncStagedRevision, expectedHead: WireUuid?): SyncApplyOutcome =
-        LienzoSyncApplier(store, ids, isEditing).apply(revision)
+    override fun apply(revision: SyncStagedRevision, expectedHead: WireUuid?): SyncApplyOutcome {
+        val outcome = LienzoSyncApplier(store, ids, isEditing).apply(revision)
+        // A board received from the peer joins the scope as the peer exported it (its export here equals the head):
+        // the feed must not count it as a scope change, or the receiver showed «Cambios pendientes» after a clean round.
+        if (outcome == SyncApplyOutcome.APPLIED && storedScope() != null) {
+            store.syncExecute("INSERT OR IGNORE INTO $SCOPE_TABLE (doc) VALUES (?)", listOf(revision.manifest.doc.value))
+        }
+        return outcome
+    }
 
     /** Board-side review storage and resolution (Review.kt). */
     val reviews: LienzoSyncReviews get() = LienzoSyncReviews(store, ids, isEditing)
@@ -312,6 +355,7 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
 
     companion object {
         const val APP_ID = "lienzo"
+        internal const val SCOPE_TABLE = "lienzo_sync_scope"
         /**
          * The library root («Todo Lienzo»): the same logical ID on every device, so a receiver recognizes a library
          * selection it does not own and expands it over its own boards. Never a board and never a document.
