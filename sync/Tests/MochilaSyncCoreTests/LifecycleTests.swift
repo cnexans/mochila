@@ -521,7 +521,7 @@ final class LifecycleTests: XCTestCase {
         h.engine.handle(.manualSync(peer: Self.peerA))
         await eventually { h.runner.total == 2 }
         h.engine.diagnostics.record("plan", [("doc", .id(doc)), ("peer", .peer(Self.peerA)), ("title", .code(title)),
-                                             ("note", .code("192.168.1.20")), ("count", .count(3))])
+                                             ("note", .code("192.0.2.20")), ("count", .count(3))])
         h.engine.diagnostics.record(title, [(title, .code(Self.peerB.string))])
         h.engine.handle(.background)
         await settle()
@@ -531,7 +531,7 @@ final class LifecycleTests: XCTestCase {
         XCTAssertEqual(lines, h.engine.diagnostics.recent)
         let forbidden = [Self.peerA.string, String(Self.peerA.string.prefix(8)), Self.peerB.string,
                          String(Self.peerB.string.prefix(12)), doc.string, String(doc.string.prefix(8)), title, "Física",
-                         "Carlos", "192.168.1.20", "127.0.0.1", h.network.host, "remote-7001", "7001"]
+                         "Carlos", "192.0.2.20", "127.0.0.1", h.network.host, "remote-7001", "7001"]
         for line in lines {
             for f in forbidden { XCTAssertFalse(line.contains(f), "\(line) contains \(f)") }
         }

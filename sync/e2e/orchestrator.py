@@ -1700,7 +1700,7 @@ class FakeSide(Side):
     def _step_showQR(self, a, t):
         ch = base64.urlsafe_b64encode(hashlib.sha256(self.role.encode()).digest()).decode().rstrip("=")
         # Like the apps: the e2e endpoint hook is what this device advertises, else its LAN address.
-        ep = (self.config or {}).get("endpoint") or format_endpoint("192.168.1.20", self.net.listen_port)
+        ep = (self.config or {}).get("endpoint") or format_endpoint("192.0.2.20", self.net.listen_port)
         self.dev.shown_qr = f"mochila-sync:1?app={self.app.name}&ep={ep}&fp={self.dev.pin}&ch={ch}&exp=0"
         return {"payload": self.dev.shown_qr}
 

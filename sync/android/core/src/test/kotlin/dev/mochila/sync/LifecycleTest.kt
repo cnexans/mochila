@@ -495,7 +495,7 @@ class LifecycleTest {
         eventually { h.runner.total == 2 }
         h.engine.diagnostics.record(
             "plan", "doc" to SyncDiagnosticValue.Id(doc), "peer" to SyncDiagnosticValue.Peer(PEER_A),
-            "title" to SyncDiagnosticValue.Code(title), "note" to SyncDiagnosticValue.Code("192.168.1.20"), "count" to SyncDiagnosticValue.Count(3),
+            "title" to SyncDiagnosticValue.Code(title), "note" to SyncDiagnosticValue.Code("192.0.2.20"), "count" to SyncDiagnosticValue.Count(3),
         )
         h.engine.diagnostics.record(title, title to SyncDiagnosticValue.Code(PEER_B.value))
         h.engine.handle(SyncLifecycleEvent.Background)
@@ -506,7 +506,7 @@ class LifecycleTest {
         assertEquals(lines, h.engine.diagnostics.recent)
         val forbidden = listOf(
             PEER_A.value, PEER_A.value.take(8), PEER_B.value, PEER_B.value.take(12), doc.value, doc.value.take(8), title, "Física",
-            "Carlos", "192.168.1.20", "127.0.0.1", h.network.host, "remote-7001", "7001",
+            "Carlos", "192.0.2.20", "127.0.0.1", h.network.host, "remote-7001", "7001",
         )
         for (line in lines) for (f in forbidden) assertFalse("$line contains $f", line.contains(f))
         val peerTag = h.engine.diagnostics.tag(PEER_A)

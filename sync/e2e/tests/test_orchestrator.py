@@ -107,9 +107,9 @@ class BridgeTests(unittest.TestCase):
 class RedactionAndCountersTests(unittest.TestCase):
     def test_redact(self):
         text = ("pin 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08 doc "
-                "123e4567-e89b-42d3-a456-426614174000 at 192.168.1.20 qr mochila-sync:1?app=libreta&ep=x")
+                "123e4567-e89b-42d3-a456-426614174000 at 192.0.2.20 qr mochila-sync:1?app=libreta&ep=x")
         r = o.redact(text, ["Mi tesis"])
-        for secret in ("9f86d081", "123e4567", "192.168", "mochila-sync:1?"):
+        for secret in ("9f86d081", "123e4567", "192.0.2", "mochila-sync:1?"):
             self.assertNotIn(secret, r)
 
     def test_document_bytes_takes_the_last_session(self):
