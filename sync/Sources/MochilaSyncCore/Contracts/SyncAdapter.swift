@@ -137,6 +137,9 @@ public protocol SyncAdapter: AnyObject {
     func documents(in roots: [SyncMessage.SubscribeRoot]) throws -> [WireUUID]
     /// Display title of a document, including one in trash.
     func title(doc: WireUUID) throws -> String?
+    /// Documents outside `scope` that documents inside it reference (a Lienzo board or ref card naming a board the
+    /// pair does not keep): the UI shows them «Fuera de la selección» (PRD «First use»). Default: none.
+    func referencedOutside(scope: Set<WireUUID>) throws -> Set<WireUUID>
 
     // MARK: Change feed
 
@@ -187,4 +190,8 @@ public protocol SyncAdapter: AnyObject {
     /// In transaction: the local document `doc` takes the logical ID `remote` after the user confirmed a suspected
     /// duplicate (`SyncDuplicates.link`). Its records keep their own logical IDs.
     func relink(doc: WireUUID, to remote: WireUUID) throws
+}
+
+extension SyncAdapter {
+    public func referencedOutside(scope: Set<WireUUID>) throws -> Set<WireUUID> { [] }
 }

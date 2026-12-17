@@ -81,4 +81,27 @@ final class HierarchyTests: XCTestCase {
         _ = await run(a, b)
         try checkHierarchy(ids)
     }
+
+    /// A selected board with a ref card to a board outside the selection: on A that board is outside the selection
+    /// with B as the device to extend it with; nothing of it reaches B (PRD «First use»). Extending clears it.
+    func testReferencedBoardOutsideTheSelectionIsOutOfSelection() async throws {
+        let ids = try seedTesis(childFirst: false)
+        let archivo = try a.store.write(actor: Actor.user) { w -> String in
+            let archivo = try w.createBoard(title: "E2E Archivo").board.id
+            let tesis = try XCTUnwrap(self.a.local(ids.tesis))
+            _ = try w.addRef(to: tesis, targetBoardId: archivo)
+            return archivo
+        }.value
+        let (sa, _) = await run(a, b)
+        XCTAssertEqual(sa.end, .done)
+        let logical = try XCTUnwrap(a.service.adapter.ids.logical(.board, archivo))
+        XCTAssertEqual(try SyncOutOfSelection.compute(store: a.service.engine, adapter: a.service.adapter), [logical: b.pin])
+        XCTAssertNil(try b.local(logical).flatMap { try b.store.board($0) })
+        XCTAssertEqual(try SyncOutOfSelection.compute(store: b.service.engine, adapter: b.service.adapter), [:])
+        try a.service.propose(peer: b.pin, roots: [SyncMessage.SubscribeRoot(id: ids.tesis, recursive: true),
+                                                   SyncMessage.SubscribeRoot(id: logical, recursive: false)])
+        _ = await run(a, b)
+        XCTAssertEqual(try SyncOutOfSelection.compute(store: a.service.engine, adapter: a.service.adapter), [:])
+        try checkHierarchy(ids)
+    }
 }

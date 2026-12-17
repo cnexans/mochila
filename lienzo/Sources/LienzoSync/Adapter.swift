@@ -95,6 +95,21 @@ public final class LienzoSyncAdapter: SyncAdapter {
         return out.sorted()
     }
 
+    /// Boards named by the board and ref cards of the boards in `scope` that are outside it (live here; a redacted
+    /// target has no board): «Fuera de la selección» on those cards.
+    public func referencedOutside(scope: Set<WireUUID>) throws -> Set<WireUUID> {
+        var out = Set<WireUUID>()
+        for doc in scope {
+            guard let local = try ids.local(.board, doc), try store.board(local) != nil else { continue }
+            for item in try store.items(in: local) where item.kind == .board || item.kind == .ref {
+                guard let target = item.content.linkedBoardId, try store.board(target) != nil else { continue }
+                let logical = try ids.logicalOrCreate(.board, target)
+                if !scope.contains(logical) { out.insert(logical) }
+            }
+        }
+        return out
+    }
+
     public func title(doc: WireUUID) throws -> String? {
         guard let local = try ids.local(.board, doc) else { return nil }
         return try store.board(local, includeDeleted: true)?.title

@@ -55,6 +55,12 @@ interface SyncAdapter {
     fun documents(roots: List<SyncMessage.SubscribeRoot>): List<WireUuid>
     fun title(doc: WireUuid): String?
 
+    /**
+     * Documents outside [scope] that documents inside it reference (a Lienzo board or ref card naming a board the pair
+     * does not keep): the UI shows them «Fuera de la selección» (PRD «First use»). Default: none.
+     */
+    fun referencedOutside(scope: Set<WireUuid>): Set<WireUuid> = emptySet()
+
     // Change feed
     fun generation(): Long
     fun changes(since: Long): SyncChangeFeed

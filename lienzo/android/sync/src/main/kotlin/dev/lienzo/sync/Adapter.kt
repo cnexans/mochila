@@ -113,6 +113,21 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
         return out.toList()
     }
 
+    /** Boards named by the board and ref cards of the boards in [scope] that are outside it (twin of Adapter.swift). */
+    override fun referencedOutside(scope: Set<WireUuid>): Set<WireUuid> {
+        val out = HashSet<WireUuid>()
+        for (doc in scope) {
+            val local = ids.local(LienzoSyncIds.Kind.BOARD, doc)?.takeIf { store.board(it) != null } ?: continue
+            for (item in store.items(local)) {
+                if (item.kind != ItemKind.BOARD && item.kind != ItemKind.REF) continue
+                val target = item.content.linkedBoardId?.takeIf { store.board(it) != null } ?: continue
+                val logical = ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, target)
+                if (logical !in scope) out += logical
+            }
+        }
+        return out
+    }
+
     override fun title(doc: WireUuid): String? =
         ids.local(LienzoSyncIds.Kind.BOARD, doc)?.let { store.board(it, includeDeleted = true)?.title }
 

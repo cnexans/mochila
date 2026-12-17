@@ -4,11 +4,14 @@ import dev.lienzo.core.Actor
 import dev.lienzo.core.ItemKind
 import dev.lienzo.core.NewItem
 import dev.lienzo.core.addItem
+import dev.lienzo.core.addRef
 import dev.lienzo.core.createBoard
+import dev.mochila.sync.Sha256Hex
 import dev.mochila.sync.SyncDefaultCapacityEstimator
 import dev.mochila.sync.SyncFixedFreeSpace
 import dev.mochila.sync.SyncMemoryTransport
 import dev.mochila.sync.SyncMessage
+import dev.mochila.sync.SyncOutOfSelection
 import dev.mochila.sync.SyncSession
 import dev.mochila.sync.SyncSessionConfiguration
 import dev.mochila.sync.SyncSessionContext
@@ -18,6 +21,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 
@@ -96,4 +100,25 @@ class HierarchyTest {
     @Test fun selectedParentArrivesWithItsSubtreeChildFirst() = scenario(childFirst = true)
 
     @Test fun selectedParentArrivesWithItsSubtreeParentFirst() = scenario(childFirst = false)
+
+    /** Twin of testReferencedBoardOutsideTheSelectionIsOutOfSelection. */
+    @Test
+    fun referencedBoardOutsideTheSelectionIsOutOfSelection() {
+        val (tesis, capitulo) = seed(childFirst = false)
+        val archivo = a.store.write(Actor.USER) { w ->
+            val archivo = w.createBoard("E2E Archivo").board.id
+            w.addRef(a.local(tesis)!!, archivo)
+            archivo
+        }.value
+        val (sa, _) = run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, sa.end)
+        val logical = a.service.adapter.ids.logical(LienzoSyncIds.Kind.BOARD, archivo)!!
+        assertEquals(mapOf(logical to b.pin), SyncOutOfSelection.compute(a.service.engine, a.service.adapter))
+        assertNull(b.local(logical)?.let { b.store.board(it) })
+        assertEquals(emptyMap<WireUuid, Sha256Hex>(), SyncOutOfSelection.compute(b.service.engine, b.service.adapter))
+        a.service.propose(b.pin, listOf(SyncMessage.SubscribeRoot(tesis, true), SyncMessage.SubscribeRoot(logical, false)))
+        run(a, b)
+        assertEquals(emptyMap<WireUuid, Sha256Hex>(), SyncOutOfSelection.compute(a.service.engine, a.service.adapter))
+        check(tesis to capitulo)
+    }
 }

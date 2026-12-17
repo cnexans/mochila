@@ -47,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
@@ -194,6 +195,11 @@ fun BoardCanvas(
     val resizes = remember(boardId) { mutableStateMapOf<String, ResizeState>() }
     var menu by remember(boardId) { mutableStateOf<CardMenuState?>(null) }
     val currentView by rememberUpdatedState(view)
+    // Sync: a board card or ref whose target is outside a pair's selection shows «Fuera de la selección» (PRD «First use»).
+    val syncState by remember { dev.lienzo.app.sync.SyncServices.service().state }.collectAsState()
+    fun outOfSelection(target: String?): Boolean =
+        target != null && syncState.outOfSelection.isNotEmpty() &&
+            dev.lienzo.app.sync.SyncServices.wireId(target)?.let { it in syncState.outOfSelection } == true
 
     // MARK: geometry (world units = dp)
 
@@ -525,9 +531,9 @@ fun BoardCanvas(
                         ItemKind.LINK -> LinkCardContent(item, title, view.assetFiles::get, item.id in loadingPreviews)
                         ItemKind.VIDEO -> VideoCardContent(item, title, callbacks, view.assetFiles::get, item.id in loadingPreviews)
                         ItemKind.IMAGE -> ImageCardContent(item, item.content.assetId?.let { view.assetFiles[it] })
-                        ItemKind.BOARD -> BoardCardContent(view.boardCards[item.id], title)
+                        ItemKind.BOARD -> BoardCardContent(view.boardCards[item.id], title, outOfSelection = outOfSelection(view.boardCards[item.id]?.boardId))
                         ItemKind.REF -> Box {
-                            RefCardContent(view.refs[item.id], title)
+                            RefCardContent(view.refs[item.id], title, outOfSelection = outOfSelection(view.refs[item.id]?.boardId))
                         }
                         ItemKind.COLUMN -> {
                             val children = view.columnChildren[item.id].orEmpty()

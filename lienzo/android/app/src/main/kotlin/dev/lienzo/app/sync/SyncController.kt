@@ -28,6 +28,7 @@ import dev.mochila.sync.SyncLocalIdentity
 import dev.mochila.sync.SyncMessage
 import dev.mochila.sync.SyncPairingDelegate
 import dev.mochila.sync.SyncPairingException
+import dev.mochila.sync.SyncOutOfSelection
 import dev.mochila.sync.SyncPairingMethod
 import dev.mochila.sync.SyncPairingPayload
 import dev.mochila.sync.SyncPairingState
@@ -667,11 +668,21 @@ class SyncController(
                 reviews = stored?.reviews ?: emptyList(),
                 trash = stored?.trash ?: emptyList(),
                 errors = errors.toList(),
+                outOfSelection = stored?.outOfSelection ?: emptyMap(),
             )
         }
     }
 
-    private class Snapshot(val devices: List<SyncDeviceSummary>, val reviews: List<SyncReviewItem>, val trash: List<SyncTrashItem>)
+    private class Snapshot(
+        val devices: List<SyncDeviceSummary>,
+        val reviews: List<SyncReviewItem>,
+        val trash: List<SyncTrashItem>,
+        val outOfSelection: Map<WireUuid, Sha256Hex>,
+    )
+
+    /** Local board ID → its logical (wire) ID once sync runs; null before consent or for a board never mapped. */
+    fun wireId(localId: String): WireUuid? =
+        (running?.adapter as? dev.lienzo.sync.LienzoSyncAdapter)?.ids?.logical(dev.lienzo.sync.LienzoSyncIds.Kind.BOARD, localId)
 
     private fun snapshot(r: Running): Snapshot {
         val peers = r.store.peers().sortedBy { it.name }
@@ -697,7 +708,8 @@ class SyncController(
         val trash = SyncTrashLedger(r.store, r.adapter, env.nowMillis).trashed().filter { it.restorable }.map { m ->
             SyncTrashItem(m.doc, r.adapter.title(m.doc) ?: "Documento", null, m.receivedAtMillis, m.expiresAtMillis, m.affected.size)
         }
-        return Snapshot(devices, reviews, trash)
+        val outOfSelection = runCatching { SyncOutOfSelection.compute(r.store, r.adapter) }.getOrDefault(emptyMap())
+        return Snapshot(devices, reviews, trash, outOfSelection)
     }
 
     companion object {
