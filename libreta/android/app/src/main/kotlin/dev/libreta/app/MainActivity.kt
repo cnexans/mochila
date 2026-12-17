@@ -71,6 +71,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Debug builds: start «Mis dispositivos» on a FakeSyncService scenario (UI tests, screenshots).
+        dev.libreta.app.sync.SyncServices.applyDebugExtras(this, intent)
         val registry = LibraryConfig.activityResultsOverride ?: activityResultRegistry
         openDocument = registerForActivityResult(ActivityResultContracts.OpenDocument(), registry) { uri -> uri?.let { vm.importDocument(it) } }
         openPdf = registerForActivityResult(ActivityResultContracts.OpenDocument(), registry) { uri -> uri?.let { u -> onPdf?.invoke(u) }; onPdf = null }

@@ -1,0 +1,474 @@
+package dev.libreta.app.sync
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Computer
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.automirrored.outlined.LibraryBooks
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.TabletMac
+import androidx.compose.material.icons.outlined.WifiOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.mochila.sync.Sha256Hex
+import dev.mochila.sync.SyncConsentState
+import dev.mochila.sync.SyncDeviceSummary
+import dev.mochila.sync.SyncPairingMethod
+import dev.mochila.sync.SyncPairingState
+import dev.mochila.sync.SyncPlatform
+import dev.mochila.sync.SyncProposalState
+import dev.mochila.sync.SyncReviewChoice
+import dev.mochila.sync.SyncReviewItem
+import dev.mochila.sync.SyncRootKind
+import dev.mochila.sync.SyncSelectionItem
+import dev.mochila.sync.SyncService
+import dev.mochila.sync.SyncServiceAction
+import dev.mochila.sync.SyncServiceState
+import dev.mochila.sync.SyncUserError
+import kotlinx.coroutines.launch
+
+/** Where «Mis dispositivos» is: the list, one device, or pairing. */
+sealed interface SyncRoute {
+    data object Devices : SyncRoute
+    data class Device(val pin: Sha256Hex) : SyncRoute
+    data object Pair : SyncRoute
+}
+
+/**
+ * «Mis dispositivos» (docs/2026/12-15-sincronizacion-local, PRD «First use», prototypes in ui/): consent, devices,
+ * pairing by QR or code, the selection with space per device, status, pause, reviews, synced deletions and forget.
+ * Renders a [SyncService] only: the app's SyncController in production, FakeSyncService in tests and previews.
+ * Test tags are `sync.*`.
+ */
+@Composable
+fun SyncContent(
+    service: SyncService,
+    route: SyncRoute,
+    onNavigate: (SyncRoute) -> Unit,
+    modifier: Modifier = Modifier,
+    nowMillis: () -> Long = System::currentTimeMillis,
+    scanner: @Composable (onText: (String) -> Unit, onCancel: () -> Unit) -> Unit = { _, onCancel -> ScannerUnavailable(onCancel) },
+    decodeQr: (String) -> SyncPairingMethod? = { null },
+) {
+    val state by service.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    val perform: (SyncServiceAction) -> Unit = { scope.launch { service.perform(it) } }
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag("sync.content")) {
+        Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().align(Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Errors(state.errors, perform)
+            when {
+                state.consent != SyncConsentState.ON -> Consent(state, perform)
+                route is SyncRoute.Pair -> Pairing(state, perform, onNavigate, scanner, decodeQr)
+                route is SyncRoute.Device -> {
+                    val device = state.devices.firstOrNull { it.pin == route.pin }
+                    if (device == null) Devices(state, perform, onNavigate, nowMillis()) else Device(state, device, perform, onNavigate, nowMillis())
+                }
+                else -> Devices(state, perform, onNavigate, nowMillis())
+            }
+        }
+    }
+}
+
+@Composable
+private fun Errors(errors: List<SyncUserError>, perform: (SyncServiceAction) -> Unit) {
+    for (e in errors) {
+        Notice(e.message, Modifier.testTag("sync.error.${e.code.name}")) {
+            TextButton({ perform(SyncServiceAction.DismissError(e.id)) }, Modifier.testTag("sync.error.dismiss")) { Text("Cerrar") }
+        }
+    }
+}
+
+@Composable
+private fun Notice(text: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
+    Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            action?.invoke()
+        }
+    }
+}
+
+@Composable
+private fun Title(text: String) {
+    Text(text, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.testTag("sync.title"))
+}
+
+@Composable
+private fun Body(text: String, modifier: Modifier = Modifier) {
+    Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+// MARK: Consent
+
+@Composable
+private fun Consent(state: SyncServiceState, perform: (SyncServiceAction) -> Unit) {
+    Title(SyncText.TITLE)
+    Body(SyncText.CONSENT_BODY)
+    if (state.consent == SyncConsentState.PERMISSION_DENIED) {
+        Notice(SyncUserError.Code.PERMISSION_DENIED.defaultMessage, Modifier.testTag("sync.permissionDenied"))
+    }
+    Button({ perform(SyncServiceAction.SetEnabled(true)) }, Modifier.testTag("sync.enable")) { Text(SyncText.ENABLE) }
+}
+
+// MARK: Devices
+
+private fun platformIcon(p: SyncPlatform): ImageVector = when (p) {
+    SyncPlatform.MAC -> Icons.Outlined.Computer
+    SyncPlatform.IPAD -> Icons.Outlined.TabletMac
+    else -> Icons.Outlined.PhoneAndroid
+}
+
+@Composable
+private fun Devices(state: SyncServiceState, perform: (SyncServiceAction) -> Unit, onNavigate: (SyncRoute) -> Unit, now: Long) {
+    Title(SyncText.TITLE)
+    if (state.devices.isEmpty()) Body(SyncText.NO_DEVICES)
+    for (d in state.devices) {
+        ListItem(
+            headlineContent = { Text(d.name) },
+            supportingContent = { Text(SyncText.status(d, state.paused) + "\n" + SyncText.lastContact(d, now)) },
+            leadingContent = { Icon(platformIcon(d.platform), null) },
+            modifier = Modifier.clickable { onNavigate(SyncRoute.Device(d.pin)) }.testTag("sync.device.${d.pin.value.take(8)}"),
+        )
+    }
+    OutlinedButton({ onNavigate(SyncRoute.Pair) }, Modifier.testTag("sync.pair")) {
+        Icon(Icons.Outlined.Add, null)
+        Spacer(Modifier.size(8.dp))
+        Text(if (state.devices.isEmpty()) SyncText.PAIR else "Vincular otro")
+    }
+    HorizontalDivider()
+    AutoSyncRow(state.paused, perform)
+    TextButton({ perform(SyncServiceAction.SetEnabled(false)) }, Modifier.testTag("sync.disable")) { Text(SyncText.DISABLE) }
+}
+
+@Composable
+private fun AutoSyncRow(paused: Boolean, perform: (SyncServiceAction) -> Unit) {
+    ListItem(
+        headlineContent = { Text("Sincronización automática") },
+        supportingContent = { Text(if (paused) "En pausa" else "Con ambas apps abiertas") },
+        leadingContent = { Icon(Icons.Outlined.Sync, null) },
+        trailingContent = {
+            TextButton({ perform(SyncServiceAction.SetPaused(!paused)) }, Modifier.testTag("sync.pause")) { Text(if (paused) "Reanudar" else "Pausar") }
+        },
+    )
+}
+
+// MARK: One device
+
+@Composable
+private fun Device(state: SyncServiceState, d: SyncDeviceSummary, perform: (SyncServiceAction) -> Unit, onNavigate: (SyncRoute) -> Unit, now: Long) {
+    var confirm by remember { mutableStateOf<String?>(null) }
+    val proposal = state.proposals.firstOrNull { it.peer == d.pin }
+    if (proposal != null) {
+        Selection(proposal, perform)
+        return
+    }
+    Title(SyncText.headline(d, state.paused))
+    val status = d.status
+    when (status) {
+        is SyncDeviceSummary.Status.Syncing -> {
+            Body("Mantené ambas apps abiertas.")
+            LinearProgressIndicator(
+                progress = { SyncText.percent(status.bytes, status.of) / 100f },
+                modifier = Modifier.fillMaxWidth().testTag("sync.progress"),
+            )
+            Text("${SyncText.percent(status.bytes, status.of)} %", style = MaterialTheme.typography.bodySmall)
+        }
+        SyncDeviceSummary.Status.Unreachable -> {
+            Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Outlined.WifiOff, null); Spacer(Modifier.size(8.dp)); Body("Los cambios están guardados en este dispositivo.") }
+            Body("Conectá ambos dispositivos a la misma red o al punto de acceso de tu teléfono. Permití el acceso a la red local y abrí ${SyncText.APP} en ambos.")
+        }
+        is SyncDeviceSummary.Status.Error -> Notice(status.error.message, Modifier.testTag("sync.deviceError"))
+        SyncDeviceSummary.Status.NoSelection -> Body("Elegí contenido para empezar.")
+        else -> Body(SyncText.lastContact(d, now))
+    }
+    ListItem(
+        headlineContent = { Text("Contenido sincronizado") },
+        supportingContent = { Text(if (d.documents == 0) "Nada todavía" else SyncText.documents(d.documents)) },
+        leadingContent = { Icon(Icons.Outlined.Folder, null) },
+    )
+    if (status !is SyncDeviceSummary.Status.Syncing) AutoSyncRow(state.paused, perform)
+    Reviews(state.reviews, perform)
+    SyncedTrash(state, perform, now)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton({ confirm = "forget" }, Modifier.testTag("sync.forget")) { Text("Olvidar dispositivo") }
+        if (d.documents > 0) OutlinedButton({ confirm = "revoke" }, Modifier.testTag("sync.revoke")) { Text("Quitar acceso") }
+        Button({ perform(SyncServiceAction.SyncNow(d.pin)) }, Modifier.testTag("sync.now"), enabled = status !is SyncDeviceSummary.Status.Syncing) {
+            Text("Sincronizar ahora")
+        }
+    }
+    when (confirm) {
+        "forget" -> Confirm(
+            "¿Olvidar ${d.name}?", "Se revocará el acceso. Las copias locales seguirán disponibles.", "Olvidar",
+            onDismiss = { confirm = null },
+        ) { confirm = null; perform(SyncServiceAction.Forget(d.pin)); onNavigate(SyncRoute.Devices) }
+        "revoke" -> Confirm(
+            "¿Quitar el acceso de ${d.name}?", "Dejan de sincronizarse. Las copias locales se conservan en ambos dispositivos.", "Quitar acceso",
+            onDismiss = { confirm = null },
+        ) { confirm = null; perform(SyncServiceAction.RevokeAll(d.pin)) }
+    }
+}
+
+@Composable
+private fun Confirm(title: String, text: String, button: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = { TextButton(onConfirm, Modifier.testTag("sync.confirm")) { Text(button, color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onDismiss, Modifier.testTag("sync.cancelDialog")) { Text("Cancelar") } },
+    )
+}
+
+// MARK: Selection
+
+@Composable
+private fun Selection(p: SyncProposalState, perform: (SyncServiceAction) -> Unit) {
+    Title("Qué sincronizar")
+    Body("Ambos dispositivos podrán editar, restaurar y eliminar lo seleccionado. Quitar el acceso conserva las copias locales.")
+    if (p.incoming.isNotEmpty()) {
+        Text("Desde ${p.peerName}", style = MaterialTheme.typography.titleSmall)
+        SelectionItems(p, p.incoming, incoming = true, perform)
+    }
+    if (p.outgoing.isNotEmpty()) {
+        Text("Desde este dispositivo", style = MaterialTheme.typography.titleSmall)
+        SelectionItems(p, p.outgoing, incoming = false, perform)
+    }
+    Card(Modifier.fillMaxWidth().testTag("sync.capacity")) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (c in listOfNotNull(p.local, p.remote)) {
+                Text(SyncText.capacity(c), style = MaterialTheme.typography.bodyMedium)
+                SyncText.deficit(c)?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("sync.deficit"))
+                }
+            }
+            if (p.local == null || p.remote == null) Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.size(8.dp))
+                Text("Calculando espacio…", style = MaterialTheme.typography.bodySmall)
+            }
+            Text(SyncText.TEMPORARY, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    if (SyncText.waitingRemote(p)) Notice("Esperando que ${p.peerName} apruebe la selección.", Modifier.testTag("sync.waitingRemote"))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton({ perform(SyncServiceAction.CancelSelection(p.peer)) }, Modifier.testTag("sync.selection.cancel")) { Text("Cancelar") }
+        Button(
+            { perform(SyncServiceAction.ApproveSelection(p.peer)) },
+            Modifier.testTag("sync.approve"),
+            enabled = p.canApprove && !p.approvedLocally,
+        ) { Text(SyncText.approveLabel(p)) }
+    }
+}
+
+@Composable
+private fun SelectionItems(p: SyncProposalState, items: List<SyncSelectionItem>, incoming: Boolean, perform: (SyncServiceAction) -> Unit) {
+    val depths = remember(items) { SyncText.depths(items) }
+    for (item in items) {
+        val tag = "sync.item.${if (incoming) "in" else "out"}.${item.title}"
+        Row(
+            Modifier.fillMaxWidth().padding(start = (24 * (depths[item.id] ?: 0)).dp)
+                .clickable { perform(SyncServiceAction.ToggleSelection(p.peer, item.id, incoming)) }.testTag(tag)
+                .semantics { contentDescription = item.title },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(item.selected, { perform(SyncServiceAction.ToggleSelection(p.peer, item.id, incoming)) })
+            Icon(
+                when (item.kind) {
+                    SyncRootKind.LIBRARY -> Icons.AutoMirrored.Outlined.LibraryBooks
+                    SyncRootKind.FOLDER -> Icons.Outlined.Folder
+                    SyncRootKind.DOCUMENT -> Icons.Outlined.Description
+                },
+                null,
+            )
+            Spacer(Modifier.size(8.dp))
+            Column {
+                Text(item.title)
+                Text(SyncText.itemDetail(item), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+// MARK: Reviews and synced deletions
+
+@Composable
+private fun Reviews(reviews: List<SyncReviewItem>, perform: (SyncServiceAction) -> Unit) {
+    for (r in reviews) {
+        var choice by remember(r.id) { mutableStateOf(SyncReviewChoice.KEEP_BOTH) }
+        Card(Modifier.fillMaxWidth().testTag("sync.review")) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Revisar versiones", style = MaterialTheme.typography.titleMedium)
+                Text("${r.title} · ${r.peerName}", style = MaterialTheme.typography.bodyMedium)
+                if (r.waiting) {
+                    Text("Esperando la otra versión", Modifier.testTag("sync.review.waiting"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                val options = listOf(
+                    SyncReviewChoice.KEEP_LOCAL to "Este dispositivo · ${r.localSummary}",
+                    SyncReviewChoice.KEEP_REMOTE to "${r.peerName} · ${r.remoteSummary}",
+                    SyncReviewChoice.KEEP_BOTH to "Conservar ambas",
+                )
+                for ((c, label) in options) {
+                    Row(Modifier.fillMaxWidth().clickable(enabled = !r.waiting) { choice = c }.testTag("sync.review.${c.wire}"), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(choice == c, { choice = c }, enabled = !r.waiting)
+                        Text(label)
+                    }
+                }
+                Body(if (choice == SyncReviewChoice.KEEP_BOTH) "Se guardarán dos documentos independientes." else "La otra versión quedará archivada.")
+                Button({ perform(SyncServiceAction.ResolveReview(r.id, choice)) }, Modifier.testTag("sync.review.apply"), enabled = !r.waiting) {
+                    Text("Aplicar decisión")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SyncedTrash(state: SyncServiceState, perform: (SyncServiceAction) -> Unit, now: Long) {
+    if (state.trash.isEmpty()) return
+    Text("Eliminado en otros dispositivos", style = MaterialTheme.typography.titleSmall)
+    Body("Las eliminaciones se conservan durante 30 días en cada dispositivo.")
+    for (t in state.trash) {
+        ListItem(
+            headlineContent = { Text(t.title) },
+            supportingContent = { Text((t.deletedBy?.let { "Eliminado en $it · " } ?: "") + SyncText.remaining(t.expiresAtMillis, now)) },
+            leadingContent = { Icon(Icons.Outlined.Delete, null) },
+            trailingContent = { TextButton({ perform(SyncServiceAction.Restore(t.doc)) }, Modifier.testTag("sync.restore")) { Text("Restaurar") } },
+            modifier = Modifier.testTag("sync.trash.item"),
+        )
+    }
+}
+
+// MARK: Pairing
+
+@Composable
+private fun Pairing(
+    state: SyncServiceState,
+    perform: (SyncServiceAction) -> Unit,
+    onNavigate: (SyncRoute) -> Unit,
+    scanner: @Composable (onText: (String) -> Unit, onCancel: () -> Unit) -> Unit,
+    decodeQr: (String) -> SyncPairingMethod?,
+) {
+    var scanning by remember { mutableStateOf(false) }
+    var scanError by remember { mutableStateOf<String?>(null) }
+    Title(SyncText.PAIR)
+    val cancel = { scanning = false; perform(SyncServiceAction.CancelPairing) }
+    when (val p = state.pairing) {
+        SyncPairingState.Idle, SyncPairingState.Scanning -> if (scanning || p == SyncPairingState.Scanning) {
+            Body("Apuntá la cámara al código QR del otro dispositivo.")
+            scanner({ text ->
+                val method = decodeQr(text)
+                if (method == null) scanError = "Ese código no es para vincular ${SyncText.APP}." else { scanning = false; scanError = null; perform(SyncServiceAction.StartPairing(method)) }
+            }, { scanning = false })
+            scanError?.let { Notice(it, Modifier.testTag("sync.scanError")) }
+        } else {
+            Body(SyncText.PAIR_BODY)
+            Button({ perform(SyncServiceAction.StartPairing(SyncPairingMethod.ShowQr)) }, Modifier.fillMaxWidth().testTag("sync.pair.showQr")) { Text("Mostrar código QR") }
+            OutlinedButton({ scanning = true }, Modifier.fillMaxWidth().testTag("sync.pair.scan")) { Text("Escanear código") }
+            TextButton({ perform(SyncServiceAction.StartPairing(SyncPairingMethod.Code)) }, Modifier.fillMaxWidth().testTag("sync.pair.code")) {
+                Text("Sin cámara: comparar un código numérico")
+            }
+        }
+        is SyncPairingState.ShowingQr -> {
+            Body("Escaneá este código con ${SyncText.APP} en el otro dispositivo. Vence en dos minutos.")
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { QrImage(p.qrText, Modifier.size(240.dp).testTag("sync.qr")) }
+            OutlinedButton(cancel, Modifier.testTag("sync.pair.cancel")) { Text("Cancelar") }
+        }
+        is SyncPairingState.Connecting -> {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.size(12.dp))
+                Body(p.peerName?.let { "Conectando con $it…" } ?: "Conectando…")
+            }
+            OutlinedButton(cancel, Modifier.testTag("sync.pair.cancel")) { Text("Cancelar") }
+        }
+        is SyncPairingState.ComparingCode -> {
+            Body("Comprobá que ${p.peerName} muestre el mismo código.")
+            Text("Código de verificación", style = MaterialTheme.typography.labelLarge)
+            Text(
+                p.code.toString(), Modifier.testTag("sync.sas"),
+                style = MaterialTheme.typography.displaySmall.copy(fontFamily = FontFamily.Monospace, letterSpacing = 4.sp),
+            )
+            Body("Vincular no comparte archivos. Elegí el contenido en el siguiente paso.")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton({ perform(SyncServiceAction.ConfirmCode(false)) }, Modifier.testTag("sync.sas.reject")) { Text("No coinciden") }
+                Button({ perform(SyncServiceAction.ConfirmCode(true)) }, Modifier.testTag("sync.sas.accept")) { Text("Los códigos coinciden") }
+            }
+        }
+        is SyncPairingState.AwaitingPeer -> {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.size(12.dp))
+                Body("Aprobá la vinculación en ${p.peerName}.", Modifier.testTag("sync.awaitingPeer"))
+            }
+            OutlinedButton(cancel, Modifier.testTag("sync.pair.cancel")) { Text("Cancelar") }
+        }
+        is SyncPairingState.Paired -> {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.size(8.dp))
+                Body("${p.device.name} vinculado. Elegí qué sincronizar.", Modifier.testTag("sync.paired"))
+            }
+            Button({ perform(SyncServiceAction.CancelPairing); onNavigate(SyncRoute.Device(p.device.pin)) }, Modifier.testTag("sync.chooseContent")) {
+                Text("Elegir contenido")
+            }
+        }
+        is SyncPairingState.Failed -> {
+            Notice(p.error.message, Modifier.testTag("sync.pair.failed"))
+            Button(cancel, Modifier.testTag("sync.pair.restart")) { Text("Volver a empezar") }
+        }
+    }
+}
+
+@Composable
+private fun ScannerUnavailable(onCancel: () -> Unit) {
+    Notice("La cámara no está disponible. Mostrá el código QR en este dispositivo o compará un código numérico.")
+    OutlinedButton(onCancel) { Text("Volver") }
+}

@@ -1,0 +1,149 @@
+package dev.libreta.app.sync
+
+import com.google.zxing.common.BitMatrix
+import dev.libreta.app.LibraryFilter
+import dev.libreta.app.LibraryState
+import dev.libreta.app.parentFilter
+import dev.libreta.app.syncFilter
+import dev.libreta.app.syncRoute
+import dev.mochila.sync.FakeSyncService
+import dev.mochila.sync.FakeSyncService.Scenario
+import dev.mochila.sync.SyncConsentState
+import dev.mochila.sync.SyncDeviceSummary
+import dev.mochila.sync.SyncServiceAction
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** «Mis dispositivos» wording and decisions over FakeSyncService's scenarios (the screens render these strings). */
+class SyncTextTest {
+    private fun state(s: Scenario) = FakeSyncService.state(s, "libreta")
+    private val now = FakeSyncService.NOW
+
+    @Test
+    fun theStorageCaseOfThePrdBlocksApproval() {
+        // 60 MB free, 50 MB download, 70 MB peak: 10 MB missing on this device.
+        val p = state(Scenario.PROPOSAL_NO_SPACE).proposals.single()
+        val local = p.local!!
+        assertEquals("Este dispositivo · A descargar 50 MB · Necesita 70 MB · Libres 60 MB", SyncText.capacity(local))
+        assertEquals("Faltan 10 MB. Reducí la selección o liberá espacio.", SyncText.deficit(local))
+        assertNull(SyncText.deficit(p.remote!!))
+        assertEquals("Sin espacio", SyncText.approveLabel(p))
+        assertFalse(p.canApprove)
+    }
+
+    @Test
+    fun reducingTheSelectionEnablesApproval() = runBlocking {
+        val fake = FakeSyncService(Scenario.PROPOSAL_NO_SPACE)
+        val p = fake.state.value.proposals.single()
+        // Unselect «Álgebra» (15 MB) and «Diario» (5 MB): 30 MB download, 50 MB peak, fits in 60.
+        fake.perform(SyncServiceAction.ToggleSelection(p.peer, FakeSyncService.uuid(12), incoming = true))
+        fake.perform(SyncServiceAction.ToggleSelection(p.peer, FakeSyncService.uuid(13), incoming = true))
+        val next = fake.state.value.proposals.single()
+        assertNull(SyncText.deficit(next.local!!))
+        assertEquals("Aprobar selección", SyncText.approveLabel(next))
+        assertTrue(next.canApprove)
+    }
+
+    @Test
+    fun anEmptySelectionSavesWithoutSyncing() {
+        val p = state(Scenario.PROPOSAL_EMPTY).proposals.single()
+        assertEquals(0, SyncText.selectedCount(p))
+        assertEquals("Guardar sin sincronizar", SyncText.approveLabel(p))
+        assertEquals(state(Scenario.PROPOSAL_READY).proposals.single().let(SyncText::approveLabel), "Aprobar selección")
+    }
+
+    @Test
+    fun theFooterReplacesSinSincronizacion() {
+        assertEquals("Biblioteca local de este dispositivo\nSincronización desactivada · se comparte con .libreta", SyncText.footer(state(Scenario.OFF)))
+        assertEquals("Biblioteca local de este dispositivo\nSin acceso a la red local", SyncText.footer(state(Scenario.PERMISSION_DENIED)))
+        assertEquals("Sincronización en pausa", SyncText.footer(state(Scenario.PAUSED)))
+        assertEquals("Sincronización activada · ningún dispositivo vinculado", SyncText.footer(state(Scenario.NO_DEVICES)))
+        assertEquals("Sincroniza con iPad en la red local", SyncText.footer(state(Scenario.UP_TO_DATE)))
+    }
+
+    @Test
+    fun deviceStatusAndHeadline() {
+        fun d(s: Scenario) = state(s).devices.single()
+        assertEquals("Al día con iPad", SyncText.headline(d(Scenario.UP_TO_DATE), false))
+        assertEquals("Al día", SyncText.status(d(Scenario.UP_TO_DATE), false))
+        assertEquals("Sincronizando · 24 %", SyncText.status(d(Scenario.SYNCING), false))
+        assertEquals("Sincronizando…", SyncText.headline(d(Scenario.SYNCING), false))
+        assertEquals("En pausa · 2 documentos con cambios pendientes", SyncText.status(d(Scenario.PAUSED), true))
+        assertEquals("Sincronización en pausa", SyncText.headline(d(Scenario.PAUSED), true))
+        assertEquals("iPad está sin conexión", SyncText.headline(d(Scenario.UNREACHABLE), false))
+        assertEquals("Sin conexión", SyncText.status(d(Scenario.UNREACHABLE), false))
+        assertEquals("Actualización necesaria", SyncText.headline(d(Scenario.UNSUPPORTED_TYPE), false))
+        assertEquals("Actualizá la app para sincronizar este documento. Ambas versiones siguen intactas.", SyncText.status(d(Scenario.UNSUPPORTED_TYPE), false))
+        // The last contact is per device: never «todos al día».
+        assertEquals("Último encuentro · hace 1 h", SyncText.lastContact(d(Scenario.UP_TO_DATE), now))
+        assertEquals("Último encuentro · Sin encuentros todavía", SyncText.lastContact(d(Scenario.UP_TO_DATE).copy(lastContactMillis = null), now))
+        assertEquals("Esperando aprobación", SyncText.status(d(Scenario.PROPOSAL_READY), false))
+        assertEquals("Sin contenido elegido", SyncText.status(d(Scenario.PROPOSAL_EMPTY).copy(status = SyncDeviceSummary.Status.NoSelection), false))
+    }
+
+    @Test
+    fun timesAndSizes() {
+        assertEquals("hace un momento", SyncText.ago(now - 30_000, now))
+        assertEquals("hace 5 min", SyncText.ago(now - 5 * 60_000, now))
+        assertEquals("hace 1 día", SyncText.ago(now - 30 * 3_600_000L, now))
+        assertEquals("hace 3 días", SyncText.ago(now - 3 * 86_400_000L, now))
+        val t = state(Scenario.TRASH).trash.single()
+        assertEquals("Quedan 29 días", SyncText.remaining(t.expiresAtMillis, now))
+        assertEquals("Queda 1 día", SyncText.remaining(now + 3_600_000, now))
+        assertEquals("30 MB", SyncText.megabytes(30 * FakeSyncService.MB))
+        assertEquals("1 MB", SyncText.megabytes(1))
+        assertEquals("0 MB", SyncText.megabytes(0))
+    }
+
+    @Test
+    fun itemsIndentUnderTheirFolder() {
+        val items = FakeSyncService.items("libreta", false)
+        val depths = SyncText.depths(items)
+        assertEquals(listOf(0, 1, 1, 0), items.map { depths[it.id] })
+        assertEquals("Carpeta y subcarpetas", SyncText.itemDetail(items[0]))
+        assertEquals("30 MB", SyncText.itemDetail(items[1]))
+    }
+
+    @Test
+    fun consentIsOffByDefault() {
+        assertEquals(SyncConsentState.OFF, SyncServices.service().state.value.consent)
+        assertTrue(SyncServices.service().state.value.devices.isEmpty())
+    }
+
+    @Test
+    fun aScannedTextThatIsNotAPairingCodeIsRejected() {
+        assertNull(SyncServices.decodeQr("https://example.com"))
+        assertNull(SyncServices.decodeQr(""))
+    }
+
+    @Test
+    fun theQrRoundTrips() {
+        val text = "mochila-sync:fake"
+        val m: BitMatrix = SyncQrCodec.encode(text)
+        assertTrue(m.width >= 21)
+        // Scale each module to 4×4 pixels as a camera would see it, then read it back from the luminance plane.
+        val scale = 4
+        val w = m.width * scale
+        val h = m.height * scale
+        val y = ByteArray(w * h) { i -> if (m[(i % w) / scale, (i / w) / scale]) 0 else 255.toByte() }
+        assertEquals(text, SyncQrCodec.decode(y, w, h))
+        assertNull(SyncQrCodec.decode(ByteArray(w * h) { 255.toByte() }, w, h))
+    }
+
+    @Test
+    fun syncFiltersRouteAndGoBackToTheDeviceList() {
+        val pin = FakeSyncService.IPAD.value
+        assertEquals(LibraryFilter.Device(pin), syncFilter(syncRoute(LibraryFilter.Device(pin))))
+        assertEquals(LibraryFilter.Pair, syncFilter(syncRoute(LibraryFilter.Pair)))
+        assertEquals(LibraryFilter.Devices, syncFilter(syncRoute(LibraryFilter.Devices)))
+        assertEquals(LibraryFilter.Devices, parentFilter(LibraryState(filter = LibraryFilter.Pair)))
+        assertEquals(LibraryFilter.Devices, parentFilter(LibraryState(filter = LibraryFilter.Device(pin))))
+        assertEquals(LibraryFilter.All, parentFilter(LibraryState(filter = LibraryFilter.Devices)))
+        assertTrue(LibraryFilter.Devices.isSync && LibraryFilter.Pair.isSync && LibraryFilter.Device(pin).isSync)
+        assertFalse(LibraryFilter.Trash.isSync || LibraryFilter.All.isSync)
+    }
+}

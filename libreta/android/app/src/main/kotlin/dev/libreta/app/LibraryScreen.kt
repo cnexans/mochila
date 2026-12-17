@@ -51,6 +51,15 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.QrCode2
+import dev.libreta.app.sync.QrScanner
+import dev.libreta.app.sync.SyncContent
+import dev.libreta.app.sync.SyncRoute
+import dev.libreta.app.sync.SyncServices
+import dev.libreta.app.sync.SyncText
+import dev.mochila.sync.Sha256Hex
+import dev.mochila.sync.SyncConsentState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -197,7 +206,7 @@ fun LibraryScreen(vm: AppViewModel, host: AppHost, snackbar: SnackbarHostState) 
                 )
             },
             floatingActionButton = {
-                if (state.filter != LibraryFilter.Trash) NewMenu(
+                if (state.filter != LibraryFilter.Trash && !state.filter.isSync) NewMenu(
                     onNotebook = { dialog = LibraryDialog.NewNotebook },
                     onFolder = { dialog = LibraryDialog.NewFolder },
                     onPdf = host.importPdf,
@@ -215,6 +224,10 @@ fun LibraryScreen(vm: AppViewModel, host: AppHost, snackbar: SnackbarHostState) 
                 when {
                     state.query.isNotBlank() -> SearchResults(vm, state.hits)
                     state.filter == LibraryFilter.Trash -> TrashView(vm, state) { dialog = it }
+                    state.filter.isSync -> SyncContent(
+                        vm.sync, syncRoute(state.filter), onNavigate = { vm.show(syncFilter(it)) },
+                        scanner = { onText, onCancel -> QrScanner(onText, onCancel) }, decodeQr = SyncServices::decodeQr,
+                    )
                     else -> NotebookGrid(vm, state, host, onDialog = { dialog = it })
                 }
             }
@@ -282,13 +295,27 @@ fun LibraryScreen(vm: AppViewModel, host: AppHost, snackbar: SnackbarHostState) 
 
 /** Where Back goes from the library's current filter: a folder's parent folder, else «Todas las libretas». */
 internal fun parentFilter(state: LibraryState): LibraryFilter {
+    if (state.filter == LibraryFilter.Pair || state.filter is LibraryFilter.Device) return LibraryFilter.Devices
     val folderId = (state.filter as? LibraryFilter.InFolder)?.folderId ?: return LibraryFilter.All
     val parent = state.folders.firstOrNull { it.id == folderId }?.parentId ?: return LibraryFilter.All
     return if (state.folders.any { it.id == parent }) LibraryFilter.InFolder(parent) else LibraryFilter.All
 }
 
+internal fun syncRoute(filter: LibraryFilter): SyncRoute = when (filter) {
+    LibraryFilter.Pair -> SyncRoute.Pair
+    is LibraryFilter.Device -> SyncRoute.Device(Sha256Hex(filter.pin))
+    else -> SyncRoute.Devices
+}
+
+internal fun syncFilter(route: SyncRoute): LibraryFilter = when (route) {
+    SyncRoute.Pair -> LibraryFilter.Pair
+    is SyncRoute.Device -> LibraryFilter.Device(route.pin.value)
+    SyncRoute.Devices -> LibraryFilter.Devices
+}
+
 @Composable
 private fun LibraryDrawer(state: LibraryState, vm: AppViewModel, onPick: (LibraryFilter) -> Unit) {
+    val sync by vm.sync.state.collectAsState()
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp).testTag("library.drawer")) {
         item {
             Text("Biblioteca", Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium)
@@ -328,9 +355,24 @@ private fun LibraryDrawer(state: LibraryState, vm: AppViewModel, onPick: (Librar
                 icon = { Icon(Icons.Outlined.Delete, null) },
                 modifier = Modifier.testTag("drawer.trash"),
             )
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            NavigationDrawerItem(
+                label = { Text(SyncText.TITLE) },
+                selected = state.filter == LibraryFilter.Devices || state.filter is LibraryFilter.Device,
+                onClick = { onPick(LibraryFilter.Devices) },
+                icon = { Icon(Icons.Outlined.Devices, null) },
+                modifier = Modifier.testTag("drawer.devices"),
+            )
+            NavigationDrawerItem(
+                label = { Text(SyncText.PAIR) },
+                selected = state.filter == LibraryFilter.Pair,
+                onClick = { onPick(if (sync.consent == SyncConsentState.ON) LibraryFilter.Pair else LibraryFilter.Devices) },
+                icon = { Icon(Icons.Outlined.QrCode2, null) },
+                modifier = Modifier.testTag("drawer.pair"),
+            )
             Text(
-                "Biblioteca local de este dispositivo\nSin sincronización · se comparte con .libreta",
-                Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                SyncText.footer(sync),
+                Modifier.padding(16.dp).testTag("drawer.syncFooter"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
