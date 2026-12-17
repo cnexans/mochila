@@ -128,27 +128,50 @@ class SyncControllerTest {
         assertFalse("no pairing window opens", a.controller.engine!!.state.pairing)
     }
 
-    /** Carlos, 2026-12-17: code (SAS) pairing is on by default, on Android as on Apple. Same code on both screens. */
+    /**
+     * Carlos, 2026-12-17: code (SAS) pairing is enabled on every platform. Both screens choose «Comparar código», find
+     * each other through discovery, show the same six digits and pair only when both users confirm.
+     */
     @Test
-    fun codePairingShowsTheSameCodeOnBothScreensAndPairs() = runBlocking {
-        val mac = Side(name = "Mac")
-        val phone = Side(name = "Pixel")
-        for (s in listOf(mac, phone)) {
-            s.controller.lifecycle.handle(SyncLifecycleEvent.Foreground)
-            s.controller.perform(SyncServiceAction.SetEnabled(true))
+    fun codePairingShowsTheSameCodeAndPairsOnlyWhenBothConfirm() = runBlocking {
+        for (accept in listOf(false, true)) {
+            val net = SyncMemoryDiscoveryNetwork()
+            val mac = Side(name = "Mac", dnsNetwork = net)
+            val phone = Side(name = "Pixel", dnsNetwork = net)
+            for (s in listOf(mac, phone)) {
+                s.controller.lifecycle.handle(SyncLifecycleEvent.Foreground)
+                s.controller.perform(SyncServiceAction.SetEnabled(true))
+            }
+            waitUntil("listening") { mac.connector.isListening && phone.connector.isListening }
+            mac.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.Code))
+            phone.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.Code))
+            waitUntil("codes", 10_000) {
+                mac.controller.state.value.pairing is SyncPairingState.ComparingCode &&
+                    phone.controller.state.value.pairing is SyncPairingState.ComparingCode
+            }
+            val a = mac.controller.state.value.pairing as SyncPairingState.ComparingCode
+            val b = phone.controller.state.value.pairing as SyncPairingState.ComparingCode
+            assertEquals("both screens show the same code", a.code, b.code)
+            assertEquals("Pixel", a.peerName)
+            assertEquals("Mac", b.peerName)
+            assertTrue("nothing is trusted before both confirm", mac.store.peers().isEmpty())
+            mac.controller.perform(SyncServiceAction.ConfirmCode(true))
+            phone.controller.perform(SyncServiceAction.ConfirmCode(accept))
+            if (accept) {
+                waitUntil("paired") {
+                    mac.controller.state.value.pairing is SyncPairingState.Paired && phone.controller.state.value.pairing is SyncPairingState.Paired
+                }
+                assertEquals(listOf("Pixel"), mac.store.peers().map { it.name })
+                assertEquals(listOf("Mac"), phone.store.peers().map { it.name })
+            } else {
+                waitUntil("both fail") {
+                    mac.controller.state.value.pairing is SyncPairingState.Failed && phone.controller.state.value.pairing is SyncPairingState.Failed
+                }
+                assertTrue(mac.store.peers().isEmpty())
+                assertTrue(phone.store.peers().isEmpty())
+            }
+            waitUntil("windows close") { !mac.controller.engine!!.state.pairing && !phone.controller.engine!!.state.pairing }
         }
-        for (s in listOf(mac, phone)) s.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.Code))
-        for (s in listOf(mac, phone)) waitUntil("code on ${s.name}", 10_000) { s.controller.state.value.pairing is SyncPairingState.ComparingCode }
-        val codes = listOf(mac, phone).map { (it.controller.state.value.pairing as SyncPairingState.ComparingCode).code }
-        assertEquals(codes[0], codes[1])
-        assertTrue("nothing trusted before both confirm", mac.store.peers().isEmpty() && phone.store.peers().isEmpty())
-        mac.controller.perform(SyncServiceAction.ConfirmCode(true))
-        phone.controller.perform(SyncServiceAction.ConfirmCode(true))
-        waitUntil("paired") {
-            mac.controller.state.value.pairing is SyncPairingState.Paired && phone.controller.state.value.pairing is SyncPairingState.Paired
-        }
-        assertEquals(listOf(phone.identity.pin), mac.store.peers().map { it.pin })
-        assertEquals(listOf(mac.identity.pin), phone.store.peers().map { it.pin })
     }
 
     /** Security review round 1: narrowing a selection takes effect at once with a new active epoch (RFC «Bilateral grants»). */

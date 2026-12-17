@@ -40,6 +40,9 @@ public struct SyncControllerDependencies {
     public var peerEndpoint: SyncEndpoint? = nil
     /// Code (SAS) pairing on this device (on by default since 2026-12-17; REVIEW.md «Code pairing gate»).
     public var codePairing: Bool = true
+    /// Code (SAS) pairing: opens a connection that accepts whatever key the listener presents (the SAS then binds both
+    /// pins). nil uses `SyncCodePairingConnector` (the NWConnection connector).
+    public var codeConnect: ((SyncConnector, SyncEndpoint) async throws -> SyncTransport)? = nil
     /// False forces sync off whatever the stored consent says (Lienzo under LIENZO_NO_NETWORK=1).
     public var networkAllowed: Bool
     /// HELLO features this build implements.
@@ -127,6 +130,9 @@ public final class SyncController: SyncService {
         var transport: SyncTransport?
         /// The QR on screen, restored after a responder attempt that failed before presenting its challenge.
         var qrText: String?
+        /// The user was asked about a device (approval or code): a failure after that ends the pairing instead of
+        /// waiting for another attempt.
+        var asked = false
     }
 
     /// Shown after re-pairing an installation that was trusted under another key: the old key and its selections are gone.
@@ -549,25 +555,35 @@ public final class SyncController: SyncService {
             run.expires = min(run.expires, window.expires)
             engine.setPairing(true)
             state.pairing = .connecting(peerName: nil)
-            let connector = self.connector as? SyncCodePairingConnector
             run.task = Task { [weak self] in
-                var tried = Set<SyncEndpoint>()
-                while !Task.isCancelled {
-                    guard let self, self.pairing === run, window.isOpen else { return }
-                    for endpoint in engine.discoveredEndpoints where tried.insert(endpoint).inserted {
-                        guard let t = try? await connector?.codePairingConnect(to: endpoint) else { continue }
-                        guard self.pairing === run, run.transport == nil else { t.close(); return }
-                        // This device's own service, an already trusted device, or a higher pin's turn to dial.
-                        if t.peerPin == identity.pin || (try? store.peer(pin: t.peerPin)) != nil || identity.pin > t.peerPin {
-                            t.close()
-                            continue
-                        }
-                        await self.pair(run, over: t, method: .code, store: store, identity: identity)
-                        return
-                    }
-                    try? await Task.sleep(nanoseconds: 200_000_000)
-                }
+                await self?.codeInitiator(run, window: window, identity: identity, store: store)
             }
+        }
+    }
+
+    /// Code pairing on both screens: dial discovered services whose key is unknown; the lower pin initiates, the other
+    /// waits for it (its listener hands the connection to `incomingPairing`).
+    private func codeInitiator(_ run: Pairing, window: SyncPairingWindow, identity: SyncLocalIdentity, store: SyncStore) async {
+        var tried = Set<SyncEndpoint>()
+        let connect = dependencies.codeConnect ?? { connector, endpoint in
+            guard let c = connector as? SyncCodePairingConnector else { throw SyncPairingError.incompatible }
+            return try await c.connectForCodePairing(to: endpoint)
+        }
+        while !Task.isCancelled, pairing === run, window.isOpen {
+            for service in engine?.discoveredServices ?? [] where run.transport == nil && !tried.contains(service.endpoint) {
+                // A refused dial (the other screen has not opened its window yet) is retried on the next pass.
+                guard let connector, let t = try? await connect(connector, service.endpoint) else { continue }
+                tried.insert(service.endpoint)
+                guard pairing === run, run.transport == nil, !Task.isCancelled else { t.close(); return }
+                let trusted = (try? store.peer(pin: t.peerPin)) != nil
+                if t.peerPin == identity.pin || trusted || identity.pin > t.peerPin {
+                    t.close()
+                    continue
+                }
+                await pair(run, over: t, method: .code, store: store, identity: identity)
+                return
+            }
+            try? await Task.sleep(nanoseconds: 500_000_000)
         }
     }
 
@@ -576,9 +592,9 @@ public final class SyncController: SyncService {
             return transport.close()
         }
         if window.allowsCode {
-            // Code pairing: answer without stopping this side's own dialing (a higher pin's probe closes at once and
-            // must not end the lower pin's attempt).
-            Task { [weak self] in await self?.pair(run, over: transport, method: .code, store: store, identity: identity) }
+            // Code pairing: the dialing loop keeps running (it waits while this responder holds the pairing), so a
+            // connection that fails here (the other screen probing this one) does not end the user's pairing.
+            Task { [weak self] in await self?.pair(run, over: transport, method: .showQR, store: store, identity: identity) }
             return
         }
         run.task?.cancel()
@@ -628,19 +644,15 @@ public final class SyncController: SyncService {
             // One bad connection (a wrong challenge, another app, a protocol error before the QR challenge was
             // presented) never ends the user's pairing: only this transport closes, the failure counts, and the QR
             // stays up until the window closes (three failures, expiry, cancel).
-            if case .showQR = method, let w = run.window, w.closed == nil, !w.isChallengeSpent, let text = run.qrText {
+            if case .showQR = method, !run.asked, let w = run.window, w.closed == nil, !w.isChallengeSpent, let text = run.qrText {
                 run.transport = nil
                 state.pairing = .showingQR(qrText: text, expiresAt: w.expires)
                 return
             }
-            // Code pairing: a connection that failed before any code was compared (a probe, a closed socket) frees
-            // the window for the next one; a rejected or mismatching code ends the pairing.
-            if case .code = method, let w = run.window, w.closed == nil, !(error is SyncPairingError) {
-                if case .comparingCode = state.pairing {} else {
-                    run.transport = nil
-                    state.pairing = .connecting(peerName: nil)
-                    return
-                }
+            if case .showQR = method, !run.asked, let w = run.window, w.allowsCode, w.closed == nil {
+                run.transport = nil
+                state.pairing = .connecting(peerName: nil)
+                return
             }
             let code: SyncUserError.Code = switch error as? SyncPairingError {
             case .expired?: .pairingExpired
@@ -654,6 +666,7 @@ public final class SyncController: SyncService {
 
     fileprivate func confirmCode(_ code: SyncSASCode, peerName: String, run: UUID) async -> Bool {
         guard let p = pairing, p.id == run else { return false }
+        p.asked = true
         state.pairing = .comparingCode(code: code, peerName: peerName)
         return await withCheckedContinuation { c in p.code = c }
     }
@@ -663,6 +676,7 @@ public final class SyncController: SyncService {
     /// the screen or the pairing deadline answers no.
     fileprivate func approvePairing(peerName: String, platform: SyncPlatform, run: UUID) async -> Bool {
         guard let p = pairing, p.id == run else { return false }
+        p.asked = true
         state.pairing = .approvingPeer(peerName: peerName, platform: platform)
         let approved = await withCheckedContinuation { c in p.code = c }
         if approved, pairing === p { state.pairing = .awaitingPeer(peerName: peerName) }

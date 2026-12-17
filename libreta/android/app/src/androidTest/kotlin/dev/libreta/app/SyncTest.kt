@@ -43,7 +43,6 @@ class SyncTest {
         val fake = FakeSyncService(scenario, "libreta")
         compose.setContent {
             var route by remember { mutableStateOf(start) }
-            // The SAS comparison screen stays covered here although the product hides code pairing.
             CompositionLocalProvider(dev.libreta.app.sync.LocalSyncCodePairing provides codePairing) {
                 MaterialTheme { SyncContent(fake, route, { route = it }, nowMillis = { FakeSyncService.NOW }) }
             }
@@ -51,10 +50,17 @@ class SyncTest {
         return fake
     }
 
+    /** Carlos, 2026-12-17: code (SAS) pairing is offered in the product, as on Apple; a host can still hide it. */
     @Test
-    fun codePairingCanBeHiddenByTheHost() {
-        show(Scenario.NO_DEVICES, SyncRoute.Pair, codePairing = false)
+    fun codePairingIsOfferedInTheProduct() {
+        show(Scenario.NO_DEVICES, SyncRoute.Pair)
         compose.onNodeWithTag("sync.pair.showQr").assertIsDisplayed()
+        compose.onNodeWithTag("sync.pair.code").assertExists()
+    }
+
+    @Test
+    fun aHostCanStillHideCodePairing() {
+        show(Scenario.NO_DEVICES, SyncRoute.Pair, codePairing = false)
         compose.onNodeWithTag("sync.pair.code").assertDoesNotExist()
     }
 

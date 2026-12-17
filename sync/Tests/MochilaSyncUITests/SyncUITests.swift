@@ -64,7 +64,7 @@ final class SyncUITests: XCTestCase {
             XCTAssertFalse(route.showsConsentPage(.on))
         }
         XCTAssertTrue(SyncUIConfig.libreta(thisDeviceName: "Mi Mac", canScan: false).codePairing,
-                      "a Mac without a camera pairs by comparing a code (the controller implements it)")
+                      "a Mac without a camera pairs by comparing a code (enabled 2026-12-17)")
         XCTAssertTrue(SyncUIConfig.lienzo(thisDeviceName: "Mi iPad", canScan: true).codePairing)
         // PRD «Phone hotspot»: say how to switch networks and that queued work is kept.
         XCTAssertTrue(SyncUserError.Code.networkIsolated.defaultMessage.contains("punto de acceso"))

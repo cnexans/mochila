@@ -159,8 +159,8 @@ class MemoryConnector(private val network: MemoryNetwork, private val pin: Sha25
         return initiator
     }
 
-    /** Code (SAS) pairing: whatever key the listener presents (the SAS binds both pins). */
-    suspend fun connectAny(endpoint: SyncEndpoint): SyncTransport {
+    /** Code (SAS) pairing: reaches whatever key listens on the port (the SAS binds both pins). */
+    fun connectAny(endpoint: SyncEndpoint): SyncTransport {
         connects.incrementAndGet()
         val l = synchronized(network) { network.listeners[endpoint.port] } ?: throw SyncTransportException.Failed("unreachable")
         if (!l.isAcceptable(this.pin)) throw SyncTransportException.UntrustedPeer()

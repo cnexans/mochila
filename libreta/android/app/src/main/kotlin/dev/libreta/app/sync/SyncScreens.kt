@@ -495,7 +495,10 @@ private fun SelectionItems(p: SyncProposalState, items: List<SyncSelectionItem>,
 
 // MARK: Pairing
 
-/** Shows «Sin cámara: comparar un código numérico». On since 2026-12-17 (REVIEW.md «Code pairing gate»). */
+/**
+ * Shows «Sin cámara: comparar un código numérico». On in the product, as on Apple (Carlos, 2026-12-17; REVIEW.md «Code
+ * pairing gate»); a host may still hide it.
+ */
 val LocalSyncCodePairing = staticCompositionLocalOf { true }
 
 private fun platformName(p: SyncPlatform) = when (p) {
@@ -530,8 +533,7 @@ private fun Pairing(
             Body(SyncText.PAIR_BODY)
             Button({ perform(SyncServiceAction.StartPairing(SyncPairingMethod.ShowQr)) }, Modifier.fillMaxWidth().testTag("sync.pair.showQr")) { Text("Mostrar código QR") }
             OutlinedButton({ scanning = true }, Modifier.fillMaxWidth().testTag("sync.pair.scan")) { Text("Escanear código") }
-            // Code (SAS) pairing is offered on Android as on Apple (REVIEW.md «Code pairing gate»); a host can
-            // still hide it through LocalSyncCodePairing.
+            // Code (SAS) pairing, offered on every platform (REVIEW.md «Code pairing gate»).
             if (LocalSyncCodePairing.current) {
                 TextButton({ perform(SyncServiceAction.StartPairing(SyncPairingMethod.Code)) }, Modifier.fillMaxWidth().testTag("sync.pair.code")) {
                     Text("Sin cámara: comparar un código numérico")
