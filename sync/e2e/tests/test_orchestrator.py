@@ -154,7 +154,7 @@ class RedactionAndCountersTests(unittest.TestCase):
 class AndroidEmuScriptTests(unittest.TestCase):
     """android_emu.sh under macOS /bin/bash 3.2 (`set -u`) against a fake SDK: both boot modes reach the emulator."""
 
-    def boot(self, mode: str) -> list[str]:
+    def boot(self, mode: str, emulator: str | None = None, expect: int = 0) -> list[str] | str:
         with tempfile.TemporaryDirectory() as sdk:
             sdk = Path(sdk)
             (sdk / "platform-tools").mkdir()
@@ -170,13 +170,37 @@ esac
 exit 0
 """)
             emu = sdk / "emulator" / "emulator"
-            emu.write_text(f'#!/bin/bash\nprintf "%s\\n" "$@" > "{sdk}/args.tmp" && mv "{sdk}/args.tmp" "{sdk}/args"\n')
+            emu.write_text(emulator or f'#!/bin/bash\nprintf "%s\\n" "$@" > "{sdk}/args.tmp" && mv "{sdk}/args.tmp" "{sdk}/args"\n')
             for f in (adb, emu):
                 f.chmod(0o755)
             r = subprocess.run(["/bin/bash", str(o.E2E_DIR / "android_emu.sh"), "boot", "libreta", "libreta_e2e", "5598", mode],
-                               env=dict(os.environ, ANDROID_HOME=str(sdk)), capture_output=True, text=True, timeout=60)
-            self.assertEqual(r.returncode, 0, r.stderr)
-            return (sdk / "args").read_text().split()
+                               env=dict(os.environ, ANDROID_HOME=str(sdk)), capture_output=True, text=True, timeout=60,
+                               stdin=subprocess.DEVNULL, start_new_session=True)  # no console, like the orchestrator
+            self.assertEqual(r.returncode, expect, r.stderr)
+            return (sdk / "args").read_text().split() if expect == 0 else r.stderr
+
+    def test_boot_starts_the_emulator_without_a_console(self):
+        """No console session (stdin is not a terminal, new session): nohup used to exit with «can't detach from
+        console» and the boot polled for minutes. The emulator must start and keep running after the script exits."""
+        import time
+        with tempfile.TemporaryDirectory() as d:
+            alive = Path(d) / "alive"
+            body = (f'#!/bin/bash\nprintf "%s\\n" "$@" > "$ANDROID_HOME/args.tmp" && mv "$ANDROID_HOME/args.tmp" '
+                    f'"$ANDROID_HOME/args"\nsleep 1\ntouch "{alive}"\n')
+            self.assertIn("libreta_e2e", self.boot("writable", body))
+            for _ in range(50):
+                if alive.exists():
+                    break
+                time.sleep(0.1)
+            self.assertTrue(alive.exists(), "the emulator was killed when the boot script exited")
+
+    def test_an_emulator_that_exits_fails_the_boot_at_once(self):
+        import time
+        started = time.monotonic()
+        err = self.boot("writable", "#!/bin/bash\necho 'PANIC: unknown AVD' >&2\nexit 1\n", expect=1)
+        self.assertLess(time.monotonic() - started, 20)
+        self.assertIn("exited before booting", err)
+        self.assertIn("PANIC: unknown AVD", err + "")
 
     def test_writable_boot_with_an_empty_extra_array(self):
         args = self.boot("writable")

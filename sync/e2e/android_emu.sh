@@ -21,14 +21,20 @@ case "$cmd" in
 		fi
 		# ${extra[@]+…}: macOS /bin/bash 3.2 treats an empty array as unbound under `set -u`.
 		extra=(); [ "$mode" = read-only ] && extra=(-read-only)
-		nohup "$EMULATOR" -avd "$avd" -port "$port" ${extra[@]+"${extra[@]}"} -no-window -no-audio -no-snapshot -no-boot-anim \
-			-gpu "${ANDROID_EMU_GPU:-swiftshader_indirect}" > "/private/tmp/mochila-e2e-emulator-$port.log" 2>&1 &
+		# Not nohup: without a console session (an agent, launchd, the orchestrator) it exits with «can't detach from
+		# console» and never starts the emulator. Ignoring SIGHUP in a subshell (inherited across exec) does the same job.
+		emu_log="/private/tmp/mochila-e2e-emulator-$port.log"
+		( trap '' HUP; exec "$EMULATOR" -avd "$avd" -port "$port" ${extra[@]+"${extra[@]}"} -no-window -no-audio -no-snapshot \
+			-no-boot-anim -gpu "${ANDROID_EMU_GPU:-swiftshader_indirect}" ) < /dev/null > "$emu_log" 2>&1 &
+		emu_pid=$!
+		booted() { [ "$("$ADB" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; }
 		for _ in $(seq 1 240); do
-			[ "$("$ADB" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+			booted && break
+			# The emulator process is gone and the device never booted: report it now instead of polling for 8 minutes.
+			kill -0 "$emu_pid" 2>/dev/null || { booted && break; tail -30 "$emu_log" >&2; echo "$serial: the emulator exited before booting" >&2; exit 1; }
 			sleep 2
 		done
-		[ "$("$ADB" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] || {
-			tail -30 "/private/tmp/mochila-e2e-emulator-$port.log"; echo "$serial did not boot" >&2; exit 1; }
+		booted || { tail -30 "$emu_log" >&2; echo "$serial did not boot" >&2; exit 1; }
 		sh() { "$ADB" -s "$serial" shell "$@" 2>/dev/null | tr -d '\r'; }
 		for _ in $(seq 1 90); do [ "$(sh getprop init.svc.bootanim)" = stopped ] && sh pm path android | grep -q package: && break; sleep 1; done
 		for s in window_animation_scale transition_animation_scale animator_duration_scale; do sh settings put global "$s" 0; done
