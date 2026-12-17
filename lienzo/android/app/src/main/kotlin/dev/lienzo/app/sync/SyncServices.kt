@@ -13,6 +13,7 @@ import dev.lienzo.sync.LienzoSyncSql
 import dev.mochila.sync.FakeSyncService
 import dev.mochila.sync.SqlSyncStore
 import dev.mochila.sync.SyncConsentState
+import dev.mochila.sync.SyncDiagnostics
 import dev.mochila.sync.SyncEndpoint
 import dev.mochila.sync.SyncFreeSpaceOverride
 import dev.mochila.sync.SyncLifecycleSettings
@@ -87,6 +88,8 @@ object SyncServices {
         @Volatile var active = false
         @Volatile var listenPort = 0
         @Volatile var endpoint: SyncEndpoint? = null
+        /** File the redacted diagnostics lines are appended to (harness `mochila.sync.diagnostics`). */
+        @Volatile var diagnostics: String? = null
     }
 
     private var freeSpace: SyncFreeSpaceOverride? = null
@@ -124,6 +127,9 @@ object SyncServices {
             deviceName = { deviceName(app) },
             localEndpoints = { port -> E2e.endpoint?.let { listOf(it) } ?: localEndpoints(port) },
             listenPort = { E2e.listenPort },
+            diagnostics = SyncDiagnostics(sink = { line ->
+                E2e.diagnostics?.let { path -> runCatching { File(path).appendText(line + "\n") } }
+            }),
         )
         val c = SyncController(APP, env)
         controller = c
@@ -146,7 +152,9 @@ object SyncServices {
 
     /** Applies the debug extras, if any (fake scenario, e2e hooks). Ignored in release builds. */
     fun applyDebugExtras(context: Context, intent: Intent?) {
-        if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0 || intent == null) return
+        if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return
+        applyE2eProperties()
+        if (intent == null) return
         intent.getStringExtra(EXTRA_FAKE_SCENARIO)?.let { name ->
             FakeSyncService.Scenario.entries.firstOrNull { it.name == name }?.let { install(FakeSyncService(it, APP)) }
             intent.getStringExtra(EXTRA_FAKE_BOARD)?.let { board ->
@@ -171,6 +179,20 @@ object SyncServices {
         val s = service.state.value
         if (s.consent != SyncConsentState.ON) return false
         return wireId(localId)?.let { it in s.synced } ?: false
+    }
+
+    /**
+     * The sync/e2e Android driver sets these system properties in the app process before it starts the activity
+     * (sync/e2e/README.md «Test-environment substitutes»): `mochila.sync.e2e=1`, `mochila.sync.port`,
+     * `mochila.sync.endpoint`, `mochila.sync.freeMB` and `mochila.sync.diagnostics`. Debuggable builds only.
+     */
+    private fun applyE2eProperties() {
+        if (System.getProperty("mochila.sync.e2e") != "1") return
+        E2e.active = true
+        System.getProperty("mochila.sync.port")?.toIntOrNull()?.takeIf { it in 1..65535 }?.let { E2e.listenPort = it }
+        System.getProperty("mochila.sync.endpoint")?.let { parseEndpoint(it) }?.let { E2e.endpoint = it }
+        System.getProperty("mochila.sync.freeMB")?.toLongOrNull()?.let { freeSpace?.override = it * 1_000_000 }
+        System.getProperty("mochila.sync.diagnostics")?.takeIf { it.isNotEmpty() }?.let { E2e.diagnostics = it }
     }
 
     /** A scanned QR as a pairing method, or null when it is not a pairing code for this app. */

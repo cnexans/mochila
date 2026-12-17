@@ -121,6 +121,22 @@ final class LibretaSyncServiceTests: XCTestCase {
 
     /// PRD «Different libraries», both revocation ends: approve one notebook, edit it on the other side, see it come
     /// back, revoke, and further edits stay local. Same-title notebooks stay independent; unrelated items are kept.
+    /// The service's adapter delegates trash and duplicate links to LibretaSyncReviews (integration of M26–M28).
+    func testAdapterDelegatesTrashToReviews() throws {
+        let a = try SyncLibrary("a", root: root)
+        let nb = try a.store.createNotebook(title: "Papelera")
+        let doc = try a.service.adapter.exporter.logical(document: .notebook, nb.id)
+        try a.service.adapter.purge(doc: doc)
+        XCTAssertNotNil(try a.store.notebook(nb.id), "purge of a live notebook is a no-op")
+        try a.store.trashNotebook(nb.id)
+        try a.service.adapter.restore(doc: doc)
+        XCTAssertNil(try a.store.notebook(nb.id)?.deletedAt)
+        try a.store.trashNotebook(nb.id)
+        try a.service.adapter.purge(doc: doc)
+        XCTAssertNil(try a.store.notebook(nb.id), "purge after the retention deletes it for good")
+        XCTAssertThrowsError(try a.service.adapter.relink(doc: WireUUID.random(), to: WireUUID.random()))
+    }
+
     func testDifferentLibrariesRevokedFromEitherEnd() async throws {
         for revokeOnOwner in [true, false] {
             let a = try SyncLibrary("a-\(revokeOnOwner)", root: root), b = try SyncLibrary("b-\(revokeOnOwner)", root: root)

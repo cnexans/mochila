@@ -11,6 +11,8 @@ public final class LibretaSyncAdapter: SyncAdapter {
     public let sql: SyncSQL
     public let exporter: LibretaSyncExporter
     public let applier: LibretaSyncApplier
+    /// Review inputs, resolution, trash and duplicate links (M26–M28).
+    public let reviews: LibretaSyncReviews
 
     public init(store: LibretaStore, sql: SyncSQL, ids: LibretaSyncIDMap, allocator: LibretaSyncIDAllocator = .random,
                 probe: LibretaDirtyEditorProbe? = nil) {
@@ -18,6 +20,7 @@ public final class LibretaSyncAdapter: SyncAdapter {
         self.sql = sql
         exporter = LibretaSyncExporter(store: store, ids: ids, allocator: allocator)
         applier = LibretaSyncApplier(exporter: exporter, probe: probe)
+        reviews = LibretaSyncReviews(applier: applier)
     }
 
     /// Adapter tables on enable (never at migration: Lecturas stores never get them).
@@ -30,6 +33,7 @@ public final class LibretaSyncAdapter: SyncAdapter {
         try store.syncCreateAdapterTables()
         try sql.execute(Self.schema, [])
         if try !store.isSyncTrackingEnabled { try store.enableSyncTracking() }
+        try reviews.enable()
     }
 
     public var app: String { LibretaSyncExporter.app }
@@ -131,30 +135,24 @@ public final class LibretaSyncAdapter: SyncAdapter {
         return outcome
     }
 
-    // MARK: Review and trash (the engine reports divergence as CONFLICT for now; review storage is later work)
+    // MARK: Review, trash and duplicate links (LibretaSyncReviews)
 
     public func storeReviewInput(_ revision: SyncStagedRevision, review: SyncReviewRecord) throws {
-        throw SyncNotImplemented("libreta review input")
+        try reviews.storeInput(revision, review: review)
     }
 
-    public func reviewPreview(_ review: SyncReviewRecord) throws -> SyncReviewPreview {
-        SyncReviewPreview(title: try title(doc: review.doc) ?? "", localSummary: "", remoteSummary: "")
-    }
+    public func reviewPreview(_ review: SyncReviewRecord) throws -> SyncReviewPreview { try reviews.preview(review) }
 
     public func resolve(_ review: SyncReviewRecord, choice: SyncReviewChoice, fork: WireUUID?) throws {
-        throw SyncNotImplemented("libreta review resolve")
+        try reviews.resolve(review, choice: choice, fork: fork)
     }
 
-    public func restore(doc: WireUUID) throws {
-        guard let (kind, local) = try exporter.native(doc: doc) else { throw SyncAdapterError(.invalidObject, "doc") }
-        switch kind {
-        case .folder: try store.restoreFolder(local)
-        case .notebook: try store.restoreNotebook(local)
-        }
-    }
+    public func restore(doc: WireUUID) throws { try reviews.restore(doc: doc) }
 
-    /// Trashed content stays in Libreta's own trash, which empties on its own schedule.
-    public func purge(doc: WireUUID) throws {}
+    /// Deletes a trashed document for good once the engine's retention has passed.
+    public func purge(doc: WireUUID) throws { try reviews.purge(doc: doc) }
+
+    public func relink(doc: WireUUID, to remote: WireUUID) throws { try reviews.relink(doc: doc, to: remote) }
 }
 
 /// Staging that falls back to record payloads the library already holds.

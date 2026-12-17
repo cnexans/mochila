@@ -2,7 +2,6 @@ package dev.libreta.app
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import dev.libreta.app.sync.LibretaAppSyncAdapter
 import dev.libreta.app.sync.SyncController
 import dev.libreta.app.sync.SyncServices
 import dev.libreta.core.LibraryLocation
@@ -10,7 +9,9 @@ import dev.libreta.core.LibretaStore
 import dev.libreta.core.NotebookFilter
 import dev.libreta.core.createNotebook
 import dev.libreta.core.notebooks
+import dev.libreta.sync.LibretaSyncAdapter
 import dev.libreta.sync.LibretaSyncSql
+import dev.libreta.sync.SyncStoreIdMap
 import dev.mochila.sync.SqlSyncStore
 import dev.mochila.sync.SyncConsentState
 import dev.mochila.sync.SyncDiscoveryEvent
@@ -24,6 +25,8 @@ import dev.mochila.sync.SyncServiceAction
 import dev.mochila.sync.android.NsdDiscovery
 import dev.mochila.sync.net.SyncCertificate
 import dev.mochila.sync.net.SyncTlsConnector
+import java.io.File
+import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -31,8 +34,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.nio.file.Files
 
 /**
  * The real controller on the device (M17): the app's controller is idle without consent; two controllers in this
@@ -68,8 +69,8 @@ class SyncControllerDeviceTest {
             SyncController.Environment(
                 settings = SyncMemoryLifecycleSettings(),
                 openStore = { SqlSyncStore(LibretaSyncSql(library)) },
-                openAdapter = { LibretaAppSyncAdapter(library, it) },
-                enableAdapter = { (it as LibretaAppSyncAdapter).enable() },
+                openAdapter = { LibretaSyncAdapter(library, (it as SqlSyncStore).sql, SyncStoreIdMap(it)) },
+                enableAdapter = { (it as LibretaSyncAdapter).enable() },
                 identity = { identity },
                 connector = { SyncTlsConnector(it) },
                 discovery = { NsdDiscovery(context) },

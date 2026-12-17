@@ -51,7 +51,7 @@ final class SyncHostTests: XCTestCase {
     #if DEBUG
     func testE2EHooksOnlyUnderTheFlag() throws {
         let library = try TempLibrary()
-        let env = ["MOCHILA_SYNC_E2E_PORT": "5599", "MOCHILA_SYNC_E2E_ENDPOINT": "10.0.2.2:6000", "MOCHILA_SYNC_FREE_MB": "60"]
+        let env = ["MOCHILA_SYNC_PORT": "5599", "MOCHILA_SYNC_ENDPOINT": "10.0.2.2:6000", "MOCHILA_SYNC_FREE_MB": "60"]
         let off = SyncAppHost.dependencies(environment: env, store: library.store, probe: SyncEditorProbe(),
                                            deviceName: "Mac", platform: .mac)
         XCTAssertEqual(off.lifecycle.listenPort, 0)

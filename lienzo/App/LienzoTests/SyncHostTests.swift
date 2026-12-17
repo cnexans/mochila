@@ -131,7 +131,7 @@ final class SyncE2EHookTests: XCTestCase {
     func testHooksOnlyUnderTheFlag() throws {
         let h = try AppHarness()
         defer { h.tearDown() }
-        let env = ["MOCHILA_SYNC_E2E_PORT": "5582", "MOCHILA_SYNC_E2E_ENDPOINT": "10.0.2.2:6000", "MOCHILA_SYNC_FREE_MB": "60"]
+        let env = ["MOCHILA_SYNC_PORT": "5582", "MOCHILA_SYNC_ENDPOINT": "10.0.2.2:6000", "MOCHILA_SYNC_FREE_MB": "60"]
         let off = SyncAppHost.dependencies(environment: env, store: h.store, probe: SyncBoardProbe(), deviceName: "Mac",
                                            platform: .mac)
         XCTAssertEqual(off.lifecycle.listenPort, 0)

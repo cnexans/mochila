@@ -9,8 +9,6 @@ import dev.libreta.core.enableSyncTracking
 import dev.libreta.core.folder
 import dev.libreta.core.isSyncTrackingEnabled
 import dev.libreta.core.notebook
-import dev.libreta.core.restoreFolder
-import dev.libreta.core.restoreNotebook
 import dev.libreta.core.syncCreateAdapterTables
 import dev.libreta.core.syncGeneration
 import dev.libreta.core.syncHasAsset
@@ -25,7 +23,6 @@ import dev.mochila.sync.SyncErrorCode
 import dev.mochila.sync.SyncExportedRevision
 import dev.mochila.sync.SyncManifest
 import dev.mochila.sync.SyncMessage
-import dev.mochila.sync.SyncNotImplemented
 import dev.mochila.sync.SyncReviewChoice
 import dev.mochila.sync.SyncReviewPreview
 import dev.mochila.sync.SyncReviewRecord
@@ -55,11 +52,15 @@ class LibretaSyncAdapter(
     val exporter = LibretaSyncExporter(store, ids, allocator)
     val applier = LibretaSyncApplier(exporter, probe)
 
+    /** Review inputs, resolution, trash and duplicate links (M26–M28). */
+    val reviews = LibretaSyncReviews(applier)
+
     /** Creates the adapter tables and turns change capture on (idempotent; never run by a migration). */
     fun enable() {
         store.syncCreateAdapterTables()
         sql.execute(SCHEMA, emptyList())
         if (!store.isSyncTrackingEnabled) store.enableSyncTracking()
+        reviews.enable()
     }
 
     override val app: String get() = LibretaSyncExporter.APP
@@ -135,25 +136,21 @@ class LibretaSyncAdapter(
         return outcome
     }
 
-    // Review and trash: the engine reports divergence as CONFLICT for now; review storage is later work.
+    // Review, trash and duplicate links: LibretaSyncReviews.
     override fun storeReviewInput(revision: SyncStagedRevision, review: SyncReviewRecord) =
-        throw SyncNotImplemented("libreta review input")
+        reviews.storeInput(revision, review)
 
-    override fun reviewPreview(review: SyncReviewRecord) = SyncReviewPreview(title(review.doc) ?: "", "", "")
+    override fun reviewPreview(review: SyncReviewRecord) = reviews.preview(review)
 
     override fun resolve(review: SyncReviewRecord, choice: SyncReviewChoice, fork: WireUuid?) =
-        throw SyncNotImplemented("libreta review resolve")
+        reviews.resolve(review, choice, fork)
 
-    override fun restore(doc: WireUuid) {
-        val (kind, local) = exporter.native(doc) ?: throw SyncAdapterException(SyncErrorCode.INVALID_OBJECT, "doc")
-        when (kind) {
-            SyncDocumentKind.FOLDER -> store.restoreFolder(local)
-            SyncDocumentKind.NOTEBOOK -> store.restoreNotebook(local)
-        }
-    }
+    override fun restore(doc: WireUuid) = reviews.restore(doc)
 
-    /** Trashed content stays in Libreta's own trash, which empties on its own schedule. */
-    override fun purge(doc: WireUuid) {}
+    /** Deletes a trashed document for good once the engine's retention has passed. */
+    override fun purge(doc: WireUuid) = reviews.purge(doc)
+
+    override fun relink(doc: WireUuid, remote: WireUuid) = reviews.relink(doc, remote)
 
     companion object {
         const val SCHEMA = "CREATE TABLE IF NOT EXISTS libreta_sync_objects (hash TEXT PRIMARY KEY NOT NULL, payload BLOB NOT NULL)"

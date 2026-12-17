@@ -7,6 +7,7 @@ import dev.libreta.core.Notebook
 import dev.libreta.core.PageBackground
 import dev.libreta.core.StrokePoint
 import dev.libreta.core.StrokeStyle
+import dev.libreta.core.SyncDocumentKind
 import dev.libreta.core.addElement
 import dev.libreta.core.assetData
 import dev.libreta.core.createFolder
@@ -16,6 +17,7 @@ import dev.libreta.core.importPdf
 import dev.libreta.core.notebook
 import dev.libreta.core.pages
 import dev.libreta.core.syncLiveDocuments
+import dev.libreta.core.trashNotebook
 import dev.mochila.sync.Sha256Hex
 import dev.mochila.sync.SyncFaultTransport
 import dev.mochila.sync.SyncFixedFreeSpace
@@ -24,19 +26,21 @@ import dev.mochila.sync.SyncMemoryTransport
 import dev.mochila.sync.SyncPeer
 import dev.mochila.sync.SyncPlatform
 import dev.mochila.sync.SyncSessionSummary
+import dev.mochila.sync.WireUuid
 import dev.mochila.sync.digest
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.file.Files
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.nio.file.Files
 
 /** A PDF of about [bytes] bytes: one page plus an unreferenced incompressible stream (Swift `LargePDF`). */
 object LargePdf {
@@ -131,6 +135,22 @@ class LibretaSyncServiceTest {
     }
 
     private fun lib(name: String) = SyncLibrary(name, root).also { open += it }
+
+    /** The service's adapter delegates trash and duplicate links to LibretaSyncReviews (integration of M26–M28). */
+    @Test fun adapterDelegatesTrashToReviews() {
+        val a = lib("a")
+        val nb = a.store.createNotebook(title = "Papelera")
+        val doc = a.service.adapter.exporter.logical(SyncDocumentKind.NOTEBOOK, nb.id)
+        a.service.adapter.purge(doc)
+        assertNotNull("purge of a live notebook is a no-op", a.store.notebook(nb.id))
+        a.store.trashNotebook(nb.id)
+        a.service.adapter.restore(doc)
+        assertNull(a.store.notebook(nb.id)?.deletedAt)
+        a.store.trashNotebook(nb.id)
+        a.service.adapter.purge(doc)
+        assertNull("purge after the retention deletes it for good", a.store.notebook(nb.id))
+        assertTrue(runCatching { a.service.adapter.relink(WireUuid.random(), WireUuid.random()) }.isFailure)
+    }
 
     private fun pair(a: SyncLibrary, b: SyncLibrary) {
         a.service.trust(b.peer)

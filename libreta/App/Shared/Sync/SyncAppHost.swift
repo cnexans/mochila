@@ -70,7 +70,11 @@ final class SyncAppHost {
         let probe = SyncEditorProbe()
         let controller = SyncController(dependencies: dependencies(environment: environment, store: store, probe: probe,
                                                                    deviceName: deviceName, platform: platform))
-        return SyncAppHost(service: controller, config: config, controller: controller, probe: probe)
+        let ids = SyncStoreIDMap(store: SQLSyncStore(sql: LibretaSyncSQL(store: store)))
+        return SyncAppHost(service: controller, config: config, controller: controller, probe: probe, wireID: { local in
+            (try? ids.logicalID(kind: LibretaSyncKind.folder, local: local))
+                ?? (try? ids.logicalID(kind: LibretaSyncKind.notebook, local: local)) ?? nil
+        })
     }
 
     /// Everything the controller needs over this library. Tests replace `discovery` and `makeConnector`.
@@ -94,11 +98,14 @@ final class SyncAppHost {
         return deps
     }
 
-    /// The Libreta `SyncAdapter` over the library (LibretaSync: export, apply with the dirty-editor probe, mapping in
-    /// the engine store). Until the adapter lands this throws, and the controller pairs and selects but every
-    /// round fails without touching documents.
+    /// The Libreta `SyncAdapter` over the library (LibretaSync: export, apply with the dirty-editor probe, reviews and
+    /// trash, mapping in the engine store). Runs once consent is given: creates the adapter tables and turns change
+    /// capture on.
     static func makeAdapter(store: LibretaStore, sync: SyncStore, probe: LibretaDirtyEditorProbe) throws -> SyncAdapter {
-        throw SyncNotImplemented("LibretaSyncAdapter (libreta adapter track)")
+        let adapter = LibretaSyncAdapter(store: store, sql: LibretaSyncSQL(store: store), ids: SyncStoreIDMap(store: sync),
+                                         probe: probe)
+        try adapter.enable()
+        return adapter
     }
 
     /// macOS `applicationDidBecomeActive` / `applicationWillResignActive`, iPad `scenePhase`.
