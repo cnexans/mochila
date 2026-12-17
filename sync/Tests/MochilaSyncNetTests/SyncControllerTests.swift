@@ -135,6 +135,14 @@ final class SyncControllerTests: XCTestCase {
         return d
     }
 
+    /// Security round 1: an entitled build that finds no identity in the data-protection keychain never adopts a
+    /// login-keychain item (one another local process could plant); only a missing entitlement falls back.
+    func testOnlyAMissingEntitlementFallsBackToTheLoginKeychain() {
+        XCTAssertFalse(SyncKeychainKeyStorage.fallsBackToLoginKeychain(after: errSecItemNotFound))
+        XCTAssertTrue(SyncKeychainKeyStorage.fallsBackToLoginKeychain(after: errSecMissingEntitlement))
+        XCTAssertFalse(SyncKeychainKeyStorage.fallsBackToLoginKeychain(after: errSecSuccess))
+    }
+
     /// Security round: a peer's title and kind never describe content of this device. The library ID labelled as a
     /// folder is refused; under its real kind it reads «Toda la biblioteca»; a local document keeps its own title.
     func testAPeerCannotRelabelLocalContentInItsProposal() {
