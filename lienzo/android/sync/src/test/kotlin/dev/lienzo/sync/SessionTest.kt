@@ -5,6 +5,7 @@ import dev.lienzo.core.ItemKind
 import dev.lienzo.core.LienzoStore
 import dev.lienzo.core.NewItem
 import dev.lienzo.core.addItem
+import dev.lienzo.core.deleteBoard
 import dev.mochila.sync.Sha256Hex
 import dev.mochila.sync.SyncFaultTransport
 import dev.mochila.sync.SyncFixedFreeSpace
@@ -174,6 +175,25 @@ class SessionTest {
         assertEquals(c.digest(doc), a.digest(doc))
         run(a, b)
         assertEquals(c.digest(doc), b.digest(doc))
+    }
+
+    /** Review round 2 (twin of SyncSessionCLITests.testDeletingOrMovingAChildBoardConvergesWithoutConflicts). */
+    @Test
+    fun deletingAChildBoardConvergesInOneRoundWithoutConflicts() {
+        offer(a, b)
+        run(a, b)
+        a.store.write(Actor.USER) { it.deleteBoard(a.local(child)!!) }
+        for (round in 1..3) {
+            val (sa, sb) = run(a, b)
+            assertEquals("round $round", SyncSessionSummary.End.Done, sa.end)
+            assertEquals("round $round", SyncSessionSummary.End.Done, sb.end)
+            val got = b.hooks.outcomes(SyncPlanDirection.INCOMING).values
+            assertTrue("round $round: $got", got.all { it == SyncReceiptOutcome.Committed })
+            assertTrue("round $round: ${b.hooks.planErrors}", b.hooks.planErrors.isEmpty())
+            if (round > 1) assertEquals("round $round moves nothing", 0L, sb.bytesIn)
+        }
+        assertNull(b.store.board(b.local(child)!!))
+        assertEquals(a.digest(doc), b.digest(doc))
     }
 
     @Test

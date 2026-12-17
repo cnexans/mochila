@@ -76,6 +76,41 @@ final class SyncSessionCLITests: CLITestCase {
         XCTAssertFalse(status["peers"]!.arrayValue!.flatMap { $0["grants"]!.arrayValue! }.contains { $0["state"]?.stringValue == "active" })
     }
 
+    /// Paths of the live boards of `lib`, sorted.
+    func paths(_ lib: URL) -> [String] {
+        on(lib, "boards").arrayValue!.compactMap { $0["path"]?.stringValue }.sorted()
+    }
+
+    /// Review round 2: a child board deleted or moved between two shared parents converges in one round and later rounds
+    /// stay clean (the parent's card change applied on the receiver is a side effect, not a concurrent edit; before,
+    /// rounds ended UNAUTHORIZED or the child stayed in STALE_BASE/conflict forever).
+    func testDeletingOrMovingAChildBoardConvergesWithoutConflicts() throws {
+        _ = on(home, "board", "new", "P")
+        _ = on(home, "board", "new", "Q")
+        _ = on(home, "board", "new", "C", "--parent", "P")
+        _ = on(home, "board", "new", "D", "--parent", "P")
+        let pa = pin(home), pb = pin(other)
+        _ = on(home, "sync", "trust", "--pin", pb, "--name", "b")
+        _ = on(other, "sync", "trust", "--pin", pa, "--name", "a")
+        _ = on(home, "sync", "propose", "--peer", pb, "--library")
+        _ = try session(server: other, client: home, serverPin: pb)
+        XCTAssertEqual(paths(other), ["/P", "/P/C", "/P/D", "/Q"])
+
+        _ = on(home, "board", "rm", "C")
+        _ = on(home, "mv", "D", "--parent", "Q")
+        for round in 1...3 {
+            let r = try session(server: other, client: home, serverPin: pb)
+            XCTAssertEqual(r.client["end"]?.stringValue, "done", "round \(round)")
+            XCTAssertEqual(r.server["end"]?.stringValue, "done", "round \(round)")
+            XCTAssertEqual(r.server["errors"]?.arrayValue?.count, 0, "round \(round): \(r.server)")
+            let outcomes = (r.server["received"]?.objectValue ?? [:]).values.compactMap(\.stringValue)
+            XCTAssertTrue(outcomes.allSatisfy { $0 == "committed" }, "round \(round): \(outcomes)")
+            if round > 1 { XCTAssertEqual(r.server["bytesIn"]?.doubleValue, 0, "round \(round) moves nothing") }
+        }
+        XCTAssertEqual(paths(home), ["/P", "/Q", "/Q/D"])
+        XCTAssertEqual(paths(other), ["/P", "/Q", "/Q/D"])
+    }
+
     func testUntrustedPeerIsRefused() throws {
         _ = pin(home)
         let pb = pin(other)

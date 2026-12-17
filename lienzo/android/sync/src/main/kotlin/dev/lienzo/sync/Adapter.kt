@@ -131,6 +131,29 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
         return out
     }
 
+    /**
+     * Deleted boards first, then live boards, each deepest first: a child's plan applies before its (old) parent's, so
+     * the parent dropping the ownership card never detaches the child here as a side effect, which would become a local
+     * revision and make the child's own plan (its deletion or its move) stale (WIRE «Lienzo records»).
+     */
+    override fun planOrder(docs: List<WireUuid>): List<WireUuid> {
+        val all = store.boards(includeDeleted = true)
+        val parent = all.mapNotNull { b -> b.parentId?.let { b.id to it } }.toMap()
+        val deleted = all.filter { it.deleted }.map { it.id }.toSet()
+        fun depth(id: String): Int {
+            var d = 0
+            var current: String? = id
+            while (current != null && d < 64) { d++; current = parent[current] }
+            return d
+        }
+        data class Key(val group: Int, val depth: Int, val index: Int, val doc: WireUuid)
+        val keyed = docs.mapIndexed { i, doc ->
+            val local = ids.local(LienzoSyncIds.Kind.BOARD, doc)
+            if (local == null) Key(1, 0, i, doc) else Key(if (local in deleted) 0 else 1, -depth(local), i, doc)
+        }
+        return keyed.sortedWith(compareBy<Key>({ it.group }, { it.depth }, { it.index })).map { it.doc }
+    }
+
     override fun title(doc: WireUuid): String? =
         ids.local(LienzoSyncIds.Kind.BOARD, doc)?.let { store.board(it, includeDeleted = true)?.title }
 
