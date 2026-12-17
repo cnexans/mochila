@@ -206,8 +206,8 @@ final class SyncControllerTests: XCTestCase {
 
         // The Mac offers its document; the iPad sees the proposal and approves it.
         let draft = try XCTUnwrap(mac.controller.state.proposals.first { $0.peer == padPin })
-        XCTAssertEqual(draft.outgoing.map(\.id), [doc])
-        XCTAssertFalse(draft.outgoing[0].selected, "a new pair starts with nothing selected")
+        XCTAssertEqual(draft.outgoing.filter { $0.kind != .library }.map(\.id), [doc])
+        XCTAssertFalse(draft.outgoing.contains(where: \.selected), "a new pair starts with nothing selected")
         await mac.controller.perform(.toggleSelection(peer: padPin, item: doc, incoming: false))
         await mac.controller.perform(.approveSelection(peer: padPin))
         XCTAssertEqual(mac.controller.state.devices[0].status, .awaitingApproval)
@@ -322,5 +322,42 @@ final class SyncControllerTests: XCTestCase {
         await mac.controller.perform(.syncNow(peer: padPin))
         try await eventually("unreachable", timeout: 20) { mac.controller.state.devices.first?.status == .unreachable }
         XCTAssertNotNil(mac.controller.state.devices.first?.lastContact, "the last contact stays visible")
+    }
+
+    /// PRD «All current and future notebooks/boards»: the library root is offered for what this device sends, is
+    /// granted as one recursive root, and the peer's free space stays unknown until it reports it.
+    func testLibraryRootIsSelectableAndPeerSpaceStaysUnknown() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let mac = try device("Mac", network), pad = try device("iPad", network)
+        let doc = WireUUID.random()
+        try mac.adapter.createDoc(doc, title: "Notas")
+        for d in [mac, pad] {
+            d.controller.setActive(true)
+            await d.controller.perform(.setEnabled(true))
+        }
+        await mac.controller.perform(.startPairing(.showQR))
+        try await eventually("QR") { if case .showingQR = mac.controller.state.pairing { true } else { false } }
+        guard case .showingQR(let text, _) = mac.controller.state.pairing else { return XCTFail() }
+        await pad.controller.perform(.startPairing(.scannedQR(try SyncPairingURI.decode(text, app: "fake"))))
+        try await eventually("paired") { if case .paired = mac.controller.state.pairing { true } else { false } }
+        let padPin = mac.controller.state.devices[0].pin
+        let draft = try XCTUnwrap(mac.controller.state.proposals.first)
+        let library = try XCTUnwrap(draft.outgoing.first { $0.kind == .library })
+        XCTAssertEqual(draft.outgoing.first { $0.id == doc }?.parent, library.id)
+        XCTAssertNil(draft.remote?.freeMB, "the peer has not reported its space yet")
+
+        await mac.controller.perform(.toggleSelection(peer: padPin, item: library.id, incoming: false))
+        await mac.controller.perform(.toggleSelection(peer: padPin, item: doc, incoming: false))
+        let sizes = try XCTUnwrap(mac.controller.state.proposals.first)
+        XCTAssertNil(sizes.remote?.freeMB)
+        await mac.controller.perform(.approveSelection(peer: padPin))
+        let grant = try XCTUnwrap(SQLSyncStore(sql: mac.sql).grant(peer: padPin))
+        XCTAssertEqual(grant.outgoing, [SyncMessage.SubscribeRoot(id: library.id, recursive: true)],
+                       "the library covers its documents and future ones")
+
+        // «Editar» reopens the draft with the library and everything under it ticked.
+        await mac.controller.perform(.editSelection(peer: padPin))
+        let edit = try XCTUnwrap(mac.controller.state.proposals.first)
+        XCTAssertTrue(edit.outgoing.allSatisfy(\.selected))
     }
 }

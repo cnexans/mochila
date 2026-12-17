@@ -152,10 +152,11 @@ public struct SyncCapacitySummary: Equatable, Sendable {
     public var deviceName: String
     public var downloadMB: Int
     public var peakMB: Int
-    public var freeMB: Int
+    /// nil until the device itself reports it (a peer's CAPACITY): never shown as a computed placeholder.
+    public var freeMB: Int?
     public var ready: Bool
 
-    public init(deviceName: String, downloadMB: Int, peakMB: Int, freeMB: Int, ready: Bool) {
+    public init(deviceName: String, downloadMB: Int, peakMB: Int, freeMB: Int?, ready: Bool) {
         self.deviceName = deviceName
         self.downloadMB = downloadMB
         self.peakMB = peakMB
@@ -164,7 +165,7 @@ public struct SyncCapacitySummary: Equatable, Sendable {
     }
 
     /// «Faltan N MB» when not ready.
-    public var deficitMB: Int { max(0, peakMB - freeMB) }
+    public var deficitMB: Int { freeMB.map { max(0, peakMB - $0) } ?? 0 }
 }
 
 /// The selection for one pair being edited or approved. Starts with nothing selected.

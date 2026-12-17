@@ -64,8 +64,15 @@ final class SyncUITests: XCTestCase {
         XCTAssertEqual(SyncSelectionLogic.togglesForAll(items), [folder, a, b, top])
         XCTAssertEqual(SyncSelectionLogic.togglesForAll(all), [folder, a, b, top])
         XCTAssertEqual(SyncSelectionLogic.roots(all).map(\.id), [folder, top])
-        XCTAssertEqual(SyncText.scope(all, all: false, folderDetail: "Carpeta y subcarpetas"),
-                       "Primer cuatrimestre (carpeta y subcarpetas), Diario")
+        XCTAssertEqual(SyncText.scope(all, folderDetail: "Carpeta y subcarpetas"),
+                       "Primer cuatrimestre (carpeta y subcarpetas), Diario",
+                       "ticking every current item is not a library grant")
+        let library = SyncSelectionItem(id: .random(), kind: .library, title: "Biblioteca", parent: nil, bytes: 0, selected: true)
+        let underLibrary = [library] + all.map { var i = $0; if i.parent == nil { i.parent = library.id }; return i }
+        XCTAssertEqual(SyncText.scope(underLibrary, folderDetail: "Carpeta y subcarpetas"),
+                       "Toda la biblioteca, incluido el contenido futuro")
+        XCTAssertEqual(SyncText.capacity(SyncCapacitySummary(deviceName: "iPad", downloadMB: 0, peakMB: 0, freeMB: nil, ready: true)),
+                       "iPad · Descarga 0 MB · Necesita 0 MB · Libres: se comprueba al conectar")
         XCTAssertTrue(SyncSelectionLogic.expands(all, from: [folder, a, b]))
         var narrowed = all
         narrowed[3].selected = false

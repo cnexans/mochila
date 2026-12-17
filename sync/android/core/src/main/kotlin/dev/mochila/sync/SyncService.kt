@@ -78,8 +78,15 @@ data class SyncSelectionItem(
 )
 
 /** Space figures for one device, in decimal MB as disclosed. */
-data class SyncCapacitySummary(val deviceName: String, val downloadMB: Long, val peakMB: Long, val freeMB: Long, val ready: Boolean) {
-    val deficitMB get() = maxOf(0, peakMB - freeMB)
+data class SyncCapacitySummary(
+    val deviceName: String,
+    val downloadMB: Long,
+    val peakMB: Long,
+    /** null until the device itself reports it (a peer's CAPACITY): never shown as a computed placeholder. */
+    val freeMB: Long?,
+    val ready: Boolean,
+) {
+    val deficitMB get() = freeMB?.let { maxOf(0, peakMB - it) } ?: 0
 }
 
 /** The selection for one pair being edited or approved. Starts with nothing selected. */

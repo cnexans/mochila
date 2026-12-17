@@ -493,9 +493,7 @@ struct SelectionView: View {
         .sheet(isPresented: $confirming) {
             if let p = proposal {
                 ConfirmSheet(title: "Confirmar en \(device.name)",
-                             message: SyncText.scope(p.incoming + p.outgoing,
-                                                     all: SyncSelectionLogic.allSelected(p.incoming) && !p.incoming.isEmpty,
-                                                     folderDetail: config.folderDetail)
+                             message: SyncText.scope(p.incoming + p.outgoing, folderDetail: config.folderDetail)
                                  + ". Los cambios se sincronizarán en ambos sentidos. Después, aprobá también en \(device.name). Podés revocar el acceso en cualquiera de los dispositivos.",
                              confirm: "Aprobar", confirmID: SyncAccessibilityID.confirmApprove,
                              cancelID: SyncAccessibilityID.confirmCancel,
@@ -547,8 +545,9 @@ struct SelectionView: View {
     private func section(_ header: String?, items: [SyncSelectionItem], incoming: Bool, peer: SHA256Hex) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             if let header { Text(header).font(.headline) }
-            if incoming {
-                check(title: "Toda la biblioteca", detail: "Todo lo que ofrece \(device.name)",
+            if incoming, !items.contains(where: { $0.kind == .library }), items.count > 1 {
+                // Selects every item offered now; only a library root covers future content.
+                check(title: "Seleccionar todo", detail: "Todo lo que ofrece ahora \(device.name)",
                       symbol: "books.vertical", on: SyncSelectionLogic.allSelected(items),
                       id: SyncAccessibilityID.selectionAll) {
                     toggle(SyncSelectionLogic.togglesForAll(items), incoming: incoming, peer: peer)
@@ -556,14 +555,21 @@ struct SelectionView: View {
             }
             ForEach(SyncSelectionLogic.ordered(items), id: \.item.id) { entry in
                 let item = entry.item
-                check(title: item.title,
-                      detail: item.kind == .folder ? config.folderDetail : "\(max(1, SyncText.megabytes(item.bytes))) MB",
-                      symbol: item.kind == .folder ? "folder" : "doc",
+                check(title: item.kind == .library ? SyncText.libraryTitle : item.title, detail: detail(item),
+                      symbol: item.kind == .library ? "books.vertical" : item.kind == .folder ? "folder" : "doc",
                       on: item.selected, id: SyncAccessibilityID.selectionItem(item.id.string)) {
                     toggle(SyncSelectionLogic.toggles(for: item.id, in: items), incoming: incoming, peer: peer)
                 }
                 .padding(.leading, Double(entry.depth) * 24)
             }
+        }
+    }
+
+    private func detail(_ item: SyncSelectionItem) -> String {
+        switch item.kind {
+        case .library: SyncText.libraryDetail
+        case .folder: config.folderDetail
+        case .document: "\(max(1, SyncText.megabytes(item.bytes))) MB"
         }
     }
 

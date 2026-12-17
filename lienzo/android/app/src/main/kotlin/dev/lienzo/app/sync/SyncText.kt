@@ -96,7 +96,8 @@ object SyncText {
      * which reads as a tú imperative (WordingTest).
      */
     fun capacity(c: SyncCapacitySummary): String =
-        "${c.deviceName} · A descargar ${c.downloadMB} MB · Necesita ${c.peakMB} MB · Libres ${c.freeMB} MB"
+        "${c.deviceName} · A descargar ${c.downloadMB} MB · Necesita ${c.peakMB} MB · " +
+            (c.freeMB?.let { "Libres $it MB" } ?: "Libres: se comprueba al conectar")
 
     fun deficit(c: SyncCapacitySummary): String? =
         if (c.deficitMB > 0) "Faltan ${c.deficitMB} MB. Reducí la selección o liberá espacio." else null

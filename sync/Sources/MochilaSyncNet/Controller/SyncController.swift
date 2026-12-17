@@ -152,6 +152,11 @@ public final class SyncController: SyncService {
             return
         }
         guard poll == nil else { return }
+        // The baseline is what the engine last exported, taken now: an edit made before the first tick (exchange
+        // can start right after a round) still becomes a durableWrite instead of being taken as the baseline.
+        if lastGeneration == nil {
+            lastGeneration = (try? store?.generationCursor()) ?? (try? adapter?.generation())
+        }
         let interval = UInt64(dependencies.changePollInterval * 1e9)
         poll = Task { [weak self] in
             while !Task.isCancelled {
@@ -520,17 +525,44 @@ public final class SyncController: SyncService {
 
     // MARK: Selection
 
+    /// The adapter's roots as selectable items, the library root included («Toda la biblioteca · Incluye contenido
+    /// nuevo»). An item is ticked when it, or a recursive ancestor, is granted.
     private func items(_ roots: [SyncRoot], selected: Set<WireUUID>) -> [SyncSelectionItem] {
-        roots.filter { $0.kind != .library }.map {
+        let parents = Dictionary(roots.map { ($0.id, $0.parent) }, uniquingKeysWith: { a, _ in a })
+        func covered(_ id: WireUUID) -> Bool {
+            var next: WireUUID? = id
+            var seen = Set<WireUUID>()
+            while let n = next, seen.insert(n).inserted {
+                if selected.contains(n) { return true }
+                next = parents[n] ?? nil
+            }
+            return false
+        }
+        return roots.map {
             SyncSelectionItem(id: $0.id, kind: $0.kind, title: $0.title, parent: $0.parent, bytes: $0.bytes,
-                              selected: selected.contains($0.id))
+                              selected: covered($0.id))
+        }
+    }
+
+    /// Selected items not covered by a selected ancestor: what a grant names (a library or folder covers its subtree).
+    static func grantedRoots(_ items: [SyncSelectionItem]) -> [SyncSelectionItem] {
+        let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return items.filter { item in
+            guard item.selected else { return false }
+            var next = item.parent
+            var seen = Set<WireUUID>()
+            while let p = next, seen.insert(p).inserted, let parent = byID[p] {
+                if parent.selected { return false }
+                next = parent.parent
+            }
+            return true
         }
     }
 
     private func capacity(_ p: SyncProposalState) -> (SyncCapacitySummary, SyncCapacitySummary) {
         let up = { (bytes: Int) in SyncCapacityEstimate.megabytesUp(bytes) }
-        let down = p.incoming.filter(\.selected).reduce(0) { $0 + $1.bytes }
-        let sent = p.outgoing.filter(\.selected).reduce(0) { $0 + $1.bytes }
+        let down = Self.grantedRoots(p.incoming).reduce(0) { $0 + $1.bytes }
+        let sent = Self.grantedRoots(p.outgoing).reduce(0) { $0 + $1.bytes }
         // Peak: the staged download plus its final copy plus the safety reserve (the session refines it per plan).
         let reserve = SyncDefaultCapacityEstimator.defaultSafetyReserveBytes
         let free = (try? dependencies.freeSpace.freeBytes()) ?? 0
@@ -538,12 +570,11 @@ public final class SyncController: SyncService {
         let local = SyncCapacitySummary(deviceName: "Este dispositivo", downloadMB: up(down), peakMB: up(localPeak),
                                         freeMB: SyncCapacityEstimate.megabytesDown(free), ready: localPeak <= free)
         // The peer checks its own space when it approves and again before every transfer (capacity phase); until a
-        // session reports it, its free figure is unknown and only what this device would send is shown.
+        // session reports it, its free figure is unknown (nil, «se comprueba al conectar»), never a placeholder.
         let remotePeak = sent == 0 ? 0 : sent * 2 + reserve
         let remoteFreeMB = remoteFree[p.peer]
         let remote = SyncCapacitySummary(deviceName: p.peerName, downloadMB: up(sent), peakMB: up(remotePeak),
-                                         freeMB: remoteFreeMB ?? up(remotePeak),
-                                         ready: remoteFreeMB.map { up(remotePeak) <= $0 } ?? true)
+                                         freeMB: remoteFreeMB, ready: remoteFreeMB.map { up(remotePeak) <= $0 } ?? true)
         return (local, remote)
     }
 
@@ -589,7 +620,7 @@ public final class SyncController: SyncService {
         }
         guard let store else { return }
         let roots = { (items: [SyncSelectionItem]) in
-            items.filter(\.selected).map { SyncMessage.SubscribeRoot(id: $0.id, recursive: $0.kind != .document) }
+            Self.grantedRoots(items).map { SyncMessage.SubscribeRoot(id: $0.id, recursive: $0.kind != .document) }
                 .sorted { $0.id < $1.id }
         }
         let outgoing = roots(p.outgoing), incoming = roots(p.incoming)
