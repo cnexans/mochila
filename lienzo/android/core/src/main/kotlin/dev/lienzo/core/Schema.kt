@@ -117,6 +117,45 @@ CREATE VIRTUAL TABLE IF NOT EXISTS boards_fts USING fts5(
     board_id UNINDEXED, title,
     tokenize = 'unicode61 remove_diacritics 2'
 );""",
+        // v2: sync change capture (generation + dirty boards, written by Writer.finish only while sync tracking is
+        // enabled) and the recoverable trash (entries over soft deletion; payloads purged after retention, markers kept).
+        """CREATE TABLE IF NOT EXISTS sync_tracking (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    enabled INTEGER NOT NULL DEFAULT 0
+);
+INSERT OR IGNORE INTO sync_tracking (id, enabled) VALUES (1, 0);
+CREATE TABLE IF NOT EXISTS sync_generation (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    generation INTEGER NOT NULL DEFAULT 0
+);
+INSERT OR IGNORE INTO sync_generation (id, generation) VALUES (1, 0);
+CREATE TABLE IF NOT EXISTS sync_dirty (
+    board_id TEXT PRIMARY KEY,
+    generation INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sync_dirty_generation ON sync_dirty(generation);
+
+CREATE TABLE IF NOT EXISTS trash (
+    id TEXT PRIMARY KEY,
+    entity TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    board_id TEXT NOT NULL,
+    parent_id TEXT,
+    card_id TEXT,
+    title TEXT NOT NULL,
+    batch_id TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    deleted_at REAL NOT NULL,
+    restored_at REAL,
+    purged_at REAL
+);
+CREATE INDEX IF NOT EXISTS trash_entity ON trash(entity_id, restored_at);
+CREATE TABLE IF NOT EXISTS trash_members (
+    trash_id TEXT NOT NULL,
+    entity TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    PRIMARY KEY (trash_id, entity, entity_id)
+);""",
     )
 
     /** Single statements of a migration script. */

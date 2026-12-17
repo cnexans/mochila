@@ -4,7 +4,7 @@ import Foundation
 public enum LienzoVersion {
     public static let current = "0.2.0"
     /// Current schema version (`PRAGMA user_version`).
-    public static let schema = 1
+    public static let schema = 2
 }
 
 /// Random short ids: 10 chars from an alphabet without ambiguous glyphs (no l, o, 0, 1).

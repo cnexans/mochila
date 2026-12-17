@@ -21,6 +21,11 @@ class Writer internal constructor(val store: LienzoStore, val actor: String, var
     internal var changeCount = 0
         private set
     internal val touchedBoards = LinkedHashSet<String>()
+    /**
+     * Boards (sync documents) whose synced rows this write changed: recorded in `sync_dirty` by [finish] while sync
+     * tracking is on. Column-child x/y ([layoutColumn]) and the derived indexes never add to it.
+     */
+    internal val syncDirtyBoards = java.util.TreeSet<String>()
     private var pendingByPermission = false
     internal var undoOf: String? = null
     internal var modifiedOtherRows = false
@@ -146,6 +151,7 @@ class Writer internal constructor(val store: LienzoStore, val actor: String, var
         record(EntityType.BOARD, b.id, b.id, op(before?.deleted, b.deleted), before, b)
         permissionCache[b.id] = b.permission
         touchedBoards.add(b.id)
+        syncDirtyBoards.add(b.id)
         b.parentId?.let { touchedBoards.add(it) }
         before?.parentId?.let { touchedBoards.add(it) }
         if (before == null || before.title != b.title || before.deleted != b.deleted) {
@@ -199,6 +205,8 @@ class Writer internal constructor(val store: LienzoStore, val actor: String, var
         record(EntityType.ITEM, i.id, i.boardId, op(before?.deleted, i.deleted), before, i)
         touchedBoards.add(i.boardId)
         before?.boardId?.let { touchedBoards.add(it) }
+        syncDirtyBoards.add(i.boardId)
+        before?.boardId?.let { syncDirtyBoards.add(it) }
         val oldTitle = before?.let { store.displayTitle(it) }
         val newTitle = store.displayTitle(i)
         if (before == null || oldTitle != newTitle || before.deleted != i.deleted || before.boardId != i.boardId) {
@@ -294,6 +302,8 @@ class Writer internal constructor(val store: LienzoStore, val actor: String, var
         )
         record(EntityType.CONNECTION, c.id, c.boardId, op(before?.deleted, c.deleted), before, c)
         touchedBoards.add(c.boardId)
+        syncDirtyBoards.add(c.boardId)
+        before?.boardId?.let { syncDirtyBoards.add(it) }
         reindexConnections(c.fromId)
         if (before != null && before.fromId != c.fromId) reindexConnections(before.fromId)
         return c
@@ -302,10 +312,41 @@ class Writer internal constructor(val store: LienzoStore, val actor: String, var
     internal fun setStatus(status: BatchStatus, batchId: String) {
         db.run("UPDATE batches SET status = ? WHERE id = ?", status.raw, batchId)
         modifiedOtherRows = true
+        // Accepting (or discarding) a pending batch changes the approved state sync exports for its boards.
+        for (row in db.query(
+            "SELECT board_id AS b FROM changes WHERE batch_id = ? AND board_id IS NOT NULL\n" +
+                "UNION SELECT json_extract(\"before\", '$.boardId') FROM changes WHERE batch_id = ? AND entity != 'board'",
+            batchId, batchId,
+        )) {
+            row.string("b")?.let { syncDirtyBoards.add(it) }
+        }
+    }
+
+    /**
+     * Records this write's dirty boards under one new generation (`sync_generation`), only while sync tracking is
+     * enabled: stores that never enable sync keep the v2 tables empty.
+     */
+    private fun recordSyncDirty() {
+        if (syncDirtyBoards.isEmpty()) return
+        try {
+            if (db.scalarInt("SELECT enabled FROM sync_tracking WHERE id = 1") == 0) return
+            db.run("UPDATE sync_generation SET generation = generation + 1 WHERE id = 1")
+            val generation = db.queryOne("SELECT generation FROM sync_generation WHERE id = 1")?.long("generation") ?: 0L
+            for (board in syncDirtyBoards) {
+                db.run(
+                    "INSERT INTO sync_dirty (board_id, generation) VALUES (?, ?)\n" +
+                        "ON CONFLICT(board_id) DO UPDATE SET generation = excluded.generation",
+                    board, generation,
+                )
+            }
+        } finally {
+            syncDirtyBoards.clear()
+        }
     }
 
     internal fun finish() {
         refreshWikiLinks()
+        recordSyncDirty()
         if (changeCount == 0) return
         val status = if (pendingByPermission) BatchStatus.PENDING else BatchStatus.APPLIED
         continuedBatch?.let { continued ->
