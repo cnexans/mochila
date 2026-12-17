@@ -102,24 +102,38 @@ class SqlSyncStore(override val sql: SyncSql) : SyncStore {
 
     override fun peers(): List<SyncPeer> = sql.query("SELECT * FROM mochila_sync_peers ORDER BY pin").map(::peerOf)
 
+    /**
+     * Trusts [peer]. A pairing of an installation already trusted under another key replaces that key in the same
+     * transaction: the old pin and its grants, pending transfers and acknowledgements are forgotten, so a changed key
+     * never leaves the old one trusted beside it (hosts report it with [replacedPins] before they call this).
+     */
     override fun trust(peer: SyncPeer) {
-        sql.execute(
-            "INSERT OR REPLACE INTO mochila_sync_peers (pin, installation, name, platform, paired_at, last_contact) VALUES (?, ?, ?, ?, ?, ?)",
-            listOf(t(peer.pin), t(peer.installation), t(peer.name), t(peer.platform.wire), i(peer.pairedAtMillis),
-                peer.lastContactMillis?.let(::i) ?: N),
-        )
+        sql.transaction {
+            for (old in replacedPins(peer)) deletePeer(old)
+            sql.execute(
+                "INSERT OR REPLACE INTO mochila_sync_peers (pin, installation, name, platform, paired_at, last_contact) VALUES (?, ?, ?, ?, ?, ?)",
+                listOf(t(peer.pin), t(peer.installation), t(peer.name), t(peer.platform.wire), i(peer.pairedAtMillis),
+                    peer.lastContactMillis?.let(::i) ?: N),
+            )
+        }
     }
 
+    /** Pins trusted for the same installation as [peer] under another key: what [trust] would replace. */
+    fun replacedPins(peer: SyncPeer): List<Sha256Hex> =
+        peers().filter { it.installation == peer.installation && it.pin != peer.pin }.map { it.pin }
+
     override fun forget(pin: Sha256Hex) {
-        sql.transaction {
-            val p = listOf(t(pin))
-            sql.execute("DELETE FROM mochila_sync_peers WHERE pin = ?", p)
-            sql.execute("DELETE FROM mochila_sync_grants WHERE peer = ?", p)
-            sql.execute("DELETE FROM mochila_sync_grant_roots WHERE peer = ?", p)
-            sql.execute("DELETE FROM mochila_sync_pending WHERE peer = ?", p)
-            sql.execute("DELETE FROM mochila_sync_acks WHERE peer = ?", p)
-            sql.execute("DELETE FROM mochila_sync_scope_exits WHERE peer = ?", p)
-        }
+        sql.transaction { deletePeer(pin) }
+    }
+
+    private fun deletePeer(pin: Sha256Hex) {
+        val p = listOf(t(pin))
+        sql.execute("DELETE FROM mochila_sync_peers WHERE pin = ?", p)
+        sql.execute("DELETE FROM mochila_sync_grants WHERE peer = ?", p)
+        sql.execute("DELETE FROM mochila_sync_grant_roots WHERE peer = ?", p)
+        sql.execute("DELETE FROM mochila_sync_pending WHERE peer = ?", p)
+        sql.execute("DELETE FROM mochila_sync_acks WHERE peer = ?", p)
+        sql.execute("DELETE FROM mochila_sync_scope_exits WHERE peer = ?", p)
     }
 
     override fun recordContact(pin: Sha256Hex, atMillis: Long) {

@@ -45,7 +45,7 @@ class LienzoSyncReviews(val store: LienzoStore, val ids: LienzoSyncIds, val isEd
         if (Sha256Hex.digest(manifestBytes) != revision.digest) throw SyncAdapterException(SyncErrorCode.INVALID_OBJECT, "manifest")
         for (hash in d.assets.keys.sorted()) {
             if (store.asset(hash.value) != null) continue
-            val asset = store.importAsset(revision.staging.file(hash))
+            val asset = LienzoSyncApplier.importImage(store, revision.staging.file(hash), d.assets.getValue(hash))
             if (asset.id != hash.value) throw SyncAdapterException(SyncErrorCode.INVALID_OBJECT, "assets")
         }
         val pins = java.util.TreeSet<String>()

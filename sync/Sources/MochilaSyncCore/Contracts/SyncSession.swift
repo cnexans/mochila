@@ -21,10 +21,21 @@ public struct SyncSessionConfiguration: Equatable, Sendable {
     /// This device's own SPKI pin, which the TLS layer knows. The lower of both pins coordinates concurrent scope
     /// proposals; without it this device never wins a concurrent proposal.
     public var localPin: SHA256Hex?
+    /// Limits before allocation (WIRE «Session engine» limits): the most entries the peer may send in one list (ROOTS,
+    /// SUBSCRIBE, HEADS across their pages; OBJECTS of one plan). Beyond it the session ends with ERROR(PROTOCOL).
+    public var maxPeerEntries: Int
+    /// The most PLANs the peer may offer in one round; beyond it ERROR(PROTOCOL).
+    public var maxPeerPlans: Int
+    public static let defaultMaxPeerEntries = 100_000
+    public static let defaultMaxPeerPlans = 10_000
 
     public init(app: String, adapterVersion: Int = 1, features: [String] = [], maxObjectBytes: Int = 1 << 31,
                 maxManifestBytes: Int = SyncSessionConfiguration.defaultMaxManifestBytes, idleTimeout: TimeInterval = 120, historyBudget: Int = SyncRevisionGraph.maxRevisionsPerRound,
-                manual: Bool = false, localPin: SHA256Hex? = nil) {
+                manual: Bool = false, localPin: SHA256Hex? = nil,
+                maxPeerEntries: Int = SyncSessionConfiguration.defaultMaxPeerEntries,
+                maxPeerPlans: Int = SyncSessionConfiguration.defaultMaxPeerPlans) {
+        self.maxPeerEntries = maxPeerEntries
+        self.maxPeerPlans = maxPeerPlans
         self.app = app
         self.adapterVersion = adapterVersion
         self.features = features

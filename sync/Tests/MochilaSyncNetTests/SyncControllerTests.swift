@@ -296,6 +296,50 @@ final class SyncControllerTests: XCTestCase {
         XCTAssertEqual(try SQLSyncStore(sql: pad.sql).peers(), [])
     }
 
+    /// Security review round 2: a QR scanned on the device that shows it never pairs it with itself, and never dials.
+    func testScanningThisDevicesOwnQRFailsWithoutConnecting() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let mac = try device("Mac", network)
+        mac.controller.setActive(true)
+        await mac.controller.perform(.setEnabled(true))
+        await mac.controller.perform(.startPairing(.showQR))
+        try await eventually("QR") { if case .showingQR = mac.controller.state.pairing { true } else { false } }
+        guard case .showingQR(let text, _) = mac.controller.state.pairing else { return XCTFail() }
+        await mac.controller.perform(.startPairing(.scannedQR(try SyncPairingURI.decode(text, app: "fake"))))
+        guard case .failed(let error) = mac.controller.state.pairing else { return XCTFail("\(mac.controller.state.pairing)") }
+        XCTAssertEqual(error.message, SyncController.selfPairingMessage)
+        XCTAssertEqual(mac.connector?.count("connect") ?? 0, 0)
+        XCTAssertEqual(try SQLSyncStore(sql: mac.sql).peers(), [])
+    }
+
+    /// Security review round 2: one bad connection (a wrong challenge) closes only that transport; the QR stays up and
+    /// the right device can still pair in the same window.
+    func testAWrongChallengeKeepsTheQRWindowOpen() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let mac = try device("Mac", network), pad = try device("iPad", network), other = try device("Otro", network)
+        for d in [mac, pad, other] {
+            d.controller.setActive(true)
+            await d.controller.perform(.setEnabled(true))
+        }
+        await mac.controller.perform(.startPairing(.showQR))
+        try await eventually("QR") { if case .showingQR = mac.controller.state.pairing { true } else { false } }
+        guard case .showingQR(let text, _) = mac.controller.state.pairing else { return XCTFail() }
+        var forged = try SyncPairingURI.decode(text, app: "fake")
+        forged.challenge = String(repeating: "0", count: 64)
+        await other.controller.perform(.startPairing(.scannedQR(forged)))
+        try await eventually("the forged attempt fails") { if case .failed = other.controller.state.pairing { true } else { false } }
+        try await eventually("QR back on screen") { if case .showingQR = mac.controller.state.pairing { true } else { false } }
+        await pad.controller.perform(.startPairing(.scannedQR(try SyncPairingURI.decode(text, app: "fake"))))
+        for d in [mac, pad] {
+            try await eventually("device approval") { if case .approvingPeer = d.controller.state.pairing { true } else { false } }
+        }
+        await pad.controller.perform(.confirmCode(true))
+        await mac.controller.perform(.confirmCode(true))
+        try await eventually("both paired") {
+            if case .paired = mac.controller.state.pairing, case .paired = pad.controller.state.pairing { true } else { false }
+        }
+    }
+
     /// Security review round 1: «Dejar de sincronizar todo» with an expansion proposal pending after the active grant
     /// revokes both, so no epoch stays active behind a «sin selección» row.
     func testRevokeAllRevokesTheActiveGrantEvenWithAPendingProposal() async throws {

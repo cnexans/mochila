@@ -201,6 +201,8 @@ class SyncController(
                     else -> {}
                 }
             }
+            // Like Apple's setActive(false): pairing never outlives the foreground (no window, job or responder).
+            if (event == SyncLifecycleEvent.Background) cancelPairing()
             running?.engine?.handle(event)
         }
 
@@ -268,7 +270,8 @@ class SyncController(
                     }
                 }
                 synchronized(lock) { sessions[action.peer] }?.cancel()
-                r.engine.handle(SyncLifecycleEvent.ManualSync(action.peer))
+                // The revoke round tells the peer now, but never lifts a pause: while paused it waits for the next round.
+                if (!r.engine.state.paused) r.engine.handle(SyncLifecycleEvent.ManualSync(action.peer))
             }
             is SyncServiceAction.Forget -> {
                 val r = running ?: return
@@ -502,7 +505,7 @@ class SyncController(
                 pairingJob = scope.launch {
                     val port = waitForPort(r) ?: return@launch fail(SyncUserError.Code.PEER_NOT_FOUND)
                     if (method == SyncPairingMethod.ShowQr) {
-                        val endpoints = env.localEndpoints(port).take(SyncPairingUri.MAX_ENDPOINTS)
+                        val endpoints = env.localEndpoints(port).filter { SyncPairingUri.isLocal(it.host) }.take(SyncPairingUri.MAX_ENDPOINTS)
                         if (endpoints.isEmpty()) return@launch fail(SyncUserError.Code.NETWORK_ISOLATED)
                         val payload = SyncPairingPayload(
                             app = app, endpoint = endpoints[0], pin = r.identity.pin, challenge = w.challenge,
@@ -523,6 +526,7 @@ class SyncController(
                 refresh()
                 pairingJob = scope.launch {
                     val p = method.payload
+                    if (p.pin == r.identity.pin) return@launch fail(SyncUserError.Code.PAIRING_REJECTED, SELF_PAIRING)
                     if (p.expiresMillis?.let { env.nowMillis() >= it } == true) return@launch fail(SyncUserError.Code.PAIRING_EXPIRED)
                     val deadline = minOf(p.expiresMillis ?: Long.MAX_VALUE, env.nowMillis() + SyncPairingWindow.DURATION_MILLIS)
                     var transport: SyncTransport? = null
@@ -594,6 +598,11 @@ class SyncController(
                 }
             } catch (e: Exception) {
                 transport.close()
+                // One bad connection (a wrong challenge, another app, a protocol error before the QR challenge was
+                // presented) never ends the user's pairing: only this transport closes, the failure counts, and the QR
+                // stays up until the window closes (three failures, expiry, cancel).
+                if (e !is kotlinx.coroutines.CancellationException && synchronized(lock) { window === w } &&
+                    w.closed == null && !w.isChallengeSpent) return@launch
                 failed(e)
             } finally {
                 synchronized(lock) { if (responder === transport) responder = null }
@@ -618,7 +627,19 @@ class SyncController(
     }
 
     private fun paired(r: Running, peer: SyncPeer, endpoint: SyncEndpoint?) {
-        r.store.trust(peer)
+        // The same installation under a new key replaces the old pin and its grants in one transaction, and the user
+        // is told (RFC «Never accept a changed key silently»).
+        val replaced = r.store.peers().filter { it.installation == peer.installation && it.pin != peer.pin }.map { it.pin }
+        r.store.transaction {
+            for (old in replaced) r.store.forget(old)
+            r.store.trust(peer)
+        }
+        if (replaced.isNotEmpty()) {
+            for (old in replaced) (r.connector as? SyncTlsConnector)?.disconnect(old)
+            synchronized(lock) { errors.removeAll { it.peer in replaced } }
+            addError(SyncUserError(code = SyncUserError.Code.KEY_CHANGED, peer = peer.pin, message = keyChangedMessage(peer.name)))
+            env.diagnostics.record("pairing", "keyChanged" to dev.mochila.sync.SyncDiagnosticValue.Peer(peer.pin))
+        }
         endpoint?.let { r.engine.remember(it, peer.pin) }
         val device = SyncDeviceSummary(peer.pin, peer.name, peer.platform, SyncDeviceSummary.Status.NoSelection, null, 0)
         synchronized(lock) {
@@ -643,7 +664,7 @@ class SyncController(
         fail(code)
     }
 
-    private fun fail(code: SyncUserError.Code) {
+    private fun fail(code: SyncUserError.Code, message: String? = null) {
         val engine = running?.engine
         synchronized(lock) {
             window?.cancel()
@@ -652,7 +673,7 @@ class SyncController(
             codeAnswer = null
             responder?.close()
             responder = null
-            pairing = SyncPairingState.Failed(SyncUserError(code = code))
+            pairing = SyncPairingState.Failed(SyncUserError(code = code, message = message ?: code.defaultMessage))
         }
         engine?.setPairing(false)
         scope.launch { refresh() }
@@ -877,6 +898,12 @@ class SyncController(
     }
 
     companion object {
+        /** Shown after re-pairing an installation that was trusted under another key. */
+        fun keyChangedMessage(name: String) = "La identidad de «$name» cambió. Se reemplazó la vinculación anterior y sus selecciones."
+
+        /** Shown when the scanned QR is this device's own (its pin equals the local identity's). */
+        const val SELF_PAIRING = "Este código es de este mismo dispositivo. Escanealo desde el otro dispositivo."
+
         /** Selected items not covered by a selected ancestor: what a grant names. */
         fun grantedRoots(items: List<SyncSelectionItem>): List<SyncSelectionItem> {
             val byId = items.associateBy { it.id }

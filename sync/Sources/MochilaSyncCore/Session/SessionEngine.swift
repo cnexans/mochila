@@ -121,6 +121,8 @@ final class SessionRunner {
     private var peerPlans: [IncomingPlan] = []
     private var openPlan: IncomingPlan?
     var peerPlanned = false
+    /// True once select() activated a grant in this round.
+    var activated = false
     var inFlight: WireUUID?
     var sent: [WireUUID: SyncReceiptOutcome] = [:]
     var received: [WireUUID: SyncReceiptOutcome] = [:]
@@ -236,6 +238,9 @@ final class SessionRunner {
             try await finish(epoch ?? SyncIDs.none)
             return
         }
+        // A grant that activated in this round widens what exports may show (adapters disclose only active scopes):
+        // capture again so the adapter can re-export what the new scope changes before heads are compared.
+        if activated { try captureLocalChanges() }
         event(.phase(.compare))
         try await compare()
         event(.phase(.plan))
@@ -363,9 +368,10 @@ final class SessionRunner {
     // MARK: Select
 
     private static let pageSize = 200
-    /// Most entries one list may accumulate from the peer (OBJECTS of a plan, plans, HEADS, ROOTS, SUBSCRIBE); more
-    /// is PROTOCOL before anything else is allocated for it (WIRE «Session engine» 9).
-    static let maxListEntries = 100_000
+    /// Default cap on entries one list may accumulate from the peer (OBJECTS of a plan, HEADS, ROOTS, SUBSCRIBE); more
+    /// is PROTOCOL before anything else is allocated for it (WIRE «Session engine» 10). The live limits are
+    /// `SyncSessionConfiguration.maxPeerEntries` and `maxPeerPlans`.
+    static let maxListEntries = SyncSessionConfiguration.defaultMaxPeerEntries
 
     /// Saturating sum of announced object lengths: a hostile total never traps or wraps.
     static func total(_ objects: [SyncMessage.ObjectEntry]) -> Int {
@@ -428,12 +434,12 @@ final class SessionRunner {
             switch try await message(.statement) {
             case .roots(let r):
                 guard !rootsDone, sub == nil, st.proposal == nil, st.active == nil,
-                      rootEntries.count + r.entries.count <= Self.maxListEntries else { throw bad }
+                      rootEntries.count + r.entries.count <= config.maxPeerEntries else { throw bad }
                 rootEntries += r.entries
                 rootsDone = r.last
             case .subscribe(let s):
                 guard !subDone, sub == nil || sub!.epoch == s.epoch,
-                      (sub?.roots.count ?? 0) + s.roots.count <= Self.maxListEntries else { throw bad }
+                      (sub?.roots.count ?? 0) + s.roots.count <= config.maxPeerEntries else { throw bad }
                 sub = (s.epoch, (sub?.roots ?? []) + s.roots)
                 subDone = s.last
                 guard Set(sub!.roots.map(\.id)).count == sub!.roots.count else { throw bad }
@@ -508,6 +514,7 @@ final class SessionRunner {
             g.updatedAt = now
             try save(g)
             active = g
+            activated = true
         }
 
         if let t = theirs.active {
@@ -527,8 +534,9 @@ final class SessionRunner {
                 if mineCovered && (!theirsCovered || a.epoch < t.epoch) {
                     // Keep mine; the peer adopts it.
                 } else if theirsCovered {
-                    try adopt(SyncGrant(peer: peer, epoch: t.epoch, outgoing: t.roots, incoming: [], state: .active,
-                                        updatedAt: now))
+                    // Never widen: each adopted root keeps this device's recursion (a root only ever narrows).
+                    try adopt(SyncGrant(peer: peer, epoch: t.epoch, outgoing: Self.narrowed(t.roots, to: mine), incoming: [],
+                                        state: .active, updatedAt: now))
                     if let sql = store as? SQLSyncStore { try sql.deleteGrant(peer: peer, epoch: a.epoch) }
                 } else {
                     try revokeLocally(a.epoch)
@@ -633,6 +641,13 @@ final class SessionRunner {
         return list.allSatisfy { r in recursive[r.id].map { $0 || !r.recursive } ?? false }
     }
 
+    /// The peer's narrowed roots with each recursive flag capped by this device's own root of the same ID.
+    static func narrowed(_ theirs: [SyncMessage.SubscribeRoot], to mine: [SyncMessage.SubscribeRoot]) -> [SyncMessage.SubscribeRoot] {
+        theirs.map { r in
+            SyncMessage.SubscribeRoot(id: r.id, recursive: r.recursive && (mine.first { $0.id == r.id }?.recursive ?? true))
+        }
+    }
+
     /// True while the session epoch is still this device's active grant (rechecked before every blob request).
     func epochStillActive() throws -> Bool {
         try store.grants(peer: peer).contains { $0.state == .active && $0.epoch == epoch }
@@ -660,10 +675,11 @@ final class SessionRunner {
             try await send(.heads(SyncMessage.Heads(entries: page, last: i == pages(list).count - 1)))
         }
         var done = false
+        var count = 0
         while !done {
-            guard case .heads(let h) = try await message(.heads), theirHeads.count + h.entries.count <= Self.maxListEntries else {
-                throw SessionStop.send(.protocolViolation)
-            }
+            guard case .heads(let h) = try await message(.heads) else { throw SessionStop.send(.protocolViolation) }
+            count += h.entries.count
+            guard count <= config.maxPeerEntries else { throw SessionStop.send(.protocolViolation) }
             for e in h.entries where theirHeads[e.doc] == nil {
                 // A document this device holds outside the scope is ignored: never compared, sent or accepted.
                 if !scopeDocs.contains(e.doc), try !store.heads(doc: e.doc).isEmpty { continue }
@@ -772,14 +788,15 @@ final class SessionRunner {
         case .plan(let p):
             guard openPlan == nil, p.epoch == epoch, p.mode == .apply || p.base != nil,
                   !peerPlans.contains(where: { $0.plan.id == p.id }), !peerPlanned,
-                  peerPlans.count < Self.maxListEntries else { throw bad }
+                  peerPlans.count < config.maxPeerPlans else { throw bad }
             if !scopeDocs.contains(p.doc) {
                 // Outside this device's agreed scope: a held document, or a new one no agreed root could contain.
                 if try !store.heads(doc: p.doc).isEmpty || !couldAdmitNew(p.doc) { throw SessionStop.send(.unauthorized) }
             }
             openPlan = IncomingPlan(plan: p, objects: [])
         case .objects(let o):
-            guard var open = openPlan, open.plan.id == o.id, open.objects.count + o.entries.count <= Self.maxListEntries else { throw bad }
+            guard var open = openPlan, open.plan.id == o.id,
+                  open.objects.count + o.entries.count <= config.maxPeerEntries else { throw bad }
             open.objects += o.entries
             guard Set(open.objects.map(\.hash)).count == open.objects.count else { throw bad }
             if o.last {
@@ -905,11 +922,22 @@ final class SessionRunner {
     private func serve(_ p: OutgoingPlan) async throws {
         var authorized: Set<SHA256Hex> = [p.plan.manifestHash]
         let sizes = Dictionary(p.objects.map { ($0.hash, $0.bytes) }, uniquingKeysWith: { a, _ in a })
+        // The offset of each hash's first WANT in this plan. Each object streams once; the only second WANT is the
+        // receiver's one restart from 0 after a resumed prefix failed verification (WIRE «Planning and receipts» 2).
+        var wanted: [SHA256Hex: Int] = [:]
+        var restarted: Set<SHA256Hex> = []
         while true {
             switch try await message(.serving) {
             case .want(let w):
                 guard authorized.contains(w.hash), let size = sizes[w.hash] else { throw SessionStop.send(.unauthorized) }
                 guard w.offset <= size else { throw SessionStop.send(.protocolViolation) }
+                if let first = wanted[w.hash] {
+                    guard first > 0, w.offset == 0, restarted.insert(w.hash).inserted else {
+                        throw SessionStop.send(.protocolViolation)
+                    }
+                } else {
+                    wanted[w.hash] = w.offset
+                }
                 guard try epochStillActive() else { try await stopForLocalScopeChange() }
                 if w.hash == p.plan.manifestHash { authorized.formUnion(sizes.keys) }
                 try await send(.data(SyncMessage.DataHeader(hash: w.hash, offset: w.offset, length: size - w.offset)))

@@ -41,12 +41,13 @@ class TestPeer(val name: String, root: File) {
     var adapterVersion = 1L
     var maxObjectBytes = 1L shl 31
     var maxManifestBytes = SyncSessionConfiguration.DEFAULT_MAX_MANIFEST_BYTES
+    var maxPeerEntries = SyncSessionConfiguration.DEFAULT_MAX_PEER_ENTRIES
     val staging: File get() = dir.resolve("staging")
 
     fun session(clock: SyncClock = SyncSystemClock()): SyncSession {
         val config = SyncSessionConfiguration(
             app = app, adapterVersion = adapterVersion, maxObjectBytes = maxObjectBytes,
-            maxManifestBytes = maxManifestBytes, localPin = pin,
+            maxManifestBytes = maxManifestBytes, localPin = pin, maxPeerEntries = maxPeerEntries,
         )
         val ctx = SyncSessionContext(config, store, adapter, SyncDefaultCapacityEstimator(safetyReserveBytes = 0), free, hooks, staging)
         return SyncSession(ctx, clock, ids::next)

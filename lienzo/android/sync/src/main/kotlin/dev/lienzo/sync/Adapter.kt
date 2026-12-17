@@ -52,6 +52,13 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
      */
     var scope: (() -> Set<WireUuid>)? = null
 
+    /**
+     * The grant scope the previous capture in this process saw. When it changes (a grant activated, narrowed or was
+     * revoked) every board in the old or new scope is exported again, so its link targets follow the new visibility;
+     * the engine skips exports equal to the head.
+     */
+    private var capturedScope: Set<WireUuid>? = null
+
     /** Creates the adapter tables and turns change capture on (idempotent; never run by a migration). */
     fun enable() {
         ids.enable()
@@ -164,6 +171,12 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
         val current = generation()
         val locals = HashSet(store.syncDirtyBoards(maxOf(0L, since - 1)))
         if (since == 0L) locals.addAll(store.boards().map { it.id })
+        val scope = this.scope?.invoke() ?: grantScope()
+        val last = capturedScope
+        if (last != null && last != scope) {
+            for (doc in last + scope) ids.local(LienzoSyncIds.Kind.BOARD, doc)?.let { locals += it }
+        }
+        capturedScope = scope
         locals.removeAll(store.syncPendingBoards())
         return SyncChangeFeed(current, locals.map { ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, it) }.sorted())
     }
@@ -174,15 +187,17 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
     }
 
     /**
-     * Documents in the scope of any live grant (active, proposed or approved here) with any peer, read from the
-     * `mochila_sync_*` tables on this library's connection; empty when the engine tables do not exist yet.
+     * Documents in the scope of any active grant with any peer, read from the `mochila_sync_*` tables on this
+     * library's connection; empty when the engine tables do not exist yet. A proposed or locally approved grant
+     * discloses nothing yet (PRD «App or scope unauthorized»). Accepted exception (REVIEW.md): one revision serves
+     * every peer, so a link target active with peer C stays visible by ID in a manifest that peer B receives.
      */
     fun grantScope(): Set<WireUuid> {
         if (store.syncQuery("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'mochila_sync_grants'").isEmpty()) return emptySet()
         val engine = SqlSyncStore(LienzoSyncSql(store))
         val out = HashSet<WireUuid>()
         for (peer in engine.peers()) for (g in engine.grants(peer.pin)) {
-            if (g.state == SyncGrantState.REVOKED) continue
+            if (g.state != SyncGrantState.ACTIVE) continue
             val byId = LinkedHashMap<WireUuid, Boolean>()
             for (r in g.outgoing + g.incoming) byId[r.id] = (byId[r.id] ?: false) || r.recursive
             out += documents(byId.map { SyncMessage.SubscribeRoot(it.key, it.value) })

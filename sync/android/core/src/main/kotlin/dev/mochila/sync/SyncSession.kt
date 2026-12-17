@@ -15,8 +15,17 @@ data class SyncSessionConfiguration(
     val manual: Boolean = false,
     /** This device's own SPKI pin; the lower of both pins coordinates concurrent scope proposals. */
     val localPin: Sha256Hex? = null,
+    /**
+     * Limits before allocation (WIRE «Session engine» limits): the most entries the peer may send in one list (ROOTS,
+     * SUBSCRIBE, HEADS across their pages; OBJECTS of one plan). Beyond it the session ends with ERROR(PROTOCOL).
+     */
+    val maxPeerEntries: Int = DEFAULT_MAX_PEER_ENTRIES,
+    /** The most PLANs the peer may offer in one round; beyond it ERROR(PROTOCOL). */
+    val maxPeerPlans: Int = DEFAULT_MAX_PEER_PLANS,
 ) {
     companion object {
+        const val DEFAULT_MAX_PEER_ENTRIES = 100_000
+        const val DEFAULT_MAX_PEER_PLANS = 10_000
         /** 16 MiB: far above any real manifest, small enough to parse in memory. */
         const val DEFAULT_MAX_MANIFEST_BYTES = 16L shl 20
     }

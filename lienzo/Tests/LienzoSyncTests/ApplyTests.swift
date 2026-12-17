@@ -83,6 +83,26 @@ final class ApplyTests: LienzoSyncTestCase {
         XCTAssertEqual(try b.store.integrityCheck(), "ok")
     }
 
+    /// Security review round 2: a received image card whose asset is an image bomb (12000 × 12000 one-bit pixels) is
+    /// rejected with INVALID_OBJECT before the asset is stored, as Lienzo's own image imports are.
+    func testAReceivedImageBombIsRejectedBeforeItIsStored() throws {
+        let bomb = try Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../conformance/http/round7/bomba.png").standardizedFileURL)
+        // The hostile sender stored it without the image checks.
+        let asset = try store.importAsset(data: bomb, originalName: "bomba.png")
+        let board = try store.write(actor: Actor.user) { w -> String in
+            let b = try w.createBoard(title: "Fotos").board
+            _ = try w.addImage(to: b.id, assetId: asset.id)
+            return b.id
+        }
+        let doc = try adapter.ids.logicalOrCreate(.board, board.value)
+        let export = try adapter.export(doc: doc, rev: rev, parents: [], author: author, visibility: SyncVisibility(documents: [doc]))
+        let b = try Replica()
+        XCTAssertThrowsError(try b.apply(export, from: adapter)) { XCTAssertEqual(($0 as? SyncAdapterError)?.code, .invalidObject) }
+        XCTAssertNil(try b.store.asset(asset.id))
+        XCTAssertNil(try b.adapter.ids.local(.board, doc).flatMap { try b.store.board($0) })
+    }
+
     func testUnselectedRefTargetIsUnavailableOnTheReceiver() throws {
         let (doc, _, visible) = try seededFixture()
         let b = try Replica()

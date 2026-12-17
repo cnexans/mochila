@@ -36,6 +36,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -283,6 +284,34 @@ class LibretaSyncServiceTest {
         assertEquals(0L, run(b, c).bytes)
         for ((p, q) in listOf(a to b, b to c, c to a, b to a)) assertEquals("${p.name}-${q.name}", 0L, run(p, q).bytes)
         for (l in listOf(a, b, c)) assertEquals(2, l.elementCount(l.notebooks("Viaje").single()))
+    }
+
+    /**
+     * Security review round 2: export discloses only active scopes. A folder merely proposed to peer C stays hidden
+     * from peer B; once the folder grant with C is active, its ID becomes visible to every export (accepted exception
+     * in REVIEW.md: one revision serves all peers). Twin of the Swift test.
+     */
+    @Test fun aFolderProposedToAnotherPeerIsNotDisclosed() {
+        val a = lib("a")
+        val b = lib("b")
+        val c = lib("c")
+        pair(a, b)
+        pair(a, c)
+        val folder = a.store.createFolder(title = "Solo C")
+        val nb = a.store.createNotebook(title = "Compartido", folderId = folder.id)
+        val folderId = a.service.adapter.exporter.logical(SyncDocumentKind.FOLDER, folder.id)
+        a.service.propose(c.pin, listOf(a.service.rootOfFolder(folder.id)))
+        assertFalse("a proposed grant discloses nothing", folderId in a.service.scopeDocuments())
+        share(nb, a, b)
+        assertEquals(1, b.notebooks("Compartido").size)
+        assertEquals("B never learns the folder proposed to C", 0, b.store.syncLiveDocuments().first.size)
+        c.service.approve(a.pin)
+        val r = run(a, c)
+        assertEquals(SyncSessionSummary.End.Done, r.a.end)
+        assertEquals(SyncGrantState.ACTIVE, a.grantState(c))
+        assertTrue("pinned: an active grant's IDs are visible to all exports", folderId in a.service.scopeDocuments())
+        assertEquals(listOf("Solo C"), c.store.syncLiveDocuments().first.map { it.title })
+        assertEquals("the activation round re-exports under the new scope", 1, c.notebooks("Compartido").size)
     }
 
     @Test fun statusForgetAndPlainLibraries() {

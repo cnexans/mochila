@@ -52,12 +52,16 @@ class SyncPairingSession(
         delegate: SyncPairingDelegate,
     ): SyncPeer {
         val x = Exchange(transport)
+        // A device never pairs with its own key (a QR scanned on the device that shows it, or a loop back to itself).
+        if (transport.peerPin == local.pin) throw SyncPairingException(SyncPairingException.Code.REJECTED)
         if (transport.role == SyncRole.RESPONDER) {
             val window = window ?: throw SyncPairingException(SyncPairingException.Code.EXPIRED)
             try {
                 return respond(x, window, me, local, delegate)
             } catch (e: Exception) {
-                if (e !is SyncPairingException || e.code == SyncPairingException.Code.REJECTED) window.recordFailure()
+                // Every failed attempt counts toward the window's three-failure limit (a wrong challenge counts in admit).
+                if (e !is SyncPairingException || e.code == SyncPairingException.Code.REJECTED ||
+                    e.code == SyncPairingException.Code.INCOMPATIBLE) window.recordFailure()
                 throw e
             }
         }

@@ -59,7 +59,7 @@ public struct LienzoSyncReviews {
         }
         // Assets first (content-addressed: an interrupted store leaves only unreferenced files).
         for hash in d.assets.keys.sorted() where try store.asset(hash.string) == nil {
-            let asset = try store.importAsset(fileURL: try revision.staging.fileURL(hash))
+            let asset = try LienzoSyncApplier.importImage(store, try revision.staging.fileURL(hash), declared: d.assets[hash]!)
             guard asset.id == hash.string else { throw SyncAdapterError(.invalidObject, "assets") }
         }
         var pins = Set<String>()

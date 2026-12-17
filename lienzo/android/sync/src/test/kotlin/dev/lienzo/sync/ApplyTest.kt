@@ -16,6 +16,7 @@ import dev.lienzo.core.JsonValue
 import dev.lienzo.core.LienzoStore
 import dev.lienzo.core.NewItem
 import dev.lienzo.core.addItem
+import dev.lienzo.core.addImage
 import dev.lienzo.core.deleteBoard
 import dev.lienzo.core.syncGeneration
 import dev.lienzo.core.trashList
@@ -112,6 +113,27 @@ class ApplyTest {
         val g = b.store.syncGeneration()
         assertEquals(SyncApplyOutcome.APPLIED, b.apply(main, a.adapter))
         assertEquals(g, b.store.syncGeneration())
+    }
+
+    /** Security review round 2: a received image bomb is rejected with INVALID_OBJECT before it is stored. */
+    @Test
+    fun aReceivedImageBombIsRejectedBeforeItIsStored() = Replica().use { b ->
+        val bomb = File(System.getProperty("lienzo.conformance.dir"), "http/round7/bomba.png").readBytes()
+        val asset = a.store.importAsset(bomb, "bomba.png")
+        val board = a.store.write(Actor.USER) { w ->
+            val created = w.createBoard("Fotos").board
+            w.addImage(created.id, asset.id)
+            created.id
+        }.value
+        val d = a.adapter.ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, board)
+        val export = a.export(d, rev, author, setOf(d))
+        try {
+            b.apply(export, a.adapter)
+            fail("the image bomb must be rejected")
+        } catch (e: SyncAdapterException) {
+            assertEquals(SyncErrorCode.INVALID_OBJECT, e.code)
+        }
+        assertNull(b.store.asset(asset.id))
     }
 
     @Test

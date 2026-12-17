@@ -179,6 +179,26 @@ class StoreTest {
         assertNull(s.peer(peer))
     }
 
+    /** Security review round 2: re-pairing an installation under a new key replaces the old pin and its grants. */
+    @Test
+    fun trustingANewKeyForAKnownInstallationReplacesTheOldPin() {
+        val s = store()
+        val old = hash("old")
+        val new = hash("new")
+        val other = hash("other")
+        val inst = uuid("inst")
+        val root = SyncMessage.SubscribeRoot(uuid("root"), true)
+        s.trust(SyncPeer(old, inst, "iPad", SyncPlatform.IPAD, 1000))
+        s.trust(SyncPeer(other, uuid("inst2"), "Mac", SyncPlatform.MAC, 1000))
+        s.saveGrant(SyncGrant(old, uuid("e"), listOf(root), emptyList(), SyncGrantState.ACTIVE, 1000))
+        val replacement = SyncPeer(new, inst, "iPad", SyncPlatform.IPAD, 1000)
+        assertEquals(listOf(old), s.replacedPins(replacement))
+        s.trust(replacement)
+        assertEquals(setOf(new, other), s.peers().map { it.pin }.toSet())
+        assertTrue(s.grants(old).isEmpty())
+        assertTrue(s.replacedPins(replacement).isEmpty())
+    }
+
     @Test
     fun trashExpiryKeepsMarkers() {
         val s = store()

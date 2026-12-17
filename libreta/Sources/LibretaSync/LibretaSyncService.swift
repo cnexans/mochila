@@ -73,12 +73,15 @@ public final class LibretaSyncService {
         adapter.scope = { [weak self] in try self?.scopeDocuments() ?? [] }
     }
 
-    /// Documents in the scope of any live grant (proposed, approved here or active) with any peer, plus the library ID
-    /// when a grant covers the whole library (then root placement is visible). Export widens visibility with it.
+    /// Documents in the scope of any active grant with any peer, plus the library ID when one covers the whole library
+    /// (then root placement is visible). Export widens visibility with it. A proposed or locally approved grant
+    /// discloses nothing yet (PRD «App or scope unauthorized»); the engine captures again once it activates.
+    /// Accepted exception (REVIEW.md): one revision serves every peer, so a parent active with peer C stays visible by
+    /// ID in a manifest that peer B receives.
     public func scopeDocuments() throws -> Set<WireUUID> {
         var out = Set<WireUUID>()
         for peer in try engine.peers() {
-            for g in try engine.grants(peer: peer.pin) where g.state != .revoked {
+            for g in try engine.grants(peer: peer.pin) where g.state == .active {
                 let roots = g.outgoing + g.incoming
                 if roots.contains(where: { $0.id == LibretaSyncExporter.libraryID }) { out.insert(LibretaSyncExporter.libraryID) }
                 out.formUnion(try adapter.documents(in: roots))
