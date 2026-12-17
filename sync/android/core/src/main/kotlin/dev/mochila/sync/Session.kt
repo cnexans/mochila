@@ -862,6 +862,9 @@ internal class SessionRunner(
             if (base != null) {
                 val r = relation[d]
                 if (r !is SyncRevisionRelation.Descendant && r !is SyncRevisionRelation.Divergent && r !is SyncRevisionRelation.UnknownBase) continue
+            } else if (store.acknowledgedHead(peer, d) != null) {
+                // Held by the peer but no longer advertised: it left the peer's scope; it would answer UNAUTHORIZED (Swift twin).
+                continue
             }
             val bytes = store.manifest(head.digest) ?: continue
             val manifest = runCatching { SyncManifestCodec.decode(bytes, null) }.getOrNull() ?: continue

@@ -214,6 +214,33 @@ class TreeChangeTest {
         checkMoveBetweenVisibleParents(b, a)
     }
 
+    /**
+     * Twin of testMoveOutOfTheSharedSubtreeDetachesTheChildOnThePeer (row «Source only»). Regression: B planned C back
+     * (base null) and A, holding C outside its scope, answered UNAUTHORIZED and closed the round.
+     */
+    @Test
+    fun moveOutOfTheSharedSubtreeDetachesTheChildOnThePeer() {
+        seed()
+        a.store.write(Actor.USER) { it.createBoard("H") }
+        a.service.propose(b.pin, listOf(SyncMessage.SubscribeRoot(logical(a, "P"), true)))
+        run(a, b)
+        assertEquals(setOf("P", "C"), live(b))
+        val c = a.local(logical(a, "C"))!!
+        val h = a.local(logical(a, "H"))!!
+        a.store.write(Actor.USER) { it.moveBoard(c, h) }
+        assertDone("move out", run(a, b))
+        assertEquals(emptyList<Any>(), a.hooks.planErrors + b.hooks.planErrors)
+        assertEquals(setOf("P", "C"), live(b))
+        val cb = b.local(logical(a, "C"))!!
+        assertEquals(null, b.store.board(cb)?.parentId)
+        assertEquals(0, b.store.items(b.local(logical(a, "P"))!!).count { it.kind == ItemKind.BOARD })
+        assertClean("after move out")
+        a.store.write(Actor.USER) { it.addItem(c, NewItem.note("ya no compartido")) }
+        run(a, b)
+        assertTrue(b.store.items(cb).none { it.content.text == "ya no compartido" })
+        assertEquals("ok", b.store.integrityCheck())
+    }
+
     /** Twin of testMoveIntoTheSharedSubtreeInstallsTheChildOnThePeer (row «Destination only»). */
     @Test
     fun moveIntoTheSharedSubtreeInstallsTheChildOnThePeer() {

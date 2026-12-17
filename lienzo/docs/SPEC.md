@@ -210,8 +210,8 @@ in [SPEC-MOBILE](SPEC-MOBILE.md) «Device sync».
   therefore learn the logical ID (never the title or content) of a board selected only for another peer. A parent is
   not re-exported when its visibility grows until its content changes. The moves rules above are not enforced yet:
   no move group or `exit` manifest is sent. A sync update that drops an ownership card detaches the child to the
-  root. After a child moves out of the selection on the sending device, the next session with that peer ends in
-  `UNAUTHORIZED` until the engine sends `exit` (WIRE.md «Lienzo records»). Code (SAS) pairing is off in the Apple
+  root. A child moved out of the selection on the sending device is detached to the root on the peer, which keeps
+  it and stops offering it to the sender (WIRE.md «Lienzo records»). Code (SAS) pairing is off in the Apple
   controller.
 - **CLI.** `lienzo sync enable|export-doc|apply-doc|identity|trust|propose|revoke|status|serve|connect` and the review
   tools `receive|commit|store-review|reviews|resolve|roots|duplicates|link`. `trust --pin` replaces QR pairing in
