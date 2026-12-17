@@ -60,6 +60,7 @@ import dev.mochila.sync.SyncTransport
 import dev.mochila.sync.SyncTrashItem
 import dev.mochila.sync.SyncTrashLedger
 import dev.mochila.sync.SyncUserError
+import dev.mochila.sync.SyncIds
 import dev.mochila.sync.SyncVisibility
 import dev.mochila.sync.WireUuid
 import kotlinx.coroutines.CompletableDeferred
@@ -846,6 +847,9 @@ class SyncController(
             val status = when {
                 grants.any { it.state == SyncGrantState.PROPOSED || it.state == SyncGrantState.APPROVED_LOCALLY } -> SyncDeviceSummary.Status.AwaitingApproval
                 active == null -> SyncDeviceSummary.Status.NoSelection
+                r.engine.hasKeyChanged(p.pin) -> SyncDeviceSummary.Status.Error(
+                    SyncUserError(SyncIds.label("key-changed:" + p.pin.value), SyncUserError.Code.KEY_CHANGED, p.pin),
+                )
                 r.engine.isUnreachable(p.pin) -> SyncDeviceSummary.Status.Unreachable
                 waiting > 0 || p.lastContactMillis == null -> SyncDeviceSummary.Status.Pending(if (waiting > 0) waiting else documents)
                 else -> SyncDeviceSummary.Status.UpToDate

@@ -306,6 +306,8 @@ public final class SyncController: SyncService {
         let status: SyncDeviceSummary.Status
         if let p = progress[peer.pin] {
             status = .syncing(bytes: p.bytes, of: p.of)
+        } else if engine?.hasKeyChanged(peer: peer.pin) == true {
+            status = .error(SyncUserError(id: SyncIDs.label("key-changed:" + peer.pin.string), code: .keyChanged, peer: peer.pin))
         } else if let error = state.errors.last(where: { $0.peer == peer.pin }) {
             status = .error(error)
         } else {
