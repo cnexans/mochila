@@ -308,7 +308,10 @@ fun LienzoApp(state: LibraryState, vm: LibraryViewModel, host: AppHost) {
             vm.renameBoard(o.entry.board.id, it)
         }
         is Overlay.DeleteBoard -> ConfirmDialog(
-            "¿Eliminar «${o.title}»?", "Se eliminan el tablero, sus tarjetas y sus sub-tableros. Puedes deshacerlo desde Actividad.", "Eliminar",
+            "¿Eliminar «${o.title}»?",
+            "Se eliminan el tablero, sus tarjetas y sus sub-tableros. Puedes deshacerlo desde Actividad." +
+                if (dev.lienzo.app.sync.SyncServices.isSynced(o.boardId)) "\n\n" + dev.lienzo.app.sync.SyncStateText.subtreeSyncNote() else "",
+            "Eliminar",
             onDismiss = { overlay = null },
         ) {
             overlay = null

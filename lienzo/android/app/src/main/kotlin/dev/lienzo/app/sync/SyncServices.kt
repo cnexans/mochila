@@ -4,9 +4,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import dev.mochila.sync.FakeSyncService
+import dev.mochila.sync.SyncConsentState
 import dev.mochila.sync.SyncPairingMethod
 import dev.mochila.sync.SyncPairingUri
 import dev.mochila.sync.SyncService
+import dev.mochila.sync.WireUuid
 
 /**
  * The app's one [SyncService]. Wave 1 (sync/CONTRACTS.md, track T8) builds the screens against [FakeSyncService];
@@ -18,6 +20,13 @@ object SyncServices {
 
     /** Debug builds only: `--es mochila.sync.fake <SCENARIO>` starts the screens on a FakeSyncService scenario. */
     const val EXTRA_FAKE_SCENARIO = "mochila.sync.fake"
+
+    /** Debug builds only, with the fake: `--es mochila.sync.fakeBoard <board id>` maps that board to the fake's item 10. */
+    const val EXTRA_FAKE_BOARD = "mochila.sync.fakeBoard"
+
+    /** Local board id → wire document ID (the adapter's mapping once the SyncController lands). */
+    @Volatile
+    var wireId: (String) -> WireUuid? = { WireUuid.parse(it) }
 
     @Volatile
     private var installed: SyncService? = null
@@ -37,6 +46,19 @@ object SyncServices {
         val name = intent?.getStringExtra(EXTRA_FAKE_SCENARIO) ?: return
         val scenario = FakeSyncService.Scenario.entries.firstOrNull { it.name == name } ?: return
         install(FakeSyncService(scenario, APP))
+        intent.getStringExtra(EXTRA_FAKE_BOARD)?.let { board ->
+            wireId = { if (it == board) FakeSyncService.uuid(10) else WireUuid.parse(it) }
+        }
+    }
+
+    /**
+     * Whether the board is inside some pair's approved selection: deleting it first explains that the deletion reaches
+     * its subtree on every device that syncs it (PRD «Deletion and recovery»).
+     */
+    fun isSynced(localId: String, service: SyncService = service()): Boolean {
+        val s = service.state.value
+        if (s.consent != SyncConsentState.ON) return false
+        return wireId(localId)?.let { it in s.synced } ?: false
     }
 
     /** A scanned QR as a pairing method, or null when it is not a pairing code for this app. */
