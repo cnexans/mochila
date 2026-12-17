@@ -1,0 +1,205 @@
+package dev.mochila.sync.net
+
+import dev.mochila.sync.Sha256Hex
+import dev.mochila.sync.SyncFrameKind
+import dev.mochila.sync.SyncLocalIdentity
+import dev.mochila.sync.SyncPairing
+import dev.mochila.sync.SyncPairingDelegate
+import dev.mochila.sync.SyncPairingException
+import dev.mochila.sync.SyncPairingMethod
+import dev.mochila.sync.SyncPairingPayload
+import dev.mochila.sync.SyncPeer
+import dev.mochila.sync.SyncPlatform
+import dev.mochila.sync.SyncRole
+import dev.mochila.sync.SyncTransport
+import dev.mochila.sync.SyncTransportException
+import dev.mochila.sync.WireUuid
+
+/** A PAIR_* message out of order, replayed, malformed, or a connection closed mid-pairing. Always aborts. */
+class SyncPairingViolation(val reason: String) : Exception("pairing protocol violation: $reason")
+
+/**
+ * Runs PAIR_* over a connected transport (WIRE.md «Pairing»). The TLS client is the initiator (scanned QR or code); the
+ * listener is the responder, needs an open [SyncPairingWindow] and accepts either method. Twin of
+ * SyncPairingSession.swift.
+ */
+class SyncPairingSession(
+    val app: String,
+    val installation: WireUuid,
+    val window: SyncPairingWindow? = null,
+    private val nowMillis: () -> Long = System::currentTimeMillis,
+    private val random: (Int) -> ByteArray = SyncPairingRandom::bytes,
+) : SyncPairing {
+    override suspend fun pair(
+        transport: SyncTransport,
+        method: SyncPairingMethod,
+        local: SyncLocalIdentity,
+        deviceName: String,
+        platform: SyncPlatform,
+        delegate: SyncPairingDelegate,
+    ): SyncPeer = try {
+        run(transport, method, local, SyncPairMessage.Peer(installation, deviceName, platform), delegate)
+    } catch (e: Exception) {
+        transport.close()
+        throw e
+    }
+
+    private suspend fun run(
+        transport: SyncTransport,
+        method: SyncPairingMethod,
+        local: SyncLocalIdentity,
+        me: SyncPairMessage.Peer,
+        delegate: SyncPairingDelegate,
+    ): SyncPeer {
+        val x = Exchange(transport)
+        if (transport.role == SyncRole.RESPONDER) {
+            val window = window ?: throw SyncPairingException(SyncPairingException.Code.EXPIRED)
+            try {
+                return respond(x, window, me, local, delegate)
+            } catch (e: Exception) {
+                if (e !is SyncPairingException || e.code == SyncPairingException.Code.REJECTED) window.recordFailure()
+                throw e
+            }
+        }
+        return when (method) {
+            is SyncPairingMethod.ScannedQr -> scan(x, method.payload, me, delegate)
+            SyncPairingMethod.Code -> compare(x, me, local, delegate)
+            SyncPairingMethod.ShowQr -> throw SyncPairingException(SyncPairingException.Code.INCOMPATIBLE)
+        }
+    }
+
+    private suspend fun scan(x: Exchange, payload: SyncPairingPayload, me: SyncPairMessage.Peer, delegate: SyncPairingDelegate): SyncPeer {
+        if (payload.app != app || payload.v != 1L) throw SyncPairingException(SyncPairingException.Code.INCOMPATIBLE)
+        payload.expiresMillis?.let { if (nowMillis() >= it) throw SyncPairingException(SyncPairingException.Code.EXPIRED) }
+        // Refuse anything but the QR's own key before the challenge leaves this device.
+        if (x.transport.peerPin != payload.pin) throw SyncTransportException.UntrustedPeer()
+        x.send(SyncPairMessage.Hello(1, app, SyncPairMessage.Method.QR, payload.challenge))
+        val peer = x.expect<SyncPairMessage.Peer>()
+        x.send(me)
+        finish(x, delegate.approve(peer.name, peer.platform), SyncPairingException.Code.REJECTED)
+        return trusted(peer, x.transport.peerPin)
+    }
+
+    private suspend fun compare(x: Exchange, me: SyncPairMessage.Peer, local: SyncLocalIdentity, delegate: SyncPairingDelegate): SyncPeer {
+        x.send(SyncPairMessage.Hello(1, app, SyncPairMessage.Method.CODE, null))
+        val peer = x.expect<SyncPairMessage.Peer>()
+        x.send(me)
+        val nonceA = random(32)
+        x.send(SyncPairMessage.Commit(SyncSas.commitment(nonceA, local.pin)))
+        val nonceB = unhex(x.expect<SyncPairMessage.Nonce>().nonce)
+        x.recording = false
+        x.send(SyncPairMessage.Reveal(hex(nonceA)))
+        val code = SyncSas.code(app, local.pin, x.transport.peerPin, nonceA, nonceB, SyncSas.transcriptHash(x.transcript))
+        finish(x, delegate.confirm(code, peer.name), SyncPairingException.Code.CODE_MISMATCH)
+        return trusted(peer, x.transport.peerPin)
+    }
+
+    private suspend fun respond(
+        x: Exchange,
+        window: SyncPairingWindow,
+        me: SyncPairMessage.Peer,
+        local: SyncLocalIdentity,
+        delegate: SyncPairingDelegate,
+    ): SyncPeer {
+        val hello = x.expect<SyncPairMessage.Hello>()
+        if (hello.v != 1L || hello.app != app) throw x.fail(SyncPairMessage.Code.INCOMPATIBLE)
+        window.admit(hello.method, hello.challenge)?.let { throw x.fail(it) }
+        x.send(me)
+        val peer = x.expect<SyncPairMessage.Peer>()
+        when (hello.method) {
+            SyncPairMessage.Method.QR -> finish(x, delegate.approve(peer.name, peer.platform), SyncPairingException.Code.REJECTED)
+            SyncPairMessage.Method.CODE -> {
+                val commitment = x.expect<SyncPairMessage.Commit>().commitment
+                val nonceB = random(32)
+                x.send(SyncPairMessage.Nonce(hex(nonceB)))
+                x.recording = false
+                val nonceA = unhex(x.expect<SyncPairMessage.Reveal>().nonce)
+                if (SyncSas.commitment(nonceA, x.transport.peerPin) != commitment) {
+                    window.recordFailure()
+                    throw x.fail(SyncPairMessage.Code.CODE_MISMATCH)
+                }
+                val code = SyncSas.code(app, x.transport.peerPin, local.pin, nonceA, nonceB, SyncSas.transcriptHash(x.transcript))
+                try {
+                    finish(x, delegate.confirm(code, peer.name), SyncPairingException.Code.CODE_MISMATCH)
+                } catch (e: SyncPairingException) {
+                    if (e.code == SyncPairingException.Code.CODE_MISMATCH) window.recordFailure()
+                    throw e
+                }
+            }
+        }
+        window.complete()
+        return trusted(peer, x.transport.peerPin)
+    }
+
+    /** Both sides send their user's decision, then read the other's; success only if both approved. */
+    private suspend fun finish(x: Exchange, approved: Boolean, failure: SyncPairingException.Code) {
+        x.send(SyncPairMessage.Confirm(approved))
+        val other = x.expect<SyncPairMessage.Confirm>().accepted
+        if (!approved || !other) throw SyncPairingException(failure)
+    }
+
+    private fun trusted(peer: SyncPairMessage.Peer, pin: Sha256Hex) =
+        SyncPeer(pin, peer.installation, peer.name, peer.platform, nowMillis())
+}
+
+/** Sends and receives PAIR_* frames, recording each frame's wire bytes until the reveal. */
+internal class Exchange(val transport: SyncTransport) {
+    val transcript = ArrayList<ByteArray>()
+    var recording = true
+
+    suspend fun send(message: SyncPairMessage) {
+        val frame = SyncPairMessageCodec.frame(message)
+        if (recording) transcript.add(frame.encoded())
+        transport.send(frame)
+    }
+
+    suspend fun receive(): SyncPairMessage {
+        val frame = transport.receive() ?: throw SyncPairingViolation("connection closed")
+        val message = try {
+            if (frame.kind != SyncFrameKind.JSON) null else SyncPairMessageCodec.decode(frame.body)
+        } catch (_: SyncPairMessageException) {
+            null
+        } ?: throw fail("malformed message")
+        if (recording) transcript.add(frame.encoded())
+        if (message is SyncPairMessage.Error) {
+            transport.close()
+            throw error(message.code)
+        }
+        return message
+    }
+
+    suspend inline fun <reified T : SyncPairMessage> expect(): T {
+        val message = receive()
+        return message as? T ?: throw fail("${message.type} out of order")
+    }
+
+    suspend fun fail(code: SyncPairMessage.Code): Exception {
+        try {
+            transport.send(SyncPairMessageCodec.frame(SyncPairMessage.Error(code)))
+        } catch (_: Exception) {
+        }
+        transport.close()
+        return error(code)
+    }
+
+    suspend fun fail(violation: String): Exception {
+        try {
+            transport.send(SyncPairMessageCodec.frame(SyncPairMessage.Error(SyncPairMessage.Code.PROTOCOL)))
+        } catch (_: Exception) {
+        }
+        transport.close()
+        return SyncPairingViolation(violation)
+    }
+
+    companion object {
+        fun error(code: SyncPairMessage.Code): Exception = when (code) {
+            SyncPairMessage.Code.EXPIRED -> SyncPairingException(SyncPairingException.Code.EXPIRED)
+            SyncPairMessage.Code.RATE_LIMITED -> SyncPairingException(SyncPairingException.Code.RATE_LIMITED)
+            SyncPairMessage.Code.CHALLENGE_MISMATCH -> SyncPairingException(SyncPairingException.Code.CHALLENGE_MISMATCH)
+            SyncPairMessage.Code.CODE_MISMATCH -> SyncPairingException(SyncPairingException.Code.CODE_MISMATCH)
+            SyncPairMessage.Code.REJECTED -> SyncPairingException(SyncPairingException.Code.REJECTED)
+            SyncPairMessage.Code.INCOMPATIBLE -> SyncPairingException(SyncPairingException.Code.INCOMPATIBLE)
+            SyncPairMessage.Code.PROTOCOL -> SyncPairingViolation("peer reported a protocol violation")
+        }
+    }
+}
