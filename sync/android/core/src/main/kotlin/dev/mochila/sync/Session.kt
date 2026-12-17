@@ -148,6 +148,15 @@ internal class SessionRunner(
     private var bytesOut = 0L
     private lateinit var staging: SyncFileStaging
 
+    /** Documents an apply of this round changed as a side effect, with the generation right after that apply. */
+    private val sideEffects = HashMap<WireUuid, Long>()
+
+    /** True when every change to [doc] since the capture cursor came from applies of this round. */
+    private fun onlySideEffects(doc: WireUuid): Boolean {
+        val g = sideEffects[doc] ?: return false
+        return doc !in adapter.changes(g).documents
+    }
+
     private fun event(e: SyncSessionEvent) = ctx.hooks.event(e)
 
     private fun summary(end: SyncSessionSummary.End) = SyncSessionSummary(end, sent.toMap(), received.toMap(), bytesIn, bytesOut)
@@ -338,10 +347,15 @@ internal class SessionRunner(
     }
 
     /** Exports [doc] as a new head unless its content equals the current head. True when it saved one. */
-    private fun capture(doc: WireUuid, author: WireUuid): Boolean {
+    private fun capture(doc: WireUuid, author: WireUuid, converged: SyncManifest? = null): Boolean {
         val head = store.heads(doc).firstOrNull()
         val exported = adapter.export(doc, session.ids(), listOfNotNull(head?.rev), author, SyncVisibility(setOf(doc)))
         val m = exported.manifest
+        // A local change whose content already equals the incoming revision (a side effect of applying another document
+        // of this round) is not a concurrent edit: nothing is captured and the incoming revision applies.
+        if (converged != null && converged.kind == m.kind && converged.root == m.root && converged.records == m.records &&
+            converged.affected == m.affected && converged.group == m.group
+        ) return false
         if (head != null) {
             val old = store.manifest(head.digest)?.let { runCatching { SyncManifestCodec.decode(it, null) }.getOrNull() }
             if (old != null && old.kind == m.kind && old.root == m.root && old.records == m.records && old.affected == m.affected &&
@@ -492,6 +506,17 @@ internal class SessionRunner(
         save(g.copy(state = SyncGrantState.REVOKED, updatedAtMillis = session.clock.nowMillis()))
     }
 
+    /**
+     * Documents whose local head is a deletion and that this peer already acknowledged a revision of. An adapter may stop
+     * listing a deleted document under its roots; the deletion must still be compared and sent (and the peer's revisions
+     * for it compared, not refused as outside the scope), on both sides of the pair.
+     */
+    internal fun deletedShared(): Set<WireUuid> = store.sql.query(
+        "SELECT a.doc AS doc FROM mochila_sync_acks a JOIN mochila_sync_heads h ON h.doc = a.doc " +
+            "JOIN mochila_sync_revisions r ON r.doc = h.doc AND r.rev = h.rev WHERE a.peer = ? AND r.kind = 'delete'",
+        listOf(SyncSqlValue.Text(peer.value)),
+    ).mapNotNull { it.text("doc")?.let(WireUuid::parse) }.toSet()
+
     private fun covered(list: List<SyncMessage.SubscribeRoot>, other: List<SyncMessage.SubscribeRoot>): Boolean {
         val ids = other.map { it.id }.toSet()
         val docs = adapter.documents(other).toSet()
@@ -615,7 +640,7 @@ internal class SessionRunner(
         epoch = agreed?.epoch
         if (proceed && agreed != null) {
             scopeRoots = effective(agreed)
-            scopeDocs = adapter.documents(scopeRoots).toSet()
+            scopeDocs = adapter.documents(scopeRoots).toSet() + deletedShared()
         }
         return proceed && agreed != null
     }
@@ -938,7 +963,9 @@ internal class SessionRunner(
         val p = ip.plan
         store.receipt(p.id)?.let { r ->
             if (r.peer != peer || r.doc != p.doc || r.head != p.head || r.manifestHash != p.manifestHash) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
-            if (r.outcome !is SyncReceiptOutcome.Rejected) return reply(r)
+            // Committed and stored replay; a conflict or a rejection is decided again against this round's heads
+            // (RFC «Compare current heads again after replay») and the new outcome replaces the receipt.
+            if (r.outcome == SyncReceiptOutcome.Committed || r.outcome == SyncReceiptOutcome.Stored) return reply(r)
         }
         val admission = this.admission ?: throw SessionStop.Send(SyncErrorCode.PROTOCOL)
         if (admission.checkPlan(p.requiredTypes, SyncPlanDirection.INCOMING) != null) throw PlanFailure(SyncErrorCode.UNSUPPORTED_TYPE)
@@ -1004,11 +1031,17 @@ internal class SessionRunner(
                 store.transaction {
                     if (store.heads(p.doc).firstOrNull()?.rev != p.base) return@transaction SyncApplyOutcome.STALE_BASE
                     // Recheck the destination generation under the write lock: a local edit since capture wins.
-                    if (p.doc in adapter.changes(store.generationCursor()).documents && capture(p.doc, author)) {
+                    // Changes that only applies of this round made (side effects) are not local edits.
+                    if (p.doc in adapter.changes(store.generationCursor()).documents && !onlySideEffects(p.doc) &&
+                        capture(p.doc, author, manifest)
+                    ) {
                         return@transaction SyncApplyOutcome.STALE_BASE
                     }
+                    val before = adapter.generation()
                     val o = adapter.apply(staged, p.base)
                     if (o != SyncApplyOutcome.APPLIED) return@transaction o
+                    val after = adapter.generation()
+                    for (d in adapter.changes(before).documents) if (d != p.doc) sideEffects[d] = after
                     if (manifest.root != null && p.doc !in adapter.documents(roots)) throw OutOfScope()
                     learned[p.doc]?.let { store.saveHistory(p.doc, it) }
                     store.saveRevision(SyncStoredRevision(p.doc, p.head, manifest.parents, p.manifestHash, manifest.kind, manifest.author))

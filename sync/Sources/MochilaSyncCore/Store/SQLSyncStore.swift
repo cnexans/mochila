@@ -390,7 +390,11 @@ public final class SQLSyncStore: SyncStore {
                       old.manifestHash == receipt.manifestHash else {
                     throw SyncStoreError(.receiptMismatch, "mochila_sync_receipts")
                 }
-                if case .rejected = old.outcome {} else { return }
+                // Committed and stored are final; a conflict or a rejection is replaced by the next decision.
+                switch old.outcome {
+                case .committed, .stored: return
+                case .conflict, .rejected: break
+                }
             }
             let (kind, detail): (String, String)
             switch receipt.outcome {

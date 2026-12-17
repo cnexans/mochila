@@ -127,6 +127,9 @@ final class SessionRunner {
     var bytesIn = 0
     var bytesOut = 0
     var staging: SyncFileStaging?
+    /// Documents an apply of this round changed as a side effect (a parent losing the card of a child deleted here),
+    /// with the generation right after that apply. A later plan for such a document is not stale because of it.
+    var sideEffects: [WireUUID: Int64] = [:]
 
     init(session: SyncSession, transport: SyncTransport, mailbox: SyncMailbox) {
         self.session = session
@@ -303,11 +306,18 @@ final class SessionRunner {
     }
 
     /// Exports `doc` and saves it as a new head unless its content equals the current head. True when it saved one.
-    private func capture(_ doc: WireUUID, author: WireUUID) throws -> Bool {
+    /// `converged`: the incoming revision about to apply. A local change whose content already equals it (the side
+    /// effect of applying another document of this round, such as a parent losing the card of a child deleted here)
+    /// is not a concurrent edit: nothing is captured and the incoming revision applies as a fast-forward.
+    private func capture(_ doc: WireUUID, author: WireUUID, converged: SyncManifest? = nil) throws -> Bool {
         let head = try store.heads(doc: doc).first
         let exported = try adapter.export(doc: doc, rev: session.ids(), parents: head.map { [$0.rev] } ?? [],
                                           author: author, visibility: SyncVisibility(documents: [doc]))
         let m = exported.manifest
+        if let c = converged, c.kind == m.kind, c.root == m.root, c.records == m.records, c.affected == m.affected,
+           c.group == m.group {
+            return false
+        }
         if let head, let bytes = try store.manifest(digest: head.digest),
            let old = try? SyncManifestCodec.decode(bytes, expecting: nil),
            old.kind == m.kind, old.root == m.root, old.records == m.records, old.affected == m.affected,
@@ -576,9 +586,20 @@ final class SessionRunner {
         epoch = active?.epoch
         if proceed, let active {
             scopeRoots = Self.effective(active)
-            scopeDocs = Set(try adapter.documents(in: scopeRoots))
+            scopeDocs = Set(try adapter.documents(in: scopeRoots)).union(try deletedShared())
         }
         return proceed && active != nil
+    }
+
+    /// Documents whose local head is a deletion and that this peer already acknowledged a revision of. An adapter may
+    /// stop listing a deleted document under its roots; the deletion must still be compared and sent (and the peer's
+    /// revisions for it compared, not refused as outside the scope), on both sides of the pair.
+    func deletedShared() throws -> Set<WireUUID> {
+        let rows = try store.sql.query("""
+            SELECT a.doc AS doc FROM mochila_sync_acks a JOIN mochila_sync_heads h ON h.doc = a.doc
+            JOIN mochila_sync_revisions r ON r.doc = h.doc AND r.rev = h.rev WHERE a.peer = ? AND r.kind = 'delete'
+            """, [.text(peer.string)])
+        return Set(rows.compactMap { $0.text("doc").flatMap(WireUUID.init) })
     }
 
     private func covered(_ list: [SyncMessage.SubscribeRoot], by other: [SyncMessage.SubscribeRoot]) throws -> Bool {
@@ -932,9 +953,14 @@ final class SessionRunner {
             guard r.peer == peer, r.doc == p.doc, r.head == p.head, r.manifestHash == p.manifestHash else {
                 throw PlanFailure(code: .invalidObject)
             }
-            if case .rejected = r.outcome {} else {
+            switch r.outcome {
+            case .committed, .stored:
                 // Replay: the stored outcome, without writing again; heads are compared again next round.
                 return try await reply(r)
+            case .conflict, .rejected:
+                // Not final (RFC «Compare current heads again after replay»): a held deletion or a divergence is
+                // decided again against this round's heads and may now apply; the new outcome replaces the receipt.
+                break
             }
         }
         guard let admission else { throw SessionStop.send(.protocolViolation) }
@@ -1017,10 +1043,17 @@ final class SessionRunner {
                 // RFC «Incremental transfer»: recheck the destination generation under the write lock. A local edit
                 // committed since this round's capture becomes a local revision first, and the plan is stale.
                 if try adapter.changes(since: try store.generationCursor()).documents.contains(p.doc),
-                   try capture(p.doc, author: author) {
+                   try !onlySideEffects(p.doc),
+                   try capture(p.doc, author: author, converged: manifest) {
                     return .staleBase
                 }
-                return try applyLocked(p, staged, manifest, manifestBytes, receipt, roots: roots)
+                let before = try adapter.generation()
+                let o = try applyLocked(p, staged, manifest, manifestBytes, receipt, roots: roots)
+                if o == .applied {
+                    let after = try adapter.generation()
+                    for d in try adapter.changes(since: before).documents where d != p.doc { sideEffects[d] = after }
+                }
+                return o
             } }
         } catch is OutOfScope {
             // A plan-level code, not UNAUTHORIZED (which closes the session): a legitimate document whose container
@@ -1037,6 +1070,12 @@ final class SessionRunner {
         if manifest.kind == .delete { event(.trashed(doc: p.doc)) }
         inFlight = nil
         try await reply(receipt)
+    }
+
+    /// True when every change to `doc` since the capture cursor came from applies of this round (no local edit since).
+    private func onlySideEffects(_ doc: WireUUID) throws -> Bool {
+        guard let g = sideEffects[doc] else { return false }
+        return try !adapter.changes(since: g).documents.contains(doc)
     }
 
     /// RFC «Deletion and restore»: every other held document the deletion affects must itself be a fast-forward to a
