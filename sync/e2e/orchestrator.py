@@ -489,8 +489,8 @@ class ExchangeSide(Side):
         log = (self.artifacts / "devices" / self.role)
         log.mkdir(parents=True, exist_ok=True)
         cmd = self.driver + ["session", self.app.name, str(self.dir), str(log)]
-        self.proc = subprocess.Popen(cmd, stdout=(log / "driver.log").open("w"), stderr=subprocess.STDOUT,
-                                     start_new_session=True)
+        with (log / "driver.log").open("w") as out:
+            self.proc = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
         self._wait_file(self.dir / "ready.json", 900, "the step test did not start (see devices/*/driver.log)")
 
     def _wait_file(self, path: Path, timeout: float, what: str) -> dict:
@@ -561,9 +561,9 @@ class AdbSide(Side):
     DIR = "files/mochila-e2e"
 
     def __init__(self, role, app, net, artifacts, label, adb: str, driver: list[str]):
-        super().__init__(role, app, net, artifacts, label)
         if net.serial in FORBIDDEN_SERIALS or not net.serial:
             raise HarnessError(f"refusing to drive {net.serial!r}", label)
+        super().__init__(role, app, net, artifacts, label)
         self.adb = adb
         self.driver = driver
         self.proc: subprocess.Popen | None = None
@@ -593,8 +593,8 @@ class AdbSide(Side):
         log = self.artifacts / "devices" / self.role
         log.mkdir(parents=True, exist_ok=True)
         cmd = self.driver + ["session", self.app.name, self.net.serial, str(log)]
-        self.proc = subprocess.Popen(cmd, stdout=(log / "driver.log").open("w"), stderr=subprocess.STDOUT,
-                                     start_new_session=True)
+        with (log / "driver.log").open("w") as out:
+            self.proc = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
         self._wait(f"{self.DIR}/ready.json", 300, "the instrumentation did not start (see devices/*/driver.log)")
 
     def _wait(self, path, timeout, what) -> dict:

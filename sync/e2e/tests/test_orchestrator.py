@@ -204,6 +204,65 @@ class SummaryTests(unittest.TestCase):
             self.assertEqual(sqlite3.connect(copy).execute("SELECT x FROM t").fetchall(), [(1,)])
 
 
+STAND_IN_DEVICE = r'''
+import json, os, sys, time
+cmd, app, xchg, logs = sys.argv[1:5]
+if cmd != "session":
+    sys.exit(0)
+config = json.load(open(os.path.join(xchg, "config.json")))
+def write(name, obj):
+    tmp = os.path.join(xchg, name + ".tmp")
+    json.dump(obj, open(tmp, "w"))
+    os.replace(tmp, os.path.join(xchg, name))
+write("ready.json", {"ok": True, "platform": "mac"})
+seq = 1
+while True:
+    path = os.path.join(xchg, f"cmd-{seq}.json")
+    while not os.path.exists(path):
+        time.sleep(0.05)
+    c = json.load(open(path))
+    out = {"echo": c["args"], "port": config.get("port"), "home": config["home"]}
+    ok = c["step"] != "boom"
+    open(os.path.join(xchg, "shots", f"{seq}-{c['step']}.png"), "wb").write(b"png")
+    write(f"done-{seq}.json", {"seq": seq, "step": c["step"], "ok": ok, "out": out,
+                               "error": None if ok else "the button was not there", "screenshot": f"{seq}-{c['step']}.png"})
+    if c["step"] == "quit":
+        break
+    seq += 1
+'''
+
+
+class ExchangeSideTests(unittest.TestCase):
+    """The Mac/simulator file exchange against a stand-in for the step test (same files as SyncE2ESession)."""
+
+    def test_steps_screenshots_failures_and_quit(self):
+        with tempfile.TemporaryDirectory() as d:
+            script = Path(d) / "device.py"
+            script.write_text(STAND_IN_DEVICE)
+            art = Path(d) / "art"
+            net = o.SideNet("mac", 47400)
+            side = o.ExchangeSide("mac", o.APPS["libreta"], net, art, "A=mac", ["python3", "-I", "-B", str(script)], "test")
+            try:
+                side.start({"port": 47400, "MOCHILA_SYNC_E2E": "1"})
+                out = side.send("offer", {"peer": "ab" * 32, "title": "E2E Cuaderno"})
+                self.assertEqual(out["echo"]["title"], "E2E Cuaderno")
+                self.assertEqual(out["port"], 47400)
+                self.assertTrue(out["home"].startswith("/private/tmp/mochila-e2e-test-mac-"))
+                self.assertTrue((art / "steps" / "01-mac-offer.png").exists())
+                with self.assertRaises(o.HarnessError) as e:
+                    side.send("boom")
+                self.assertEqual((e.exception.step, e.exception.device), ("boom", "A=mac"))
+                self.assertIn("the button was not there", str(e.exception))
+            finally:
+                side.stop()
+                side.timeline.close()
+                side.remove()
+            self.assertEqual(side.proc.returncode, 0, "quit ends the session")
+            log = (art / "steps.log").read_text()
+            self.assertIn("boom FAILED", log)
+            self.assertNotIn("abababab", log, "pins are redacted from the timeline")
+
+
 class FakeScenarioTests(unittest.TestCase):
     def summary(self, art: Path, app: str) -> dict:
         return json.loads(next(art.glob(f"*/{app}/summary.json")).read_text())
