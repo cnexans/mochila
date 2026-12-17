@@ -46,11 +46,14 @@ class SqlSyncStore(override val sql: SyncSql) : SyncStore {
     private fun t(h: Sha256Hex) = T(h.value)
     private fun i(v: Long) = I(v)
 
-    override fun enable() {
+    override fun enable() = enable(null)
+
+    /** [enable] with a fixed installation UUID on first call (fixtures and transcripts). */
+    fun enable(installation: WireUuid?) {
         sql.transaction {
             schemaStatements.forEach { sql.execute(it) }
             sql.execute("INSERT OR IGNORE INTO mochila_sync_meta (key, value) VALUES ('schema', ?)", listOf(t(SCHEMA_VERSION.toString())))
-            sql.execute("INSERT OR IGNORE INTO mochila_sync_meta (key, value) VALUES ('installation', ?)", listOf(t(WireUuid.random())))
+            sql.execute("INSERT OR IGNORE INTO mochila_sync_meta (key, value) VALUES ('installation', ?)", listOf(t(installation ?: WireUuid.random())))
         }
     }
 
