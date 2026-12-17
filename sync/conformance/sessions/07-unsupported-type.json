@@ -1,0 +1,391 @@
+{
+ "name": "07-unsupported-type",
+ "description": "A mixed document with a type the receiver lacks is rejected with UNSUPPORTED_TYPE; the plain one commits.",
+ "setup": [
+  {
+   "epoch": "epoch:1",
+   "op": "grant"
+  },
+  {
+   "doc": "plain",
+   "op": "create",
+   "peer": "a",
+   "title": "Doc plain"
+  },
+  {
+   "doc": "plain",
+   "note": "note:plain",
+   "op": "note",
+   "peer": "a",
+   "text": "hola"
+  },
+  {
+   "doc": "mixed",
+   "op": "create",
+   "peer": "a",
+   "title": "Doc mixed"
+  },
+  {
+   "bytes": 3,
+   "doc": "mixed",
+   "image": "image:mixed",
+   "op": "image",
+   "peer": "a"
+  },
+  {
+   "op": "types",
+   "peer": "b",
+   "types": [
+    "fake.note.v1",
+    "fake.root.v1"
+   ]
+  }
+ ],
+ "a": {
+  "end": "done",
+  "outcomes": {
+   "received": [],
+   "sent": [
+    "7f88285d-60fd-99f5-e0b3-b89e534b608d rejected:UNSUPPORTED_TYPE",
+    "e41f8fb8-ef41-c37e-7daa-43e8ab72c441 committed"
+   ]
+  },
+  "heads": {
+   "10f0611d-f5de-aa1d-2bba-2d9d5e7915e4": "3a0d650b-b493-c2a8-e5b6-1f57704c0944",
+   "72a982a9-8bec-f8a1-11eb-5a3d60373451": "84f1eaf0-d42b-bfe9-77d9-74159efa1dcb"
+  },
+  "sent": [
+   {
+    "json": {
+     "adapter": 1,
+     "app": "fake",
+     "features": [],
+     "maxBytes": 2147483648,
+     "type": "HELLO",
+     "types": [
+      "fake.image.v1",
+      "fake.note.v1",
+      "fake.root.v1"
+     ],
+     "v": 1
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "last": true,
+     "roots": [
+      {
+       "id": "378e2e40-369f-518e-0ded-d0773d0568ee",
+       "recursive": true
+      },
+      {
+       "id": "90c9dbbb-54a3-7438-b293-4ab761e3fe30",
+       "recursive": true
+      }
+     ],
+     "type": "SUBSCRIBE"
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "state": "active",
+     "type": "SCOPE"
+    }
+   },
+   {
+    "json": {
+     "entries": [
+      {
+       "digest": "51bdbc4c44c910468072f1a1599eb261627d2f51b0b9687feb7af403d162614b",
+       "doc": "10f0611d-f5de-aa1d-2bba-2d9d5e7915e4",
+       "kind": "update",
+       "rev": "3a0d650b-b493-c2a8-e5b6-1f57704c0944"
+      },
+      {
+       "digest": "7c07d1963a60cb5985ec04bf01c0a8f2d5eb531b85a120afef3e55aeb447fa81",
+       "doc": "72a982a9-8bec-f8a1-11eb-5a3d60373451",
+       "kind": "update",
+       "rev": "84f1eaf0-d42b-bfe9-77d9-74159efa1dcb"
+      }
+     ],
+     "last": true,
+     "type": "HEADS"
+    }
+   },
+   {
+    "json": {
+     "base": null,
+     "bytes": 741,
+     "doc": "10f0611d-f5de-aa1d-2bba-2d9d5e7915e4",
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "head": "3a0d650b-b493-c2a8-e5b6-1f57704c0944",
+     "id": "7f88285d-60fd-99f5-e0b3-b89e534b608d",
+     "manifestHash": "51bdbc4c44c910468072f1a1599eb261627d2f51b0b9687feb7af403d162614b",
+     "mode": "apply",
+     "requiredTypes": [
+      "fake.image.v1",
+      "fake.root.v1"
+     ],
+     "type": "PLAN"
+    }
+   },
+   {
+    "json": {
+     "entries": [
+      {
+       "bytes": 741,
+       "hash": "51bdbc4c44c910468072f1a1599eb261627d2f51b0b9687feb7af403d162614b"
+      },
+      {
+       "bytes": 120,
+       "hash": "159fd566ff005da9ed4cfe7359ca0d523d64c5f6361e8ff732463faca4f9b8be"
+      },
+      {
+       "bytes": 3,
+       "hash": "647674a296197442f518bcca323ec605dd8d098b2d4f22ee1fdcdd2bb753a189"
+      },
+      {
+       "bytes": 114,
+       "hash": "fb0a32ac1201f486f4178fdabc2e1e6247fc19a80e8bc0eb00e3aad3b84df5fa"
+      }
+     ],
+     "id": "7f88285d-60fd-99f5-e0b3-b89e534b608d",
+     "last": true,
+     "type": "OBJECTS"
+    }
+   },
+   {
+    "json": {
+     "base": null,
+     "bytes": 635,
+     "doc": "72a982a9-8bec-f8a1-11eb-5a3d60373451",
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "head": "84f1eaf0-d42b-bfe9-77d9-74159efa1dcb",
+     "id": "e41f8fb8-ef41-c37e-7daa-43e8ab72c441",
+     "manifestHash": "7c07d1963a60cb5985ec04bf01c0a8f2d5eb531b85a120afef3e55aeb447fa81",
+     "mode": "apply",
+     "requiredTypes": [
+      "fake.note.v1",
+      "fake.root.v1"
+     ],
+     "type": "PLAN"
+    }
+   },
+   {
+    "json": {
+     "entries": [
+      {
+       "bytes": 635,
+       "hash": "7c07d1963a60cb5985ec04bf01c0a8f2d5eb531b85a120afef3e55aeb447fa81"
+      },
+      {
+       "bytes": 59,
+       "hash": "6a9d7156548b3f9fe8ef25eba63b4a33904e0f7a6836d96f1a3a1bbc855210b9"
+      },
+      {
+       "bytes": 114,
+       "hash": "b7a469c12ccbe289627a550200d25e227ba86782bd249d2a8a40c823831347c7"
+      }
+     ],
+     "id": "e41f8fb8-ef41-c37e-7daa-43e8ab72c441",
+     "last": true,
+     "type": "OBJECTS"
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "type": "PLANNED"
+    }
+   },
+   {
+    "json": {
+     "downloadMB": 0,
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "freeMB": 1099511,
+     "peakMB": 0,
+     "ready": true,
+     "type": "CAPACITY"
+    }
+   },
+   {
+    "json": {
+     "hash": "7c07d1963a60cb5985ec04bf01c0a8f2d5eb531b85a120afef3e55aeb447fa81",
+     "length": 635,
+     "offset": 0,
+     "type": "DATA"
+    }
+   },
+   {
+    "binary": "eyJhZGFwdGVyIjoxLCJhZmZlY3RlZCI6W10sImFwcCI6ImZha2UiLCJhdXRob3IiOiI2NDVmNmI3NS02MDY2LTU0MWYtZDQ2NC0yMzJiMGRjNjBjYjMiLCJkb2MiOiI3MmE5ODJhOS04YmVjLWY4YTEtMTFlYi01YTNkNjAzNzM0NTEiLCJncm91cCI6bnVsbCwia2luZCI6InVwZGF0ZSIsInBhcmVudHMiOltdLCJyZWNvcmRzIjpbeyJhc3NldHMiOltdLCJieXRlcyI6NTksImhhc2giOiI2YTlkNzE1NjU0OGIzZjlmZThlZjI1ZWJhNjNiNGEzMzkwNGUwZjdhNjgzNmQ5NmYxYTNhMWJiYzg1NTIxMGI5IiwiaWQiOiI1OTBlYjA0MC1iMzcwLTIxNjAtYTJlNS0yNzQ3NzZjZTk3OWMiLCJyZWZzIjpbXSwidHlwZSI6ImZha2Uubm90ZS52MSJ9LHsiYXNzZXRzIjpbXSwiYnl0ZXMiOjExNCwiaGFzaCI6ImI3YTQ2OWMxMmNjYmUyODk2MjdhNTUwMjAwZDI1ZTIyN2JhODY3ODJiZDI0OWQyYThhNDBjODIzODMxMzQ3YzciLCJpZCI6IjcyYTk4MmE5LThiZWMtZjhhMS0xMWViLTVhM2Q2MDM3MzQ1MSIsInJlZnMiOltdLCJ0eXBlIjoiZmFrZS5yb290LnYxIn1dLCJyZXYiOiI4NGYxZWFmMC1kNDJiLWJmZTktNzdkOS03NDE1OWVmYTFkY2IiLCJyb290IjoiNzJhOTgyYTktOGJlYy1mOGExLTExZWItNWEzZDYwMzczNDUxIiwidiI6MX0="
+   },
+   {
+    "json": {
+     "hash": "7c07d1963a60cb5985ec04bf01c0a8f2d5eb531b85a120afef3e55aeb447fa81",
+     "type": "END"
+    }
+   },
+   {
+    "json": {
+     "hash": "6a9d7156548b3f9fe8ef25eba63b4a33904e0f7a6836d96f1a3a1bbc855210b9",
+     "length": 59,
+     "offset": 0,
+     "type": "DATA"
+    }
+   },
+   {
+    "binary": "eyJpZCI6IjU5MGViMDQwLWIzNzAtMjE2MC1hMmU1LTI3NDc3NmNlOTc5YyIsInRleHQiOiJob2xhIn0="
+   },
+   {
+    "json": {
+     "hash": "6a9d7156548b3f9fe8ef25eba63b4a33904e0f7a6836d96f1a3a1bbc855210b9",
+     "type": "END"
+    }
+   },
+   {
+    "json": {
+     "hash": "b7a469c12ccbe289627a550200d25e227ba86782bd249d2a8a40c823831347c7",
+     "length": 114,
+     "offset": 0,
+     "type": "DATA"
+    }
+   },
+   {
+    "binary": "eyJpZCI6IjcyYTk4MmE5LThiZWMtZjhhMS0xMWViLTVhM2Q2MDM3MzQ1MSIsImxpYnJhcnkiOiI5MGM5ZGJiYi01NGEzLTc0MzgtYjI5My00YWI3NjFlM2ZlMzAiLCJ0aXRsZSI6IkRvYyBwbGFpbiJ9"
+   },
+   {
+    "json": {
+     "hash": "b7a469c12ccbe289627a550200d25e227ba86782bd249d2a8a40c823831347c7",
+     "type": "END"
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "type": "DONE"
+    }
+   }
+  ]
+ },
+ "b": {
+  "end": "done",
+  "outcomes": {
+   "received": [
+    "7f88285d-60fd-99f5-e0b3-b89e534b608d rejected:UNSUPPORTED_TYPE",
+    "e41f8fb8-ef41-c37e-7daa-43e8ab72c441 committed"
+   ],
+   "sent": []
+  },
+  "heads": {
+   "72a982a9-8bec-f8a1-11eb-5a3d60373451": "84f1eaf0-d42b-bfe9-77d9-74159efa1dcb"
+  },
+  "sent": [
+   {
+    "json": {
+     "adapter": 1,
+     "app": "fake",
+     "features": [],
+     "maxBytes": 2147483648,
+     "type": "HELLO",
+     "types": [
+      "fake.note.v1",
+      "fake.root.v1"
+     ],
+     "v": 1
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "last": true,
+     "roots": [
+      {
+       "id": "378e2e40-369f-518e-0ded-d0773d0568ee",
+       "recursive": true
+      },
+      {
+       "id": "90c9dbbb-54a3-7438-b293-4ab761e3fe30",
+       "recursive": true
+      }
+     ],
+     "type": "SUBSCRIBE"
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "state": "active",
+     "type": "SCOPE"
+    }
+   },
+   {
+    "json": {
+     "entries": [],
+     "last": true,
+     "type": "HEADS"
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "type": "PLANNED"
+    }
+   },
+   {
+    "json": {
+     "downloadMB": 1,
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "freeMB": 1099511,
+     "peakMB": 1,
+     "ready": true,
+     "type": "CAPACITY"
+    }
+   },
+   {
+    "json": {
+     "code": "UNSUPPORTED_TYPE",
+     "id": "7f88285d-60fd-99f5-e0b3-b89e534b608d",
+     "type": "ERROR"
+    }
+   },
+   {
+    "json": {
+     "hash": "7c07d1963a60cb5985ec04bf01c0a8f2d5eb531b85a120afef3e55aeb447fa81",
+     "offset": 0,
+     "type": "WANT"
+    }
+   },
+   {
+    "json": {
+     "hash": "6a9d7156548b3f9fe8ef25eba63b4a33904e0f7a6836d96f1a3a1bbc855210b9",
+     "offset": 0,
+     "type": "WANT"
+    }
+   },
+   {
+    "json": {
+     "hash": "b7a469c12ccbe289627a550200d25e227ba86782bd249d2a8a40c823831347c7",
+     "offset": 0,
+     "type": "WANT"
+    }
+   },
+   {
+    "json": {
+     "doc": "72a982a9-8bec-f8a1-11eb-5a3d60373451",
+     "head": "84f1eaf0-d42b-bfe9-77d9-74159efa1dcb",
+     "id": "e41f8fb8-ef41-c37e-7daa-43e8ab72c441",
+     "manifestHash": "7c07d1963a60cb5985ec04bf01c0a8f2d5eb531b85a120afef3e55aeb447fa81",
+     "type": "COMMITTED"
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "type": "DONE"
+    }
+   }
+  ]
+ }
+}

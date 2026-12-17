@@ -1,0 +1,349 @@
+{
+ "name": "08-proposal-approved",
+ "description": "A proposal is approved by the peer, then both send active and the round proceeds on the new epoch.",
+ "setup": [
+  {
+   "op": "trust",
+   "peer": "a"
+  },
+  {
+   "op": "trust",
+   "peer": "b"
+  },
+  {
+   "doc": "a1",
+   "op": "create",
+   "peer": "a",
+   "title": "Doc a1"
+  },
+  {
+   "doc": "a1",
+   "note": "note:a1",
+   "op": "note",
+   "peer": "a",
+   "text": "hola"
+  },
+  {
+   "epoch": "epoch:p",
+   "op": "propose",
+   "peer": "a"
+  }
+ ],
+ "a": {
+  "end": "done",
+  "outcomes": {
+   "received": [],
+   "sent": [
+    "582b6b45-74c7-e8b1-e6b6-3feb9b6c8920 committed"
+   ]
+  },
+  "heads": {
+   "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68": "3a0d650b-b493-c2a8-e5b6-1f57704c0944"
+  },
+  "sent": [
+   {
+    "json": {
+     "adapter": 1,
+     "app": "fake",
+     "features": [],
+     "maxBytes": 2147483648,
+     "type": "HELLO",
+     "types": [
+      "fake.image.v1",
+      "fake.note.v1",
+      "fake.root.v1"
+     ],
+     "v": 1
+    }
+   },
+   {
+    "json": {
+     "entries": [
+      {
+       "id": "90c9dbbb-54a3-7438-b293-4ab761e3fe30",
+       "kind": "library",
+       "title": "Biblioteca"
+      }
+     ],
+     "last": true,
+     "type": "ROOTS"
+    }
+   },
+   {
+    "json": {
+     "epoch": "7e79de4e-e5cd-d5c4-25e2-d98cfd354bee",
+     "last": true,
+     "roots": [
+      {
+       "id": "90c9dbbb-54a3-7438-b293-4ab761e3fe30",
+       "recursive": true
+      }
+     ],
+     "type": "SUBSCRIBE"
+    }
+   },
+   {
+    "json": {
+     "epoch": "7e79de4e-e5cd-d5c4-25e2-d98cfd354bee",
+     "state": "propose",
+     "type": "SCOPE"
+    }
+   },
+   {
+    "json": {
+     "epoch": "00000000-0000-0000-0000-000000000000",
+     "state": "revoke",
+     "type": "SCOPE"
+    }
+   },
+   {
+    "json": {
+     "epoch": "7e79de4e-e5cd-d5c4-25e2-d98cfd354bee",
+     "state": "approve",
+     "type": "SCOPE"
+    }
+   },
+   {
+    "json": {
+     "epoch": "7e79de4e-e5cd-d5c4-25e2-d98cfd354bee",
+     "state": "active",
+     "type": "SCOPE"
+    }
+   },
+   {
+    "json": {
+     "entries": [
+      {
+       "digest": "6df77088ad0cb1b0dd429c44c31141065dccb1da9c1ccc4932d136237ecb301a",
+       "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
+       "kind": "update",
+       "rev": "3a0d650b-b493-c2a8-e5b6-1f57704c0944"
+      }
+     ],
+     "last": true,
+     "type": "HEADS"
+    }
+   },
+   {
+    "json": {
+     "base": null,
+     "bytes": 635,
+     "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
+     "epoch": "7e79de4e-e5cd-d5c4-25e2-d98cfd354bee",
+     "head": "3a0d650b-b493-c2a8-e5b6-1f57704c0944",
+     "id": "582b6b45-74c7-e8b1-e6b6-3feb9b6c8920",
+     "manifestHash": "6df77088ad0cb1b0dd429c44c31141065dccb1da9c1ccc4932d136237ecb301a",
+     "mode": "apply",
+     "requiredTypes": [
+      "fake.note.v1",
+      "fake.root.v1"
+     ],
+     "type": "PLAN"
+    }
+   },
+   {
+    "json": {
+     "entries": [
+      {
+       "bytes": 635,
+       "hash": "6df77088ad0cb1b0dd429c44c31141065dccb1da9c1ccc4932d136237ecb301a"
+      },
+      {
+       "bytes": 111,
+       "hash": "6774bae0f24d8fea4cd5b106918ba5a93393a625b083eb227c065ae1ee9c9d93"
+      },
+      {
+       "bytes": 59,
+       "hash": "74b0d0922a0bc75ab686df948089e3e9068581355a263eb348d1771a43c6af43"
+      }
+     ],
+     "id": "582b6b45-74c7-e8b1-e6b6-3feb9b6c8920",
+     "last": true,
+     "type": "OBJECTS"
+    }
+   },
+   {
+    "json": {
+     "epoch": "7e79de4e-e5cd-d5c4-25e2-d98cfd354bee",
+     "type": "PLANNED"
+    }
+   },
+   {
+    "json": {
+     "downloadMB": 0,
+     "epoch": "7e79de4e-e5cd-d5c4-25e2-d98cfd354bee",
+     "freeMB": 1099511,
+     "peakMB": 0,
+     "ready": true,
+     "type": "CAPACITY"
+    }
+   },
+   {
+    "json": {
+     "hash": "6df77088ad0cb1b0dd429c44c31141065dccb1da9c1ccc4932d136237ecb301a",
+     "length": 635,
+     "offset": 0,
+     "type": "DATA"
+    }
+   },
+   {
+    "binary": "eyJhZGFwdGVyIjoxLCJhZmZlY3RlZCI6W10sImFwcCI6ImZha2UiLCJhdXRob3IiOiI2NDVmNmI3NS02MDY2LTU0MWYtZDQ2NC0yMzJiMGRjNjBjYjMiLCJkb2MiOiIwNTM3MmI5Yi00YmIzLTdiMTktMWYyYy1lODRkZDQ0YmJmNjgiLCJncm91cCI6bnVsbCwia2luZCI6InVwZGF0ZSIsInBhcmVudHMiOltdLCJyZWNvcmRzIjpbeyJhc3NldHMiOltdLCJieXRlcyI6MTExLCJoYXNoIjoiNjc3NGJhZTBmMjRkOGZlYTRjZDViMTA2OTE4YmE1YTkzMzkzYTYyNWIwODNlYjIyN2MwNjVhZTFlZTljOWQ5MyIsImlkIjoiMDUzNzJiOWItNGJiMy03YjE5LTFmMmMtZTg0ZGQ0NGJiZjY4IiwicmVmcyI6W10sInR5cGUiOiJmYWtlLnJvb3QudjEifSx7ImFzc2V0cyI6W10sImJ5dGVzIjo1OSwiaGFzaCI6Ijc0YjBkMDkyMmEwYmM3NWFiNjg2ZGY5NDgwODllM2U5MDY4NTgxMzU1YTI2M2ViMzQ4ZDE3NzFhNDNjNmFmNDMiLCJpZCI6IjY5YmJlYWE5LTRkMmYtMDkxZS1mYTExLWY2MzRhNjUyMzdmOCIsInJlZnMiOltdLCJ0eXBlIjoiZmFrZS5ub3RlLnYxIn1dLCJyZXYiOiIzYTBkNjUwYi1iNDkzLWMyYTgtZTViNi0xZjU3NzA0YzA5NDQiLCJyb290IjoiMDUzNzJiOWItNGJiMy03YjE5LTFmMmMtZTg0ZGQ0NGJiZjY4IiwidiI6MX0="
+   },
+   {
+    "json": {
+     "hash": "6df77088ad0cb1b0dd429c44c31141065dccb1da9c1ccc4932d136237ecb301a",
+     "type": "END"
+    }
+   },
+   {
+    "json": {
+     "hash": "6774bae0f24d8fea4cd5b106918ba5a93393a625b083eb227c065ae1ee9c9d93",
+     "length": 111,
+     "offset": 0,
+     "type": "DATA"
+    }
+   },
+   {
+    "binary": "eyJpZCI6IjA1MzcyYjliLTRiYjMtN2IxOS0xZjJjLWU4NGRkNDRiYmY2OCIsImxpYnJhcnkiOiI5MGM5ZGJiYi01NGEzLTc0MzgtYjI5My00YWI3NjFlM2ZlMzAiLCJ0aXRsZSI6IkRvYyBhMSJ9"
+   },
+   {
+    "json": {
+     "hash": "6774bae0f24d8fea4cd5b106918ba5a93393a625b083eb227c065ae1ee9c9d93",
+     "type": "END"
+    }
+   },
+   {
+    "json": {
+     "hash": "74b0d0922a0bc75ab686df948089e3e9068581355a263eb348d1771a43c6af43",
+     "length": 59,
+     "offset": 0,
+     "type": "DATA"
+    }
+   },
+   {
+    "binary": "eyJpZCI6IjY5YmJlYWE5LTRkMmYtMDkxZS1mYTExLWY2MzRhNjUyMzdmOCIsInRleHQiOiJob2xhIn0="
+   },
+   {
+    "json": {
+     "hash": "74b0d0922a0bc75ab686df948089e3e9068581355a263eb348d1771a43c6af43",
+     "type": "END"
+    }
+   },
+   {
+    "json": {
+     "epoch": "7e79de4e-e5cd-d5c4-25e2-d98cfd354bee",
+     "type": "DONE"
+    }
+   }
+  ]
+ },
+ "b": {
+  "end": "done",
+  "outcomes": {
+   "received": [
+    "582b6b45-74c7-e8b1-e6b6-3feb9b6c8920 committed"
+   ],
+   "sent": []
+  },
+  "heads": {
+   "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68": "3a0d650b-b493-c2a8-e5b6-1f57704c0944"
+  },
+  "sent": [
+   {
+    "json": {
+     "adapter": 1,
+     "app": "fake",
+     "features": [],
+     "maxBytes": 2147483648,
+     "type": "HELLO",
+     "types": [
+      "fake.image.v1",
+      "fake.note.v1",
+      "fake.root.v1"
+     ],
+     "v": 1
+    }
+   },
+   {
+    "json": {
+     "epoch": "00000000-0000-0000-0000-000000000000",
+     "state": "revoke",
+     "type": "SCOPE"
+    }
+   },
+   {
+    "json": {
+     "epoch": "7e79de4e-e5cd-d5c4-25e2-d98cfd354bee",
+     "state": "approve",
+     "type": "SCOPE"
+    }
+   },
+   {
+    "json": {
+     "epoch": "7e79de4e-e5cd-d5c4-25e2-d98cfd354bee",
+     "state": "active",
+     "type": "SCOPE"
+    }
+   },
+   {
+    "json": {
+     "entries": [],
+     "last": true,
+     "type": "HEADS"
+    }
+   },
+   {
+    "json": {
+     "epoch": "7e79de4e-e5cd-d5c4-25e2-d98cfd354bee",
+     "type": "PLANNED"
+    }
+   },
+   {
+    "json": {
+     "downloadMB": 1,
+     "epoch": "7e79de4e-e5cd-d5c4-25e2-d98cfd354bee",
+     "freeMB": 1099511,
+     "peakMB": 1,
+     "ready": true,
+     "type": "CAPACITY"
+    }
+   },
+   {
+    "json": {
+     "hash": "6df77088ad0cb1b0dd429c44c31141065dccb1da9c1ccc4932d136237ecb301a",
+     "offset": 0,
+     "type": "WANT"
+    }
+   },
+   {
+    "json": {
+     "hash": "6774bae0f24d8fea4cd5b106918ba5a93393a625b083eb227c065ae1ee9c9d93",
+     "offset": 0,
+     "type": "WANT"
+    }
+   },
+   {
+    "json": {
+     "hash": "74b0d0922a0bc75ab686df948089e3e9068581355a263eb348d1771a43c6af43",
+     "offset": 0,
+     "type": "WANT"
+    }
+   },
+   {
+    "json": {
+     "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
+     "head": "3a0d650b-b493-c2a8-e5b6-1f57704c0944",
+     "id": "582b6b45-74c7-e8b1-e6b6-3feb9b6c8920",
+     "manifestHash": "6df77088ad0cb1b0dd429c44c31141065dccb1da9c1ccc4932d136237ecb301a",
+     "type": "COMMITTED"
+    }
+   },
+   {
+    "json": {
+     "epoch": "7e79de4e-e5cd-d5c4-25e2-d98cfd354bee",
+     "type": "DONE"
+    }
+   }
+  ]
+ }
+}

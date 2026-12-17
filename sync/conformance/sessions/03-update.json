@@ -1,0 +1,324 @@
+{
+ "name": "03-update",
+ "description": "A descendant revision travels with its base and is applied once.",
+ "setup": [
+  {
+   "epoch": "epoch:1",
+   "op": "grant"
+  },
+  {
+   "doc": "a1",
+   "op": "create",
+   "peer": "a",
+   "title": "Doc a1"
+  },
+  {
+   "doc": "a1",
+   "note": "note:a1",
+   "op": "note",
+   "peer": "a",
+   "text": "hola"
+  },
+  {
+   "op": "sync"
+  },
+  {
+   "doc": "a1",
+   "note": "note:a1",
+   "op": "note",
+   "peer": "a",
+   "text": "cambiado"
+  }
+ ],
+ "a": {
+  "end": "done",
+  "outcomes": {
+   "received": [],
+   "sent": [
+    "a920be9d-0fdc-0756-c68a-35e4d76aaa41 committed"
+   ]
+  },
+  "heads": {
+   "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68": "84f1eaf0-d42b-bfe9-77d9-74159efa1dcb"
+  },
+  "sent": [
+   {
+    "json": {
+     "adapter": 1,
+     "app": "fake",
+     "features": [],
+     "maxBytes": 2147483648,
+     "type": "HELLO",
+     "types": [
+      "fake.image.v1",
+      "fake.note.v1",
+      "fake.root.v1"
+     ],
+     "v": 1
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "last": true,
+     "roots": [
+      {
+       "id": "378e2e40-369f-518e-0ded-d0773d0568ee",
+       "recursive": true
+      },
+      {
+       "id": "90c9dbbb-54a3-7438-b293-4ab761e3fe30",
+       "recursive": true
+      }
+     ],
+     "type": "SUBSCRIBE"
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "state": "active",
+     "type": "SCOPE"
+    }
+   },
+   {
+    "json": {
+     "entries": [
+      {
+       "digest": "9660044a51d39b253fa31a2f0e6b2fe062af94a5ec4134db2509d55718f39822",
+       "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
+       "kind": "update",
+       "rev": "84f1eaf0-d42b-bfe9-77d9-74159efa1dcb"
+      }
+     ],
+     "last": true,
+     "type": "HEADS"
+    }
+   },
+   {
+    "json": {
+     "base": "3a0d650b-b493-c2a8-e5b6-1f57704c0944",
+     "bytes": 673,
+     "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "head": "84f1eaf0-d42b-bfe9-77d9-74159efa1dcb",
+     "id": "a920be9d-0fdc-0756-c68a-35e4d76aaa41",
+     "manifestHash": "9660044a51d39b253fa31a2f0e6b2fe062af94a5ec4134db2509d55718f39822",
+     "mode": "apply",
+     "requiredTypes": [
+      "fake.note.v1",
+      "fake.root.v1"
+     ],
+     "type": "PLAN"
+    }
+   },
+   {
+    "json": {
+     "entries": [
+      {
+       "bytes": 673,
+       "hash": "9660044a51d39b253fa31a2f0e6b2fe062af94a5ec4134db2509d55718f39822"
+      },
+      {
+       "bytes": 63,
+       "hash": "592b515518706a00188c60964ca416418ea2a1bc37a794eae5b9d28c46d8c6ac"
+      },
+      {
+       "bytes": 111,
+       "hash": "6774bae0f24d8fea4cd5b106918ba5a93393a625b083eb227c065ae1ee9c9d93"
+      }
+     ],
+     "id": "a920be9d-0fdc-0756-c68a-35e4d76aaa41",
+     "last": true,
+     "type": "OBJECTS"
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "type": "PLANNED"
+    }
+   },
+   {
+    "json": {
+     "digest": "9660044a51d39b253fa31a2f0e6b2fe062af94a5ec4134db2509d55718f39822",
+     "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
+     "parents": [
+      "3a0d650b-b493-c2a8-e5b6-1f57704c0944"
+     ],
+     "rev": "84f1eaf0-d42b-bfe9-77d9-74159efa1dcb",
+     "type": "HISTORY"
+    }
+   },
+   {
+    "json": {
+     "downloadMB": 0,
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "freeMB": 1099511,
+     "peakMB": 0,
+     "ready": true,
+     "type": "CAPACITY"
+    }
+   },
+   {
+    "json": {
+     "hash": "9660044a51d39b253fa31a2f0e6b2fe062af94a5ec4134db2509d55718f39822",
+     "length": 673,
+     "offset": 0,
+     "type": "DATA"
+    }
+   },
+   {
+    "binary": "eyJhZGFwdGVyIjoxLCJhZmZlY3RlZCI6W10sImFwcCI6ImZha2UiLCJhdXRob3IiOiI2NDVmNmI3NS02MDY2LTU0MWYtZDQ2NC0yMzJiMGRjNjBjYjMiLCJkb2MiOiIwNTM3MmI5Yi00YmIzLTdiMTktMWYyYy1lODRkZDQ0YmJmNjgiLCJncm91cCI6bnVsbCwia2luZCI6InVwZGF0ZSIsInBhcmVudHMiOlsiM2EwZDY1MGItYjQ5My1jMmE4LWU1YjYtMWY1NzcwNGMwOTQ0Il0sInJlY29yZHMiOlt7ImFzc2V0cyI6W10sImJ5dGVzIjoxMTEsImhhc2giOiI2Nzc0YmFlMGYyNGQ4ZmVhNGNkNWIxMDY5MThiYTVhOTMzOTNhNjI1YjA4M2ViMjI3YzA2NWFlMWVlOWM5ZDkzIiwiaWQiOiIwNTM3MmI5Yi00YmIzLTdiMTktMWYyYy1lODRkZDQ0YmJmNjgiLCJyZWZzIjpbXSwidHlwZSI6ImZha2Uucm9vdC52MSJ9LHsiYXNzZXRzIjpbXSwiYnl0ZXMiOjYzLCJoYXNoIjoiNTkyYjUxNTUxODcwNmEwMDE4OGM2MDk2NGNhNDE2NDE4ZWEyYTFiYzM3YTc5NGVhZTViOWQyOGM0NmQ4YzZhYyIsImlkIjoiNjliYmVhYTktNGQyZi0wOTFlLWZhMTEtZjYzNGE2NTIzN2Y4IiwicmVmcyI6W10sInR5cGUiOiJmYWtlLm5vdGUudjEifV0sInJldiI6Ijg0ZjFlYWYwLWQ0MmItYmZlOS03N2Q5LTc0MTU5ZWZhMWRjYiIsInJvb3QiOiIwNTM3MmI5Yi00YmIzLTdiMTktMWYyYy1lODRkZDQ0YmJmNjgiLCJ2IjoxfQ=="
+   },
+   {
+    "json": {
+     "hash": "9660044a51d39b253fa31a2f0e6b2fe062af94a5ec4134db2509d55718f39822",
+     "type": "END"
+    }
+   },
+   {
+    "json": {
+     "hash": "592b515518706a00188c60964ca416418ea2a1bc37a794eae5b9d28c46d8c6ac",
+     "length": 63,
+     "offset": 0,
+     "type": "DATA"
+    }
+   },
+   {
+    "binary": "eyJpZCI6IjY5YmJlYWE5LTRkMmYtMDkxZS1mYTExLWY2MzRhNjUyMzdmOCIsInRleHQiOiJjYW1iaWFkbyJ9"
+   },
+   {
+    "json": {
+     "hash": "592b515518706a00188c60964ca416418ea2a1bc37a794eae5b9d28c46d8c6ac",
+     "type": "END"
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "type": "DONE"
+    }
+   }
+  ]
+ },
+ "b": {
+  "end": "done",
+  "outcomes": {
+   "received": [
+    "a920be9d-0fdc-0756-c68a-35e4d76aaa41 committed"
+   ],
+   "sent": []
+  },
+  "heads": {
+   "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68": "84f1eaf0-d42b-bfe9-77d9-74159efa1dcb"
+  },
+  "sent": [
+   {
+    "json": {
+     "adapter": 1,
+     "app": "fake",
+     "features": [],
+     "maxBytes": 2147483648,
+     "type": "HELLO",
+     "types": [
+      "fake.image.v1",
+      "fake.note.v1",
+      "fake.root.v1"
+     ],
+     "v": 1
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "last": true,
+     "roots": [
+      {
+       "id": "378e2e40-369f-518e-0ded-d0773d0568ee",
+       "recursive": true
+      },
+      {
+       "id": "90c9dbbb-54a3-7438-b293-4ab761e3fe30",
+       "recursive": true
+      }
+     ],
+     "type": "SUBSCRIBE"
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "state": "active",
+     "type": "SCOPE"
+    }
+   },
+   {
+    "json": {
+     "entries": [
+      {
+       "digest": "6df77088ad0cb1b0dd429c44c31141065dccb1da9c1ccc4932d136237ecb301a",
+       "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
+       "kind": "update",
+       "rev": "3a0d650b-b493-c2a8-e5b6-1f57704c0944"
+      }
+     ],
+     "last": true,
+     "type": "HEADS"
+    }
+   },
+   {
+    "json": {
+     "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
+     "rev": "84f1eaf0-d42b-bfe9-77d9-74159efa1dcb",
+     "type": "WANT_HISTORY"
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "type": "PLANNED"
+    }
+   },
+   {
+    "json": {
+     "downloadMB": 1,
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "freeMB": 1099511,
+     "peakMB": 1,
+     "ready": true,
+     "type": "CAPACITY"
+    }
+   },
+   {
+    "json": {
+     "hash": "9660044a51d39b253fa31a2f0e6b2fe062af94a5ec4134db2509d55718f39822",
+     "offset": 0,
+     "type": "WANT"
+    }
+   },
+   {
+    "json": {
+     "hash": "592b515518706a00188c60964ca416418ea2a1bc37a794eae5b9d28c46d8c6ac",
+     "offset": 0,
+     "type": "WANT"
+    }
+   },
+   {
+    "json": {
+     "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
+     "head": "84f1eaf0-d42b-bfe9-77d9-74159efa1dcb",
+     "id": "a920be9d-0fdc-0756-c68a-35e4d76aaa41",
+     "manifestHash": "9660044a51d39b253fa31a2f0e6b2fe062af94a5ec4134db2509d55718f39822",
+     "type": "COMMITTED"
+    }
+   },
+   {
+    "json": {
+     "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
+     "type": "DONE"
+    }
+   }
+  ]
+ }
+}

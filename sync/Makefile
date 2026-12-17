@@ -38,7 +38,7 @@ kotlin-test:
 	$(GRADLE) :core:test --rerun :net:test --rerun :peer:assemble
 
 conformance-swift:
-	cd "$(ROOT)" && $(SWIFT) test --filter 'MochilaSyncCoreTests\.(StrictJSON|Frame|Message|Canonical|Manifest|Admission|RevisionGraph|Store)'
+	cd "$(ROOT)" && $(SWIFT) test --filter 'MochilaSyncCoreTests\.(StrictJSON|Frame|Message|Canonical|Manifest|Admission|RevisionGraph|Store|SessionTranscript)'
 
 conformance-kotlin:
 	$(GRADLE) :core:test --rerun --tests 'dev.mochila.sync.*'
@@ -61,7 +61,8 @@ make-check:
 	@for f in conformance/json/strict.json conformance/frames.json conformance/messages/expected.json \
 		conformance/canonical/vectors.json conformance/manifests/expected.json \
 		conformance/admission/cases.json conformance/graph/scenarios.json \
-		conformance/schema-sync.sql conformance/schema-sync.golden.txt; do \
+		conformance/schema-sync.sql conformance/schema-sync.golden.txt \
+		conformance/sessions/01-first-sync.json conformance/sessions/12-incompatible.json; do \
 		[ -f "$$f" ] || { echo "make-check: $$f is missing" >&2; exit 1; }; \
 	done
 	@echo "make-check: OK (help, targets, wrapper, corpus layout)"
