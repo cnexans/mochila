@@ -1324,7 +1324,7 @@ class FakeWorld:
         self.lock = threading.RLock()
         self.cond = threading.Condition(self.lock)
         self.ids = 0
-        self.code_pairing = False  # like the apps: code (SAS) pairing is off on Apple until its review
+        self.code_pairing = True  # like the apps: code (SAS) pairing is on everywhere since 2026-12-17
         self.revoked_hides_sync_now = True  # like the Apple status screen once nothing is shared
 
     def identity(self, role: str) -> str:
@@ -1702,7 +1702,7 @@ class FakeSide(Side):
 
     def _step_startCode(self, a, t):
         if self.platform in ("mac", "ipad") and not self.world.code_pairing:
-            # SyncController.startPairing(.code) while pair.sas.v1 is gated.
+            # SyncController.startPairing(.code) on a host that turns code pairing off.
             raise HarnessError("pairing failed: «Usá el código QR para vincular este dispositivo.»")
         with self.world.cond:
             self.dev.pairing = {"code": True}

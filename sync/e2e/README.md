@@ -11,9 +11,10 @@ and syncs them pair by pair, in both directions:
 | `ipad-android` | iPad simulator ↔ Android emulator | bridged; QR |
 | `android-android` | two emulators of the app's AVD (both `-read-only`) | bridged; QR |
 
-Every pair pairs through the QR: code (SAS) pairing stays off in the apps until its protocol review (`pair.sas.v1` is
-gated; the Apple controller answers «Usá el código QR para vincular este dispositivo.»). `--pairing code` keeps the
-code path for the Bonjour pairs for when it is enabled; the fake world's Apple devices refuse it like the apps do.
+Every pair pairs through the QR by default. Code (SAS) pairing is on in the apps since 2026-12-17 (Carlos released it
+without active-interception tests; REVIEW.md «Code pairing gate»). `--pairing code` drives it for the Bonjour pairs
+(`startCode` + `confirm` on both sides); the bridged pairs keep the QR. Comparing codes on two physical devices stays a
+manual check.
 
 Each direction (`ab`, then `ba` with the roles swapped) runs the same scenario: seed both libraries (different
 content), turn sync on, pair, offer one document from A and approve it on B, wait for «Al día», verify, edit on A and
