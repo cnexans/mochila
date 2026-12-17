@@ -123,3 +123,8 @@ tests); it never imports another track's unfinished code.
   for «Fuera de la selección»; `SyncServiceAction.editSelection(peer:)` («Editar», «Ampliar selección») and
   `.cancelSync(peer:)` («Cancelar» while «Sincronizando…»); fake scenario `outOfSelection` / `OUT_OF_SELECTION`.
   Consumers that switch exhaustively over `SyncServiceAction` must add the two cases.
+- 2026-12-16 (review-ui, M29/M30): additive. `SyncReviewItem` gains defaulted `localEditedAt`/`remoteEditedAt`
+  (Kotlin `…Millis`) for the previews; `SyncUserError` gains defaulted `document` and `pendingType` («Pendiente ·
+  imagen v2»); new `SyncDetachedItem` and `SyncServiceState.detached` (scope exits, dismissed with
+  `dismissError(id:)`) and `SyncServiceState.synced` (wire IDs inside an approved selection, for the subtree
+  explanation before deleting); fake scenario `scopeExit` / `SCOPE_EXIT`; `upToDate` fills `synced` with items 10–13.

@@ -132,4 +132,21 @@ final class ContractTests: XCTestCase {
         await syncing.perform(.cancelSync(peer: ipad))
         XCTAssertEqual(syncing.state.devices.first?.status, .pending(documents: 3))
     }
+
+    @MainActor
+    func testReviewTrashCompatibilityAndScopeExitScenarios() async {
+        let review = FakeSyncService(scenario: .reviewReady).state.reviews[0]
+        XCTAssertEqual(review.localEditedAt, FakeSyncService.now.addingTimeInterval(-1680))
+        XCTAssertEqual(review.remoteEditedAt, FakeSyncService.now.addingTimeInterval(-1320))
+        guard case .error(let e) = FakeSyncService(scenario: .unsupportedType, app: "lienzo").state.devices[0].status
+        else { return XCTFail("unsupportedType has an error status") }
+        XCTAssertEqual(e.document, "Capítulo 1")
+        XCTAssertEqual(e.pendingType, "imagen v2")
+        XCTAssertNil(SyncUserError(code: .noSpace).document)
+        XCTAssertEqual(FakeSyncService(scenario: .upToDate).state.synced.count, 4)
+        let exit = FakeSyncService(scenario: .scopeExit)
+        XCTAssertEqual(exit.state.detached.map(\.title), ["Álgebra"])
+        await exit.perform(.dismissError(id: FakeSyncService.uuid(94)))
+        XCTAssertTrue(exit.state.detached.isEmpty)
+    }
 }
