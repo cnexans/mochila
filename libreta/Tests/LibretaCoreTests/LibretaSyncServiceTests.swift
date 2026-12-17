@@ -46,10 +46,10 @@ final class SyncLibrary {
     let service: LibretaSyncService
     let pin: SHA256Hex
 
-    init(_ name: String, root: URL) throws {
+    init(_ name: String, root: URL, clock: LibretaClock = .system) throws {
         self.name = name
         home = root.appendingPathComponent(name, isDirectory: true)
-        store = try LibretaStore(home: home)
+        store = try LibretaStore(home: home, clock: clock)
         service = LibretaSyncService(store: store)
         service.freeSpace = SyncFixedFreeSpace(bytes: 1 << 40)
         try service.enable()
@@ -154,6 +154,49 @@ final class LibretaSyncServiceTests: XCTestCase {
         XCTAssertEqual(try b.elementCount(mixedB), 2)
         let again = await run(a, b)
         XCTAssertEqual(again.bytes, 0)
+    }
+
+    /// Live page keys of a notebook, in display order.
+    func liveKeys(_ lib: SyncLibrary, _ n: Notebook) throws -> [String] { try lib.store.pages(notebookId: n.id).map(\.sortKey) }
+
+    /// A page key can be reused once a trashed page is purged on one device (appended pages go after the greatest key,
+    /// Papelera included, and that page is gone), while the peer still holds it in its own Papelera. Restoring it there
+    /// re-keys it right after the live page that took its key, and a notebook that already has two live pages with the
+    /// same key (an older build) is still accepted: order ties break by (sort key, id), and edits keep syncing.
+    func testRestoredPageWhoseKeyWasReusedKeepsSyncing() async throws {
+        let a = try SyncLibrary("a", root: root), b = try SyncLibrary("b", root: root)
+        try pair(a, b)
+        let n = try a.store.createNotebook(title: "Claves")
+        let p = try a.store.addPage(notebookId: n.id)
+        _ = try await share(n, from: a, to: b)
+        let nb = try XCTUnwrap(b.notebooks(titled: "Claves").first)
+
+        try a.store.deletePages([p.id])
+        _ = await run(a, b)
+        let pb = try XCTUnwrap(b.store.trash().pages.first { $0.sortKey == p.sortKey })
+        try a.store.deletePagesForever([p.id])
+        let q = try a.store.addPage(notebookId: n.id)
+        XCTAssertEqual(q.sortKey, p.sortKey, "the purged page's key is reused")
+        _ = await run(a, b)
+        try b.store.restorePages([pb.id])
+        let keysB = try liveKeys(b, nb)
+        XCTAssertEqual(keysB.count, 3)
+        XCTAssertEqual(Set(keysB).count, 3, "the restored page is re-keyed after the one that took its key")
+        let r = await run(b, a)
+        XCTAssertEqual(Array(r.a.sent.values) + Array(r.b.sent.values), [.committed])
+        XCTAssertEqual(try liveKeys(a, n), keysB)
+
+        // Two live pages with the same key (written by an older build): the revision is accepted and edits keep coming.
+        let pages = try b.store.pages(notebookId: nb.id)
+        try b.store.db.run("UPDATE pages SET sort_key = ? WHERE id = ?", [pages[2].sortKey, pages[1].id])
+        try b.addStroke(nb, page: 0)
+        let dup = await run(b, a)
+        XCTAssertEqual(Array(dup.a.sent.values), [.committed], "B is the initiator: \(dup.a.sent)")
+        XCTAssertEqual(try a.elementCount(n), 1)
+        try b.addStroke(nb, page: 0, x: 60)
+        let again = await run(b, a)
+        XCTAssertEqual(Array(again.a.sent.values), [.committed])
+        XCTAssertEqual(try a.elementCount(n), 2)
     }
 
     /// The record payloads of the head manifest of `doc` on `lib`.

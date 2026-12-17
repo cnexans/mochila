@@ -73,7 +73,11 @@ object SyncServices {
     /** Debug builds only, with the fake: `--es mochila.sync.fakeFolder <folder id>` maps that folder to the fake's item 10. */
     const val EXTRA_FAKE_FOLDER = "mochila.sync.fakeFolder"
 
-    /** Local folder or notebook id → wire document ID (the adapter's mapping once the SyncController lands). */
+    /**
+     * Local folder or notebook id → wire document ID. [start] points it at the running adapter's mapping
+     * ([LibretaSyncAdapter.wireId], like Apple's `SyncAppHost` over `SyncStoreIDMap` and Lienzo's `SyncServices.wireId`):
+     * Libreta's logical IDs are random, never derived from local ids.
+     */
     @Volatile
     var wireId: (String) -> WireUuid? = { WireUuid.parse(it) }
 
@@ -165,6 +169,7 @@ object SyncServices {
         val c = SyncController(APP, env)
         controller = c
         installed = c
+        wireId = { (c.currentAdapter as? LibretaSyncAdapter)?.wireId(it) }
         SyncAndroidLifecycle(app, c.lifecycle).attach()
         c.start()
         scope.launch {

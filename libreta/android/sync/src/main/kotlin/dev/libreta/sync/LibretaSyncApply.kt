@@ -183,6 +183,10 @@ class LibretaSyncApplier(val exporter: LibretaSyncExporter, var probe: LibretaDi
      * holds is used as is. A folder that has not arrived yet is never created as a placeholder (it would be captured as
      * a local document and fork the peer's history): the child keeps its placement and waits in
      * `libreta_sync_pending_parents` until that folder's own revision arrives.
+     *
+     * The applied document is live, so it never stays in a folder that is missing or in the local trash (the trash purge
+     * would hard-delete it with that folder): like `restoreNotebook`/`restoreFolder`, it goes to the root and waits for
+     * that folder in `libreta_sync_pending_parents`, so a later revival of the folder by a peer adopts it.
      */
     private fun parent(wire: WireUuid?, current: String?, kind: SyncDocumentKind, child: String): String? {
         // On every call, not cached: DDL is transactional, so a table created by an apply that rolled back is gone.
@@ -191,14 +195,20 @@ class LibretaSyncApplier(val exporter: LibretaSyncExporter, var probe: LibretaDi
             "DELETE FROM libreta_sync_pending_parents WHERE kind = ? AND native_id = ?",
             listOf(SyncSqlValue.Text(kind.raw), SyncSqlValue.Text(child)),
         )
-        if (wire == null) return current
         if (wire == LibretaSyncExporter.LIBRARY_ID) return null
-        ids.localId(LibretaSyncKind.FOLDER, wire)?.let { l -> if (store.folder(l)?.deletedAt == null && store.folder(l) != null) return l }
-        sql.execute(
-            "INSERT INTO libreta_sync_pending_parents (kind, native_id, parent) VALUES (?, ?, ?)",
-            listOf(SyncSqlValue.Text(kind.raw), SyncSqlValue.Text(child), SyncSqlValue.Text(wire.value)),
-        )
-        return current
+        if (wire != null) {
+            ids.localId(LibretaSyncKind.FOLDER, wire)?.let { l -> if (store.folder(l)?.let { it.deletedAt == null } == true) return l }
+        }
+        // Redacted (null) or not live here: the current placement stays when that folder is live; otherwise the root.
+        val live = current?.let { store.folder(it) }?.let { it.deletedAt == null } == true
+        val waiting = wire ?: if (live) null else current?.let { ids.logicalId(LibretaSyncKind.FOLDER, it) }
+        if (waiting != null) {
+            sql.execute(
+                "INSERT INTO libreta_sync_pending_parents (kind, native_id, parent) VALUES (?, ?, ?)",
+                listOf(SyncSqlValue.Text(kind.raw), SyncSqlValue.Text(child), SyncSqlValue.Text(waiting.value)),
+            )
+        }
+        return if (live) current else null
     }
 
     /**

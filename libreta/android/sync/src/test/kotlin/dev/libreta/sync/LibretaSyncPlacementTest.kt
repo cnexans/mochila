@@ -1,12 +1,16 @@
 package dev.libreta.sync
 
 import dev.libreta.core.Folder
+import dev.libreta.core.LibretaClock
+import dev.libreta.core.LibretaStore
 import dev.libreta.core.allFolders
 import dev.libreta.core.createFolder
 import dev.libreta.core.createNotebook
 import dev.libreta.core.folder
 import dev.libreta.core.moveNotebook
 import dev.libreta.core.notebook
+import dev.libreta.core.restoreNotebook
+import dev.libreta.core.runMaintenance
 import dev.libreta.core.trashFolder
 import dev.mochila.sync.SyncGrantState
 import dev.mochila.sync.SyncMemoryTransport
@@ -15,6 +19,7 @@ import dev.mochila.sync.SyncReceiptOutcome
 import dev.mochila.sync.SyncSessionSummary
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
@@ -39,7 +44,7 @@ class LibretaSyncPlacementTest {
         root.deleteRecursively()
     }
 
-    private fun lib(name: String) = SyncLibrary(name, root).also { open += it }
+    private fun lib(name: String, clock: LibretaClock = LibretaClock.system) = SyncLibrary(name, root, clock = clock).also { open += it }
 
     private fun pair(a: SyncLibrary, b: SyncLibrary) {
         a.service.trust(b.peer)
@@ -196,5 +201,45 @@ class LibretaSyncPlacementTest {
         assertNull("never shared with the sender: kept", b.store.notebook(local.id)?.deletedAt)
         assertNull("moved out of the trashed folder", b.store.notebook(local.id)?.folderId)
         assertEquals("ok", b.store.integrityCheck())
+    }
+
+    /**
+     * A peer's restore of a notebook whose folder is in the local trash (redacted on that peer, so the restore names no
+     * folder) revives it at the root, never inside the trashed folder: the folder's purge 30 days later keeps the live
+     * notebook and sends no delete back. Twin of Swift `testRestoreFromPeerOutOfATrashedFolderSurvivesThePurge`.
+     */
+    @Test fun restoreFromPeerOutOfATrashedFolderSurvivesThePurge() {
+        val skew = AtomicLong(0)
+        val a = lib("a", LibretaClock { System.currentTimeMillis() + skew.get() })
+        val b = lib("b")
+        pair(a, b)
+        val f = a.store.createFolder("Archivo")
+        val n = a.store.createNotebook(title = "Recuperada", folderId = f.id)
+        a.addStroke(n)
+        share(listOf(a.service.rootOfNotebook(n.id)), a, b)
+        val nb = b.notebooks("Recuperada").first()
+
+        a.store.trashFolder(f.id)
+        run(a, b)
+        assertNotNull("the folder's trash reached B as the notebook's delete", b.store.notebook(nb.id)?.deletedAt)
+        b.store.restoreNotebook(nb.id)
+        run(b, a)
+
+        val back = a.store.notebook(n.id)!!
+        assertNull("the peer's restore revives the notebook", back.deletedAt)
+        assertNull("never live inside a trashed folder: at the root, like a local restore", back.folderId)
+        assertNotNull("the folder stays in the trash", a.store.folder(f.id)?.deletedAt)
+
+        skew.addAndGet((LibretaStore.TRASH_RETENTION_DAYS + 1) * 86_400_000L)
+        val report = a.store.runMaintenance()
+        assertEquals(1, report.purgedFolders)
+        assertNull(a.store.folder(f.id))
+        val kept = a.store.notebook(n.id)
+        assertNotNull("the purge keeps the live notebook", kept)
+        assertNull(kept!!.deletedAt)
+        assertEquals(1, a.elementCount(back))
+        run(a, b)
+        assertNull("no delete is sent back", b.store.notebook(nb.id)?.deletedAt)
+        assertEquals("ok", a.store.integrityCheck())
     }
 }

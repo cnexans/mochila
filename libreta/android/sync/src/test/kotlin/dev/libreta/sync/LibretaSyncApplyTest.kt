@@ -28,6 +28,7 @@ import dev.libreta.core.syncCleanStaging
 import dev.libreta.core.syncPinAssets
 import dev.libreta.core.syncStagingDir
 import dev.libreta.core.syncUnpinAssets
+import dev.libreta.core.trashFolder
 import dev.libreta.core.trashNotebook
 import dev.mochila.sync.Sha256Hex
 import dev.mochila.sync.SyncAdapterException
@@ -369,6 +370,40 @@ class LibretaSyncApplyTest {
         } catch (_: LibretaException) {
         }
         assertNull(target.folder(fac)?.parentId)
+    }
+
+    /** Twin of Swift `testReceivedDocumentsNeverLandInATrashedFolder`. */
+    @Test
+    fun receivedDocumentsNeverLandInATrashedFolder() {
+        val exported = fx.exportAll(source)
+        for ((_, r) in exported) assertEquals(SyncApplyOutcome.APPLIED, applier.apply(staged(r)))
+        fun native(label: String) = applier.exporter.native(exported.first { it.first == label }.second.manifest.doc)!!.second
+        val fac = native("fac")
+        val alg = native("alg")
+        val empty = native("empty")
+        val nb = native("nb")
+        target.trashFolder(alg)
+        assertNotNull(target.notebook(nb)?.deletedAt)
+
+        // «Usar la versión recibida» of the notebook and of the subfolder: both revive at the root, not in `alg`.
+        for (label in listOf("nb", "empty")) assertEquals(SyncApplyOutcome.APPLIED, applier.apply(staged(exported.first { it.first == label }.second)))
+        assertNull(target.notebook(nb)?.deletedAt)
+        assertNull(target.notebook(nb)?.folderId)
+        assertNull(target.folder(empty)?.deletedAt)
+        assertNull(target.folder(empty)?.parentId)
+        try {
+            target.syncApplyFolder(empty, "Vacía", alg)
+            fail("expected a trashed-parent refusal")
+        } catch (_: LibretaException) {
+        }
+
+        // The trashed folder's own revision revives it: the waiting children are adopted back under it.
+        assertEquals(SyncApplyOutcome.APPLIED, applier.apply(staged(exported.first { it.first == "alg" }.second)))
+        assertNull(target.folder(alg)?.deletedAt)
+        assertEquals(fac, target.folder(alg)?.parentId)
+        assertEquals(alg, target.notebook(nb)?.folderId)
+        assertEquals(alg, target.folder(empty)?.parentId)
+        assertEquals("ok", target.integrityCheck())
     }
 
     @Test

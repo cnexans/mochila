@@ -117,6 +117,14 @@ class LibretaSyncAdapter(
         return keyed.sortedWith(compareBy({ it.group }, { it.depth }, { it.index })).map { it.doc }
     }
 
+    /**
+     * The wire document ID of the local folder or notebook [local], read-only: null for one never captured (no ID is
+     * allocated). The app's «Mover a la Papelera» warning checks it against the synchronized documents.
+     */
+    fun wireId(local: String): WireUuid? = runCatching {
+        exporter.ids.logicalId(LibretaSyncKind.FOLDER, local) ?: exporter.ids.logicalId(LibretaSyncKind.NOTEBOOK, local)
+    }.getOrNull()
+
     override fun title(doc: WireUuid): String? {
         val (kind, local) = exporter.native(doc) ?: return null
         return when (kind) {

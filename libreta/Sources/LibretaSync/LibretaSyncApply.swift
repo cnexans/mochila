@@ -150,18 +150,26 @@ public final class LibretaSyncApplier {
     /// library holds is used as is. A folder that has not arrived yet is never created as a placeholder (it would be
     /// captured as a local document and fork the peer's history): the child keeps its placement and waits in
     /// `libreta_sync_pending_parents` until that folder's own revision arrives.
+    ///
+    /// The applied document is live, so it never stays in a folder that is missing or in the local trash (the trash
+    /// purge would hard-delete it with that folder): like `restoreNotebook`/`restoreFolder`, it goes to the root and
+    /// waits for that folder in `libreta_sync_pending_parents`, so a later revival of the folder by a peer adopts it.
     private func parent(_ wire: WireUUID?, current: String?, kind: SyncDocumentKind, child: String) throws -> String? {
         // On every call, not cached: DDL is transactional, so a table created by an apply that rolled back is gone.
         try sql.execute(LibretaSyncExporter.pendingSchema, [])
         try sql.execute("DELETE FROM libreta_sync_pending_parents WHERE kind = ? AND native_id = ?", [.text(kind.rawValue), .text(child)])
-        guard let wire else { return current }
         if wire == LibretaSyncExporter.libraryID { return nil }
-        if let l = try ids.localID(kind: LibretaSyncKind.folder, logical: wire), let f = try store.folder(l), f.deletedAt == nil {
+        if let wire, let l = try ids.localID(kind: LibretaSyncKind.folder, logical: wire), let f = try store.folder(l), f.deletedAt == nil {
             return l
         }
-        try sql.execute("INSERT INTO libreta_sync_pending_parents (kind, native_id, parent) VALUES (?, ?, ?)",
-                        [.text(kind.rawValue), .text(child), .text(wire.string)])
-        return current
+        // Redacted (null) or not live here: the current placement stays when that folder is live; otherwise the root.
+        let live = try current.flatMap { try store.folder($0) }.map { $0.deletedAt == nil } ?? false
+        let waiting = try wire ?? (live ? nil : current.flatMap { try ids.logicalID(kind: LibretaSyncKind.folder, local: $0) })
+        if let waiting {
+            try sql.execute("INSERT INTO libreta_sync_pending_parents (kind, native_id, parent) VALUES (?, ?, ?)",
+                            [.text(kind.rawValue), .text(child), .text(waiting.string)])
+        }
+        return live ? current : nil
     }
 
     /// Moves the children that were waiting for the folder `logical` (now live as `folder`) under it.

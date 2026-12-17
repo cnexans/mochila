@@ -204,9 +204,20 @@ extension LibretaStore {
                 var p = before
                 p.deletedAt = nil
                 p.updatedAt = t
+                p.sortKey = try restoredKey(before)
                 try updatePageRow(p, before: before)
             }
         }
+    }
+
+    /// The key a restored page keeps, unless a live page of its notebook holds the same key now (a sync peer purged
+    /// this page and reused its key at the end): then a key right after that run, so order never becomes ambiguous.
+    private func restoredKey(_ p: Page) throws -> String {
+        guard try db.queryOne("SELECT 1 AS x FROM pages WHERE notebook_id = ? AND sort_key = ? AND id <> ? AND deleted_at IS NULL",
+                              [p.notebookId, p.sortKey, p.id]) != nil else { return p.sortKey }
+        let next = try db.queryOne("SELECT MIN(sort_key) AS k FROM pages WHERE notebook_id = ? AND sort_key > ?",
+                                   [p.notebookId, p.sortKey])?.string("k")
+        return try SortKey.between(p.sortKey, next)
     }
 
     /// Moves pages (kept in their current relative order) to `position`, which must not name one of them.

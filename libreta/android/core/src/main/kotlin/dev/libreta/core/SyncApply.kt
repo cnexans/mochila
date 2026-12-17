@@ -126,14 +126,12 @@ private fun LibretaStore.syncValidate(image: SyncNotebookImage) {
     if (!IdGenerator.isId(n.id)) throw LibretaException.invalid("Libreta recibida con un id no válido")
     if (image.pages.isEmpty()) throw LibretaException.invalid("Una libreta necesita al menos una página")
     if (!SortKey.isValid(n.sortKey)) throw LibretaException.invalid("Clave de orden no válida: ${n.sortKey}")
-    n.folderId?.let { if (folder(it) == null) throw LibretaException.invalid("La carpeta de la libreta recibida no existe") }
+    n.folderId?.let { if (folder(it)?.let { f -> f.deletedAt == null } != true) throw LibretaException.invalid("La carpeta de la libreta recibida no existe o está en la Papelera") }
     n.cover.imageAssetId?.let { if (asset(it) == null) throw LibretaException.invalid("La portada recibida no está en la biblioteca") }
     val pageIds = HashSet<String>()
-    val keys = HashSet<String>()
     for (p in image.pages) {
         if (!IdGenerator.isId(p.id) || !pageIds.add(p.id)) throw LibretaException.invalid("Página recibida con un id no válido")
         if (!SortKey.isValid(p.sortKey)) throw LibretaException.invalid("Clave de orden no válida: ${p.sortKey}")
-        if (!keys.add(p.sortKey)) throw LibretaException.invalid("Dos páginas recibidas tienen la misma clave de orden")
         page(p.id)?.let { if (it.notebookId != n.id) throw LibretaException.invalid("Una página recibida pertenece a otra libreta") }
         validateBackground(p.background)
     }
@@ -211,7 +209,7 @@ fun LibretaStore.syncApplyFolder(id: String, title: String, parentId: String?) {
     write {
         if (!IdGenerator.isId(id)) throw LibretaException.invalid("Carpeta recibida con un id no válido")
         if (parentId != null) {
-            if (folder(parentId) == null) throw LibretaException.invalid("La carpeta padre recibida no existe")
+            if (folder(parentId)?.let { it.deletedAt == null } != true) throw LibretaException.invalid("La carpeta padre recibida no existe o está en la Papelera")
             if (parentId == id || parentId in folderSubtree(id)) throw LibretaException.invalid("Mover la carpeta recibida haría un ciclo")
         }
         val t = now()
