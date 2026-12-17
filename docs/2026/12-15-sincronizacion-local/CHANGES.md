@@ -492,3 +492,7 @@ Still open:
 
 - Code comparison between two physical devices, and the whole pair → approve → sync both ways → edits return flow on Carlos's Android, iPad and Mac, is his manual check.
 - Rerun the e2e pairs to prove the engine outbox and the Lienzo scope-exit changes on simulators and emulators.
+
+## 2026-12-17 — Findings register
+
+Added the [findings register](FINDINGS.md). It consolidates about 350 raw reports from the milestone reviews, the review and test rounds, the simulator harness, the acceptance critic and Carlos's device reports into 207 findings. Each finding has its severity, the round that found it and its resolution, with commits and regression tests. At `a68d699`: 122 resolved, 3 accepted, 1 rejected, 73 open and 8 blocked. The verification round on `7bb29e7` was still running, so its findings are open unless a commit resolves them. Documentation only: no code, schema or behavior changed, and no suites were run.
