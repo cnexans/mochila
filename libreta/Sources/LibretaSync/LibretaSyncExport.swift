@@ -24,6 +24,11 @@ struct LibretaSyncRecord {
 public final class LibretaSyncExporter {
     public static let app = "libreta"
 
+    /// The library's logical ID, the same on every device (RFC «Library scope unions both libraries»): a peer's library
+    /// root names this library too. As a `parentId` or `folderId` it means «at the library root», sent only when the
+    /// library is visible; null stays «parent redacted» (WIRE.md «Libreta documents»).
+    public static let libraryID = LibretaSyncIDAllocator.derived("libreta.library")
+
     public let store: LibretaStore
     public let ids: LibretaSyncIDMap
     public let allocator: LibretaSyncIDAllocator
@@ -32,6 +37,38 @@ public final class LibretaSyncExporter {
         self.store = store
         self.ids = ids
         self.allocator = allocator
+        sql = LibretaSyncSQL(store: store)
+    }
+
+    let sql: LibretaSyncSQL
+
+    static let pendingSchema = """
+        CREATE TABLE IF NOT EXISTS libreta_sync_pending_parents (
+            kind TEXT NOT NULL, native_id TEXT NOT NULL, parent TEXT NOT NULL, PRIMARY KEY (kind, native_id))
+        """
+
+    private func hasWaitingTable() throws -> Bool {
+        try !sql.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'libreta_sync_pending_parents'", []).isEmpty
+    }
+
+    /// The folder a received document waits for, if any: its export names that folder, not the placement it waits at.
+    func waitingParent(_ kind: SyncDocumentKind, _ local: String) throws -> WireUUID? {
+        guard try hasWaitingTable() else { return nil }
+        return try sql.query("SELECT parent FROM libreta_sync_pending_parents WHERE kind = ? AND native_id = ?",
+                             [.text(kind.rawValue), .text(local)]).first?.text("parent").flatMap(WireUUID.init)
+    }
+
+    /// Received documents waiting for a folder that has not arrived (`LibretaSyncApplier`), by that folder's logical
+    /// ID. A grant on the folder covers them already, so the folder's revision is accepted where they wait.
+    func waiting() throws -> [WireUUID: [(SyncDocumentKind, String)]] {
+        guard try hasWaitingTable() else { return [:] }
+        var out: [WireUUID: [(SyncDocumentKind, String)]] = [:]
+        for r in try sql.query("SELECT kind, native_id, parent FROM libreta_sync_pending_parents", []) {
+            guard let kind = SyncDocumentKind(rawValue: r.text("kind") ?? ""), let id = r.text("native_id"),
+                  let parent = r.text("parent").flatMap(WireUUID.init) else { continue }
+            out[parent, default: []].append((kind, id))
+        }
+        return out
     }
 
     /// The logical ID of a native row, allocated and mapped on first use.
@@ -69,10 +106,8 @@ public final class LibretaSyncExporter {
 
     func folderRecords(_ f: Folder, doc: WireUUID, visibility: SyncVisibility?) throws -> [LibretaSyncRecord] {
         var parent: JSONValue = .null
-        if let p = f.parentId {
-            let l = try logical(LibretaSyncKind.folder, p)
-            if visibility?.contains(l) ?? true { parent = .string(l.string) }
-        }
+        let p = try waitingParent(.folder, f.id) ?? f.parentId.map { try logical(LibretaSyncKind.folder, $0) } ?? Self.libraryID
+        if visibility?.contains(p) ?? true { parent = .string(p.string) }
         let json: JSONValue = .object(["id": .string(doc.string), "title": .string(f.title), "parentId": parent])
         return [LibretaSyncRecord(id: doc, type: SyncStructure.folder.syncTypeID, payload: Self.payload(json), refs: [], assets: [])]
     }
@@ -80,10 +115,8 @@ public final class LibretaSyncExporter {
     func notebookRecords(_ n: Notebook, doc: WireUUID, visibility: SyncVisibility?) throws -> [LibretaSyncRecord] {
         var records: [LibretaSyncRecord] = []
         var folder: JSONValue = .null
-        if let f = n.folderId {
-            let l = try logical(LibretaSyncKind.folder, f)
-            if visibility?.contains(l) ?? true { folder = .string(l.string) }
-        }
+        let f = try waitingParent(.notebook, n.id) ?? n.folderId.map { try logical(LibretaSyncKind.folder, $0) } ?? Self.libraryID
+        if visibility?.contains(f) ?? true { folder = .string(f.string) }
         let nbJSON: JSONValue = .object([
             "id": .string(doc.string), "title": .string(n.title), "cover": n.cover.json, "defaultPaper": n.defaultPaper.json,
             "createdAt": .int64(n.createdAt), "updatedAt": .int64(n.updatedAt), "sortKey": .string(n.sortKey), "folderId": folder,
@@ -168,7 +201,7 @@ public final class LibretaSyncExporter {
     /// The library root plus every live folder and notebook, for ROOTS and the selection UI.
     public func roots() throws -> [SyncRoot] {
         let (folders, notebooks) = try store.syncLiveDocuments()
-        let library = try logical(LibretaSyncKind.library, "library")
+        let library = Self.libraryID
         var out = [SyncRoot(id: library, kind: .library, title: "Biblioteca", parent: nil, bytes: 0)]
         var total = 0
         for f in folders {
@@ -185,20 +218,48 @@ public final class LibretaSyncExporter {
         return out
     }
 
-    /// Live documents under the roots (recursive roots include current descendants), deduplicated and sorted.
+    /// Documents under the roots (recursive roots include current descendants), deduplicated and sorted. Trashed
+    /// documents that were already synced stay covered, so their deletes reach the peer and the peer's revisions for
+    /// them are compared instead of refused.
     public func documents(in roots: [SyncMessage.SubscribeRoot]) throws -> [WireUUID] {
-        let (folders, notebooks) = try store.syncLiveDocuments()
-        let library = try logical(LibretaSyncKind.library, "library")
-        var children: [String?: [String]] = [:]
-        for f in folders { children[f.parentId, default: []].append(f.id) }
-        var notebooksIn: [String?: [String]] = [:]
-        for n in notebooks { notebooksIn[n.folderId, default: []].append(n.id) }
+        let (folders, notebooks) = try store.syncAllDocuments()
+        let library = Self.libraryID
+        var children: [String?: [Folder]] = [:]
+        for f in folders { children[f.parentId, default: []].append(f) }
+        var notebooksIn: [String?: [Notebook]] = [:]
+        for n in notebooks { notebooksIn[n.folderId, default: []].append(n) }
+        let waiting = try waiting()
+        let folderByID = Dictionary(folders.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let notebookByID = Dictionary(notebooks.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         var out = Set<WireUUID>()
+        func add(_ kind: String, _ local: String, live: Bool) throws {
+            if live {
+                out.insert(try logical(kind, local))
+            } else if let l = try ids.logicalID(kind: kind, local: local) {
+                out.insert(l)
+            }
+        }
+        var expanded = Set<String?>()
         func expand(folder: String?) throws {
-            for n in notebooksIn[folder] ?? [] { out.insert(try logical(LibretaSyncKind.notebook, n)) }
+            guard expanded.insert(folder).inserted else { return }
+            for n in notebooksIn[folder] ?? [] { try add(LibretaSyncKind.notebook, n.id, live: n.deletedAt == nil) }
             for f in children[folder] ?? [] {
-                out.insert(try logical(LibretaSyncKind.folder, f))
-                try expand(folder: f)
+                try add(LibretaSyncKind.folder, f.id, live: f.deletedAt == nil)
+                try expand(folder: f.id)
+            }
+            if let folder, let l = try ids.logicalID(kind: LibretaSyncKind.folder, local: folder) { try expandWaiting(l) }
+        }
+        func expandWaiting(_ parent: WireUUID) throws {
+            for (kind, id) in waiting[parent] ?? [] {
+                switch kind {
+                case .notebook:
+                    if let n = notebookByID[id] { try add(LibretaSyncKind.notebook, id, live: n.deletedAt == nil) }
+                case .folder:
+                    if let f = folderByID[id] {
+                        try add(LibretaSyncKind.folder, id, live: f.deletedAt == nil)
+                        try expand(folder: id)
+                    }
+                }
             }
         }
         for r in roots {
@@ -214,6 +275,9 @@ public final class LibretaSyncExporter {
                     guard notebooks.contains(where: { $0.id == local }) else { continue }
                     out.insert(r.id)
                 }
+            } else if r.recursive {
+                // A folder that has not arrived yet: what already waits for it.
+                try expandWaiting(r.id)
             }
         }
         return out.sorted()

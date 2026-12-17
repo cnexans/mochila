@@ -1,0 +1,200 @@
+package dev.libreta.sync
+
+import dev.libreta.core.Folder
+import dev.libreta.core.allFolders
+import dev.libreta.core.createFolder
+import dev.libreta.core.createNotebook
+import dev.libreta.core.folder
+import dev.libreta.core.moveNotebook
+import dev.libreta.core.notebook
+import dev.libreta.core.trashFolder
+import dev.mochila.sync.SyncGrantState
+import dev.mochila.sync.SyncMemoryTransport
+import dev.mochila.sync.SyncMessage
+import dev.mochila.sync.SyncReceiptOutcome
+import dev.mochila.sync.SyncSessionSummary
+import java.io.File
+import java.nio.file.Files
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Folder placement across a sync (WIRE.md «Libreta documents»), Swift twin `LibretaSyncPlacementTests`: recursive folder
+ * grants keep the hierarchy, a parent that has not arrived is waited for instead of created as a placeholder, a move to
+ * the library root propagates in a library grant, and a remote folder delete trashes only that folder.
+ */
+class LibretaSyncPlacementTest {
+    private val root: File = Files.createTempDirectory("libreta-sync-placement").toFile()
+    private val open = ArrayList<SyncLibrary>()
+
+    @After fun tearDown() {
+        open.forEach { it.close() }
+        root.deleteRecursively()
+    }
+
+    private fun lib(name: String) = SyncLibrary(name, root).also { open += it }
+
+    private fun pair(a: SyncLibrary, b: SyncLibrary) {
+        a.service.trust(b.peer)
+        b.service.trust(a.peer)
+    }
+
+    private fun session(a: SyncLibrary, b: SyncLibrary): Pair<SyncSessionSummary, SyncSessionSummary> = runBlocking {
+        val (ta, tb) = SyncMemoryTransport.pair(a.pin, b.pin)
+        coroutineScope {
+            val ra = async { a.service.round(ta, a.pin) }
+            val rb = async { b.service.round(tb, b.pin) }
+            ra.await() to rb.await()
+        }
+    }
+
+    /** One session that must end cleanly with every plan committed. */
+    private fun run(a: SyncLibrary, b: SyncLibrary): Pair<SyncSessionSummary, SyncSessionSummary> {
+        val (x, y) = session(a, b)
+        assertEquals(SyncSessionSummary.End.Done, x.end)
+        assertEquals(SyncSessionSummary.End.Done, y.end)
+        for (o in x.sent.values + x.received.values + y.sent.values + y.received.values) {
+            assertEquals("no conflict or rejection", SyncReceiptOutcome.Committed, o)
+        }
+        return x to y
+    }
+
+    private fun share(roots: List<SyncMessage.SubscribeRoot>, from: SyncLibrary, to: SyncLibrary) {
+        from.service.propose(to.pin, roots)
+        to.service.approve(from.pin)
+        run(from, to)
+        assertEquals(SyncGrantState.ACTIVE, from.grantState(to))
+    }
+
+    private fun folder(lib: SyncLibrary, title: String): Folder? = lib.store.allFolders().firstOrNull { it.title == title && it.deletedAt == null }
+
+    @Test fun recursiveFolderGrantKeepsPlacement() {
+        val a = lib("a")
+        val b = lib("b")
+        val c = lib("c")
+        pair(a, b)
+        pair(a, c)
+        val f = a.store.createFolder("Facultad")
+        val g = a.store.createFolder("Física", f.id)
+        val n1 = a.store.createNotebook(title = "Álgebra", folderId = f.id)
+        val n2 = a.store.createNotebook(title = "Óptica", folderId = g.id)
+        a.addStroke(n2)
+        a.store.createNotebook(title = "Privada")
+
+        // N2 alone with C first: captured with its folder redacted.
+        share(listOf(a.service.rootOfNotebook(n2.id)), a, c)
+        assertNull(c.notebooks("Óptica").first().folderId)
+        assertTrue("no placeholder for a redacted folder", c.store.allFolders().isEmpty())
+
+        share(listOf(a.service.rootOfFolder(f.id)), a, b)
+        val fb = folder(b, "Facultad")!!
+        val gb = folder(b, "Física")!!
+        assertNull("the granted folder's own parent is redacted: root", fb.parentId)
+        assertEquals(fb.id, gb.parentId)
+        assertEquals(fb.id, b.notebooks("Álgebra").first().folderId)
+        val n2b = b.notebooks("Óptica").first()
+        assertEquals(gb.id, n2b.folderId)
+        assertEquals(1, b.elementCount(n2b))
+        assertTrue(b.notebooks("Privada").isEmpty())
+        assertEquals("no placeholder folders", 2, b.store.allFolders().size)
+
+        b.addStroke(n2b, x = 90.0)
+        run(b, a)
+        assertEquals(2, a.elementCount(n2))
+        assertEquals(g.id, a.store.notebook(n2.id)?.folderId)
+        assertEquals(f.id, a.store.notebook(n1.id)?.folderId)
+        assertEquals(f.id, a.store.folder(g.id)?.parentId)
+        val again = run(a, b)
+        assertEquals(0L, again.first.bytesIn + again.first.bytesOut)
+        run(a, c)
+        assertEquals(2, c.elementCount(c.notebooks("Óptica").first()))
+        assertTrue("a parent outside C's grant is never created as a placeholder", c.store.allFolders().isEmpty())
+        assertNull(c.notebooks("Óptica").first().folderId)
+    }
+
+    @Test fun notebookWaitsForItsFolderWithoutPlaceholder() {
+        val a = lib("a")
+        val b = lib("b")
+        val c = lib("c")
+        pair(a, b)
+        pair(a, c)
+        val f = a.store.createFolder("Clases")
+        val n = a.store.createNotebook(title = "Apuntes", folderId = f.id)
+        share(listOf(a.service.rootOfFolder(f.id)), a, c)
+        share(listOf(a.service.rootOfNotebook(n.id)), a, b)
+        val nb = b.notebooks("Apuntes").first()
+        assertNull(nb.folderId)
+        assertTrue("no placeholder", b.store.allFolders().isEmpty())
+        b.addStroke(nb)
+        run(b, a)
+        assertEquals("B's waiting placement never moved A's notebook", f.id, a.store.notebook(n.id)?.folderId)
+        share(listOf(a.service.rootOfFolder(f.id)), a, b)
+        val fb = folder(b, "Clases")!!
+        assertEquals(fb.id, b.store.notebook(nb.id)?.folderId)
+        assertTrue(b.service.engine.reviews().isEmpty())
+        val again = run(b, a)
+        assertEquals("adopting the folder is not a new edit", 0, again.first.sent.size)
+        assertEquals(f.id, a.store.notebook(n.id)?.folderId)
+    }
+
+    @Test fun moveToRootPropagatesInLibraryGrant() {
+        val a = lib("a")
+        val b = lib("b")
+        pair(a, b)
+        val f = a.store.createFolder("Carpeta")
+        val n = a.store.createNotebook(title = "Movida", folderId = f.id)
+        val m = a.store.createNotebook(title = "Quieta", folderId = f.id)
+        share(listOf(a.service.libraryRoot()), a, b)
+        val fb = folder(b, "Carpeta")!!
+        val nb = b.notebooks("Movida").first()
+        assertEquals(fb.id, nb.folderId)
+
+        a.store.moveNotebook(n.id, null)
+        run(a, b)
+        assertNull("the move to the root propagated", b.store.notebook(nb.id)?.folderId)
+        assertEquals(fb.id, b.notebooks("Quieta").first().folderId)
+
+        val mb = b.notebooks("Quieta").first()
+        b.store.moveNotebook(mb.id, null)
+        run(b, a)
+        assertNull(a.store.notebook(m.id)?.folderId)
+        val again = run(a, b)
+        assertEquals(0L, again.first.bytesIn + again.first.bytesOut)
+    }
+
+    @Test fun remoteFolderDeleteSparesConcurrentWork() {
+        val a = lib("a")
+        val b = lib("b")
+        pair(a, b)
+        val f = a.store.createFolder("Compartida")
+        val edited = a.store.createNotebook(title = "Editada", folderId = f.id)
+        val plain = a.store.createNotebook(title = "Intacta", folderId = f.id)
+        share(listOf(a.service.rootOfFolder(f.id)), a, b)
+        val fb = folder(b, "Compartida")!!
+        val local = b.store.createNotebook(title = "Solo B", folderId = fb.id)
+        val editedB = b.notebooks("Editada").first()
+        val plainB = b.notebooks("Intacta").first()
+        b.addStroke(editedB)
+        a.store.trashFolder(f.id)
+        assertNotNull(a.store.notebook(edited.id)?.deletedAt)
+        assertNotNull(a.store.notebook(plain.id)?.deletedAt)
+
+        val (x, y) = session(a, b)
+        assertEquals(SyncSessionSummary.End.Done, x.end)
+        assertEquals(SyncSessionSummary.End.Done, y.end)
+        assertNotNull("the folder itself is trashed", b.store.folder(fb.id)?.deletedAt)
+        assertNotNull("a notebook the sender deleted, unchanged here, follows its own delete", b.store.notebook(plainB.id)?.deletedAt)
+        assertNull("concurrent work is not trashed", b.store.notebook(editedB.id)?.deletedAt)
+        assertEquals(1, b.elementCount(editedB))
+        assertNull("never shared with the sender: kept", b.store.notebook(local.id)?.deletedAt)
+        assertNull("moved out of the trashed folder", b.store.notebook(local.id)?.folderId)
+        assertEquals("ok", b.store.integrityCheck())
+    }
+}

@@ -70,6 +70,21 @@ public final class LibretaSyncService {
         adapter = LibretaSyncAdapter(store: store, sql: sql, ids: SyncStoreIDMap(store: engine), allocator: allocator, probe: probe)
         freeSpace = SyncVolumeFreeSpace(url: store.syncStagingURL.deletingLastPathComponent())
         hooks.service = self
+        adapter.scope = { [weak self] in try self?.scopeDocuments() ?? [] }
+    }
+
+    /// Documents in the scope of any live grant (proposed, approved here or active) with any peer, plus the library ID
+    /// when a grant covers the whole library (then root placement is visible). Export widens visibility with it.
+    public func scopeDocuments() throws -> Set<WireUUID> {
+        var out = Set<WireUUID>()
+        for peer in try engine.peers() {
+            for g in try engine.grants(peer: peer.pin) where g.state != .revoked {
+                let roots = g.outgoing + g.incoming
+                if roots.contains(where: { $0.id == LibretaSyncExporter.libraryID }) { out.insert(LibretaSyncExporter.libraryID) }
+                out.formUnion(try adapter.documents(in: roots))
+            }
+        }
+        return out
     }
 
     /// Private, persistent staging for incoming objects (resume survives a restart).
@@ -113,7 +128,7 @@ public final class LibretaSyncService {
     // MARK: Selection
 
     public func libraryRoot() throws -> SyncMessage.SubscribeRoot {
-        SyncMessage.SubscribeRoot(id: try adapter.exporter.logical(LibretaSyncKind.library, "library"), recursive: true)
+        SyncMessage.SubscribeRoot(id: LibretaSyncExporter.libraryID, recursive: true)
     }
 
     public func root(notebook id: String) throws -> SyncMessage.SubscribeRoot {

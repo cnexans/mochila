@@ -55,10 +55,22 @@ class LibretaSyncAdapter(
     /** Review inputs, resolution, trash and duplicate links (M26–M28). */
     val reviews = LibretaSyncReviews(applier)
 
+    /**
+     * Documents any peer of this device may see: the union of its live grants (set by [LibretaSyncService]). The engine
+     * captures one revision per change for all peers and passes only the document itself as visible, so export widens
+     * visibility with this set: a folder or notebook placed in a granted folder keeps its parent (WIRE.md «Libreta
+     * documents»). Parents outside every grant stay redacted.
+     */
+    @Volatile var scope: (() -> Set<WireUuid>)? = null
+
+    /** The scope computed at the start of the current capture ([changes]), reused by its exports. */
+    @Volatile private var capturedScope: Set<WireUuid>? = null
+
     /** Creates the adapter tables and turns change capture on (idempotent; never run by a migration). */
     fun enable() {
         store.syncCreateAdapterTables()
         sql.execute(SCHEMA, emptyList())
+        sql.execute(SCOPE_SCHEMA, emptyList())
         if (!store.isSyncTrackingEnabled) store.enableSyncTracking()
         reviews.enable()
     }
@@ -79,7 +91,39 @@ class LibretaSyncAdapter(
     }
 
     override fun generation(): Long = store.syncGeneration()
-    override fun changes(since: Long): SyncChangeFeed = exporter.changes(since)
+    override fun changes(since: Long): SyncChangeFeed {
+        capturedScope = null
+        scope?.let { s ->
+            val current = s()
+            markScopeChange(current)
+            capturedScope = current
+        }
+        return exporter.changes(since)
+    }
+
+    /**
+     * When the scope changed since the last capture, marks every document in the old or new scope dirty, so the next
+     * capture exports them again with the new visibility (a notebook captured before its folder was granted gains its
+     * `folderId`). Unchanged exports are skipped by the engine, so this costs only the re-export.
+     */
+    internal fun markScopeChange(current: Set<WireUuid>) {
+        val stored = sql.query("SELECT doc FROM libreta_sync_scope", emptyList()).mapNotNull { it.text("doc")?.let(WireUuid::parse) }.toSet()
+        if (stored == current) return
+        sql.transaction {
+            for (doc in stored + current) {
+                val (kind, local) = exporter.native(doc) ?: continue
+                sql.execute(
+                    """
+                    INSERT INTO sync_dirty (doc_kind, native_id, generation) VALUES (?, ?, (SELECT value FROM sync_generation) + 1)
+                    ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation
+                    """.trimIndent(),
+                    listOf(SyncSqlValue.Text(kind.raw), SyncSqlValue.Text(local)),
+                )
+            }
+            sql.execute("DELETE FROM libreta_sync_scope", emptyList())
+            for (doc in current) sql.execute("INSERT INTO libreta_sync_scope (doc) VALUES (?)", listOf(SyncSqlValue.Text(doc.value)))
+        }
+    }
 
     internal fun keep(payloads: Map<Sha256Hex, ByteArray>) {
         for ((hash, data) in payloads) {
@@ -95,7 +139,8 @@ class LibretaSyncAdapter(
             .firstOrNull()?.blob("payload")
 
     override fun export(doc: WireUuid, rev: WireUuid, parents: List<WireUuid>, author: WireUuid, visibility: SyncVisibility): SyncExportedRevision {
-        val r = exporter.export(doc, rev, parents, author, visibility)
+        val widened = (capturedScope ?: scope?.invoke())?.let { SyncVisibility(visibility.documents + it) } ?: visibility
+        val r = exporter.export(doc, rev, parents, author, widened)
         keep(r.records)
         return r
     }
@@ -154,6 +199,7 @@ class LibretaSyncAdapter(
 
     companion object {
         const val SCHEMA = "CREATE TABLE IF NOT EXISTS libreta_sync_objects (hash TEXT PRIMARY KEY NOT NULL, payload BLOB NOT NULL)"
+        const val SCOPE_SCHEMA = "CREATE TABLE IF NOT EXISTS libreta_sync_scope (doc TEXT PRIMARY KEY NOT NULL)"
 
         val SUPPORTED_TYPES: List<String> =
             (SyncStructure.entries.map { it.syncTypeID } + ElementKind.entries.map { it.syncTypeID })

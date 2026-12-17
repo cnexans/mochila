@@ -16,6 +16,7 @@ import dev.libreta.core.notebook
 import dev.libreta.core.pages
 import dev.libreta.core.requireAsset
 import dev.libreta.core.syncChanges
+import dev.libreta.core.syncAllDocuments
 import dev.libreta.core.syncLiveDocuments
 import dev.libreta.core.syncNotebookBytes
 import dev.libreta.core.syncTypeID
@@ -32,6 +33,7 @@ import dev.mochila.sync.SyncMessage
 import dev.mochila.sync.SyncRecordDescriptor
 import dev.mochila.sync.SyncRoot
 import dev.mochila.sync.SyncRootKind
+import dev.mochila.sync.SyncSqlValue
 import dev.mochila.sync.SyncVisibility
 import dev.mochila.sync.WireUuid
 import dev.mochila.sync.digest
@@ -60,6 +62,36 @@ class LibretaSyncExporter(
     val ids: LibretaSyncIdMap,
     val allocator: LibretaSyncIdAllocator = LibretaSyncIdAllocator.random,
 ) {
+    internal val sql = LibretaSyncSql(store)
+
+    private fun hasWaitingTable(): Boolean =
+        sql.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'libreta_sync_pending_parents'", emptyList()).isNotEmpty()
+
+    /** The folder a received document waits for, if any: its export names that folder, not the placement it waits at. */
+    internal fun waitingParent(kind: SyncDocumentKind, local: String): WireUuid? {
+        if (!hasWaitingTable()) return null
+        return sql.query(
+            "SELECT parent FROM libreta_sync_pending_parents WHERE kind = ? AND native_id = ?",
+            listOf(SyncSqlValue.Text(kind.raw), SyncSqlValue.Text(local)),
+        ).firstOrNull()?.text("parent")?.let(WireUuid::parse)
+    }
+
+    /**
+     * Received documents waiting for a folder that has not arrived ([LibretaSyncApplier]), by that folder's logical ID.
+     * A grant on the folder covers them already, so the folder's revision is accepted where they wait.
+     */
+    internal fun waiting(): Map<WireUuid, List<Pair<SyncDocumentKind, String>>> {
+        if (!hasWaitingTable()) return emptyMap()
+        val out = HashMap<WireUuid, MutableList<Pair<SyncDocumentKind, String>>>()
+        for (r in sql.query("SELECT kind, native_id, parent FROM libreta_sync_pending_parents", emptyList())) {
+            val kind = SyncDocumentKind.entries.firstOrNull { it.raw == r.text("kind") } ?: continue
+            val id = r.text("native_id") ?: continue
+            val parent = r.text("parent")?.let(WireUuid::parse) ?: continue
+            out.getOrPut(parent) { ArrayList() } += kind to id
+        }
+        return out
+    }
+
     /** The logical ID of a native row, allocated and mapped on first use. */
     fun logical(kind: String, local: String): WireUuid {
         ids.logicalId(kind, local)?.let { return it }
@@ -88,10 +120,8 @@ class LibretaSyncExporter(
 
     internal fun folderRecords(f: Folder, doc: WireUuid, visibility: SyncVisibility?): List<LibretaSyncRecord> {
         var parent: JsonValue = JsonValue.Null
-        f.parentId?.let {
-            val l = logical(LibretaSyncKind.FOLDER, it)
-            if (visibility?.contains(l) != false) parent = JsonValue.Str(l.value)
-        }
+        val p = waitingParent(SyncDocumentKind.FOLDER, f.id) ?: f.parentId?.let { logical(LibretaSyncKind.FOLDER, it) } ?: LIBRARY_ID
+        if (visibility?.contains(p) != false) parent = JsonValue.Str(p.value)
         val json = jsonObj("id" to doc.value.json, "title" to f.title.json, "parentId" to parent)
         return listOf(LibretaSyncRecord(doc, SyncStructure.FOLDER.syncTypeID, payload(json), emptyList(), emptyList()))
     }
@@ -99,10 +129,8 @@ class LibretaSyncExporter(
     internal fun notebookRecords(n: Notebook, doc: WireUuid, visibility: SyncVisibility?): List<LibretaSyncRecord> {
         val records = ArrayList<LibretaSyncRecord>()
         var folder: JsonValue = JsonValue.Null
-        n.folderId?.let {
-            val l = logical(LibretaSyncKind.FOLDER, it)
-            if (visibility?.contains(l) != false) folder = JsonValue.Str(l.value)
-        }
+        val f = waitingParent(SyncDocumentKind.NOTEBOOK, n.id) ?: n.folderId?.let { logical(LibretaSyncKind.FOLDER, it) } ?: LIBRARY_ID
+        if (visibility?.contains(f) != false) folder = JsonValue.Str(f.value)
         val nbJson = jsonObj(
             "id" to doc.value.json, "title" to n.title.json, "cover" to n.cover.json, "defaultPaper" to n.defaultPaper.json,
             "createdAt" to n.createdAt.json, "updatedAt" to n.updatedAt.json, "sortKey" to n.sortKey.json, "folderId" to folder,
@@ -182,7 +210,7 @@ class LibretaSyncExporter(
     /** The library root plus every live folder and notebook, for ROOTS and the selection UI. */
     fun roots(): List<SyncRoot> {
         val (folders, notebooks) = store.syncLiveDocuments()
-        val library = logical(LibretaSyncKind.LIBRARY, "library")
+        val library = LIBRARY_ID
         val out = ArrayList<SyncRoot>()
         var total = 0L
         for (f in folders) {
@@ -202,18 +230,43 @@ class LibretaSyncExporter(
         return listOf(SyncRoot(library, SyncRootKind.LIBRARY, "Biblioteca", null, total)) + out
     }
 
-    /** Live documents under the roots (recursive roots include current descendants), deduplicated and sorted. */
+    /**
+     * Documents under the roots (recursive roots include current descendants), deduplicated and sorted. Trashed documents
+     * that were already synced stay covered, so their deletes reach the peer and the peer's revisions for them are
+     * compared instead of refused.
+     */
     fun documents(roots: List<SyncMessage.SubscribeRoot>): List<WireUuid> {
-        val (folders, notebooks) = store.syncLiveDocuments()
-        val library = logical(LibretaSyncKind.LIBRARY, "library")
-        val children = folders.groupBy({ it.parentId }, { it.id })
-        val notebooksIn = notebooks.groupBy({ it.folderId }, { it.id })
+        val (folders, notebooks) = store.syncAllDocuments()
+        val library = LIBRARY_ID
+        val children = folders.groupBy { it.parentId }
+        val notebooksIn = notebooks.groupBy { it.folderId }
+        val waiting = waiting()
+        val folderById = folders.associateBy { it.id }
+        val notebookById = notebooks.associateBy { it.id }
         val out = HashSet<WireUuid>()
+        fun add(kind: String, local: String, live: Boolean) {
+            if (live) out += logical(kind, local) else ids.logicalId(kind, local)?.let { out += it }
+        }
+        val expanded = HashSet<String?>()
+        lateinit var expandWaiting: (WireUuid) -> Unit
         fun expand(folder: String?) {
-            for (n in notebooksIn[folder].orEmpty()) out += logical(LibretaSyncKind.NOTEBOOK, n)
+            if (!expanded.add(folder)) return
+            for (n in notebooksIn[folder].orEmpty()) add(LibretaSyncKind.NOTEBOOK, n.id, n.deletedAt == null)
             for (f in children[folder].orEmpty()) {
-                out += logical(LibretaSyncKind.FOLDER, f)
-                expand(f)
+                add(LibretaSyncKind.FOLDER, f.id, f.deletedAt == null)
+                expand(f.id)
+            }
+            if (folder != null) ids.logicalId(LibretaSyncKind.FOLDER, folder)?.let { expandWaiting(it) }
+        }
+        expandWaiting = { parent ->
+            for ((kind, id) in waiting[parent].orEmpty()) {
+                when (kind) {
+                    SyncDocumentKind.NOTEBOOK -> notebookById[id]?.let { add(LibretaSyncKind.NOTEBOOK, id, it.deletedAt == null) }
+                    SyncDocumentKind.FOLDER -> folderById[id]?.let {
+                        add(LibretaSyncKind.FOLDER, id, it.deletedAt == null)
+                        expand(id)
+                    }
+                }
             }
         }
         for (r in roots) {
@@ -221,13 +274,19 @@ class LibretaSyncExporter(
                 expand(null)
                 continue
             }
-            val (kind, local) = native(r.id) ?: continue
+            val native = native(r.id)
+            if (native == null) {
+                // A folder that has not arrived yet: what already waits for it.
+                if (r.recursive) expandWaiting(r.id)
+                continue
+            }
+            val (kind, local) = native
             when (kind) {
-                SyncDocumentKind.FOLDER -> if (folders.any { it.id == local }) {
+                SyncDocumentKind.FOLDER -> if (folderById.containsKey(local)) {
                     out += r.id
                     if (r.recursive) expand(local)
                 }
-                SyncDocumentKind.NOTEBOOK -> if (notebooks.any { it.id == local }) out += r.id
+                SyncDocumentKind.NOTEBOOK -> if (notebookById.containsKey(local)) out += r.id
             }
         }
         return out.sorted()
@@ -241,6 +300,16 @@ class LibretaSyncExporter(
 
     companion object {
         const val APP = "libreta"
+
+        /**
+         * The library's logical ID, the same on every device (RFC «Library scope unions both libraries»): a peer's
+         * library root names this library too. As a `parentId` or `folderId` it means «at the library root», sent only
+         * when the library is visible; null stays «parent redacted» (WIRE.md «Libreta documents»).
+         */
+        val LIBRARY_ID: WireUuid = LibretaSyncIdAllocator.derived("libreta.library")
+
+        const val PENDING_SCHEMA = """CREATE TABLE IF NOT EXISTS libreta_sync_pending_parents (
+            kind TEXT NOT NULL, native_id TEXT NOT NULL, parent TEXT NOT NULL, PRIMARY KEY (kind, native_id))"""
 
         fun pdfRecordId(notebook: WireUuid, hash: String): WireUuid =
             LibretaSyncIdAllocator.derived("libreta.pdf:${notebook.value}:$hash")

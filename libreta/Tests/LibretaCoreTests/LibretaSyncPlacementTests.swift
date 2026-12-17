@@ -1,0 +1,192 @@
+import XCTest
+@_spi(Lecturas) @_spi(Sync) @testable import LibretaCore
+import LibretaSync
+import MochilaSyncCore
+
+/// Folder placement across a sync (WIRE.md «Libreta documents»): recursive folder grants keep the hierarchy, a parent
+/// that has not arrived is waited for instead of created as a placeholder, a move to the library root propagates in a
+/// library grant, and a remote folder delete trashes only that folder.
+final class LibretaSyncPlacementTests: XCTestCase {
+    var root: URL!
+
+    override func setUpWithError() throws {
+        root = FileManager.default.temporaryDirectory.appendingPathComponent("libreta-sync-placement-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws { try? FileManager.default.removeItem(at: root) }
+
+    func pair(_ a: SyncLibrary, _ b: SyncLibrary) throws {
+        try a.service.trust(b.peer)
+        try b.service.trust(a.peer)
+    }
+
+    func run(_ a: SyncLibrary, _ b: SyncLibrary, file: StaticString = #filePath, line: UInt = #line) async -> (SyncSessionSummary, SyncSessionSummary) {
+        let (ta, tb) = SyncMemoryTransport.pair(initiatorPin: a.pin, responderPin: b.pin)
+        async let ra = a.service.round(over: ta, localPin: a.pin)
+        async let rb = b.service.round(over: tb, localPin: b.pin)
+        let (x, y) = await (ra, rb)
+        XCTAssertEqual(x.end, .done, file: file, line: line)
+        XCTAssertEqual(y.end, .done, file: file, line: line)
+        for o in Array(x.sent.values) + Array(x.received.values) + Array(y.sent.values) + Array(y.received.values) {
+            XCTAssertEqual(o, .committed, "no conflict or rejection", file: file, line: line)
+        }
+        return (x, y)
+    }
+
+    func share(_ roots: [SyncMessage.SubscribeRoot], from a: SyncLibrary, to b: SyncLibrary) async throws {
+        try a.service.propose(peer: b.pin, roots: roots)
+        try b.service.approve(peer: a.pin)
+        _ = await run(a, b)
+        XCTAssertEqual(try a.grant(b.peer)?.state, .active)
+    }
+
+    func folder(_ lib: SyncLibrary, _ title: String) throws -> Folder? {
+        try lib.store.allFolders().first { $0.title == title && $0.deletedAt == nil }
+    }
+
+    /// PRD «Folder and its entire subtree»: a recursive folder grant keeps folder, subfolder and notebook placement on
+    /// the receiver, also for a notebook captured before the folder was granted (it was shared alone with another peer
+    /// first), and an edit on the receiver comes back without moving anything.
+    func testRecursiveFolderGrantKeepsPlacement() async throws {
+        let a = try SyncLibrary("a", root: root), b = try SyncLibrary("b", root: root), c = try SyncLibrary("c", root: root)
+        try pair(a, b)
+        try pair(a, c)
+        let f = try a.store.createFolder(title: "Facultad")
+        let g = try a.store.createFolder(title: "Física", parentId: f.id)
+        let n1 = try a.store.createNotebook(title: "Álgebra", folderId: f.id)
+        let n2 = try a.store.createNotebook(title: "Óptica", folderId: g.id)
+        try a.addStroke(n2)
+        _ = try a.store.createNotebook(title: "Privada")
+
+        // N2 alone with C first: captured with its folder redacted.
+        try await share([try a.service.root(notebook: n2.id)], from: a, to: c)
+        XCTAssertNil(try c.notebooks(titled: "Óptica").first?.folderId)
+        XCTAssertTrue(try c.store.allFolders().isEmpty, "no placeholder for a redacted folder")
+
+        try await share([try a.service.root(folder: f.id)], from: a, to: b)
+        let fb = try XCTUnwrap(folder(b, "Facultad"))
+        let gb = try XCTUnwrap(folder(b, "Física"))
+        XCTAssertNil(fb.parentId, "the granted folder's own parent is redacted: root")
+        XCTAssertEqual(gb.parentId, fb.id)
+        XCTAssertEqual(try b.notebooks(titled: "Álgebra").first?.folderId, fb.id)
+        let n2b = try XCTUnwrap(b.notebooks(titled: "Óptica").first)
+        XCTAssertEqual(n2b.folderId, gb.id)
+        XCTAssertEqual(try b.elementCount(n2b), 1)
+        XCTAssertTrue(try b.notebooks(titled: "Privada").isEmpty)
+        XCTAssertEqual(try b.store.allFolders().count, 2, "no placeholder folders")
+
+        // Edit on B; it comes back to A with placement intact, and nothing echoes.
+        try b.addStroke(n2b, x: 90)
+        _ = await run(b, a)
+        XCTAssertEqual(try a.elementCount(n2), 2)
+        XCTAssertEqual(try a.store.notebook(n2.id)?.folderId, g.id)
+        XCTAssertEqual(try a.store.notebook(n1.id)?.folderId, f.id)
+        XCTAssertEqual(try a.store.folder(g.id)?.parentId, f.id)
+        let again = await run(a, b)
+        XCTAssertEqual(again.0.bytesIn + again.0.bytesOut, 0)
+        // C learns the folder-placed revision without getting a placeholder for the folder it cannot see.
+        _ = await run(a, c)
+        XCTAssertEqual(try c.notebooks(titled: "Óptica").first.map(c.elementCount), 2)
+        XCTAssertTrue(try c.store.allFolders().isEmpty, "a parent outside C's grant is never created as a placeholder")
+        XCTAssertNil(try c.notebooks(titled: "Óptica").first?.folderId)
+    }
+
+    /// A notebook whose folder has not arrived waits at its placement; when the folder's own revision arrives later, it
+    /// is adopted under it, and the waiting is never captured as a local revision (no conflict with the owner).
+    func testNotebookWaitsForItsFolderWithoutPlaceholder() async throws {
+        let a = try SyncLibrary("a", root: root), b = try SyncLibrary("b", root: root), c = try SyncLibrary("c", root: root)
+        try pair(a, b)
+        try pair(a, c)
+        let f = try a.store.createFolder(title: "Clases")
+        let n = try a.store.createNotebook(title: "Apuntes", folderId: f.id)
+        // F is visible to C, so N's revision names it; B gets only N.
+        try await share([try a.service.root(folder: f.id)], from: a, to: c)
+        try await share([try a.service.root(notebook: n.id)], from: a, to: b)
+        let nb = try XCTUnwrap(b.notebooks(titled: "Apuntes").first)
+        XCTAssertNil(nb.folderId)
+        XCTAssertTrue(try b.store.allFolders().isEmpty, "no placeholder")
+        // B edits while waiting, then A widens B's grant to the folder: N moves under it, no conflict.
+        try b.addStroke(nb)
+        _ = await run(b, a)
+        XCTAssertEqual(try a.store.notebook(n.id)?.folderId, f.id, "B's waiting placement never moved A's notebook")
+        try await share([try a.service.root(folder: f.id)], from: a, to: b)
+        let fb = try XCTUnwrap(folder(b, "Clases"))
+        XCTAssertEqual(try b.store.notebook(nb.id)?.folderId, fb.id)
+        XCTAssertTrue(try b.service.engine.reviews().isEmpty)
+        let again = await run(b, a)
+        XCTAssertEqual(again.0.sent.count, 0, "adopting the folder is not a new edit")
+        XCTAssertEqual(try a.store.notebook(n.id)?.folderId, f.id)
+    }
+
+    /// PRD «moves inside a selected tree propagate»: in a library grant, a move to the library root reaches the peer
+    /// (the library ID is the same on every device and means the root), both ways.
+    func testMoveToRootPropagatesInLibraryGrant() async throws {
+        let a = try SyncLibrary("a", root: root), b = try SyncLibrary("b", root: root)
+        try pair(a, b)
+        let f = try a.store.createFolder(title: "Carpeta")
+        let n = try a.store.createNotebook(title: "Movida", folderId: f.id)
+        let m = try a.store.createNotebook(title: "Quieta", folderId: f.id)
+        try await share([try a.service.libraryRoot()], from: a, to: b)
+        let fb = try XCTUnwrap(folder(b, "Carpeta"))
+        let nb = try XCTUnwrap(b.notebooks(titled: "Movida").first)
+        XCTAssertEqual(nb.folderId, fb.id)
+
+        try a.store.moveNotebook(n.id, to: nil)
+        _ = await run(a, b)
+        XCTAssertNil(try b.store.notebook(nb.id)?.folderId, "the move to the root propagated")
+        XCTAssertEqual(try b.notebooks(titled: "Quieta").first?.folderId, fb.id)
+
+        // B's library is in the same grant: B's move to the root comes back too.
+        let mb = try XCTUnwrap(b.notebooks(titled: "Quieta").first)
+        try b.store.moveNotebook(mb.id, to: nil)
+        _ = await run(b, a)
+        XCTAssertNil(try a.store.notebook(m.id)?.folderId)
+        let again = await run(a, b)
+        XCTAssertEqual(again.0.bytesIn + again.0.bytesOut, 0)
+    }
+
+    /// RFC «Deletion and restore»: a remote folder delete trashes that folder only. Notebooks the sender also deleted
+    /// arrive as their own deletes; one with concurrent local edits is held (not trashed), and one the sender never
+    /// had stays live, moved to the folder's parent.
+    func testRemoteFolderDeleteSparesConcurrentWork() async throws {
+        let a = try SyncLibrary("a", root: root), b = try SyncLibrary("b", root: root)
+        try pair(a, b)
+        let f = try a.store.createFolder(title: "Compartida")
+        let edited = try a.store.createNotebook(title: "Editada", folderId: f.id)
+        let plain = try a.store.createNotebook(title: "Intacta", folderId: f.id)
+        try await share([try a.service.root(folder: f.id)], from: a, to: b)
+        let fb = try XCTUnwrap(folder(b, "Compartida"))
+        // B's own notebook in the shared folder, never sent yet, and a concurrent edit.
+        let local = try b.store.createNotebook(title: "Solo B", folderId: fb.id)
+        let editedB = try XCTUnwrap(b.notebooks(titled: "Editada").first)
+        try b.addStroke(editedB)
+        // B's edit is captured at the start of the next session, the one that brings A's delete.
+        try a.store.trashFolder(f.id)
+        XCTAssertNotNil(try a.store.notebook(edited.id)?.deletedAt)
+        XCTAssertNotNil(try a.store.notebook(plain.id)?.deletedAt)
+
+        let (ta, tb) = SyncMemoryTransport.pair(initiatorPin: a.pin, responderPin: b.pin)
+        async let ra = a.service.round(over: ta, localPin: a.pin)
+        async let rb = b.service.round(over: tb, localPin: b.pin)
+        let (x, y) = await (ra, rb)
+        XCTAssertEqual(x.end, .done)
+        XCTAssertEqual(y.end, .done)
+
+        XCTAssertNotNil(try b.store.folder(fb.id)?.deletedAt, "the folder itself is trashed")
+        XCTAssertNotNil(try b.store.notebook(try XCTUnwrap(b.store.allNotebooksForTest(titled: "Intacta")).id)?.deletedAt,
+                        "a notebook the sender deleted, unchanged here, follows its own delete")
+        XCTAssertNil(try b.store.notebook(editedB.id)?.deletedAt, "concurrent work is not trashed")
+        XCTAssertEqual(try b.elementCount(editedB), 1)
+        XCTAssertNil(try b.store.notebook(local.id)?.deletedAt, "never shared with the sender: kept")
+        XCTAssertNil(try b.store.notebook(local.id)?.folderId, "moved out of the trashed folder")
+        XCTAssertEqual(try b.store.integrityCheck(), "ok")
+    }
+}
+
+extension LibretaStore {
+    /// A notebook by title, trashed ones included.
+    func allNotebooksForTest(titled title: String) throws -> Notebook? {
+        try db.query("SELECT id FROM notebooks WHERE title = ?", [title]).compactMap { $0.string("id") }.compactMap { try notebook($0) }.first
+    }
+}
