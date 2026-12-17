@@ -106,8 +106,11 @@ public final class LibretaSyncExporter {
 
     func folderRecords(_ f: Folder, doc: WireUUID, visibility: SyncVisibility?) throws -> [LibretaSyncRecord] {
         var parent: JSONValue = .null
-        let p = try waitingParent(.folder, f.id) ?? f.parentId.map { try logical(LibretaSyncKind.folder, $0) } ?? Self.libraryID
-        if visibility?.contains(p) ?? true { parent = .string(p.string) }
+        // A waiting parent came from the peer's own revision: naming it leaks nothing and keeps the export stable when
+        // the folder later becomes visible (adopting it is not a new edit).
+        let waiting = try waitingParent(.folder, f.id)
+        let p = try waiting ?? f.parentId.map { try logical(LibretaSyncKind.folder, $0) } ?? Self.libraryID
+        if waiting != nil || (visibility?.contains(p) ?? true) { parent = .string(p.string) }
         let json: JSONValue = .object(["id": .string(doc.string), "title": .string(f.title), "parentId": parent])
         return [LibretaSyncRecord(id: doc, type: SyncStructure.folder.syncTypeID, payload: Self.payload(json), refs: [], assets: [])]
     }
@@ -115,8 +118,9 @@ public final class LibretaSyncExporter {
     func notebookRecords(_ n: Notebook, doc: WireUUID, visibility: SyncVisibility?) throws -> [LibretaSyncRecord] {
         var records: [LibretaSyncRecord] = []
         var folder: JSONValue = .null
-        let f = try waitingParent(.notebook, n.id) ?? n.folderId.map { try logical(LibretaSyncKind.folder, $0) } ?? Self.libraryID
-        if visibility?.contains(f) ?? true { folder = .string(f.string) }
+        let waiting = try waitingParent(.notebook, n.id)
+        let f = try waiting ?? n.folderId.map { try logical(LibretaSyncKind.folder, $0) } ?? Self.libraryID
+        if waiting != nil || (visibility?.contains(f) ?? true) { folder = .string(f.string) }
         let nbJSON: JSONValue = .object([
             "id": .string(doc.string), "title": .string(n.title), "cover": n.cover.json, "defaultPaper": n.defaultPaper.json,
             "createdAt": .int64(n.createdAt), "updatedAt": .int64(n.updatedAt), "sortKey": .string(n.sortKey), "folderId": folder,

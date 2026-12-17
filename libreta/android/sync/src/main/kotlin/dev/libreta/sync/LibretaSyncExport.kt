@@ -120,8 +120,10 @@ class LibretaSyncExporter(
 
     internal fun folderRecords(f: Folder, doc: WireUuid, visibility: SyncVisibility?): List<LibretaSyncRecord> {
         var parent: JsonValue = JsonValue.Null
-        val p = waitingParent(SyncDocumentKind.FOLDER, f.id) ?: f.parentId?.let { logical(LibretaSyncKind.FOLDER, it) } ?: LIBRARY_ID
-        if (visibility?.contains(p) != false) parent = JsonValue.Str(p.value)
+        // A waiting parent came from the peer's own revision: always named (Swift twin documents it).
+        val waiting = waitingParent(SyncDocumentKind.FOLDER, f.id)
+        val p = waiting ?: f.parentId?.let { logical(LibretaSyncKind.FOLDER, it) } ?: LIBRARY_ID
+        if (waiting != null || visibility?.contains(p) != false) parent = JsonValue.Str(p.value)
         val json = jsonObj("id" to doc.value.json, "title" to f.title.json, "parentId" to parent)
         return listOf(LibretaSyncRecord(doc, SyncStructure.FOLDER.syncTypeID, payload(json), emptyList(), emptyList()))
     }
@@ -129,8 +131,9 @@ class LibretaSyncExporter(
     internal fun notebookRecords(n: Notebook, doc: WireUuid, visibility: SyncVisibility?): List<LibretaSyncRecord> {
         val records = ArrayList<LibretaSyncRecord>()
         var folder: JsonValue = JsonValue.Null
-        val f = waitingParent(SyncDocumentKind.NOTEBOOK, n.id) ?: n.folderId?.let { logical(LibretaSyncKind.FOLDER, it) } ?: LIBRARY_ID
-        if (visibility?.contains(f) != false) folder = JsonValue.Str(f.value)
+        val waiting = waitingParent(SyncDocumentKind.NOTEBOOK, n.id)
+        val f = waiting ?: n.folderId?.let { logical(LibretaSyncKind.FOLDER, it) } ?: LIBRARY_ID
+        if (waiting != null || visibility?.contains(f) != false) folder = JsonValue.Str(f.value)
         val nbJson = jsonObj(
             "id" to doc.value.json, "title" to n.title.json, "cover" to n.cover.json, "defaultPaper" to n.defaultPaper.json,
             "createdAt" to n.createdAt.json, "updatedAt" to n.updatedAt.json, "sortKey" to n.sortKey.json, "folderId" to folder,
