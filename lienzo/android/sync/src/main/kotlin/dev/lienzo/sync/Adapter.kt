@@ -216,12 +216,24 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
         return out
     }
 
+    /** Record payloads from the objects table; assets read only in the requested range (twin of Adapter.swift). */
     override fun readObject(hash: Sha256Hex, offset: Long, length: Int): ByteArray {
-        val data = ids.obj(hash) ?: if (store.asset(hash.value) != null) store.assetData(hash.value) else null
-            ?: throw SyncAdapterException(SyncErrorCode.UNAUTHORIZED, "object")
-        if (offset < 0 || length < 0 || offset > data.size) throw SyncAdapterException(SyncErrorCode.PROTOCOL, "offset")
-        val end = minOf(data.size.toLong(), offset + length).toInt()
-        return data.copyOfRange(offset.toInt(), end)
+        if (offset < 0 || length < 0) throw SyncAdapterException(SyncErrorCode.PROTOCOL, "offset")
+        ids.obj(hash)?.let { data ->
+            if (offset > data.size) throw SyncAdapterException(SyncErrorCode.PROTOCOL, "offset")
+            return data.copyOfRange(offset.toInt(), minOf(data.size.toLong(), offset + length).toInt())
+        }
+        if (store.asset(hash.value) == null) throw SyncAdapterException(SyncErrorCode.UNAUTHORIZED, "object")
+        val file = store.assetFile(hash.value)
+        if (!file.isFile) throw SyncAdapterException(SyncErrorCode.INVALID_OBJECT, "object")
+        java.io.RandomAccessFile(file, "r").use { raf ->
+            val size = raf.length()
+            if (offset > size) throw SyncAdapterException(SyncErrorCode.PROTOCOL, "offset")
+            val out = ByteArray(minOf(length.toLong(), size - offset).toInt())
+            raf.seek(offset)
+            raf.readFully(out)
+            return out
+        }
     }
 
     override fun holds(hash: Sha256Hex): Boolean {

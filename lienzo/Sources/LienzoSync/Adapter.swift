@@ -213,17 +213,24 @@ public final class LienzoSyncAdapter: SyncAdapter {
         return out
     }
 
+    /// Record payloads come from the small objects table; assets are read only in the requested range (the engine asks
+    /// once per frame, so loading the whole file each time made a large image cost quadratic I/O).
     public func readObject(_ hash: SHA256Hex, offset: Int, length: Int) throws -> Data {
-        let data: Data
+        guard offset >= 0, length >= 0 else { throw SyncAdapterError(.protocolViolation, "offset") }
         if let record = try ids.object(hash) {
-            data = record
-        } else if try store.asset(hash.string) != nil {
-            data = try store.assetData(hash.string)
-        } else {
-            throw SyncAdapterError(.unauthorized, "object")
+            guard offset <= record.count else { throw SyncAdapterError(.protocolViolation, "offset") }
+            return record.subdata(in: offset..<min(record.count, offset + length))
         }
-        guard offset >= 0, length >= 0, offset <= data.count else { throw SyncAdapterError(.protocolViolation, "offset") }
-        return data.subdata(in: offset..<min(data.count, offset + length))
+        guard try store.asset(hash.string) != nil else { throw SyncAdapterError(.unauthorized, "object") }
+        let handle: FileHandle
+        do { handle = try FileHandle(forReadingFrom: store.assetURL(hash.string)) } catch {
+            throw SyncAdapterError(.invalidObject, "object")
+        }
+        defer { try? handle.close() }
+        let size = try handle.seekToEnd()
+        guard UInt64(offset) <= size else { throw SyncAdapterError(.protocolViolation, "offset") }
+        try handle.seek(toOffset: UInt64(offset))
+        return try handle.read(upToCount: min(length, Int(size) - offset)) ?? Data()
     }
 
     public func holds(_ hash: SHA256Hex) throws -> Bool {
