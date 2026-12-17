@@ -188,6 +188,12 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
     /// The bound listener port while listening.
     public var listeningPort: UInt16? { lock.withLock { port } }
 
+    /// Services discovery currently sees (another device of this app), in alias order. Code (SAS) pairing dials the
+    /// ones whose key is not trusted yet; empty while browsing is off.
+    public var discoveredServices: [SyncDiscoveredService] {
+        lock.withLock { services.keys.sorted().compactMap { services[$0] } }
+    }
+
     /// The alias currently advertised (rotates on every advertise).
     public var advertisedAlias: String? { lock.withLock { alias } }
 

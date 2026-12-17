@@ -2089,7 +2089,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--driver", choices=("real", "fake"), default="real")
     run.add_argument("--inject", choices=("wrong-pin",), help="deliberate failure: the scanner gets a QR with another pin")
     run.add_argument("--pairing", choices=("qr", "code"), default="qr",
-                     help="code: SAS code pairing between Bonjour sides (off in the apps until pair.sas.v1 is reviewed)")
+                     help="code: SAS code pairing between Bonjour sides (enabled in the apps since 2026-12-17)")
     run.add_argument("--fail-step", help="fake driver: make STEP fail (STEP@A or STEP@B for one side)")
     run.add_argument("--base-port", type=int, default=47310)
     run.add_argument("--free-mb", help="Debug override of the free space both sides report (MOCHILA_SYNC_FREE_MB)")

@@ -4,7 +4,7 @@ import MochilaSyncCore
 import XCTest
 
 /// Counts every network entry point of a real localhost TLS connector.
-final class RecordingConnector: SyncConnector, @unchecked Sendable {
+final class RecordingConnector: SyncCodePairingConnector, @unchecked Sendable {
     let base: SyncNWConnector
     private let lock = NSLock()
     private var calls: [String: Int] = [:]
@@ -20,6 +20,11 @@ final class RecordingConnector: SyncConnector, @unchecked Sendable {
     func connect(to endpoint: SyncEndpoint, pin: SHA256Hex) async throws -> SyncTransport {
         bump("connect")
         return try await base.connect(to: endpoint, pin: pin)
+    }
+
+    func connectForCodePairing(to endpoint: SyncEndpoint) async throws -> SyncTransport {
+        bump("codeConnect")
+        return try await base.connectForCodePairing(to: endpoint)
     }
 
     func listen(port: UInt16, isAcceptable: @escaping @Sendable (SHA256Hex) -> Bool,
@@ -336,6 +341,51 @@ final class SyncControllerTests: XCTestCase {
         XCTAssertEqual(pad.controller.state.devices, [])
         XCTAssertEqual(try SQLSyncStore(sql: mac.sql).peers(), [])
         XCTAssertEqual(try SQLSyncStore(sql: pad.sql).peers(), [])
+    }
+
+    /// Carlos, 2026-12-17: code (SAS) pairing is enabled on Apple too. Both screens choose «Comparar código», find
+    /// each other through discovery, show the same six digits, and pair only when both users confirm them.
+    func testCodePairingShowsTheSameCodeOnBothScreensAndPairsOnlyWhenBothConfirm() async throws {
+        for accept in [false, true] {
+            let network = SyncMemoryDiscoveryNetwork()
+            let mac = try device("Mac", network), pad = try device("iPad", network)
+            for d in [mac, pad] {
+                d.controller.setActive(true)
+                await d.controller.perform(.setEnabled(true))
+            }
+            try await eventually("listening") { mac.connector?.listeningPort != nil && pad.connector?.listeningPort != nil }
+            await mac.controller.perform(.startPairing(.code))
+            await pad.controller.perform(.startPairing(.code))
+            for d in [mac, pad] {
+                try await eventually("code on \(d.controller.dependencies.deviceName)", timeout: 15) {
+                    if case .comparingCode = d.controller.state.pairing { true } else { false }
+                }
+            }
+            guard case .comparingCode(let a, let nameA) = mac.controller.state.pairing,
+                  case .comparingCode(let b, let nameB) = pad.controller.state.pairing else { return XCTFail() }
+            XCTAssertEqual(a, b, "both screens show the same code")
+            XCTAssertEqual(nameA, "iPad")
+            XCTAssertEqual(nameB, "Mac")
+            XCTAssertEqual(mac.controller.state.devices, [], "nothing is trusted before both confirm")
+            await mac.controller.perform(.confirmCode(true))
+            await pad.controller.perform(.confirmCode(accept))
+            if accept {
+                try await eventually("paired") {
+                    if case .paired = mac.controller.state.pairing, case .paired = pad.controller.state.pairing { true } else { false }
+                }
+                XCTAssertEqual(mac.controller.state.devices.map(\.name), ["iPad"])
+                XCTAssertEqual(pad.controller.state.devices.map(\.name), ["Mac"])
+            } else {
+                try await eventually("both fail") {
+                    if case .failed = mac.controller.state.pairing, case .failed = pad.controller.state.pairing { true } else { false }
+                }
+                XCTAssertEqual(try SQLSyncStore(sql: mac.sql).peers(), [])
+                XCTAssertEqual(try SQLSyncStore(sql: pad.sql).peers(), [])
+            }
+            XCTAssertFalse(mac.controller.engine?.state.pairing ?? true, "the pairing window closes")
+            mac.stop(); pad.stop()
+            devices.removeAll()
+        }
     }
 
     /// Security review round 2: a QR scanned on the device that shows it never pairs it with itself, and never dials.
