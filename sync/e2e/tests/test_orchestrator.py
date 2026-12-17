@@ -188,7 +188,7 @@ class PrepareTests(unittest.TestCase):
                 return 0
 
         o.run_driver, o.DirLock, o.subprocess.Popen = run_driver, Lock, Proc
-        o.preflight = lambda app, roles, tools: dict(getattr(test, "preflight_blocked", {}))
+        o.preflight = lambda app, roles, tools, local_network=True: dict(getattr(test, "preflight_blocked", {}))
 
     def tearDown(self):
         o.run_driver, o.DirLock, o.preflight, o.subprocess.Popen = self.saved
@@ -223,6 +223,42 @@ class PrepareTests(unittest.TestCase):
                 code = r.run()
         self.assertEqual(code, 1)
         self.assertIn("every check is blocked", out.getvalue())
+
+
+class LocalNetworkTests(unittest.TestCase):
+    """The Local Network preflight reads the NetworkExtension store (an NSKeyedArchiver plist)."""
+
+    def store(self, d: str, rules: list[tuple[str, bool, bool]]) -> Path:
+        import plistlib
+        objects = ["$null"]
+        for bundle, answered, deny in rules:
+            objects.append(bundle)
+            objects.append({"SigningIdentifier": plistlib.UID(len(objects) - 1), "MulticastPreferenceSet": answered,
+                            "DenyMulticast": deny, "DenyAll": False})
+        path = Path(d) / "ne.plist"
+        path.write_bytes(plistlib.dumps({"$archiver": "NSKeyedArchiver", "$objects": objects, "$top": {}},
+                                        fmt=plistlib.FMT_BINARY))
+        return path
+
+    def test_statuses(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = self.store(d, [("dev.libreta.Libreta", True, True), ("dev.lienzo.Lienzo", False, True),
+                               ("dev.libreta.LibretaPad", True, False)])
+            self.assertEqual(o.local_network_status("dev.libreta.Libreta", p), "denied")
+            self.assertEqual(o.local_network_status("dev.lienzo.Lienzo", p), "undetermined")
+            self.assertEqual(o.local_network_status("dev.libreta.LibretaPad", p), "allowed")
+            self.assertEqual(o.local_network_status("dev.other.App", p), "undetermined")
+            self.assertEqual(o.local_network_status("dev.libreta.Libreta", Path(d) / "missing.plist"), "unknown")
+
+    def test_blocker_explains_the_one_time_grant(self):
+        app = o.APPS["lienzo"]
+        self.assertEqual(app.mac_bundle, "dev.lienzo.Lienzo")
+        self.assertIsNone(o.local_network_blocker(app, "allowed"))
+        self.assertIsNone(o.local_network_blocker(app, "unknown"))
+        why = o.local_network_blocker(app, "undetermined")
+        self.assertIn("Privacy & Security → Local Network", why)
+        self.assertIn("never granted", why)
+        self.assertIn("was denied", o.local_network_blocker(app, "denied"))
 
 
 class LockTests(unittest.TestCase):

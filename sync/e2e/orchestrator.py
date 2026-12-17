@@ -78,6 +78,10 @@ class AppSpec:
     ipad_sims: tuple[str, str] = ("iPad Pro 11-inch (M5)", "iPad Air 11-inch (M3)")
 
     @property
+    def mac_bundle(self) -> str:
+        return f"dev.{self.name}.{self.title}"
+
+    @property
     def app_dir(self) -> Path:
         return REPO / self.name
 
@@ -1462,7 +1466,41 @@ def find_tools() -> Tools:
     return Tools(str(sdk / "platform-tools/adb"), str(sdk / "emulator/emulator"), sdk)
 
 
-def preflight(app: AppSpec, roles: set[str], tools: Tools) -> dict[str, str]:
+NE_PREFERENCES = Path("/Library/Preferences/com.apple.networkextension.plist")
+
+
+def local_network_status(bundle: str, path: Path = NE_PREFERENCES) -> str:
+    """macOS Local Network privacy for `bundle`: allowed, denied, undetermined (the system prompt is still to come, and
+    nobody answers it in an unattended run) or unknown (the store cannot be read). The decisions live in the
+    NetworkExtension preferences (an NSKeyedArchiver plist readable by everyone): one rule per SigningIdentifier, with
+    MulticastPreferenceSet once the user answered and DenyMulticast when the answer was «No permitir»."""
+    import plistlib
+    try:
+        with path.open("rb") as f:
+            objects = plistlib.load(f).get("$objects", [])
+    except (OSError, ValueError, plistlib.InvalidFileException, AttributeError):
+        return "unknown"
+
+    def deref(v):
+        return objects[v.data] if isinstance(v, plistlib.UID) and v.data < len(objects) else v
+
+    answers = [bool(o.get("DenyMulticast")) for o in objects
+               if isinstance(o, dict) and deref(o.get("SigningIdentifier")) == bundle and o.get("MulticastPreferenceSet")]
+    if not answers:
+        return "undetermined"
+    return "denied" if any(answers) else "allowed"
+
+
+def local_network_blocker(app: AppSpec, status: str) -> str | None:
+    if status in ("allowed", "unknown"):
+        return None
+    what = "was denied" if status == "denied" else "was never granted (the system prompt would wait for a click)"
+    return (f"Local Network access for the Debug {app.title} app ({app.mac_bundle}) {what}: grant it once in System "
+            f"Settings → Privacy & Security → Local Network ({app.title} on), or run the Debug app, turn sync on and "
+            f"answer «Permitir»; then rerun (--no-local-network-check skips this check)")
+
+
+def preflight(app: AppSpec, roles: set[str], tools: Tools, local_network: bool = True) -> dict[str, str]:
     """Why each platform cannot run here (empty when everything is available)."""
     blocked = {}
     platforms = {platform_of(r) for r in roles}
@@ -1473,6 +1511,12 @@ def preflight(app: AppSpec, roles: set[str], tools: Tools) -> dict[str, str]:
             r = subprocess.run(["DevToolsSecurity", "-status"], capture_output=True, text=True)
             if "enabled" not in (r.stdout + r.stderr):
                 blocked["mac"] = blocked["ipad"] = "developer tools access is disabled (sudo DevToolsSecurity -enable)"
+    if "mac" in platforms and "mac" not in blocked and local_network:
+        # The macOS app is not sandbox-exempt from Local Network privacy (Darwin 25 prompts on first use); the
+        # simulators do not enforce it.
+        why = local_network_blocker(app, local_network_status(app.mac_bundle))
+        if why:
+            blocked["mac"] = why
     if "ipad" in platforms and "ipad" not in blocked:
         r = subprocess.run(["xcrun", "simctl", "list", "devices", "available"], capture_output=True, text=True)
         want = app.ipad_sims[:2 if "ipad2" in roles else 1]
@@ -1535,7 +1579,8 @@ class Runner:
         pairs = self.pairs()
         self.root.mkdir(parents=True, exist_ok=True)
         roles = {r for p in pairs for r in PAIRS[p]}
-        blocked = {} if self.args.driver == "fake" else preflight(self.app, roles, self.tools)
+        blocked = {} if self.args.driver == "fake" else preflight(
+            self.app, roles, self.tools, not getattr(self.args, "no_local_network_check", False))
         try:
             if self.args.driver == "real":
                 self._prepare(roles, blocked)
@@ -1752,6 +1797,8 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--lock-wait", type=float, default=5400)
     run.add_argument("--skip-build", action="store_true")
     run.add_argument("--keep-devices", action="store_true", help="keep exchange directories (and libraries) afterwards")
+    run.add_argument("--no-local-network-check", action="store_true",
+                     help="skip the macOS Local Network authorization preflight of the Debug app")
     run.add_argument("--strict", action="store_true", help="blocked checks fail the run too")
     ls = sub.add_parser("list")
     ls.set_defaults()

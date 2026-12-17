@@ -107,8 +107,15 @@ property `mochila.sync.e2e`, set by the step test before the activity starts).
   `sync session …` line (the SyncSessionSummary counters); without such a line the check is **blocked**, not passed.
 
 What this harness does not cover (Carlos tests it manually): physical Mac, iPad and Android devices on a real LAN and a
-phone hotspot, real mDNS for emulators, camera scanning, and local-network permission prompts (not enforced on
-simulators or on the unsandboxed macOS build).
+phone hotspot, real mDNS for emulators, camera scanning, and the local-network permission prompts themselves.
+
+**One-time setup on the Mac: Local Network.** The simulators do not enforce Local Network privacy, but the Debug macOS
+apps do (macOS 15 and later, unsandboxed or not): on first network use they ask «¿Permitir que … busque dispositivos en
+las redes locales?», and denied or unanswered they show «Sin acceso a la red local» and sync cannot turn on. Nobody
+answers that prompt in an unattended run, so the preflight reads the decision for `dev.<app>.<App>` from
+`/Library/Preferences/com.apple.networkextension.plist` and reports the `mac-*` pairs **blocked** with these
+instructions unless it was allowed: open System Settings → Privacy & Security → Local Network and turn on Libreta and
+Lienzo (or run the Debug app once, turn sync on and answer «Permitir»). `--no-local-network-check` skips the check.
 
 ## Verification
 
