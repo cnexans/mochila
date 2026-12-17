@@ -148,13 +148,16 @@ public final class LienzoSyncAdapter: SyncAdapter {
 
     // MARK: Change feed
 
-    public func generation() throws -> Int64 { try store.syncGeneration() }
+    /// The store generation plus one: cursor 0 means «never captured» (every board), and a library whose store
+    /// generation is still 0 must not report every board as changed after its first capture (the controller showed
+    /// «Cambios pendientes» forever).
+    public func generation() throws -> Int64 { try store.syncGeneration() + 1 }
 
     /// Boards changed after `generation` (all boards from 0), minus boards a pending agent batch touches: those stay
     /// local until the user accepts or discards the batch, which marks them dirty again.
     public func changes(since generation: Int64) throws -> SyncChangeFeed {
-        let current = try store.syncGeneration()
-        var locals = Set(try store.syncDirtyBoards(since: generation))
+        let current = try self.generation()
+        var locals = Set(try store.syncDirtyBoards(since: max(0, generation - 1)))
         if generation == 0 { locals.formUnion(try store.boards().map(\.id)) }
         locals.subtract(try store.syncPendingBoards())
         let docs = try locals.map { try ids.logicalOrCreate(.board, $0) }.sorted()

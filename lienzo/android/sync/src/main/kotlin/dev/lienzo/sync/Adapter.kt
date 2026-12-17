@@ -157,11 +157,12 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
     override fun title(doc: WireUuid): String? =
         ids.local(LienzoSyncIds.Kind.BOARD, doc)?.let { store.board(it, includeDeleted = true)?.title }
 
-    override fun generation(): Long = store.syncGeneration()
+    /** Store generation plus one: cursor 0 means «never captured» (Swift twin documents why). */
+    override fun generation(): Long = store.syncGeneration() + 1
 
     override fun changes(since: Long): SyncChangeFeed {
-        val current = store.syncGeneration()
-        val locals = HashSet(store.syncDirtyBoards(since))
+        val current = generation()
+        val locals = HashSet(store.syncDirtyBoards(maxOf(0L, since - 1)))
         if (since == 0L) locals.addAll(store.boards().map { it.id })
         locals.removeAll(store.syncPendingBoards())
         return SyncChangeFeed(current, locals.map { ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, it) }.sorted())

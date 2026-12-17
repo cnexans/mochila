@@ -5,7 +5,9 @@ import dev.lienzo.core.ItemKind
 import dev.lienzo.core.LienzoStore
 import dev.lienzo.core.NewItem
 import dev.lienzo.core.addItem
+import dev.lienzo.core.createBoard
 import dev.lienzo.core.deleteBoard
+import dev.lienzo.core.syncGeneration
 import dev.mochila.sync.Sha256Hex
 import dev.mochila.sync.SyncFaultTransport
 import dev.mochila.sync.SyncFixedFreeSpace
@@ -194,6 +196,26 @@ class SessionTest {
         }
         assertNull(b.store.board(b.local(child)!!))
         assertEquals(a.digest(doc), b.digest(doc))
+    }
+
+    /** Review round 2: a library at store generation 0 had every board pending forever (twin in SessionTests.swift). */
+    @Test
+    fun aLibraryAtGenerationZeroHasNoPendingChangesAfterItsFirstCapture() {
+        val home = Files.createTempDirectory("lienzo-gen0-").toFile()
+        val store = LienzoStore(home).also { it.postsNotifications = false }
+        try {
+            store.write(Actor.USER) { it.createBoard("Antes") }
+            val service = LienzoSyncService(store).also { it.enable() }
+            assertEquals(0L, store.syncGeneration())
+            val first = service.adapter.changes(0)
+            assertEquals("cursor 0 captures every board", 1, first.documents.size)
+            assertEquals("nothing pending after capture", emptyList<WireUuid>(), service.adapter.changes(first.generation).documents)
+            store.write(Actor.USER) { it.createBoard("Después") }
+            assertEquals("a later edit is pending", 1, service.adapter.changes(first.generation).documents.size)
+        } finally {
+            store.close()
+            home.deleteRecursively()
+        }
     }
 
     @Test
