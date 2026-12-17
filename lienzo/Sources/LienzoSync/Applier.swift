@@ -130,6 +130,9 @@ public struct LienzoSyncApplier {
             let synced = try self.native(d, boardLocal: boardLocal)
             try w.applySynced(synced)
             try self.ids.setDeclaredParent(board: boardLocal, parent: synced.board.parentId)
+            // Children waiting for this board's ownership card that it no longer has are not its children.
+            try self.ids.releaseDeclaredChildren(of: boardLocal,
+                                                 keeping: Set(synced.items.filter { $0.kind == .board }.compactMap(\.content.linkedBoardId)))
             // Payloads become held objects: a repeat transfers nothing and this device can forward them unchanged.
             for r in m.records { try self.ids.saveObject(r.hash, try revision.staging.contains(r.hash) ? revision.staging.data(r.hash) : self.ids.object(r.hash)!) }
         }

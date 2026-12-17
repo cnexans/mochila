@@ -208,8 +208,11 @@ in [SPEC-MOBILE](SPEC-MOBILE.md) «Device sync».
   engine still answers divergence with CONFLICT only; the WANT_BRANCH and review-plan wiring is pending.
 - **Known limits.** There is no per-peer projection: export visibility is the union of all live grants. A peer can
   therefore learn the logical ID (never the title or content) of a board selected only for another peer. A parent is
-  not re-exported when its visibility grows until its content changes. The moves rules above are not enforced yet.
-  Code (SAS) pairing is off in the Apple controller.
+  not re-exported when its visibility grows until its content changes. The moves rules above are not enforced yet:
+  no move group or `exit` manifest is sent. A sync update that drops an ownership card detaches the child to the
+  root. After a child moves out of the selection on the sending device, the next session with that peer ends in
+  `UNAUTHORIZED` until the engine sends `exit` (WIRE.md «Lienzo records»). Code (SAS) pairing is off in the Apple
+  controller.
 - **CLI.** `lienzo sync enable|export-doc|apply-doc|identity|trust|propose|revoke|status|serve|connect` and the review
   tools `receive|commit|store-review|reviews|resolve|roots|duplicates|link`. `trust --pin` replaces QR pairing in
   tests. `make sync-interop` runs the Swift CLI against the Kotlin `:sync` tests over TLS. `make sync-e2e` runs the

@@ -123,6 +123,8 @@ class LienzoSyncApplier(val store: LienzoStore, val ids: LienzoSyncIds, val isEd
             val synced = native(d, boardLocal)
             w.applySynced(synced)
             ids.setDeclaredParent(boardLocal, synced.board.parentId)
+            // Children waiting for this board's ownership card that it no longer has are not its children.
+            ids.releaseDeclaredChildren(boardLocal, synced.items.filter { it.kind == ItemKind.BOARD }.mapNotNull { it.content.linkedBoardId }.toSet())
             for (r in m.records) ids.saveObject(r.hash, if (revision.staging.contains(r.hash)) revision.staging.data(r.hash) else ids.obj(r.hash)!!)
         }
         return SyncApplyOutcome.APPLIED

@@ -263,4 +263,33 @@ final class ApplyTests: LienzoSyncTestCase {
         XCTAssertEqual(try b.store.syncPendingBoards(), [])
         XCTAssertEqual(try b.apply(update, from: adapter), .applied)
     }
+
+    /// RFC «Lienzo moves across grants», source only: Capítulo moves under a board B may not see. B receives only the
+    /// old parent's update without the ownership card: the child is detached to B's root (kept, never left under a
+    /// parent without its card), and B's own export of it no longer declares the old parent.
+    func testRemovedOwnershipCardDetachesTheChild() throws {
+        let (tesis, capitulo, archivo) = try store.write(actor: Actor.user) { w -> (String, String, String) in
+            let t = try w.createBoard(title: "Tesis").board.id
+            let c = try w.createBoard(title: "Capítulo", parentId: t).board.id
+            return (t, c, try w.createBoard(title: "Archivo").board.id)
+        }.value
+        let tDoc = try adapter.ids.logicalOrCreate(.board, tesis), cDoc = try adapter.ids.logicalOrCreate(.board, capitulo)
+        let visible: Set<WireUUID> = [tDoc, cDoc]
+        let b = try Replica()
+        // Child first: it waits detached with its declared parent, then the parent's card adopts it.
+        try b.apply(try adapter.export(doc: cDoc, rev: rev, parents: [], author: author, visibility: SyncVisibility(documents: visible)), from: adapter)
+        try b.apply(try adapter.export(doc: tDoc, rev: rev, parents: [], author: author, visibility: SyncVisibility(documents: visible)), from: adapter)
+        let bt = try XCTUnwrap(b.adapter.ids.local(.board, tDoc)), bc = try XCTUnwrap(b.adapter.ids.local(.board, cDoc))
+        XCTAssertEqual(try b.store.board(bc)?.parentId, bt)
+        try store.write(actor: Actor.user) { _ = try $0.moveBoard(capitulo, toParent: archivo) }
+        let update = try adapter.export(doc: tDoc, rev: WireUUID.random(), parents: [rev], author: author, visibility: SyncVisibility(documents: visible))
+        XCTAssertEqual(try b.apply(update, from: adapter), .applied)
+        XCTAssertNotNil(try b.store.board(bc), "the child stays")
+        XCTAssertNil(try b.store.board(bc)?.parentId, "detached to the root")
+        XCTAssertEqual(try b.store.items(in: bt).filter { $0.kind == .board }, [])
+        let echo = try b.export(cDoc, rev: WireUUID.random(), author: author, visible: visible)
+        let root = try XCTUnwrap(echo.manifest.records.first { $0.id == cDoc })
+        XCTAssertTrue(String(decoding: try XCTUnwrap(echo.records[root.hash]), as: UTF8.self).contains("\"parentId\":null"))
+        XCTAssertEqual(try b.store.integrityCheck(), "ok")
+    }
 }

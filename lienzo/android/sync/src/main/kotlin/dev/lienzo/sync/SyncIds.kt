@@ -49,6 +49,18 @@ class LienzoSyncIds(val store: LienzoStore) {
         }
     }
 
+    /** Forgets the declared parent [board] of every received board that is detached here and not in [keeping]. */
+    internal fun releaseDeclaredChildren(board: String, keeping: Set<String>) {
+        val rows = store.syncQuery(
+            "SELECT p.board FROM lienzo_sync_parents p JOIN boards x ON x.id = p.board WHERE p.parent = ? AND x.parent_id IS NULL",
+            listOf(board),
+        )
+        for (row in rows) {
+            val child = row.values.firstOrNull() as? String ?: continue
+            if (child !in keeping) store.syncExecute("DELETE FROM lienzo_sync_parents WHERE board = ?", listOf(child))
+        }
+    }
+
     internal fun declaredParent(board: String): String? =
         store.syncQuery("SELECT parent FROM lienzo_sync_parents WHERE board = ?", listOf(board)).firstOrNull()?.values?.firstOrNull() as? String
 

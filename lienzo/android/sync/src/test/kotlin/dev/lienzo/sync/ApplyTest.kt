@@ -1,6 +1,8 @@
 package dev.lienzo.sync
 
 import dev.lienzo.core.Actor
+import dev.lienzo.core.moveBoard
+import dev.lienzo.core.createBoard
 import dev.lienzo.core.syncPendingBoards
 import dev.lienzo.core.setPermission
 import dev.lienzo.core.editItem
@@ -278,6 +280,33 @@ class ApplyTest {
         assertTrue(texts().containsAll(listOf("propuesta del agente", "editado por el agente")))
         assertTrue(b.store.syncPendingBoards().isEmpty())
         assertEquals(SyncApplyOutcome.APPLIED, b.apply(update, a.adapter))
+    }
+
+    /** Twin of testRemovedOwnershipCardDetachesTheChild. */
+    @Test
+    fun removedOwnershipCardDetachesTheChild() = Replica().use { b ->
+        val (tesis, capitulo, archivo) = a.store.write(Actor.USER) { w ->
+            val t = w.createBoard("Tesis").board.id
+            val c = w.createBoard("Capítulo", t).board.id
+            Triple(t, c, w.createBoard("Archivo").board.id)
+        }.value
+        val tDoc = a.adapter.ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, tesis)
+        val cDoc = a.adapter.ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, capitulo)
+        val vis = setOf(tDoc, cDoc)
+        b.apply(a.export(cDoc, rev, author, vis), a.adapter)
+        b.apply(a.export(tDoc, rev, author, vis), a.adapter)
+        val bt = b.adapter.ids.local(LienzoSyncIds.Kind.BOARD, tDoc)!!
+        val bc = b.adapter.ids.local(LienzoSyncIds.Kind.BOARD, cDoc)!!
+        assertEquals(bt, b.store.board(bc)?.parentId)
+        a.store.write(Actor.USER) { it.moveBoard(capitulo, archivo) }
+        val update = a.adapter.export(tDoc, WireUuid.random(), listOf(rev), author, SyncVisibility(vis))
+        assertEquals(SyncApplyOutcome.APPLIED, b.apply(update, a.adapter))
+        assertNotNull(b.store.board(bc))
+        assertNull(b.store.board(bc)?.parentId)
+        assertTrue(b.store.items(bt).none { it.kind == ItemKind.BOARD })
+        val echo = b.export(cDoc, WireUuid.random(), author, vis)
+        val root = echo.manifest.records.first { it.id == cDoc }
+        assertTrue(String(echo.records.getValue(root.hash), Charsets.UTF_8).contains("\"parentId\":null"))
     }
 
     // MARK: Swift CLI interop (make sync-interop)
