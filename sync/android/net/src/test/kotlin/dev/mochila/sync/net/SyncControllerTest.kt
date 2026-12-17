@@ -1,4 +1,4 @@
-package dev.lienzo.app.sync
+package dev.mochila.sync.net
 
 import dev.mochila.sync.SyncConsentState
 import dev.mochila.sync.SyncDeviceSummary
@@ -13,7 +13,6 @@ import dev.mochila.sync.SyncPairingMethod
 import dev.mochila.sync.SyncPairingState
 import dev.mochila.sync.SyncPairingUri
 import dev.mochila.sync.SyncServiceAction
-import dev.mochila.sync.net.SyncCertificate
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -44,7 +43,7 @@ class SyncControllerTest {
         val free = FixedFreeSpace(10_000_000_000)
         val staging: File = Files.createTempDirectory("sync-staging").toFile()
         val controller = SyncController(
-            "lienzo",
+            "libreta",
             SyncController.Environment(
                 settings = settings,
                 openStore = { created.incrementAndGet(); store },
@@ -152,10 +151,10 @@ class SyncControllerTest {
         mac.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.ShowQr))
         waitUntil("QR") { mac.controller.state.value.pairing is SyncPairingState.ShowingQr }
         val qr = (mac.controller.state.value.pairing as SyncPairingState.ShowingQr).qrText
-        val payload = SyncPairingUri.decode(qr, "lienzo")
+        val payload = SyncPairingUri.decode(qr, "libreta")
         assertEquals(mac.identity.pin, payload.pin)
 
-        val scanned = SyncServices.decodeQr(qr)
+        val scanned: SyncPairingMethod? = SyncPairingMethod.ScannedQr(SyncPairingUri.decode(qr, "libreta"))
         assertNotNull(scanned)
         phone.controller.perform(SyncServiceAction.StartPairing(scanned!!))
         waitUntil("both paired") {
@@ -197,7 +196,7 @@ class SyncControllerTest {
         mac.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.ShowQr))
         waitUntil("QR") { mac.controller.state.value.pairing is SyncPairingState.ShowingQr }
         phone.free.bytes = 1_000_000
-        phone.controller.perform(SyncServiceAction.StartPairing(SyncServices.decodeQr((mac.controller.state.value.pairing as SyncPairingState.ShowingQr).qrText)!!))
+        phone.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.ScannedQr(SyncPairingUri.decode((mac.controller.state.value.pairing as SyncPairingState.ShowingQr).qrText, "libreta"))))
         waitUntil("paired") { phone.controller.state.value.proposals.isNotEmpty() }
         val p = phone.controller.state.value.proposals.single()
         assertFalse(p.canApprove)
@@ -229,7 +228,7 @@ class SyncControllerTest {
         }
         mac.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.ShowQr))
         waitUntil("QR") { mac.controller.state.value.pairing is SyncPairingState.ShowingQr }
-        phone.controller.perform(SyncServiceAction.StartPairing(SyncServices.decodeQr((mac.controller.state.value.pairing as SyncPairingState.ShowingQr).qrText)!!))
+        phone.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.ScannedQr(SyncPairingUri.decode((mac.controller.state.value.pairing as SyncPairingState.ShowingQr).qrText, "libreta"))))
         waitUntil("paired") { phone.controller.state.value.pairing is SyncPairingState.Paired }
         val before = phone.connector.connects.get()
         Thread.sleep(300)

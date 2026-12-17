@@ -27,6 +27,7 @@ import dev.mochila.sync.android.AndroidKeyStoreIdentityProvider
 import dev.mochila.sync.android.NsdDiscovery
 import dev.mochila.sync.android.StatFsFreeSpaceProvider
 import dev.mochila.sync.android.SyncAndroidLifecycle
+import dev.mochila.sync.net.SyncController
 import dev.mochila.sync.net.SyncTlsConnector
 import java.io.File
 import java.net.Inet4Address

@@ -1,4 +1,4 @@
-package dev.lienzo.app.sync
+package dev.mochila.sync.net
 
 import dev.mochila.sync.Sha256Hex
 import dev.mochila.sync.SyncAdapter
@@ -105,9 +105,9 @@ class TestStore : SyncStore {
 class TestAdapter : SyncAdapter {
     val folder = WireUuid.random()
     val notebook = WireUuid.random()
-    override val app = "lienzo"
+    override val app = "libreta"
     override val adapterVersion = 1L
-    override val supportedTypes = listOf("lienzo.root.v1")
+    override val supportedTypes = listOf("libreta.notebook.v1")
     override fun roots() = listOf(
         SyncRoot(folder, SyncRootKind.FOLDER, "Primer cuatrimestre", null, 0),
         SyncRoot(notebook, SyncRootKind.DOCUMENT, "Física I", folder, 3_000_000),

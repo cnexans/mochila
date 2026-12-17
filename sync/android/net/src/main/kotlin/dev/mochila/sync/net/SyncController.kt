@@ -1,4 +1,4 @@
-package dev.libreta.app.sync
+package dev.mochila.sync.net
 
 import dev.mochila.sync.Sha256Hex
 import dev.mochila.sync.SyncActivity
@@ -60,9 +60,6 @@ import dev.mochila.sync.SyncTrashLedger
 import dev.mochila.sync.SyncUserError
 import dev.mochila.sync.SyncVisibility
 import dev.mochila.sync.WireUuid
-import dev.mochila.sync.net.SyncPairingSession
-import dev.mochila.sync.net.SyncPairingWindow
-import dev.mochila.sync.net.SyncTlsConnector
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -78,7 +75,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
 /**
- * The real [SyncService] behind «Mis dispositivos» (RFC «Consent and lifecycle», «Connection lifecycle»). It owns the
+ * The real [SyncService] behind «Mis dispositivos» (Libreta) and «Dispositivos» (Lienzo) (RFC «Consent and lifecycle», «Connection lifecycle»). It owns the
  * consent gate: until the user turns sync on nothing below it exists — no identity key, no `mochila_sync_*` tables, no
  * listener, no NSD — so a session without consent makes zero network calls. With consent it runs one
  * [SyncLifecycleEngine] (policy, discovery, listener, rounds with backoff) and turns its events and the store into
@@ -90,7 +87,8 @@ import java.io.File
  * it); sizes of what a peer offers are unknown before its plans, so the pre-approval capacity covers free space only
  * (CAPACITY inside the round is binding); «Fuera de la selección» stays empty.
  *
- * The Lienzo app keeps a twin of this file (dev.lienzo.app.sync.SyncController); keep them in step.
+ * Shared by the Libreta and Lienzo Android apps (dev.mochila:sync-net); the Apple twin is MochilaSyncNet's
+ * SyncController. App-specific pieces come in through [Environment].
  */
 class SyncController(
     val app: String,
