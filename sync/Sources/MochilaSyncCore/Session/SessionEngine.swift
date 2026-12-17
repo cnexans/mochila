@@ -798,6 +798,8 @@ final class SessionRunner {
     /// At most this many WANT_HISTORY requests are outstanding: replies are drained between windows, so neither side
     /// blocks in send() while the other stops reading (large first syncs).
     static let historyWindow = 64
+    /// The ancestry walk of new documents asks for at most `historyBudget` times this many revisions per round.
+    static let newAncestryFactor = 4
 
     private func askHistory(_ requests: [SyncMessage.DocRevision]) async throws {
         for r in requests {
@@ -811,12 +813,19 @@ final class SessionRunner {
     /// A document this device does not hold yet arrives with its ancestry (up to the per-round bound), so this device
     /// can later answer WANT_HISTORY for it as a relay and classify a fast-forward from a peer that holds an older
     /// revision (multi-hop). Revisions the peer does not hold end the walk on that branch.
+    ///
+    /// Memory is bounded before allocation: only documents the agreed roots could admit are walked, and the whole walk
+    /// asks for at most `historyBudget * newAncestryFactor` revisions per round, however many documents the peer
+    /// advertises. Documents past the bound arrive without ancestry, as from an older relay (a later fast-forward
+    /// through them may become an unknown base and a review).
     private func fetchNewAncestry() async throws {
+        let cap = config.historyBudget * Self.newAncestryFactor
         var count: [WireUUID: Int] = [:]
-        var frontier: [SyncMessage.DocRevision] = theirHeads.keys.sorted().compactMap { d in
-            guard myHeads[d] == nil, (try? store.heads(doc: d).isEmpty) == true else { return nil }
+        var frontier: [SyncMessage.DocRevision] = Array(theirHeads.keys.sorted().compactMap { d in
+            guard myHeads[d] == nil, (try? store.heads(doc: d).isEmpty) == true, (try? couldAdmitNew(d)) == true else { return nil }
             return SyncMessage.DocRevision(doc: d, rev: theirHeads[d]!.rev)
-        }
+        }.prefix(cap))
+        var total = frontier.count
         var asked: Set<WireUUID> = Set(frontier.map(\.rev))
         for r in frontier { count[r.doc] = 1 }
         while !frontier.isEmpty {
@@ -825,10 +834,11 @@ final class SessionRunner {
             frontier = []
             for d in learned.keys.sorted() {
                 for record in learned[d]! where !before.contains(record.rev) {
-                    for parent in record.parents where count[d, default: 0] < config.historyBudget {
+                    for parent in record.parents where count[d, default: 0] < config.historyBudget && total < cap {
                         guard asked.insert(parent).inserted,
                               try store.ancestry(doc: d, from: parent, budget: 1).isEmpty else { continue }
                         count[d, default: 0] += 1
+                        total += 1
                         frontier.append(SyncMessage.DocRevision(doc: d, rev: parent))
                     }
                 }

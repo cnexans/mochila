@@ -639,6 +639,27 @@ final class SessionTests: XCTestCase {
         XCTAssertTrue(bc.a.received.values.contains(.stored), "the unverifiable base is reviewed, not applied: \(bc.a.received)")
     }
 
+    /// F-034: the ancestry walk of documents this device does not hold is bounded per round (historyBudget x 4 WANT_HISTORY
+    /// requests) however many documents the peer advertises; the documents still arrive.
+    func testTheAncestryWalkOfNewDocumentsIsBoundedPerRound() async throws {
+        let c = try TestPeer("c", root: root)
+        try Sessions.grantAll(a, b, epoch: SyncIDs.label("epoch:ab"), also: [c.library])
+        try Sessions.grantAll(a, c, epoch: SyncIDs.label("epoch:ac"), also: [b.library])
+        // Five documents, each with three revisions on A that B has never seen.
+        let docs = (0..<5).map { a.doc("x\($0)") }
+        for (i, d) in docs.enumerated() { try a.adapter.createDoc(d, title: "X\(i)") }
+        for text in ["1", "2", "3"] {
+            for d in docs { try a.adapter.setNote(d, note: SyncIDs.label("n"), text: text) }
+            _ = await Sessions.run(a, c)
+        }
+        b.historyBudget = 2
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.b.end, .done)
+        let asked = r.bMessages.filter { if case .wantHistory = $0 { true } else { false } }.count
+        XCTAssertEqual(asked, 2 * SessionRunner.newAncestryFactor, "the walk stops at the per-round bound")
+        for d in docs { XCTAssertEqual(try b.store.heads(doc: d).first?.rev, try a.store.heads(doc: d).first?.rev) }
+    }
+
     /// F-032: a review-mode plan keeps the remote ancestry it fetched with WANT_HISTORY, as an apply does, so this
     /// device can later serve the stored remote revision's parents to a third device (relay duty).
     func testAReviewKeepsTheRemoteAncestryItFetched() async throws {

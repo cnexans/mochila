@@ -484,6 +484,9 @@ internal class SessionRunner(
 
         /** Most WANT_HISTORY requests outstanding at once. */
         const val HISTORY_WINDOW = 64
+
+        /** The ancestry walk of new documents asks for at most historyBudget times this many revisions per round. */
+        const val NEW_ANCESTRY_FACTOR = 4
         private val CAPTURE_LOCK = Any()
 
         /** Saturating sum of announced object lengths: a hostile total never wraps. */
@@ -838,9 +841,13 @@ internal class SessionRunner(
 
     /** A document new to this device arrives with its ancestry (up to the per-round bound). Swift twin documents it. */
     private suspend fun fetchNewAncestry() {
+        // Bounded before allocation (Swift twin documents it): admissible documents only, at most
+        // historyBudget * NEW_ANCESTRY_FACTOR revisions per round however many documents the peer advertises.
+        val cap = config.historyBudget * NEW_ANCESTRY_FACTOR
         val count = HashMap<WireUuid, Int>()
-        var frontier = theirHeads.keys.sorted().filter { d -> myHeads[d] == null && store.heads(d).isEmpty() }
-            .map { SyncMessage.WantHistory(it, theirHeads[it]!!.rev) }
+        var frontier = theirHeads.keys.sorted().filter { d -> myHeads[d] == null && store.heads(d).isEmpty() && couldAdmitNew(d) }
+            .take(cap).map { SyncMessage.WantHistory(it, theirHeads[it]!!.rev) }
+        var total = frontier.size
         val asked = frontier.map { it.rev }.toHashSet()
         frontier.forEach { count[it.doc] = 1 }
         while (frontier.isNotEmpty()) {
@@ -851,9 +858,10 @@ internal class SessionRunner(
                 for (record in learned[d]!!) {
                     if (record.rev in before) continue
                     for (parent in record.parents) {
-                        if ((count[d] ?: 0) >= config.historyBudget) continue
+                        if ((count[d] ?: 0) >= config.historyBudget || total >= cap) continue
                         if (!asked.add(parent) || store.ancestry(d, parent, 1).isNotEmpty()) continue
                         count[d] = (count[d] ?: 0) + 1
+                        total += 1
                         next += SyncMessage.WantHistory(d, parent)
                     }
                 }
