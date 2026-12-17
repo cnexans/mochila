@@ -212,8 +212,10 @@ class LibretaSyncApplier(val exporter: LibretaSyncExporter, var probe: LibretaDi
         )
     }
 
-    /** Moves the children that were waiting for the folder [logical] (now live as [folder]) under it. */
-    /** Runs after [parent] in the same apply, so the table exists. */
+    /**
+     * Moves the children that were waiting for the folder [logical] (now live as [folder]) under it. Runs after [parent]
+     * in the same apply, so the table exists.
+     */
     private fun adoptWaiting(logical: WireUuid, folder: String, notebooks: MutableList<String>, folders: MutableList<String>) {
         val rows = sql.query("SELECT kind, native_id FROM libreta_sync_pending_parents WHERE parent = ?", listOf(SyncSqlValue.Text(logical.value)))
         sql.execute("DELETE FROM libreta_sync_pending_parents WHERE parent = ?", listOf(SyncSqlValue.Text(logical.value)))
