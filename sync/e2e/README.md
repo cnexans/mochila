@@ -137,8 +137,12 @@ property `mochila.sync.e2e`, set by the step test before the activity starts).
 
 What this harness does not cover (Carlos tests it manually): physical Mac, iPad and Android devices on a real LAN and a
 phone hotspot, real mDNS for emulators, camera scanning, the local-network permission prompts themselves, choosing a
-version in «Revisar versiones», delete → Papelera → restore (the Libreta CLI has no delete; MANUAL-DEVICE-TESTS 12) and
-A → B → C then C → A (a third device per pair; MANUAL-DEVICE-TESTS 10).
+version in «Revisar versiones» (no driver step yet), delete → Papelera → restore (the Libreta CLI has no delete; Lienzo's
+has `board rm` and `trash restore`, but the fake world does not model remote deletion yet; MANUAL-DEVICE-TESTS 12),
+A → B → C then C → A (a third device per pair; MANUAL-DEVICE-TESTS 10), an Android restart in the offline conflict and
+the big PDF when A is an emulator. These stay covered at engine level (session transcripts and the apps' sync tests).
+A blocked `offer` cancels its draft on the Apple driver; the Android driver leaves it (its blocked first offer ends the
+direction, and the big PDF is skipped when A is Android).
 
 **One-time setup on the Mac: Local Network.** The simulators do not enforce Local Network privacy, but the Debug macOS
 apps do (macOS 15 and later, unsandboxed or not): on first network use they ask «¿Permitir que … busque dispositivos en
