@@ -19,8 +19,9 @@ case "$cmd" in
 		if "$ADB" devices | grep -q "^$serial[[:space:]]"; then
 			echo "$serial is already running: stop it first ($ADB -s $serial emu kill)" >&2; exit 1
 		fi
+		# ${extra[@]+…}: macOS /bin/bash 3.2 treats an empty array as unbound under `set -u`.
 		extra=(); [ "$mode" = read-only ] && extra=(-read-only)
-		nohup "$EMULATOR" -avd "$avd" -port "$port" "${extra[@]}" -no-window -no-audio -no-snapshot -no-boot-anim \
+		nohup "$EMULATOR" -avd "$avd" -port "$port" ${extra[@]+"${extra[@]}"} -no-window -no-audio -no-snapshot -no-boot-anim \
 			-gpu "${ANDROID_EMU_GPU:-swiftshader_indirect}" > "/private/tmp/mochila-e2e-emulator-$port.log" 2>&1 &
 		for _ in $(seq 1 240); do
 			[ "$("$ADB" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break

@@ -109,6 +109,42 @@ class RedactionAndCountersTests(unittest.TestCase):
         self.assertIsNone(o.document_bytes("sync round outcome=success"))
 
 
+class AndroidEmuScriptTests(unittest.TestCase):
+    """android_emu.sh under macOS /bin/bash 3.2 (`set -u`) against a fake SDK: both boot modes reach the emulator."""
+
+    def boot(self, mode: str) -> list[str]:
+        with tempfile.TemporaryDirectory() as sdk:
+            sdk = Path(sdk)
+            (sdk / "platform-tools").mkdir()
+            (sdk / "emulator").mkdir()
+            adb = sdk / "platform-tools" / "adb"
+            adb.write_text(f"""#!/bin/bash
+case "$*" in
+  devices) echo "List of devices attached" ;;
+  *"getprop sys.boot_completed"*) [ -f "{sdk}/args" ] && echo 1 ;;
+  *"getprop init.svc.bootanim"*) echo stopped ;;
+  *"pm path android"*) echo package:/system/framework/framework-res.apk ;;
+esac
+exit 0
+""")
+            emu = sdk / "emulator" / "emulator"
+            emu.write_text(f'#!/bin/bash\nprintf "%s\\n" "$@" > "{sdk}/args.tmp" && mv "{sdk}/args.tmp" "{sdk}/args"\n')
+            for f in (adb, emu):
+                f.chmod(0o755)
+            r = subprocess.run(["/bin/bash", str(o.E2E_DIR / "android_emu.sh"), "boot", "libreta", "libreta_e2e", "5598", mode],
+                               env=dict(os.environ, ANDROID_HOME=str(sdk)), capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return (sdk / "args").read_text().split()
+
+    def test_writable_boot_with_an_empty_extra_array(self):
+        args = self.boot("writable")
+        self.assertIn("libreta_e2e", args)
+        self.assertNotIn("-read-only", args)
+
+    def test_read_only_boot(self):
+        self.assertIn("-read-only", self.boot("read-only"))
+
+
 class LockTests(unittest.TestCase):
     def test_acquire_wait_and_stale_takeover(self):
         with tempfile.TemporaryDirectory() as d:
