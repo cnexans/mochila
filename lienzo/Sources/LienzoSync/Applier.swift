@@ -122,6 +122,11 @@ public struct LienzoSyncApplier {
             try store.write(actor: actor, intent: "sincronizar") { w in
                 w.tracksSyncChanges = false
                 if m.kind == .delete {
+                    // RFC «Deletion and restore»: only this board. Its live child boards are detached to the root
+                    // first, so a child with concurrent local work, or one the sender never had, is not deleted with
+                    // it. Each child the sender deleted arrives as its own `delete`, which the engine checks against
+                    // this device's head (a concurrent edit becomes a review instead).
+                    for child in try store.children(of: local) { _ = try w.moveBoard(child.id, toParent: nil) }
                     _ = try w.deleteBoard(local)
                 } else {
                     // Scope exit: the board stays here, detached to the local root (never a deletion).

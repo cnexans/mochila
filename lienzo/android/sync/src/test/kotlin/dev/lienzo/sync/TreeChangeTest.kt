@@ -150,6 +150,25 @@ class TreeChangeTest {
         assertClean("after subtree delete")
     }
 
+    /**
+     * RFC «Deletion and restore»: a remote delete of P deletes P only. B edited C (inside P) concurrently, so P's delete
+     * does not take C with it: B's work stays live, detached to the root.
+     */
+    @Test
+    fun remoteParentDeleteSparesAChildWithConcurrentWork() {
+        seed()
+        shareLibrary()
+        run(a, b)
+        assertEquals(setOf("P", "C", "R"), live(b))
+        val cb = b.local(logical(a, "C"))!!
+        b.store.write(Actor.USER) { it.addItem(cb, NewItem.note("de b")) }
+        deleteOnA("P")
+        run(a, b)
+        assertEquals(setOf("C", "R"), live(b))
+        assertEquals(null, b.store.board(cb)?.parentId)
+        assertTrue(b.store.items(cb).any { it.content.text == "de b" })
+    }
+
     private fun checkMoveBetweenVisibleParents(x: SyncDevice, y: SyncDevice) {
         a.store.write(Actor.USER) { it.createBoard("Q") }
         shareLibrary()

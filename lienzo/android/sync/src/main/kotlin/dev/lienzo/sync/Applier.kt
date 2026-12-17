@@ -129,7 +129,15 @@ class LienzoSyncApplier(val store: LienzoStore, val ids: LienzoSyncIds, val isEd
             if (isBusy(local)) return SyncApplyOutcome.DEFERRED
             store.write(actor, "sincronizar") { w ->
                 w.tracksSyncChanges = false
-                if (m.kind == SyncHeadKind.DELETE) w.deleteBoard(local) else w.moveBoard(local, null)
+                if (m.kind == SyncHeadKind.DELETE) {
+                    // RFC «Deletion and restore»: only this board. Its live child boards are detached to the root
+                    // first, so a child with concurrent local work, or one the sender never had, is not deleted with
+                    // it. Each child the sender deleted arrives as its own `delete`, checked against this device's head.
+                    for (child in store.children(local)) w.moveBoard(child.id, null)
+                    w.deleteBoard(local)
+                } else {
+                    w.moveBoard(local, null)
+                }
             }
             return SyncApplyOutcome.APPLIED
         }
