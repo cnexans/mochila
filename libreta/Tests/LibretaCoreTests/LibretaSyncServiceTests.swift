@@ -46,10 +46,10 @@ final class SyncLibrary {
     let service: LibretaSyncService
     let pin: SHA256Hex
 
-    init(_ name: String, root: URL) throws {
+    init(_ name: String, root: URL, clock: LibretaClock = .system) throws {
         self.name = name
         home = root.appendingPathComponent(name, isDirectory: true)
-        store = try LibretaStore(home: home)
+        store = try LibretaStore(home: home, clock: clock)
         service = LibretaSyncService(store: store)
         service.freeSpace = SyncFixedFreeSpace(bytes: 1 << 40)
         try service.enable()

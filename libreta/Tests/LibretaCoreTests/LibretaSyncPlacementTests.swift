@@ -182,6 +182,60 @@ final class LibretaSyncPlacementTests: XCTestCase {
         XCTAssertNil(try b.store.notebook(local.id)?.folderId, "moved out of the trashed folder")
         XCTAssertEqual(try b.store.integrityCheck(), "ok")
     }
+
+    /// A peer's restore of a notebook whose folder is in the local trash (the folder is redacted on that peer, so the
+    /// restore names no folder) revives the notebook at the root, never inside the trashed folder: the trash purge of
+    /// that folder 30 days later must not hard-delete the live notebook (nor send that delete back).
+    func testRestoreFromPeerOutOfATrashedFolderSurvivesThePurge() async throws {
+        let skew = ClockSkew()
+        let a = try SyncLibrary("a", root: root, clock: skew.clock), b = try SyncLibrary("b", root: root)
+        try pair(a, b)
+        let f = try a.store.createFolder(title: "Archivo")
+        let n = try a.store.createNotebook(title: "Recuperada", folderId: f.id)
+        try a.addStroke(n)
+        try await share([try a.service.root(notebook: n.id)], from: a, to: b)
+        let nb = try XCTUnwrap(b.notebooks(titled: "Recuperada").first)
+
+        try a.store.trashFolder(f.id)
+        _ = await run(a, b)
+        XCTAssertNotNil(try b.store.notebook(nb.id)?.deletedAt, "the folder's trash reached B as the notebook's delete")
+        try b.store.restoreNotebook(nb.id)
+        _ = await run(b, a)
+
+        let back = try XCTUnwrap(a.store.notebook(n.id))
+        XCTAssertNil(back.deletedAt, "the peer's restore revives the notebook")
+        XCTAssertNil(back.folderId, "never live inside a trashed folder: at the root, like a local restore")
+        XCTAssertNotNil(try a.store.folder(f.id)?.deletedAt, "the folder stays in the trash")
+        XCTAssertTrue(try a.store.syncLiveDocuments().notebooks.contains { $0.id == n.id })
+
+        skew.advance(days: LibretaStore.trashRetentionDays + 1)
+        let report = try a.store.runMaintenance()
+        XCTAssertEqual(report.purgedFolders, 1)
+        XCTAssertNil(try a.store.folder(f.id))
+        XCTAssertNil(try XCTUnwrap(a.store.notebook(n.id), "the purge keeps the live notebook").deletedAt)
+        XCTAssertEqual(try a.elementCount(back), 1)
+        _ = await run(a, b)
+        XCTAssertNil(try b.store.notebook(nb.id)?.deletedAt, "no delete is sent back")
+        XCTAssertEqual(try a.store.integrityCheck(), "ok")
+    }
+}
+
+/// A store clock that can jump ahead (trash retention).
+final class ClockSkew: @unchecked Sendable {
+    private let lock = NSLock()
+    private var skew: Int64 = 0
+
+    func advance(days: Int64) {
+        lock.lock(); defer { lock.unlock() }
+        skew += days * 86_400_000
+    }
+
+    var clock: LibretaClock {
+        LibretaClock { [self] in
+            lock.lock(); defer { lock.unlock() }
+            return LibretaClock.system.now() + skew
+        }
+    }
 }
 
 extension LibretaStore {

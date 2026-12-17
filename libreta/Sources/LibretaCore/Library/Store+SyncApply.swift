@@ -172,7 +172,9 @@ extension LibretaStore {
         guard IDGenerator.isID(n.id) else { throw LibretaError(.invalid, "Libreta recibida con un id no válido") }
         guard !image.pages.isEmpty else { throw LibretaError(.invalid, "Una libreta necesita al menos una página") }
         guard SortKey.isValid(n.sortKey) else { throw LibretaError(.invalid, "Clave de orden no válida: \(n.sortKey)") }
-        if let f = n.folderId, try folder(f) == nil { throw LibretaError(.invalid, "La carpeta de la libreta recibida no existe") }
+        if let f = n.folderId, try folder(f).map({ $0.deletedAt == nil }) != true {
+            throw LibretaError(.invalid, "La carpeta de la libreta recibida no existe o está en la Papelera")
+        }
         if let a = n.cover.imageAssetId, try asset(a) == nil { throw LibretaError(.invalid, "La portada recibida no está en la biblioteca") }
         var pageIds = Set<String>(), keys = Set<String>()
         for p in image.pages {
@@ -208,7 +210,9 @@ extension LibretaStore {
         try write {
             guard IDGenerator.isID(id) else { throw LibretaError(.invalid, "Carpeta recibida con un id no válido") }
             if let parentId {
-                guard try folder(parentId) != nil else { throw LibretaError(.invalid, "La carpeta padre recibida no existe") }
+                guard let p = try folder(parentId), p.deletedAt == nil else {
+                    throw LibretaError(.invalid, "La carpeta padre recibida no existe o está en la Papelera")
+                }
                 if try parentId == id || folderSubtree(id).contains(parentId) {
                     throw LibretaError(.invalid, "Mover la carpeta recibida haría un ciclo")
                 }

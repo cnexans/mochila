@@ -313,6 +313,35 @@ final class LibretaSyncApplyTests: XCTestCase {
         XCTAssertThrowsError(try target.syncApplyFolder(id: fac, title: "Facultad", parentId: alg))
         XCTAssertNil(try target.folder(fac)?.parentId)
     }
+
+    /// A received revision never leaves a live document inside a folder that is in the local trash (the trash purge
+    /// would hard-delete it with the folder): it goes to the root, waits for that folder, and is adopted when a
+    /// revision revives the folder. The store refuses a trashed parent outright.
+    func testReceivedDocumentsNeverLandInATrashedFolder() throws {
+        let exported = try applyAll()
+        let native = { (label: String) throws -> String in
+            try self.applier.exporter.native(doc: exported.first { $0.0 == label }!.1.manifest.doc)!.1
+        }
+        let fac = try native("fac"), alg = try native("alg"), empty = try native("empty"), nb = try native("nb")
+        try target.trashFolder(alg)
+        XCTAssertNotNil(try target.notebook(nb)?.deletedAt)
+
+        // «Usar la versión recibida» of the notebook and of the subfolder: both revive at the root, not in `alg`.
+        for label in ["nb", "empty"] { XCTAssertEqual(try applier.apply(try staged(exported.first { $0.0 == label }!.1)), .applied) }
+        XCTAssertNil(try target.notebook(nb)?.deletedAt)
+        XCTAssertNil(try target.notebook(nb)?.folderId)
+        XCTAssertNil(try target.folder(empty)?.deletedAt)
+        XCTAssertNil(try target.folder(empty)?.parentId)
+        XCTAssertThrowsError(try target.syncApplyFolder(id: empty, title: "Vacía", parentId: alg))
+
+        // The trashed folder's own revision revives it: the waiting children are adopted back under it.
+        XCTAssertEqual(try applier.apply(try staged(exported.first { $0.0 == "alg" }!.1)), .applied)
+        XCTAssertNil(try target.folder(alg)?.deletedAt)
+        XCTAssertEqual(try target.folder(alg)?.parentId, fac)
+        XCTAssertEqual(try target.notebook(nb)?.folderId, alg)
+        XCTAssertEqual(try target.folder(empty)?.parentId, alg)
+        XCTAssertEqual(try target.integrityCheck(), "ok")
+    }
 }
 
 /// The engine's SyncSQL bridge joins the library's write transaction.

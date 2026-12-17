@@ -3,6 +3,7 @@ package dev.libreta.sync
 import dev.libreta.core.ElementContent
 import dev.libreta.core.ElementKind
 import dev.libreta.core.InkTool
+import dev.libreta.core.LibretaClock
 import dev.libreta.core.LibretaStore
 import dev.libreta.core.Notebook
 import dev.libreta.core.PageBackground
@@ -109,9 +110,10 @@ class SyncLibrary(
     val name: String,
     root: File,
     val pin: Sha256Hex = Sha256Hex.digest("peer:$name".toByteArray()),
+    clock: LibretaClock = LibretaClock.system,
 ) : AutoCloseable {
     val home = File(root, name)
-    val store = LibretaStore(home)
+    val store = LibretaStore(home, clock)
     val service = LibretaSyncService(store).also {
         it.freeSpace = SyncFixedFreeSpace(1L shl 40)
         it.enable()
