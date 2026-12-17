@@ -10,6 +10,12 @@ The engine is written twice, once per platform, and both copies must behave iden
 | Part | Swift (Package.swift) | Kotlin (android/) |
 | --- | --- | --- |
 | Codecs, messages and engine state, no sockets | `MochilaSyncCore` | `:core` (`dev.mochila:sync-core`) |
+| TLS transport, discovery, identity and pairing | `MochilaSyncNet` | `:net` (`dev.mochila:sync-net`) |
+| Fake-adapter interop peer | `mochila-sync-peer` | `:peer` |
+
+[CONTRACTS.md](CONTRACTS.md) lists the frozen interfaces (store, transport, identity and pairing, discovery,
+lifecycle, capacity, adapter, session engine and the `SyncService` facade with its fake), the module map and which
+track owns which files.
 
 Libreta and Lienzo consume the package by path, the way Lecturas consumes Libreta. Network code is kept out of the
 core so that hosts which only need the codecs never link it.
@@ -20,7 +26,8 @@ core so that hosts which only need the codecs never link it.
   UUID, digest, count and type ID rules (`WireValues.swift`), the exhaustive v1 message set (`Messages.swift`) and
   canonical JSON with SHA-256 digests over exact bytes (`Canonical.swift`) and revision manifests with their record
   descriptors (`Manifest.swift`), per-plan type admission (`TypeAdmission.swift`) and the bounded classification of
-  two document heads over their revision history (`RevisionGraph.swift`).
+  two document heads over their revision history (`RevisionGraph.swift`), the `SyncSQL` bridge (`SyncSQL.swift`) and
+  the frozen interfaces in `Contracts/`.
 - `android/core/src/main/kotlin/dev/mochila/sync`: the Kotlin twins, file for file.
 - `conformance/`: the shared corpus run by both test suites. Swift finds it through `#filePath`, Kotlin through the
   system property `mochila.sync.conformance.dir` set by Gradle.

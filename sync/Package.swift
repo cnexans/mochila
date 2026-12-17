@@ -12,15 +12,31 @@ let package = Package(
     platforms: [.macOS(.v14), .iOS(.v17)],
     products: [
         .library(name: "MochilaSyncCore", targets: ["MochilaSyncCore"]),
+        .library(name: "MochilaSyncNet", targets: ["MochilaSyncNet"]),
+        .executable(name: "mochila-sync-peer", targets: ["mochila-sync-peer"]),
     ],
     targets: [
         .target(
             name: "MochilaSyncCore",
             linkerSettings: [.linkedLibrary("sqlite3")]
         ),
+        // Network.framework transport, Bonjour, TLS identity and pairing. Never linked by Lecturas or the app cores.
+        .target(
+            name: "MochilaSyncNet",
+            dependencies: ["MochilaSyncCore"]
+        ),
+        // Fake-adapter peer for engine-level interop with the Kotlin :peer (make interop).
+        .executableTarget(
+            name: "mochila-sync-peer",
+            dependencies: ["MochilaSyncCore", "MochilaSyncNet"]
+        ),
         .testTarget(
             name: "MochilaSyncCoreTests",
             dependencies: ["MochilaSyncCore"]
+        ),
+        .testTarget(
+            name: "MochilaSyncNetTests",
+            dependencies: ["MochilaSyncNet"]
         ),
     ]
 )

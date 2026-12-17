@@ -1,8 +1,8 @@
 # MochilaSync — the shared personal-device sync engine (docs/2026/12-15-sincronizacion-local).
 #
-#   make test            Swift package tests, then the Kotlin :core tests (shared corpus in conformance/)
+#   make test            Swift package tests, then the Kotlin tests (shared corpus in conformance/)
 #   make swift-test      swift test only
-#   make kotlin-test     Gradle :core tests only, with Android Studio's JDK
+#   make kotlin-test     Gradle :core and :net tests and the :peer build, with Android Studio's JDK
 #   make conformance     only the corpus-driven suites, in both languages
 #   make make-check      self-check of these rules (help, targets, wrapper); builds nothing
 #   make clean           remove build products
@@ -35,7 +35,7 @@ swift-test:
 	cd "$(ROOT)" && $(SWIFT) test
 
 kotlin-test:
-	$(GRADLE) :core:test --rerun
+	$(GRADLE) :core:test --rerun :net:test --rerun :peer:assemble
 
 conformance-swift:
 	cd "$(ROOT)" && $(SWIFT) test --filter 'MochilaSyncCoreTests\.(StrictJSON|Frame|Message|Canonical|Manifest|Admission|RevisionGraph)'
@@ -57,6 +57,7 @@ make-check:
 		{ echo "make-check: the Gradle wrapper is not 8.11.1" >&2; exit 1; }
 	@grep -q '^kotlin = "2.1.0"' android/gradle/libs.versions.toml || \
 		{ echo "make-check: Kotlin is not pinned to 2.1.0" >&2; exit 1; }
+	@[ -f CONTRACTS.md ] || { echo "make-check: CONTRACTS.md is missing" >&2; exit 1; }
 	@for f in conformance/json/strict.json conformance/frames.json conformance/messages/expected.json \
 		conformance/canonical/vectors.json conformance/manifests/expected.json \
 		conformance/admission/cases.json conformance/graph/scenarios.json; do \
@@ -66,4 +67,4 @@ make-check:
 
 clean:
 	cd "$(ROOT)" && $(SWIFT) package clean
-	rm -rf "$(ROOT)/android/build" "$(ROOT)/android/core/build"
+	rm -rf "$(ROOT)/android/build" "$(ROOT)/android/core/build" "$(ROOT)/android/net/build" "$(ROOT)/android/peer/build"

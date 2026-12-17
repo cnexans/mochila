@@ -1,0 +1,88 @@
+package dev.mochila.sync
+
+import java.io.File
+
+/** A selectable root offered to a peer and shown in the selection UI. [parent] is local only, never sent. */
+data class SyncRoot(val id: WireUuid, val kind: SyncRootKind, val title: String, val parent: WireUuid?, val bytes: Long)
+
+/** Documents touched since a generation. [documents] is sorted and includes deletions. */
+data class SyncChangeFeed(val generation: Long, val documents: List<WireUuid>)
+
+/** What the receiving peer may see of this device's tree, for projecting moves and redacting references. */
+data class SyncVisibility(val documents: Set<WireUuid>) {
+    operator fun contains(doc: WireUuid) = doc in documents
+}
+
+/** One exported revision: canonical manifest bytes plus every record payload by hash. Assets are read on demand. */
+class SyncExportedRevision(val manifest: SyncManifest, manifestBytes: ByteArray, val records: Map<Sha256Hex, ByteArray>) {
+    private val bytes = manifestBytes.copyOf()
+    val manifestBytes: ByteArray get() = bytes.copyOf()
+    val digest: Sha256Hex get() = Sha256Hex.digest(bytes)
+}
+
+/** Verified objects of one incoming plan, staged privately before commit (owner: T2). */
+interface SyncStaging {
+    fun contains(hash: Sha256Hex): Boolean
+    fun data(hash: Sha256Hex): ByteArray
+    fun file(hash: Sha256Hex): File
+}
+
+/** An incoming revision whose manifest validated and whose closure is staged. */
+class SyncStagedRevision(val manifest: SyncManifest, val digest: Sha256Hex, val peer: Sha256Hex, val staging: SyncStaging)
+
+/** The adapter's answer to apply. */
+enum class SyncApplyOutcome { APPLIED, STALE_BASE, DEFERRED }
+
+/** A validation failure mapped to an ERROR code. [path] names fields and indexes only. */
+class SyncAdapterException(val code: SyncErrorCode, val path: String) : Exception("${code.wire} at $path")
+
+/** Text the review screen shows for each input; produced locally, never sent. */
+data class SyncReviewPreview(val title: String, val localSummary: String, val remoteSummary: String)
+
+/**
+ * What each app implements (owners: T5 Libreta, T6 Lienzo). Swift twin: `SyncAdapter` in Contracts/SyncAdapter.swift,
+ * which documents each method. Methods marked «in transaction» run inside [SyncStore.transaction].
+ */
+interface SyncAdapter {
+    val app: String
+    val adapterVersion: Long
+
+    /** Structural and element type IDs with a working codec, strictly ascending. */
+    val supportedTypes: List<String>
+
+    // Selection
+    fun roots(): List<SyncRoot>
+    fun documents(roots: List<SyncMessage.SubscribeRoot>): List<WireUuid>
+    fun title(doc: WireUuid): String?
+
+    // Change feed
+    fun generation(): Long
+    fun changes(since: Long): SyncChangeFeed
+
+    // Export
+    fun export(doc: WireUuid, rev: WireUuid, parents: List<WireUuid>, author: WireUuid, visibility: SyncVisibility): SyncExportedRevision
+    fun readObject(hash: Sha256Hex, offset: Long, length: Int): ByteArray
+    fun holds(hash: Sha256Hex): Boolean
+
+    // Apply
+    fun estimateApply(manifest: SyncManifest): SyncApplyCost
+
+    /** Throws [SyncAdapterException]. */
+    fun validate(revision: SyncStagedRevision)
+
+    /** In transaction. */
+    fun apply(revision: SyncStagedRevision, expectedHead: WireUuid?): SyncApplyOutcome
+
+    // Review
+    /** In transaction. */
+    fun storeReviewInput(revision: SyncStagedRevision, review: SyncReviewRecord)
+    fun reviewPreview(review: SyncReviewRecord): SyncReviewPreview
+
+    /** In transaction. [fork] is a fresh logical doc for KEEP_BOTH, reused on retry. */
+    fun resolve(review: SyncReviewRecord, choice: SyncReviewChoice, fork: WireUuid?)
+
+    // Trash
+    /** In transaction. */
+    fun restore(doc: WireUuid)
+    fun purge(doc: WireUuid)
+}

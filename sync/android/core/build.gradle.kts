@@ -26,6 +26,8 @@ dependencies {
     // as in the Libreta and Lienzo cores); SyncSqlConnection.open uses the bundled driver directly.
     api(libs.androidx.sqlite)
     implementation(libs.androidx.sqlite.bundled)
+    // Transport, session and SyncService contracts are suspend/StateFlow based (same version as the app cores).
+    api(libs.kotlinx.coroutines.core)
     testImplementation(libs.junit)
 }
 

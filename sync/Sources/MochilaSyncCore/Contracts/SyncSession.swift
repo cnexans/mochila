@@ -1,0 +1,152 @@
+import Foundation
+
+/// Fixed parameters of one session (one TLS connection with one trusted peer).
+public struct SyncSessionConfiguration: Equatable, Sendable {
+    public var app: String
+    public var adapterVersion: Int
+    /// HELLO features this build implements; the session uses the intersection.
+    public var features: [String]
+    /// HELLO maxBytes: the largest single object this device accepts.
+    public var maxObjectBytes: Int
+    /// Sessions idle this long expire and retry later from persisted state (RFC: 120 s).
+    public var idleTimeout: TimeInterval
+    /// Per-document, per-round history bound (RFC: 4096).
+    public var historyBudget: Int
+    /// A manual encounter while paused: run exactly one round and stop.
+    public var manual: Bool
+
+    public init(app: String, adapterVersion: Int = 1, features: [String] = [], maxObjectBytes: Int = 1 << 31,
+                idleTimeout: TimeInterval = 120, historyBudget: Int = SyncRevisionGraph.maxRevisionsPerRound,
+                manual: Bool = false) {
+        self.app = app
+        self.adapterVersion = adapterVersion
+        self.features = features
+        self.maxObjectBytes = maxObjectBytes
+        self.idleTimeout = idleTimeout
+        self.historyBudget = historyBudget
+        self.manual = manual
+    }
+}
+
+/// Session phases in RFC order; reported for progress and diagnostics.
+public enum SyncSessionPhase: String, CaseIterable, Sendable {
+    case negotiate, select, compare, plan, capacity, transfer, apply, finish
+}
+
+/// A scope proposal awaiting this device's decision (RFC «Bilateral grants»): both screens confirm the exact selection.
+public struct SyncScopeProposal: Equatable, Sendable {
+    public var peer: SHA256Hex
+    public var epoch: WireUUID
+    /// Roots the peer offers to this device, with titles from ROOTS.
+    public var incoming: [SyncMessage.RootEntry]
+    /// Roots this device offers to the peer.
+    public var outgoing: [SyncMessage.RootEntry]
+    public var recursive: [WireUUID: Bool]
+
+    public init(peer: SHA256Hex, epoch: WireUUID, incoming: [SyncMessage.RootEntry],
+                outgoing: [SyncMessage.RootEntry], recursive: [WireUUID: Bool]) {
+        self.peer = peer
+        self.epoch = epoch
+        self.incoming = incoming
+        self.outgoing = outgoing
+        self.recursive = recursive
+    }
+}
+
+/// Observable progress and outcomes. Hooks for plan, transfer, apply, review and delete are these events; policy
+/// decisions go through `SyncSessionHooks`. Events carry IDs only, never titles or contents.
+public enum SyncSessionEvent: Equatable, Sendable {
+    case phase(SyncSessionPhase)
+    case planned(plan: WireUUID, doc: WireUUID, direction: SyncPlanDirection, mode: SyncPlanMode, bytes: Int)
+    case capacity(local: SyncCapacityEstimate, remote: SyncMessage.Capacity)
+    case transferred(plan: WireUUID, bytes: Int, of: Int)
+    case outcome(plan: WireUUID, doc: WireUUID, direction: SyncPlanDirection, SyncReceiptOutcome)
+    case reviewOpened(review: WireUUID, doc: WireUUID)
+    case trashed(doc: WireUUID)
+    case scopeChanged(epoch: WireUUID, state: SyncScopeState)
+    case error(SyncErrorCode, plan: WireUUID?)
+}
+
+/// Decisions the session needs from the app (UI or policy). Called off the main actor.
+public protocol SyncSessionHooks: AnyObject, Sendable {
+    /// Both screens approve: return true only after this device's user approved this exact proposal.
+    func decide(_ proposal: SyncScopeProposal) async -> Bool
+    func event(_ event: SyncSessionEvent)
+}
+
+/// How a session ended.
+public struct SyncSessionSummary: Equatable, Sendable {
+    public enum End: Equatable, Sendable {
+        /// DONE in both directions.
+        case done
+        case cancelled
+        case timedOut
+        /// A session-level ERROR (INCOMPATIBLE, UNAUTHORIZED, PROTOCOL) sent or received.
+        case error(SyncErrorCode)
+        case transport(SyncTransportError)
+    }
+
+    public var end: End
+    public var sent: [WireUUID: SyncReceiptOutcome]
+    public var received: [WireUUID: SyncReceiptOutcome]
+    public var bytesIn: Int
+    public var bytesOut: Int
+
+    public init(end: End, sent: [WireUUID: SyncReceiptOutcome] = [:], received: [WireUUID: SyncReceiptOutcome] = [:],
+                bytesIn: Int = 0, bytesOut: Int = 0) {
+        self.end = end
+        self.sent = sent
+        self.received = received
+        self.bytesIn = bytesIn
+        self.bytesOut = bytesOut
+    }
+}
+
+/// Everything a session engine runs against. The engine itself is transport- and app-agnostic.
+public struct SyncSessionContext {
+    public var configuration: SyncSessionConfiguration
+    public var store: SyncStore
+    public var adapter: SyncAdapter
+    public var estimator: SyncCapacityEstimator
+    public var freeSpace: SyncFreeSpaceProvider
+    public var hooks: SyncSessionHooks
+    /// Private directory for staged objects; orphans are removed on startup.
+    public var stagingDirectory: URL
+
+    public init(configuration: SyncSessionConfiguration, store: SyncStore, adapter: SyncAdapter,
+                estimator: SyncCapacityEstimator, freeSpace: SyncFreeSpaceProvider, hooks: SyncSessionHooks,
+                stagingDirectory: URL) {
+        self.configuration = configuration
+        self.store = store
+        self.adapter = adapter
+        self.estimator = estimator
+        self.freeSpace = freeSpace
+        self.hooks = hooks
+        self.stagingDirectory = stagingDirectory
+    }
+}
+
+/// The session state machine of RFC «Session protocol v1» and WIRE.md (owner: T2). One instance runs one session over
+/// one transport; transcripts in conformance/sessions pin its frames from either side.
+public protocol SyncSessionEngine: AnyObject {
+    /// Runs HELLO through DONE. Never throws for protocol outcomes: they are in the summary.
+    func run(over transport: SyncTransport) async -> SyncSessionSummary
+    /// Sends CANCEL for uncommitted work, closes the transport and makes `run` return `.cancelled`.
+    func cancel()
+}
+
+/// Compile-only stub of the engine until T2 lands it; T2 replaces the body, keeping the initializer.
+public final class SyncSession: SyncSessionEngine {
+    public let context: SyncSessionContext
+
+    public init(context: SyncSessionContext) {
+        self.context = context
+    }
+
+    public func run(over transport: SyncTransport) async -> SyncSessionSummary {
+        transport.close()
+        return SyncSessionSummary(end: .error(.protocolViolation))
+    }
+
+    public func cancel() {}
+}

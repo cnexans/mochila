@@ -1,0 +1,153 @@
+package dev.mochila.sync
+
+import kotlinx.coroutines.flow.StateFlow
+
+// The facade the app UIs consume (owners: T7 Libreta UI, T8 Lienzo UI; the real implementation is each app's
+// SyncController). Swift twin: Contracts/SyncService.swift, which documents every case. User-facing text is Spanish.
+
+enum class SyncConsentState { OFF, ON, PERMISSION_DENIED }
+
+/** A user-facing problem. [message] is the Spanish reason; [code] lets UI tests assert without matching text. */
+data class SyncUserError(
+    val id: WireUuid = WireUuid.random(),
+    val code: Code,
+    val peer: Sha256Hex? = null,
+    val message: String = code.defaultMessage,
+) {
+    enum class Code(val defaultMessage: String) {
+        PERMISSION_DENIED("Sin acceso a la red local. Permití la red local en Ajustes para sincronizar."),
+        NETWORK_ISOLATED("No se encontró el dispositivo. Revisá si la red permite conexiones entre dispositivos."),
+        PEER_NOT_FOUND("No se encontró el dispositivo. Abrí la app en ambos y conectalos a la misma red."),
+        NO_SPACE("Sin espacio. Reducí la selección o liberá espacio."),
+        UNSUPPORTED_TYPE("Actualizá la app para sincronizar este documento. Ambas versiones siguen intactas."),
+        INCOMPATIBLE_VERSION("Actualizá la app en ambos dispositivos para sincronizar."),
+        ACCESS_REVOKED("Sin acceso a documentos. Las copias locales se conservan."),
+        KEY_CHANGED("La identidad del dispositivo cambió. Olvidalo y vinculalo de nuevo."),
+        PAIRING_EXPIRED("La vinculación venció. Volvé a empezar en ambos dispositivos."),
+        CODE_MISMATCH("Los códigos no coinciden. No se compartió ningún archivo."),
+        PAIRING_REJECTED("La vinculación se rechazó. No se compartió ningún archivo."),
+        TRANSFER_FAILED("La sincronización se interrumpió. Los cambios pendientes se conservan."),
+    }
+}
+
+/** One paired device as «Mis dispositivos» lists it. */
+data class SyncDeviceSummary(
+    val pin: Sha256Hex,
+    val name: String,
+    val platform: SyncPlatform,
+    val status: Status,
+    val lastContactMillis: Long?,
+    val documents: Int,
+) {
+    val id get() = pin
+
+    sealed interface Status {
+        data object UpToDate : Status
+        data class Syncing(val bytes: Long, val of: Long) : Status
+        data class Pending(val documents: Int) : Status
+        data object Unreachable : Status
+        data object AwaitingApproval : Status
+        data object NoSelection : Status
+        data class Error(val error: SyncUserError) : Status
+    }
+}
+
+/** The pairing flow («Mis dispositivos → Vincular dispositivo»). */
+sealed interface SyncPairingState {
+    data object Idle : SyncPairingState
+    data class ShowingQr(val qrText: String, val expiresAtMillis: Long) : SyncPairingState
+    data object Scanning : SyncPairingState
+    data class Connecting(val peerName: String?) : SyncPairingState
+    data class ComparingCode(val code: SyncSasCode, val peerName: String) : SyncPairingState
+    data class AwaitingPeer(val peerName: String) : SyncPairingState
+    data class Paired(val device: SyncDeviceSummary) : SyncPairingState
+    data class Failed(val error: SyncUserError) : SyncPairingState
+}
+
+data class SyncSelectionItem(
+    val id: WireUuid,
+    val kind: SyncRootKind,
+    val title: String,
+    val parent: WireUuid?,
+    val bytes: Long,
+    val selected: Boolean,
+)
+
+/** Space figures for one device, in decimal MB as disclosed. */
+data class SyncCapacitySummary(val deviceName: String, val downloadMB: Long, val peakMB: Long, val freeMB: Long, val ready: Boolean) {
+    val deficitMB get() = maxOf(0, peakMB - freeMB)
+}
+
+/** The selection for one pair being edited or approved. Starts with nothing selected. */
+data class SyncProposalState(
+    val peer: Sha256Hex,
+    val peerName: String,
+    val outgoing: List<SyncSelectionItem>,
+    val incoming: List<SyncSelectionItem>,
+    val local: SyncCapacitySummary?,
+    val remote: SyncCapacitySummary?,
+    val approvedLocally: Boolean,
+    val approvedRemotely: Boolean,
+) {
+    val id get() = peer
+    val canApprove get() = (local?.ready ?: false) && (remote?.ready ?: false)
+}
+
+/** «Revisar versiones». [waiting] shows «Esperando la otra versión». */
+data class SyncReviewItem(
+    val id: WireUuid,
+    val doc: WireUuid,
+    val title: String,
+    val peerName: String,
+    val waiting: Boolean,
+    val localSummary: String,
+    val remoteSummary: String,
+)
+
+/** «Papelera». [deletedBy] is null when deleted on this device. */
+data class SyncTrashItem(
+    val doc: WireUuid,
+    val title: String,
+    val deletedBy: String?,
+    val receivedAtMillis: Long,
+    val expiresAtMillis: Long,
+    val affected: Int,
+) {
+    val id get() = doc
+}
+
+/** Everything the sync screens render. */
+data class SyncServiceState(
+    val consent: SyncConsentState = SyncConsentState.OFF,
+    val paused: Boolean = false,
+    val devices: List<SyncDeviceSummary> = emptyList(),
+    val pairing: SyncPairingState = SyncPairingState.Idle,
+    val proposals: List<SyncProposalState> = emptyList(),
+    val reviews: List<SyncReviewItem> = emptyList(),
+    val trash: List<SyncTrashItem> = emptyList(),
+    val errors: List<SyncUserError> = emptyList(),
+)
+
+/** Every user action. */
+sealed interface SyncServiceAction {
+    data class SetEnabled(val enabled: Boolean) : SyncServiceAction
+    data class SetPaused(val paused: Boolean) : SyncServiceAction
+    data class SyncNow(val peer: Sha256Hex?) : SyncServiceAction
+    data class StartPairing(val method: SyncPairingMethod) : SyncServiceAction
+    data class ConfirmCode(val matches: Boolean) : SyncServiceAction
+    data object CancelPairing : SyncServiceAction
+    data class ToggleSelection(val peer: Sha256Hex, val item: WireUuid, val incoming: Boolean) : SyncServiceAction
+    data class ApproveSelection(val peer: Sha256Hex) : SyncServiceAction
+    data class CancelSelection(val peer: Sha256Hex) : SyncServiceAction
+    data class RevokeAll(val peer: Sha256Hex) : SyncServiceAction
+    data class Forget(val peer: Sha256Hex) : SyncServiceAction
+    data class ResolveReview(val id: WireUuid, val choice: SyncReviewChoice) : SyncServiceAction
+    data class Restore(val doc: WireUuid) : SyncServiceAction
+    data class DismissError(val id: WireUuid) : SyncServiceAction
+}
+
+/** The facade. [perform] returns after [state] reflects the action's immediate effect. */
+interface SyncService {
+    val state: StateFlow<SyncServiceState>
+    suspend fun perform(action: SyncServiceAction)
+}

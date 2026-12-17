@@ -1,0 +1,292 @@
+import Foundation
+import Observation
+
+// The facade the app UIs consume (owners: T7 Libreta UI, T8 Lienzo UI; the real implementation is each app's
+// SyncController). UI work starts against `FakeSyncService` and its named scenarios. Kotlin twin: android/core/.../SyncService.kt.
+// All user-facing text is Spanish (PRD); identifiers stay English.
+
+/// Local-network consent as the UI shows it.
+public enum SyncConsentState: String, CaseIterable, Sendable {
+    /// The user has not enabled sync in this app (default). Sync is silent.
+    case off
+    /// Enabled; the OS permission is granted or not yet asked.
+    case on
+    /// Enabled, but the OS denied local network access.
+    case permissionDenied
+}
+
+/// A user-facing problem. `message` is the Spanish reason; `code` lets UI tests assert without matching text.
+public struct SyncUserError: Equatable, Hashable, Sendable, Identifiable {
+    public enum Code: String, CaseIterable, Sendable {
+        case permissionDenied
+        case networkIsolated
+        case peerNotFound
+        case noSpace
+        case unsupportedType
+        case incompatibleVersion
+        case accessRevoked
+        case keyChanged
+        case pairingExpired
+        case codeMismatch
+        case pairingRejected
+        case transferFailed
+    }
+
+    public var id: WireUUID
+    public var code: Code
+    /// The device the problem concerns, if any.
+    public var peer: SHA256Hex?
+    public var message: String
+
+    public init(id: WireUUID = .random(), code: Code, peer: SHA256Hex? = nil, message: String? = nil) {
+        self.id = id
+        self.code = code
+        self.peer = peer
+        self.message = message ?? code.defaultMessage
+    }
+}
+
+extension SyncUserError.Code {
+    /// Default Spanish reasons, from the prototypes in docs/2026/12-15-sincronizacion-local/ui.
+    public var defaultMessage: String {
+        switch self {
+        case .permissionDenied: "Sin acceso a la red local. Permití la red local en Ajustes para sincronizar."
+        case .networkIsolated: "No se encontró el dispositivo. Revisá si la red permite conexiones entre dispositivos."
+        case .peerNotFound: "No se encontró el dispositivo. Abrí la app en ambos y conectalos a la misma red."
+        case .noSpace: "Sin espacio. Reducí la selección o liberá espacio."
+        case .unsupportedType: "Actualizá la app para sincronizar este documento. Ambas versiones siguen intactas."
+        case .incompatibleVersion: "Actualizá la app en ambos dispositivos para sincronizar."
+        case .accessRevoked: "Sin acceso a documentos. Las copias locales se conservan."
+        case .keyChanged: "La identidad del dispositivo cambió. Olvidalo y vinculalo de nuevo."
+        case .pairingExpired: "La vinculación venció. Volvé a empezar en ambos dispositivos."
+        case .codeMismatch: "Los códigos no coinciden. No se compartió ningún archivo."
+        case .pairingRejected: "La vinculación se rechazó. No se compartió ningún archivo."
+        case .transferFailed: "La sincronización se interrumpió. Los cambios pendientes se conservan."
+        }
+    }
+}
+
+/// One paired device as «Mis dispositivos» lists it. Each device keeps its own last contact (PRD «First use» 4).
+public struct SyncDeviceSummary: Equatable, Sendable, Identifiable {
+    public enum Status: Equatable, Sendable {
+        /// «Al día con <name>» at `lastContact`.
+        case upToDate
+        /// «Sincronizando…» with transferred and total bytes.
+        case syncing(bytes: Int, of: Int)
+        /// Changes waiting for the next encounter.
+        case pending(documents: Int)
+        /// Not seen on this network; shows the last contact.
+        case unreachable
+        /// A selection proposal is waiting for one or both approvals.
+        case awaitingApproval
+        /// Paired, nothing selected yet.
+        case noSelection
+        case error(SyncUserError)
+    }
+
+    public var id: SHA256Hex { pin }
+    public var pin: SHA256Hex
+    public var name: String
+    public var platform: SyncPlatform
+    public var status: Status
+    public var lastContact: Date?
+    /// Documents this pair exchanges (effective scope size).
+    public var documents: Int
+
+    public init(pin: SHA256Hex, name: String, platform: SyncPlatform, status: Status, lastContact: Date?,
+                documents: Int) {
+        self.pin = pin
+        self.name = name
+        self.platform = platform
+        self.status = status
+        self.lastContact = lastContact
+        self.documents = documents
+    }
+}
+
+/// The pairing flow («Mis dispositivos → Vincular dispositivo»).
+public enum SyncPairingState: Equatable, Sendable {
+    case idle
+    /// Showing the QR (and listening) until `expiresAt`. `qrText` is what the code encodes.
+    case showingQR(qrText: String, expiresAt: Date)
+    /// Waiting for a scan (camera) or a nearby device offering a code.
+    case scanning
+    case connecting(peerName: String?)
+    /// Both screens show `code`; the user confirms or rejects.
+    case comparingCode(code: SyncSASCode, peerName: String)
+    /// This side confirmed; waiting for the other screen.
+    case awaitingPeer(peerName: String)
+    case paired(SyncDeviceSummary)
+    case failed(SyncUserError)
+}
+
+/// A selectable item in a proposal, local or remote.
+public struct SyncSelectionItem: Equatable, Sendable, Identifiable {
+    public var id: WireUUID
+    public var kind: SyncRootKind
+    public var title: String
+    /// Parent in the tree view, nil at top level.
+    public var parent: WireUUID?
+    public var bytes: Int
+    public var selected: Bool
+
+    public init(id: WireUUID, kind: SyncRootKind, title: String, parent: WireUUID?, bytes: Int, selected: Bool) {
+        self.id = id
+        self.kind = kind
+        self.title = title
+        self.parent = parent
+        self.bytes = bytes
+        self.selected = selected
+    }
+}
+
+/// Space figures for one device, in decimal MB as disclosed (PRD «Before the first transfer»).
+public struct SyncCapacitySummary: Equatable, Sendable {
+    public var deviceName: String
+    public var downloadMB: Int
+    public var peakMB: Int
+    public var freeMB: Int
+    public var ready: Bool
+
+    public init(deviceName: String, downloadMB: Int, peakMB: Int, freeMB: Int, ready: Bool) {
+        self.deviceName = deviceName
+        self.downloadMB = downloadMB
+        self.peakMB = peakMB
+        self.freeMB = freeMB
+        self.ready = ready
+    }
+
+    /// «Faltan N MB» when not ready.
+    public var deficitMB: Int { max(0, peakMB - freeMB) }
+}
+
+/// The selection for one pair being edited or approved. Starts with nothing selected.
+public struct SyncProposalState: Equatable, Sendable, Identifiable {
+    public var id: SHA256Hex { peer }
+    public var peer: SHA256Hex
+    public var peerName: String
+    /// Items this device offers.
+    public var outgoing: [SyncSelectionItem]
+    /// Items the peer offers.
+    public var incoming: [SyncSelectionItem]
+    public var local: SyncCapacitySummary?
+    public var remote: SyncCapacitySummary?
+    public var approvedLocally: Bool
+    public var approvedRemotely: Bool
+
+    public init(peer: SHA256Hex, peerName: String, outgoing: [SyncSelectionItem], incoming: [SyncSelectionItem],
+                local: SyncCapacitySummary?, remote: SyncCapacitySummary?, approvedLocally: Bool,
+                approvedRemotely: Bool) {
+        self.peer = peer
+        self.peerName = peerName
+        self.outgoing = outgoing
+        self.incoming = incoming
+        self.local = local
+        self.remote = remote
+        self.approvedLocally = approvedLocally
+        self.approvedRemotely = approvedRemotely
+    }
+
+    /// Approval is possible only when both devices have room.
+    public var canApprove: Bool { (local?.ready ?? false) && (remote?.ready ?? false) }
+}
+
+/// «Revisar versiones».
+public struct SyncReviewItem: Equatable, Sendable, Identifiable {
+    public var id: WireUUID
+    public var doc: WireUUID
+    public var title: String
+    public var peerName: String
+    /// «Esperando la otra versión»: resolution disabled until both inputs are durable.
+    public var waiting: Bool
+    public var localSummary: String
+    public var remoteSummary: String
+
+    public init(id: WireUUID, doc: WireUUID, title: String, peerName: String, waiting: Bool, localSummary: String,
+                remoteSummary: String) {
+        self.id = id
+        self.doc = doc
+        self.title = title
+        self.peerName = peerName
+        self.waiting = waiting
+        self.localSummary = localSummary
+        self.remoteSummary = remoteSummary
+    }
+}
+
+/// «Papelera»: synchronized deletions, recoverable for 30 days from local receipt.
+public struct SyncTrashItem: Equatable, Sendable, Identifiable {
+    public var id: WireUUID { doc }
+    public var doc: WireUUID
+    public var title: String
+    /// Device the deletion came from; nil when deleted on this device.
+    public var deletedBy: String?
+    public var receivedAt: Date
+    public var expiresAt: Date
+    /// Items in the deleted subtree, for the confirmation text.
+    public var affected: Int
+
+    public init(doc: WireUUID, title: String, deletedBy: String?, receivedAt: Date, expiresAt: Date, affected: Int) {
+        self.doc = doc
+        self.title = title
+        self.deletedBy = deletedBy
+        self.receivedAt = receivedAt
+        self.expiresAt = expiresAt
+        self.affected = affected
+    }
+}
+
+/// Everything the sync screens render. A value: compare snapshots in tests.
+public struct SyncServiceState: Equatable, Sendable {
+    public var consent: SyncConsentState
+    public var paused: Bool
+    public var devices: [SyncDeviceSummary]
+    public var pairing: SyncPairingState
+    public var proposals: [SyncProposalState]
+    public var reviews: [SyncReviewItem]
+    public var trash: [SyncTrashItem]
+    public var errors: [SyncUserError]
+
+    public init(consent: SyncConsentState = .off, paused: Bool = false, devices: [SyncDeviceSummary] = [],
+                pairing: SyncPairingState = .idle, proposals: [SyncProposalState] = [],
+                reviews: [SyncReviewItem] = [], trash: [SyncTrashItem] = [], errors: [SyncUserError] = []) {
+        self.consent = consent
+        self.paused = paused
+        self.devices = devices
+        self.pairing = pairing
+        self.proposals = proposals
+        self.reviews = reviews
+        self.trash = trash
+        self.errors = errors
+    }
+}
+
+/// Every user action. A single enum keeps the facade stable and lets fakes record what the UI did.
+public enum SyncServiceAction: Equatable, Sendable {
+    case setEnabled(Bool)
+    case setPaused(Bool)
+    /// «Sincronizar ahora»; nil means every reachable trusted device.
+    case syncNow(peer: SHA256Hex?)
+    case startPairing(SyncPairingMethod)
+    /// The user confirmed (true) or rejected (false) the displayed code.
+    case confirmCode(Bool)
+    case cancelPairing
+    /// Toggle one item in the pair's draft selection. `incoming` selects among the peer's items.
+    case toggleSelection(peer: SHA256Hex, item: WireUUID, incoming: Bool)
+    case approveSelection(peer: SHA256Hex)
+    case cancelSelection(peer: SHA256Hex)
+    /// Narrowing or revoking takes effect immediately, without remote approval.
+    case revokeAll(peer: SHA256Hex)
+    case forget(peer: SHA256Hex)
+    case resolveReview(id: WireUUID, SyncReviewChoice)
+    case restore(doc: WireUUID)
+    case dismissError(id: WireUUID)
+}
+
+/// The facade. Implementations are observable on the main actor; `perform` returns after the state reflects the
+/// action's immediate effect (network work continues in the background).
+@MainActor
+public protocol SyncService: AnyObject, Observable {
+    var state: SyncServiceState { get }
+    func perform(_ action: SyncServiceAction) async
+}
