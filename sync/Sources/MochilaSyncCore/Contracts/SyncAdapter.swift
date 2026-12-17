@@ -181,4 +181,10 @@ public protocol SyncAdapter: AnyObject {
     func restore(doc: WireUUID) throws
     /// Removes restorable payloads after the retention; the engine keeps the marker.
     func purge(doc: WireUUID) throws
+
+    // MARK: Existing libraries (defaulted in Reconcile/Duplicates.swift)
+
+    /// In transaction: the local document `doc` takes the logical ID `remote` after the user confirmed a suspected
+    /// duplicate (`SyncDuplicates.link`). Its records keep their own logical IDs.
+    func relink(doc: WireUUID, to remote: WireUUID) throws
 }

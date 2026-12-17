@@ -232,6 +232,11 @@ class NoteAdapter : SyncAdapter {
         purged += doc
     }
 
+    /** A confirmed duplicate link: the note moves to the remote logical ID. */
+    override fun relink(doc: WireUuid, remote: WireUuid) {
+        notes[remote] = notes.remove(doc) ?: throw SyncAdapterException(SyncErrorCode.INVALID_OBJECT, "relink")
+    }
+
     /** Local deletion: the note moves to the Papelera. */
     fun delete(doc: WireUuid) {
         notes.remove(doc)?.let { trash[doc] = it }

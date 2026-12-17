@@ -85,4 +85,13 @@ interface SyncAdapter {
     /** In transaction. */
     fun restore(doc: WireUuid)
     fun purge(doc: WireUuid)
+
+    // Existing libraries
+    /**
+     * In transaction: the local document [doc] takes the logical ID [remote] after the user confirmed a suspected
+     * duplicate ([SyncDuplicates.link]). Its records keep their own logical IDs. Default: unsupported.
+     */
+    fun relink(doc: WireUuid, remote: WireUuid) {
+        throw SyncNotImplemented("${this::class.simpleName}.relink")
+    }
 }

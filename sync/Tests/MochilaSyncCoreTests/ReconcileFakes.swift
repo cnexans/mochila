@@ -257,6 +257,12 @@ final class NoteAdapter: SyncAdapter {
         purged.insert(doc)
     }
 
+    /// A confirmed duplicate link: the note moves to the remote logical ID.
+    func relink(doc: WireUUID, to remote: WireUUID) throws {
+        guard let text = notes.removeValue(forKey: doc) else { throw SyncAdapterError(.invalidObject, "relink") }
+        notes[remote] = text
+    }
+
     /// Local deletion: the note moves to the Papelera.
     func delete(doc: WireUUID) {
         trash[doc] = notes.removeValue(forKey: doc)

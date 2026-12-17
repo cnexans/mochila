@@ -123,3 +123,8 @@ tests); it never imports another track's unfinished code.
   for «Fuera de la selección»; `SyncServiceAction.editSelection(peer:)` («Editar», «Ampliar selección») and
   `.cancelSync(peer:)` («Cancelar» while «Sincronizando…»); fake scenario `outOfSelection` / `OUT_OF_SELECTION`.
   Consumers that switch exhaustively over `SyncServiceAction` must add the two cases.
+- 2026-12-16 (review-storage, M26): additive. `SyncAdapter.relink(doc:to:)` (Kotlin `relink(doc, remote)`), defaulted
+  to throw `SyncNotImplemented`, gives a local document the remote logical ID after a confirmed duplicate link. New
+  types in `Reconcile/Duplicates.swift` / `Duplicates.kt`: `SyncDuplicateCandidate`, `SyncDuplicates` (`suspected`,
+  `normalizedTitle`, `link`, `linkedRemote`, mapping `sync.link`) and `SyncMoveGroupCheck` (a stale move group opens
+  reviews and applies nothing).
