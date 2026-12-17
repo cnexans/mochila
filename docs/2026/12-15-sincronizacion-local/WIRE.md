@@ -195,6 +195,8 @@ Decided 2026-12-16. The [session transcripts](../../../sync/conformance/sessions
    - Byte totals over a plan's OBJECTS (the planned event and the CAPACITY journal) saturate at the largest integer instead of overflowing. A saturated total is never ready, so the batch is deferred.
    - Within one plan, a sender streams each hash once. The only second WANT it serves for the same hash is the receiver's one restart from offset 0 after a resumed fetch (first WANT at offset > 0) failed verification (rule 6). Any other repeated WANT is ERROR(PROTOCOL).
    - Coverage in rule 2 never widens recursion (the arbitration bullet of rule 10 decides coverage). When a side adopts the peer's covered list, each root also keeps the side's own recursive flag for the same ID (`narrowed`). A peer can therefore never turn a root selected as a document into a recursive one.
+12. Engine fixes, round 1 (2026-12-17).
+   - Outbound writer: each engine queues its frames and one writer writes them in order (`SyncOutbox`), so the engine keeps reading while its own pages are in flight. Two devices that both hold large libraries post every ROOTS, SUBSCRIBE, HEADS, PLAN and OBJECTS page and then drain the peer's, instead of both blocking in send once the read-ahead (8 frames) and the socket buffers fill. Only binary frames wait for their write, so an object streams from disk only as fast as the peer reads it. A write with no progress for the idle timeout (120 s) ends the round as timed out. The receive idle timer does not expire while this side's own queued frames are still being written.
 
 ## Identity and TLS
 

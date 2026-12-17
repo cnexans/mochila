@@ -75,9 +75,13 @@ class SyncSession(
                 inbox.send(e)
             }
         }
-        val runner = SessionRunner(this@SyncSession, transport, inbox, cancelSignal, this)
+        val outbox = SyncOutbox(transport, this)
+        val runner = SessionRunner(this@SyncSession, transport, inbox, outbox, cancelSignal, this)
         val summary = runner.run()
         trace = runner.trace.toList()
+        // The last frames (DONE, ERROR, CANCEL) reach the peer before the connection closes.
+        val flush = summary.end !is SyncSessionSummary.End.TimedOut && summary.end !is SyncSessionSummary.End.Transport
+        outbox.close(clock, context.configuration.idleTimeoutMillis, flush)
         transport.close()
         reader.cancel()
         summary
@@ -115,6 +119,7 @@ internal class SessionRunner(
     private val session: SyncSession,
     private val transport: SyncTransport,
     private val inbox: Channel<Any>,
+    private val outbox: SyncOutbox,
     private val cancelSignal: CompletableDeferred<Unit>,
     private val scope: CoroutineScope,
 ) {
@@ -195,24 +200,36 @@ internal class SessionRunner(
 
     // Frames
 
-    private suspend fun send(message: SyncMessage) {
+    /** Queues a control message without waiting for the write (Swift twin documents why). */
+    private fun send(message: SyncMessage) {
         val frame = try {
             SyncMessageCodec.frame(message)
         } catch (e: Exception) {
             throw SessionStop.Send(SyncErrorCode.PROTOCOL)
         }
         try {
-            transport.send(frame)
-        } catch (e: SyncTransportException) {
+            outbox.post(frame)
+        } catch (e: Exception) {
             throw SessionStop.Transport(e.message ?: "closed")
         }
     }
 
+    /** Binary frames wait for their write; a write stalled for the idle timeout ends the round. */
     private suspend fun sendBinary(data: ByteArray) {
+        val done = CompletableDeferred<Unit>()
         try {
-            transport.send(SyncFrame(SyncFrameKind.BINARY, data))
+            outbox.post(SyncFrame(SyncFrameKind.BINARY, data), done)
+            outbox.await(done, session.clock, config.idleTimeoutMillis)
+        } catch (e: SyncTransportException.TimedOut) {
+            throw SessionStop.TimedOut()
         } catch (e: SyncTransportException) {
             throw SessionStop.Transport(e.message ?: "closed")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: SessionStop) {
+            throw e
+        } catch (e: Exception) {
+            throw SessionStop.Transport("send")
         }
         bytesOut += data.size
     }
@@ -225,6 +242,16 @@ internal class SessionRunner(
     private object Timeout
 
     private suspend fun next(): Any {
+        while (true) {
+            // The idle timer only expires while nothing moves either way (Swift twin documents why).
+            val mark = outbox.progress
+            val item = nextOnce()
+            if (item === Timeout && outbox.backlogged && outbox.progress != mark) continue
+            return item
+        }
+    }
+
+    private suspend fun nextOnce(): Any {
         val timer = scope.async { session.clock.sleep(config.idleTimeoutMillis); Timeout }
         try {
             return select {

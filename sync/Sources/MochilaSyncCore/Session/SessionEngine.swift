@@ -44,7 +44,8 @@ public final class SyncSession: SyncSessionEngine {
     }
 
     public func run(over transport: SyncTransport) async -> SyncSessionSummary {
-        let runner = SessionRunner(session: self, transport: transport, mailbox: mailbox)
+        let outbox = SyncOutbox(transport: transport)
+        let runner = SessionRunner(session: self, transport: transport, mailbox: mailbox, outbox: outbox)
         let reader = Task { [mailbox] in
             do {
                 while let frame = try await transport.receive() { await mailbox.push(.frame(frame)) }
@@ -55,6 +56,12 @@ public final class SyncSession: SyncSessionEngine {
         }
         let summary = await runner.run()
         trace = runner.trace
+        switch summary.end {
+        case .timedOut, .transport: break
+        default:
+            // The last frames (DONE, ERROR, CANCEL) reach the peer before the connection closes.
+            try? await outbox.flush(clock: clock, timeout: context.configuration.idleTimeout)
+        }
         transport.close()
         mailbox.cancel()
         reader.cancel()
@@ -95,6 +102,7 @@ final class SessionRunner {
     let session: SyncSession
     let transport: SyncTransport
     let mailbox: SyncMailbox
+    let outbox: SyncOutbox
     var trace: [SyncSessionState] = []
 
     var ctx: SyncSessionContext { session.context }
@@ -133,10 +141,11 @@ final class SessionRunner {
     /// with the generation right after that apply. A later plan for such a document is not stale because of it.
     var sideEffects: [WireUUID: Int64] = [:]
 
-    init(session: SyncSession, transport: SyncTransport, mailbox: SyncMailbox) {
+    init(session: SyncSession, transport: SyncTransport, mailbox: SyncMailbox, outbox: SyncOutbox) {
         self.session = session
         self.transport = transport
         self.mailbox = mailbox
+        self.outbox = outbox
     }
 
     func event(_ e: SyncSessionEvent) { ctx.hooks.event(e) }
@@ -175,14 +184,23 @@ final class SessionRunner {
 
     // MARK: Frames
 
+    /// Queues a control message without waiting for the write (`SyncOutbox`): the engine goes on reading, so two
+    /// peers that both send long lists never block each other.
     func send(_ message: SyncMessage) async throws {
         let frame: SyncFrame
         do { frame = try SyncMessageCodec.frame(message) } catch { throw SessionStop.send(.protocolViolation) }
-        do { try await transport.send(frame) } catch let e as SyncTransportError { throw SessionStop.transport(e) }
+        do { try outbox.post(frame) } catch let e as SyncTransportError { throw SessionStop.transport(e) }
     }
 
+    /// Binary frames wait for their write (and everything queued before them): an object streams from disk only as
+    /// fast as the peer reads it. A write stalled for the idle timeout ends the round.
     func sendBinary(_ data: Data) async throws {
-        do { try await transport.send(try SyncFrame(kind: .binary, body: data)) } catch let e as SyncTransportError {
+        do {
+            let seq = try outbox.post(try SyncFrame(kind: .binary, body: data))
+            try await outbox.flush(through: seq, clock: session.clock, timeout: config.idleTimeout)
+        } catch SyncTransportError.timedOut {
+            throw SessionStop.timedOut
+        } catch let e as SyncTransportError {
             throw SessionStop.transport(e)
         }
         bytesOut += data.count
@@ -190,7 +208,16 @@ final class SessionRunner {
 
     private func receive(_ state: SyncSessionState, binary: Bool = false) async throws -> Incoming {
         trace.append(state)
-        switch await mailbox.next(clock: session.clock, timeout: config.idleTimeout) {
+        var item: SyncMailbox.Item
+        repeat {
+            // The idle timer only expires while nothing moves either way: a long list of this side's own frames
+            // still being written (the peer is reading them) is not idleness.
+            let mark = outbox.progress
+            item = await mailbox.next(clock: session.clock, timeout: config.idleTimeout)
+            if case .timeout = item, outbox.backlogged, outbox.progress != mark { continue }
+            break
+        } while true
+        switch item {
         case .frame(let frame):
             if frame.kind == .binary {
                 guard binary else { throw SessionStop.send(.protocolViolation) }
