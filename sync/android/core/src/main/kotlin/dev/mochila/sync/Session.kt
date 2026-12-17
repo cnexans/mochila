@@ -114,6 +114,8 @@ private class PlanFailure(val code: SyncErrorCode) : Exception()
 
 /** Rolls the apply transaction back: the applied document would fall outside the session's agreed scope. */
 private class OutOfScope : Exception()
+/** Rolls the apply transaction back: the adapter declined (stale base, deferred) after possibly writing something. */
+private class NotApplied : Exception()
 
 internal class SessionRunner(
     private val session: SyncSession,
@@ -1207,8 +1209,8 @@ internal class SessionRunner(
                     // Documents a local edit already changed since the capture are never recorded as side effects.
                     val edited = dirty.filter { !onlySideEffects(it) }.toSet()
                     val before = adapter.generation()
-                    val o = adapter.apply(staged, p.base)
-                    if (o != SyncApplyOutcome.APPLIED) return@transaction o
+                    // Whatever the adapter wrote before declining rolls back with the transaction (no partial publication).
+                    if (adapter.apply(staged, p.base) != SyncApplyOutcome.APPLIED) throw NotApplied()
                     // Read the feed before the generation: reading it may mark documents under a new generation (a
                     // Lienzo board re-entering the scope when this apply adopts it), a side effect of this apply too.
                     val implied = adapter.changes(before).documents
@@ -1232,6 +1234,8 @@ internal class SessionRunner(
                     SyncApplyOutcome.APPLIED
                 }
             }
+        } catch (e: NotApplied) {
+            throw PlanFailure(SyncErrorCode.STALE_BASE)
         } catch (e: OutOfScope) {
             throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
         } catch (e: SyncAdapterException) {

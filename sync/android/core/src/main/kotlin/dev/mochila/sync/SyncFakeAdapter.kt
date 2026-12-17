@@ -22,6 +22,9 @@ class SyncFakeAdapter(val sql: SyncSql, val library: WireUuid, override var supp
     /** Throws from inside [apply], as a crash before commit would. */
     var failApply = false
 
+    /** Tests: write the whole revision, then decline with this outcome instead of APPLIED (the engine must roll back). */
+    var declineAfterWriting: SyncApplyOutcome? = null
+
     /** Tests: other documents a deletion of the key also affects (a container's subtree). */
     var deleteAffects: Map<WireUuid, List<WireUuid>> = emptyMap()
 
@@ -245,7 +248,7 @@ class SyncFakeAdapter(val sql: SyncSql, val library: WireUuid, override var supp
             val o = bump()
             sql.execute("UPDATE fake_docs SET dirty = ?, exported = ? WHERE doc = ?", listOf(I(o), I(o), t(other)))
         }
-        return SyncApplyOutcome.APPLIED
+        return declineAfterWriting ?: SyncApplyOutcome.APPLIED
     }
 
     // Review and trash (M25 and later)

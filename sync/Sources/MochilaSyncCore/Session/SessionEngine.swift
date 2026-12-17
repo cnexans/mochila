@@ -1078,6 +1078,8 @@ final class SessionRunner {
     private struct PlanFailure: Error { let code: SyncErrorCode }
     /// Rolls the apply transaction back: the applied document would fall outside the session's agreed scope.
     private struct OutOfScope: Error {}
+    /// Rolls the apply transaction back: the adapter declined (stale base, deferred) after possibly writing something.
+    private struct NotApplied: Error {}
 
     private func fetch(_ ip: IncomingPlan) async throws {
         let p = ip.plan
@@ -1221,6 +1223,8 @@ final class SessionRunner {
                 }
                 return o
             } }
+        } catch is NotApplied {
+            throw PlanFailure(code: .staleBase)
         } catch is OutOfScope {
             // A plan-level code, not UNAUTHORIZED (which closes the session): a legitimate document whose container
             // has not arrived yet (Libreta places it under a placeholder at the root) commits in a later round.
@@ -1290,8 +1294,8 @@ final class SessionRunner {
     private func applyLocked(_ p: SyncMessage.Plan, _ staged: SyncStagedRevision, _ manifest: SyncManifest,
                              _ manifestBytes: Data, _ receipt: SyncStoredReceipt,
                              roots: [SyncMessage.SubscribeRoot]) throws -> SyncApplyOutcome {
-        let o = try adapter.apply(staged, expectedHead: p.base)
-        guard o == .applied else { return o }
+        // Whatever the adapter wrote before declining rolls back with the transaction (no partial publication).
+        guard try adapter.apply(staged, expectedHead: p.base) == .applied else { throw NotApplied() }
         if manifest.root != nil, try !adapter.documents(in: roots).contains(p.doc) { throw OutOfScope() }
         if let l = learned[p.doc] { try store.saveHistory(doc: p.doc, records: l) }
         try store.saveRevision(SyncStoredRevision(doc: p.doc, rev: p.head, parents: manifest.parents,

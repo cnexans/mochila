@@ -302,6 +302,27 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(try b.adapter.totalApplies(), 2)
     }
 
+    /// F-033: an adapter that writes and then declines (stale base, deferred) publishes nothing: the engine rolls the
+    /// transaction back and answers STALE_BASE; the retry applies once.
+    func testAnAdapterThatWritesAndThenDeclinesPublishesNothing() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1")
+        for outcome in [SyncApplyOutcome.staleBase, .deferred] {
+            b.adapter.declineAfterWriting = outcome
+            let r = await Sessions.run(a, b)
+            XCTAssertEqual(r.b.end, .done)
+            XCTAssertEqual(Array(r.a.sent.values), [.rejected(.staleBase)], "\(outcome)")
+            XCTAssertNil(try b.adapter.snapshot(a.doc("a1")), "\(outcome)")
+            XCTAssertEqual(try b.store.heads(doc: a.doc("a1")), [])
+            XCTAssertEqual(try b.adapter.totalApplies(), 0)
+        }
+        b.adapter.declineAfterWriting = nil
+        let retry = await Sessions.run(a, b)
+        XCTAssertEqual(retry.b.end, .done)
+        try assertConverged(a, b)
+        XCTAssertEqual(try b.adapter.totalApplies(), 1)
+    }
+
     func testWantingAnUnauthorizedHashGetsUnauthorizedAndClose() async throws {
         try Sessions.grantAll(a, b)
         try seed(a, "a1")

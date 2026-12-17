@@ -312,6 +312,26 @@ class SessionTest {
         assertEquals(2, b.adapter.totalApplies())
     }
 
+    /** F-033: an adapter that writes and then declines publishes nothing; the engine rolls back and answers STALE_BASE. */
+    @Test
+    fun anAdapterThatWritesAndThenDeclinesPublishesNothing() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1")
+        for (outcome in listOf(SyncApplyOutcome.STALE_BASE, SyncApplyOutcome.DEFERRED)) {
+            b.adapter.declineAfterWriting = outcome
+            val r = Sessions.run(a, b)
+            assertEquals(SyncSessionSummary.End.Done, r.b.end)
+            assertEquals("$outcome", listOf(SyncReceiptOutcome.Rejected(SyncErrorCode.STALE_BASE)), r.a.sent.values.toList())
+            assertNull("$outcome", b.adapter.snapshot(a.doc("a1")))
+            assertEquals(emptyList<SyncStoredRevision>(), b.store.heads(a.doc("a1")))
+            assertEquals(0, b.adapter.totalApplies())
+        }
+        b.adapter.declineAfterWriting = null
+        assertEquals(SyncSessionSummary.End.Done, Sessions.run(a, b).b.end)
+        assertConverged(a, b)
+        assertEquals(1, b.adapter.totalApplies())
+    }
+
     @Test
     fun wantingAnUnauthorizedHashGetsUnauthorizedAndClose() = runBlocking {
         Sessions.grantAll(a, b)
