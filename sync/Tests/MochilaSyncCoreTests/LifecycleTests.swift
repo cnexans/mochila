@@ -1,0 +1,540 @@
+import Foundation
+import XCTest
+@testable import MochilaSyncCore
+
+/// The lifecycle engine against counting fakes (RFC «Consent and lifecycle», REVIEW P0-4). Kotlin twin: LifecycleTest.
+final class LifecycleTests: XCTestCase {
+    static let low = SHA256Hex(String(repeating: "1", count: 64))!
+    static let peerA = SHA256Hex(String(repeating: "a", count: 64))!
+    static let peerB = SHA256Hex(String(repeating: "b", count: 64))!
+    static let stranger = SHA256Hex(String(repeating: "e", count: 64))!
+    static let high = SHA256Hex(String(repeating: "f", count: 64))!
+
+    final class Harness {
+        let network = SyncMemoryDiscoveryNetwork()
+        let discovery: SyncMemoryDiscovery
+        let remote: SyncMemoryDiscovery
+        let connector: FakeConnector
+        let runner = FakeRunner()
+        let clock = SyncManualClock()
+        let settings: SyncMemoryLifecycleSettings
+        var lines: [String] = []
+        let engine: SyncLifecycleEngine
+
+        init(localPin: SHA256Hex = LifecycleTests.low, consent: Bool = false, paused: Bool = false,
+             trusted: [SHA256Hex] = [LifecycleTests.peerA], debounce: TimeInterval = 2) throws {
+            discovery = SyncMemoryDiscovery(network: network)
+            remote = SyncMemoryDiscovery(network: network)
+            connector = FakeConnector(localPin: localPin)
+            settings = SyncMemoryLifecycleSettings(consent: consent, paused: paused)
+            let box = LineBox()
+            engine = try SyncLifecycleEngine(
+                configuration: SyncLifecycleConfiguration(app: "libreta", debounce: debounce,
+                                                          backoff: SyncBackoff(base: 2, cap: 60, jitter: 0.5)),
+                localPin: localPin, settings: settings, trustedPins: { trusted }, discovery: discovery,
+                connector: connector, runner: runner, clock: clock, random: SyncSeededRandom(seed: 7),
+                diagnostics: SyncDiagnostics(random: SyncSeededRandom(seed: 9), sink: { box.append($0) }))
+            self.box = box
+        }
+
+        let box: LineBox
+
+        /// A trusted peer appears on the LAN at an endpoint where it really is reachable.
+        func peerAppears(_ pin: SHA256Hex, port: UInt16 = 7001) throws {
+            connector.reachable[SyncEndpoint(host: network.host, port: port)] = pin
+            try remote.advertise(alias: "remote-\(port)", app: "libreta", port: port)
+        }
+
+        var traffic: [Int] {
+            [discovery.count("browse"), discovery.count("advertise"), connector.listenCalls, connector.connectCalls,
+             runner.total]
+        }
+    }
+
+    final class LineBox: @unchecked Sendable {
+        private let lock = NSLock()
+        private var items: [String] = []
+        func append(_ s: String) { lock.withLock { items.append(s) } }
+        var all: [String] { lock.withLock { items } }
+    }
+
+    // MARK: State matrix
+
+    func testZeroNetworkActivityBeforeConsent() async throws {
+        let h = try Harness()
+        try h.peerAppears(Self.peerA)
+        h.engine.handle(.foreground)
+        h.engine.handle(.networkPermission(granted: true))
+        h.engine.handle(.durableWrite)
+        h.engine.handle(.manualSync(peer: Self.peerA))
+        h.engine.handle(.networkChanged(available: true))
+        h.engine.setPairing(true)
+        h.clock.advance(by: 600)
+        await settle()
+        XCTAssertEqual(h.traffic, [0, 0, 0, 0, 0])
+        XCTAssertEqual(h.engine.activity, [])
+        XCTAssertFalse(h.engine.state.consent, "consent defaults to off")
+    }
+
+    func testConsentInForegroundBrowsesListensAdvertisesAndSyncsADiscoveredPeer() async throws {
+        let h = try Harness()
+        try h.engine.setConsent(true)
+        XCTAssertEqual(h.traffic, [0, 0, 0, 0, 0], "background until the host reports foreground")
+        h.engine.handle(.foreground)
+        await eventually { h.discovery.count("advertise") == 1 }
+        XCTAssertEqual(h.discovery.count("browse"), 1)
+        XCTAssertEqual(h.connector.listenCalls, 1)
+        XCTAssertEqual(h.network.advertisedTXT.values.first, ["v": "1", "app": "libreta"], "TXT holds only v and app")
+        XCTAssertTrue(h.engine.advertisedAlias?.hasPrefix("mochila-") ?? false)
+        try h.peerAppears(Self.peerA)
+        await eventually { h.runner.total == 1 }
+        XCTAssertEqual(h.runner.triggers(Self.peerA), [.discovery])
+        XCTAssertEqual(h.connector.connectCalls, 1)
+        XCTAssertTrue(try h.settings.consent())
+    }
+
+    func testPauseBackgroundAndPermissionLossStopEverythingAndStayQuiet() async throws {
+        for stop in ["pause", "background", "permission", "consent"] {
+            let h = try Harness(consent: true)
+            h.engine.handle(.foreground)
+            await eventually { h.discovery.count("advertise") == 1 }
+            try h.peerAppears(Self.peerA)
+            h.runner.hold = true
+            await eventually { h.runner.started == 1 }
+
+            switch stop {
+            case "pause": try h.engine.setPaused(true)
+            case "background": h.engine.handle(.background)
+            case "permission": h.engine.handle(.networkPermission(granted: false))
+            default: try h.engine.setConsent(false)
+            }
+            XCTAssertEqual(h.engine.activity, [], stop)
+            XCTAssertFalse(h.discovery.isBrowsing, stop)
+            XCTAssertFalse(h.discovery.isAdvertising, stop)
+            XCTAssertEqual(h.connector.stopListeningCalls, 1, stop)
+            XCTAssertTrue(h.connector.allClosed, "\(stop): connections closed")
+            XCTAssertEqual(h.engine.connectedPeers, [], stop)
+            h.runner.release()
+            await eventually { h.runner.total == 1 }
+
+            let before = h.traffic
+            h.engine.handle(.durableWrite)
+            h.engine.handle(.networkChanged(available: true))
+            try h.remote.advertise(alias: "late", app: "libreta", port: 7002)
+            h.connector.deliverIncoming(from: Self.peerA)
+            // Foreground entry after a permission loss rechecks it (testPermissionDeniedByDiscoveryStopsAndForegroundRechecks).
+            if stop == "pause" || stop == "consent" { h.engine.handle(.foreground) }
+            if stop == "background" || stop == "permission" { h.engine.handle(.manualSync(peer: nil)) }
+            h.clock.advance(by: 3600)
+            await settle()
+            XCTAssertEqual(h.traffic, before, stop)
+            XCTAssertEqual(h.connector.acceptedIncoming, 0, stop)
+            XCTAssertEqual(h.clock.pending, 0, "\(stop): retries and debounce cancelled")
+        }
+    }
+
+    func testManualSyncWhilePausedRunsExactlyOneRoundWithTheNamedPeerAndStaysPaused() async throws {
+        let h = try Harness(consent: true, paused: true, trusted: [Self.peerA, Self.peerB])
+        h.engine.handle(.foreground)
+        // B's service sorts first: finding the wrong device first must not use up the encounter.
+        try h.peerAppears(Self.peerA, port: 7001)
+        try h.peerAppears(Self.peerB, port: 7000)
+        h.engine.handle(.durableWrite)
+        h.clock.advance(by: 60)
+        await settle()
+        XCTAssertEqual(h.traffic, [0, 0, 0, 0, 0], "paused")
+
+        h.engine.handle(.manualSync(peer: nil))
+        h.engine.handle(.manualSync(peer: Self.stranger))
+        await settle()
+        XCTAssertEqual(h.traffic, [0, 0, 0, 0, 0], "a paused manual request names a trusted peer")
+
+        h.engine.handle(.manualSync(peer: Self.peerA))
+        XCTAssertEqual(h.engine.activity, [.browse, .listen, .exchange])
+        await eventually { h.runner.total == 1 }
+        await eventually { h.engine.activity == [] }
+        XCTAssertEqual(h.runner.triggers(Self.peerA), [.manual])
+        XCTAssertEqual(h.runner.triggers(Self.peerB), [])
+        XCTAssertEqual(h.discovery.count("advertise"), 0, "no advertising while paused")
+        XCTAssertEqual(h.discovery.count("browse"), 1)
+        XCTAssertEqual(h.connector.listenCalls, 1)
+        XCTAssertFalse(h.discovery.isBrowsing)
+        XCTAssertTrue(h.engine.state.paused)
+        XCTAssertFalse(h.engine.state.manualEncounter)
+        XCTAssertTrue(try h.settings.paused())
+
+        let before = h.traffic
+        h.engine.handle(.durableWrite)
+        try h.remote.advertise(alias: "again", app: "libreta", port: 7003)
+        h.connector.deliverIncoming(from: Self.peerA)
+        h.clock.advance(by: 3600)
+        await settle()
+        XCTAssertEqual(h.traffic, before, "exactly one round")
+    }
+
+    func testManualEncounterWhilePausedAcceptsOnlyTheNamedPeerIncomingAndTimesOut() async throws {
+        let h = try Harness(consent: true, paused: true, trusted: [Self.peerA, Self.peerB])
+        h.engine.handle(.foreground)
+        h.engine.handle(.manualSync(peer: Self.peerA))
+        await eventually { h.connector.listening }
+        h.connector.deliverIncoming(from: Self.peerB)
+        h.connector.deliverIncoming(from: Self.stranger)
+        await settle()
+        XCTAssertEqual(h.runner.total, 0)
+        h.clock.advance(by: 61)
+        XCTAssertEqual(h.engine.activity, [])
+        XCTAssertTrue(h.engine.state.paused)
+    }
+
+    func testPermissionDeniedByDiscoveryStopsAndForegroundRechecks() async throws {
+        let h = try Harness(consent: true)
+        h.engine.handle(.foreground)
+        await eventually { h.discovery.count("advertise") == 1 }
+        h.network.denyPermission()
+        XCTAssertEqual(h.engine.state.networkPermission, false)
+        XCTAssertEqual(h.engine.activity, [])
+        h.engine.handle(.background)
+        h.engine.handle(.foreground)
+        XCTAssertNil(h.engine.state.networkPermission)
+        XCTAssertEqual(h.discovery.count("browse"), 2)
+    }
+
+    // MARK: Backoff
+
+    func testBackoffBoundsAndJitter() {
+        let b = SyncBackoff(base: 2, cap: 60, jitter: 0.5)
+        XCTAssertEqual(b.ceiling(attempt: 0), 0)
+        XCTAssertEqual((1...8).map { b.ceiling(attempt: $0) }, [2, 4, 8, 16, 32, 60, 60, 60])
+        XCTAssertEqual(b.ceiling(attempt: 10_000), 60)
+        XCTAssertEqual(b.delay(attempt: 3, unit: 0), 4)
+        XCTAssertEqual(b.delay(attempt: 3, unit: 0.999_999), 8, accuracy: 0.001)
+        let random = SyncSeededRandom(seed: 42)
+        var seen = Set<Int>()
+        for attempt in 1...12 {
+            for _ in 0..<200 {
+                let d = b.delay(attempt: attempt, unit: random.unit())
+                XCTAssertGreaterThanOrEqual(d, b.ceiling(attempt: attempt) / 2)
+                XCTAssertLessThanOrEqual(d, b.ceiling(attempt: attempt))
+                seen.insert(Int(d * 1000))
+            }
+        }
+        XCTAssertGreaterThan(seen.count, 1000, "jitter spreads retries")
+    }
+
+    /// SplitMix64 vectors shared with the Kotlin LifecycleTest.
+    func testSeededRandomMatchesKotlin() {
+        let r = SyncSeededRandom(seed: 0)
+        XCTAssertEqual([r.next(), r.next(), r.next()], [0xE220_A839_7B1D_CDAF, 0x6E78_9E6A_A1B9_65F4, 0x06C4_5D18_8009_454F])
+        XCTAssertEqual(SyncSeededRandom(seed: 0).hex(20), "e220a8397b1dcdaf6e78")
+    }
+
+    func testFailedRoundsBackOffAndManualSyncBypassesTheDelay() async throws {
+        let h = try Harness(consent: true)
+        h.runner.fail = true
+        h.engine.handle(.foreground)
+        try h.peerAppears(Self.peerA)
+        await eventually { h.engine.backoff(peer: Self.peerA).failures == 1 }
+        var (failures, notBefore) = h.engine.backoff(peer: Self.peerA)
+        XCTAssertEqual(failures, 1)
+        XCTAssertTrue((1...2).contains(notBefore), "\(notBefore)")
+
+        // A discovery or write inside the window waits for the retry timer.
+        h.engine.handle(.durableWrite)
+        h.clock.advance(by: 0.5)
+        h.engine.handle(.networkChanged(available: true))
+        await settle()
+        XCTAssertEqual(h.runner.total, 1)
+
+        h.clock.advance(by: 2)
+        await eventually { h.engine.backoff(peer: Self.peerA).failures == 2 }
+        (failures, notBefore) = h.engine.backoff(peer: Self.peerA)
+        XCTAssertGreaterThanOrEqual(notBefore - h.clock.now, 2 - 0.001)
+        XCTAssertLessThanOrEqual(notBefore - h.clock.now, 4 + 0.001)
+        XCTAssertEqual(h.runner.triggers(Self.peerA).last, .retry)
+
+        h.runner.fail = false
+        h.engine.handle(.manualSync(peer: Self.peerA))
+        await eventually { h.engine.backoff(peer: Self.peerA).failures == 0 }
+        XCTAssertEqual(h.runner.triggers(Self.peerA).last, .manual)
+        XCTAssertEqual(h.engine.backoff(peer: Self.peerA).notBefore, 0)
+    }
+
+    // MARK: Tie-break, serialization, debounce
+
+    func testDuplicateConnectionKeepsTheOneInitiatedByTheLowerPin() async throws {
+        // Local pin lower: keep our outgoing, close the incoming.
+        let low = try Harness(localPin: Self.low, consent: true)
+        low.runner.hold = true
+        low.engine.handle(.foreground)
+        try low.peerAppears(Self.peerA)
+        await eventually { low.runner.started == 1 }
+        let incoming = low.connector.deliverIncoming(from: Self.peerA)
+        XCTAssertTrue(incoming?.isClosedForTest ?? false)
+        XCTAssertEqual(low.runner.started, 1)
+        low.runner.release()
+
+        // Local pin higher: drop our outgoing, run the incoming.
+        let high = try Harness(localPin: Self.high, consent: true)
+        high.runner.hold = true
+        high.engine.handle(.foreground)
+        try high.peerAppears(Self.peerA)
+        await eventually { high.runner.started == 1 }
+        let kept = high.connector.deliverIncoming(from: Self.peerA)
+        XCTAssertFalse(kept?.isClosedForTest ?? true)
+        await eventually { high.runner.started == 2 }
+        XCTAssertTrue(high.connector.outgoing.first?.isClosedForTest ?? false, "outgoing closed")
+        high.runner.release()
+        await eventually { high.engine.connectedPeers.isEmpty }
+        XCTAssertEqual(Set(high.runner.triggers(Self.peerA)), [.discovery, .incoming])
+        XCTAssertEqual(high.engine.backoff(peer: Self.peerA).failures, 0, "the superseded round is not a failure")
+        XCTAssertTrue(SyncLifecycleEngine.keepsOutgoing(localPin: Self.low, peerPin: Self.peerA))
+        XCTAssertFalse(SyncLifecycleEngine.keepsOutgoing(localPin: Self.high, peerPin: Self.peerA))
+    }
+
+    func testRoundsAreSerializedPerPeerAndTriggersDuringARoundCoalesce() async throws {
+        let h = try Harness(consent: true, debounce: 1)
+        h.runner.hold = true
+        h.engine.handle(.foreground)
+        try h.peerAppears(Self.peerA)
+        await eventually { h.runner.started == 1 }
+        for _ in 0..<3 {
+            h.engine.handle(.durableWrite)
+            h.clock.advance(by: 1)
+        }
+        h.engine.handle(.foreground)
+        await settle()
+        XCTAssertEqual(h.runner.started, 1, "one round at a time per peer")
+        h.runner.release()
+        await eventually { h.runner.total == 2 }
+        await settle()
+        XCTAssertEqual(h.runner.total, 2, "the queued triggers become exactly one follow-up round")
+    }
+
+    func testDebounceCoalescesWritesIntoOneRound() async throws {
+        let h = try Harness(consent: true, debounce: 2)
+        h.engine.handle(.foreground)
+        try h.peerAppears(Self.peerA)
+        await eventually { h.runner.total == 1 }
+        for _ in 0..<5 {
+            h.engine.handle(.durableWrite)
+            h.clock.advance(by: 1)
+        }
+        await settle()
+        XCTAssertEqual(h.runner.total, 1, "still inside the quiet period")
+        h.clock.advance(by: 1)
+        await eventually { h.runner.total == 2 }
+        h.clock.advance(by: 10)
+        await settle()
+        XCTAssertEqual(h.runner.triggers(Self.peerA), [.discovery, .durableWrite])
+    }
+
+    func testPairingWindowRoutesUntrustedKeysAndOtherwiseClosesThem() async throws {
+        let h = try Harness(consent: true, paused: true)
+        var handed = 0
+        h.engine.onUntrustedConnection = { t in handed += 1; t.close() }
+        h.engine.handle(.foreground)
+        h.engine.setPairing(true)
+        XCTAssertEqual(h.engine.activity, .all, "pairing advertises even while paused")
+        await eventually { h.connector.listening }
+        h.connector.deliverIncoming(from: Self.stranger)
+        XCTAssertEqual(handed, 1)
+        h.engine.setPairing(false)
+        XCTAssertEqual(h.engine.activity, [])
+        XCTAssertNil(h.connector.deliverIncoming(from: Self.stranger))
+        XCTAssertEqual(handed, 1)
+    }
+
+    // MARK: Diagnostics
+
+    func testDiagnosticsNeverContainTitlesIDsPinsOrEndpoints() async throws {
+        let h = try Harness(consent: true, trusted: [Self.peerA, Self.peerB])
+        let doc = WireUUID("5b0e8a52-3c1f-4d2a-9e77-0a1b2c3d4e5f")!
+        let title = "Física cuántica — apuntes de Carlos"
+        h.engine.handle(.foreground)
+        try h.peerAppears(Self.peerA, port: 7001)
+        await eventually { h.runner.total == 1 }
+        h.runner.fail = true
+        h.engine.handle(.manualSync(peer: Self.peerA))
+        await eventually { h.runner.total == 2 }
+        h.engine.diagnostics.record("plan", [("doc", .id(doc)), ("peer", .peer(Self.peerA)), ("title", .code(title)),
+                                             ("note", .code("192.168.1.20")), ("count", .count(3))])
+        h.engine.diagnostics.record(title, [(title, .code(Self.peerB.string))])
+        h.engine.handle(.background)
+        await settle()
+
+        let lines = h.box.all
+        XCTAssertGreaterThan(lines.count, 8)
+        XCTAssertEqual(lines, h.engine.diagnostics.recent)
+        let forbidden = [Self.peerA.string, String(Self.peerA.string.prefix(8)), Self.peerB.string,
+                         String(Self.peerB.string.prefix(12)), doc.string, String(doc.string.prefix(8)), title, "Física",
+                         "Carlos", "192.168.1.20", "127.0.0.1", h.network.host, "remote-7001", "7001"]
+        for line in lines {
+            for f in forbidden { XCTAssertFalse(line.contains(f), "\(line) contains \(f)") }
+        }
+        let peerTag = h.engine.diagnostics.tag(peer: Self.peerA)
+        XCTAssertTrue(lines.contains { $0.contains(peerTag) }, "peers appear as ephemeral tags")
+        XCTAssertNotEqual(SyncDiagnostics().tag(peer: Self.peerA), peerTag == "peer-0000" ? "" : "peer-0000")
+        XCTAssertEqual(SyncDiagnostics.redact("x \(Self.peerA.string) \(doc.string) 10.0.2.2 fe80::1:2 abcdef0123456789"),
+                       "x <hex> <uuid> <ip> <ip> <hex>")
+    }
+}
+
+// MARK: Fakes
+
+func settle() async {
+    for _ in 0..<20 { await Task.yield() }
+    try? await Task.sleep(nanoseconds: 20_000_000)
+}
+
+func eventually(timeout: TimeInterval = 3, _ condition: @escaping () -> Bool, file: StaticString = #filePath,
+                line: UInt = #line) async {
+    let deadline = Date().addingTimeInterval(timeout)
+    while !condition() {
+        if Date() > deadline { return XCTFail("condition not met in time", file: file, line: line) }
+        try? await Task.sleep(nanoseconds: 2_000_000)
+    }
+}
+
+final class FakeConnector: SyncConnector, @unchecked Sendable {
+    let localPin: SHA256Hex
+    private let lock = NSLock()
+    var reachable: [SyncEndpoint: SHA256Hex] {
+        get { lock.withLock { _reachable } }
+        set { lock.withLock { _reachable = newValue } }
+    }
+    private var _reachable: [SyncEndpoint: SHA256Hex] = [:]
+    private(set) var listenCalls = 0
+    private(set) var stopListeningCalls = 0
+    private(set) var connectCalls = 0
+    private(set) var acceptedIncoming = 0
+    private(set) var outgoing: [TrackedTransport] = []
+    private var all: [TrackedTransport] = []
+    private var isAcceptable: (@Sendable (SHA256Hex) -> Bool)?
+    private var accept: (@Sendable (SyncTransport) -> Void)?
+
+    init(localPin: SHA256Hex) {
+        self.localPin = localPin
+    }
+
+    var listening: Bool { lock.withLock { accept != nil } }
+    var allClosed: Bool { lock.withLock { all.allSatisfy(\.isClosedForTest) } }
+
+    func connect(to endpoint: SyncEndpoint, pin: SHA256Hex) async throws -> SyncTransport {
+        try lock.withLock {
+            connectCalls += 1
+            guard _reachable[endpoint] == pin else { throw SyncTransportError.untrustedPeer }
+            let mine = TrackedTransport(SyncMemoryTransport.pair(initiatorPin: localPin, responderPin: pin).0)
+            outgoing.append(mine)
+            all.append(mine)
+            return mine
+        }
+    }
+
+    func listen(port: UInt16, isAcceptable: @escaping @Sendable (SHA256Hex) -> Bool,
+                accept: @escaping @Sendable (SyncTransport) -> Void) async throws -> UInt16 {
+        lock.withLock {
+            listenCalls += 1
+            self.isAcceptable = isAcceptable
+            self.accept = accept
+        }
+        return 45_000
+    }
+
+    func stopListening() {
+        lock.withLock {
+            stopListeningCalls += 1
+            accept = nil
+            isAcceptable = nil
+        }
+    }
+
+    /// A peer connects to our listener; returns our side, or nil when nothing listens or the key is refused.
+    @discardableResult
+    func deliverIncoming(from pin: SHA256Hex) -> TrackedTransport? {
+        let (ok, accept) = lock.withLock { (isAcceptable, self.accept) }
+        guard let ok, let accept, ok(pin) else { return nil }
+        let mine = TrackedTransport(SyncMemoryTransport.pair(initiatorPin: pin, responderPin: localPin).1)
+        lock.withLock {
+            acceptedIncoming += 1
+            all.append(mine)
+        }
+        accept(mine)
+        return mine
+    }
+}
+
+/// Records `close()` so tests can assert that connections were closed.
+final class TrackedTransport: SyncTransport, @unchecked Sendable {
+    private let inner: SyncMemoryTransport
+    private let lock = NSLock()
+    private var closed = false
+
+    init(_ inner: SyncMemoryTransport) {
+        self.inner = inner
+    }
+
+    var role: SyncRole { inner.role }
+    var peerPin: SHA256Hex { inner.peerPin }
+    var isClosedForTest: Bool { lock.withLock { closed } }
+    func send(_ frame: SyncFrame) async throws { try await inner.send(frame) }
+    func receive() async throws -> SyncFrame? { try await inner.receive() }
+    func close() {
+        lock.withLock { closed = true }
+        inner.close()
+    }
+}
+
+final class FakeRunner: SyncRoundRunner, @unchecked Sendable {
+    private let lock = NSLock()
+    private var log: [(SHA256Hex, SyncRoundTrigger)] = []
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+    private var _hold = false
+    private var _fail = false
+    private var _started = 0
+
+    var hold: Bool {
+        get { lock.withLock { _hold } }
+        set { lock.withLock { _hold = newValue } }
+    }
+    var fail: Bool {
+        get { lock.withLock { _fail } }
+        set { lock.withLock { _fail = newValue } }
+    }
+    var started: Int { lock.withLock { _started } }
+    /// Rounds that finished.
+    var total: Int { lock.withLock { log.count } }
+
+    func triggers(_ pin: SHA256Hex) -> [SyncRoundTrigger] { lock.withLock { log.filter { $0.0 == pin }.map(\.1) } }
+
+    /// Lets held rounds finish and stops holding new ones.
+    func release() {
+        let w = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+            _hold = false
+            defer { waiting.removeAll() }
+            return waiting
+        }
+        w.forEach { $0.resume() }
+    }
+
+    func runRound(peer: SHA256Hex, transport: SyncTransport, trigger: SyncRoundTrigger) async throws {
+        let held = lock.withLock { () -> Bool in
+            _started += 1
+            return _hold
+        }
+        if held {
+            await withCheckedContinuation { c in
+                let now = lock.withLock { () -> Bool in
+                    if !_hold { return true }
+                    waiting.append(c)
+                    return false
+                }
+                if now { c.resume() }
+            }
+        }
+        let failing = lock.withLock { () -> Bool in
+            log.append((peer, trigger))
+            return _fail
+        }
+        if failing { throw SyncTransportError.failed(reason: "test") }
+    }
+}
