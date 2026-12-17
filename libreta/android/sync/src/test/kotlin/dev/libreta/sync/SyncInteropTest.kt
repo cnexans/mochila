@@ -305,7 +305,7 @@ class SyncInteropTest {
         val s = SwiftLib("swift")
         val k = KotlinLib("kotlin")
         kotlinScans(k, s)
-        val pdf = File(root, "clase.pdf").also { it.writeBytes(LargePdf.make(3_000_000)) }
+        val pdf = LargePdf.write(File(root, "clase.pdf"), 3_000_000)
         run("import", pdf.path, "--home", s.home)
         val x = s.notebooks("clase").single()
         run("sync", "grant", "--home", s.home, "--peer", k.pin.value, "--notebook", x)
@@ -328,7 +328,7 @@ class SyncInteropTest {
         val s = SwiftLib("swift")
         val k = KotlinLib("kotlin")
         kotlinScans(k, s)
-        val pdf = File(root, "libro.pdf").also { it.writeBytes(LargePdf.make(size)) }
+        val pdf = LargePdf.write(File(root, "libro.pdf"), size)
         run("import", pdf.path, "--home", s.home)
         val x = s.notebooks("libro").single()
         run("sync", "grant", "--home", s.home, "--peer", k.pin.value, "--notebook", x)

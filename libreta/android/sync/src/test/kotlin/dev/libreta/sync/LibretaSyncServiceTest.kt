@@ -40,36 +40,54 @@ import java.nio.file.Files
 
 /** A PDF of about [bytes] bytes: one page plus an unreferenced incompressible stream (Swift `LargePDF`). */
 object LargePdf {
-    fun make(bytes: Int): ByteArray {
-        val out = ByteArrayOutputStream()
+    fun make(bytes: Int): ByteArray = ByteArrayOutputStream().also { write(it, bytes) }.toByteArray()
+
+    /** Streams the PDF to [file] (sync-perf sizes do not fit the test heap twice). */
+    fun write(file: File, bytes: Int): File = file.also { f -> f.outputStream().buffered(1 shl 20).use { write(it, bytes) } }
+
+    private fun write(out: java.io.OutputStream, bytes: Int) {
+        var size = 0
         val offsets = ArrayList<Int>()
-        fun obj(vararg parts: ByteArray) {
-            offsets += out.size()
-            out.write("${offsets.size} 0 obj\n".toByteArray())
-            for (p in parts) out.write(p)
-            out.write("\nendobj\n".toByteArray())
+        fun put(b: ByteArray) {
+            out.write(b)
+            size += b.size
         }
-        out.write("%PDF-1.4\n".toByteArray())
-        out.write(byteArrayOf('%'.code.toByte(), 0xE2.toByte(), 0xE3.toByte(), 0xCF.toByte(), 0xD3.toByte(), '\n'.code.toByte()))
+        fun obj(head: ByteArray, body: (() -> Unit)? = null) {
+            offsets += size
+            put("${offsets.size} 0 obj\n".toByteArray())
+            put(head)
+            body?.invoke()
+            put("\nendobj\n".toByteArray())
+        }
+        put("%PDF-1.4\n".toByteArray())
+        put(byteArrayOf('%'.code.toByte(), 0xE2.toByte(), 0xE3.toByte(), 0xCF.toByte(), 0xD3.toByte(), '\n'.code.toByte()))
         val content = "0 0 m 200 200 l S".toByteArray()
         obj("<< /Type /Catalog /Pages 2 0 R >>".toByteArray())
         obj("<< /Type /Pages /Kids [3 0 R] /Count 1 >>".toByteArray())
         obj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents 4 0 R >>".toByteArray())
-        obj("<< /Length ${content.size} >>\nstream\n".toByteArray(), content, "\nendstream".toByteArray())
+        obj("<< /Length ${content.size} >>\nstream\n".toByteArray()) { put(content); put("\nendstream".toByteArray()) }
         val padding = maxOf(0, bytes - 600)
-        val filler = ByteArray(padding)
-        var x = -0x61c8864680b583ebL
-        for (i in 0 until padding) {
-            x = x * 6364136223846793005L + 1442695040888963407L
-            filler[i] = (x ushr 33).toByte()
+        obj("<< /Length $padding >>\nstream\n".toByteArray()) {
+            var x = -0x61c8864680b583ebL
+            val chunk = ByteArray(1 shl 16)
+            var left = padding
+            while (left > 0) {
+                val n = minOf(left, chunk.size)
+                for (i in 0 until n) {
+                    x = x * 6364136223846793005L + 1442695040888963407L
+                    chunk[i] = (x ushr 33).toByte()
+                }
+                out.write(chunk, 0, n)
+                size += n
+                left -= n
+            }
+            put("\nendstream".toByteArray())
         }
-        obj("<< /Length $padding >>\nstream\n".toByteArray(), filler, "\nendstream".toByteArray())
-        val xref = out.size()
+        val xref = size
         val table = StringBuilder("xref\n0 ${offsets.size + 1}\n0000000000 65535 f \n")
         for (o in offsets) table.append(String.format("%010d 00000 n \n", o))
         table.append("trailer\n<< /Size ${offsets.size + 1} /Root 1 0 R >>\nstartxref\n$xref\n%%EOF\n")
-        out.write(table.toString().toByteArray())
-        return out.toByteArray()
+        put(table.toString().toByteArray())
     }
 }
 
