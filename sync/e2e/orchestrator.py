@@ -1118,6 +1118,7 @@ def scenario(ctx: Ctx):
 
     if app == "lienzo":
         lienzo_scenarios(ctx, titles)
+        trash_scenario(ctx, titles)
 
     conflict_scenario(ctx)
     revoke_scenario(ctx, shared)
@@ -1407,6 +1408,50 @@ def lienzo_scenarios(ctx: Ctx, titles: list[str]):
               f"children={tesis and tesis['children']}", b.label, "move-out")
 
 
+TRASH_TITLE = "E2E Borrador"
+
+
+def trashed_board(db_path: Path, title: str) -> str | None:
+    """The local ID of the board `title` while it sits unrestored in Lienzo's «Papelera» (`trash`), else None."""
+    db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    try:
+        row = db.execute("SELECT entity_id FROM trash WHERE entity = 'board' AND title = ? AND restored_at IS NULL "
+                         "AND purged_at IS NULL ORDER BY deleted_at DESC LIMIT 1", (title,)).fetchone()
+        return row[0] if row else None
+    finally:
+        db.close()
+
+
+def trash_scenario(ctx: Ctx, titles: list[str]):
+    """PRD «Deletion and recovery» (MANUAL-DEVICE-TESTS 12, Lienzo): a selected child board deleted on A arrives on B
+    as a deletion into «Papelera» (recoverable, not gone); restoring it on B syncs the board back to A. Edits run on the
+    host CLI (`board rm`, `trash restore`) or, on Android, through LienzoE2EOps in the app process."""
+    a, b = ctx.a, ctx.b
+    t = TRASH_TITLE
+    edit(ctx, a, [["board", "new", t, "--parent", titles[0]], ["add", "note", t, "Nota para la papelera"]], "trash-seed")
+    sync_round(ctx, a, "trash-seed")
+    verify_same(ctx, "trash-seed", [t])
+    edit(ctx, a, [["board", "rm", t]], "trash-delete")
+    sync_round(ctx, a, "trash-delete")
+    dbs = checkpoint(ctx, "trash-delete")
+    write_summaries(ctx, dbs, [t])
+    ctx.check("deletion: the board left both libraries",
+              summarize(ctx.app.name, dbs[a.role], t) is None and summarize(ctx.app.name, dbs[b.role], t) is None,
+              f"A={_short(summarize(ctx.app.name, dbs[a.role], t))} B={_short(summarize(ctx.app.name, dbs[b.role], t))}",
+              b.label, "trash-delete", soft=True)
+    local = trashed_board(dbs[b.role], t)
+    ctx.check("deletion: B keeps the board in «Papelera»", local is not None, "no unrestored trash entry on B",
+              b.label, "trash-delete", soft=True)
+    if local is None:
+        return
+    edit(ctx, b, [["trash", "restore", local]], "trash-restore")
+    sync_round(ctx, b, "trash-restore")
+    dbs = verify_same(ctx, "trash-restore", [t] + titles[:1])
+    ctx.check("restore: the board is back on A with its card", (summarize(ctx.app.name, dbs[a.role], t) or {}).get("texts")
+              == ["Nota para la papelera"], f"A={summarize(ctx.app.name, dbs[a.role], t)}", a.label, "trash-restore",
+              soft=True)
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Fake world (`--driver fake`): devices simulated in-process, real SQLite libraries in the apps' schema subset
 
@@ -1427,6 +1472,8 @@ FAKE_SCHEMA = {
         CREATE TABLE batches (id TEXT PRIMARY KEY, status TEXT);
         CREATE TABLE notices (doc TEXT);
         CREATE TABLE mochila_sync_reviews (id TEXT PRIMARY KEY, doc TEXT, state TEXT);
+        CREATE TABLE trash (id TEXT PRIMARY KEY, entity TEXT, entity_id TEXT, title TEXT, deleted_at INTEGER,
+                            restored_at INTEGER, purged_at INTEGER);
     """,
 }
 
@@ -1599,6 +1646,15 @@ class FakeDevice:
             db.execute("INSERT INTO connections VALUES (?, ?, ?, 0)", (self.world.new_id(), board, op[op.index("--label") + 1]))
         elif op[0] == "mv":
             db.execute("UPDATE boards SET parent_id = ? WHERE title = ?", (self._board(db, op[op.index("--parent") + 1]), op[1]))
+        elif op[:2] == ["board", "rm"]:
+            self._trash(db, self._board(db, op[2]), op[2])
+        elif op[:2] == ["trash", "restore"]:
+            title = db.execute("SELECT title FROM boards WHERE id = ? AND deleted = 1", (op[2],)).fetchone()
+            if not title:
+                raise HarnessError(f"no restorable trash entry {op[2]}", self.role)
+            db.execute("UPDATE boards SET deleted = 0 WHERE id = ?", (op[2],))
+            db.execute("UPDATE trash SET restored_at = 1 WHERE entity_id = ? AND restored_at IS NULL", (op[2],))
+            self.edited[title[0]] = self.world.new_id()  # the restore is a new local revision that syncs back
         elif op[:2] == ["board", "permission"]:
             perm = getattr(self, "confirm_boards", set())
             (perm.add if op[3] == "confirm" else perm.discard)(op[2])
@@ -1609,6 +1665,33 @@ class FakeDevice:
             db.execute("UPDATE batches SET status = 'applied' WHERE id = ?", (op[1],))
         else:
             raise HarnessError(f"fake lienzo CLI: unsupported {op}", self.role)
+
+    def _trash(self, db, board_id: str, title: str):
+        db.execute("UPDATE boards SET deleted = 1 WHERE id = ?", (board_id,))
+        n = db.execute("SELECT COUNT(*) FROM trash").fetchone()[0]
+        db.execute("INSERT INTO trash VALUES (?, 'board', ?, ?, ?, NULL, NULL)", (self.world.new_id(), board_id, title, n))
+
+    def deleted_here(self, title: str) -> bool:
+        """The board was deleted on this device (no live row, a trashed one): a removal, not a scope exit."""
+        db = self.db()
+        try:
+            live = db.execute("SELECT 1 FROM boards WHERE title = ? AND deleted = 0", (title,)).fetchone()
+            gone = db.execute("SELECT 1 FROM boards WHERE title = ? AND deleted = 1", (title,)).fetchone()
+            return self.world.app == "lienzo" and not live and gone is not None
+        finally:
+            db.close()
+
+    def receive_delete(self, title: str) -> int:
+        """A remote deletion: the board goes to «Papelera» (recoverable), it is not dropped."""
+        db = self.db()
+        try:
+            row = db.execute("SELECT id FROM boards WHERE title = ? AND deleted = 0", (title,)).fetchone()
+            if row:
+                self._trash(db, row[0], title)
+                db.commit()
+            return 1
+        finally:
+            db.close()
 
     def cli_output(self, op: list[str]) -> str:
         if op[0] == "batches":
@@ -1948,7 +2031,10 @@ class FakeSide(Side):
                 if src.edited.get(title) == dst.edited.get(title):
                     src.base[(dst.pin, title)] = dst.base[(src.pin, title)] = src.edited.get(title, "")
             for title in sorted(src.sent.get(dst.pin, set()) - docs):
-                moved += dst.detach(title)  # scope exit: the receiver keeps it, detached, with a notice
+                if src.deleted_here(title):
+                    moved += dst.receive_delete(title)  # deletion: into the receiver's «Papelera»
+                else:
+                    moved += dst.detach(title)  # scope exit: the receiver keeps it, detached, with a notice
             src.sent[dst.pin] = docs
         line = f"sync session end=done sent=1 received=1 bytesIn={moved} bytesOut=0"
         self.dev.diag.append(line)

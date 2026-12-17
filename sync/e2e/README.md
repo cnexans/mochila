@@ -33,8 +33,11 @@ the shared notebook but not the big PDF blocks only the PDF's offer: the driver 
 selection and retry»), checks that approval comes back, cancels the draft, and the direction goes on without the stroke
 check. Lienzo adds: an agent batch on a board with permission «confirm» (Mac CLI) that must not
 travel until accepted, and a move of the selected child board into an unselected parent (B keeps the detached child
-with a notice; the destination's title appears neither in B's database nor in its diagnostics). The pending-batch check
-is skipped when A is an emulator (the agent CLI and MCP run on the Mac only).
+with a notice; the destination's title appears neither in B's database nor in its diagnostics), and delete → «Papelera»
+→ restore (PRD «Deletion and recovery»): A creates and then deletes the selected child board «E2E Borrador» (`board rm`);
+B must hold it in its `trash` table, not lose it; B restores it by its local ID (`trash restore`) and the next round
+must bring it back to A with its card. Android sides run those operations through `LienzoE2EOps` in the app process.
+The pending-batch check is skipped when A is an emulator (the agent CLI and MCP run on the Mac only).
 
 ```
 make -C sync e2e APP=libreta PAIRS=mac-ipad,ipad-ipad,mac-android,ipad-android,android-android
@@ -137,8 +140,9 @@ property `mochila.sync.e2e`, set by the step test before the activity starts).
 
 What this harness does not cover (Carlos tests it manually): physical Mac, iPad and Android devices on a real LAN and a
 phone hotspot, real mDNS for emulators, camera scanning, the local-network permission prompts themselves, choosing a
-version in «Revisar versiones» (no driver step yet), delete → Papelera → restore (the Libreta CLI has no delete; Lienzo's
-has `board rm` and `trash restore`, but the fake world does not model remote deletion yet; MANUAL-DEVICE-TESTS 12),
+version in «Revisar versiones» (no driver step yet), delete → Papelera → restore in Libreta (its CLI has no delete;
+Lienzo runs it, see above; MANUAL-DEVICE-TESTS 12), restoring from the «Papelera» screen itself (the Lienzo scenario
+restores through the CLI or the core, which is what the screen calls),
 A → B → C then C → A (a third device per pair; MANUAL-DEVICE-TESTS 10), an Android restart in the offline conflict and
 the big PDF when A is an emulator. These stay covered at engine level (session transcripts and the apps' sync tests).
 A blocked `offer` cancels its draft on the Apple driver; the Android driver leaves it (its blocked first offer ends the

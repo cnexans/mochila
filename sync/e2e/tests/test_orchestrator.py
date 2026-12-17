@@ -681,6 +681,20 @@ class SummaryTests(unittest.TestCase):
                     r = subprocess.run([str(cli), "batches", "--status", "pending", "--format", "json", "--home", home],
                                        capture_output=True, text=True, env=env)
                     self.assertEqual(len(json.loads(r.stdout)), 1, "the agent note waits for approval")
+                    # trash_scenario: delete a child board, find it in «Papelera» by title, restore it by its ID.
+                    t = o.TRASH_TITLE
+                    for op in (["board", "new", t, "--parent", "E2E Tesis"], ["add", "note", t, "Nota para la papelera"],
+                               ["board", "rm", t]):
+                        r = subprocess.run([str(cli), *op, "--home", home], capture_output=True, text=True, env=env)
+                        self.assertEqual(r.returncode, 0, f"{app} {op}: {r.stderr}")
+                    self.assertIsNone(o.summarize(app, db, t))
+                    local = o.trashed_board(db, t)
+                    self.assertIsNotNone(local, "the deleted board is listed in the trash")
+                    r = subprocess.run([str(cli), "trash", "restore", local, "--home", home], capture_output=True, text=True,
+                                       env=env)
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    self.assertEqual(o.lienzo_summary(db, t)["texts"], ["Nota para la papelera"])
+                    self.assertIsNone(o.trashed_board(db, t))
 
     def test_snapshot_reads_an_open_wal_database(self):
         with tempfile.TemporaryDirectory() as d:
@@ -840,6 +854,33 @@ class FakeScenarioTests(unittest.TestCase):
                     self.assertEqual(names[f"{pair}/{d} scope exit: B shows the notice"], "skipped")
                 else:
                     self.assertEqual(names[f"{pair}/{d} scope exit: B shows the «Fuera de la selección» notice"], "pass")
+                for check in ("deletion: the board left both libraries", "deletion: B keeps the board in «Papelera»",
+                              f"trash-restore: «{o.TRASH_TITLE}» identical on both sides",
+                              "restore: the board is back on A with its card"):
+                    self.assertEqual(names[f"{pair}/{d} {check}"], "pass", f"{pair}/{d} {check}")
+        shutil.rmtree(art)
+
+    def test_a_remote_deletion_that_skips_the_trash_fails_and_restore_is_not_attempted(self):
+        original = o.FakeDevice.receive_delete
+
+        def drop(self, title):  # the receiver deletes the board outright: nothing left in «Papelera»
+            db = self.db()
+            db.execute("DELETE FROM boards WHERE title = ?", (title,))
+            db.commit()
+            db.close()
+            return 1
+
+        o.FakeDevice.receive_delete = drop
+        try:
+            code, out, art = run("--app", "lienzo", "--pairs", "ipad-ipad", "--directions", "ab")
+        finally:
+            o.FakeDevice.receive_delete = original
+        self.assertEqual(code, 1, out)
+        checks = {c["name"]: c["status"] for c in self.summary(art, "lienzo")["checks"]}
+        self.assertEqual(checks["ipad-ipad/ab deletion: the board left both libraries"], "pass")
+        self.assertEqual(checks["ipad-ipad/ab deletion: B keeps the board in «Papelera»"], "fail")
+        self.assertNotIn("ipad-ipad/ab restore: the board is back on A with its card", checks)
+        self.assertEqual(checks["ipad-ipad/ab revoked by B: B unchanged after A edits"], "pass", "later checks still run")
         shutil.rmtree(art)
 
     def test_wrong_pin_is_an_expected_failure_with_a_report(self):
