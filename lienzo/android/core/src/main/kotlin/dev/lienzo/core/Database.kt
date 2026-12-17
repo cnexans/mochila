@@ -232,6 +232,20 @@ internal class SqliteDatabase(val path: String, busyTimeoutMs: Int = 5000) : Aut
     val isInTransaction: Boolean get() = lock.withLock { transactionDepth > 0 }
 
     /** Write transaction (BEGIN IMMEDIATE); nested calls use savepoints and roll back only their part. */
+    /** Whether commits on this connection are fsynced (`synchronous=FULL`), not only crash-safe (NORMAL). */
+    var fullSync = false
+        private set
+
+    /**
+     * Switches this connection to `synchronous=FULL` (idempotent; applied outside a transaction). Sync needs it:
+     * COMMITTED/STORED may be sent only once the apply survives power loss (twin of SQLite.swift).
+     */
+    fun requireFullSync() = lock.withLock {
+        if (fullSync || transactionDepth > 0) return@withLock
+        exec("PRAGMA synchronous=FULL")
+        fullSync = true
+    }
+
     fun <T> writeTransaction(body: () -> T): T = lock.withLock {
         if (transactionDepth > 0) {
             val name = "sp$transactionDepth"

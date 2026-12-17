@@ -13,6 +13,18 @@ final class SyncCaptureTests: LienzoTestCase {
         }
     }
 
+    /// RFC/WIRE «Send STORED/COMMITTED only after durability»: the library connection is NORMAL (crash-safe) until sync
+    /// is enabled or a sync transaction runs, then FULL (fsync on commit), so an acknowledged apply survives power loss.
+    func testSyncMakesCommitsDurable() throws {
+        XCTAssertEqual(try store.db.scalarInt("PRAGMA synchronous"), 1)
+        try store.setSyncTracking(true)
+        XCTAssertEqual(try store.db.scalarInt("PRAGMA synchronous"), 2)
+        let other = try LienzoStore(home: home)
+        XCTAssertEqual(try other.db.scalarInt("PRAGMA synchronous"), 1)
+        try other.syncTransaction { _ = try other.syncExecute("UPDATE sync_tracking SET enabled = enabled") }
+        XCTAssertEqual(try other.db.scalarInt("PRAGMA synchronous"), 2)
+    }
+
     func testNothingIsRecordedWhileTrackingIsOff() throws {
         let b = try makeBoard("A")
         _ = try note(b.id, "hola")

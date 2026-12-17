@@ -49,6 +49,7 @@ extension LienzoStore {
     /// Turns change capture on or off (idempotent).
     public func setSyncTracking(_ enabled: Bool) throws {
         db.lock.lock(); defer { db.lock.unlock() }
+        if enabled { try db.requireFullSync() }
         try db.writeTransaction {
             try db.run("UPDATE sync_tracking SET enabled = ? WHERE id = 1", [enabled])
         }
@@ -81,8 +82,11 @@ extension LienzoStore {
     }
 
     /// Runs `body` atomically on the library connection: a savepoint inside an open transaction, else BEGIN IMMEDIATE.
+    /// The connection moves to `synchronous=FULL` first (WAL with NORMAL survives an app crash but not power loss), so
+    /// the engine replies COMMITTED/STORED only after a durable commit (RFC/WIRE «only after durability»).
     public func syncTransaction<T>(_ body: () throws -> T) throws -> T {
-        try db.writeTransaction(body)
+        try db.requireFullSync()
+        return try db.writeTransaction(body)
     }
 }
 

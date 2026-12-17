@@ -31,6 +31,20 @@ class SyncCaptureTest {
     private fun board(title: String) = store.write(Actor.USER) { it.createBoard(title) }.value.board
     private fun note(boardId: String, text: String, actor: String = Actor.USER) = store.write(actor) { it.addItem(boardId, NewItem.note(text)) }
 
+    /** Twin of testSyncMakesCommitsDurable: NORMAL until sync is enabled or a sync transaction runs, then FULL. */
+    @Test
+    fun syncMakesCommitsDurable() {
+        fun level(s: LienzoStore) = s.db.queryOne("PRAGMA synchronous")?.long("synchronous")
+        assertEquals(1L, level(store))
+        store.setSyncTracking(true)
+        assertEquals(2L, level(store))
+        LienzoStore(home).use { other ->
+            assertEquals(1L, level(other))
+            other.syncTransaction { other.syncExecute("UPDATE sync_tracking SET enabled = enabled") }
+            assertEquals(2L, level(other))
+        }
+    }
+
     @Test
     fun schemaVersionTwoHasCaptureAndTrashTables() {
         assertEquals(2, LienzoVersion.SCHEMA)
