@@ -1,0 +1,148 @@
+{
+  "comment": "PAIR_* messages (WIRE.md «Pairing»). Valid bodies decode and encode back to the same bytes. Invalid bodies fail with the given code at the given path.",
+  "valid": [
+    "{\"type\":\"PAIR_HELLO\",\"v\":1,\"app\":\"libreta\",\"method\":\"qr\",\"challenge\":\"abababababababababababababababababababababababababababababababab\"}",
+    "{\"type\":\"PAIR_HELLO\",\"v\":1,\"app\":\"lienzo\",\"method\":\"code\",\"challenge\":null}",
+    "{\"type\":\"PAIR_PEER\",\"installation\":\"52adee8b-36dc-42f3-8b26-7602921dc9a4\",\"name\":\"Teléfono de Ana\",\"platform\":\"android\"}",
+    "{\"type\":\"PAIR_COMMIT\",\"commitment\":\"abababababababababababababababababababababababababababababababab\"}",
+    "{\"type\":\"PAIR_NONCE\",\"nonce\":\"abababababababababababababababababababababababababababababababab\"}",
+    "{\"type\":\"PAIR_REVEAL\",\"nonce\":\"abababababababababababababababababababababababababababababababab\"}",
+    "{\"type\":\"PAIR_CONFIRM\",\"accepted\":true}",
+    "{\"type\":\"PAIR_CONFIRM\",\"accepted\":false}",
+    "{\"type\":\"PAIR_ERROR\",\"code\":\"EXPIRED\"}",
+    "{\"type\":\"PAIR_ERROR\",\"code\":\"RATE_LIMITED\"}",
+    "{\"type\":\"PAIR_ERROR\",\"code\":\"CHALLENGE_MISMATCH\"}",
+    "{\"type\":\"PAIR_ERROR\",\"code\":\"CODE_MISMATCH\"}",
+    "{\"type\":\"PAIR_ERROR\",\"code\":\"REJECTED\"}",
+    "{\"type\":\"PAIR_ERROR\",\"code\":\"INCOMPATIBLE\"}",
+    "{\"type\":\"PAIR_ERROR\",\"code\":\"PROTOCOL\"}"
+  ],
+  "invalid": [
+    {
+      "name": "not-json",
+      "json": "{\"type\":\"PAIR_NONCE\",",
+      "code": "invalid_json",
+      "path": ""
+    },
+    {
+      "name": "duplicate-key",
+      "json": "{\"type\":\"PAIR_NONCE\",\"nonce\":\"abababababababababababababababababababababababababababababababab\",\"nonce\":\"abababababababababababababababababababababababababababababababab\"}",
+      "code": "invalid_json",
+      "path": ""
+    },
+    {
+      "name": "array",
+      "json": "[]",
+      "code": "not_object",
+      "path": ""
+    },
+    {
+      "name": "no-type",
+      "json": "{\"nonce\":\"abababababababababababababababababababababababababababababababab\"}",
+      "code": "missing_type",
+      "path": "type"
+    },
+    {
+      "name": "session-type",
+      "json": "{\"type\":\"HELLO\"}",
+      "code": "unknown_type",
+      "path": "type"
+    },
+    {
+      "name": "extra-field",
+      "json": "{\"type\":\"PAIR_CONFIRM\",\"accepted\":true,\"name\":\"x\"}",
+      "code": "unexpected_field",
+      "path": "name"
+    },
+    {
+      "name": "missing-field",
+      "json": "{\"type\":\"PAIR_HELLO\",\"v\":1,\"app\":\"libreta\",\"method\":\"code\"}",
+      "code": "missing_field",
+      "path": "challenge"
+    },
+    {
+      "name": "qr-without-challenge",
+      "json": "{\"type\":\"PAIR_HELLO\",\"v\":1,\"app\":\"libreta\",\"method\":\"qr\",\"challenge\":null}",
+      "code": "invalid_value",
+      "path": "challenge"
+    },
+    {
+      "name": "code-with-challenge",
+      "json": "{\"type\":\"PAIR_HELLO\",\"v\":1,\"app\":\"libreta\",\"method\":\"code\",\"challenge\":\"abababababababababababababababababababababababababababababababab\"}",
+      "code": "invalid_value",
+      "path": "challenge"
+    },
+    {
+      "name": "unknown-method",
+      "json": "{\"type\":\"PAIR_HELLO\",\"v\":1,\"app\":\"libreta\",\"method\":\"nfc\",\"challenge\":null}",
+      "code": "invalid_value",
+      "path": "method"
+    },
+    {
+      "name": "v-zero",
+      "json": "{\"type\":\"PAIR_HELLO\",\"v\":0,\"app\":\"libreta\",\"method\":\"code\",\"challenge\":null}",
+      "code": "invalid_value",
+      "path": "v"
+    },
+    {
+      "name": "v-string",
+      "json": "{\"type\":\"PAIR_HELLO\",\"v\":\"1\",\"app\":\"libreta\",\"method\":\"code\",\"challenge\":null}",
+      "code": "wrong_type",
+      "path": "v"
+    },
+    {
+      "name": "bad-app",
+      "json": "{\"type\":\"PAIR_HELLO\",\"v\":1,\"app\":\"Libreta\",\"method\":\"code\",\"challenge\":null}",
+      "code": "invalid_value",
+      "path": "app"
+    },
+    {
+      "name": "uppercase-nonce",
+      "json": "{\"type\":\"PAIR_NONCE\",\"nonce\":\"ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB\"}",
+      "code": "invalid_value",
+      "path": "nonce"
+    },
+    {
+      "name": "short-commitment",
+      "json": "{\"type\":\"PAIR_COMMIT\",\"commitment\":\"abcd\"}",
+      "code": "invalid_value",
+      "path": "commitment"
+    },
+    {
+      "name": "empty-name",
+      "json": "{\"type\":\"PAIR_PEER\",\"installation\":\"52adee8b-36dc-42f3-8b26-7602921dc9a4\",\"name\":\"\",\"platform\":\"mac\"}",
+      "code": "invalid_value",
+      "path": "name"
+    },
+    {
+      "name": "long-name",
+      "json": "{\"type\":\"PAIR_PEER\",\"installation\":\"52adee8b-36dc-42f3-8b26-7602921dc9a4\",\"name\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"platform\":\"mac\"}",
+      "code": "invalid_value",
+      "path": "name"
+    },
+    {
+      "name": "uppercase-uuid",
+      "json": "{\"type\":\"PAIR_PEER\",\"installation\":\"52ADEE8B-36DC-42F3-8B26-7602921DC9A4\",\"name\":\"Mac\",\"platform\":\"mac\"}",
+      "code": "invalid_value",
+      "path": "installation"
+    },
+    {
+      "name": "unknown-platform",
+      "json": "{\"type\":\"PAIR_PEER\",\"installation\":\"52adee8b-36dc-42f3-8b26-7602921dc9a4\",\"name\":\"Mac\",\"platform\":\"windows\"}",
+      "code": "invalid_value",
+      "path": "platform"
+    },
+    {
+      "name": "accepted-number",
+      "json": "{\"type\":\"PAIR_CONFIRM\",\"accepted\":1}",
+      "code": "wrong_type",
+      "path": "accepted"
+    },
+    {
+      "name": "unknown-code",
+      "json": "{\"type\":\"PAIR_ERROR\",\"code\":\"NOPE\"}",
+      "code": "invalid_value",
+      "path": "code"
+    }
+  ]
+}
