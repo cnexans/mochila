@@ -64,7 +64,8 @@ final class Device {
     let controller: SyncController
     var committed: [WireUUID] = []
 
-    init(name: String, network: SyncMemoryDiscoveryNetwork, library: WireUUID, peerEndpoint: SyncEndpoint? = nil) throws {
+    init(name: String, network: SyncMemoryDiscoveryNetwork, library: WireUUID, peerEndpoint: SyncEndpoint? = nil,
+         decisionTimeout: TimeInterval = 100, awaitingRoundInterval: TimeInterval = 0) throws {
         directory = FileManager.default.temporaryDirectory.appendingPathComponent("sync-controller-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let sql = try SyncSQLiteConnection(path: directory.appendingPathComponent("library.sqlite").path)
@@ -86,6 +87,8 @@ final class Device {
             lifecycle: SyncLifecycleConfiguration(app: "fake", debounce: 0.05),
             qrEndpoint: { SyncEndpoint(host: "127.0.0.1", port: $0) }, changePollInterval: 0.1)
         deps.peerEndpoint = peerEndpoint
+        deps.decisionTimeout = decisionTimeout
+        deps.awaitingRoundInterval = awaitingRoundInterval
         deps.codeConnect = { c, e in try await (c as! RecordingConnector).base.connectForCodePairing(to: e) }
         controller = SyncController(dependencies: deps)
         controller.onCommitted = { [weak self] in self?.committed += $0 }
@@ -271,8 +274,11 @@ final class SyncControllerTests: XCTestCase {
     /// e2e harness substitute: with no discovery between the two (separate mDNS networks, like emulators behind NAT),
     /// the side that showed the QR reaches the scanner only through the Debug peer endpoint hint.
     func testTheQRSideReachesTheScannerThroughThePeerEndpointHint() async throws {
-        for hinted in [true, false] {
-            let pad = try device("iPad", SyncMemoryDiscoveryNetwork())
+        // (hint, the scanner's own rounds while it waits for the proposal, expected)
+        for (hinted, polls) in [(true, false), (false, false), (false, true)] {
+            let pad = try Device(name: "iPad", network: SyncMemoryDiscoveryNetwork(), library: .random(),
+                                 awaitingRoundInterval: polls ? 0.2 : 0)
+            devices.append(pad)
             pad.controller.setActive(true)
             await pad.controller.perform(.setEnabled(true))
             try await eventually("iPad listening") { pad.connector?.listeningPort != nil }
@@ -294,12 +300,13 @@ final class SyncControllerTests: XCTestCase {
             await mac.controller.perform(.approveSelection(peer: padPin))
             let reached: Bool
             do {
-                try await eventually("the proposal reaches the iPad", timeout: hinted ? 15 : 5) {
+                try await eventually("the proposal reaches the iPad", timeout: hinted || polls ? 15 : 5) {
                     pad.controller.state.proposals.contains { !$0.incoming.isEmpty }
                 }
                 reached = true
             } catch { reached = false }
-            XCTAssertEqual(reached, hinted, hinted ? "the hint lets the QR side dial the scanner" : "no discovery, no hint: unreachable")
+            XCTAssertEqual(reached, hinted || polls, hinted ? "the hint lets the QR side dial the scanner"
+                           : polls ? "the waiting scanner dials the QR endpoint itself" : "no discovery, no hint: unreachable")
         }
     }
 
@@ -506,6 +513,136 @@ final class SyncControllerTests: XCTestCase {
         await mac.controller.perform(.revokeAll(peer: peer))
         XCTAssertEqual(try store.grants(peer: peer).filter { $0.state != .revoked }, [], "no live grant is left")
         XCTAssertEqual(mac.controller.state.devices.first?.status, .noSelection)
+    }
+
+    /// Carlos 2026-12-17 (real Android ↔ iPad): after pairing only one screen chooses what to sync. The device that
+    /// showed the QR proposes; the scanner waits («Esperando a que … elija qué sincronizar»), then approves the exact
+    /// selection read-only, and the round that follows syncs without another tap.
+    func testOnlyTheQRSideProposesAndTheScannerApprovesTheExactSelection() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let mac = try device("Mac", network), pad = try device("iPad", network)
+        let doc = WireUUID.random(), other = WireUUID.random()
+        try mac.adapter.createDoc(doc, title: "Notas")
+        try mac.adapter.createDoc(other, title: "Otras")
+        for d in [mac, pad] {
+            d.controller.setActive(true)
+            await d.controller.perform(.setEnabled(true))
+        }
+        await mac.controller.perform(.startPairing(.showQR))
+        try await eventually("QR") { if case .showingQR = mac.controller.state.pairing { true } else { false } }
+        guard case .showingQR(let text, _) = mac.controller.state.pairing else { return XCTFail() }
+        await pad.controller.perform(.startPairing(.scannedQR(try SyncPairingURI.decode(text, app: "fake"))))
+        try await approveBoth(mac, pad)
+        try await eventually("paired") {
+            if case .paired = mac.controller.state.pairing, case .paired = pad.controller.state.pairing { true } else { false }
+        }
+        let padPin = mac.controller.state.devices[0].pin, macPin = pad.controller.state.devices[0].pin
+        XCTAssertTrue(SyncController.proposesAfterPairing(.showQR))
+        XCTAssertFalse(SyncController.proposesAfterPairing(.code))
+
+        // Exactly one editable draft: on the Mac. The iPad waits and cannot start its own.
+        XCTAssertEqual(mac.controller.state.proposals.map(\.peer), [padPin])
+        XCTAssertEqual(mac.controller.state.awaitingProposal, [])
+        XCTAssertEqual(pad.controller.state.proposals, [])
+        XCTAssertEqual(pad.controller.state.awaitingProposal, [macPin])
+
+        await mac.controller.perform(.toggleSelection(peer: padPin, item: doc, incoming: false))
+        await mac.controller.perform(.approveSelection(peer: padPin))
+        XCTAssertEqual(mac.controller.state.devices[0].status, .awaitingApproval)
+        try await eventually("the proposal reaches the iPad", timeout: 20) {
+            pad.controller.state.proposals.contains { $0.peer == macPin && !$0.incoming.isEmpty }
+        }
+        let offer = try XCTUnwrap(pad.controller.state.proposals.first)
+        XCTAssertTrue(offer.approvedRemotely && !offer.approvedLocally, "read-only approval of the peer's proposal")
+        XCTAssertEqual(offer.incoming.map(\.title), ["Notas"])
+        XCTAssertEqual(pad.controller.state.awaitingProposal, [], "the wait ends with the proposal")
+        XCTAssertNotNil(offer.local, "this device's space is shown before approving")
+        // The exact selection is approved as a whole: toggles and «Editar» change nothing.
+        await pad.controller.perform(.toggleSelection(peer: macPin, item: doc, incoming: true))
+        await pad.controller.perform(.editSelection(peer: macPin))
+        XCTAssertEqual(pad.controller.state.proposals, [offer])
+
+        await pad.controller.perform(.approveSelection(peer: macPin))
+        XCTAssertEqual(pad.controller.state.proposals, [])
+        try await eventually("document received", timeout: 20) { (try? pad.adapter.allDocs()) == [doc] }
+        try await eventually("both up to date", timeout: 20) {
+            mac.controller.state.devices.first?.status == .upToDate && pad.controller.state.devices.first?.status == .upToDate
+        }
+        XCTAssertEqual(mac.controller.state.devices.first?.documents, 1)
+    }
+
+    /// Code pairing: the screen the lower pin dials (the responder) proposes; the dialing one waits.
+    func testCodePairingTheDialedScreenProposes() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let a = try device("Mac", network), b = try device("iPad", network)
+        for d in [a, b] {
+            d.controller.setActive(true)
+            await d.controller.perform(.setEnabled(true))
+        }
+        try await eventually("listening") { a.connector?.listeningPort != nil && b.connector?.listeningPort != nil }
+        await a.controller.perform(.startPairing(.code))
+        await b.controller.perform(.startPairing(.code))
+        for d in [a, b] {
+            try await eventually("code", timeout: 15) { if case .comparingCode = d.controller.state.pairing { true } else { false } }
+        }
+        await a.controller.perform(.confirmCode(true))
+        await b.controller.perform(.confirmCode(true))
+        try await eventually("paired") {
+            if case .paired = a.controller.state.pairing, case .paired = b.controller.state.pairing { true } else { false }
+        }
+        let aPin = try a.identity.loadOrCreate(app: "fake").pin, bPin = try b.identity.loadOrCreate(app: "fake").pin
+        let (lower, higher, higherPin) = aPin < bPin ? (a, b, bPin) : (b, a, aPin)
+        XCTAssertEqual(higher.controller.state.proposals.count, 1, "the dialed (higher pin) screen chooses")
+        XCTAssertEqual(higher.controller.state.awaitingProposal, [])
+        XCTAssertEqual(lower.controller.state.proposals, [])
+        XCTAssertEqual(lower.controller.state.awaitingProposal, [higherPin])
+    }
+
+    /// No dead end when the approving user is slow: the round ends before the idle timer without declining, the
+    /// proposal stays on screen, and a later «Aprobar» syncs; a later «Rechazar» declines it at the next round.
+    func testALateAnswerToAProposalIsKeptForTheNextRound() async throws {
+        for approve in [true, false] {
+            let network = SyncMemoryDiscoveryNetwork()
+            let mac = try device("Mac", network)
+            let pad = try Device(name: "iPad", network: network, library: .random(), decisionTimeout: 0.3)
+            devices.append(pad)
+            let doc = WireUUID.random()
+            try mac.adapter.createDoc(doc, title: "Notas")
+            for d in [mac, pad] {
+                d.controller.setActive(true)
+                await d.controller.perform(.setEnabled(true))
+            }
+            await mac.controller.perform(.startPairing(.showQR))
+            try await eventually("QR") { if case .showingQR = mac.controller.state.pairing { true } else { false } }
+            guard case .showingQR(let text, _) = mac.controller.state.pairing else { return XCTFail() }
+            await pad.controller.perform(.startPairing(.scannedQR(try SyncPairingURI.decode(text, app: "fake"))))
+            try await approveBoth(mac, pad)
+            try await eventually("paired") {
+                if case .paired = mac.controller.state.pairing, case .paired = pad.controller.state.pairing { true } else { false }
+            }
+            let padPin = mac.controller.state.devices[0].pin, macPin = pad.controller.state.devices[0].pin
+            await mac.controller.perform(.toggleSelection(peer: padPin, item: doc, incoming: false))
+            await mac.controller.perform(.approveSelection(peer: padPin))
+            try await eventually("parked", timeout: 20) {
+                pad.controller.diagnosticsLines.contains { $0.hasPrefix("sync decision ") && $0.contains("parked") }
+            }
+            XCTAssertEqual(pad.controller.state.proposals.map(\.peer), [macPin], "the proposal stays on screen")
+            XCTAssertFalse(mac.controller.state.errors.contains { $0.code == .accessRevoked }, "nothing was declined")
+            if approve {
+                await pad.controller.perform(.approveSelection(peer: macPin))
+                try await eventually("document received", timeout: 30) { (try? pad.adapter.allDocs()) == [doc] }
+            } else {
+                await pad.controller.perform(.cancelSelection(peer: macPin))
+                try await eventually("declined on the Mac", timeout: 30) {
+                    mac.controller.state.errors.contains { $0.code == .accessRevoked }
+                }
+                let live = try SQLSyncStore(sql: mac.sql).grants(peer: padPin).filter { $0.state != .revoked }
+                XCTAssertEqual(live, [])
+                XCTAssertEqual(try pad.adapter.allDocs(), [])
+            }
+            devices.forEach { $0.stop() }
+            devices = []
+        }
     }
 
     func testKeychainFreeErrorMapping() {

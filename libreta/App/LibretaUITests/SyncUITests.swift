@@ -83,6 +83,30 @@ final class SyncUITests: LibretaUITestCase {
         shot("2-no-access")
     }
 
+    /// Carlos 2026-12-17: one proposer after pairing. The scanner waits, naming who chooses; the peer's proposal is
+    /// shown read-only and «Aprobar» starts the sync without a second sheet.
+    func test_waitForThePeerThenApproveItsProposalAsAWhole() throws {
+        launchSync("awaitingProposal")
+        click(SyncAccessibilityID.sidebarDevice(ipad))
+        XCTAssertTrue(element(SyncAccessibilityID.selectionAwaiting).waitForExistence(timeout: uiTimeout))
+        XCTAssertFalse(element(SyncAccessibilityID.statusChoose).exists, "«Elegir contenido» while the iPad chooses")
+        shot("1-awaiting")
+        app.terminate()
+        launchSync("proposalFromPeer")
+        click(SyncAccessibilityID.sidebarDevice(ipad))
+        click(SyncAccessibilityID.statusProposal)
+        waitForText(SyncAccessibilityID.title, containing: "iPad propone sincronizar")
+        XCTAssertTrue(element(SyncAccessibilityID.selectionApproval).waitForExistence(timeout: uiTimeout))
+        XCTAssertFalse(element(SyncAccessibilityID.selectionAll).exists, "a peer's proposal has no toggles")
+        waitForText(SyncAccessibilityID.selectionPrimary, containing: "Aprobar")
+        waitForText(SyncAccessibilityID.selectionCancel, containing: "Rechazar")
+        shot("2-approval")
+        click(SyncAccessibilityID.selectionPrimary)
+        XCTAssertFalse(element(SyncAccessibilityID.confirmApprove).waitForExistence(timeout: 2), "no second confirmation")
+        waitForText(SyncAccessibilityID.statusTitle, containing: "Al día con iPad")
+        shot("3-up-to-date")
+    }
+
     /// Choosing a folder covers its subtree; «Revisar acceso» asks for confirmation, then «Al día con iPad».
     func test_selectApproveThenUpToDate() {
         launchSync("proposalEmpty")

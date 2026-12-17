@@ -163,6 +163,11 @@ class SyncControllerTest {
                 }
                 assertEquals(listOf(b.identity.pin), a.store.peers().map { it.pin })
                 assertEquals(listOf(a.identity.pin), b.store.peers().map { it.pin })
+                // One proposer: the screen the lower pin dialed (the responder, higher pin) chooses; the dialer waits.
+                waitUntil("draft on the higher pin") { second.controller.state.value.proposals.size == 1 }
+                assertTrue(second.controller.state.value.awaitingProposal.isEmpty())
+                assertTrue(first.controller.state.value.proposals.isEmpty())
+                assertEquals(setOf(second.identity.pin), first.controller.state.value.awaitingProposal)
             } else {
                 waitUntil("both fail") {
                     a.controller.state.value.pairing is SyncPairingState.Failed && b.controller.state.value.pairing is SyncPairingState.Failed
@@ -341,18 +346,32 @@ class SyncControllerTest {
         assertEquals(mac.identity.pin, device.pin)
         assertEquals(SyncDeviceSummary.Status.NoSelection, device.status)
 
-        // The selection starts with nothing selected; choosing the folder and approving proposes a grant.
-        val proposal = phone.controller.state.value.proposals.single()
-        assertTrue(proposal.outgoing.none { it.selected })
-        phone.controller.perform(SyncServiceAction.ToggleSelection(mac.identity.pin, phone.adapter.folder, incoming = false))
-        phone.controller.perform(SyncServiceAction.ToggleSelection(mac.identity.pin, phone.adapter.notebook, incoming = false))
-        assertTrue(phone.controller.state.value.proposals.single().canApprove)
-        phone.controller.perform(SyncServiceAction.ApproveSelection(mac.identity.pin))
-        val grant = phone.store.grants(mac.identity.pin).single()
-        assertEquals(SyncGrantState.PROPOSED, grant.state)
-        assertEquals("a selected folder covers its selected notebook", listOf(phone.adapter.folder), grant.outgoing.map { it.id })
-        assertTrue(grant.outgoing.single().recursive)
+        // One proposer (Carlos 2026-12-17): the side that showed the QR chooses; the scanner waits for it.
+        assertTrue(SyncController.proposesAfterPairing(SyncPairingMethod.ShowQr))
+        assertFalse(SyncController.proposesAfterPairing(SyncPairingMethod.Code))
         assertTrue(phone.controller.state.value.proposals.isEmpty())
+        assertEquals(setOf(mac.identity.pin), phone.controller.state.value.awaitingProposal)
+        assertTrue(mac.controller.state.value.awaitingProposal.isEmpty())
+        phone.controller.perform(SyncServiceAction.ToggleSelection(mac.identity.pin, phone.adapter.folder, incoming = false))
+        assertTrue("the waiting side has nothing to edit", phone.controller.state.value.proposals.isEmpty())
+
+        // The selection starts with nothing selected; choosing the folder and approving proposes a grant.
+        val proposal = mac.controller.state.value.proposals.single()
+        assertTrue(proposal.outgoing.none { it.selected })
+        mac.controller.perform(SyncServiceAction.ToggleSelection(phone.identity.pin, mac.adapter.folder, incoming = false))
+        mac.controller.perform(SyncServiceAction.ToggleSelection(phone.identity.pin, mac.adapter.notebook, incoming = false))
+        assertTrue(mac.controller.state.value.proposals.single().canApprove)
+        mac.controller.perform(SyncServiceAction.ApproveSelection(phone.identity.pin))
+        val grant = mac.store.grants(phone.identity.pin).first()
+        assertEquals(SyncGrantState.PROPOSED, grant.state)
+        assertEquals("a selected folder covers its selected notebook", listOf(mac.adapter.folder), grant.outgoing.map { it.id })
+        assertTrue(grant.outgoing.single().recursive)
+        assertTrue(mac.controller.state.value.proposals.isEmpty())
+
+        // «Elegir desde este dispositivo» on the waiting side ends the wait with its own draft.
+        phone.controller.perform(SyncServiceAction.EditSelection(mac.identity.pin))
+        assertTrue(phone.controller.state.value.awaitingProposal.isEmpty())
+        assertEquals(1, phone.controller.state.value.proposals.size)
 
         // «Olvidar» drops the pin and the grants.
         phone.controller.perform(SyncServiceAction.Forget(mac.identity.pin))
@@ -370,12 +389,12 @@ class SyncControllerTest {
         }
         mac.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.ShowQr))
         waitUntil("QR") { mac.controller.state.value.pairing is SyncPairingState.ShowingQr }
-        phone.free.bytes = 1_000_000
+        mac.free.bytes = 1_000_000
         phone.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.ScannedQr(SyncPairingUri.decode((mac.controller.state.value.pairing as SyncPairingState.ShowingQr).qrText, "libreta"))))
         approveBoth(mac, phone)
-        waitUntil("paired") { phone.controller.state.value.proposals.isNotEmpty() }
+        waitUntil("paired") { mac.controller.state.value.proposals.isNotEmpty() }
         // Nothing to download needs no space (SyncCapacityEstimate.selectionPeak, conformance capacity vectors).
-        assertTrue(phone.controller.state.value.proposals.single().canApprove)
+        assertTrue(mac.controller.state.value.proposals.single().canApprove)
         // Blocking a download that does not fit is covered only by the selectionPeak vectors (CapacityTest): the fakes
         // here report 0-byte roots and run no rounds.
     }
@@ -533,12 +552,13 @@ class SyncControllerTest {
         Thread.sleep(100)
         assertFalse("approving is refused, the offer stays", answer.isCompleted)
 
+        // The peer's proposal is approved or rejected as a whole: unticking changes nothing here; «Rechazar» declines
+        // it and the proposer reduces its selection.
         phone.controller.perform(SyncServiceAction.ToggleSelection(peer, big, incoming = true))
-        val reduced = phone.controller.state.value.proposals.first { it.peer == peer }
-        assertEquals(1L, reduced.local!!.downloadMB)
-        assertTrue("the reduced selection fits", reduced.canApprove)
-        phone.controller.perform(SyncServiceAction.ApproveSelection(peer))
-        assertFalse("narrowed: the offer is declined and the subset proposed back", answer.await())
+        assertEquals(offer, phone.controller.state.value.proposals.first { it.peer == peer })
+        phone.controller.perform(SyncServiceAction.CancelSelection(peer))
+        assertFalse("rejected: the offer is declined", answer.await())
+        assertTrue(phone.controller.state.value.proposals.none { it.peer == peer })
     }
 
     /**

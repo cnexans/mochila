@@ -523,18 +523,22 @@ struct SelectionView: View {
     private var granted: Set<WireUUID> { Set(device.scope.map(\.id)) }
 
     private var proposal: SyncProposalState? { service.state.proposals.first { $0.peer == device.pin } }
+    /// This device waits for the peer to choose (it was the pairing initiator): no draft of its own.
+    private var awaiting: Bool { service.state.awaitingProposal.contains(device.pin) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if let p = proposal {
-                content(p)
+                if p.approvedRemotely && !p.approvedLocally { approval(p) } else { content(p) }
+            } else if awaiting {
+                waiting
             } else {
                 Title("Qué sincronizar")
                 ProgressView()
             }
         }
         .task(id: device.pin) {
-            if proposal == nil { await service.perform(.editSelection(peer: device.pin)) }
+            if proposal == nil && !awaiting { await service.perform(.editSelection(peer: device.pin)) }
         }
         .sheet(isPresented: $confirming) {
             if let p = proposal {
@@ -546,6 +550,79 @@ struct SelectionView: View {
                              onConfirm: { confirming = false; approve() })
             }
         }
+    }
+
+    /// «Esperando a que … elija qué sincronizar»: the other device proposes; this one approves what it receives.
+    private var waiting: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Title(SyncText.awaitingTitle(device.name))
+            Text(SyncText.awaitingDetail(device.name, appName: config.appName))
+            ProgressView().controlSize(.small)
+            HStack {
+                Button("Volver") { route = .status(device.pin.string) }
+                    .accessibilityIdentifier(SyncAccessibilityID.selectionAwaitingBack)
+                Spacer()
+                Button(SyncText.chooseHere) {
+                    let pin = device.pin
+                    Task { @MainActor in await service.perform(.editSelection(peer: pin)) }
+                }
+                .accessibilityIdentifier(SyncAccessibilityID.selectionAwaitingChoose)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(SyncAccessibilityID.selectionAwaiting)
+    }
+
+    /// The peer's proposal, read-only: the exact items with their sizes, both devices' space, «Rechazar» / «Aprobar».
+    /// The screen itself is the confirmation of the exact selection (no second sheet).
+    @ViewBuilder private func approval(_ p: SyncProposalState) -> some View {
+        let items = p.incoming + p.outgoing
+        Title(SyncText.approvalTitle(device.name))
+        Text(SyncText.approvalDetail(device.name))
+        VStack(alignment: .leading, spacing: 4) {
+            if !p.incoming.isEmpty, !p.outgoing.isEmpty { Text("Recibir de \(device.name)").font(.headline) }
+            ForEach(SyncSelectionLogic.ordered(p.incoming), id: \.item.id) { readOnly($0.item).padding(.leading, Double($0.depth) * 24) }
+            if !p.outgoing.isEmpty {
+                Text("Enviar a \(device.name)").font(.headline)
+                ForEach(SyncSelectionLogic.ordered(p.outgoing), id: \.item.id) { readOnly($0.item).padding(.leading, Double($0.depth) * 24) }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(SyncAccessibilityID.selectionApproval)
+        if !p.duplicates.isEmpty { duplicates(p) }
+        capacity(p)
+        HStack {
+            Button("Rechazar") { cancel() }
+                .accessibilityIdentifier(SyncAccessibilityID.selectionCancel)
+            Spacer()
+            Group {
+                if items.contains(where: \.selected) && !p.canApprove {
+                    Button("Sin espacio") {}.disabled(true)
+                } else {
+                    Button("Aprobar") { approve() }
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier(SyncAccessibilityID.selectionPrimary)
+        }
+    }
+
+    private func readOnly(_ item: SyncSelectionItem) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: item.kind == .library ? "books.vertical" : item.kind == .folder ? "folder" : "doc")
+                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(item.kind == .library ? SyncText.libraryTitle : item.title)
+                Text(detail(item)).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(item.kind == .library ? SyncText.libraryTitle : item.title), \(detail(item))")
+        // Same identifier and value as an editable row, so tests read the exact selection the same way.
+        .accessibilityValue(item.selected ? SyncAccessibilityID.checkedValue : SyncAccessibilityID.uncheckedValue)
+        .accessibilityIdentifier(SyncAccessibilityID.selectionItem(item.id.string))
     }
 
     @ViewBuilder private func content(_ p: SyncProposalState) -> some View {
@@ -770,7 +847,9 @@ struct StatusView: View {
             } else if case .error(let e) = d.status, e.code == .unsupportedType {
                 UpdateNeededView(device: d, error: e, config: config)
             } else {
-                Text(SyncText.statusDetail(d, now: config.now(), noun: config.documentNoun))
+                Text(state.awaitingProposal.contains(d.pin) && d.status == .noSelection
+                     ? SyncText.awaitingTitle(d.name) + "."
+                     : SyncText.statusDetail(d, now: config.now(), noun: config.documentNoun))
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier(SyncAccessibilityID.statusDetail)
             }
@@ -782,6 +861,18 @@ struct StatusView: View {
                     Text(SyncText.progress(bytes: bytes, of: total)).font(.caption)
                 }
                 .accessibilityIdentifier(SyncAccessibilityID.statusProgress)
+            }
+            if state.awaitingProposal.contains(d.pin), !state.proposals.contains(where: { $0.peer == d.pin }) {
+                HStack(alignment: .top) {
+                    NoticeView(text: SyncText.awaitingTitle(d.name) + ".")
+                    Button(SyncText.chooseHere) {
+                        perform(.editSelection(peer: d.pin))
+                        route = .selection(d.pin.string)
+                    }
+                    .accessibilityIdentifier(SyncAccessibilityID.selectionAwaitingChoose)
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier(SyncAccessibilityID.selectionAwaiting)
             }
             if let p = state.proposals.first(where: { $0.peer == d.pin }) {
                 // A proposal from the peer waits for this screen's approval of the exact selection.
@@ -853,7 +944,7 @@ struct StatusView: View {
                         }
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier(SyncAccessibilityID.statusSyncNow)
-                    } else if d.proposed.isEmpty {
+                    } else if d.proposed.isEmpty && !state.awaitingProposal.contains(d.pin) {
                         Button("Elegir contenido") { route = .selection(d.pin.string) }
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier(SyncAccessibilityID.statusChoose)

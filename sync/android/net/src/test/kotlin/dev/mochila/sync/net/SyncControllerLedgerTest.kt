@@ -19,6 +19,7 @@ import dev.mochila.sync.SyncPairingUri
 import dev.mochila.sync.SyncReviewChoice
 import dev.mochila.sync.SyncReviewRecord
 import dev.mochila.sync.SyncServiceAction
+import dev.mochila.sync.SyncUserError
 import dev.mochila.sync.SyncSqlConnection
 import dev.mochila.sync.WireUuid
 import kotlinx.coroutines.runBlocking
@@ -38,7 +39,7 @@ class SyncControllerLedgerTest {
     private val lan = MemoryNetwork()
     private val dns = SyncMemoryDiscoveryNetwork()
 
-    inner class RealSide(val name: String) {
+    inner class RealSide(val name: String, decisionTimeoutMillis: Long = 100_000) {
         val dir: File = Files.createTempDirectory("sync-ledger").toFile()
         val sql = SyncSqlConnection.open(File(dir, "library.sqlite").path)
         val store = SqlSyncStore(sql)
@@ -46,6 +47,7 @@ class SyncControllerLedgerTest {
         val identity: SyncLocalIdentity = SyncCertificate.selfSigned(SyncCertificate.generate())
         val connector = lan.connector(identity.pin)
         val free = FixedFreeSpace(10_000_000_000)
+        val diagnostics = dev.mochila.sync.SyncDiagnostics()
         val controller = SyncController(
             "fake",
             SyncController.Environment(
@@ -61,6 +63,8 @@ class SyncControllerLedgerTest {
                 deviceName = { name },
                 localEndpoints = { port -> listOf(SyncEndpoint("127.0.0.1", port)) },
                 changePollMillis = 50,
+                diagnostics = diagnostics,
+                decisionTimeoutMillis = decisionTimeoutMillis,
             ),
         )
         val state get() = controller.state.value
@@ -199,9 +203,12 @@ class SyncControllerLedgerTest {
         assertTrue("no grant stays active or proposed", mac.store.grants(phonePin).all { it.state == SyncGrantState.REVOKED })
     }
 
-    /** Unticking part of an incoming proposal declines it and proposes back the exact subset. */
+    /**
+     * Carlos 2026-12-17 (real Android ↔ iPad): an incoming proposal is approved or rejected as a whole. The scanner
+     * waits for it, cannot edit it, and approving starts the sync without another tap.
+     */
     @Test
-    fun narrowingAnIncomingProposalProposesTheSubset() = runBlocking {
+    fun anIncomingProposalIsReadOnlyAndApprovingSyncs() = runBlocking {
         val mac = RealSide("Mac")
         val phone = RealSide("Pixel")
         val a = WireUuid.random()
@@ -209,14 +216,47 @@ class SyncControllerLedgerTest {
         mac.adapter.createDoc(a, "A")
         mac.adapter.createDoc(b, "B")
         val (macPin, phonePin) = pair(mac, phone)
+        assertEquals(setOf(macPin), phone.state.awaitingProposal)
         for (doc in listOf(a, b)) mac.controller.perform(SyncServiceAction.ToggleSelection(phonePin, doc, incoming = false))
         mac.controller.perform(SyncServiceAction.ApproveSelection(phonePin))
         waitUntil("incoming proposal") { phone.state.proposals.any { it.peer == macPin && it.incoming.size == 2 } }
+        assertTrue(phone.state.awaitingProposal.isEmpty())
+        val offer = phone.state.proposals.single()
+        assertTrue(offer.approvedRemotely && !offer.approvedLocally)
         phone.controller.perform(SyncServiceAction.ToggleSelection(macPin, b, incoming = true))
+        phone.controller.perform(SyncServiceAction.EditSelection(macPin))
+        assertEquals(listOf(offer), phone.state.proposals)
         phone.controller.perform(SyncServiceAction.ApproveSelection(macPin))
-        val counter = phone.store.grants(macPin).last()
-        assertEquals(SyncGrantState.PROPOSED, counter.state)
-        assertEquals(listOf(a), counter.incoming.map { it.id })
-        assertTrue(counter.outgoing.isEmpty())
+        waitUntil("both documents", 20_000) { phone.adapter.allDocs().toSet() == setOf(a, b) }
+        waitUntil("up to date", 20_000) { phone.state.devices.single().status == SyncDeviceSummary.Status.UpToDate }
+    }
+
+    /**
+     * No dead end when the approving user is slow: the round ends before the idle timer without declining, the
+     * proposal stays on screen, and a later «Aprobar» syncs; a later «Rechazar» declines it at the next round.
+     */
+    @Test
+    fun aLateAnswerToAProposalIsKeptForTheNextRound() = runBlocking {
+        for (approve in listOf(true, false)) {
+            val mac = RealSide("Mac")
+            val phone = RealSide("Pixel", decisionTimeoutMillis = 300)
+            val a = WireUuid.random()
+            mac.adapter.createDoc(a, "A")
+            val (macPin, phonePin) = pair(mac, phone)
+            mac.controller.perform(SyncServiceAction.ToggleSelection(phonePin, a, incoming = false))
+            mac.controller.perform(SyncServiceAction.ApproveSelection(phonePin))
+            waitUntil("parked", 20_000) { phone.diagnostics.recent.any { it.startsWith("sync decision ") && "parked" in it } }
+            assertEquals(listOf(macPin), phone.state.proposals.map { it.peer })
+            assertTrue("nothing was declined", mac.state.errors.none { it.code == SyncUserError.Code.ACCESS_REVOKED })
+            if (approve) {
+                phone.controller.perform(SyncServiceAction.ApproveSelection(macPin))
+                waitUntil("document received", 30_000) { phone.adapter.allDocs() == listOf(a) }
+            } else {
+                phone.controller.perform(SyncServiceAction.CancelSelection(macPin))
+                waitUntil("declined on the Mac", 30_000) { mac.state.errors.any { it.code == SyncUserError.Code.ACCESS_REVOKED } }
+                assertTrue(mac.store.grants(phonePin).none { it.state != SyncGrantState.REVOKED })
+                assertTrue(phone.adapter.allDocs().isEmpty())
+            }
+        }
     }
 }

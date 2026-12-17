@@ -289,11 +289,22 @@ abstract class SyncE2EDriver {
         }
         "confirm" -> confirm(a.optBoolean("accept", true), timeout)
         "peers" -> JSONObject().put("pins", JSONArray(state.devices.map { it.pin.value }.sorted()))
+        "awaiting" -> {
+            // One proposer after pairing: whether this side waits for the peer to choose, as its screen says.
+            val p = pin(a.optString("peer"))
+            openDevice(p)
+            val waiting = p in state.awaitingProposal && runCatching { node("sync.awaiting", 5_000) }.isSuccess
+            snap("awaiting")
+            JSONObject().put("waiting", waiting)
+        }
         "offer" -> {
             val p = pin(a.optString("peer"))
             markBaseline(p)
             openDevice(p)
-            if (state.proposals.none { it.peer == p }) press(if (exists("sync.choose")) "sync.choose" else "sync.edit")
+            if (state.proposals.none { it.peer == p }) {
+                // The waiting side ends the wait with its own draft («Elegir desde este dispositivo»).
+                press(listOf("sync.awaiting.choose", "sync.choose").firstOrNull { exists(it) } ?: "sync.edit")
+            }
             val title = a.optString("title")
             proposal(p, 30_000).outgoing.firstOrNull { it.title == title }
                 ?: throw StepFailure("«$title» is not offered in «Qué sincronizar»")

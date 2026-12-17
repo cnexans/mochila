@@ -266,6 +266,18 @@ public enum SyncText {
             + ". Los cambios se sincronizarán en ambos sentidos.\(then) Podés revocar el acceso en cualquiera de los dispositivos."
     }
     public static let pairingIsSafe = "Vincular no comparte archivos. Elegí el contenido en el siguiente paso."
+
+    /// The waiting side after pairing (WIRE.md «Session engine» 3: one proposer per new pair).
+    public static func awaitingTitle(_ peerName: String) -> String { "Esperando a que \(peerName) elija qué sincronizar" }
+    public static func awaitingDetail(_ peerName: String, appName: String) -> String {
+        "Cuando \(peerName) elija, vas a ver acá exactamente qué se sincroniza y cuánto espacio ocupa, para aprobarlo o rechazarlo. Mantené \(appName) abierta en ambos dispositivos."
+    }
+    public static let chooseHere = "Elegir desde este dispositivo"
+    /// The read-only approval of the peer's proposal.
+    public static func approvalTitle(_ peerName: String) -> String { "\(peerName) propone sincronizar" }
+    public static func approvalDetail(_ peerName: String) -> String {
+        "Revisá lo que propone \(peerName). Al aprobar, ambos dispositivos podrán editar, restaurar y eliminar lo seleccionado y la sincronización empieza sola. Quitar el acceso conserva las copias locales."
+    }
 }
 
 /// Tree rules of «Qué sincronizar»: a folder covers its subtree; unchecking a document inside a selected folder

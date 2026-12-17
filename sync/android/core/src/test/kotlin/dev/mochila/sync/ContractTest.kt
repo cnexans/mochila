@@ -82,7 +82,7 @@ class ContractTest {
         val swift = listOf(
             "off", "permissionDenied", "noDevices", "pairingQR", "pairingCode", "proposalEmpty", "proposalNoSpace",
             "proposalReady", "syncing", "upToDate", "paused", "unreachable", "reviewWaiting", "reviewReady", "trash",
-            "unsupportedType", "outOfSelection", "scopeExit",
+            "unsupportedType", "outOfSelection", "scopeExit", "awaitingProposal", "proposalFromPeer",
         )
         val snake = swift.map { it.replace(Regex("([a-z])([A-Z])"), "$1_$2").uppercase() }
         assertEquals(snake, FakeSyncService.Scenario.entries.map { it.name })

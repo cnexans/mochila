@@ -115,6 +115,22 @@ final class SyncUITests: XCTestCase {
         XCTAssertTrue(SyncText.confirmMessage(p, folderDetail: "Carpeta y subcarpetas").contains("Después, aprobá también en iPad."))
     }
 
+    /// Carlos 2026-12-17: one proposer after pairing. The scanner waits with a named reason and can still choose
+    /// itself; the peer's proposal is shown read-only with «Aprobar» / «Rechazar».
+    @MainActor
+    func testTheWaitingSideNamesWhoChoosesAndCanChooseItself() async {
+        XCTAssertEqual(SyncText.awaitingTitle("iPad"), "Esperando a que iPad elija qué sincronizar")
+        XCTAssertEqual(SyncText.approvalTitle("iPad"), "iPad propone sincronizar")
+        let fake = FakeSyncService(scenario: .awaitingProposal)
+        XCTAssertEqual(fake.state.awaitingProposal, [FakeSyncService.ipad])
+        XCTAssertEqual(fake.state.proposals, [])
+        await fake.perform(.editSelection(peer: FakeSyncService.ipad))
+        XCTAssertEqual(fake.state.awaitingProposal, [], "«Elegir desde este dispositivo» ends the wait")
+        XCTAssertEqual(fake.state.proposals.count, 1)
+        let offer = FakeSyncService(scenario: .proposalFromPeer).state.proposals[0]
+        XCTAssertTrue(offer.approvedRemotely && !offer.approvedLocally)
+    }
+
     /// PRD «Existing libraries»: look-alikes are named before approving and stay separate until linked.
     @MainActor
     func testPossibleDuplicatesAreNamedAndLinkedOnlyWhenChosen() async {

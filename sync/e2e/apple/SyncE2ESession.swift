@@ -186,6 +186,7 @@ final class SyncE2ESession {
         case "startCode": return try startCode(timeout)
         case "confirm": return try confirm(accept: a["accept"] as? Bool ?? true, timeout)
         case "peers": return ["pins": peers()]
+        case "awaiting": return try awaiting(peer)
         case "offer": return try offer(peer, title: a["title"] as? String ?? "")
         case "accept": return try accept(peer, title: a["title"] as? String, timeout)
         case "syncNow": return try syncNow(peer, optional: a["optional"] as? Bool ?? false)
@@ -343,15 +344,29 @@ final class SyncE2ESession {
     }
 
     private func saveSelection() throws {
+        let primary = try wait(SyncAccessibilityID.selectionPrimary, 15)
+        // The read-only approval of a peer's proposal is its own confirmation: «Aprobar» opens no sheet.
+        let direct = text(primary) == "Aprobar"
         try tap(SyncAccessibilityID.selectionPrimary)
-        if element(SyncAccessibilityID.confirmApprove).waitForExistence(timeout: 10) { try tap(SyncAccessibilityID.confirmApprove) }
+        if !direct, element(SyncAccessibilityID.confirmApprove).waitForExistence(timeout: 10) { try tap(SyncAccessibilityID.confirmApprove) }
     }
 
-    /// From the device's status screen to «Qué sincronizar» («Elegir contenido» or «Editar»).
+    /// One proposer after pairing: whether this side waits for the peer to choose («Esperando a que … elija qué
+    /// sincronizar»), with a screenshot of the screen that says so.
+    private func awaiting(_ pin: String) throws -> [String: Any] {
+        try openDevice(pin)
+        let waiting = element(SyncAccessibilityID.selectionAwaiting).waitForExistence(timeout: 5)
+        snap("awaiting")
+        return ["waiting": waiting]
+    }
+
+    /// From the device's status screen to «Qué sincronizar» («Elegir contenido» or «Editar»; on the waiting side
+    /// «Elegir desde este dispositivo», which ends the wait with its own draft).
     private func openSelection(_ pin: String) throws {
         try openDevice(pin)
         if !element(SyncAccessibilityID.selectionPrimary).waitForExistence(timeout: 5) {
-            for id in [SyncAccessibilityID.statusChoose, SyncAccessibilityID.statusEdit] where element(id).exists {
+            for id in [SyncAccessibilityID.selectionAwaitingChoose, SyncAccessibilityID.statusChoose,
+                       SyncAccessibilityID.statusEdit] where element(id).exists {
                 try tap(id)
                 break
             }
@@ -403,8 +418,9 @@ final class SyncE2ESession {
         return ["paused": paused]
     }
 
-    /// Approves the other device's proposal: open the selection, wait for the offered item, keep it ticked, read the
-    /// capacity lines (screenshot of «Qué sincronizar» before tapping), then «Revisar acceso» → «Aprobar». Like
+    /// Approves the other device's proposal: wait for it («Revisar» on the status screen), check the offered item on
+    /// the read-only «… propone sincronizar» screen, read the capacity lines (screenshot before tapping), then
+    /// «Aprobar» (no second sheet). Like
     /// `offer`, a device short of space answers `blocked` without approving; a selection that would save nothing
     /// («Guardar sin sincronizar») fails. The step ends only once the grant is active on this side: no proposal on the
     /// device's status screen and no «Esperando la aprobación».
@@ -415,7 +431,15 @@ final class SyncE2ESession {
             snap("confirm")
             click(approve)
         } else {
-            try openSelection(pin)
+            // The peer's proposal arrives with its round: wait for it on the status screen («Revisar») instead of
+            // opening a selection here, which on a waiting side would choose from this device instead.
+            try openDevice(pin)
+            let review = element(SyncAccessibilityID.statusProposal)
+            guard review.waitForExistence(timeout: timeout) else {
+                throw Failure("no proposal from the other device arrived (still «Esperando a que … elija qué sincronizar»?)")
+            }
+            click(review)
+            _ = try wait(SyncAccessibilityID.selectionPrimary, 15)
             if let title, !title.isEmpty { try ensureSelected(try selectionItem(title, timeout), title) }
             let read = selectionCapacity()
             capacity = read.capacity

@@ -556,6 +556,12 @@ class FakeScenarioTests(unittest.TestCase):
         self.assertTrue(shots, "a screenshot per step")
         self.assertTrue(list(art.glob("*/libreta/mac-android/ab/steps/*-android-accept-selection.png")),
                         "«Qué sincronizar» is captured on B before approving")
+        for pair in o.PAIRS:
+            for d in o.DIRECTIONS:
+                # Carlos 2026-12-17: one proposer after pairing; the scanner waits for the QR side's selection.
+                self.assertEqual(checks[f"{pair}/{d} paired: the device that showed the QR proposes, the scanner waits"], "pass")
+                self.assertEqual(checks[f"{pair}/{d} paired: exactly one side chooses what to sync, the other waits"], "pass")
+        self.assertTrue(list(art.glob("*/libreta/mac-android/ab/steps/*-awaiting.png")), "the waiting screen is captured")
         for pair in ("mac-ipad", "ipad-ipad"):
             timeline = next(art.glob(f"*/libreta/{pair}/ab/steps.log")).read_text()
             self.assertIn("showQR", timeline, "Bonjour pairs pair through QR too")
@@ -566,6 +572,8 @@ class FakeScenarioTests(unittest.TestCase):
         """Carlos, 2026-12-17: code (SAS) pairing is on in the apps, so the fake Apple sides pair by code too."""
         code, out, art = run("--app", "libreta", "--pairs", "mac-ipad", "--directions", "ab", "--pairing", "code")
         self.assertEqual(code, 0, out)
+        checks = {c["name"]: c["status"] for c in self.summary(art, "libreta")["checks"]}
+        self.assertEqual(checks["mac-ipad/ab paired: exactly one side chooses what to sync, the other waits"], "pass")
         timeline = next(art.glob("*/libreta/mac-ipad/ab/steps.log")).read_text()
         self.assertIn("startCode", timeline)
         self.assertNotIn("showQR", timeline)
