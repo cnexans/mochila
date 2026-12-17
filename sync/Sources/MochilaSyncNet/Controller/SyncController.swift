@@ -281,10 +281,11 @@ public final class SyncController: SyncService {
 
     private func device(_ peer: SyncPeer, store: SyncStore) -> SyncDeviceSummary {
         let grant = try? store.grant(peer: peer.pin)
-        var documents = 0
+        var docs: [WireUUID] = []
         if let grant, grant.state == .active, let adapter {
-            documents = (try? adapter.documents(in: grant.outgoing + grant.incoming).count) ?? 0
+            docs = (try? adapter.documents(in: grant.outgoing + grant.incoming)) ?? []
         }
+        let documents = docs.count
         let status: SyncDeviceSummary.Status
         if let p = progress[peer.pin] {
             status = .syncing(bytes: p.bytes, of: p.of)
@@ -294,7 +295,17 @@ public final class SyncController: SyncService {
             switch grant?.state {
             case nil, .revoked: status = .noSelection
             case .proposed, .approvedLocally: status = .awaitingApproval
-            case .active: status = peer.lastContact == nil ? .pending(documents: documents) : .upToDate
+            case .active:
+                // Never claim a device is current (PRD «First use» 4): off the network it is «Sin conexión» with its
+                // last contact; with changes it has not acknowledged, or before the first contact, it is pending.
+                let waiting = Self.pendingDocuments(docs, peer: peer.pin, store: store, adapter: adapter)
+                if engine?.isUnreachable(peer: peer.pin) == true {
+                    status = .unreachable
+                } else if waiting > 0 || peer.lastContact == nil {
+                    status = .pending(documents: waiting > 0 ? waiting : documents)
+                } else {
+                    status = .upToDate
+                }
             }
         }
         return SyncDeviceSummary(pin: peer.pin, name: peer.name, platform: peer.platform, status: status,
@@ -358,6 +369,20 @@ public final class SyncController: SyncService {
             report(.transferFailed)
         }
         refresh()
+    }
+
+    /// Documents of the pair whose current local head the peer has not acknowledged, plus local edits not exported yet.
+    static func pendingDocuments(_ docs: [WireUUID], peer: SHA256Hex, store: SyncStore, adapter: SyncAdapter?) -> Int {
+        guard !docs.isEmpty else { return 0 }
+        var waiting = Set<WireUUID>()
+        if let adapter, let cursor = try? store.generationCursor(), let feed = try? adapter.changes(since: cursor) {
+            waiting.formUnion(Set(feed.documents).intersection(docs))
+        }
+        for doc in docs where !waiting.contains(doc) {
+            guard let head = (try? store.heads(doc: doc))?.first?.rev else { continue }
+            if (try? store.acknowledgedHead(peer: peer, doc: doc)) ?? nil != head { waiting.insert(doc) }
+        }
+        return waiting.count
     }
 
     private func report(_ code: SyncUserError.Code, peer: SHA256Hex? = nil) {

@@ -699,13 +699,18 @@ class SyncController(
         val devices = peers.map { p ->
             val grants = r.store.grants(p.pin)
             val active = grants.firstOrNull { it.state == SyncGrantState.ACTIVE }
+            val docs = active?.let { g -> runCatching { r.adapter.documents(effective(g)) }.getOrDefault(emptyList()) } ?: emptyList()
+            val documents = docs.size
+            // Never claim a device is current (PRD «First use» 4): off the network it is «Sin conexión» with its last
+            // contact; with changes it has not acknowledged, or before the first contact, it is pending.
+            val waiting = if (active != null) pendingDocuments(docs, p.pin, r.store, r.adapter) else 0
             val status = when {
                 grants.any { it.state == SyncGrantState.PROPOSED || it.state == SyncGrantState.APPROVED_LOCALLY } -> SyncDeviceSummary.Status.AwaitingApproval
                 active == null -> SyncDeviceSummary.Status.NoSelection
+                r.engine.isUnreachable(p.pin) -> SyncDeviceSummary.Status.Unreachable
+                waiting > 0 || p.lastContactMillis == null -> SyncDeviceSummary.Status.Pending(if (waiting > 0) waiting else documents)
                 else -> SyncDeviceSummary.Status.UpToDate
             }
-            val docs = active?.let { g -> runCatching { r.adapter.documents(effective(g)) }.getOrDefault(emptyList()) } ?: emptyList()
-            val documents = docs.size
             if (active != null) {
                 synced += effective(active).map { it.id }
                 synced += docs
@@ -728,6 +733,19 @@ class SyncController(
     }
 
     companion object {
+        /** Documents of the pair whose local head the peer has not acknowledged, plus local edits not exported yet. */
+        fun pendingDocuments(docs: List<WireUuid>, peer: Sha256Hex, store: SyncStore, adapter: SyncAdapter): Int {
+            if (docs.isEmpty()) return 0
+            val waiting = HashSet<WireUuid>()
+            runCatching { adapter.changes(store.generationCursor()).documents }.getOrNull()?.let { feed -> waiting += feed.filter { it in docs.toSet() } }
+            for (doc in docs) {
+                if (doc in waiting) continue
+                val head = runCatching { store.heads(doc).firstOrNull()?.rev }.getOrNull() ?: continue
+                if (runCatching { store.acknowledgedHead(peer, doc) }.getOrNull() != head) waiting += doc
+            }
+            return waiting.size
+        }
+
         /** The union of both directions' roots: what a pair keeps in step (the engine's own rule). */
         fun effective(g: SyncGrant): List<SyncMessage.SubscribeRoot> {
             val byId = HashMap<WireUuid, Boolean>()

@@ -2,6 +2,7 @@ package dev.mochila.sync.net
 
 import dev.mochila.sync.Sha256Hex
 import dev.mochila.sync.SqlSyncStore
+import dev.mochila.sync.SyncDeviceSummary
 import dev.mochila.sync.SyncDiscovery
 import dev.mochila.sync.SyncEndpoint
 import dev.mochila.sync.SyncFakeAdapter
@@ -19,6 +20,7 @@ import dev.mochila.sync.SyncSqlConnection
 import dev.mochila.sync.WireUuid
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -127,5 +129,23 @@ class SyncControllerLedgerTest {
         phone.controller.perform(SyncServiceAction.ResolveReview(review.id, SyncReviewChoice.KEEP_LOCAL))
         assertTrue(phone.state.reviews.isEmpty())
         assertEquals(SyncReviewRecord.State.RESOLVED, phone.store.review(review.id)?.state)
+    }
+
+    /** PRD «First use» 4: up to date only after a completed round; an unreachable device shows «Sin conexión». */
+    @Test
+    fun statusIsPendingOrUnreachableUnlessARoundConfirmedIt() = runBlocking {
+        val mac = RealSide("Mac")
+        val phone = RealSide("Pixel")
+        val doc = WireUuid.random()
+        mac.adapter.createDoc(doc, "Notas")
+        val (_, phonePin) = pair(mac, phone)
+        share(mac, phone, doc)
+        waitUntil("up to date") { mac.state.devices.singleOrNull()?.status == SyncDeviceSummary.Status.UpToDate }
+
+        phone.controller.lifecycle.handle(SyncLifecycleEvent.Background)
+        mac.adapter.setNote(doc, WireUuid.random(), "sin red")
+        mac.controller.perform(SyncServiceAction.SyncNow(phonePin))
+        waitUntil("unreachable", 20_000) { mac.state.devices.single().status == SyncDeviceSummary.Status.Unreachable }
+        assertNotNull(mac.state.devices.single().lastContactMillis)
     }
 }

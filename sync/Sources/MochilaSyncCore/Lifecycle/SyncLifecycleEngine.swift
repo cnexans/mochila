@@ -108,6 +108,8 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
         var failures = 0
         var notBefore: TimeInterval = 0
         var retry: SyncCancellable?
+        /// Whether the last round with this peer (either direction) ran; nil before the first attempt.
+        var reached: Bool?
     }
 
     public let configuration: SyncLifecycleConfiguration
@@ -187,6 +189,12 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
     /// Consecutive failed rounds for a peer and the earliest time an automatic retry may start.
     public func backoff(peer: SHA256Hex) -> (failures: Int, notBefore: TimeInterval) {
         lock.withLock { (peers[peer]?.failures ?? 0, peers[peer]?.notBefore ?? 0) }
+    }
+
+    /// True when the last attempt to reach this peer found no endpoint presenting its key or failed, and nothing has
+    /// succeeded since: the UI shows «Sin conexión» with the last contact instead of claiming it is current.
+    public func isUnreachable(peer: SHA256Hex) -> Bool {
+        lock.withLock { peers[peer]?.reached == false }
     }
 
     public func handle(_ event: SyncLifecycleEvent) {
@@ -546,6 +554,8 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
         lock.withLock {
             guard var p = peers[pin], p.connection === connection else { return }  // superseded or stopped
             p.connection = nil
+            let reachChanged = p.reached != (outcome == .success)
+            p.reached = outcome == .success
             switch outcome {
             case .success:
                 p.failures = 0
@@ -570,8 +580,9 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
             if st.manualEncounter, pin == manualPeer, outcome != .notFound {
                 endManualEncounter(apply: true)  // one encounter; pause stays on
                 notify()
-            } else if let pending, outcome == .success || pending == .manual {
-                requestRound(pin, pending)
+            } else {
+                if reachChanged { notify() }  // «Sin conexión» appears or clears
+                if let pending, outcome == .success || pending == .manual { requestRound(pin, pending) }
             }
         }
     }

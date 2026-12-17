@@ -305,4 +305,22 @@ final class SyncControllerTests: XCTestCase {
         XCTAssertEqual(try store.review(id: review.id)?.state, .resolved)
         XCTAssertTrue(pad.controller.state.errors.isEmpty)
     }
+
+    /// PRD «First use» 4: never claim a device is current. Up to date only after a completed round with nothing left;
+    /// a device that cannot be reached shows «Sin conexión» with its last contact.
+    func testStatusIsPendingOrUnreachableUnlessARoundConfirmedIt() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let mac = try device("Mac", network), pad = try device("iPad", network)
+        let doc = WireUUID.random()
+        try mac.adapter.createDoc(doc, title: "Notas")
+        let (padPin, _) = try await pairAndShare(mac, pad, doc: doc)
+        try await eventually("up to date after the round") { mac.controller.state.devices.first?.status == .upToDate }
+
+        // The iPad leaves (background closes its listener); a local edit cannot reach it.
+        pad.controller.setActive(false)
+        try mac.adapter.setNote(doc, note: .random(), text: "sin red")
+        await mac.controller.perform(.syncNow(peer: padPin))
+        try await eventually("unreachable", timeout: 20) { mac.controller.state.devices.first?.status == .unreachable }
+        XCTAssertNotNil(mac.controller.state.devices.first?.lastContact, "the last contact stays visible")
+    }
 }

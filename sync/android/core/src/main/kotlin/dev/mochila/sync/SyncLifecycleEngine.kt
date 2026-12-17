@@ -97,6 +97,8 @@ class SyncLifecycleEngine(
         var failures = 0
         var notBefore = 0L
         var retry: SyncCancellable? = null
+        /** Whether the last round with this peer (either direction) ran; null before the first attempt. */
+        var reached: Boolean? = null
     }
 
     private enum class Outcome { SUCCESS, FAILURE, NOT_FOUND }
@@ -132,6 +134,12 @@ class SyncLifecycleEngine(
 
     /** Consecutive failures and the earliest automatic retry time (clock millis). */
     fun backoff(peer: Sha256Hex): Pair<Int, Long> = lock.withLock { (peers[peer]?.failures ?: 0) to (peers[peer]?.notBefore ?: 0) }
+
+    /**
+     * True when the last attempt to reach this peer found no endpoint presenting its key or failed, and nothing has
+     * succeeded since: the UI shows «Sin conexión» with the last contact instead of claiming it is current.
+     */
+    fun isUnreachable(peer: Sha256Hex): Boolean = lock.withLock { peers[peer]?.reached == false }
 
     override fun handle(event: SyncLifecycleEvent) {
         lock.withLock {
@@ -496,6 +504,8 @@ class SyncLifecycleEngine(
             val p = peers[pin] ?: return
             if (p.connection !== connection) return
             p.connection = null
+            val reachChanged = p.reached != (outcome == Outcome.SUCCESS)
+            p.reached = outcome == Outcome.SUCCESS
             when (outcome) {
                 Outcome.SUCCESS -> {
                     p.failures = 0
@@ -519,8 +529,9 @@ class SyncLifecycleEngine(
             if (inManualEncounter(pin) && outcome != Outcome.NOT_FOUND) {
                 endManualEncounter(true)
                 notifyChange()
-            } else if (pending != null && (outcome == Outcome.SUCCESS || pending == SyncRoundTrigger.MANUAL)) {
-                requestRound(pin, pending)
+            } else {
+                if (reachChanged) notifyChange() // «Sin conexión» appears or clears
+                if (pending != null && (outcome == Outcome.SUCCESS || pending == SyncRoundTrigger.MANUAL)) requestRound(pin, pending)
             }
         }
     }
