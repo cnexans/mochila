@@ -82,6 +82,16 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(o.endpoint_for(n["android"], n["android2"]), ("10.0.2.2", n["android2"].forward_port))
         self.assertEqual(o.endpoint_for(n["android2"], n["android"]), ("10.0.2.2", n["android"].forward_port))
 
+    def test_each_side_advertises_how_the_other_reaches_it(self):
+        """The endpoint hook is the device's own advertised endpoint (QR ep, PAIR_HELLO): for an emulator that is its
+        host forward, for the Mac its listener as the emulator sees the host."""
+        n = self.nets("android-android")
+        self.assertEqual(o.advertised_endpoint(n["android"], n["android2"]), ("10.0.2.2", n["android"].forward_port))
+        self.assertEqual(o.advertised_endpoint(n["android2"], n["android"]), ("10.0.2.2", n["android2"].forward_port))
+        n = self.nets("mac-android")
+        self.assertEqual(o.advertised_endpoint(n["android"], n["mac"]), ("127.0.0.1", n["android"].forward_port))
+        self.assertEqual(o.advertised_endpoint(n["mac"], n["android"]), ("10.0.2.2", n["mac"].listen_port))
+
     def test_ports_are_distinct_per_side(self):
         for pair in o.PAIRS:
             n = self.nets(pair)

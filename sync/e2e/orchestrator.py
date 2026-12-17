@@ -120,11 +120,13 @@ def parse_qr(uri: str) -> dict:
     m = QR_RE.match(uri.strip())
     if not m:
         raise HarnessError("not a mochila-sync QR payload")
-    eps = []
-    for ep in m.group(2).split(","):
-        host, _, port = ep.rpartition(":")
-        eps.append((host.strip("[]"), int(port)))
+    eps = [parse_endpoint(ep) for ep in m.group(2).split(",")]
     return {"app": m.group(1), "endpoints": eps, "pin": m.group(3), "challenge": m.group(4), "expires": int(m.group(5))}
+
+
+def parse_endpoint(text: str) -> tuple[str, int]:
+    host, _, port = text.rpartition(":")
+    return host.strip("[]"), int(port)
 
 
 def format_endpoint(host: str, port: int) -> str:
@@ -181,6 +183,13 @@ def endpoint_for(dialer: SideNet, target: SideNet) -> tuple[str, int] | None:
     if dialer.platform == "android":
         return ("10.0.2.2", target.listen_port)
     return None
+
+
+def advertised_endpoint(side: SideNet, other: SideNet) -> tuple[str, int] | None:
+    """What `side` advertises as its own endpoint (MOCHILA_SYNC_ENDPOINT / mochila.sync.endpoint: the QR's `ep` and the
+    endpoints sent in PAIR_HELLO), i.e. how `other` reaches `side`. Never `side`'s way to the other device: an emulator
+    advertising its peer's forward made the peer store, and later dial, its own address."""
+    return endpoint_for(other, side)
 
 
 def needs_fixed_ports(roles: tuple[str, str]) -> bool:
@@ -1444,7 +1453,8 @@ class FakeSide(Side):
 
     def _step_showQR(self, a, t):
         ch = base64.urlsafe_b64encode(hashlib.sha256(self.role.encode()).digest()).decode().rstrip("=")
-        ep = format_endpoint("192.168.1.20", self.net.listen_port)
+        # Like the apps: the e2e endpoint hook is what this device advertises, else its LAN address.
+        ep = (self.config or {}).get("endpoint") or format_endpoint("192.168.1.20", self.net.listen_port)
         self.dev.shown_qr = f"mochila-sync:1?app={self.app.name}&ep={ep}&fp={self.dev.pin}&ch={ch}&exp=0"
         return {"payload": self.dev.shown_qr}
 
@@ -1459,6 +1469,12 @@ class FakeSide(Side):
             expected = endpoint_for(self.net, self.world_net(target.role))
             if expected and (host, port) != expected:
                 raise HarnessError(f"unreachable endpoint {format_endpoint(host, port)}")
+        # PAIR_HELLO carries the scanner's advertised endpoints; the shower dials them later, so they must be how the
+        # shower reaches the scanner (not the scanner's way to the shower).
+        mine = (self.config or {}).get("endpoint")
+        needed = endpoint_for(self.world_net(target.role), self.net)
+        if mine and needed and parse_endpoint(mine) != needed:
+            raise HarnessError(f"this device advertises {mine}, which its peer cannot dial back")
         with self.world.cond:
             self.dev.pairing = {"with": target.pin}
             target.pairing = {"with": self.dev.pin}
@@ -1871,7 +1887,7 @@ class Runner:
                 env = {"MOCHILA_SYNC_E2E": "1", "app": self.app.name, "role": side.role, "run": self.run_id}
                 if needs_fixed_ports((first, second)):
                     env["port"] = side.net.listen_port
-                    ep = endpoint_for(side.net, other.net)
+                    ep = advertised_endpoint(side.net, other.net)
                     if ep:
                         env["endpoint"] = format_endpoint(*ep)
                 if self.args.free_mb:

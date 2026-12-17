@@ -98,8 +98,11 @@ property `mochila.sync.e2e`, set by the step test before the activity starts).
 - **Endpoint rewrite**: for emulator NAT the orchestrator replaces the QR's `ep` with the bridged address; the pin,
   challenge and expiry are unchanged, so TLS still checks the real key. `--inject wrong-pin` changes the pin instead and
   must be refused.
-- **Fixed listener port and peer endpoint**: `MOCHILA_SYNC_PORT` / `mochila.sync.port` fixes the listener port and
-  `MOCHILA_SYNC_ENDPOINT` / `mochila.sync.endpoint` is where to dial the other side when discovery cannot see it.
+- **Fixed listener port and advertised endpoint**: `MOCHILA_SYNC_PORT` / `mochila.sync.port` fixes the listener port
+  and `MOCHILA_SYNC_ENDPOINT` / `mochila.sync.endpoint` is the endpoint this device advertises as its own (the QR's
+  `ep` and the endpoints it sends in PAIR_HELLO): how the *other* device reaches it through the bridge (an emulator:
+  its host forward; the Mac or a simulator seen from an emulator: `10.0.2.2:<port>`). It is never the device's way to
+  the other side: the peer stores and later dials what it receives.
 - **Bridging**: emulators sit behind NAT (the host is 10.0.2.2). A Mac or simulator listener is dialed by the emulator at
   `10.0.2.2:<port>`; an emulator listener is reached through `adb -s emulator-NNNN forward tcp:<host port> tcp:<port>`,
   at `127.0.0.1:<host port>` from the Mac and simulators and at `10.0.2.2:<host port>` from the other emulator. Real
