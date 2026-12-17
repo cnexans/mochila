@@ -220,7 +220,17 @@ class SyncFakeAdapter(val sql: SyncSql, val library: WireUuid, override var supp
 
     override fun storeReviewInput(revision: SyncStagedRevision, review: SyncReviewRecord) = throw SyncNotImplemented("fake review")
     override fun reviewPreview(review: SyncReviewRecord) = SyncReviewPreview(title(review.doc) ?: "", "", "")
-    override fun resolve(review: SyncReviewRecord, choice: SyncReviewChoice, fork: WireUuid?) = throw SyncNotImplemented("fake resolve")
-    override fun restore(doc: WireUuid) = throw SyncNotImplemented("fake restore")
+    /** Keeps the local document as it is (the fake stores no review inputs). */
+    override fun resolve(review: SyncReviewRecord, choice: SyncReviewChoice, fork: WireUuid?) = Unit
+
+    /** Brings a deleted document back with its root record (title and library stay in `fake_docs`; notes do not). */
+    override fun restore(doc: WireUuid) = sql.transaction {
+        val row = sql.query("SELECT title, library FROM fake_docs WHERE doc = ?", listOf(t(doc))).firstOrNull()
+            ?: throw SyncAdapterException(SyncErrorCode.INVALID_OBJECT, "doc")
+        sql.execute("UPDATE fake_docs SET deleted = 0 WHERE doc = ?", listOf(t(doc)))
+        putRecord(doc, doc, "fake.root.v1",
+            payload("id" to SyncJson.Str(doc.value), "library" to SyncJson.Str(row.text("library") ?: ""), "title" to SyncJson.Str(row.text("title") ?: "")), null)
+        touch(doc)
+    }
     override fun purge(doc: WireUuid) {}
 }

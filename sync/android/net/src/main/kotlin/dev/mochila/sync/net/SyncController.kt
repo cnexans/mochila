@@ -155,6 +155,7 @@ class SyncController(
     private val progress = HashMap<Sha256Hex, SyncDeviceSummary.Status>()
     private val deviceErrors = HashMap<Sha256Hex, SyncUserError>()
     private val errors = ArrayList<SyncUserError>()
+    private val detached = ArrayList<dev.mochila.sync.SyncDetachedItem>()
 
     /** Whether the engine exists (consent was given in this process). Tests assert it stays false without consent. */
     val isStarted: Boolean get() = running != null
@@ -279,6 +280,7 @@ class SyncController(
             }
             is SyncServiceAction.DismissError -> synchronized(lock) {
                 errors.removeAll { it.id == action.id }
+                detached.removeAll { it.id == action.id }
                 deviceErrors.entries.removeAll { it.value.id == action.id }
             }
             is SyncServiceAction.CancelSync -> synchronized(lock) { sessions[action.peer] }?.cancel()
@@ -392,6 +394,17 @@ class SyncController(
                 is SyncSessionEvent.Error -> {
                     val e = SyncUserError(code = errorCode(event.code), peer = peer)
                     synchronized(lock) { deviceErrors[peer] = e }
+                }
+                is SyncSessionEvent.Outcome -> {
+                    // A scope exit: the document left the pair's selection on the other device; the copy stays, detached.
+                    val r = running ?: return
+                    if (event.direction != dev.mochila.sync.SyncPlanDirection.INCOMING || event.outcome != dev.mochila.sync.SyncReceiptOutcome.Committed) return
+                    if (runCatching { r.store.heads(event.doc).firstOrNull()?.kind }.getOrNull() != dev.mochila.sync.SyncHeadKind.EXIT) return
+                    val name = runCatching { r.store.peer(peer)?.name }.getOrNull() ?: "Otro dispositivo"
+                    val title = runCatching { r.adapter.title(event.doc) }.getOrNull() ?: "Documento"
+                    synchronized(lock) {
+                        if (detached.none { it.doc == event.doc }) detached += dev.mochila.sync.SyncDetachedItem(WireUuid.random(), event.doc, title, name)
+                    }
                 }
                 else -> return
             }
@@ -665,15 +678,24 @@ class SyncController(
                 reviews = stored?.reviews ?: emptyList(),
                 trash = stored?.trash ?: emptyList(),
                 errors = errors.toList(),
+                detached = detached.toList(),
+                synced = stored?.synced ?: emptySet(),
             )
         }
     }
 
-    private class Snapshot(val devices: List<SyncDeviceSummary>, val reviews: List<SyncReviewItem>, val trash: List<SyncTrashItem>)
+    private class Snapshot(
+        val devices: List<SyncDeviceSummary>,
+        val reviews: List<SyncReviewItem>,
+        val trash: List<SyncTrashItem>,
+        val synced: Set<WireUuid>,
+    )
 
     private fun snapshot(r: Running): Snapshot {
         val peers = r.store.peers().sortedBy { it.name }
         val names = peers.associate { it.pin to it.name }
+        val authors = peers.associate { it.installation to it.name }
+        val synced = HashSet<WireUuid>()
         val devices = peers.map { p ->
             val grants = r.store.grants(p.pin)
             val active = grants.firstOrNull { it.state == SyncGrantState.ACTIVE }
@@ -682,7 +704,12 @@ class SyncController(
                 active == null -> SyncDeviceSummary.Status.NoSelection
                 else -> SyncDeviceSummary.Status.UpToDate
             }
-            val documents = active?.let { g -> runCatching { r.adapter.documents(effective(g)).size }.getOrDefault(0) } ?: 0
+            val docs = active?.let { g -> runCatching { r.adapter.documents(effective(g)) }.getOrDefault(emptyList()) } ?: emptyList()
+            val documents = docs.size
+            if (active != null) {
+                synced += effective(active).map { it.id }
+                synced += docs
+            }
             SyncDeviceSummary(p.pin, p.name, p.platform, status, p.lastContactMillis, documents)
         }
         val reviews = r.store.reviews().filter { it.state != SyncReviewRecord.State.RESOLVED }.map { v ->
@@ -693,9 +720,11 @@ class SyncController(
             )
         }
         val trash = SyncTrashLedger(r.store, r.adapter, env.nowMillis).trashed().filter { it.restorable }.map { m ->
-            SyncTrashItem(m.doc, r.adapter.title(m.doc) ?: "Documento", null, m.receivedAtMillis, m.expiresAtMillis, m.affected.size)
+            // The deletion revision's author: a paired device's installation, or this one (null).
+            val author = runCatching { r.store.revision(m.doc, m.deletion)?.author }.getOrNull()
+            SyncTrashItem(m.doc, r.adapter.title(m.doc) ?: "Documento", author?.let { authors[it] }, m.receivedAtMillis, m.expiresAtMillis, m.affected.size)
         }
-        return Snapshot(devices, reviews, trash)
+        return Snapshot(devices, reviews, trash, synced)
     }
 
     companion object {

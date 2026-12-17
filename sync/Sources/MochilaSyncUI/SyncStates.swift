@@ -291,8 +291,11 @@ public struct SyncTrashSection: View {
                 InfoRow(symbol: "doc", title: t.title, detail: SyncStateText.trashDetail(t, now: config.now()),
                         id: SyncAccessibilityID.trashItem(t.doc.string)) {
                     Button("Restaurar") {
-                        notice = SyncStateText.restored(t.title)
-                        Task { @MainActor in await service.perform(.restore(doc: t.doc)) }
+                        Task { @MainActor in
+                            await service.perform(.restore(doc: t.doc))
+                            // Only a restore that took effect says so; a failure shows as an error.
+                            if !service.state.trash.contains(where: { $0.doc == t.doc }) { notice = SyncStateText.restored(t.title) }
+                        }
                     }
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier(SyncAccessibilityID.trashRestore(t.doc.string))

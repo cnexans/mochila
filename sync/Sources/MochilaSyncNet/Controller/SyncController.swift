@@ -196,10 +196,11 @@ public final class SyncController: SyncService {
             decisions.removeValue(forKey: peer)?.resume(returning: false)
         case .revokeAll(let peer): revoke(peer: peer)
         case .forget(let peer): forget(peer: peer)
-        case .resolveReview, .restore:
-            // Reviews and «Papelera» are filled in by the review and trash tracks (M28/M30).
-            break
-        case .dismissError(let id): state.errors.removeAll { $0.id == id }
+        case .resolveReview(let id, let choice): resolve(review: id, choice: choice)
+        case .restore(let doc): restore(doc: doc)
+        case .dismissError(let id):
+            state.errors.removeAll { $0.id == id }
+            state.detached.removeAll { $0.id == id }
         case .editSelection(let peer): edit(peer: peer)
         case .cancelSync(let peer): sessions[peer]?.cancel()
         }
@@ -267,9 +268,12 @@ public final class SyncController: SyncService {
         s.paused = lifecycle?.paused ?? false
         // Paired devices stay listed while sync is off (the tables exist once consent was given).
         if let store, engine != nil {
-            s.devices = ((try? store.peers()) ?? []).map { device($0, store: store) }
+            let peers = (try? store.peers()) ?? []
+            s.devices = peers.map { device($0, store: store) }
+            (s.reviews, s.trash, s.synced) = ledgers(store: store, peers: peers)
         } else {
             s.devices = []
+            (s.reviews, s.trash, s.synced) = ([], [], [])
         }
         if s != state { state = s }
         updatePoll()
@@ -295,6 +299,65 @@ public final class SyncController: SyncService {
         }
         return SyncDeviceSummary(pin: peer.pin, name: peer.name, platform: peer.platform, status: status,
                                  lastContact: peer.lastContact, documents: documents)
+    }
+
+    /// «Revisar versiones», the synchronized «Papelera» and the documents inside some active selection (the
+    /// subtree-deletion warning), read from the engine ledgers. Kotlin twin: SyncController.snapshot().
+    private func ledgers(store: SyncStore, peers: [SyncPeer]) -> ([SyncReviewItem], [SyncTrashItem], Set<WireUUID>) {
+        guard let adapter else { return ([], [], []) }
+        var names: [SHA256Hex: String] = [:], authors: [WireUUID: String] = [:]
+        for p in peers {
+            names[p.pin] = p.name
+            authors[p.installation] = p.name
+        }
+        let title = { (doc: WireUUID) in ((try? adapter.title(doc: doc)) ?? nil) ?? "Documento" }
+        let reviews = ((try? store.reviews()) ?? []).filter { $0.state != .resolved }.map { v in
+            let preview = try? adapter.reviewPreview(v)
+            return SyncReviewItem(id: v.id, doc: v.doc, title: preview.map(\.title).flatMap { $0.isEmpty ? nil : $0 } ?? title(v.doc),
+                                  peerName: names[v.peer] ?? "Otro dispositivo", waiting: v.state == .waiting,
+                                  localSummary: preview?.localSummary ?? "", remoteSummary: preview?.remoteSummary ?? "")
+        }
+        let ledger = SyncTrashLedger(store: store, adapter: adapter, now: dependencies.now)
+        let trash = ((try? ledger.trashed()) ?? []).filter(\.restorable).map { m in
+            // The deletion revision's author: a paired device's installation, or this one (nil).
+            let author = (try? store.revision(doc: m.doc, rev: m.deletion))??.author
+            return SyncTrashItem(doc: m.doc, title: title(m.doc), deletedBy: author.flatMap { authors[$0] },
+                                 receivedAt: m.receivedAt, expiresAt: m.expiresAt, affected: m.affected.count)
+        }
+        var synced = Set<WireUUID>()
+        for p in peers {
+            guard let grant = try? store.grant(peer: p.pin), grant.state == .active else { continue }
+            let roots = grant.outgoing + grant.incoming
+            synced.formUnion(roots.map(\.id))
+            synced.formUnion((try? adapter.documents(in: roots)) ?? [])
+        }
+        return (reviews, trash, synced)
+    }
+
+    private func resolve(review id: WireUUID, choice: SyncReviewChoice) {
+        guard let store, let adapter, let review = try? store.review(id: id) else { return report(.transferFailed) }
+        do {
+            _ = try SyncReviewLedger(store: store, adapter: adapter, now: dependencies.now)
+                .resolve(id: id, choice: choice, visibility: SyncVisibility(documents: [review.doc]))
+            onCommitted?([review.doc])
+            engine?.handle(.durableWrite)
+        } catch {
+            report(.transferFailed, peer: review.peer)
+        }
+        refresh()
+    }
+
+    private func restore(doc: WireUUID) {
+        guard let store, let adapter else { return report(.transferFailed) }
+        do {
+            _ = try SyncTrashLedger(store: store, adapter: adapter, now: dependencies.now)
+                .restore(doc: doc, visibility: SyncVisibility(documents: [doc]))
+            onCommitted?([doc])
+            engine?.handle(.durableWrite)
+        } catch {
+            report(.transferFailed)
+        }
+        refresh()
     }
 
     private func report(_ code: SyncUserError.Code, peer: SHA256Hex? = nil) {
@@ -594,6 +657,13 @@ public final class SyncController: SyncService {
             remoteFree[peer] = remote.freeMB
         case .outcome(_, let doc, .incoming, .committed):
             onCommitted?([doc])
+            // A scope exit: the document left the pair's selection on the other device; the copy here stays, detached.
+            if let store, (try? store.heads(doc: doc))?.first?.kind == .exit, !state.detached.contains(where: { $0.doc == doc }) {
+                let name = ((try? store.peer(pin: peer)) ?? nil)?.name ?? "Otro dispositivo"
+                let title = ((try? adapter?.title(doc: doc)) ?? nil) ?? "Documento"
+                state.detached.append(SyncDetachedItem(id: .random(), doc: doc, title: title, peerName: name))
+            }
+            refresh()
         case .error(let code, _):
             report(Self.userError(code), peer: peer)
             refresh()

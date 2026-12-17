@@ -875,6 +875,12 @@ final class SessionRunner {
             try store.saveManifest(manifestBytes, digest: p.manifestHash)
             try store.setHead(doc: p.doc, rev: p.head)
             try store.setAcknowledgedHead(peer: peer, doc: p.doc, rev: p.head)
+            if manifest.kind == .delete {
+                // The synchronized «Papelera»: 30 days of retention from this receipt, in the apply transaction.
+                let clock = session.clock
+                try SyncTrashLedger(store: store, adapter: adapter, now: { clock.now() })
+                    .recordDeletion(doc: p.doc, deletion: p.head, affected: manifest.affected)
+            }
             try store.saveReceipt(receipt)
             for t in try store.pendingTransfers(peer: peer) where t.plan == p.id {
                 try store.removePendingTransfer(plan: t.plan, hash: t.hash)

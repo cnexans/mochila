@@ -273,10 +273,20 @@ public final class SyncFakeAdapter: SyncAdapter {
         SyncReviewPreview(title: try title(doc: review.doc) ?? "", localSummary: "", remoteSummary: "")
     }
 
-    public func resolve(_ review: SyncReviewRecord, choice: SyncReviewChoice, fork: WireUUID?) throws {
-        throw SyncNotImplemented("fake resolve")
-    }
+    /// Keeps the local document as it is (the fake stores no review inputs).
+    public func resolve(_ review: SyncReviewRecord, choice: SyncReviewChoice, fork: WireUUID?) throws {}
 
-    public func restore(doc: WireUUID) throws { throw SyncNotImplemented("fake restore") }
+    /// Brings a deleted document back to the library with its root record (title and library are kept in
+    /// `fake_docs`; the fake keeps no note payloads after a deletion).
+    public func restore(doc: WireUUID) throws {
+        guard let row = try sql.query("SELECT title, library FROM fake_docs WHERE doc = ?", [.text(doc.string)]).first else {
+            throw SyncAdapterError(.invalidObject, "doc")
+        }
+        try sql.execute("UPDATE fake_docs SET deleted = 0 WHERE doc = ?", [.text(doc.string)])
+        try putRecord(doc: doc, id: doc, type: "fake.root.v1",
+                      payload: Self.payload([("id", .string(doc.string)), ("library", .string(row.text("library") ?? "")),
+                                             ("title", .string(row.text("title") ?? ""))]), asset: nil)
+        try touch(doc)
+    }
     public func purge(doc: WireUUID) throws {}
 }

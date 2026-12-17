@@ -873,6 +873,10 @@ internal class SessionRunner(
             store.saveManifest(manifestBytes, p.manifestHash)
             store.setHead(p.doc, p.head)
             store.setAcknowledgedHead(peer, p.doc, p.head)
+            if (manifest.kind == SyncHeadKind.DELETE) {
+                // The synchronized «Papelera»: 30 days of retention from this receipt, in the apply transaction.
+                SyncTrashLedger(store, adapter, session.clock::nowMillis).recordDeletion(p.doc, p.head, manifest.affected)
+            }
             store.saveReceipt(receipt)
             store.pendingTransfers(peer).filter { it.plan == p.id }.forEach { store.removePendingTransfer(it.plan, it.hash) }
             SyncApplyOutcome.APPLIED
