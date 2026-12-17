@@ -324,11 +324,10 @@ final class SessionRunner {
     }
 
     /// A document this device does not hold yet may be received only when the agreed roots could contain it: listed
-    /// itself, or under a recursive root that is not one of this device's documents.
+    /// itself, or below a recursive root (a Lienzo board selected with its future children may still be a leaf here).
+    /// The adapter then judges the validated manifest (`admitsNew`).
     private func couldAdmitNew(_ doc: WireUUID) throws -> Bool {
-        if scopeRoots.contains(where: { $0.id == doc }) { return true }
-        let documents = Set(try adapter.roots().filter { $0.kind == .document }.map(\.id))
-        return scopeRoots.contains { $0.recursive && !documents.contains($0.id) }
+        scopeRoots.contains { $0.id == doc || $0.recursive }
     }
 
     private func negotiate() async throws {

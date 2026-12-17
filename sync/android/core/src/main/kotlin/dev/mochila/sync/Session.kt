@@ -346,11 +346,7 @@ internal class SessionRunner(
     }
 
     /** A new document may be received only when an agreed root could contain it (Swift twin documents it). */
-    private fun couldAdmitNew(doc: WireUuid): Boolean {
-        if (scopeRoots.any { it.id == doc }) return true
-        val documents = adapter.roots().filter { it.kind == SyncRootKind.DOCUMENT }.map { it.id }.toSet()
-        return scopeRoots.any { it.recursive && it.id !in documents }
-    }
+    private fun couldAdmitNew(doc: WireUuid): Boolean = scopeRoots.any { it.id == doc || it.recursive }
 
     private suspend fun negotiate() {
         val types = adapter.supportedTypes
