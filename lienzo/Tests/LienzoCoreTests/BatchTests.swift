@@ -140,10 +140,10 @@ final class PermissionTests: LienzoTestCase {
     /// "Claude conectado" presence nor hides an earlier agent batch.
     func testSyncAppliesAreNoAgentPresence() throws {
         let b = try makeBoard("Sync")
-        _ = try store.write(actor: "sync:244bd562a7da") { try $0.addNote(to: b.id, text: "from the iPad") }
+        _ = try store.write(actor: "sync:0123456789ab") { try $0.addNote(to: b.id, text: "from the iPad") }
         XCTAssertNil(try store.lastAgentBatch(within: 60))
         let mine = try store.write(actor: agent) { try $0.addNote(to: b.id, text: "agent") }
-        _ = try store.write(actor: "sync:244bd562a7da") { try $0.addNote(to: b.id, text: "again") }
+        _ = try store.write(actor: "sync:0123456789ab") { try $0.addNote(to: b.id, text: "again") }
         XCTAssertEqual(try store.lastAgentBatch(within: 60)?.id, mine.batch?.id)
     }
 

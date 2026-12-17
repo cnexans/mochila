@@ -145,10 +145,10 @@ class SyncCaptureTest {
     @Test
     fun syncAppliesAreNoAgentPresence() {
         val b = board("Sync")
-        note(b.id, "from the iPad", actor = "sync:244bd562a7da")
+        note(b.id, "from the iPad", actor = "sync:0123456789ab")
         assertEquals(null, store.lastAgentBatch(60.0))
         val mine = note(b.id, "agent", actor = agent)
-        note(b.id, "again", actor = "sync:244bd562a7da")
+        note(b.id, "again", actor = "sync:0123456789ab")
         assertEquals(mine.batch?.id, store.lastAgentBatch(60.0)?.id)
     }
 }
