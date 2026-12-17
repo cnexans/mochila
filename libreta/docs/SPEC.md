@@ -10,6 +10,8 @@ Android 14+ (primary devices: the user's iPad with Apple Pencil and a Samsung Ga
 with pressure/tilt, typed text with Markdown and LaTeX, images, annotatable PDFs. UI language: Spanish.
 
 Historical stage 1 baseline: local only. **No sync, no accounts, no network, no AI features** (no MCP/agents/skill, no generative features).
+Version 0.2.0 adds personal-device sync over the local network, off until the user allows it; it is the only network
+use of the Apple apps and is bounded by «Network policy for personal sync» at the end of this document.
 The one exception, requested by the user on 2026-12-08: **"Escritura a texto"** (handwriting → typed text, like Apple Notes),
 done with on-device platform recognizers only — see its section. Out of scope: iPhone, collaboration, audio recording,
 hyperlinked planners, sticker store, infinite canvas, search inside handwriting that was not converted.
@@ -276,7 +278,9 @@ rejects malformed input with Spanish errors; size caps like Lienzo's archive imp
     next frame (informational probe in `make perf-ui`).
 13. Library: folders, move, rename, duplicate, favorites, trash with restore, search over titles, text and PDF text.
 14. Durability: kill -9 while inking never corrupts the DB (`integrity_check` ok) and keeps every committed stroke.
-15. With radios disabled, local editing works without requests. Test the network policy below separately.
+15. With radios disabled, local editing works without requests. Without sync consent the apps open no socket, listener
+    or Bonjour browser and the library gets no `mochila_sync_*` tables (LibretaTests/NoNetworkTests, SyncConsentTests,
+    LibretaPadTests/NoNetworkPadTests). The exceptions are listed in «Network policy for personal sync» and tested there.
 
 ## Tests and Make targets
 
@@ -720,6 +724,7 @@ comments in `Sources/LibretaCore/{Render,Paper,Covers,Math,PDF}/` and docs/CORE_
   read identically in the other.
 - **macOS app** (2026-12-09, docs/APP_NOTES.md): one window that shows the library or one open notebook. Not
   sandboxed and without entitlements, so the app and the `libreta` CLI share `~/Library/Application Support/Libreta`.
+  Personal sync (0.2.0) adds only the local-network keys of «Network policy for personal sync», no entitlement.
   Every gesture is one operation of the undo log in session `mac` (stable across relaunches); writes are immediate
   (autosave = the database); changes from other processes are reloaded every 2 s (SQLite `data_version`). The first
   zoom fits the page width, capped at 150 %. The canvas virtualizes pages (views only near the visible area) and draws
@@ -1371,8 +1376,46 @@ pins them.
   «Otro cambio impide deshacer» (the operation log keeps it; `purgeNotebook` removes the notebook's log). Pinned by
   `purge.json`.
 
-## Network policy for personal sync (0.2.0 proposal)
+## Network policy for personal sync (0.2.0)
 
-This policy supersedes earlier network exclusivity when LAN sync ships. Offline editing remains the default. Allow only individually authorized model downloads, Drive backup where enabled and foreground personal sync on local interfaces. No authorization implies another. No sync analytics, external endpoints, background discovery or blanket ATS exception.
+This policy amends CA15 and supersedes the earlier network exclusivity. Offline editing remains the default. Allowed
+network uses, each with its own consent: the individually authorized handwriting model download (Android), Drive backup
+where enabled (Android, stage 2) and foreground personal sync on local interfaces
+([PRD](../../docs/2026/12-15-sincronizacion-local/PRD.md), [RFC](../../docs/2026/12-15-sincronizacion-local/RFC.md)).
+No authorization implies another. No sync analytics, no external endpoints, no internet relay, no background discovery,
+no App Transport Security exception and no network entitlement.
 
-Follow the [consent lifecycle](../../docs/2026/12-15-sincronizacion-local/RFC.md#consent-and-lifecycle) and [bilateral grants](../../docs/2026/12-15-sincronizacion-local/RFC.md#bilateral-grants). With other features disabled assert zero sync packets and listeners before opt-in, after denial, in background and during pause. Verify a manual round while paused closes on completion and leaves automatic sync disabled. Repeat with backup and handwriting enabled to verify separate consent and traffic attribution.
+What personal sync may do (Libreta and LibretaPad on Apple; the Android app likewise; never Lecturas, which links only
+`LibretaCore`):
+
+- **Consent first.** Nothing runs until the user taps «Permitir sincronización en la red local» in «Mis dispositivos».
+  Before that the app creates no identity, adds no `mochila_sync_*` table to the library, and opens no listener,
+  connection or Bonjour browser. Consent is stored in the library and can be withdrawn («Desactivar sincronización»).
+- **Foreground only.** Browsing, advertising, listening and rounds run only while the app is active (macOS
+  `applicationDidBecomeActive` / `applicationWillResignActive`, iPad `scenePhase == .active`) and all stop together on
+  resign-active or background, on pause and when the OS denies local-network access.
+- **Pause.** While paused nothing runs; «Sincronizar ahora» runs exactly one foreground encounter with the named device
+  and pause stays on.
+- **Protocol surface.** Bonjour `_mochila._tcp` with a rotating random alias and TXT `v` and `app` only; a TLS 1.3
+  listener on local interfaces with mutual authentication and pinned P-256 keys (SPKI SHA-256); unknown keys reach it
+  only during the two-minute pairing window opened by «Mostrar código QR». Code (SAS) pairing stays off until its
+  protocol review (REVIEW.md); QR pairing covers every pair.
+- **Identity.** A per-app P-256 key created at first consent in the Keychain, this device only, never synchronized
+  (in memory under `LIBRETA_UI_TESTING=1`).
+- **Declared keys.** Info.plist carries only `NSLocalNetworkUsageDescription` («Libreta usa la red local para encontrar
+  tus dispositivos vinculados y sincronizar las libretas que elijas. Nada sale de tu red.») and `NSBonjourServices`
+  equal to exactly `[_mochila._tcp]`; the iPad camera text also names QR pairing.
+- **Where the code lives.** Network APIs (`MochilaSyncNet`, Network.framework, interface addresses) appear only in
+  `App/Shared/Sync`; no app source uses `URLSession`, web views or URL opening.
+- **Test-environment substitutes.** Debug builds under `MOCHILA_SYNC_E2E=1` accept a typed QR payload instead of the
+  camera, expose the displayed QR as an accessibility value, and take `MOCHILA_SYNC_E2E_ENDPOINT`,
+  `MOCHILA_SYNC_E2E_PORT`, `MOCHILA_SYNC_FREE_MB` and `MOCHILA_SYNC_E2E_DIAGNOSTICS` for the simulator harness
+  (`sync/e2e`). They are compiled out of Release (`App/Shared/Sync/SyncReleaseGuard.swift` fails the Release build if
+  they leak) and are never product behavior.
+
+Tests: LibretaTests/NoNetworkTests and LibretaPadTests/NoNetworkPadTests (APIs only in `Shared/Sync`, exact Info.plist
+keys, no entitlements, Lecturas declares none, e2e hooks Debug-only); LibretaTests/SyncConsentTests (no listener or
+browser before consent, everything stops on resign-active, one manual encounter while paused);
+sync/Tests/MochilaSyncNetTests/SyncControllerTests (pairing, selection, a round, pause and forget over localhost TLS).
+On devices (Carlos, manual): zero sync packets and listeners before opt-in, after denial, in background and during
+pause, with backup and handwriting enabled to check separate consent and traffic attribution.

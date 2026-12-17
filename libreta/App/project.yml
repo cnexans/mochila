@@ -28,8 +28,8 @@ settings:
 packages:
   LibretaPackage:
     path: ..
-  # Personal-device sync (docs/2026/12-15-sincronizacion-local): the shared engine and its SwiftUI screens. Only the
-  # Libreta and LibretaPad targets (and their tests) link it; Lecturas never does.
+  # Personal-device sync (docs/2026/12-15-sincronizacion-local): the shared engine, its network layer (TLS, Bonjour)
+  # and its SwiftUI screens. Only the Libreta and LibretaPad targets (and their tests) link it; Lecturas never does.
   MochilaSync:
     path: ../../sync
 
@@ -37,7 +37,8 @@ targets:
   # ---------------------------------------------------------------------------------------------
   # macOS app (SwiftUI + AppKit). No sandbox (the library is shared with the `libreta` CLI in
   # ~/Library/Application Support/Libreta), no entitlements at all and no App Transport Security
-  # exceptions: stage 1 makes no network requests (docs/SPEC.md CA15; LibretaTests/NoNetworkTests).
+  # exceptions: no internet requests; the local network only for personal sync after consent (docs/SPEC.md CA15 and
+  # «Network policy for personal sync»; LibretaTests/NoNetworkTests).
   Libreta:
     type: application
     platform: macOS
@@ -60,6 +61,10 @@ targets:
         product: MochilaSyncCore
       - package: MochilaSync
         product: MochilaSyncUI
+      - package: MochilaSync
+        product: MochilaSyncNet
+      - package: LibretaPackage
+        product: LibretaSync
     info:
       path: Libreta/Info.plist
       properties:
@@ -144,6 +149,10 @@ targets:
         product: MochilaSyncCore
       - package: MochilaSync
         product: MochilaSyncUI
+      - package: MochilaSync
+        product: MochilaSyncNet
+      - package: LibretaPackage
+        product: LibretaSync
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.libreta.LibretaTests
@@ -201,6 +210,10 @@ targets:
         product: MochilaSyncCore
       - package: MochilaSync
         product: MochilaSyncUI
+      - package: MochilaSync
+        product: MochilaSyncNet
+      - package: LibretaPackage
+        product: LibretaSync
     info:
       path: LibretaPad/Info.plist
       properties:
@@ -308,6 +321,10 @@ targets:
         product: MochilaSyncCore
       - package: MochilaSync
         product: MochilaSyncUI
+      - package: MochilaSync
+        product: MochilaSyncNet
+      - package: LibretaPackage
+        product: LibretaSync
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.libreta.LibretaPadTests

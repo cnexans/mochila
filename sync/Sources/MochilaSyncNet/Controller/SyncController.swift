@@ -1,0 +1,691 @@
+import Foundation
+import MochilaSyncCore
+import Observation
+
+// The real `SyncService` behind «Mis dispositivos» in the Apple apps (wave-2 wiring, sync/CONTRACTS.md). The apps
+// (App/Shared/Sync/SyncAppHost.swift in Libreta and Lienzo) build one with their store, adapter, Keychain identity,
+// Bonjour discovery and the NWConnection connector, and forward their lifecycle (macOS active/resign, iPad
+// scenePhase) to `setActive`.
+//
+// Network activity goes through `SyncLifecycleEngine` only, so the RFC «Consent and lifecycle» guarantees hold here
+// too: before consent no identity is created and nothing is browsed, advertised, listened on or connected; in the
+// background, while paused or without local-network permission everything stops; while paused «Sincronizar ahora»
+// runs one foreground encounter with the named device.
+
+/// Host pieces of a `SyncController`. Everything that touches the network is injected so tests can count calls.
+public struct SyncControllerDependencies {
+    public var app: String
+    /// Sent to the peer while pairing («Mi Mac», «iPad de …»); shown only on the paired device.
+    public var deviceName: String
+    public var platform: SyncPlatform
+    /// The engine store over the host's library connection (`SQLSyncStore(sql: <host SyncSQL>)`). Opening it must
+    /// not create tables: `enable()` runs only when the user gives consent.
+    public var openStore: () throws -> SyncStore
+    /// The app adapter over that store. A throwing factory leaves sync without documents (rounds fail).
+    public var makeAdapter: (SyncStore) throws -> SyncAdapter
+    public var identity: SyncIdentityProvider
+    public var discovery: SyncDiscovery
+    public var makeConnector: (SyncLocalIdentity) -> SyncConnector
+    public var freeSpace: SyncFreeSpaceProvider
+    public var estimator: SyncCapacityEstimator
+    /// Private directory for staged objects.
+    public var stagingDirectory: URL
+    public var lifecycle: SyncLifecycleConfiguration
+    /// The endpoint the QR advertises for a bound listener port (default: the first local IPv4 address). The e2e
+    /// harness overrides it for emulator NAT (Debug only).
+    public var qrEndpoint: (UInt16) -> SyncEndpoint?
+    /// False forces sync off whatever the stored consent says (Lienzo under LIENZO_NO_NETWORK=1).
+    public var networkAllowed: Bool
+    /// HELLO features this build implements.
+    public var features: [String]
+    /// How often the controller reads the adapter generation while it may exchange, to turn local edits into
+    /// `durableWrite` events (hosts whose store has no write notification). 0 disables it.
+    public var changePollInterval: TimeInterval
+    public var scheduler: SyncScheduler
+    public var diagnostics: SyncDiagnostics
+    public var now: @Sendable () -> Date
+
+    public init(app: String, deviceName: String, platform: SyncPlatform, openStore: @escaping () throws -> SyncStore,
+                makeAdapter: @escaping (SyncStore) throws -> SyncAdapter, identity: SyncIdentityProvider,
+                discovery: SyncDiscovery, makeConnector: @escaping (SyncLocalIdentity) -> SyncConnector,
+                freeSpace: SyncFreeSpaceProvider, estimator: SyncCapacityEstimator = SyncDefaultCapacityEstimator(),
+                stagingDirectory: URL, lifecycle: SyncLifecycleConfiguration? = nil,
+                qrEndpoint: ((UInt16) -> SyncEndpoint?)? = nil, networkAllowed: Bool = true, features: [String] = [],
+                changePollInterval: TimeInterval = 3, scheduler: SyncScheduler = SyncDispatchScheduler(), diagnostics: SyncDiagnostics = SyncDiagnostics(),
+                now: @escaping @Sendable () -> Date = { Date() }) {
+        self.app = app
+        self.deviceName = deviceName
+        self.platform = platform
+        self.openStore = openStore
+        self.makeAdapter = makeAdapter
+        self.identity = identity
+        self.discovery = discovery
+        self.makeConnector = makeConnector
+        self.freeSpace = freeSpace
+        self.estimator = estimator
+        self.stagingDirectory = stagingDirectory
+        self.lifecycle = lifecycle ?? SyncLifecycleConfiguration(app: app)
+        self.qrEndpoint = qrEndpoint ?? { port in SyncLocalAddress.ipv4().first.map { SyncEndpoint(host: $0, port: port) } }
+        self.networkAllowed = networkAllowed
+        self.features = features
+        self.changePollInterval = changePollInterval
+        self.scheduler = scheduler
+        self.diagnostics = diagnostics
+        self.now = now
+    }
+}
+
+/// Pins the lifecycle engine trusts, readable from any thread without touching SQLite under the engine lock.
+final class SyncPinSet: @unchecked Sendable {
+    private let lock = NSLock()
+    private var pins: [SHA256Hex] = []
+    var all: [SHA256Hex] { lock.withLock { pins } }
+    func set(_ new: [SHA256Hex]) { lock.withLock { pins = new.sorted() } }
+}
+
+@MainActor
+@Observable
+public final class SyncController: SyncService {
+    public private(set) var state = SyncServiceState()
+
+    @ObservationIgnored public let dependencies: SyncControllerDependencies
+    /// Called on the main actor with the documents a round committed locally (the host reloads open editors).
+    @ObservationIgnored public var onCommitted: (([WireUUID]) -> Void)?
+
+    @ObservationIgnored private var store: SyncStore?
+    @ObservationIgnored private var adapter: SyncAdapter?
+    @ObservationIgnored private(set) var engine: SyncLifecycleEngine?
+    @ObservationIgnored private var identity: SyncLocalIdentity?
+    @ObservationIgnored private var connector: SyncConnector?
+    @ObservationIgnored private let pins = SyncPinSet()
+    @ObservationIgnored private var active = false
+    @ObservationIgnored private var pairing: Pairing?
+    @ObservationIgnored private var decisions: [SHA256Hex: CheckedContinuation<Bool, Never>] = [:]
+    @ObservationIgnored private var sessions: [SHA256Hex: SyncSession] = [:]
+    @ObservationIgnored private var progress: [SHA256Hex: (bytes: Int, of: Int)] = [:]
+    /// The peer's free space in MB as its last CAPACITY reported it.
+    @ObservationIgnored private var poll: Task<Void, Never>?
+    @ObservationIgnored private var lastGeneration: Int64?
+    @ObservationIgnored private var remoteFree: [SHA256Hex: Int] = [:]
+
+    private final class Pairing {
+        let id = UUID()
+        var window: SyncPairingWindow?
+        var task: Task<Void, Never>?
+        var code: CheckedContinuation<Bool, Never>?
+        var transport: SyncTransport?
+    }
+
+    public init(dependencies: SyncControllerDependencies) {
+        self.dependencies = dependencies
+        guard dependencies.networkAllowed else { return }
+        // Reading consent never creates tables: a library that never enabled sync stays untouched.
+        guard let store = try? dependencies.openStore(), (try? store.isEnabled()) == true else { return }
+        self.store = store
+        if (try? store.consent()) == true {
+            do { try startEngine() } catch { report(.transferFailed) }
+        }
+        refresh()
+    }
+
+    /// What the lifecycle policy allows right now (tests and diagnostics).
+    public var activity: SyncActivity { engine?.activity ?? [] }
+
+    /// The redacted diagnostics of this controller (copied out by the e2e harness).
+    public var diagnosticsLines: [String] { dependencies.diagnostics.recent }
+
+    /// Host lifecycle: macOS `applicationDidBecomeActive` / `applicationWillResignActive`, iPad `scenePhase`.
+    public func setActive(_ isActive: Bool) {
+        guard active != isActive else { return }
+        active = isActive
+        if !isActive { closePairing(.idle) }
+        engine?.handle(isActive ? .foreground : .background)
+        refresh()
+    }
+
+    /// Polls the adapter generation while exchange is allowed; a change becomes a debounced `durableWrite`.
+    private func updatePoll() {
+        let wanted = dependencies.changePollInterval > 0 && activity.contains(.exchange) && adapter != nil
+        if !wanted {
+            poll?.cancel()
+            poll = nil
+            return
+        }
+        guard poll == nil else { return }
+        let interval = UInt64(dependencies.changePollInterval * 1e9)
+        poll = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: interval)
+                guard let self, !Task.isCancelled else { return }
+                guard let g = try? self.adapter?.generation() else { continue }
+                if let last = self.lastGeneration, g != last { self.localWrite() }
+                self.lastGeneration = g
+            }
+        }
+    }
+
+    /// The network path changed (the host's path monitor, if any).
+    public func networkChanged(available: Bool) { engine?.handle(.networkChanged(available: available)) }
+
+    /// A local write settled (the host's store notification); the engine debounces a round.
+    public func localWrite() { engine?.handle(.durableWrite) }
+
+    // MARK: SyncService
+
+    public func perform(_ action: SyncServiceAction) async {
+        switch action {
+        case .setEnabled(let on): setEnabled(on)
+        case .setPaused(let paused):
+            do { try engine?.setPaused(paused) } catch { report(.transferFailed) }
+            refresh()
+        case .syncNow(let peer):
+            let target = peer ?? (state.paused && pins.all.count == 1 ? pins.all.first : nil)
+            engine?.handle(.manualSync(peer: target))
+            refresh()
+        case .startPairing(let method): startPairing(method)
+        case .confirmCode(let matches):
+            if let c = pairing?.code {
+                pairing?.code = nil
+                c.resume(returning: matches)
+            }
+        case .cancelPairing: closePairing(.idle)
+        case .toggleSelection(let peer, let item, let incoming): toggle(peer: peer, item: item, incoming: incoming)
+        case .approveSelection(let peer): approve(peer: peer)
+        case .cancelSelection(let peer):
+            state.proposals.removeAll { $0.peer == peer }
+            decisions.removeValue(forKey: peer)?.resume(returning: false)
+        case .revokeAll(let peer): revoke(peer: peer)
+        case .forget(let peer): forget(peer: peer)
+        case .resolveReview, .restore:
+            // Reviews and «Papelera» are filled in by the review and trash tracks (M28/M30).
+            break
+        case .dismissError(let id): state.errors.removeAll { $0.id == id }
+        case .editSelection(let peer): edit(peer: peer)
+        case .cancelSync(let peer): sessions[peer]?.cancel()
+        }
+    }
+
+    // MARK: Consent
+
+    private func setEnabled(_ on: Bool) {
+        guard dependencies.networkAllowed else { return }
+        do {
+            if on {
+                if store == nil { store = try dependencies.openStore() }
+                if engine == nil { try startEngine() }
+                try engine?.setConsent(true)
+            } else {
+                closePairing(.idle)
+                try engine?.setConsent(false)
+            }
+        } catch {
+            report(.transferFailed)
+        }
+        refresh()
+    }
+
+    /// Loads the identity (created on first consent), the adapter and the lifecycle engine. Opens nothing: the engine
+    /// starts discovery and the listener only once consent and foreground allow it.
+    private func startEngine() throws {
+        guard let store else { return }
+        let settings = SyncStoreLifecycleSettings(store: store)
+        // `enable()` creates the engine tables (idempotent); this runs only on the consent path.
+        if try !store.isEnabled() { try store.enable() }
+        let identity = try dependencies.identity.loadOrCreate(app: dependencies.app)
+        let connector = dependencies.makeConnector(identity)
+        adapter = try? dependencies.makeAdapter(store)
+        pins.set(try store.peers().map(\.pin))
+        let runner = SyncControllerRunner(controller: self)
+        let pins = self.pins
+        let engine = try SyncLifecycleEngine(configuration: dependencies.lifecycle, localPin: identity.pin, settings: settings,
+                                             trustedPins: { pins.all }, discovery: dependencies.discovery,
+                                             connector: connector, runner: runner, clock: dependencies.scheduler,
+                                             diagnostics: dependencies.diagnostics)
+        engine.onUntrustedConnection = { [weak self] transport in
+            Task { @MainActor in self?.incomingPairing(transport) }
+        }
+        engine.onChange = { [weak self] _, _ in
+            Task { @MainActor in self?.refresh() }
+        }
+        self.identity = identity
+        self.connector = connector
+        self.engine = engine
+        if active { engine.handle(.foreground) }
+    }
+
+    // MARK: State
+
+    /// Rebuilds the device list and consent from the store and the engine.
+    func refresh() {
+        var s = state
+        let lifecycle = engine?.state
+        if let lifecycle, lifecycle.consent {
+            s.consent = lifecycle.networkPermission == false ? .permissionDenied : .on
+        } else {
+            s.consent = .off
+        }
+        s.paused = lifecycle?.paused ?? false
+        // Paired devices stay listed while sync is off (the tables exist once consent was given).
+        if let store, engine != nil {
+            s.devices = ((try? store.peers()) ?? []).map { device($0, store: store) }
+        } else {
+            s.devices = []
+        }
+        if s != state { state = s }
+        updatePoll()
+    }
+
+    private func device(_ peer: SyncPeer, store: SyncStore) -> SyncDeviceSummary {
+        let grant = try? store.grant(peer: peer.pin)
+        var documents = 0
+        if let grant, grant.state == .active, let adapter {
+            documents = (try? adapter.documents(in: grant.outgoing + grant.incoming).count) ?? 0
+        }
+        let status: SyncDeviceSummary.Status
+        if let p = progress[peer.pin] {
+            status = .syncing(bytes: p.bytes, of: p.of)
+        } else if let error = state.errors.last(where: { $0.peer == peer.pin }) {
+            status = .error(error)
+        } else {
+            switch grant?.state {
+            case nil, .revoked: status = .noSelection
+            case .proposed, .approvedLocally: status = .awaitingApproval
+            case .active: status = peer.lastContact == nil ? .pending(documents: documents) : .upToDate
+            }
+        }
+        return SyncDeviceSummary(pin: peer.pin, name: peer.name, platform: peer.platform, status: status,
+                                 lastContact: peer.lastContact, documents: documents)
+    }
+
+    private func report(_ code: SyncUserError.Code, peer: SHA256Hex? = nil) {
+        state.errors.removeAll { $0.code == code && $0.peer == peer }
+        state.errors.append(SyncUserError(code: code, peer: peer))
+    }
+
+    // MARK: Pairing
+
+    private func startPairing(_ method: SyncPairingMethod) {
+        closePairing(.idle)
+        guard let engine, let identity, let store, engine.state.consent, active else {
+            state.pairing = .failed(SyncUserError(code: state.consent == .permissionDenied ? .permissionDenied : .peerNotFound))
+            return
+        }
+        let run = Pairing()
+        pairing = run
+        switch method {
+        case .showQR:
+            let window = SyncPairingWindow(app: dependencies.app, allowsCode: false, now: dependencies.now)
+            run.window = window
+            engine.setPairing(true)
+            state.pairing = .connecting(peerName: nil)
+            run.task = Task { [weak self] in
+                guard let self else { return }
+                var port: UInt16?
+                for _ in 0..<100 {
+                    port = engine.listeningPort
+                    if port != nil || Task.isCancelled { break }
+                    try? await Task.sleep(nanoseconds: 50_000_000)
+                }
+                guard self.pairing === run else { return }
+                guard let port, let endpoint = self.dependencies.qrEndpoint(port),
+                      let text = try? SyncPairingURI.encode(SyncPairingPayload(app: self.dependencies.app, endpoint: endpoint,
+                                                                               pin: identity.pin, challenge: window.challenge,
+                                                                               expires: window.expires)) else {
+                    return self.closePairing(.failed(SyncUserError(code: .networkIsolated)))
+                }
+                self.dependencies.diagnostics.record("pairing", [("qr", .flag(true))])
+                self.state.pairing = .showingQR(qrText: text, expiresAt: window.expires)
+                try? await Task.sleep(nanoseconds: UInt64(max(0, window.expires.timeIntervalSince(self.dependencies.now())) * 1e9))
+                if self.pairing === run, case .showingQR = self.state.pairing {
+                    self.closePairing(.failed(SyncUserError(code: .pairingExpired)))
+                }
+            }
+        case .scannedQR(let payload):
+            engine.setPairing(true)
+            state.pairing = .connecting(peerName: nil)
+            let connector = self.connector
+            run.task = Task { [weak self] in
+                var transport: SyncTransport?
+                for endpoint in [payload.endpoint] + payload.alternateEndpoints where transport == nil {
+                    transport = try? await connector?.connect(to: endpoint, pin: payload.pin)
+                }
+                guard let self, self.pairing === run else { transport?.close(); return }
+                guard let transport else { return self.closePairing(.failed(SyncUserError(code: .peerNotFound))) }
+                await self.pair(run, over: transport, method: .scannedQR(payload), store: store, identity: identity)
+            }
+        case .code:
+            // Code (SAS) pairing stays off until its protocol review is done (REVIEW.md); QR pairing covers every
+            // pair, including the e2e harness's injected payloads.
+            closePairing(.failed(SyncUserError(code: .pairingRejected,
+                                               message: "Usá el código QR para vincular este dispositivo.")))
+        }
+    }
+
+    private func incomingPairing(_ transport: SyncTransport) {
+        guard let run = pairing, run.window != nil, run.transport == nil, let store, let identity else {
+            return transport.close()
+        }
+        run.task?.cancel()
+        run.task = Task { [weak self] in
+            await self?.pair(run, over: transport, method: .showQR, store: store, identity: identity)
+        }
+    }
+
+    private func pair(_ run: Pairing, over transport: SyncTransport, method: SyncPairingMethod, store: SyncStore,
+                      identity: SyncLocalIdentity) async {
+        run.transport = transport
+        state.pairing = .connecting(peerName: nil)
+        do {
+            let session = SyncPairingSession(app: dependencies.app, installation: try store.installation(),
+                                             window: run.window, now: dependencies.now)
+            let delegate = SyncControllerPairingDelegate(controller: self, run: run.id)
+            let peer = try await session.pair(over: transport, method: method, local: identity,
+                                              deviceName: dependencies.deviceName, platform: dependencies.platform,
+                                              delegate: delegate)
+            transport.close()
+            guard pairing === run else { return }
+            try store.trust(peer)
+            pins.set(try store.peers().map(\.pin))
+            dependencies.diagnostics.record("pairing", [("paired", .peer(peer.pin))])
+            refresh()
+            let summary = device(peer, store: store)
+            closePairing(.paired(summary))
+            edit(peer: peer.pin)
+        } catch {
+            transport.close()
+            guard pairing === run else { return }
+            let code: SyncUserError.Code = switch error as? SyncPairingError {
+            case .expired?: .pairingExpired
+            case .codeMismatch?: .codeMismatch
+            case .incompatible?: .incompatibleVersion
+            default: .pairingRejected
+            }
+            closePairing(.failed(SyncUserError(code: code)))
+        }
+    }
+
+    fileprivate func confirmCode(_ code: SyncSASCode, peerName: String, run: UUID) async -> Bool {
+        guard let p = pairing, p.id == run else { return false }
+        state.pairing = .comparingCode(code: code, peerName: peerName)
+        return await withCheckedContinuation { c in p.code = c }
+    }
+
+    fileprivate func approvePairing(peerName: String, run: UUID) -> Bool {
+        guard let p = pairing, p.id == run else { return false }
+        // Showing the QR (or scanning it) inside the two-minute window is this screen's approval.
+        state.pairing = .awaitingPeer(peerName: peerName)
+        return true
+    }
+
+    private func closePairing(_ next: SyncPairingState) {
+        if let run = pairing {
+            pairing = nil
+            run.window?.cancel()
+            run.task?.cancel()
+            run.code?.resume(returning: false)
+            run.code = nil
+            run.transport?.close()
+            engine?.setPairing(false)
+        }
+        state.pairing = next
+    }
+
+    // MARK: Selection
+
+    private func items(_ roots: [SyncRoot], selected: Set<WireUUID>) -> [SyncSelectionItem] {
+        roots.filter { $0.kind != .library }.map {
+            SyncSelectionItem(id: $0.id, kind: $0.kind, title: $0.title, parent: $0.parent, bytes: $0.bytes,
+                              selected: selected.contains($0.id))
+        }
+    }
+
+    private func capacity(_ p: SyncProposalState) -> (SyncCapacitySummary, SyncCapacitySummary) {
+        let up = { (bytes: Int) in SyncCapacityEstimate.megabytesUp(bytes) }
+        let down = p.incoming.filter(\.selected).reduce(0) { $0 + $1.bytes }
+        let sent = p.outgoing.filter(\.selected).reduce(0) { $0 + $1.bytes }
+        // Peak: the staged download plus its final copy plus the safety reserve (the session refines it per plan).
+        let reserve = SyncDefaultCapacityEstimator.defaultSafetyReserveBytes
+        let free = (try? dependencies.freeSpace.freeBytes()) ?? 0
+        let localPeak = down == 0 ? 0 : down * 2 + reserve
+        let local = SyncCapacitySummary(deviceName: "Este dispositivo", downloadMB: up(down), peakMB: up(localPeak),
+                                        freeMB: SyncCapacityEstimate.megabytesDown(free), ready: localPeak <= free)
+        // The peer checks its own space when it approves and again before every transfer (capacity phase); until a
+        // session reports it, its free figure is unknown and only what this device would send is shown.
+        let remotePeak = sent == 0 ? 0 : sent * 2 + reserve
+        let remoteFreeMB = remoteFree[p.peer]
+        let remote = SyncCapacitySummary(deviceName: p.peerName, downloadMB: up(sent), peakMB: up(remotePeak),
+                                         freeMB: remoteFreeMB ?? up(remotePeak),
+                                         ready: remoteFreeMB.map { up(remotePeak) <= $0 } ?? true)
+        return (local, remote)
+    }
+
+    private func setProposal(_ p: SyncProposalState) {
+        var p = p
+        (p.local, p.remote) = capacity(p)
+        if let i = state.proposals.firstIndex(where: { $0.peer == p.peer }) { state.proposals[i] = p } else { state.proposals.append(p) }
+    }
+
+    private func edit(peer: SHA256Hex) {
+        guard decisions[peer] == nil, let store, let peerRow = try? store.peer(pin: peer) else { return }
+        let grant = (try? store.grants(peer: peer))?.last { $0.state != .revoked }
+        let outgoing = Set(grant?.outgoing.map(\.id) ?? [])
+        let roots = (try? adapter?.roots()) ?? []
+        let incoming = (grant?.incoming ?? []).map { root in
+            SyncSelectionItem(id: root.id, kind: root.recursive ? .folder : .document,
+                              title: (try? adapter?.title(doc: root.id)) ?? nil ?? "Documento", parent: nil, bytes: 0,
+                              selected: true)
+        }
+        setProposal(SyncProposalState(peer: peer, peerName: peerRow.name, outgoing: items(roots, selected: outgoing),
+                                      incoming: incoming, local: nil, remote: nil,
+                                      approvedLocally: grant?.state == .approvedLocally, approvedRemotely: false))
+    }
+
+    private func toggle(peer: SHA256Hex, item: WireUUID, incoming: Bool) {
+        // A proposal from the peer is approved or declined as a whole (both screens confirm the exact selection).
+        guard decisions[peer] == nil, var p = state.proposals.first(where: { $0.peer == peer }) else { return }
+        if incoming {
+            if let i = p.incoming.firstIndex(where: { $0.id == item }) { p.incoming[i].selected.toggle() }
+        } else if let i = p.outgoing.firstIndex(where: { $0.id == item }) {
+            p.outgoing[i].selected.toggle()
+        }
+        setProposal(p)
+    }
+
+    private func approve(peer: SHA256Hex) {
+        guard let p = state.proposals.first(where: { $0.peer == peer }), p.canApprove || !(p.incoming + p.outgoing).contains(where: \.selected) else { return }
+        if let decision = decisions.removeValue(forKey: peer) {
+            state.proposals.removeAll { $0.peer == peer }
+            decision.resume(returning: true)
+            refresh()
+            return
+        }
+        guard let store else { return }
+        let roots = { (items: [SyncSelectionItem]) in
+            items.filter(\.selected).map { SyncMessage.SubscribeRoot(id: $0.id, recursive: $0.kind != .document) }
+                .sorted { $0.id < $1.id }
+        }
+        let outgoing = roots(p.outgoing), incoming = roots(p.incoming)
+        let current = (try? store.grants(peer: peer))?.first { $0.state == .active }
+        let narrows = current.map { Set(outgoing.map(\.id)).isSubset(of: Set($0.outgoing.map(\.id)))
+            && Set(incoming.map(\.id)).isSubset(of: Set($0.incoming.map(\.id))) } ?? false
+        do {
+            if outgoing.isEmpty && incoming.isEmpty {
+                revoke(peer: peer)
+            } else if current != nil && narrows {
+                // Narrowing takes effect immediately, without remote approval (RFC «Bilateral grants»).
+                try store.saveGrant(SyncGrant(peer: peer, epoch: .random(), outgoing: outgoing, incoming: incoming,
+                                              state: .active, updatedAt: dependencies.now()))
+            } else {
+                try store.saveGrant(SyncGrant(peer: peer, epoch: .random(), outgoing: outgoing, incoming: incoming,
+                                              state: .proposed, updatedAt: dependencies.now()))
+            }
+        } catch {
+            report(.transferFailed, peer: peer)
+        }
+        state.proposals.removeAll { $0.peer == peer }
+        refresh()
+        engine?.handle(.manualSync(peer: peer))
+    }
+
+    private func revoke(peer: SHA256Hex) {
+        guard let store, var g = (try? store.grants(peer: peer))?.last(where: { $0.state != .revoked }) else { return }
+        g.state = .revoked
+        g.updatedAt = dependencies.now()
+        do { try store.saveGrant(g) } catch { report(.transferFailed, peer: peer) }
+        refresh()
+    }
+
+    private func forget(peer: SHA256Hex) {
+        sessions[peer]?.cancel()
+        (connector as? SyncNWConnector)?.disconnect(pin: peer)
+        decisions.removeValue(forKey: peer)?.resume(returning: false)
+        state.proposals.removeAll { $0.peer == peer }
+        state.errors.removeAll { $0.peer == peer }
+        do {
+            try store?.forget(pin: peer)
+            pins.set(try store?.peers().map(\.pin) ?? [])
+        } catch {
+            report(.transferFailed)
+        }
+        refresh()
+    }
+
+    // MARK: Rounds (called by SyncControllerRunner)
+
+    func sessionContext(peer: SHA256Hex, trigger: SyncRoundTrigger) throws -> SyncSessionContext {
+        guard let store, let adapter, let identity else { throw SyncNotImplemented("adapter (\(dependencies.app))") }
+        try FileManager.default.createDirectory(at: dependencies.stagingDirectory, withIntermediateDirectories: true)
+        let configuration = SyncSessionConfiguration(app: dependencies.app, adapterVersion: adapter.adapterVersion,
+                                                     features: dependencies.features, manual: trigger == .manual,
+                                                     localPin: identity.pin)
+        return SyncSessionContext(configuration: configuration, store: store, adapter: adapter,
+                                  estimator: dependencies.estimator, freeSpace: dependencies.freeSpace,
+                                  hooks: SyncControllerHooks(controller: self, peer: peer),
+                                  stagingDirectory: dependencies.stagingDirectory)
+    }
+
+    func sessionStarted(peer: SHA256Hex, session: SyncSession) {
+        sessions[peer] = session
+        state.errors.removeAll { $0.peer == peer && $0.code != .accessRevoked }
+    }
+
+    func sessionEnded(peer: SHA256Hex, summary: SyncSessionSummary) {
+        sessions[peer] = nil
+        progress[peer] = nil
+        switch summary.end {
+        case .done:
+            try? store?.recordContact(pin: peer, at: dependencies.now())
+        case .cancelled, .timedOut, .transport:
+            break
+        case .error(let code):
+            report(Self.userError(code), peer: peer)
+        }
+        let committed = summary.received.filter { $0.value == .committed }.map(\.key)
+        if !committed.isEmpty { onCommitted?(committed.sorted()) }
+        refresh()
+    }
+
+    func sessionEvent(peer: SHA256Hex, _ event: SyncSessionEvent) {
+        switch event {
+        case .transferred(_, let bytes, let of):
+            progress[peer] = (bytes, of)
+            refresh()
+        case .capacity(_, let remote):
+            remoteFree[peer] = remote.freeMB
+        case .outcome(_, let doc, .incoming, .committed):
+            onCommitted?([doc])
+        case .error(let code, _):
+            report(Self.userError(code), peer: peer)
+            refresh()
+        default:
+            break
+        }
+    }
+
+    static func userError(_ code: SyncErrorCode) -> SyncUserError.Code {
+        switch code {
+        case .incompatible: .incompatibleVersion
+        case .unauthorized: .accessRevoked
+        case .unsupportedType: .unsupportedType
+        case .noSpace: .noSpace
+        case .staleBase, .invalidObject, .protocolViolation: .transferFailed
+        }
+    }
+
+    /// The peer proposed a selection: show it and wait for «Aprobar» or «Cancelar» on this screen.
+    func decide(_ proposal: SyncScopeProposal) async -> Bool {
+        guard let store, let peer = try? store.peer(pin: proposal.peer) else { return false }
+        decisions.removeValue(forKey: proposal.peer)?.resume(returning: false)
+        let item = { (e: SyncMessage.RootEntry) in
+            SyncSelectionItem(id: e.id, kind: e.kind, title: e.title, parent: nil, bytes: 0, selected: true)
+        }
+        setProposal(SyncProposalState(peer: proposal.peer, peerName: peer.name, outgoing: proposal.outgoing.map(item),
+                                      incoming: proposal.incoming.map(item), local: nil, remote: nil,
+                                      approvedLocally: false, approvedRemotely: true))
+        refresh()
+        let timeout = Task { [weak self] in
+            // Answer before the session's idle timer (120 s) fires; the proposal comes back next round.
+            try? await Task.sleep(nanoseconds: 100_000_000_000)
+            guard !Task.isCancelled else { return }
+            self?.decisions.removeValue(forKey: proposal.peer)?.resume(returning: false)
+        }
+        defer { timeout.cancel() }
+        return await withCheckedContinuation { decisions[proposal.peer] = $0 }
+    }
+}
+
+/// Bridges the pairing session's delegate calls to the controller's UI state.
+final class SyncControllerPairingDelegate: SyncPairingDelegate, @unchecked Sendable {
+    weak var controller: SyncController?
+    let run: UUID
+
+    init(controller: SyncController, run: UUID) {
+        self.controller = controller
+        self.run = run
+    }
+
+    func confirm(code: SyncSASCode, peerName: String) async -> Bool {
+        await controller?.confirmCode(code, peerName: peerName, run: run) ?? false
+    }
+
+    func approve(peerName: String, platform: SyncPlatform) async -> Bool {
+        await controller?.approvePairing(peerName: peerName, run: run) ?? false
+    }
+}
+
+/// Runs one session per round for the lifecycle engine.
+final class SyncControllerRunner: SyncRoundRunner, @unchecked Sendable {
+    struct RoundFailed: Error {}
+    weak var controller: SyncController?
+
+    init(controller: SyncController) { self.controller = controller }
+
+    func runRound(peer: SHA256Hex, transport: SyncTransport, trigger: SyncRoundTrigger) async throws {
+        guard let controller else { throw RoundFailed() }
+        let context = try await controller.sessionContext(peer: peer, trigger: trigger)
+        let session = SyncSession(context: context)
+        await controller.sessionStarted(peer: peer, session: session)
+        let summary = await session.run(over: transport)
+        await controller.sessionEnded(peer: peer, summary: summary)
+        if summary.end != .done { throw RoundFailed() }
+    }
+}
+
+final class SyncControllerHooks: SyncSessionHooks, @unchecked Sendable {
+    weak var controller: SyncController?
+    let peer: SHA256Hex
+
+    init(controller: SyncController, peer: SHA256Hex) {
+        self.controller = controller
+        self.peer = peer
+    }
+
+    func decide(_ proposal: SyncScopeProposal) async -> Bool {
+        await controller?.decide(proposal) ?? false
+    }
+
+    func event(_ event: SyncSessionEvent) {
+        let peer = self.peer
+        Task { @MainActor [weak controller] in controller?.sessionEvent(peer: peer, event) }
+    }
+}

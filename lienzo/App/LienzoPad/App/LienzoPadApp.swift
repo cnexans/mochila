@@ -92,7 +92,9 @@ struct LienzoPadApp: App {
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { bootstrap.saveTransientState() }
             if phase == .active { bootstrap.model?.library.checkForExternalChanges() }
-            // Sync lifecycle (RFC «Consent and lifecycle»): discovery and sessions only in the foreground.
+        }
+        // Sync lifecycle (RFC «Consent and lifecycle»): discovery and sessions only in the foreground, from launch on.
+        .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { bootstrap.model?.sync?.appDidBecomeActive() } else { bootstrap.model?.sync?.appWillResignActive() }
         }
         .commands {

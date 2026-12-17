@@ -1,40 +1,109 @@
 import Foundation
+import LibretaCore
+#if os(macOS)
+import SystemConfiguration
+#endif
+import LibretaSync
 import MochilaSyncCore
+import MochilaSyncNet
 import MochilaSyncUI
 
-/// The sync facade the library screens use (docs/2026/12-15-sincronizacion-local, PRD «First use»).
+/// The sync facade the library screens use (docs/2026/12-15-sincronizacion-local, PRD «First use»; docs/SPEC.md
+/// «Network policy for personal sync»).
 ///
-/// Wave 1 ships the screens against `FakeSyncService`; the app's SyncController (Keychain identity, Bonjour,
-/// lifecycle) replaces it behind the same `SyncService` in wave 2. Until then:
-/// - `MOCHILA_SYNC_FAKE=<scenario>` (UI tests, `SyncFakeScenario` raw values) starts the fake in that scenario;
-/// - Debug builds otherwise start the fake with sync off (nothing is discovered, advertised or sent: the fake opens
-///   no sockets);
-/// - Release builds have no service yet, so «Mis dispositivos» is hidden.
+/// - `MOCHILA_SYNC_FAKE=<scenario>` (UI tests, `SyncFakeScenario` raw values) starts `FakeSyncService` in that
+///   scenario: it opens no sockets.
+/// - Otherwise the real `SyncController` runs over the library: off until the user allows «sincronización en la red
+///   local»; then Bonjour `_mochila._tcp`, the TLS listener and rounds only while the app is active and not paused.
+///   The identity is a P-256 key in the Keychain (in memory under `LIBRETA_UI_TESTING=1`, so UI tests never touch
+///   the login keychain).
+/// - Debug builds under `MOCHILA_SYNC_E2E=1` accept the test-environment substitutes of `SyncE2EHooks`.
+///
+/// Network APIs live only in this directory (LibretaTests/NoNetworkTests).
 @MainActor
 final class SyncAppHost {
     let service: any SyncService
     let config: SyncUIConfig
+    /// The real controller (nil with the fake).
+    let controller: SyncController?
+    /// Unsaved editor state the adapter must not write under (RFC «defer if unsaved edits exist»).
+    let probe: SyncEditorProbe
 
-    init(service: any SyncService, config: SyncUIConfig) {
+    init(service: any SyncService, config: SyncUIConfig, controller: SyncController? = nil,
+         probe: SyncEditorProbe = SyncEditorProbe()) {
         self.service = service
         self.config = config
+        self.controller = controller
+        self.probe = probe
     }
 
-    static func make(environment: [String: String] = ProcessInfo.processInfo.environment) -> SyncAppHost? {
+    static func make(environment: [String: String] = ProcessInfo.processInfo.environment,
+                     store: LibretaStore?) -> SyncAppHost? {
         #if os(macOS)
         var config = SyncUIConfig.libreta(thisDeviceName: "Mi Mac", canScan: false)
+        let platform = SyncPlatform.mac
+        // The computer name from the local configuration store (no lookup on the network).
+        let deviceName = (SCDynamicStoreCopyComputerName(nil, nil) as String?) ?? "Mac"
         #else
         var config = SyncUIConfig.libreta(thisDeviceName: "Mi iPad", canScan: true)
+        let platform = SyncPlatform.ipad
+        let deviceName = "iPad"
         #endif
         if let raw = environment["MOCHILA_SYNC_FAKE"], let scenario = SyncFakeScenario(rawValue: raw) {
             config.now = SyncUIConfig.clock(startingAt: FakeSyncService.now)
             return SyncAppHost(service: FakeSyncService(scenario: scenario, app: "libreta"), config: config)
         }
+        guard let store else { return nil }
+        let probe = SyncEditorProbe()
+        let controller = SyncController(dependencies: dependencies(environment: environment, store: store, probe: probe,
+                                                                   deviceName: deviceName, platform: platform))
+        return SyncAppHost(service: controller, config: config, controller: controller, probe: probe)
+    }
+
+    /// Everything the controller needs over this library. Tests replace `discovery` and `makeConnector`.
+    static func dependencies(environment: [String: String], store: LibretaStore, probe: SyncEditorProbe,
+                             deviceName: String, platform: SyncPlatform) -> SyncControllerDependencies {
+        let sql = LibretaSyncSQL(store: store)
+        let root = store.location.root
+        let uiTesting = environment["LIBRETA_UI_TESTING"] == "1"
+        var deps = SyncControllerDependencies(
+            app: "libreta", deviceName: deviceName, platform: platform,
+            openStore: { SQLSyncStore(sql: sql) },
+            makeAdapter: { syncStore in try SyncAppHost.makeAdapter(store: store, sync: syncStore, probe: probe) },
+            identity: SyncKeyStorageIdentityProvider(storage: uiTesting ? SyncMemoryKeyStorage() : SyncKeychainKeyStorage()),
+            discovery: SyncBonjourDiscovery(),
+            makeConnector: { SyncNWConnector(identity: $0) },
+            freeSpace: SyncVolumeFreeSpace(url: root),
+            stagingDirectory: root.appendingPathComponent("sync-staging", isDirectory: true))
         #if DEBUG
-        config.now = SyncUIConfig.clock(startingAt: FakeSyncService.now)
-        return SyncAppHost(service: FakeSyncService(scenario: .off, app: "libreta"), config: config)
-        #else
-        return nil
+        SyncE2EHooks.apply(environment, to: &deps)
         #endif
+        return deps
+    }
+
+    /// The Libreta `SyncAdapter` over the library (LibretaSync: export, apply with the dirty-editor probe, mapping in
+    /// the engine store). Until the adapter lands this throws, and the controller pairs and selects but every
+    /// round fails without touching documents.
+    static func makeAdapter(store: LibretaStore, sync: SyncStore, probe: LibretaDirtyEditorProbe) throws -> SyncAdapter {
+        throw SyncNotImplemented("LibretaSyncAdapter (libreta adapter track)")
+    }
+
+    /// macOS `applicationDidBecomeActive` / `applicationWillResignActive`, iPad `scenePhase`.
+    func setActive(_ active: Bool) { controller?.setActive(active) }
+}
+
+/// Thread-safe answer to «does an editor hold unsaved state for this notebook?», updated on the main actor by the
+/// editor (`textSession` or an active gesture) and read by the adapter from the session's thread without blocking on
+/// the main thread.
+final class SyncEditorProbe: LibretaDirtyEditorProbe, @unchecked Sendable {
+    private let lock = NSLock()
+    private var dirty: String?
+
+    func set(notebookId: String?, dirty isDirty: Bool) {
+        lock.withLock { dirty = isDirty ? notebookId : nil }
+    }
+
+    func hasUnsavedEdits(notebookId: String) -> Bool {
+        lock.withLock { dirty == notebookId }
     }
 }
