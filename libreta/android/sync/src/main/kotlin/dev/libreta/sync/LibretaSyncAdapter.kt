@@ -81,7 +81,11 @@ class LibretaSyncAdapter(
 
     override val app: String get() = LibretaSyncExporter.APP
     override val adapterVersion: Long get() = 1
-    override val supportedTypes: List<String> get() = SUPPORTED_TYPES
+    /**
+     * The types this build sends in HELLO. Narrowed only to model an older build (tests): a document with a record of a
+     * missing type is refused with UNSUPPORTED_TYPE and arrives after the upgrade.
+     */
+    @Volatile override var supportedTypes: List<String> = SUPPORTED_TYPES
 
     override fun roots(): List<SyncRoot> = exporter.roots()
     override fun documents(roots: List<SyncMessage.SubscribeRoot>): List<WireUuid> = exporter.documents(roots)

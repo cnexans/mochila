@@ -119,6 +119,43 @@ final class LibretaSyncServiceTests: XCTestCase {
         return r
     }
 
+    /// RFC «Mandatory type allowlist» with the real Libreta adapter: a receiver whose build lacks one element type
+    /// (modelled by narrowing its HELLO types) refuses only the notebook that has such a record, with UNSUPPORTED_TYPE,
+    /// no partial write and no COMMITTED; after the upgrade the next round brings it (fix round 2).
+    func testUnsupportedElementTypeBlocksOnlyThatNotebookUntilUpgrade() async throws {
+        let a = try SyncLibrary("a", root: root), b = try SyncLibrary("b", root: root)
+        try pair(a, b)
+        let plain = try a.store.createNotebook(title: "Simple")
+        try a.addStroke(plain)
+        let mixed = try a.store.createNotebook(title: "Mixta")
+        try a.addStroke(mixed)
+        let page = try a.store.pages(notebookId: mixed.id)[0]
+        try a.store.addElement(.text(TextData(frame: Rect(x: 10, y: 80, w: 120, h: 30), markdown: "nuevo")), pageId: page.id)
+        let mixedDoc = try a.service.adapter.exporter.logical(document: .notebook, mixed.id)
+        b.service.adapter.supportedTypes.removeAll { $0 == ElementKind.text.syncTypeID }
+
+        try a.service.propose(peer: b.pin, roots: [try a.service.root(notebook: plain.id), try a.service.root(notebook: mixed.id)])
+        try b.service.approve(peer: a.pin)
+        let old = await run(a, b)
+        XCTAssertEqual(old.a.end, .done)
+        XCTAssertEqual(old.a.sent.values.filter { $0 == .committed }.count, 1)
+        XCTAssertEqual(old.a.sent.count, 2)
+        XCTAssertTrue(old.a.sent.values.contains { "\($0)".contains("unsupportedType") }, "\(old.a.sent)")
+        XCTAssertEqual(try b.notebooks(titled: "Simple").first.map(b.elementCount), 1)
+        XCTAssertTrue(try b.notebooks(titled: "Mixta").isEmpty, "no partial write")
+        XCTAssertNil(try b.service.adapter.exporter.native(doc: mixedDoc).flatMap { try b.store.notebook($0.1) })
+        XCTAssertNil(try a.service.engine.acknowledgedHead(peer: b.pin, doc: mixedDoc), "no COMMITTED")
+
+        b.service.adapter.supportedTypes = LibretaSyncAdapter.supportedTypes
+        let upgraded = await run(a, b)
+        XCTAssertEqual(upgraded.a.end, .done)
+        XCTAssertEqual(Array(upgraded.a.sent.values), [.committed])
+        let mixedB = try XCTUnwrap(b.notebooks(titled: "Mixta").first)
+        XCTAssertEqual(try b.elementCount(mixedB), 2)
+        let again = await run(a, b)
+        XCTAssertEqual(again.bytes, 0)
+    }
+
     /// The record payloads of the head manifest of `doc` on `lib`.
     func headRecords(_ lib: SyncLibrary, _ doc: WireUUID) throws -> Set<SHA256Hex> {
         let rows = try LibretaSyncSQL(store: lib.store).query("""

@@ -277,10 +277,13 @@ struct SyncServe: ParsableCommand {
     @Option(name: .long, help: "Exit after this many sessions.") var count = 1
     @Option(name: .long, help: "Seconds before giving up.") var timeout = 120
     @Option(name: .long, help: .hidden) var closeBeforeBinary: Int?
+    /// Test-environment substitute for an older build (never product behavior): leave this type out of HELLO.
+    @Option(name: .long, help: .hidden) var withoutType: [String] = []
 
     func run() throws {
         let ctx = CLIContext(common)
         let s = try SyncCLI.enabled(ctx)
+        s.adapter.supportedTypes.removeAll { withoutType.contains($0) }
         let local = SyncCLI.identity(ctx)
         let connector = SyncNWConnector(identity: local, listenHost: host)
         let handled = AsyncStream<Bool>.makeStream()

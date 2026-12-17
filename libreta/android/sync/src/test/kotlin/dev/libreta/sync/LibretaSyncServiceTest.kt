@@ -1,16 +1,16 @@
 package dev.libreta.sync
 
-import org.junit.Assert.assertFalse
-import dev.mochila.sync.SyncSqlValue
-import dev.mochila.sync.SyncManifestCodec
 import dev.libreta.core.ElementContent
+import dev.libreta.core.ElementKind
 import dev.libreta.core.InkTool
 import dev.libreta.core.LibretaStore
 import dev.libreta.core.Notebook
 import dev.libreta.core.PageBackground
+import dev.libreta.core.Rect
 import dev.libreta.core.StrokePoint
 import dev.libreta.core.StrokeStyle
 import dev.libreta.core.SyncDocumentKind
+import dev.libreta.core.TextData
 import dev.libreta.core.addElement
 import dev.libreta.core.assetData
 import dev.libreta.core.createFolder
@@ -20,15 +20,20 @@ import dev.libreta.core.importPdf
 import dev.libreta.core.notebook
 import dev.libreta.core.pages
 import dev.libreta.core.syncLiveDocuments
+import dev.libreta.core.syncTypeID
 import dev.libreta.core.trashNotebook
 import dev.mochila.sync.Sha256Hex
+import dev.mochila.sync.SyncErrorCode
 import dev.mochila.sync.SyncFaultTransport
 import dev.mochila.sync.SyncFixedFreeSpace
 import dev.mochila.sync.SyncGrantState
+import dev.mochila.sync.SyncManifestCodec
 import dev.mochila.sync.SyncMemoryTransport
 import dev.mochila.sync.SyncPeer
 import dev.mochila.sync.SyncPlatform
+import dev.mochila.sync.SyncReceiptOutcome
 import dev.mochila.sync.SyncSessionSummary
+import dev.mochila.sync.SyncSqlValue
 import dev.mochila.sync.WireUuid
 import dev.mochila.sync.digest
 import java.io.ByteArrayOutputStream
@@ -39,6 +44,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -123,6 +129,10 @@ class SyncLibrary(
         store.addElement(ElementContent.stroke(StrokeStyle(InkTool.BALLPOINT, "#1C1C1EFF", 1.4), points), p.id)
     }
 
+    fun addText(n: Notebook, markdown: String, page: Int = 0) {
+        store.addElement(ElementContent.Text(TextData(Rect(10.0, 80.0, 120.0, 30.0), markdown)), store.pages(n.id)[page].id)
+    }
+
     fun grantState(other: SyncLibrary) = service.engine.grants(other.pin).lastOrNull()?.state
 
     override fun close() = store.close()
@@ -182,6 +192,41 @@ class LibretaSyncServiceTest {
         assertEquals(SyncGrantState.ACTIVE, from.grantState(to))
         assertEquals(SyncGrantState.ACTIVE, to.grantState(from))
         return r
+    }
+
+    /**
+     * RFC «Mandatory type allowlist» with the real adapter: a receiver lacking one element type refuses only the notebook
+     * with such a record (UNSUPPORTED_TYPE, no partial write, no COMMITTED); after the upgrade it arrives (fix round 2).
+     */
+    @Test fun unsupportedElementTypeBlocksOnlyThatNotebookUntilUpgrade() {
+        val a = lib("a")
+        val b = lib("b")
+        pair(a, b)
+        val plain = a.store.createNotebook(title = "Simple")
+        a.addStroke(plain)
+        val mixed = a.store.createNotebook(title = "Mixta")
+        a.addStroke(mixed)
+        a.store.addElement(ElementContent.Text(TextData(Rect(10.0, 80.0, 120.0, 30.0), "nuevo")), a.store.pages(mixed.id)[0].id)
+        val mixedDoc = a.service.adapter.exporter.logical(SyncDocumentKind.NOTEBOOK, mixed.id)
+        b.service.adapter.supportedTypes = LibretaSyncAdapter.SUPPORTED_TYPES - ElementKind.TEXT.syncTypeID
+
+        a.service.propose(b.pin, listOf(a.service.rootOfNotebook(plain.id), a.service.rootOfNotebook(mixed.id)))
+        b.service.approve(a.pin)
+        val old = run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, old.a.end)
+        assertEquals(2, old.a.sent.size)
+        assertEquals(1, old.a.sent.values.count { it == SyncReceiptOutcome.Committed })
+        assertTrue(old.a.sent.toString(), SyncReceiptOutcome.Rejected(SyncErrorCode.UNSUPPORTED_TYPE) in old.a.sent.values)
+        assertEquals(1, b.notebooks("Simple").single().let(b::elementCount))
+        assertTrue("no partial write", b.notebooks("Mixta").isEmpty())
+        assertNull("no COMMITTED", a.service.engine.acknowledgedHead(b.pin, mixedDoc))
+
+        b.service.adapter.supportedTypes = LibretaSyncAdapter.SUPPORTED_TYPES
+        val upgraded = run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, upgraded.a.end)
+        assertEquals(listOf(SyncReceiptOutcome.Committed), upgraded.a.sent.values.toList())
+        assertEquals(2, b.elementCount(b.notebooks("Mixta").single()))
+        assertEquals(0L, run(a, b).bytes)
     }
 
     private fun headRecords(lib: SyncLibrary, doc: WireUuid): Set<Sha256Hex> {

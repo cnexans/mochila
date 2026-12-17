@@ -53,7 +53,9 @@ public final class LibretaSyncAdapter: SyncAdapter {
         (SyncStructure.allCases.map(\.syncTypeID) + ElementKind.allCases.map(\.syncTypeID)).sorted(by: SyncWire.precedes)
     }
 
-    public var supportedTypes: [String] { Self.supportedTypes }
+    /// The types this build sends in HELLO. Narrowed only to model an older build (tests, `libreta sync … --without-type`):
+    /// a document with a record of a missing type is refused with UNSUPPORTED_TYPE and arrives after the upgrade.
+    public var supportedTypes: [String] = LibretaSyncAdapter.supportedTypes
 
     // MARK: Selection
 
