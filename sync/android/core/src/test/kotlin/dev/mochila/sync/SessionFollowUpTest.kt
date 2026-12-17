@@ -173,4 +173,34 @@ class SessionFollowUpTest {
         assertTrue("CANCEL follows SCOPE(revoke): $tail", tail.last() is SyncMessage.Cancel)
         assertTrue(b.adapter.snapshot(a.doc("a1")) == null)
     }
+
+    /** Swift twin `testALocalEditUnderASideEffectIsNotOverwritten`. */
+    @Test
+    fun aLocalEditUnderASideEffectIsNotOverwritten() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "x")
+        seed(a, "y")
+        Sessions.run(a, b)
+        val x = a.doc("x")
+        val y = a.doc("y")
+        a.adapter.setNote(x, SyncIds.label("note:x"), "A x")
+        a.adapter.setNote(y, SyncIds.label("note:y"), "A y")
+        b.adapter.applyTouches = mapOf(x to listOf(y), y to listOf(x))
+        val docs = HashMap<WireUuid, WireUuid>()
+        var edited: WireUuid? = null
+        b.hooks.onEvent = { e ->
+            if (e is SyncSessionEvent.Planned && e.direction == SyncPlanDirection.INCOMING) docs[e.plan] = e.doc
+            if (e is SyncSessionEvent.Transferred && edited == null) {
+                val other = if (docs[e.plan] == x) y else x
+                edited = other
+                b.adapter.setNote(other, SyncIds.label("note:local"), "local B")
+            }
+        }
+        val r = Sessions.run(a, b)
+        b.hooks.onEvent = null
+        assertEquals(SyncSessionSummary.End.Done, r.b.end)
+        assertEquals(true, b.adapter.snapshot(edited!!)?.any { it.contains("local B") })
+        assertEquals(1, r.a.sent.values.count { it == SyncReceiptOutcome.Rejected(SyncErrorCode.STALE_BASE) })
+        assertEquals(1, r.a.sent.values.count { it == SyncReceiptOutcome.Committed })
+    }
 }

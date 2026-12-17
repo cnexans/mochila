@@ -1149,23 +1149,25 @@ internal class SessionRunner(
         // RFC «Recheck authorization at commit» (Swift twin documents it): a document new to this device must lie in
         // the epoch's effective roots after the write, or nothing commits and the plan is rejected (plan-level code).
         val roots = store.grants(peer).firstOrNull { it.state == SyncGrantState.ACTIVE && it.epoch == epoch }?.let(::effective) ?: emptyList()
+        val effects = HashMap<WireUuid, Long>()
         val applied = try {
             synchronized(CAPTURE_LOCK) {
                 store.transaction {
                     if (store.heads(p.doc).firstOrNull()?.rev != p.base) return@transaction SyncApplyOutcome.STALE_BASE
                     // Recheck the destination generation under the write lock: a local edit since capture wins.
                     // Changes that only applies of this round made (side effects) are not local edits.
-                    if (p.doc in adapter.changes(store.generationCursor()).documents && !onlySideEffects(p.doc) &&
-                        capture(p.doc, author, manifest)
-                    ) {
+                    val dirty = adapter.changes(store.generationCursor()).documents
+                    if (p.doc in dirty && !onlySideEffects(p.doc) && capture(p.doc, author, manifest)) {
                         return@transaction SyncApplyOutcome.STALE_BASE
                     }
+                    // Documents a local edit already changed since the capture are never recorded as side effects.
+                    val edited = dirty.filter { !onlySideEffects(it) }.toSet()
                     val before = adapter.generation()
                     val o = adapter.apply(staged, p.base)
                     if (o != SyncApplyOutcome.APPLIED) return@transaction o
-                    val after = adapter.generation()
-                    for (d in adapter.changes(before).documents) if (d != p.doc) sideEffects[d] = after
                     if (manifest.root != null && p.doc !in adapter.documents(roots)) throw OutOfScope()
+                    val after = adapter.generation()
+                    for (d in adapter.changes(before).documents) if (d != p.doc && d !in edited) effects[d] = after
                     learned[p.doc]?.let { store.saveHistory(p.doc, it) }
                     store.saveRevision(SyncStoredRevision(p.doc, p.head, manifest.parents, p.manifestHash, manifest.kind, manifest.author))
                     store.saveManifest(manifestBytes, p.manifestHash)
@@ -1188,6 +1190,8 @@ internal class SessionRunner(
             throw PlanFailure(e.code)
         }
         if (applied != SyncApplyOutcome.APPLIED) throw PlanFailure(SyncErrorCode.STALE_BASE)
+        // Recorded only after the commit: a rolled-back apply (and its generation numbers) leaves no trace.
+        sideEffects.putAll(effects)
         closure.keys.forEach { staging.remove(it) }
         staging.remove(p.manifestHash)
         if (manifest.kind == SyncHeadKind.DELETE) event(SyncSessionEvent.Trashed(p.doc))

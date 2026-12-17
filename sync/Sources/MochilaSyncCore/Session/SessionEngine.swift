@@ -1152,21 +1152,27 @@ final class SessionRunner {
         // placed under one); otherwise nothing commits and the plan is rejected. Delete and exit carry no content.
         let roots = try store.grants(peer: peer).first { $0.state == .active && $0.epoch == epoch }.map(Self.effective) ?? []
         let applied: SyncApplyOutcome
+        var effects: [WireUUID: Int64] = [:]
         do {
             applied = try Self.captureLock.withLock { try store.transaction {
                 guard try store.heads(doc: p.doc).first?.rev == p.base else { return .staleBase }
                 // RFC «Incremental transfer»: recheck the destination generation under the write lock. A local edit
                 // committed since this round's capture becomes a local revision first, and the plan is stale.
-                if try adapter.changes(since: try store.generationCursor()).documents.contains(p.doc),
-                   try !onlySideEffects(p.doc),
+                let dirty = try adapter.changes(since: try store.generationCursor()).documents
+                if dirty.contains(p.doc), try !onlySideEffects(p.doc),
                    try capture(p.doc, author: author, converged: manifest) {
                     return .staleBase
                 }
+                // Documents a local edit already changed since the capture: an apply that touches them as well must
+                // not hide that edit, so they are never recorded as side effects.
+                let edited = try Set(dirty.filter { try !onlySideEffects($0) })
                 let before = try adapter.generation()
                 let o = try applyLocked(p, staged, manifest, manifestBytes, receipt, roots: roots)
                 if o == .applied {
                     let after = try adapter.generation()
-                    for d in try adapter.changes(since: before).documents where d != p.doc { sideEffects[d] = after }
+                    for d in try adapter.changes(since: before).documents where d != p.doc && !edited.contains(d) {
+                        effects[d] = after
+                    }
                 }
                 return o
             } }
@@ -1179,6 +1185,8 @@ final class SessionRunner {
             throw PlanFailure(code: e.code)
         }
         guard applied == .applied else { throw PlanFailure(code: .staleBase) }
+        // Recorded only after the commit: a rolled-back apply (and its generation numbers) leaves no trace here.
+        sideEffects.merge(effects) { _, new in new }
 
         for hash in closure.keys { staging.remove(hash) }
         staging.remove(p.manifestHash)

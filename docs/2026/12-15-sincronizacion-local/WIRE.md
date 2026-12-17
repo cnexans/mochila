@@ -197,6 +197,7 @@ Decided 2026-12-16. The [session transcripts](../../../sync/conformance/sessions
    - Coverage in rule 2 never widens recursion (the arbitration bullet of rule 10 decides coverage). When a side adopts the peer's covered list, each root also keeps the side's own recursive flag for the same ID (`narrowed`). A peer can therefore never turn a root selected as a document into a recursive one.
 12. Engine fixes, round 1 (2026-12-17).
    - Outbound writer: each engine queues its frames and one writer writes them in order (`SyncOutbox`), so the engine keeps reading while its own pages are in flight. Two devices that both hold large libraries post every ROOTS, SUBSCRIBE, HEADS, PLAN and OBJECTS page and then drain the peer's, instead of both blocking in send once the read-ahead (8 frames) and the socket buffers fill. Only binary frames wait for their write, so an object streams from disk only as fast as the peer reads it. A write with no progress for the idle timeout (120 s) ends the round as timed out. The receive idle timer does not expire while this side's own queued frames are still being written.
+   - Side effects (rule 10) are recorded only for documents that no local edit changed since the capture, and only after the apply commits. A document the user edited after the capture and that another apply of the round also touched is still a local edit: its plan captures it and answers STALE_BASE, so the next round reviews it instead of overwriting it. Both engines record side effects the same way; a rolled-back apply leaves none.
 
 ## Identity and TLS
 

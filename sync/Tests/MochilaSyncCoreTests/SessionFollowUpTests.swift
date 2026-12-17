@@ -174,4 +174,37 @@ final class SessionFollowUpTests: XCTestCase {
         if case .cancel? = tail.last {} else { XCTFail("CANCEL follows SCOPE(revoke): \(tail)") }
         XCTAssertNil(try b.adapter.snapshot(a.doc("a1")))
     }
+
+    /// A local edit made after the round's capture is never mistaken for the side effect of another document's apply:
+    /// the peer's plan for the edited document is stale and the edit survives (engine fix round 1).
+    func testALocalEditUnderASideEffectIsNotOverwritten() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "x")
+        try seed(a, "y")
+        _ = await Sessions.run(a, b)
+        let x = a.doc("x"), y = a.doc("y")
+        try a.adapter.setNote(x, note: SyncIDs.label("note:x"), text: "A x")
+        try a.adapter.setNote(y, note: SyncIDs.label("note:y"), text: "A y")
+        b.adapter.applyTouches = [x: [y], y: [x]]
+        final class State: @unchecked Sendable { var docs: [WireUUID: WireUUID] = [:]; var edited: WireUUID? }
+        let state = State(), adapter = b.adapter
+        b.hooks.onEvent = { e in
+            switch e {
+            case .planned(let plan, let doc, .incoming, _, _): state.docs[plan] = doc
+            case .transferred(let plan, _, _) where state.edited == nil:
+                // While the first document transfers, the user edits the other one on this device.
+                let other = state.docs[plan] == x ? y : x
+                state.edited = other
+                try? adapter.setNote(other, note: SyncIDs.label("note:local"), text: "local B")
+            default: break
+            }
+        }
+        let r = await Sessions.run(a, b)
+        b.hooks.onEvent = nil
+        XCTAssertEqual(r.b.end, .done)
+        let edited = try XCTUnwrap(state.edited)
+        XCTAssertEqual(try b.adapter.snapshot(edited)?.contains { $0.contains("local B") }, true, "the local edit survives")
+        XCTAssertEqual(r.a.sent.values.filter { $0 == .rejected(.staleBase) }.count, 1)
+        XCTAssertEqual(r.a.sent.values.filter { $0 == .committed }.count, 1)
+    }
 }

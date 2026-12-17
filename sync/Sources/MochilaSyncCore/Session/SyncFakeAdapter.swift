@@ -19,6 +19,10 @@ public final class SyncFakeAdapter: SyncAdapter {
     public var deleteAffects: [WireUUID: [WireUUID]] = [:]
     /// Tests: leave deleted documents out of `documents(in:)`, as an adapter that lists only live documents does.
     public var hideDeleted = false
+    /// Tests: applying the key also changes these documents as a side effect (a Lienzo parent losing a child's card).
+    /// The side effect is written as the app's own sync write (dirty = exported), so the adapter's own stale check
+    /// cannot see a local edit underneath it; only the engine's side-effect bookkeeping can.
+    public var applyTouches: [WireUUID: [WireUUID]] = [:]
 
     public init(sql: SyncSQL, library: WireUUID, supportedTypes: [String] = SyncFakeAdapter.allTypes) throws {
         self.sql = sql
@@ -287,6 +291,10 @@ public final class SyncFakeAdapter: SyncAdapter {
         }
         try sql.execute("INSERT INTO fake_applied (doc, rev, n) VALUES (?, ?, 1) ON CONFLICT (doc, rev) DO UPDATE SET n = n + 1",
                         [d, .text(m.rev.string)])
+        for other in applyTouches[m.doc] ?? [] {
+            let g = try bump()
+            try sql.execute("UPDATE fake_docs SET dirty = ?, exported = ? WHERE doc = ?", [.int(g), .int(g), .text(other.string)])
+        }
         return .applied
     }
 
