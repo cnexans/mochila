@@ -104,4 +104,28 @@ final class HierarchyTests: XCTestCase {
         XCTAssertEqual(try SyncOutOfSelection.compute(store: a.service.engine, adapter: a.service.adapter), [:])
         try checkHierarchy(ids)
     }
+
+    /// «Todo Lienzo»: the library root is A's logical ID; B never owns it. Two rounds each way keep both libraries
+    /// whole (B's own boards travel back) and the library ID is never treated as a board.
+    func testWholeLibrarySelectionSurvivesRoundsBothWays() async throws {
+        let ids = try seedTesis(childFirst: true)
+        _ = try b.store.write(actor: Actor.user) { try $0.createBoard(title: "E2E Solo B") }
+        let library = try a.service.library()
+        try a.service.propose(peer: b.pin, roots: [SyncMessage.SubscribeRoot(id: library, recursive: true)])
+        for round in 0..<2 {
+            let (sa, sb) = await run(a, b)
+            XCTAssertEqual(sa.end, .done, "round \(round) A→B")
+            XCTAssertEqual(sb.end, .done, "round \(round) A→B")
+            try checkHierarchy(ids)
+            _ = try b.store.write(actor: Actor.user) { w in try w.addNote(to: try XCTUnwrap(self.b.local(ids.tesis)), text: "B \(round)") }
+            let (rb, ra) = await run(b, a)
+            XCTAssertEqual(rb.end, .done, "round \(round) B→A")
+            XCTAssertEqual(ra.end, .done, "round \(round) B→A")
+            XCTAssertTrue(try a.store.items(in: try XCTUnwrap(a.local(ids.tesis))).contains { $0.content.text == "B \(round)" })
+        }
+        XCTAssertEqual(Set(try a.store.boards().map(\.title)), ["E2E Tesis", "E2E Capítulo", "E2E Solo B"])
+        XCTAssertEqual(Set(try b.store.boards().map(\.title)), ["E2E Tesis", "E2E Capítulo", "E2E Solo B"])
+        XCTAssertNil(try b.local(library).flatMap { try b.store.board($0) }, "the library ID is never a board")
+        XCTAssertEqual(try b.digest(ids.tesis), try a.digest(ids.tesis))
+    }
 }

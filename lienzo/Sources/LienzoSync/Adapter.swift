@@ -46,8 +46,7 @@ public final class LienzoSyncAdapter: SyncAdapter {
     /// The library root (stable logical ID) plus every live board: boards with live children are folders, leaves are
     /// documents. `parent` is the parent board's logical ID (local only).
     public func roots() throws -> [SyncRoot] {
-        let library = try ids.logicalOrCreate(.board, Self.libraryLocalID)
-        var out = [SyncRoot(id: library, kind: .library, title: "Lienzo", parent: nil, bytes: 0)]
+        var out = [SyncRoot(id: Self.libraryID, kind: .library, title: "Lienzo", parent: nil, bytes: 0)]
         let boards = try store.boards()
         let parents = Set(boards.compactMap(\.parentId))
         for b in boards {
@@ -59,7 +58,12 @@ public final class LienzoSyncAdapter: SyncAdapter {
         return out
     }
 
-    /// Local key of the library root in the ID map (not a board ID: native IDs have 10 characters).
+    /// The library root («Todo Lienzo»): the same logical ID on every device (WIRE.md «Lienzo records»), so a
+    /// receiver recognizes a library selection it does not own and expands it over its own boards («Library scope
+    /// unions both libraries»). Never a board and never a document.
+    public static let libraryID = WireUUID("6c69656e-7a6f-4000-8000-6c6962726172")!
+
+    /// Legacy local key of a per-device library root in the ID map (builds before the shared `libraryID`).
     static let libraryLocalID = "library"
 
     func boardBytes(_ boardId: String) throws -> Int {
@@ -77,6 +81,10 @@ public final class LienzoSyncAdapter: SyncAdapter {
     public func documents(in roots: [SyncMessage.SubscribeRoot]) throws -> [WireUUID] {
         var out = Set<WireUUID>()
         for root in roots {
+            if root.id == Self.libraryID {
+                for b in try store.boards() { out.insert(try ids.logicalOrCreate(.board, b.id)) }
+                continue
+            }
             guard let local = try ids.local(.board, root.id) else {
                 out.insert(root.id)
                 continue

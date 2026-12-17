@@ -22,6 +22,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -120,5 +121,30 @@ class HierarchyTest {
         run(a, b)
         assertEquals(emptyMap<WireUuid, Sha256Hex>(), SyncOutOfSelection.compute(a.service.engine, a.service.adapter))
         check(tesis to capitulo)
+    }
+
+    /** Twin of testWholeLibrarySelectionSurvivesRoundsBothWays. */
+    @Test
+    fun wholeLibrarySelectionSurvivesRoundsBothWays() {
+        val ids = seed(childFirst = true)
+        b.store.write(Actor.USER) { it.createBoard("E2E Solo B") }
+        val library = a.service.library()
+        a.service.propose(b.pin, listOf(SyncMessage.SubscribeRoot(library, true)))
+        for (round in 0 until 2) {
+            val (sa, sb) = run(a, b)
+            assertEquals("round $round A→B", SyncSessionSummary.End.Done, sa.end)
+            assertEquals("round $round A→B", SyncSessionSummary.End.Done, sb.end)
+            check(ids)
+            b.store.write(Actor.USER) { it.addItem(b.local(ids.first)!!, NewItem.note("B $round")) }
+            val (rb, ra) = run(b, a)
+            assertEquals("round $round B→A", SyncSessionSummary.End.Done, rb.end)
+            assertEquals("round $round B→A", SyncSessionSummary.End.Done, ra.end)
+            assertTrue(a.store.items(a.local(ids.first)!!).any { it.content.text == "B $round" })
+        }
+        val titles = setOf("E2E Tesis", "E2E Capítulo", "E2E Solo B")
+        assertEquals(titles, a.store.boards().map { it.title }.toSet())
+        assertEquals(titles, b.store.boards().map { it.title }.toSet())
+        assertNull("the library ID is never a board", b.local(library)?.let { b.store.board(it) })
+        assertEquals(a.digest(ids.first), b.digest(ids.first))
     }
 }

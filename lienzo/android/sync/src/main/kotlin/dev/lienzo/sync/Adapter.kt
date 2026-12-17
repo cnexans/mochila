@@ -64,8 +64,7 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
     override val supportedTypes: List<String> get() = SUPPORTED_TYPES
 
     override fun roots(): List<SyncRoot> {
-        val library = ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, LIBRARY_LOCAL_ID)
-        val out = arrayListOf(SyncRoot(library, SyncRootKind.LIBRARY, "Lienzo", null, 0))
+        val out = arrayListOf(SyncRoot(LIBRARY_ID, SyncRootKind.LIBRARY, "Lienzo", null, 0))
         val boards = store.boards()
         val parents = boards.mapNotNull { it.parentId }.toSet()
         for (b in boards) {
@@ -96,6 +95,10 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
     override fun documents(roots: List<SyncMessage.SubscribeRoot>): List<WireUuid> {
         val out = java.util.TreeSet<WireUuid>()
         for (root in roots) {
+            if (root.id == LIBRARY_ID) {
+                for (b in store.boards()) out.add(ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, b.id))
+                continue
+            }
             val local = ids.local(LienzoSyncIds.Kind.BOARD, root.id)
             if (local == null) {
                 out.add(root.id)
@@ -214,6 +217,13 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
 
     companion object {
         const val APP_ID = "lienzo"
+        /**
+         * The library root («Todo Lienzo»): the same logical ID on every device, so a receiver recognizes a library
+         * selection it does not own and expands it over its own boards. Never a board and never a document.
+         */
+        val LIBRARY_ID = WireUuid("6c69656e-7a6f-4000-8000-6c6962726172")
+
+        /** Legacy local key of a per-device library root in the ID map (builds before the shared [LIBRARY_ID]). */
         internal const val LIBRARY_LOCAL_ID = "library"
 
         val SUPPORTED_TYPES: List<String> =

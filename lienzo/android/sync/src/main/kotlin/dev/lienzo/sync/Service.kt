@@ -43,7 +43,7 @@ class LienzoSyncService(val store: LienzoStore) {
     /** Private directory for staged objects of incoming plans, inside the library. */
     val stagingDirectory: File get() = File(store.location.root, ".sync/staging")
 
-    fun library(): WireUuid = adapter.ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, LienzoSyncAdapter.LIBRARY_LOCAL_ID)
+    fun library(): WireUuid = LienzoSyncAdapter.LIBRARY_ID
 
     fun logicalBoard(boardId: String): WireUuid = adapter.ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, boardId)
 

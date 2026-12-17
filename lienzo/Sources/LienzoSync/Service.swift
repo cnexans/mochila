@@ -27,9 +27,7 @@ public final class LienzoSyncService {
     public var stagingDirectory: URL { store.location.root.appendingPathComponent(".sync/staging", isDirectory: true) }
 
     /// The library root's logical ID (what «Todo Lienzo» offers).
-    public func library() throws -> WireUUID {
-        try adapter.ids.logicalOrCreate(.board, LienzoSyncAdapter.libraryLocalID)
-    }
+    public func library() throws -> WireUUID { LienzoSyncAdapter.libraryID }
 
     /// The logical ID of a board (allocated on first use).
     public func logicalBoard(_ boardId: String) throws -> WireUUID {
