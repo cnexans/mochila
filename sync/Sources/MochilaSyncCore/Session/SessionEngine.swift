@@ -396,6 +396,7 @@ final class SessionRunner {
             let list = try entries(p.outgoing)
             let ids = Set(list.map(\.id))
             let roots = p.outgoing.filter { ids.contains($0.id) }
+            proposedRoots[p.epoch] = roots
             for (i, page) in pages(list).enumerated() {
                 try await send(.roots(SyncMessage.Roots(entries: page, last: i == pages(list).count - 1)))
             }
@@ -557,7 +558,8 @@ final class SessionRunner {
                 try await send(.scope(SyncMessage.Scope(epoch: p.epoch, state: .approve)))
                 try await send(.scope(SyncMessage.Scope(epoch: p.epoch, state: .active)))
                 guard case .scope(let a) = try await message(.approval), a.epoch == p.epoch, a.state == .active else { throw bad }
-                try adopt(SyncGrant(peer: peer, epoch: p.epoch, outgoing: p.outgoing, incoming: active?.incoming ?? p.incoming,
+                try adopt(SyncGrant(peer: peer, epoch: p.epoch, outgoing: proposedRoots[p.epoch] ?? p.outgoing,
+                                    incoming: active?.incoming ?? p.incoming,
                                     state: .active, updatedAt: now))
                 proceed = true
             } else if s.state == .revoke {
@@ -617,9 +619,18 @@ final class SessionRunner {
         return Set(rows.compactMap { $0.text("doc").flatMap(WireUUID.init) })
     }
 
-    private func covered(_ list: [SyncMessage.SubscribeRoot], by other: [SyncMessage.SubscribeRoot]) throws -> Bool {
-        let ids = Set(other.map(\.id)), docs = Set(try adapter.documents(in: other))
-        return list.allSatisfy { ids.contains($0.id) || docs.contains($0.id) }
+    /// Each root of `list` is named in `other`, recursive there whenever it is recursive here (a peer can never widen
+    /// a root to recursive through a narrowing), or is a non-recursive document inside `other`'s expansion here.
+    /// A recursive root is never judged through this device's own documents.
+    func covered(_ list: [SyncMessage.SubscribeRoot], by other: [SyncMessage.SubscribeRoot]) throws -> Bool {
+        if Self.coveredByName(list, by: other) { return true }
+        let docs = Set(try adapter.documents(in: other))
+        return list.allSatisfy { Self.coveredByName([$0], by: other) || (!$0.recursive && docs.contains($0.id)) }
+    }
+
+    static func coveredByName(_ list: [SyncMessage.SubscribeRoot], by other: [SyncMessage.SubscribeRoot]) -> Bool {
+        let recursive = Dictionary(other.map { ($0.id, $0.recursive) }, uniquingKeysWith: { $0 || $1 })
+        return list.allSatisfy { r in recursive[r.id].map { $0 || !r.recursive } ?? false }
     }
 
     /// True while the session epoch is still this device's active grant (rechecked before every blob request).
@@ -696,8 +707,13 @@ final class SessionRunner {
         try await fetchNewAncestry()
     }
 
+    /// At most this many WANT_HISTORY requests are outstanding: replies are drained between windows, so neither side
+    /// blocks in send() while the other stops reading (large first syncs).
+    static let historyWindow = 64
+
     private func askHistory(_ requests: [SyncMessage.DocRevision]) async throws {
         for r in requests {
+            while outstanding.count >= Self.historyWindow { try await handlePlanning(try await message(.history)) }
             outstanding[r.rev] = r.doc
             try await send(.wantHistory(r))
         }
@@ -860,6 +876,9 @@ final class SessionRunner {
 
     /// Incoming plans this device cannot fit now (offer order, WIRE «Capacity estimate» 4).
     var deferred: Set<WireUUID> = []
+    /// The roots each proposal of this round actually sent (roots the adapter no longer lists are dropped): on
+    /// approval the proposer adopts exactly these, the list the peer approved.
+    var proposedRoots: [WireUUID: [SyncMessage.SubscribeRoot]] = [:]
 
     /// Sends the whole batch's estimate (the UI's «Sin espacio» reads it) and decides which incoming plans fit.
     private func capacity() async throws {
@@ -1207,6 +1226,8 @@ final class SessionRunner {
                 switch try await receive(.fetching, binary: true) {
                 case .binary(let chunk):
                     guard got + chunk.count <= header.length else { throw SessionStop.send(.protocolViolation) }
+                    // A local revocation stops the object mid-stream here too: SCOPE(revoke), then CANCEL (WIRE 6).
+                    if got > 0, try !epochStillActive() { try await stopForLocalScopeChange() }
                     try handle.write(contentsOf: chunk)
                     got += chunk.count
                     try store.savePendingTransfer(SyncPendingTransfer(plan: p.id, peer: peer, hash: hash, bytes: size,

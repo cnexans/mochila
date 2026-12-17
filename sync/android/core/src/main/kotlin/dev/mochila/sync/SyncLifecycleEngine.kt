@@ -64,6 +64,11 @@ data class SyncLifecycleConfiguration(
     /** 0 picks a free port; the e2e harness fixes it for emulator NAT forwarding (Debug only). */
     val listenPort: Int = 0,
     val manualTimeoutMillis: Long = 60_000,
+    /**
+     * A discovery event does not start a round with a peer reached successfully this recently: NSD reports the same
+     * service again and again on a stable LAN, and local edits and incoming rounds have their own triggers.
+     */
+    val discoveryQuietMillis: Long = 60_000,
 )
 
 class SyncLifecycleEngine(
@@ -99,6 +104,8 @@ class SyncLifecycleEngine(
         var retry: SyncCancellable? = null
         /** Whether the last round with this peer (either direction) ran; null before the first attempt. */
         var reached: Boolean? = null
+        /** When the last successful round with this peer ended (engine clock). */
+        var lastSuccess: Long? = null
     }
 
     private enum class Outcome { SUCCESS, FAILURE, NOT_FOUND }
@@ -430,6 +437,11 @@ class SyncLifecycleEngine(
         if (st.paused && !inManualEncounter(pin)) return
         val trigger = if (inManualEncounter(pin)) SyncRoundTrigger.MANUAL else requested
         val p = peers.getOrPut(pin) { Peer() }
+        val quiet = p.lastSuccess?.let { clock.nowMillis - it < configuration.discoveryQuietMillis } ?: false
+        if (requested == SyncRoundTrigger.DISCOVERY && quiet && !inManualEncounter(pin)) {
+            log("skipped", "peer" to SyncDiagnosticValue.Peer(pin), "trigger" to code(requested.wire))
+            return
+        }
         if (p.connection != null) {
             if (p.pending == null || trigger == SyncRoundTrigger.MANUAL) p.pending = trigger
             return
@@ -521,6 +533,7 @@ class SyncLifecycleEngine(
                 Outcome.SUCCESS -> {
                     p.failures = 0
                     p.notBefore = 0
+                    p.lastSuccess = clock.nowMillis
                 }
                 Outcome.FAILURE -> {
                     p.failures += 1

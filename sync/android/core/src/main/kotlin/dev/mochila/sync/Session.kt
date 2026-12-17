@@ -405,6 +405,16 @@ internal class SessionRunner(
 
         /** Most entries one list may accumulate from the peer (Swift twin documents it). */
         const val MAX_LIST_ENTRIES = 100_000
+
+        /** Each root is named in [other], recursive there whenever it is recursive here (never widened). */
+        fun coveredByName(list: List<SyncMessage.SubscribeRoot>, other: List<SyncMessage.SubscribeRoot>): Boolean {
+            val recursive = HashMap<WireUuid, Boolean>()
+            for (o in other) recursive[o.id] = (recursive[o.id] ?: false) || o.recursive
+            return list.all { r -> recursive[r.id]?.let { it || !r.recursive } ?: false }
+        }
+
+        /** Most WANT_HISTORY requests outstanding at once. */
+        const val HISTORY_WINDOW = 64
         private val CAPTURE_LOCK = Any()
 
         /** Saturating sum of announced object lengths: a hostile total never wraps. */
@@ -431,6 +441,7 @@ internal class SessionRunner(
             val list = entries(p.outgoing)
             val ids = list.map { it.id }.toSet()
             val roots = p.outgoing.filter { it.id in ids }
+            proposedRoots[p.epoch] = roots
             pages(list).let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Roots(page, i == ps.size - 1)) } }
             pages(roots).let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Subscribe(p.epoch, page, i == ps.size - 1)) } }
             send(SyncMessage.Scope(p.epoch, SyncScopeState.PROPOSE))
@@ -534,11 +545,6 @@ internal class SessionRunner(
         listOf(SyncSqlValue.Text(peer.value)),
     ).mapNotNull { it.text("doc")?.let(WireUuid::parse) }.toSet()
 
-    private fun covered(list: List<SyncMessage.SubscribeRoot>, other: List<SyncMessage.SubscribeRoot>): Boolean {
-        val ids = other.map { it.id }.toSet()
-        val docs = adapter.documents(other).toSet()
-        return list.all { it.id in ids || it.id in docs }
-    }
 
     private suspend fun select(): Boolean {
         val grants = store.grants(peer)
@@ -567,6 +573,11 @@ internal class SessionRunner(
                 a0 != null && (theirs.approved == a0.epoch || theirs.proposal?.first == a0.epoch) -> proceed = true
                 a0 != null -> {
                     val mine = effective(a0)
+                    fun covered(list: List<SyncMessage.SubscribeRoot>, other: List<SyncMessage.SubscribeRoot>): Boolean {
+                        if (coveredByName(list, other)) return true
+                        val docs = adapter.documents(other).toSet()
+                        return list.all { coveredByName(listOf(it), other) || (!it.recursive && it.id in docs) }
+                    }
                     val mineCovered = covered(mine, t.second)
                     val theirsCovered = covered(t.second, mine)
                     if (mineCovered && (!theirsCovered || a0.epoch < t.first)) {
@@ -613,7 +624,7 @@ internal class SessionRunner(
                     send(SyncMessage.Scope(mine.epoch, SyncScopeState.ACTIVE))
                     val a = message(SyncSessionState.APPROVAL) as? SyncMessage.Scope ?: bad()
                     if (a.epoch != mine.epoch || a.state != SyncScopeState.ACTIVE) bad()
-                    adopt(SyncGrant(peer, mine.epoch, mine.outgoing, active?.incoming ?: mine.incoming, SyncGrantState.ACTIVE, now))
+                    adopt(SyncGrant(peer, mine.epoch, proposedRoots[mine.epoch] ?: mine.outgoing, active?.incoming ?: mine.incoming, SyncGrantState.ACTIVE, now))
                     proceed = true
                 }
                 SyncScopeState.REVOKE -> {
@@ -731,6 +742,8 @@ internal class SessionRunner(
 
     private suspend fun askHistory(requests: List<SyncMessage.WantHistory>) {
         for (r in requests) {
+            // At most HISTORY_WINDOW requests outstanding: replies are drained between windows (Swift twin).
+            while (outstanding.size >= HISTORY_WINDOW) handlePlanning(message(SyncSessionState.HISTORY))
             outstanding[r.rev] = r.doc
             send(r)
         }
@@ -880,6 +893,9 @@ internal class SessionRunner(
 
     /** Incoming plans this device cannot fit now (offer order, WIRE «Capacity estimate» 4). */
     private var deferred: Set<WireUuid> = emptySet()
+
+    /** The roots each proposal of this round actually sent; on approval the proposer adopts exactly these. */
+    private val proposedRoots = HashMap<WireUuid, List<SyncMessage.SubscribeRoot>>()
 
     /** Sends the whole batch's estimate (the UI's «Sin espacio» reads it) and decides which incoming plans fit. */
     private suspend fun capacity() {
@@ -1171,6 +1187,8 @@ internal class SessionRunner(
                     when (val item = receive(SyncSessionState.FETCHING, binary = true)) {
                         is Incoming.Binary -> {
                             if (got + item.data.size > first.length) bad()
+                            // A local revocation stops the object mid-stream here too: SCOPE(revoke), then CANCEL.
+                            if (got > 0 && !epochStillActive()) stopForLocalScopeChange()
                             file.write(item.data)
                             got += item.data.size
                             store.savePendingTransfer(SyncPendingTransfer(p.id, peer, hash, size, minOf(size, offset + got)))

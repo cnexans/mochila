@@ -340,6 +340,25 @@ final class LifecycleTests: XCTestCase {
         XCTAssertEqual(h.runner.total, 2, "the queued triggers become exactly one follow-up round")
     }
 
+    /// Lienzo ipad-android: NSD «found» repeats on a stable LAN; each started a full empty round (Kotlin twin).
+    func testRepeatedDiscoveryOfARecentlyReachedPeerStartsNoNewRound() async throws {
+        let h = try Harness(consent: true, debounce: 2)
+        h.engine.handle(.foreground)
+        try h.peerAppears(Self.peerA)
+        await eventually { h.runner.total == 1 }
+        await settle()
+        try h.peerAppears(Self.peerA, port: 7002)
+        try h.peerAppears(Self.peerA, port: 7003)
+        await settle()
+        XCTAssertEqual(h.runner.total, 1, "discovery right after a successful round is quiet")
+        h.engine.handle(.durableWrite)
+        h.clock.advance(by: 2)
+        await eventually { h.runner.total == 2 }
+        h.clock.advance(by: 60)
+        try h.peerAppears(Self.peerA, port: 7004)
+        await eventually { h.runner.total == 3 }
+    }
+
     func testDebounceCoalescesWritesIntoOneRound() async throws {
         let h = try Harness(consent: true, debounce: 2)
         h.engine.handle(.foreground)

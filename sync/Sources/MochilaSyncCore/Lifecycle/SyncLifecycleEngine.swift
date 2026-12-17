@@ -68,6 +68,9 @@ public struct SyncLifecycleConfiguration: Sendable {
     public var listenPort: UInt16
     /// How long a manual encounter while paused waits for its peer before giving up.
     public var manualTimeout: TimeInterval
+    /// A discovery event does not start a round with a peer reached successfully this recently (repeated «found» on a
+    /// stable LAN); local edits and incoming rounds have their own triggers.
+    public var discoveryQuiet: TimeInterval = 60
 
     public init(app: String, debounce: TimeInterval = 2, backoff: SyncBackoff = SyncBackoff(), listenPort: UInt16 = 0,
                 manualTimeout: TimeInterval = 60) {
@@ -110,6 +113,8 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
         var retry: SyncCancellable?
         /// Whether the last round with this peer (either direction) ran; nil before the first attempt.
         var reached: Bool?
+        /// When the last successful round with this peer ended (engine clock).
+        var lastSuccess: TimeInterval?
     }
 
     public let configuration: SyncLifecycleConfiguration
@@ -474,6 +479,10 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
         // Inside a manual encounter every round with the named peer is the manual one (it bypasses backoff).
         let trigger: SyncRoundTrigger = st.manualEncounter && pin == manualPeer ? .manual : requested
         var p = peers[pin] ?? Peer()
+        if requested == .discovery, trigger != .manual, let last = p.lastSuccess, clock.now - last < configuration.discoveryQuiet {
+            diagnostics.record("skipped", [("peer", .peer(pin)), ("trigger", .code(requested.rawValue))])
+            return
+        }
         if p.connection != nil {
             if p.pending == nil || trigger == .manual { p.pending = trigger }
             peers[pin] = p
@@ -574,6 +583,7 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
             case .success:
                 p.failures = 0
                 p.notBefore = 0
+                p.lastSuccess = clock.now
             case .failure:
                 p.failures += 1
                 let delay = configuration.backoff.delay(attempt: p.failures, unit: random.unit())

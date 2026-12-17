@@ -112,4 +112,50 @@ final class SessionFollowUpTests: XCTestCase {
         XCTAssertEqual(SessionRunner.total(huge), Int.max)
         XCTAssertEqual(SessionRunner.maxListEntries, 100_000)
     }
+
+    // MARK: Scope arbitration and proposals
+
+    func testANarrowingNeverWidensARootToRecursive() {
+        let f = SyncIDs.label("folder")
+        typealias R = SyncMessage.SubscribeRoot
+        XCTAssertTrue(SessionRunner.coveredByName([R(id: f, recursive: false)], by: [R(id: f, recursive: true)]))
+        XCTAssertFalse(SessionRunner.coveredByName([R(id: f, recursive: true)], by: [R(id: f, recursive: false)]),
+                       "a peer cannot widen a root to recursive through narrowing")
+        XCTAssertTrue(SessionRunner.coveredByName([], by: [R(id: f, recursive: true)]))
+    }
+
+    func testTheProposerAdoptsExactlyTheRootsItSent() async throws {
+        try a.trust(b)
+        try b.trust(a)
+        try seed(a, "kept")
+        try seed(a, "gone")
+        let roots = [a.doc("gone"), a.doc("kept")].sorted().map { SyncMessage.SubscribeRoot(id: $0, recursive: false) }
+        try a.store.saveGrant(SyncGrant(peer: b.pin, epoch: Sessions.epoch, outgoing: roots, incoming: [], state: .proposed,
+                                        updatedAt: Date()))
+        // Deleted after the proposal was saved: the adapter no longer lists it, so it is not sent.
+        try a.adapter.deleteDoc(a.doc("gone"))
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.a.end, .done)
+        XCTAssertEqual(try a.activeGrant(b)?.outgoing.map(\.id), [a.doc("kept")])
+        XCTAssertEqual(try b.activeGrant(a)?.incoming.map(\.id), [a.doc("kept")])
+    }
+
+    func testAReceiverRevokeMidObjectSendsScopeRevokeThenCancel() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1", image: Data((0..<900_000).map { UInt8(truncatingIfNeeded: $0 &* 13) }))
+        let store = b.store, peer = a.pin
+        b.hooks.onEvent = { e in
+            if case .transferred = e, var g = try? store.grants(peer: peer).first(where: { $0.state == .active }) {
+                g.state = .revoked
+                try? store.saveGrant(g)
+            }
+        }
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.b.end, .cancelled)
+        XCTAssertLessThan(r.b.bytesIn, 900_000, "the receiver stops reading the object it no longer accepts")
+        let tail = Array(r.bMessages.suffix(2))
+        XCTAssertEqual(tail.first, .scope(SyncMessage.Scope(epoch: Sessions.epoch, state: .revoke)), "\(tail)")
+        if case .cancel? = tail.last {} else { XCTFail("CANCEL follows SCOPE(revoke): \(tail)") }
+        XCTAssertNil(try b.adapter.snapshot(a.doc("a1")))
+    }
 }

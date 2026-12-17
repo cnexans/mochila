@@ -116,4 +116,45 @@ class SessionFollowUpTest {
             SyncMessage.ObjectEntry(Sha256Hex.digest(byteArrayOf(2)), Long.MAX_VALUE))
         assertEquals(Long.MAX_VALUE, SessionRunner.total(huge))
     }
+
+    @Test
+    fun aNarrowingNeverWidensARootToRecursive() {
+        val f = SyncIds.label("folder")
+        assertTrue(SessionRunner.coveredByName(listOf(SyncMessage.SubscribeRoot(f, false)), listOf(SyncMessage.SubscribeRoot(f, true))))
+        assertTrue("a peer cannot widen a root to recursive through narrowing",
+            !SessionRunner.coveredByName(listOf(SyncMessage.SubscribeRoot(f, true)), listOf(SyncMessage.SubscribeRoot(f, false))))
+    }
+
+    @Test
+    fun theProposerAdoptsExactlyTheRootsItSent() = runBlocking {
+        a.trust(b)
+        b.trust(a)
+        seed(a, "kept")
+        seed(a, "gone")
+        val roots = listOf(a.doc("gone"), a.doc("kept")).sorted().map { SyncMessage.SubscribeRoot(it, false) }
+        a.store.saveGrant(SyncGrant(b.pin, Sessions.EPOCH, roots, emptyList(), SyncGrantState.PROPOSED, 0))
+        a.adapter.deleteDoc(a.doc("gone"))
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, r.a.end)
+        assertEquals(listOf(a.doc("kept")), a.activeGrant(b)?.outgoing?.map { it.id })
+        assertEquals(listOf(a.doc("kept")), b.activeGrant(a)?.incoming?.map { it.id })
+    }
+
+    @Test
+    fun aReceiverRevokeMidObjectSendsScopeRevokeThenCancel() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1", image = ByteArray(900_000) { (it * 13).toByte() })
+        b.hooks.onEvent = { e ->
+            if (e is SyncSessionEvent.Transferred) {
+                b.store.grants(a.pin).firstOrNull { it.state == SyncGrantState.ACTIVE }?.let { b.store.saveGrant(it.copy(state = SyncGrantState.REVOKED)) }
+            }
+        }
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Cancelled, r.b.end)
+        assertTrue("the receiver stops reading the object it no longer accepts", r.b.bytesIn < 900_000)
+        val tail = r.bMessages.takeLast(2)
+        assertEquals(SyncMessage.Scope(Sessions.EPOCH, SyncScopeState.REVOKE), tail.first())
+        assertTrue("CANCEL follows SCOPE(revoke): $tail", tail.last() is SyncMessage.Cancel)
+        assertTrue(b.adapter.snapshot(a.doc("a1")) == null)
+    }
 }

@@ -64,6 +64,28 @@ class LifecycleTest {
             get() = listOf(discovery.count("browse"), discovery.count("advertise"), connector.listenCalls, connector.connectCalls, runner.total)
     }
 
+    /** Lienzo ipad-android: NSD «found» repeats on a stable LAN; each started a full empty round. */
+    @Test
+    fun repeatedDiscoveryOfARecentlyReachedPeerStartsNoNewRound() {
+        val h = Harness()
+        h.engine.setConsent(true)
+        h.engine.handle(SyncLifecycleEvent.Foreground)
+        eventually { h.discovery.count("advertise") == 1 }
+        h.peerAppears(PEER_A)
+        eventually { h.runner.total == 1 }
+        settle()
+        h.peerAppears(PEER_A, 7002)
+        h.peerAppears(PEER_A, 7003)
+        settle()
+        assertEquals("discovery right after a successful round is quiet", 1, h.runner.total)
+        h.engine.handle(SyncLifecycleEvent.DurableWrite)
+        h.clock.advance(2_000)
+        eventually { h.runner.total == 2 }
+        h.clock.advance(60_000)
+        h.peerAppears(PEER_A, 7004)
+        eventually { h.runner.total == 3 }
+    }
+
     @Test
     fun zeroNetworkActivityBeforeConsent() {
         val h = Harness()
