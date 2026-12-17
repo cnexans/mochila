@@ -207,7 +207,9 @@ public final class SyncNWConnector: SyncConnector, @unchecked Sendable {
                     }
                     continuation.resume(returning: self.register(SyncNWTransport(role: .initiator, peerPin: pin, connection: connection)))
                 case .failed(let error), .waiting(let error):
-                    guard once.claim() else { return }
+                    // After ready, a refusal by the listener can park the connection in .waiting with a read pending
+                    // forever: cancel so that read fails at once (untrustedPeer before the first frame).
+                    guard once.claim() else { connection.cancel(); return }
                     connection.cancel()
                     continuation.resume(throwing: once.verifyRejected ? SyncTransportError.untrustedPeer : SyncTLS.map(error))
                 case .cancelled:
@@ -250,7 +252,9 @@ public final class SyncNWConnector: SyncConnector, @unchecked Sendable {
                         return
                     }
                     accept(self.register(SyncNWTransport(role: .responder, peerPin: pin, connection: connection)))
-                case .failed:
+                case .failed, .waiting:
+                    // A refused handshake can park an inbound connection in .waiting: close it so the client's first
+                    // read fails (untrustedPeer) instead of waiting for the idle timeout.
                     connection.cancel()
                 default:
                     break
