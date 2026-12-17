@@ -1,7 +1,7 @@
 #!/bin/bash
 # The Android emulator side of the e2e harness. The orchestrator holds the emulator lock (/private/tmp/<app>-android.lock)
-# for the whole run. Libreta uses libreta_e2e on 5584 (+ a -read-only second instance on 5590), Lienzo lienzo_e2e on
-# 5580 (+ 5582). emulator-5554 is never touched.
+# for the whole run. Libreta uses libreta_e2e on 5584 (+ 5590), Lienzo lienzo_e2e on 5580
+# (+ 5582); with two instances both run -read-only (the emulator refuses a second writable one). emulator-5554 is never touched.
 #
 #   android_emu.sh boot    <app> <avd> <port> writable|read-only   boot headless, prepare (animations off, awake)
 #   android_emu.sh install <app> <serial>                           install the debug app and its androidTest APK

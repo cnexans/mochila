@@ -1471,6 +1471,11 @@ def preflight(app: AppSpec, roles: set[str], tools: Tools) -> dict[str, str]:
     return blocked
 
 
+def emulator_mode(instances: int) -> str:
+    """The emulator refuses a second instance of an AVD unless every instance runs `-read-only`."""
+    return "read-only" if instances > 1 else "writable"
+
+
 def run_driver(script: str, *args: str, log: Path | None = None, timeout: float = 3600) -> None:
     cmd = [str(E2E_DIR / script), *args]
     out = log.open("a") if log else subprocess.DEVNULL
@@ -1528,7 +1533,11 @@ class Runner:
             text = self.report.write()
         print("\n" + text)
         print(f"\nArtifacts: {self.root}")
-        return 0 if self.report.ok and not (self.args.strict and self.report.counts()["blocked"]) else 1
+        counts = self.report.counts()
+        if counts["blocked"] and not (counts["pass"] or counts["fail"]):
+            print("\nNothing ran: every check is blocked (see the reasons above).")
+            return 1
+        return 0 if self.report.ok and not (self.args.strict and counts["blocked"]) else 1
 
     # -- real devices
     def _prepare(self, roles: set[str], blocked: dict[str, str]):
@@ -1551,31 +1560,47 @@ class Runner:
                 self.locks.append(lock)
         if self.args.skip_build:
             print("Skipping builds (--skip-build)", flush=True)
-        try:
-            if not self.args.skip_build:
+        else:
+            # Mac and simulator seeds and edits go through the host CLI: without it those sides cannot run (Android
+            # sides only lose the CLI export checks, which are then skipped).
+            try:
                 run_driver("build.sh", self.app.name, "cli", log=log)
-                for p in ("mac", "ipad", "android"):
-                    if p in platforms and p not in blocked:
-                        print(f"Building {self.app.name} for {p}…", flush=True)
-                        run_driver("build.sh", self.app.name, p, log=log)
-            if "ipad" in platforms and "ipad" not in blocked:
-                n = 2 if "ipad2" in roles else 1
-                for name in self.app.ipad_sims[:n]:
-                    run_driver("ios_sim.sh", "boot", self.app.name, name, log=log, timeout=400)
-            if "android" in platforms and "android" not in blocked:
-                ports = self.app.emu_ports[:2 if "android2" in roles else 1]
-                for i, port in enumerate(ports):
-                    run_driver("android_emu.sh", "boot", self.app.name, self.app.avd, str(port),
-                               "read-only" if i else "writable", log=log, timeout=600)
-                    self.booted.append(f"emulator-{port}")
-                    run_driver("android_emu.sh", "install", self.app.name, f"emulator-{port}", log=log, timeout=600)
-                    self.background.append(subprocess.Popen(
-                        [self.tools.adb, "-s", f"emulator-{port}", "logcat", "-v", "threadtime"],
-                        stdout=(self.root / f"logcat-emulator-{port}.txt").open("w"), stderr=subprocess.STDOUT,
-                        start_new_session=True))
+            except HarnessError as e:
+                for p in {"mac", "ipad"} & platforms:
+                    blocked.setdefault(p, f"preparation failed: {e}")
+        # One try per platform: a failure blocks that platform only, the others still run.
+        for p in ("mac", "ipad", "android"):
+            if p in platforms:
+                self._prepare_platform({p}, blocked, lambda p=p: self._prepare_one(p, roles, log))
+
+    def _prepare_platform(self, platforms: set[str], blocked: dict[str, str], step: Callable[[], None]):
+        if not platforms or platforms <= set(blocked):
+            return
+        try:
+            step()
         except HarnessError as e:
             for p in platforms:
                 blocked.setdefault(p, f"preparation failed: {e}")
+
+    def _prepare_one(self, p: str, roles: set[str], log: Path):
+        if not self.args.skip_build:
+            print(f"Building {self.app.name} for {p}…", flush=True)
+            run_driver("build.sh", self.app.name, p, log=log)
+        if p == "ipad":
+            n = 2 if "ipad2" in roles else 1
+            for name in self.app.ipad_sims[:n]:
+                run_driver("ios_sim.sh", "boot", self.app.name, name, log=log, timeout=400)
+        elif p == "android":
+            ports = self.app.emu_ports[:2 if "android2" in roles else 1]
+            for port in ports:
+                run_driver("android_emu.sh", "boot", self.app.name, self.app.avd, str(port), emulator_mode(len(ports)),
+                           log=log, timeout=600)
+                self.booted.append(f"emulator-{port}")
+                run_driver("android_emu.sh", "install", self.app.name, f"emulator-{port}", log=log, timeout=600)
+                self.background.append(subprocess.Popen(
+                    [self.tools.adb, "-s", f"emulator-{port}", "logcat", "-v", "threadtime"],
+                    stdout=(self.root / f"logcat-emulator-{port}.txt").open("w"), stderr=subprocess.STDOUT,
+                    start_new_session=True))
 
     def _teardown(self):
         for proc in self.background:

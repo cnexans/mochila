@@ -145,6 +145,86 @@ exit 0
         self.assertIn("-read-only", self.boot("read-only"))
 
 
+class PrepareTests(unittest.TestCase):
+    """Real-driver preparation with the platform drivers stubbed: failures stay per platform."""
+
+    def runner(self, art: Path, pairs: str, skip_build=True):
+        import argparse
+        args = argparse.Namespace(app="libreta", pairs=pairs, directions="ab", driver="real", inject=None, fail_step=None,
+                                  base_port=47310, free_mb=None, step_timeout=5, lock_wait=0, skip_build=skip_build,
+                                  keep_devices=False, strict=False, artifacts=str(art), pairing="qr")
+        r = o.Runner(args)
+        r.root.mkdir(parents=True, exist_ok=True)
+        return r
+
+    def setUp(self):
+        self.calls = []
+        self.saved = (o.run_driver, o.DirLock, o.preflight, o.subprocess.Popen)
+        test = self
+
+        def run_driver(script, *args, log=None, timeout=0):
+            test.calls.append((script, *args))
+            if script == "android_emu.sh" and args[0] == "boot" and getattr(test, "android_fails", False):
+                raise o.HarnessError("android_emu.sh boot libreta failed with 1")
+
+        class Lock:
+            def __init__(self, *a, **k):
+                pass
+
+            def acquire(self):
+                return True
+
+            def release(self):
+                pass
+
+        class Proc:
+            def __init__(self, *a, **k):
+                pass
+
+            def terminate(self):
+                pass
+
+            def poll(self):
+                return 0
+
+        o.run_driver, o.DirLock, o.subprocess.Popen = run_driver, Lock, Proc
+        o.preflight = lambda app, roles, tools: dict(getattr(test, "preflight_blocked", {}))
+
+    def tearDown(self):
+        o.run_driver, o.DirLock, o.preflight, o.subprocess.Popen = self.saved
+
+    def test_an_android_failure_blocks_android_only(self):
+        self.android_fails = True
+        with tempfile.TemporaryDirectory() as d:
+            r = self.runner(Path(d), "mac-ipad,ipad-ipad,android-android", skip_build=False)
+            blocked = {}
+            with contextlib.redirect_stdout(io.StringIO()):
+                r._prepare({"mac", "ipad", "ipad2", "android", "android2"}, blocked)
+        self.assertEqual(set(blocked), {"android"})
+        self.assertIn("preparation failed", blocked["android"])
+        self.assertIn(("ios_sim.sh", "boot", "libreta", "iPad Air 11-inch (M3)"), self.calls)
+        self.assertIn(("build.sh", "libreta", "mac"), self.calls)
+
+    def test_two_emulators_both_boot_read_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = self.runner(Path(d), "android-android")
+            blocked = {}
+            with contextlib.redirect_stdout(io.StringIO()):
+                r._prepare({"android", "android2"}, blocked)
+        boots = [c for c in self.calls if c[:2] == ("android_emu.sh", "boot")]
+        self.assertEqual([c[-1] for c in boots], ["read-only", "read-only"])
+        self.assertEqual(o.emulator_mode(1), "writable")
+
+    def test_every_check_blocked_exits_non_zero(self):
+        self.preflight_blocked = {"android": "the AVD libreta_e2e does not exist"}
+        with tempfile.TemporaryDirectory() as d:
+            r = self.runner(Path(d), "android-android")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                code = r.run()
+        self.assertEqual(code, 1)
+        self.assertIn("every check is blocked", out.getvalue())
+
+
 class LockTests(unittest.TestCase):
     def test_acquire_wait_and_stale_takeover(self):
         with tempfile.TemporaryDirectory() as d:

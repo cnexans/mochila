@@ -9,7 +9,7 @@ and syncs them pair by pair, in both directions:
 | `ipad-ipad` | iPad Pro 11-inch (M5) ↔ iPad Air 11-inch (M3) | real Bonjour; code pairing |
 | `mac-android` | macOS app ↔ Android emulator | bridged (below); QR pairing with an injected payload |
 | `ipad-android` | iPad simulator ↔ Android emulator | bridged; QR |
-| `android-android` | two emulators of the app's AVD (the second `-read-only`) | bridged; QR |
+| `android-android` | two emulators of the app's AVD (both `-read-only`) | bridged; QR |
 
 Each direction (`ab`, then `ba` with the roles swapped) runs the same scenario: seed both libraries (different
 content), turn sync on, pair, offer one document from A and approve it on B, wait for «Al día», verify, edit on A and
@@ -30,8 +30,10 @@ make -C libreta sync-e2e         # the same as APP=libreta (also lienzo)
 ```
 
 Results are reported as pass, fail, blocked and skipped separately. A platform that is not available (no simulator of
-that name, no AVD, developer tools access disabled, a lock held by another run) makes its pairs **blocked**, not failed;
-`--strict` fails the run on blocked checks too.
+that name, no AVD, developer tools access disabled, a lock held by another run, a failed build or boot) makes its pairs
+**blocked**, not failed. Each platform is prepared on its own, so a failed emulator boot blocks only the pairs with an
+Android side. `--strict` fails the run on blocked checks too, and a run where every check is blocked (nothing ran) exits
+non-zero even without it.
 
 ## Pieces
 
@@ -122,5 +124,6 @@ timeline; QR payloads and pins redacted), `steps/<n>-<role>-<step>.png`, `device
 
 The Mac and simulator sides hold the shared GUI lock `/private/tmp/lienzo-ui.lock` (the macOS UI test drives the mouse
 and keyboard); the Android sides hold `/private/tmp/<app>-android.lock` (the protocol of
-libreta/android/app/scripts/emulator-lock.sh). Libreta uses `libreta_e2e` on 5584 and a second `-read-only` instance on
-5590; Lienzo uses `lienzo_e2e` on 5580 and 5582. emulator-5554 is never touched.
+libreta/android/app/scripts/emulator-lock.sh). Libreta uses `libreta_e2e` on 5584 and a second instance on 5590; Lienzo uses
+`lienzo_e2e` on 5580 and 5582. One instance boots writable; when two are needed both boot `-read-only` (the emulator
+refuses a second instance of an AVD otherwise). emulator-5554 is never touched.
