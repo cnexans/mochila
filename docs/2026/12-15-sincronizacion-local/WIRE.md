@@ -172,6 +172,7 @@ Decided 2026-12-16. The [session transcripts](../../../sync/conformance/sessions
    - Under the write lock, just before the adapter applies a plan, the receiver rechecks the destination generation. A local edit committed since the round's capture is saved as a local revision first, and the plan answers STALE_BASE. The next round then finds the divergence.
    - An adapter error raised inside the apply transaction rolls back and rejects only that plan, with the adapter's code.
    - Captures of local changes are serialized per process, so concurrent rounds with different peers never export sibling revisions of one edit.
+   - Staging is local and keyed by hash in one directory per peer. A fetch resumes from the verified prefix of the same hash and size, whichever plan recorded it. After a full transfer phase, pending rows and staged files whose hash no plan of that round names are removed. Objects are hashed from disk in 1 MiB chunks, and only the manifest is read into memory.
 
 ## Identity and TLS
 

@@ -250,8 +250,20 @@ final class SessionRunner {
                     try await fetch(peerPlans.first { $0.plan.id == plan.id }!)
                 }
             }
+            try dropStalePending()
         }
         try await finish(epoch)
+    }
+
+    /// After a full transfer phase: pending rows (and their staged files) whose hash no plan of this round still
+    /// needs belong to superseded plans and would otherwise stay on disk forever. Rows a rejected plan still names
+    /// are kept so its retry resumes.
+    private func dropStalePending() throws {
+        let needed = Set(peerPlans.flatMap { $0.objects.map(\.hash) })
+        for t in try store.pendingTransfers(peer: peer) where !needed.contains(t.hash) {
+            try store.removePendingTransfer(plan: t.plan, hash: t.hash)
+            staging?.remove(t.hash)
+        }
     }
 
     private func finish(_ epoch: WireUUID) async throws {
@@ -262,9 +274,9 @@ final class SessionRunner {
     }
 
     private func startup() throws {
-        let staging = try SyncFileStaging(directory: ctx.stagingDirectory)
-        let pending = try (store as? SQLSyncStore)?.allPendingTransfers() ?? store.pendingTransfers(peer: peer)
-        staging.removeOrphans(keeping: Set(pending.map(\.hash)))
+        // One subdirectory per peer: a session's orphan sweep never touches another peer's open files.
+        let staging = try SyncFileStaging(directory: ctx.stagingDirectory.appendingPathComponent(String(peer.string.prefix(16))))
+        staging.removeOrphans(keeping: Set(try store.pendingTransfers(peer: peer).map(\.hash)))
         self.staging = staging
         try captureLocalChanges()
     }
@@ -931,7 +943,9 @@ final class SessionRunner {
         let sizes = Dictionary(ip.objects.map { ($0.hash, $0.bytes) }, uniquingKeysWith: { a, _ in a })
         guard sizes[p.manifestHash] == p.bytes, p.bytes <= config.maxObjectBytes else { throw PlanFailure(code: .invalidObject) }
         inFlight = p.id
-        let manifestBytes = try await object(p, p.manifestHash, p.bytes)
+        guard let manifestBytes = try await object(p, p.manifestHash, p.bytes, keep: true) else {
+            throw PlanFailure(code: .invalidObject)
+        }
         guard let staging else { throw SessionStop.send(.protocolViolation) }
         guard let manifest = try? SyncManifestCodec.decode(manifestBytes, expecting: SyncProtocolID(app: config.app, adapter: config.adapterVersion)),
               manifest.doc == p.doc, manifest.rev == p.head else { throw PlanFailure(code: .invalidObject) }
@@ -954,7 +968,7 @@ final class SessionRunner {
             guard sizes[hash] == bytes, bytes <= config.maxObjectBytes else { throw PlanFailure(code: .invalidObject) }
         }
         for hash in closure.keys.sorted() where try !adapter.holds(hash) && !staging.contains(hash) {
-            _ = try await object(p, hash, closure[hash]!)
+            try await object(p, hash, closure[hash]!, keep: false)
         }
         let staged = SyncStagedRevision(manifest: manifest, digest: p.manifestHash, peer: peer, staging: staging)
         do { try adapter.validate(staged) } catch let e as SyncAdapterError { throw PlanFailure(code: e.code) }
@@ -1003,7 +1017,8 @@ final class SessionRunner {
         try store.setHead(doc: p.doc, rev: p.head)
         try store.setAcknowledgedHead(peer: peer, doc: p.doc, rev: p.head)
         try store.saveReceipt(receipt)
-        for t in try store.pendingTransfers(peer: peer) where t.plan == p.id {
+        let done = Set(staged.manifest.records.flatMap { [$0.hash] + $0.assets.map(\.hash) } + [p.manifestHash])
+        for t in try store.pendingTransfers(peer: peer) where t.plan == p.id || done.contains(t.hash) {
             try store.removePendingTransfer(plan: t.plan, hash: t.hash)
         }
         return .applied
@@ -1011,9 +1026,12 @@ final class SessionRunner {
 
     /// Fetches one authorized object into staging and verifies it whole. Resumes at the recorded verified prefix of
     /// the same digest when the staged file still holds it; a prefix that fails verification restarts from 0 once.
-    private func object(_ p: SyncMessage.Plan, _ hash: SHA256Hex, _ size: Int) async throws -> Data {
+    /// Returns the bytes only with `keep` (the manifest); other objects stay on disk for the adapter.
+    @discardableResult
+    private func object(_ p: SyncMessage.Plan, _ hash: SHA256Hex, _ size: Int, keep: Bool) async throws -> Data? {
         guard let staging else { throw SessionStop.send(.protocolViolation) }
-        let prior = try store.pendingTransfers(peer: peer).first { $0.plan == p.id && $0.hash == hash }
+        // Staging is keyed by hash, so a verified prefix is reused whichever plan fetched it.
+        let prior = try store.pendingTransfers(peer: peer).first { $0.hash == hash && $0.bytes == size }
         var offset = 0
         if let prior, prior.bytes == size, staging.stagedLength(hash) >= prior.received { offset = prior.received }
         attempts: for attempt in 0..<2 {
@@ -1042,10 +1060,12 @@ final class SessionRunner {
                     try handle.synchronize()
                     if offset + got == size, try staging.digest(hash) == hash {
                         staging.markVerified(hash)
-                        return try staging.data(hash)
+                        return keep ? try staging.data(hash) : nil
                     }
                     staging.remove(hash)
-                    try store.removePendingTransfer(plan: p.id, hash: hash)
+                    for t in try store.pendingTransfers(peer: peer) where t.hash == hash {
+                        try store.removePendingTransfer(plan: t.plan, hash: t.hash)
+                    }
                     if offset == 0 || attempt == 1 { throw PlanFailure(code: .invalidObject) }
                     offset = 0
                     continue attempts

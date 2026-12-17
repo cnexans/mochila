@@ -383,7 +383,7 @@ final class SessionTests: XCTestCase {
         guard let t = try b.store.pendingTransfers(peer: a.pin).first(where: { $0.received < $0.bytes && $0.received > 0 }) else {
             return XCTFail("no partial object")
         }
-        let file = b.staging.appendingPathComponent(SQLSyncStore.stagedName(t.hash))
+        let file = b.staging.appendingPathComponent(String(a.pin.string.prefix(16))).appendingPathComponent(SQLSyncStore.stagedName(t.hash))
         var bytes = try Data(contentsOf: file)
         bytes[10] ^= 0xFF
         try bytes.write(to: file)
@@ -652,6 +652,33 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(r.a.sent.values.filter { $0 == .rejected(.invalidObject) }.count, 1)
         XCTAssertNotNil(try b.adapter.snapshot(a.doc("small")))
         XCTAssertLessThan(r.b.bytesIn, 100_000)
+    }
+
+    /// Pending rows of a plan the peer superseded are dropped with their staged files after the next full round, and
+    /// staging lives in a per-peer directory.
+    func testPendingRowsOfASupersededPlanAreDroppedAfterTheNextRound() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1", image: Self.big)
+        final class Cut: @unchecked Sendable {
+            var full = false
+            func check(_ f: SyncFrame) -> Bool {
+                guard f.kind == .binary else { return false }
+                if full { return true }
+                full = f.body.count == SyncFrameLimits.maxBinaryBody
+                return false
+            }
+        }
+        _ = await Sessions.run(a, b, faultsA: .init(closeWhen: Cut().check))
+        let stale = try b.store.pendingTransfers(peer: a.pin).filter { $0.received < $0.bytes }
+        guard !stale.isEmpty else { return XCTFail("no partial object") }
+        let dir = b.staging.appendingPathComponent(String(a.pin.string.prefix(16)))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent(SQLSyncStore.stagedName(stale[0].hash)).path))
+        // A replaces the image before B resumes: the half-fetched object is no longer planned.
+        try a.adapter.addImage(a.doc("a1"), image: SyncIDs.label("image:a1"), bytes: Data(Self.big.reversed()))
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.b.end, .done)
+        XCTAssertEqual(try b.store.pendingTransfers(peer: a.pin), [])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasSuffix(".part") }, [])
     }
 
     // MARK: Transition table

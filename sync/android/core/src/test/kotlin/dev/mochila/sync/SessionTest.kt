@@ -384,7 +384,7 @@ class SessionTest {
         a.adapter.addImage(a.doc("a1"), SyncIds.label("image:2"), BIG.reversedArray())
         Sessions.run(a, b, faultsA = SyncFaultTransport.Faults(closeWhen = Cut()::check))
         val t = b.store.pendingTransfers(a.pin).first { it.received < it.bytes && it.received > 0 }
-        val file = b.staging.resolve(SqlSyncStore.stagedName(t.hash))
+        val file = b.staging.resolve(a.pin.value.take(16)).resolve(SqlSyncStore.stagedName(t.hash))
         val bytes = file.readBytes()
         bytes[10] = (bytes[10].toInt() xor 0xFF).toByte()
         file.writeBytes(bytes)
@@ -642,6 +642,22 @@ class SessionTest {
         assertEquals(1, r.a.sent.values.count { it == SyncReceiptOutcome.Rejected(SyncErrorCode.INVALID_OBJECT) })
         assertNotNull(b.adapter.snapshot(a.doc("small")))
         assertTrue(r.b.bytesIn < 100_000)
+    }
+
+    @Test
+    fun pendingRowsOfASupersededPlanAreDroppedAfterTheNextRound() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1", image = BIG)
+        Sessions.run(a, b, faultsA = SyncFaultTransport.Faults(closeWhen = Cut()::check))
+        val stale = b.store.pendingTransfers(a.pin).filter { it.received < it.bytes }
+        assertFalse("no partial object", stale.isEmpty())
+        val dir = b.staging.resolve(a.pin.value.take(16))
+        assertTrue(dir.resolve(SqlSyncStore.stagedName(stale[0].hash)).exists())
+        a.adapter.addImage(a.doc("a1"), SyncIds.label("image:a1"), BIG.reversedArray())
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, r.b.end)
+        assertTrue(b.store.pendingTransfers(a.pin).isEmpty())
+        assertTrue(dir.listFiles()!!.none { it.name.endsWith(".part") })
     }
 
     // Transition table
