@@ -125,13 +125,13 @@ public enum SyncStateText {
         case .networkIsolated:
             "La red no permite conexiones entre dispositivos (pasa en algunas redes públicas o de invitados). Conectá ambos al punto de acceso de tu teléfono o a otra red. Los cambios pendientes se conservan."
         case .notFound:
-            "Conectá ambos dispositivos a la misma red o al punto de acceso de tu teléfono. Permití el acceso a la red local y abrí \(appName) en ambos."
+            "Conectá ambos dispositivos a la misma red o al punto de acceso de tu teléfono. Permití el acceso a la red local y abrí \(appName) en ambos. Los cambios pendientes se conservan."
         }
     }
 
     /// After «Reintentar» while the device is still not found.
     public static func stillUnreachable(peerName: String) -> String {
-        "No se encontró \(peerName). Revisá si la red permite conexiones entre dispositivos."
+        "No se encontró \(peerName). Revisá si la red permite conexiones entre dispositivos. Los cambios pendientes se conservan."
     }
 
     // MARK: Scope exit and subtree

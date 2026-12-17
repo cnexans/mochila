@@ -321,7 +321,9 @@ final class SyncUITests: XCTestCase {
         XCTAssertTrue(texts[1].contains("punto de acceso"))
         XCTAssertFalse(texts[1].contains("Ajustes"))
         XCTAssertEqual(SyncStateText.stillUnreachable(peerName: "iPad"),
-                       "No se encontró iPad. Revisá si la red permite conexiones entre dispositivos.")
+                       "No se encontró iPad. Revisá si la red permite conexiones entre dispositivos. Los cambios pendientes se conservan.")
+        // PRD «Phone hotspot»: a paired device that cannot be reached is always .notFound; queued work is kept.
+        XCTAssertTrue(texts[2].hasSuffix("Los cambios pendientes se conservan."))
     }
 
     @MainActor
