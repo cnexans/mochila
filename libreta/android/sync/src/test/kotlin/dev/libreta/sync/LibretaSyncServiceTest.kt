@@ -74,14 +74,17 @@ object LargePdf {
 }
 
 /** One library with sync enabled and a fixed test pin (memory transport, no TLS). Swift twin `SyncLibrary`. */
-class SyncLibrary(val name: String, root: File) : AutoCloseable {
+class SyncLibrary(
+    val name: String,
+    root: File,
+    val pin: Sha256Hex = Sha256Hex.digest("peer:$name".toByteArray()),
+) : AutoCloseable {
     val home = File(root, name)
     val store = LibretaStore(home)
     val service = LibretaSyncService(store).also {
         it.freeSpace = SyncFixedFreeSpace(1L shl 40)
         it.enable()
     }
-    val pin: Sha256Hex = Sha256Hex.digest("peer:$name".toByteArray())
 
     val peer get() = SyncPeer(pin, service.installation(), name, SyncPlatform.ANDROID, 0)
 

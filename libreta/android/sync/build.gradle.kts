@@ -24,6 +24,8 @@ dependencies {
     api(project(":core"))
     api("dev.mochila:sync-core")
     testImplementation(libs.junit)
+    // SyncInteropTest only: TLS 1.3 transport and pairing to talk to the Swift CLI. The adapter itself has no network code.
+    testImplementation("dev.mochila:sync-net")
     testImplementation(testFixtures(project(":core")))
 }
 
