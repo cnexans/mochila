@@ -14,6 +14,7 @@ import dev.libreta.core.SyncDocumentKind
 import dev.libreta.core.TextData
 import dev.libreta.core.addElement
 import dev.libreta.core.addPage
+import dev.libreta.core.allFolders
 import dev.libreta.core.assetData
 import dev.libreta.core.createFolder
 import dev.libreta.core.createNotebook
@@ -234,6 +235,33 @@ class LibretaSyncServiceTest {
         assertEquals(listOf(SyncReceiptOutcome.Committed), upgraded.a.sent.values.toList())
         assertEquals(2, b.elementCount(b.notebooks("Mixta").single()))
         assertEquals(0L, run(a, b).bytes)
+    }
+
+    /**
+     * The app's subtree-deletion warning (SyncServices.isSynced on Android) resolves a local folder through the
+     * adapter's mapping: a granted folder and its notebooks map to documents in the synchronized scope, and an id never
+     * captured has no wire ID (none is allocated by asking).
+     */
+    @Test fun grantedFolderMapsToASynchronizedDocument() {
+        val a = lib("a")
+        val b = lib("b")
+        pair(a, b)
+        val f = a.store.createFolder("Compartida")
+        val inside = a.store.createNotebook(title = "Dentro", folderId = f.id)
+        val other = a.store.createFolder("Privada")
+        a.service.propose(b.pin, listOf(a.service.rootOfFolder(f.id)))
+        b.service.approve(a.pin)
+        run(a, b)
+        val scope = a.service.scopeDocuments()
+        val folderId = a.service.adapter.wireId(f.id)
+        assertNotNull(folderId)
+        assertTrue(folderId in scope)
+        assertTrue(a.service.adapter.wireId(inside.id) in scope)
+        assertNotEquals("logical IDs are not the local ones", WireUuid.parse(f.id), folderId)
+        assertFalse(a.service.adapter.wireId(other.id)?.let { it in scope } ?: false)
+        assertNull(a.service.adapter.wireId("0000000000000000"))
+        val fb = b.store.allFolders().single { it.title == "Compartida" }
+        assertTrue("the receiver maps it too", b.service.adapter.wireId(fb.id) in b.service.scopeDocuments())
     }
 
     private fun liveKeys(lib: SyncLibrary, n: Notebook) = lib.store.pages(n.id).map { it.sortKey }
