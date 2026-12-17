@@ -105,8 +105,9 @@ final class SyncUITests: XCTestCase {
             config.now = { FakeSyncService.now }
             for scenario in SyncFakeScenario.allCases {
                 let fake = FakeSyncService(scenario: scenario, app: app)
-                let routes: [SyncRoute] = fake.state.devices.isEmpty ? [.devices, .pairing]
-                    : [.devices, .pairing, .selection(pin), .status(pin)]
+                let routes: [SyncRoute] = (fake.state.devices.isEmpty ? [.devices, .pairing]
+                    : [.devices, .pairing, .selection(pin), .status(pin)])
+                    + fake.state.reviews.map { .review($0.id.string) }
                 for route in routes {
                     var screen = SyncScreen(service: fake, config: config, route: .constant(route))
                     screen.scrolls = false
@@ -132,6 +133,112 @@ final class SyncUITests: XCTestCase {
         case .pairing: "pairing"
         case .selection: "selection"
         case .status: "status"
+        case .review: "review"
+        }
+    }
+
+    // MARK: Review, Papelera, compatibility and connectivity (M29/M30)
+
+    func testReviewTextFollowsThePrototype() {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        XCTAssertEqual(SyncStateText.editedAt(now.addingTimeInterval(-1680), now: now, calendar: utc), "Hoy, 11:32")
+        XCTAssertEqual(SyncStateText.editedAt(now.addingTimeInterval(-86_400), now: now, calendar: utc), "Ayer, 12:00")
+        XCTAssertEqual(SyncStateText.editedAt(now.addingTimeInterval(-3 * 86_400), now: now, calendar: utc), "12 dic, 12:00")
+        XCTAssertEqual(SyncStateText.editedAt(nil, now: now), "Hora desconocida")
+        XCTAssertEqual(SyncStateText.outcome(.keepBoth), "Se guardarán dos documentos independientes.")
+        XCTAssertEqual(SyncStateText.outcome(.keepRemote), "La otra versión quedará archivada.")
+        XCTAssertEqual(SyncStateText.resolved(.keepBoth, thisDevice: "Mi Mac", peerName: "iPad"), "Se conservaron las dos versiones.")
+        XCTAssertEqual(SyncStateText.resolved(.keepLocal, thisDevice: "Mi Mac", peerName: "iPad"),
+                       "Se aplicó la versión de Mi Mac. La otra quedó archivada.")
+        XCTAssertEqual(SyncStateText.deferred, "Revisión pendiente. Los demás documentos siguen al día.")
+    }
+
+    @MainActor
+    func testKeepBothAndLaterReachTheFake() async {
+        let ready = FakeSyncService(scenario: .reviewReady)
+        XCTAssertEqual(SyncStateText.reviewIntro(ready.state.reviews[0]),
+                       "Física I · Ambas versiones están guardadas en este dispositivo. Podés decidir sin conexión.")
+        await ready.perform(.resolveReview(id: FakeSyncService.uuid(30), .keepBoth))
+        XCTAssertTrue(ready.state.reviews.isEmpty)
+        XCTAssertEqual(ready.actions, [.resolveReview(id: FakeSyncService.uuid(30), .keepBoth)])
+        // «Esperando la otra versión»: nothing is resolved until both versions are durable.
+        let waiting = FakeSyncService(scenario: .reviewWaiting)
+        await waiting.perform(.resolveReview(id: FakeSyncService.uuid(30), .keepBoth))
+        XCTAssertEqual(waiting.state.reviews.count, 1)
+    }
+
+    @MainActor
+    func testPapeleraCountsDaysFromLocalReceipt() async {
+        let fake = FakeSyncService(scenario: .trash)
+        let t = fake.state.trash[0]
+        XCTAssertEqual(SyncStateText.trashRetention, "Las eliminaciones se conservan durante 30 días en cada dispositivo.")
+        XCTAssertEqual(SyncStateText.trashDetail(t, now: now), "Eliminado en iPad · Quedan 29 días")
+        XCTAssertEqual(SyncStateText.remaining(now.addingTimeInterval(3600), now: now), "Queda 1 día")
+        XCTAssertEqual(SyncStateText.remaining(now.addingTimeInterval(-1), now: now), "Se elimina hoy")
+        XCTAssertEqual(SyncStateText.remaining(now.addingTimeInterval(25.5 * 86_400), now: now), "Quedan 26 días")
+        XCTAssertEqual(SyncStateText.restored(t.title), "Álgebra se restauró en la biblioteca.")
+        await fake.perform(.restore(doc: t.doc))
+        XCTAssertTrue(fake.state.trash.isEmpty)
+    }
+
+    @MainActor
+    func testUpdateNeededNamesTheBlockedDocumentOnly() {
+        let state = FakeSyncService(scenario: .unsupportedType, app: "lienzo").state
+        guard case .error(let e) = state.devices[0].status else { return XCTFail("error status") }
+        XCTAssertEqual(SyncText.statusTitle(state.devices[0], paused: false), "Actualización necesaria")
+        XCTAssertEqual(SyncStateText.pending(e), "Pendiente · imagen v2")
+        XCTAssertEqual(e.message, "Actualizá la app para sincronizar este documento. Ambas versiones siguen intactas.")
+        XCTAssertEqual(SyncStateText.updateIntro(peerName: "iPad", appName: "Lienzo"),
+                       "iPad todavía no reconoce un tipo de elemento de Lienzo.")
+        XCTAssertEqual(SyncStateText.pending(SyncUserError(code: .unsupportedType)), "Pendiente")
+        XCTAssertEqual(SyncStateText.stillNeedsUpdate(peerName: "iPad"), "iPad aún requiere una actualización.")
+    }
+
+    @MainActor
+    func testPermissionDenialAndNetworkIsolationAreExplainedSeparately() {
+        let ipad = FakeSyncService.ipad
+        let isolated = FakeSyncService(scenario: .unreachable).state
+        XCTAssertEqual(SyncStateText.offlineReason(isolated, peer: ipad), .networkIsolated)
+        var denied = isolated
+        denied.consent = .permissionDenied
+        XCTAssertEqual(SyncStateText.offlineReason(denied, peer: ipad), .permissionDenied)
+        var notFound = isolated
+        notFound.errors = []
+        XCTAssertEqual(SyncStateText.offlineReason(notFound, peer: ipad), .notFound)
+        let texts = [SyncStateText.Offline.permissionDenied, .networkIsolated, .notFound]
+            .map { SyncStateText.offlineExplanation($0, appName: "Libreta") }
+        XCTAssertEqual(Set(texts).count, 3)
+        XCTAssertTrue(texts[0].contains("Ajustes"))
+        XCTAssertTrue(texts[1].contains("punto de acceso"))
+        XCTAssertFalse(texts[1].contains("Ajustes"))
+        XCTAssertEqual(SyncStateText.stillUnreachable(peerName: "iPad"),
+                       "No se encontró iPad. Revisá si la red permite conexiones entre dispositivos.")
+    }
+
+    @MainActor
+    func testScopeExitAndSubtreeTextNeverNameADestination() {
+        let item = FakeSyncService(scenario: .scopeExit).state.detached[0]
+        XCTAssertEqual(SyncStateText.scopeExit(item),
+                       "Álgebra salió de la selección en iPad. La copia de este dispositivo se conserva y ya no se sincroniza con iPad.")
+        let folder = SyncStateText.subtreeDeletion(app: "libreta", title: "Universidad", documents: 3)
+        XCTAssertEqual(folder.title, "¿Mover la carpeta «Universidad» a la Papelera?")
+        XCTAssertTrue(folder.message.contains("3 libretas y sus subcarpetas"))
+        XCTAssertTrue(folder.message.contains("30 días"))
+        let board = SyncStateText.subtreeDeletion(app: "lienzo", title: "Tesis", documents: 1)
+        XCTAssertEqual(board.title, "¿Mover el tablero «Tesis» a la Papelera?")
+        XCTAssertTrue(board.message.contains("sus tarjetas y 1 subtablero"))
+    }
+
+    /// The Papelera section renders with and without items.
+    @MainActor
+    func testTrashSectionRenders() throws {
+        var config = SyncUIConfig.lienzo(thisDeviceName: "Mi Mac", canScan: false)
+        config.now = { FakeSyncService.now }
+        for scenario in [SyncFakeScenario.trash, .upToDate] {
+            let view = SyncTrashSection(service: FakeSyncService(scenario: scenario, app: "lienzo"), config: config,
+                                        showsEmpty: true).frame(width: 600, height: 300)
+            XCTAssertNotNil(ImageRenderer(content: view).cgImage)
         }
     }
 }

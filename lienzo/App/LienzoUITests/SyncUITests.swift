@@ -131,4 +131,60 @@ final class SyncUITests: LienzoUITestCase {
                        "the child must not be selected without the user")
         shot("2-selection")
     }
+
+    // MARK: Review, Papelera, compatibility and connectivity (M30)
+
+    private func uuid(_ n: Int) -> String { String(format: "00000000-0000-4000-8000-%012d", n) }
+
+    /// «Revisar versiones» with both previews; «Conservar ambas» applies.
+    func test_reviewKeepBoth() throws {
+        try launchSync("reviewReady")
+        click(SyncAccessibilityID.sidebarDevice(ipad))
+        click(SyncAccessibilityID.reviewOpen(uuid(30)))
+        waitForText(SyncAccessibilityID.title, containing: "Revisar versiones")
+        XCTAssertTrue(axText(element(SyncAccessibilityID.reviewRemote)).contains("iPad"))
+        waitForText(SyncAccessibilityID.reviewOutcome, containing: "dos documentos independientes")
+        shot("1-review")
+        click(SyncAccessibilityID.reviewLater)
+        waitForText(SyncAccessibilityID.notice, containing: "Revisión pendiente")
+        click(SyncAccessibilityID.reviewApply)
+        waitForText(SyncAccessibilityID.notice, containing: "Se conservaron las dos versiones")
+        shot("2-kept-both")
+    }
+
+    /// The new Papelera lists synchronized deletions with the days left and restores them.
+    func test_papeleraRestoresABoard() throws {
+        try launchSync("trash")
+        click(AccessibilityID.sidebarSyncTrash)
+        waitForText(SyncAccessibilityID.trashRetention, containing: "30 días en cada dispositivo")
+        waitForText(SyncAccessibilityID.trashItem(uuid(12)), containing: "Quedan 29 días")
+        shot("1-trash")
+        click(SyncAccessibilityID.trashRestore(uuid(12)))
+        waitForText(SyncAccessibilityID.trashNotice, containing: "Bibliografía se restauró")
+        shot("2-restored")
+    }
+
+    /// «Actualización necesaria» names the blocked board and «Pendiente · imagen v2»; offline explains isolation.
+    func test_updateNeededThenOffline() throws {
+        try launchSync("unsupportedType")
+        click(SyncAccessibilityID.sidebarDevice(ipad))
+        waitForText(SyncAccessibilityID.statusTitle, containing: "Actualización necesaria")
+        waitForText(SyncAccessibilityID.statusPendingDocument, containing: "Pendiente · imagen v2")
+        XCTAssertTrue(element(SyncAccessibilityID.statusRetry).exists)
+        shot("1-update-needed")
+        app.terminate()
+        try launchSync("unreachable")
+        click(SyncAccessibilityID.sidebarDevice(ipad))
+        waitForText(SyncAccessibilityID.statusOffline, containing: "punto de acceso")
+        XCTAssertTrue(element(SyncAccessibilityID.statusConnectQR).exists)
+        shot("2-offline")
+    }
+
+    /// A board moved out of the selection on the other device stays here, detached, with a notice.
+    func test_scopeExitNotice() throws {
+        try launchSync("scopeExit")
+        click(SyncAccessibilityID.sidebarThisDevice)
+        waitForText(SyncAccessibilityID.detached(uuid(12)), containing: "salió de la selección en iPad")
+        shot("1-scope-exit")
+    }
 }

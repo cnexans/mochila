@@ -12,11 +12,13 @@ public enum SyncRoute: Hashable, Sendable {
     case selection(String)
     /// The pair's status («Al día con …», «Sincronizando…», pause, forget).
     case status(String)
+    /// «Revisar versiones» for one review (`SyncReviewItem.id` string).
+    case review(String)
 
     public var pin: String? {
         switch self {
         case .selection(let p), .status(let p): p
-        case .devices, .pairing: nil
+        case .devices, .pairing, .review: nil
         }
     }
 }

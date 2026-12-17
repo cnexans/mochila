@@ -45,6 +45,9 @@ public struct SyncScreen: View {
             if let notice {
                 NoticeView(text: notice).accessibilityIdentifier(SyncAccessibilityID.notice)
             }
+            ForEach(state.detached) { item in
+                DetachedNotice(item: item) { perform(.dismissError(id: item.id)) }
+            }
             ForEach(state.errors) { error in
                 HStack(alignment: .top) {
                     NoticeView(text: error.message, warning: true)
@@ -90,10 +93,21 @@ public struct SyncScreen: View {
                 }
             case .status(let pin):
                 if let device = device(pin) {
-                    StatusView(state: state, device: device, config: config, route: $route, notice: $notice,
-                               perform: perform)
+                    StatusView(service: service, state: state, device: device, config: config, route: $route,
+                               notice: $notice, perform: perform)
                 } else {
                     missingDevice
+                }
+            case .review(let id):
+                if let review = state.reviews.first(where: { $0.id.string == id }) {
+                    ReviewView(review: review, config: config, notice: $notice, perform: perform)
+                } else {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Title(SyncStateText.reviewTitle)
+                        if notice == nil { Text(SyncStateText.resolvedEmpty).foregroundStyle(.secondary) }
+                        Button("Volver") { route = .devices }
+                            .accessibilityIdentifier(SyncAccessibilityID.reviewBack)
+                    }
                 }
             }
         }
@@ -249,6 +263,9 @@ struct DevicesView: View {
                 Divider()
                 if state.devices.isEmpty {
                     Text("Todavía no vinculaste ningún dispositivo.").foregroundStyle(.secondary)
+                }
+                ForEach(state.reviews) { r in
+                    ReviewRow(review: r) { route = .review(r.id.string) }
                 }
                 ForEach(state.devices) { d in
                     InfoRow(symbol: d.platform.symbol, title: d.name,
@@ -644,6 +661,7 @@ struct SelectionView: View {
 // MARK: Status
 
 struct StatusView: View {
+    let service: any SyncService
     let state: SyncServiceState
     let device: SyncDeviceSummary
     let config: SyncUIConfig
@@ -660,9 +678,24 @@ struct StatusView: View {
                 .font(.title2.bold())
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier(SyncAccessibilityID.statusTitle)
-            Text(SyncText.statusDetail(d, now: config.now()))
-                .foregroundStyle(.secondary)
-                .accessibilityIdentifier(SyncAccessibilityID.statusDetail)
+            if case .unreachable = d.status {
+                Text(SyncText.statusDetail(d, now: config.now()))
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier(SyncAccessibilityID.statusDetail)
+                OfflineView(state: state, device: d, config: config) {
+                    perform(.startPairing(.showQR))
+                    route = .pairing
+                }
+            } else if case .error(let e) = d.status, e.code == .unsupportedType {
+                UpdateNeededView(device: d, error: e, config: config)
+            } else {
+                Text(SyncText.statusDetail(d, now: config.now()))
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier(SyncAccessibilityID.statusDetail)
+            }
+            ForEach(state.reviews.filter { $0.peerName == d.name }) { r in
+                ReviewRow(review: r) { route = .review(r.id.string) }
+            }
             if let (bytes, total) = syncing {
                 ProgressView(value: Double(bytes), total: Double(max(total, 1))) {
                     Text(SyncText.progress(bytes: bytes, of: total)).font(.caption)
@@ -701,6 +734,10 @@ struct StatusView: View {
                     Button("Olvidar dispositivo") { forgetting = true }
                         .accessibilityIdentifier(SyncAccessibilityID.statusForget)
                     Spacer()
+                    if needsRetry(d) {
+                        Button(SyncStateText.retry) { retry(d) }
+                            .accessibilityIdentifier(SyncAccessibilityID.statusRetry)
+                    }
                     if d.documents > 0 {
                         Button("Sincronizar ahora") {
                             perform(.syncNow(peer: d.pin))
@@ -727,6 +764,29 @@ struct StatusView: View {
                              perform(.forget(peer: d.pin))
                              route = .pairing
                          })
+        }
+    }
+
+    private func needsRetry(_ d: SyncDeviceSummary) -> Bool {
+        switch d.status {
+        case .unreachable: true
+        case .error(let e): e.code == .unsupportedType
+        default: false
+        }
+    }
+
+    /// «Reintentar»: one round with the peer; says so when the problem is still there.
+    private func retry(_ d: SyncDeviceSummary) {
+        let pin = d.pin
+        Task { @MainActor in
+            await service.perform(.syncNow(peer: pin))
+            guard let now = service.state.devices.first(where: { $0.pin == pin }) else { return }
+            switch now.status {
+            case .unreachable: notice = SyncStateText.stillUnreachable(peerName: now.name)
+            case .error(let e) where e.code == .unsupportedType:
+                notice = SyncStateText.stillNeedsUpdate(peerName: now.name)
+            default: notice = nil
+            }
         }
     }
 }

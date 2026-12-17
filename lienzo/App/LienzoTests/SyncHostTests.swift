@@ -24,7 +24,8 @@ final class SyncHostTests: XCTestCase {
     }
 
     func testDestinationTagsRoundTripAndNeverCollideWithBoardIds() {
-        let all: [SyncDestination] = [.trash, .sync(.devices), .sync(.pairing), .sync(.status("ab")), .sync(.selection("ab"))]
+        let all: [SyncDestination] = [.trash, .sync(.devices), .sync(.pairing), .sync(.status("ab")), .sync(.selection("ab")),
+                                    .sync(.review(FakeSyncService.uuid(30).string))]
         for d in all { XCTAssertEqual(SyncDestination(tag: d.tag), d) }
         XCTAssertNil(SyncDestination(tag: IDGenerator.make()))
     }
@@ -44,6 +45,25 @@ final class SyncHostTests: XCTestCase {
         h.app.syncDestination = .trash
         h.open(board)
         XCTAssertNil(h.app.syncDestination, "opening a board leaves the sync screens")
+    }
+
+    /// Deleting a synchronized board first explains that the deletion reaches its subtree on every device and stays
+    /// 30 days in each Papelera; an unsynchronized board keeps the plain summary.
+    func testDeletingASyncedBoardExplainsTheSubtree() throws {
+        let h = try AppHarness()
+        defer { h.tearDown() }
+        let parent = try h.makeBoard("Tesis")
+        _ = try h.makeBoard("Bibliografía", parent: parent.id)
+        let other = try h.makeBoard("Ideas")
+        let fake = FakeSyncService(scenario: .upToDate, app: "lienzo")
+        h.app.sync = SyncAppHost(service: fake, config: .lienzo(thisDeviceName: "Mi Mac", canScan: false),
+                                 wireID: { $0 == parent.id ? FakeSyncService.uuid(10) : nil })
+        XCTAssertTrue(h.app.sync!.isSynced(boardId: parent.id))
+        XCTAssertFalse(h.app.sync!.isSynced(boardId: other.id))
+        let synced = h.app.deletionSummary(for: parent)
+        XCTAssertTrue(synced.hasPrefix("Se eliminarán 1 sub-tablero"))
+        XCTAssertTrue(synced.hasSuffix(SyncStateText.subtreeSyncNote(app: "lienzo")))
+        XCTAssertFalse(h.app.deletionSummary(for: other).contains("Papelera"))
     }
 
     /// A child board outside the selection is reported, never fetched: rendering asks the facade nothing, and
