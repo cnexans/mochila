@@ -948,6 +948,14 @@ internal class SessionRunner(
             if (it.parents != manifest.parents || it.digest != p.manifestHash) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
         }
         if (head == null && p.doc !in scopeDocs && !adapter.admitsNew(manifest, scopeRoots)) throw SessionStop.Send(SyncErrorCode.UNAUTHORIZED)
+        if (head != null && manifest.kind == SyncHeadKind.DELETE && !subtreeMayBeTrashed(manifest)) {
+            // Concurrent work below the deleted root: hold the whole deletion; apply nothing.
+            val r = SyncStoredReceipt(peer = peer, plan = p.id, doc = p.doc, head = p.head, manifestHash = p.manifestHash,
+                outcome = SyncReceiptOutcome.Conflict(listOf(head.rev, p.head)), atMillis = session.clock.nowMillis())
+            store.saveReceipt(r)
+            inFlight = null
+            return reply(r)
+        }
         val closure = HashMap<Sha256Hex, Long>()
         for (r in manifest.records) {
             closure[r.hash] = r.bytes
@@ -984,6 +992,10 @@ internal class SessionRunner(
                     store.saveManifest(manifestBytes, p.manifestHash)
                     store.setHead(p.doc, p.head)
                     store.setAcknowledgedHead(peer, p.doc, p.head)
+                    if (manifest.kind == SyncHeadKind.DELETE) {
+                        // The 30-day retention counts from local receipt, by this device's clock.
+                        SyncTrashLedger(store, adapter, session.clock::nowMillis).recordDeletion(p.doc, p.head, manifest.affected)
+                    }
                     store.saveReceipt(receipt)
                     val done = manifest.records.flatMap { r -> listOf(r.hash) + r.assets.map { it.hash } }.toSet() + p.manifestHash
                     store.pendingTransfers(peer).filter { it.plan == p.id || it.hash in done }.forEach { store.removePendingTransfer(it.plan, it.hash) }
@@ -1003,6 +1015,21 @@ internal class SessionRunner(
     }
 
     /** Returns the bytes only with [keep] (the manifest); other objects stay on disk for the adapter. */
+    /** Swift twin `subtreeMayBeTrashed` documents the rule. */
+    private fun subtreeMayBeTrashed(manifest: SyncManifest): Boolean {
+        val held = hashSetOf(manifest.doc)
+        for (d in manifest.affected) if (store.heads(d).isNotEmpty()) held += d
+        val docs = SyncSubtreeCheck.deletedDocuments(manifest, held)
+        val actions = HashMap<WireUuid, SyncReconcileAction>()
+        actions[manifest.doc] = SyncReconcileAction.Trash
+        for (d in docs) {
+            if (d == manifest.doc) continue
+            val theirs = theirHeads[d] ?: continue
+            actions[d] = SyncReconciler.decide(relation[d], store.heads(d).firstOrNull()?.kind, theirs.kind, null)
+        }
+        return SyncSubtreeCheck.evaluate(docs, actions) is SyncSubtreeCheck.Verdict.Apply
+    }
+
     private suspend fun fetchObject(p: SyncMessage.Plan, hash: Sha256Hex, size: Long, keep: Boolean): ByteArray? {
         fun bad(): Nothing = throw SessionStop.Send(SyncErrorCode.PROTOCOL)
         // Staging is keyed by hash, so a verified prefix is reused whichever plan fetched it.

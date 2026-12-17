@@ -685,6 +685,26 @@ class SessionTest {
         assertNull(b.adapter.snapshot(a.doc("a1")))
     }
 
+    @Test
+    fun aReceivedDeletionRecordsATrashMarkerByTheReceiversClockDespiteSkew() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1")
+        val clockA = SyncManualClock(1_800_000_000_000 + 9 * 86_400_000L)
+        val clockB = SyncManualClock(1_800_000_000_000)
+        Sessions.run(a, b, clockA = clockA, clockB = clockB)
+        a.adapter.deleteDoc(a.doc("a1"))
+        val r = Sessions.run(a, b, clockA = clockA, clockB = clockB)
+        assertEquals(listOf<SyncReceiptOutcome>(SyncReceiptOutcome.Committed), r.a.sent.values.toList())
+        val ledger = SyncTrashLedger(b.store, b.adapter, clockB::nowMillis)
+        val marker = ledger.marker(a.doc("a1"))!!
+        assertEquals(clockB.nowMillis(), marker.receivedAtMillis)
+        assertEquals(30L, SyncTrashLedger.daysLeft(marker, clockB.nowMillis()))
+        assertEquals(SyncMarkerState.RESTORABLE, ledger.markerState(a.doc("a1")))
+        assertEquals(a.store.heads(a.doc("a1")).map { it.rev }, b.store.heads(a.doc("a1")).map { it.rev })
+        Sessions.run(a, b, clockA = clockA, clockB = clockB)
+        assertEquals(marker.receivedAtMillis, ledger.marker(a.doc("a1"))?.receivedAtMillis)
+    }
+
     // Transition table
 
     private fun samples(e: WireUuid, h: Sha256Hex): Map<SyncMessageType, SyncMessage> = mapOf(

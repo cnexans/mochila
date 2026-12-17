@@ -713,6 +713,29 @@ final class SessionTests: XCTestCase {
         XCTAssertNil(try b.adapter.snapshot(a.doc("a1")))
     }
 
+    /// A received deletion leaves a trash marker whose 30-day retention counts from local receipt by the receiver's
+    /// clock; the sender's clock (days apart) changes nothing in ordering, receipts or expiry (RFC regression list:
+    /// clock skew).
+    func testAReceivedDeletionRecordsATrashMarkerByTheReceiversClockDespiteSkew() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1")
+        let clockA = SyncManualClock(start: Date(timeIntervalSince1970: 1_800_000_000 + 9 * 86_400))
+        let clockB = SyncManualClock(start: Date(timeIntervalSince1970: 1_800_000_000))
+        _ = await Sessions.run(a, b, clockA: clockA, clockB: clockB)
+        try a.adapter.deleteDoc(a.doc("a1"))
+        let r = await Sessions.run(a, b, clockA: clockA, clockB: clockB)
+        XCTAssertEqual(Array(r.a.sent.values), [.committed])
+        let ledger = SyncTrashLedger(store: b.store, adapter: b.adapter, now: clockB.now)
+        let marker = try XCTUnwrap(try ledger.marker(doc: a.doc("a1")))
+        XCTAssertEqual(marker.receivedAt, clockB.now())
+        XCTAssertEqual(SyncTrashLedger.daysLeft(marker, now: clockB.now()), 30)
+        XCTAssertEqual(try ledger.markerState(doc: a.doc("a1")), .restorable)
+        XCTAssertEqual(try a.store.heads(doc: a.doc("a1")).map(\.rev), try b.store.heads(doc: a.doc("a1")).map(\.rev))
+        // A replay keeps the original receipt time.
+        _ = await Sessions.run(a, b, clockA: clockA, clockB: clockB)
+        XCTAssertEqual(try ledger.marker(doc: a.doc("a1"))?.receivedAt, marker.receivedAt)
+    }
+
     // MARK: Transition table
 
     static func samples(_ e: WireUUID, _ h: SHA256Hex) -> [SyncMessageType: SyncMessage] {

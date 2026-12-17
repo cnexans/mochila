@@ -965,6 +965,14 @@ final class SessionRunner {
         if head == nil, !scopeDocs.contains(p.doc), try !adapter.admitsNew(manifest, in: scopeRoots) {
             throw SessionStop.send(.unauthorized)
         }
+        if let head, manifest.kind == .delete, try !subtreeMayBeTrashed(manifest) {
+            // Concurrent work below the deleted root: hold the whole deletion; apply nothing (reported, not applied).
+            let r = SyncStoredReceipt(plan: p.id, peer: peer, doc: p.doc, head: p.head, manifestHash: p.manifestHash,
+                                      outcome: .conflict(heads: [head.rev, p.head]), at: session.clock.now())
+            try store.saveReceipt(r)
+            inFlight = nil
+            return try await reply(r)
+        }
         var closure: [SHA256Hex: Int] = [:]
         for r in manifest.records {
             closure[r.hash] = r.bytes
@@ -1011,6 +1019,22 @@ final class SessionRunner {
         try await reply(receipt)
     }
 
+    /// RFC «Deletion and restore»: every other held document the deletion affects must itself be a fast-forward to a
+    /// deletion the peer advertised; concurrent work below the deleted root (or a document the peer never saw) holds it.
+    private func subtreeMayBeTrashed(_ manifest: SyncManifest) throws -> Bool {
+        var held: Set<WireUUID> = [manifest.doc]
+        for d in manifest.affected where try !store.heads(doc: d).isEmpty { held.insert(d) }
+        let docs = SyncSubtreeCheck.deletedDocuments(manifest, held: held)
+        var actions: [WireUUID: SyncReconcileAction] = [manifest.doc: .trash]
+        for d in docs where d != manifest.doc {
+            guard let theirs = theirHeads[d] else { continue }
+            actions[d] = SyncReconciler.decide(relation: relation[d], localKind: try store.heads(doc: d).first?.kind,
+                                               remoteKind: theirs.kind, marker: nil)
+        }
+        if case .apply = SyncSubtreeCheck.evaluate(documents: docs, actions: actions) { return true }
+        return false
+    }
+
     /// In transaction, under the capture lock: the adapter writes, then history, revision, head and receipt.
     private func applyLocked(_ p: SyncMessage.Plan, _ staged: SyncStagedRevision, _ manifest: SyncManifest,
                              _ manifestBytes: Data, _ receipt: SyncStoredReceipt) throws -> SyncApplyOutcome {
@@ -1022,6 +1046,11 @@ final class SessionRunner {
         try store.saveManifest(manifestBytes, digest: p.manifestHash)
         try store.setHead(doc: p.doc, rev: p.head)
         try store.setAcknowledgedHead(peer: peer, doc: p.doc, rev: p.head)
+        if manifest.kind == .delete {
+            // The 30-day retention counts from local receipt, by this device's clock.
+            try SyncTrashLedger(store: store, adapter: adapter, now: session.clock.now)
+                .recordDeletion(doc: p.doc, deletion: p.head, affected: manifest.affected)
+        }
         try store.saveReceipt(receipt)
         let done = Set(staged.manifest.records.flatMap { [$0.hash] + $0.assets.map(\.hash) } + [p.manifestHash])
         for t in try store.pendingTransfers(peer: peer) where t.plan == p.id || done.contains(t.hash) {
