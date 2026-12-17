@@ -622,6 +622,8 @@ struct SelectionView: View {
         .accessibilityLabel("\(item.kind == .library ? SyncText.libraryTitle : item.title), \(detail(item))")
         // Same identifier and value as an editable row, so tests read the exact selection the same way.
         .accessibilityValue(item.selected ? SyncAccessibilityID.checkedValue : SyncAccessibilityID.uncheckedValue)
+        // macOS does not expose the value of this non-interactive row: the selected trait carries the same state.
+        .accessibilityAddTraits(item.selected ? .isSelected : [])
         .accessibilityIdentifier(SyncAccessibilityID.selectionItem(item.id.string))
     }
 

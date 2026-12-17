@@ -218,8 +218,10 @@ Decided 2026-12-16. The [QR URIs](../../../sync/conformance/pairing/uris.json), 
 QR text, one canonical form with exactly these five parameters in this order and no percent-encoding:
 
 ```
-mochila-sync:1?app=libreta&ep=10.0.0.20:5584&fp=<64 hex pin>&ch=<43 base64url characters>&exp=<unix seconds>
+mochila-sync:1?app=libreta&ep=mac.local:5584&fp=<64 hex pin>&ch=<43 base64url characters>&exp=<unix seconds>
 ```
+
+The endpoint above is illustrative. A real QR carries the device's own private, link-local or unique-local address, or its `.local` mDNS name. Decoders reject any other host, including the RFC 5737 documentation range 192.0.2.0/24, so the docs use an mDNS name instead.
 
 - `ep` lists one to four `host:port` endpoints separated by commas. A host is a lowercase DNS name or an IPv4 address, or an IPv6 address in brackets without a zone. Ports run from 1 to 65535 without leading zeros.
 - `ch` is the 32-byte challenge in unpadded base64url, and only the canonical encoding is accepted. In memory it is held as 64 hex digits.

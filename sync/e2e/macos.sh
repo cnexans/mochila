@@ -14,7 +14,7 @@ mkdir -p "$logs"
 case "$cmd" in
 	session)
 		# Device log: the app's own messages and the sync subsystem.
-		/usr/bin/log stream --style compact --level debug \
+		/usr/bin/log stream --style compact --level info \
 			--predicate "process == \"$title\" OR subsystem BEGINSWITH \"dev.mochila\"" > "$logs/device.log" 2>&1 &
 		echo $! > "$xchg/logstream.pid"
 		rm -rf "$logs/session.xcresult"
@@ -24,7 +24,7 @@ case "$cmd" in
 			-resultBundlePath "$logs/session.xcresult"
 		;;
 	stop)
-		[ -f "$xchg/logstream.pid" ] && kill "$(cat "$xchg/logstream.pid")" 2>/dev/null
+		stop_log_stream "$xchg" "$logs"
 		true
 		;;
 	*) echo "usage: macos.sh session|stop <app> <exchange dir> <log dir>" >&2; exit 2 ;;

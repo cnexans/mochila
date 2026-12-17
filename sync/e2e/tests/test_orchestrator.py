@@ -104,6 +104,38 @@ class BridgeTests(unittest.TestCase):
             o.AdbSide("android", o.APPS["libreta"], net, Path(d), "A=android", "adb", [])
 
 
+class AdbTimeoutTests(unittest.TestCase):
+    """A wedged emulator (adb never answers) fails the direction quickly instead of hanging the run with its locks."""
+
+    def setUp(self):
+        self.saved = o.ADB_TIMEOUT
+        o.ADB_TIMEOUT = 0.5
+
+    def tearDown(self):
+        o.ADB_TIMEOUT = self.saved
+
+    def side(self, d: Path) -> "o.AdbSide":
+        adb = d / "adb"
+        adb.write_text("#!/bin/bash\nexec sleep 30\n")
+        adb.chmod(0o755)
+        return o.AdbSide("android", o.APPS["libreta"], o.SideNet("android", 1, 2, "emulator-5598"), d, "A=android",
+                         str(adb), [])
+
+    def test_run_as_exec_out_and_forward_are_bounded(self):
+        import time
+        with tempfile.TemporaryDirectory() as d:
+            side = self.side(Path(d))
+            for call in (lambda: side._run_as("true"), lambda: side._get("files/x"),
+                         lambda: side._adb("forward", "tcp:1", "tcp:2")):
+                started = time.monotonic()
+                with self.assertRaises(o.HarnessError) as e:
+                    call()
+                self.assertLess(time.monotonic() - started, 10)
+                self.assertIn("did not answer", str(e.exception))
+            # Best-effort cleanup calls (check=False) do not raise, so teardown proceeds.
+            self.assertEqual(side._adb("forward", "--remove", "tcp:1", check=False), b"")
+
+
 class RedactionAndCountersTests(unittest.TestCase):
     def test_redact(self):
         text = ("pin 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08 doc "
@@ -133,7 +165,7 @@ class RedactionAndCountersTests(unittest.TestCase):
 class AndroidEmuScriptTests(unittest.TestCase):
     """android_emu.sh under macOS /bin/bash 3.2 (`set -u`) against a fake SDK: both boot modes reach the emulator."""
 
-    def boot(self, mode: str) -> list[str]:
+    def boot(self, mode: str, emulator: str | None = None, expect: int = 0) -> list[str] | str:
         with tempfile.TemporaryDirectory() as sdk:
             sdk = Path(sdk)
             (sdk / "platform-tools").mkdir()
@@ -149,13 +181,37 @@ esac
 exit 0
 """)
             emu = sdk / "emulator" / "emulator"
-            emu.write_text(f'#!/bin/bash\nprintf "%s\\n" "$@" > "{sdk}/args.tmp" && mv "{sdk}/args.tmp" "{sdk}/args"\n')
+            emu.write_text(emulator or f'#!/bin/bash\nprintf "%s\\n" "$@" > "{sdk}/args.tmp" && mv "{sdk}/args.tmp" "{sdk}/args"\n')
             for f in (adb, emu):
                 f.chmod(0o755)
             r = subprocess.run(["/bin/bash", str(o.E2E_DIR / "android_emu.sh"), "boot", "libreta", "libreta_e2e", "5598", mode],
-                               env=dict(os.environ, ANDROID_HOME=str(sdk)), capture_output=True, text=True, timeout=60)
-            self.assertEqual(r.returncode, 0, r.stderr)
-            return (sdk / "args").read_text().split()
+                               env=dict(os.environ, ANDROID_HOME=str(sdk)), capture_output=True, text=True, timeout=60,
+                               stdin=subprocess.DEVNULL, start_new_session=True)  # no console, like the orchestrator
+            self.assertEqual(r.returncode, expect, r.stderr)
+            return (sdk / "args").read_text().split() if expect == 0 else r.stderr
+
+    def test_boot_starts_the_emulator_without_a_console(self):
+        """No console session (stdin is not a terminal, new session): nohup used to exit with «can't detach from
+        console» and the boot polled for minutes. The emulator must start and keep running after the script exits."""
+        import time
+        with tempfile.TemporaryDirectory() as d:
+            alive = Path(d) / "alive"
+            body = (f'#!/bin/bash\nprintf "%s\\n" "$@" > "$ANDROID_HOME/args.tmp" && mv "$ANDROID_HOME/args.tmp" '
+                    f'"$ANDROID_HOME/args"\nsleep 1\ntouch "{alive}"\n')
+            self.assertIn("libreta_e2e", self.boot("writable", body))
+            for _ in range(50):
+                if alive.exists():
+                    break
+                time.sleep(0.1)
+            self.assertTrue(alive.exists(), "the emulator was killed when the boot script exited")
+
+    def test_an_emulator_that_exits_fails_the_boot_at_once(self):
+        import time
+        started = time.monotonic()
+        err = self.boot("writable", "#!/bin/bash\necho 'PANIC: unknown AVD' >&2\nexit 1\n", expect=1)
+        self.assertLess(time.monotonic() - started, 20)
+        self.assertIn("exited before booting", err)
+        self.assertIn("PANIC: unknown AVD", err + "")
 
     def test_writable_boot_with_an_empty_extra_array(self):
         args = self.boot("writable")
@@ -183,6 +239,47 @@ exit 0
             self.assertEqual([c.split()[2] for c in calls], ["uninstall", "uninstall", "install", "install"], calls)
             self.assertEqual(calls[1], "-s emulator-5598 uninstall dev.libreta.app")
             self.assertFalse(any(" -r " in c for c in calls), "never install over a kept copy")
+
+
+class DeadlineScriptTests(unittest.TestCase):
+    """scripts/deadline.sh (make swift-test, conformance-swift): a hung test run ends with its whole process group,
+    so no xctest child outlives it with parent PID 1."""
+
+    SCRIPT = o.SYNC_DIR / "scripts" / "deadline.sh"
+
+    def test_a_hung_command_and_its_children_end_at_the_deadline(self):
+        import time
+        with tempfile.TemporaryDirectory() as d:
+            pidfile = Path(d) / "child"
+            started = time.monotonic()
+            r = subprocess.run([str(self.SCRIPT), "1", "/bin/bash", "-c", f"sleep 300 & echo $! > {pidfile}; wait"],
+                               capture_output=True, text=True, timeout=30)
+            self.assertEqual(r.returncode, 124, r.stderr)
+            self.assertLess(time.monotonic() - started, 15)
+            self.assertIn("still running after 1 s", r.stderr)
+            child = int(pidfile.read_text())
+            for _ in range(20):
+                try:
+                    os.kill(child, 0)
+                except ProcessLookupError:
+                    break
+                time.sleep(0.25)
+            else:
+                os.kill(child, 9)
+                self.fail("the child of the hung command outlived the deadline")
+
+    def test_status_passes_through_and_stragglers_end(self):
+        import time
+        self.assertEqual(subprocess.run([str(self.SCRIPT), "30", "/bin/bash", "-c", "exit 3"], timeout=30).returncode, 3)
+        with tempfile.TemporaryDirectory() as d:
+            pidfile = Path(d) / "child"
+            r = subprocess.run([str(self.SCRIPT), "30", "/bin/bash", "-c", f"sleep 300 & echo $! > {pidfile}"],
+                               capture_output=True, text=True, timeout=30)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            child = int(pidfile.read_text())
+            time.sleep(0.5)
+            with self.assertRaises(ProcessLookupError, msg="a straggler of the exited command kept running"):
+                os.kill(child, 0)
 
 
 class PrepareTests(unittest.TestCase):
@@ -265,6 +362,67 @@ class PrepareTests(unittest.TestCase):
         self.assertIn("every check is blocked", out.getvalue())
 
 
+class DiskTests(unittest.TestCase):
+    """Device logs filled the data volume mid-run once: runs are pruned, the free space is checked, and the log
+    streams are info-level and gzipped when a side stops."""
+
+    def test_prune_keeps_the_newest_runs_and_never_the_current_one(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for name in ("20261201-000000", "20261202-000000", "20261203-000000", "20261204-000000"):
+                (root / name / "libreta").mkdir(parents=True)
+            current = root / "20261204-000000"
+            removed = o.prune_runs(root, 2, current)
+            self.assertEqual([p.name for p in removed], ["20261201-000000", "20261202-000000"])
+            self.assertEqual(sorted(p.name for p in root.iterdir()), ["20261203-000000", "20261204-000000"])
+            self.assertEqual(o.prune_runs(root, 0), [root / "20261203-000000", root / "20261204-000000"])
+
+    def test_low_free_space_blocks_the_run(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIsNone(o.disk_blocker(Path(d) / "not" / "yet", 0))
+            why = o.disk_blocker(Path(d) / "not" / "yet", 10 ** 9)
+            self.assertIn("GB free", why)
+            self.assertIn("e2e-clean", why)
+
+    def test_real_run_with_a_full_disk_is_blocked_before_any_device(self):
+        import argparse
+        saved = (o.preflight, o.MIN_FREE_GB)
+        o.preflight = lambda *a, **k: {}
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                args = argparse.Namespace(app="libreta", pairs="ipad-ipad", directions="ab", driver="real", inject=None,
+                                          fail_step=None, base_port=47310, free_mb=None, step_timeout=5, lock_wait=0,
+                                          skip_build=True, keep_devices=False, strict=False, artifacts=d, pairing="qr",
+                                          keep_runs=10, min_free_gb=10 ** 9)
+                r = o.Runner(args)
+                seen = []
+                r._prepare = lambda roles, blocked: seen.append(dict(blocked))  # prepares only unblocked platforms
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(r.run(), 1)
+                self.assertEqual(set(seen[0]), {"ipad"})
+                self.assertIn("GB free", out.getvalue())
+        finally:
+            o.preflight, o.MIN_FREE_GB = saved
+
+    def test_side_stop_gzips_the_device_log_at_info_level(self):
+        for script in ("ios_sim.sh", "macos.sh"):
+            text = (o.E2E_DIR / script).read_text()
+            self.assertNotIn("--level debug", text, script)
+            self.assertIn("stop_log_stream", text, script)
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "logs").mkdir()
+            (d / "logs" / "device.log").write_text("line\n" * 1000)
+            stream = subprocess.Popen(["sleep", "30"])
+            (d / "logstream.pid").write_text(str(stream.pid))
+            r = subprocess.run(["/bin/bash", "-c", f'. "{o.E2E_DIR}/common.sh"; stop_log_stream "$0" "$1"; '
+                                f'stop_log_stream "$0" "$1"', str(d), str(d / "logs")], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIsNotNone(stream.wait(5), "the log stream was not stopped")
+            self.assertFalse((d / "logs" / "device.log").exists())
+            self.assertTrue((d / "logs" / "device.log.gz").exists())
+
+
 class LocalNetworkTests(unittest.TestCase):
     """The Local Network preflight reads the NetworkExtension store (an NSKeyedArchiver plist)."""
 
@@ -321,6 +479,20 @@ class LocalNetworkTests(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(o.cmd_local_network(argparse.Namespace(open=True), p, opened.append), 0)
             self.assertEqual(opened, [])
+
+
+class DevToolsTests(unittest.TestCase):
+    def test_status_lines(self):
+        def status(out="", err="", code=0):
+            return o.devtools_blocker(subprocess.CompletedProcess([], code, out, err))
+        self.assertIsNone(status("Developer mode is currently enabled.\n"))
+        self.assertIn("is disabled", status("Developer mode is currently disabled.\n"))
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            why = status(err="DevToolsSecurity[1]: [fatal] Failed to get right definition for: system.privilege.taskport.debug",
+                         code=255)
+        self.assertIsNone(why, "an unreadable status is not «disabled»")
+        self.assertIn("could not be read", out.getvalue())
+        self.assertIn("Failed to get right definition", out.getvalue())
 
 
 class LockTests(unittest.TestCase):
@@ -623,6 +795,11 @@ class FakeScenarioTests(unittest.TestCase):
             for d in o.DIRECTIONS:
                 self.assertEqual(names[f"{pair}/{d} scope exit: destination title absent from B's database"], "pass")
                 self.assertEqual(names[f"{pair}/{d} scope exit: B keeps the detached child"], "pass")
+                b = o.PAIRS[pair][1 if d == "ab" else 0]
+                if o.platform_of(b) == "android":
+                    self.assertEqual(names[f"{pair}/{d} scope exit: B shows the notice"], "skipped")
+                else:
+                    self.assertEqual(names[f"{pair}/{d} scope exit: B shows the «Fuera de la selección» notice"], "pass")
         shutil.rmtree(art)
 
     def test_wrong_pin_is_an_expected_failure_with_a_report(self):
@@ -679,6 +856,20 @@ class FakeScenarioTests(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertEqual(checks["mac-android/ab low space blocks approval («Sin espacio»)"], "pass")
         self.assertNotIn("mac-android/ab first-sync: «E2E Cuaderno» identical on both sides", checks)
+        shutil.rmtree(art)
+
+    def test_a_blocked_big_pdf_is_reduced_and_the_direction_goes_on(self):
+        """--free-mb fits the shared notebook but not the big PDF: the blocked offer is the expected outcome, unticking
+        the PDF allows approval again, the draft is cancelled and the later scenarios (conflict) still run."""
+        code, out, art = run("--app", "libreta", "--pairs", "mac-ipad", "--directions", "ab", "--free-mb", "3")
+        checks = {c["name"]: c["status"] for c in self.summary(art, "libreta")["checks"]}
+        self.assertEqual(code, 0, out)
+        self.assertEqual(checks["mac-ipad/ab big PDF: low space blocks approval («Sin espacio»)"], "pass")
+        self.assertEqual(checks["mac-ipad/ab big PDF: reducing the selection allows approval again"], "pass")
+        self.assertEqual(checks["mac-ipad/ab big PDF: one stroke moves no PDF bytes"], "skipped")
+        self.assertEqual(checks["mac-ipad/ab offline conflict: «Revisar versiones» opens on A"], "pass")
+        timeline = next(art.glob("*/libreta/mac-ipad/ab/steps.log")).read_text()
+        self.assertIn('"reduce": true', timeline)
         shutil.rmtree(art)
 
     def test_a_shared_sync_identity_stops_the_pair_with_its_reason(self):

@@ -58,6 +58,18 @@ public enum SyncAccessibilityID {
     public static let selectionCapacityLocal = "sync.selection.capacity.local"
     public static let selectionCapacityRemote = "sync.selection.capacity.remote"
     public static let selectionDeficit = "sync.selection.deficit"
+
+    /// Whether a capacity line («iPad · A descargar 51 MB · Necesita 106 MB · Libres 60 MB») says the device has room:
+    /// what it needs fits in what it has free. A line without a reported free space («Libres: se comprueba al conectar»)
+    /// counts as ready, as the screen does. UI tests read it from the line's text: neither platform exposes a state.
+    public static func capacityLineReady(_ line: String) -> Bool {
+        func megabytes(after word: String) -> Int? {
+            guard let r = line.range(of: word + " ") else { return nil }
+            return Int(line[r.upperBound...].prefix { $0.isNumber })
+        }
+        guard let needed = megabytes(after: "Necesita"), let free = megabytes(after: "Libres") else { return true }
+        return needed <= free
+    }
     public static let selectionCancel = "sync.selection.cancel"
     /// «Revisar acceso», «Guardar», «Guardar sin sincronizar» or the disabled «Sin espacio».
     public static let selectionPrimary = "sync.selection.primary"

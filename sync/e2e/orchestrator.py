@@ -49,6 +49,9 @@ GUI_LOCK = Path("/private/tmp/lienzo-ui.lock")
 # The sandboxed macOS UI test runner may only touch /private/tmp: exchange directories and libraries live there.
 EXCHANGE_ROOT = Path("/private/tmp")
 FORBIDDEN_SERIALS = {"emulator-5554"}  # the user's emulator (lecturas_e2e); never touched.
+MIN_FREE_GB = 5.0  # below this the real run is blocked (device logs and xcresults fill the volume mid-run)
+DEFAULT_KEEP_RUNS = 10  # e2e-artifacts keeps the newest runs only (--keep-runs; 0 keeps every run)
+ADB_TIMEOUT = 90.0  # seconds for one adb call (run-as, exec-out, forward); a silent emulator fails the direction
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Apps, pairs, platforms
@@ -667,8 +670,23 @@ class AdbSide(Side):
         self.driver = driver
         self.proc: subprocess.Popen | None = None
 
+    def _call(self, argv: list[str], input: bytes | None = None) -> subprocess.CompletedProcess:
+        """Every adb call is bounded: an emulator that stops answering (full disk, wedged adbd) fails the direction
+        instead of hanging the run while it holds the GUI and emulator locks."""
+        try:
+            return subprocess.run([self.adb, "-s", self.net.serial, *argv], input=input, capture_output=True,
+                                  timeout=ADB_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            raise HarnessError(f"adb {' '.join(argv[:3])} did not answer within {ADB_TIMEOUT:g} s "
+                               f"({self.net.serial} is not responding)", self.label) from None
+
     def _adb(self, *args, input: bytes | None = None, check=True) -> bytes:
-        r = subprocess.run([self.adb, "-s", self.net.serial, *args], input=input, capture_output=True)
+        try:
+            r = self._call(list(args), input=input)
+        except HarnessError:
+            if check:
+                raise
+            return b""  # best-effort cleanup (forward --remove, force-stop): teardown goes on
         if check and r.returncode != 0:
             raise HarnessError(f"adb {' '.join(args[:3])} failed: {r.stderr.decode(errors='replace')[:200]}", self.label)
         return r.stdout
@@ -681,8 +699,7 @@ class AdbSide(Side):
         self._run_as(f"mkdir -p {self.DIR} && echo {b64} | base64 -d > {self.DIR}/{name}.tmp && mv {self.DIR}/{name}.tmp {self.DIR}/{name}")
 
     def _get(self, path: str) -> bytes | None:
-        r = subprocess.run([self.adb, "-s", self.net.serial, "exec-out", "run-as", self.app.android_package, "cat", path],
-                           capture_output=True)
+        r = self._call(["exec-out", "run-as", self.app.android_package, "cat", path])
         return r.stdout if r.returncode == 0 and not r.stdout.startswith(b"cat:") else None
 
     def start(self, config):
@@ -1285,9 +1302,21 @@ def big_pdf_scenario(ctx: Ctx):
         a.cli("import", str(pdf))
     finally:
         pdf.unlink(missing_ok=True)
-    offered = a.send("offer", {"peer": ctx.peer_of[a.role], "title": BIG_PDF_TITLE})
+    offered = a.send("offer", {"peer": ctx.peer_of[a.role], "title": BIG_PDF_TITLE, "reduce": True})
     if offered.get("blocked"):
-        ctx.check(name, False, f"approval blocked: {offered.get('capacity')}", a.label, "offer", soft=True)
+        # PRD «Temporary storage»: the PDF does not fit (expected only under --free-mb). The driver unticked it again
+        # («reduce the selection and retry»), read whether approval came back, and cancelled the draft, so the next
+        # offer starts from the saved selection.
+        ctx.check("big PDF: low space blocks approval («Sin espacio»)", bool(ctx.free_mb),
+                  f"approval blocked without a --free-mb override: {offered.get('capacity')}", a.label, "offer")
+        reduced = offered.get("reduced")
+        if reduced is None:
+            ctx.note("big PDF: reducing the selection allows approval again", "skipped",
+                     f"the {a.platform} driver does not reduce a blocked selection")
+        else:
+            ctx.check("big PDF: reducing the selection allows approval again", not reduced.get("blocked"),
+                      f"still blocked after unticking the PDF: {reduced.get('capacity')}", a.label, "offer")
+        ctx.note(name, "skipped", f"the {ctx.big_pdf_mb} MB PDF does not fit in --free-mb {ctx.free_mb}")
         return
     b.send("accept", {"peer": ctx.peer_of[b.role], "title": BIG_PDF_TITLE}, ctx.timeout)
     both(lambda: a.send("waitUpToDate", {"peer": ctx.peer_of[a.role]}, ctx.timeout),
@@ -1364,7 +1393,12 @@ def lienzo_scenarios(ctx: Ctx, titles: list[str]):
               "«E2E Archivo» found in diagnostics", b.label, "move-out")
     ctx.check("scope exit: B stored the exit head behind «… salió de la selección» (sync.detached.<doc>)",
               has_scope_exit(dbs[b.role], "E2E Capítulo"), "no exit head for the child on B", b.label, "move-out")
-    b.send("screenshot", {"name": "detached-notice", "title": "E2E Capítulo"})
+    shown = b.send("screenshot", {"name": "detached-notice", "title": "E2E Capítulo"})
+    if "notice" in shown:
+        ctx.check("scope exit: B shows the «Fuera de la selección» notice", bool(shown["notice"]),
+                  "no sync.detached notice naming «E2E Capítulo» on screen", b.label, "move-out")
+    else:
+        ctx.note("scope exit: B shows the notice", "skipped", f"the {b.platform} driver does not read notices")
     tesis = lienzo_summary(dbs[b.role], "E2E Tesis")
     ctx.check("scope exit: the child left the selected parent on B", tesis is not None and "E2E Capítulo" not in tesis["children"],
               f"children={tesis and tesis['children']}", b.label, "move-out")
@@ -1832,19 +1866,35 @@ class FakeSide(Side):
             raise HarnessError(f"unknown peer {pin[:8]}")
         return next(d for d in self._others() if d.pin == pin)
 
-    def _capacity(self, peer: FakeDevice) -> tuple[list[dict], int]:
+    def _capacity(self, peer: FakeDevice, need: int = 2) -> tuple[list[dict], int]:
         free = int((self.config or {}).get("freeMB") or 51200)
-        return [{"text": f"{n} · A descargar 1 MB · Necesita 2 MB · Libres {free} MB", "ready": free >= 2}
+        return [{"text": f"{n} · A descargar {need - 1} MB · Necesita {need} MB · Libres {free} MB", "ready": free >= need}
                 for n in (self.role, peer.role)], free
+
+    def _need_mb(self, title: str) -> int:
+        """2 MB, plus twice a PDF background's size (download and temporary copy), as the estimator counts it."""
+        if self.world.app != "libreta":
+            return 2
+        db = self.dev.db()
+        try:
+            rows = db.execute("SELECT e.data_json FROM elements e JOIN pages p ON e.page_id = p.id JOIN notebooks n "
+                              "ON p.notebook_id = n.id WHERE n.title = ? AND e.kind = 'pdf'", (title,)).fetchall()
+        finally:
+            db.close()
+        return 2 + sum(2 * -(-json.loads(r[0])["bytes"] // 1_000_000) for r in rows)
 
     def _step_offer(self, a, t):
         peer = self._peer(a["peer"])
         self.dev.awaiting.discard(a["peer"])  # «Elegir desde este dispositivo» on the waiting side
         self.dev.grants.setdefault(a["peer"], set()).add(a["title"])
-        capacity, free = self._capacity(peer)
-        if free < 2:
-            self.dev.grants[a["peer"]].discard(a["title"])  # «Sin espacio»: nothing is approved
-            return {"capacity": capacity, "blocked": True}
+        capacity, free = self._capacity(peer, self._need_mb(a["title"]))
+        if free < self._need_mb(a["title"]):
+            self.dev.grants[a["peer"]].discard(a["title"])  # «Sin espacio»: nothing is approved, the draft is cancelled
+            out = {"capacity": capacity, "blocked": True}
+            if a.get("reduce"):  # unticked again: what is left fits
+                reduced, _ = self._capacity(peer)
+                out["reduced"] = {"capacity": reduced, "blocked": free < 2}
+            return out
         return {"capacity": capacity}
 
     def _step_pause(self, a, t):
@@ -1923,7 +1973,13 @@ class FakeSide(Side):
         self.dev.approved.pop(peer.pin, None)
 
     def _step_screenshot(self, a, t):
-        return {}
+        if not a.get("title") or self.platform == "android":  # like SyncE2EDriver: Android does not read notices
+            return {}
+        db = self.dev.db()
+        try:
+            return {"notice": db.execute("SELECT 1 FROM notices WHERE doc = ?", (a["title"],)).fetchone() is not None}
+        finally:
+            db.close()
 
     def _step_relaunch(self, a, t):
         if self.platform == "android":  # like SyncE2EDriver: the instrumentation lives in the app's process
@@ -2020,6 +2076,20 @@ def cmd_local_network(args, path: Path = NE_PREFERENCES, opener: Callable[[str],
     return 1
 
 
+def devtools_blocker(r: subprocess.CompletedProcess) -> str | None:
+    """«Developer mode is currently enabled.» passes and «… disabled» blocks. A status that cannot be read («Failed to
+    get right definition» from some shells) used to block every Apple pair as «disabled»: it only warns now."""
+    text = (r.stdout or "") + (r.stderr or "")
+    if "currently enabled" in text:
+        return None
+    if "currently disabled" in text:
+        return "developer tools access is disabled (sudo DevToolsSecurity -enable)"
+    # Unreadable is not «disabled»: warn and go on (xcodebuild then fails with its own reason if access is really off).
+    print(f"warning: developer tools access could not be read (DevToolsSecurity -status: "
+          f"{text.strip()[:160] or r.returncode}); continuing")
+    return None
+
+
 def preflight(app: AppSpec, roles: set[str], tools: Tools, local_network: bool = True) -> dict[str, str]:
     """Why each platform cannot run here (empty when everything is available)."""
     blocked = {}
@@ -2028,9 +2098,9 @@ def preflight(app: AppSpec, roles: set[str], tools: Tools, local_network: bool =
         if not shutil.which("xcodebuild"):
             blocked["mac"] = blocked["ipad"] = "xcodebuild is not installed"
         else:
-            r = subprocess.run(["DevToolsSecurity", "-status"], capture_output=True, text=True)
-            if "enabled" not in (r.stdout + r.stderr):
-                blocked["mac"] = blocked["ipad"] = "developer tools access is disabled (sudo DevToolsSecurity -enable)"
+            why = devtools_blocker(subprocess.run(["DevToolsSecurity", "-status"], capture_output=True, text=True))
+            if why:
+                blocked["mac"] = blocked["ipad"] = why
     if "mac" in platforms and "mac" not in blocked and local_network:
         # The macOS app is not sandbox-exempt from Local Network privacy (Darwin 25 prompts on first use); the
         # simulators do not enforce it.
@@ -2051,6 +2121,30 @@ def preflight(app: AppSpec, roles: set[str], tools: Tools, local_network: bool =
             if app.avd not in r.stdout.split():
                 blocked["android"] = f"the AVD {app.avd} does not exist"
     return blocked
+
+
+def disk_blocker(path: Path, min_gb: float) -> str | None:
+    """Why a run must not start for lack of disk: device logs, xcresults and DB copies run to gigabytes, and a full data
+    volume wedges the emulators and simulators mid-run."""
+    probe = path
+    while not probe.exists() and probe != probe.parent:
+        probe = probe.parent
+    free = shutil.disk_usage(probe).free / 2**30
+    if free < min_gb:
+        return (f"only {free:.1f} GB free on the volume of {path} (the harness needs {min_gb:g} GB; "
+                f"remove old runs with make -C sync e2e-clean KEEP=n)")
+    return None
+
+
+def prune_runs(root: Path, keep: int, current: Path | None = None) -> list[Path]:
+    """Removes all but the newest `keep` run directories of `root` (never `current`); keep <= 0 removes them all."""
+    runs = sorted(p for p in root.glob("*") if p.is_dir() and p != current) if root.exists() else []
+    if current is not None:
+        keep -= 1  # the current run counts as one of the kept
+    removed = runs[:max(0, len(runs) - max(keep, 0))]
+    for run in removed:
+        shutil.rmtree(run, ignore_errors=True)
+    return removed
 
 
 def _raise_interrupt(signum, frame):
@@ -2105,6 +2199,14 @@ class Runner:
         roles = {r for p in pairs for r in PAIRS[p]}
         blocked = {} if self.args.driver == "fake" else preflight(
             self.app, roles, self.tools, not getattr(self.args, "no_local_network_check", False))
+        if self.args.driver == "real":
+            # Retention: older runs go first, then the free space check (a full volume wedges the devices mid-run).
+            keep = getattr(self.args, "keep_runs", DEFAULT_KEEP_RUNS)
+            for old in prune_runs(Path(self.args.artifacts), keep, self.root.parent) if keep > 0 else []:
+                print(f"removed old e2e run {old.name}")
+            why = disk_blocker(self.root, getattr(self.args, "min_free_gb", MIN_FREE_GB))
+            if why:
+                blocked.update({platform_of(r): why for r in roles})
         # SIGTERM unwinds like Ctrl-C: the pair's sides are killed (process groups), exchange directories removed,
         # emulators shut down and the locks released before exiting.
         previous = signal.signal(signal.SIGTERM, _raise_interrupt) if threading.current_thread() is threading.main_thread() else None
@@ -2326,10 +2428,7 @@ def cmd_list(args) -> int:
 
 
 def cmd_clean(args) -> int:
-    root = Path(args.artifacts)
-    runs = sorted(p for p in root.glob("*") if p.is_dir()) if root.exists() else []
-    for run in runs[:max(0, len(runs) - args.keep)]:
-        shutil.rmtree(run)
+    for run in prune_runs(Path(args.artifacts), args.keep):
         print(f"removed {run}")
     for stale in EXCHANGE_ROOT.glob("mochila-e2e-*"):  # exchange directories left by interrupted runs (a day old)
         if time.time() - stale.stat().st_mtime > 86400:
@@ -2357,6 +2456,10 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--big-pdf-mb", type=int, default=None,
                      help="Libreta: size of the generated PDF for the one-stroke check (default 20; fake driver 1; 0 skips)")
     run.add_argument("--lock-wait", type=float, default=5400)
+    run.add_argument("--keep-runs", type=int, default=DEFAULT_KEEP_RUNS,
+                     help="real driver: keep only the newest N runs in the artifacts directory, this one included (0 keeps all)")
+    run.add_argument("--min-free-gb", type=float, default=MIN_FREE_GB,
+                     help="real driver: block the run when the artifacts volume has less free space")
     run.add_argument("--skip-build", action="store_true")
     run.add_argument("--keep-devices", action="store_true", help="keep exchange directories (and libraries) afterwards")
     run.add_argument("--no-local-network-check", action="store_true",

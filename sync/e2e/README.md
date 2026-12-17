@@ -28,7 +28,10 @@ and both status screens must list «Revisar versiones · E2E Conflicto», again 
 cannot restart under its own instrumentation: its restart is reported skipped, the database check still runs), then revoke (from B in `ab`, from A in `ba`), edit on the other side and
 verify that the revoking side did not change. «Qué sincronizar» must show the capacity lines before approval on both
 sides (A's offer and B's approval, each screenshotted before the tap); with `--free-mb N` they must show `Libres N MB`,
-and an N too small for the document must block approval («Sin espacio»), which ends that direction. Lienzo adds: an agent batch on a board with permission «confirm» (Mac CLI) that must not
+and an N too small for the document must block approval («Sin espacio»), which ends that direction. An N that fits
+the shared notebook but not the big PDF blocks only the PDF's offer: the driver unticks the PDF again (PRD «reduce the
+selection and retry»), checks that approval comes back, cancels the draft, and the direction goes on without the stroke
+check. Lienzo adds: an agent batch on a board with permission «confirm» (Mac CLI) that must not
 travel until accepted, and a move of the selected child board into an unselected parent (B keeps the detached child
 with a notice; the destination's title appears neither in B's database nor in its diagnostics). The pending-batch check
 is skipped when A is an emulator (the agent CLI and MCP run on the Mac only).
@@ -81,14 +84,15 @@ says the app is up. The exchange directory is `/private/tmp/mochila-e2e-<run>-<r
 | `confirm` | `accept` | `code`; fails with the reason shown when pairing fails |
 | `peers` | | `pins` of the paired devices |
 | `awaiting` | `peer` | `waiting`: this side shows «Esperando a que … elija qué sincronizar» (one proposer per new pair: the QR side proposes, the scanner waits; screenshot `-awaiting`) |
-| `offer` | `peer`, `title` | `capacity` (the lines shown before approval), `blocked` when «Sin espacio» (not approved); on a waiting side it taps «Elegir desde este dispositivo» first |
+| `offer` | `peer`, `title`, `reduce` | `capacity` (the lines shown before approval), `blocked` when «Sin espacio» (not approved; the draft is cancelled); with `reduce` a blocked offer unticks `title` again and answers `reduced` (`capacity`, `blocked`); on a waiting side it taps «Elegir desde este dispositivo» first |
 | `accept` | `peer`, `title` | (wait for the peer's proposal, check the offered item on the read-only «… propone sincronizar» screen, «Aprobar»; no second sheet) |
 | `syncNow` | `peer`, `optional` | `skipped` when `optional` and there is no «Sincronizar ahora» (nothing shared) |
 | `pause` | `peer`, `paused` | («Pausar» / «Reanudar») |
 | `waitUpToDate` | `peer`, `allowPending` | `title` |
 | `revoke` | `peer`, `title` | (Apple: deselect and save; Android: «Quitar acceso») |
 | `seed`, `edit` | `ops` | Android only: the operations run in the app's process |
-| `status`, `screenshot`, `quit` | | |
+| `screenshot` | `name`, `title` | Apple: with `title`, `notice` says whether the «Fuera de la selección» notice (`sync.detached.<doc>`) naming it is on screen |
+| `status`, `quit` | | |
 
 ### Edits
 
@@ -133,8 +137,12 @@ property `mochila.sync.e2e`, set by the step test before the activity starts).
 
 What this harness does not cover (Carlos tests it manually): physical Mac, iPad and Android devices on a real LAN and a
 phone hotspot, real mDNS for emulators, camera scanning, the local-network permission prompts themselves, choosing a
-version in «Revisar versiones», delete → Papelera → restore (the Libreta CLI has no delete; MANUAL-DEVICE-TESTS 12) and
-A → B → C then C → A (a third device per pair; MANUAL-DEVICE-TESTS 10).
+version in «Revisar versiones» (no driver step yet), delete → Papelera → restore (the Libreta CLI has no delete; Lienzo's
+has `board rm` and `trash restore`, but the fake world does not model remote deletion yet; MANUAL-DEVICE-TESTS 12),
+A → B → C then C → A (a third device per pair; MANUAL-DEVICE-TESTS 10), an Android restart in the offline conflict and
+the big PDF when A is an emulator. These stay covered at engine level (session transcripts and the apps' sync tests).
+A blocked `offer` cancels its draft on the Apple driver; the Android driver leaves it (its blocked first offer ends the
+direction, and the big PDF is skipped when A is Android).
 
 **One-time setup on the Mac: Local Network.** The simulators do not enforce Local Network privacy, but the Debug macOS
 apps do (macOS 15 and later, unsandboxed or not): on first network use they ask «¿Permitir que … busque dispositivos en
@@ -164,6 +172,11 @@ device of each failure), `prepare.log`, `logcat-emulator-NNNN.txt`, and per `<pa
 timeline; QR payloads, pins and this Mac's computer and host names redacted, the names also in `summary.*`), `steps/<n>-<role>-<step>.png` (on macOS only the app's window, never the whole screen), `devices/<role>/` (driver output, `log stream` or
 `simctl spawn … log stream`, the xcresult bundle), `diagnostics/<role>.log` (redacted), `db/` and, when a step fails,
 `failure.txt` naming the step and device with pointers to the last screenshots and logs.
+
+Disk: the `log stream` captures are info-level and gzipped (`device.log.gz`) when a side stops; a real run first removes
+all but the newest 10 runs (`--keep-runs N`, 0 keeps every run; `make -C sync e2e-clean KEEP=n` by hand) and is
+blocked when the artifacts volume has less than 5 GB free (`--min-free-gb`). Every `adb` call is bounded
+(90 s), so an emulator that stops answering fails the direction and teardown releases the locks.
 
 The Mac and simulator sides hold the shared GUI lock `/private/tmp/lienzo-ui.lock` (the macOS UI test drives the mouse
 and keyboard). The harness records its owner (`<pid> <start time>`) in it, so a lock left by an interrupted harness run
