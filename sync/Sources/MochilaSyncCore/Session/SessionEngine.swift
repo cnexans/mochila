@@ -1256,6 +1256,8 @@ final class SessionRunner {
         try store.saveManifest(manifestBytes, digest: p.manifestHash)
         try store.setHead(doc: p.doc, rev: p.head)
         try store.setAcknowledgedHead(peer: peer, doc: p.doc, rev: p.head)
+        // A fast-forward past both inputs of an open review (the peer resolved it) closes that review here.
+        try SyncReviewLedger(store: store, adapter: adapter, now: session.clock.now).supersede(doc: p.doc, head: p.head)
         if manifest.kind == .delete {
             // The 30-day retention counts from local receipt, by this device's clock.
             try SyncTrashLedger(store: store, adapter: adapter, now: session.clock.now)

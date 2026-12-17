@@ -203,4 +203,56 @@ class SessionFollowUpTest {
         assertEquals(1, r.a.sent.values.count { it == SyncReceiptOutcome.Rejected(SyncErrorCode.STALE_BASE) })
         assertEquals(1, r.a.sent.values.count { it == SyncReceiptOutcome.Committed })
     }
+
+    private suspend fun diverge(d: WireUuid) {
+        Sessions.grantAll(a, b)
+        a.adapter.createDoc(d, "D")
+        Sessions.run(a, b)
+        a.adapter.setNote(d, SyncIds.label("note:d"), "desde A")
+        b.adapter.setNote(d, SyncIds.label("note:d"), "desde B")
+        Sessions.run(a, b)
+        assertEquals(1, SyncReviewLedger(a.store, a.adapter).pending().size)
+        assertEquals(1, SyncReviewLedger(b.store, b.adapter).pending().size)
+    }
+
+    private fun everything(p: TestPeer) = SyncVisibility(p.adapter.documents(listOf(SyncMessage.SubscribeRoot(p.library, true))).toSet())
+
+    /** Swift twin `testAFastForwardToThePeersResolutionClosesTheReview`. */
+    @Test
+    fun aFastForwardToThePeersResolutionClosesTheReview() = runBlocking {
+        val d = a.doc("d")
+        diverge(d)
+        val ledgerA = SyncReviewLedger(a.store, a.adapter)
+        val resA = ledgerA.resolve(ledgerA.pending()[0].id, SyncReviewChoice.KEEP_LOCAL, everything(a))
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, r.b.end)
+        assertEquals(resA.revision.rev, b.store.heads(d).first().rev)
+        val ledgerB = SyncReviewLedger(b.store, b.adapter)
+        assertEquals(emptyList<SyncReviewRecord>(), ledgerB.pending())
+        assertEquals(emptySet<WireUuid>(), ledgerB.pinnedDocuments())
+        val review = b.store.reviews().first { it.doc == d }
+        assertEquals(resA.revision.rev, ledgerB.resolve(review.id, SyncReviewChoice.KEEP_LOCAL, everything(b)).revision.rev)
+        assertEquals(resA.revision.rev, b.store.heads(d).first().rev)
+        val again = Sessions.run(a, b)
+        assertTrue("no new review ping-pong", again.a.sent.isEmpty() && again.a.received.isEmpty())
+    }
+
+    /** Swift twin `testResolvingAfterALocalEditKeepsTheCurrentHeadAsParent`. */
+    @Test
+    fun resolvingAfterALocalEditKeepsTheCurrentHeadAsParent() = runBlocking {
+        val d = a.doc("d")
+        diverge(d)
+        b.adapter.setNote(d, SyncIds.label("note:later"), "después")
+        Sessions.run(a, b)
+        val edited = b.store.heads(d).first().rev
+        val ledgerB = SyncReviewLedger(b.store, b.adapter)
+        val review = ledgerB.pending().first()
+        val res = ledgerB.resolve(review.id, SyncReviewChoice.KEEP_LOCAL, everything(b))
+        assertTrue(edited in res.revision.parents)
+        assertTrue(review.remoteHead in res.revision.parents)
+        val r = Sessions.run(a, b)
+        assertEquals(res.revision.rev, a.store.heads(d).first().rev)
+        assertEquals(listOf<SyncReceiptOutcome>(SyncReceiptOutcome.Committed), r.a.received.values.toList())
+        assertEquals(emptyList<SyncReviewRecord>(), SyncReviewLedger(a.store, a.adapter).pending())
+    }
 }

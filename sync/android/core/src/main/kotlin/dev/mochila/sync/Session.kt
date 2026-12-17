@@ -1173,6 +1173,8 @@ internal class SessionRunner(
                     store.saveManifest(manifestBytes, p.manifestHash)
                     store.setHead(p.doc, p.head)
                     store.setAcknowledgedHead(peer, p.doc, p.head)
+                    // A fast-forward past both inputs of an open review (the peer resolved it) closes that review here.
+                    SyncReviewLedger(store, adapter, session.clock::nowMillis).supersede(p.doc, p.head)
                     if (manifest.kind == SyncHeadKind.DELETE) {
                         // The 30-day retention counts from local receipt, by this device's clock.
                         SyncTrashLedger(store, adapter, session.clock::nowMillis).recordDeletion(p.doc, p.head, manifest.affected)

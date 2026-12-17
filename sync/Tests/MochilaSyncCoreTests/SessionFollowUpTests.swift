@@ -207,4 +207,59 @@ final class SessionFollowUpTests: XCTestCase {
         XCTAssertEqual(r.a.sent.values.filter { $0 == .rejected(.staleBase) }.count, 1)
         XCTAssertEqual(r.a.sent.values.filter { $0 == .committed }.count, 1)
     }
+
+    private func diverge(_ d: WireUUID) async throws {
+        try Sessions.grantAll(a, b)
+        try a.adapter.createDoc(d, title: "D")
+        _ = await Sessions.run(a, b)
+        try a.adapter.setNote(d, note: SyncIDs.label("note:d"), text: "desde A")
+        try b.adapter.setNote(d, note: SyncIDs.label("note:d"), text: "desde B")
+        _ = await Sessions.run(a, b)
+        XCTAssertEqual(try SyncReviewLedger(store: a.store, adapter: a.adapter).pending().count, 1)
+        XCTAssertEqual(try SyncReviewLedger(store: b.store, adapter: b.adapter).pending().count, 1)
+    }
+
+    private func everything(_ p: TestPeer) throws -> SyncVisibility {
+        SyncVisibility(documents: Set(try p.adapter.documents(in: [SyncMessage.SubscribeRoot(id: p.library, recursive: true)])))
+    }
+
+    /// One side resolves; the other fast-forwards to that resolution and its own review closes (it no longer pins the
+    /// document or offers a resolution that would drop the head).
+    func testAFastForwardToThePeersResolutionClosesTheReview() async throws {
+        let d = a.doc("d")
+        try await diverge(d)
+        let ledgerA = SyncReviewLedger(store: a.store, adapter: a.adapter)
+        let resA = try ledgerA.resolve(id: try ledgerA.pending()[0].id, choice: .keepLocal, visibility: everything(a))
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.b.end, .done)
+        XCTAssertEqual(try b.store.heads(doc: d).first?.rev, resA.revision.rev)
+        let ledgerB = SyncReviewLedger(store: b.store, adapter: b.adapter)
+        XCTAssertEqual(try ledgerB.pending(), [])
+        XCTAssertEqual(try ledgerB.pinnedDocuments(), [])
+        // A late resolve of the closed review returns the head that superseded it and moves nothing.
+        let review = try XCTUnwrap(try b.store.reviews().first { $0.doc == d })
+        XCTAssertEqual(try ledgerB.resolve(id: review.id, choice: .keepLocal, visibility: everything(b)).revision.rev,
+                       resA.revision.rev)
+        XCTAssertEqual(try b.store.heads(doc: d).first?.rev, resA.revision.rev)
+        let again = await Sessions.run(a, b)
+        XCTAssertTrue(again.a.sent.isEmpty && again.a.received.isEmpty, "no new review ping-pong")
+    }
+
+    /// A local edit captured after the review opened stays in the resolution's ancestry.
+    func testResolvingAfterALocalEditKeepsTheCurrentHeadAsParent() async throws {
+        let d = a.doc("d")
+        try await diverge(d)
+        try b.adapter.setNote(d, note: SyncIDs.label("note:later"), text: "después")
+        _ = await Sessions.run(a, b)  // captures the edit as a new head on B
+        let edited = try XCTUnwrap(try b.store.heads(doc: d).first?.rev)
+        let ledgerB = SyncReviewLedger(store: b.store, adapter: b.adapter)
+        let review = try XCTUnwrap(try ledgerB.pending().first)
+        let res = try ledgerB.resolve(id: review.id, choice: .keepLocal, visibility: everything(b))
+        XCTAssertTrue(res.revision.parents.contains(edited), "\(res.revision.parents) keeps \(edited)")
+        XCTAssertTrue(res.revision.parents.contains(review.remoteHead))
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(try a.store.heads(doc: d).first?.rev, res.revision.rev, "A fast-forwards to the resolution")
+        XCTAssertEqual(Array(r.a.received.values), [.committed])
+        XCTAssertEqual(try SyncReviewLedger(store: a.store, adapter: a.adapter).pending(), [])
+    }
 }
