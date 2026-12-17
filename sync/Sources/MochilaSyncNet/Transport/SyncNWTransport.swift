@@ -161,6 +161,14 @@ public final class SyncNWConnector: SyncConnector, @unchecked Sendable {
     private let lock = NSLock()
     private var listener: NWListener?
     private var live: [ObjectIdentifier: SyncNWTransport] = [:]
+    private var pendingHandshakes = 0
+    /// Unauthenticated inbound connections handshaking at once; the excess is closed at once.
+    public static let maxPendingHandshakes = 8
+    /// An inbound handshake that has not finished by then is closed (a LAN host cannot park connections).
+    var handshakeTimeout: TimeInterval = 10
+
+    /// Inbound handshakes in progress (tests).
+    var handshaking: Int { lock.withLock { pendingHandshakes } }
 
     public init(identity: SyncLocalIdentity, listenHost: String? = nil) {
         self.identity = identity
@@ -242,9 +250,26 @@ public final class SyncNWConnector: SyncConnector, @unchecked Sendable {
                 connection.cancel()
                 return
             }
+            let admitted: Bool = self.lock.withLock {
+                guard self.pendingHandshakes < Self.maxPendingHandshakes else { return false }
+                self.pendingHandshakes += 1
+                return true
+            }
+            guard admitted else { return connection.cancel() }
+            let pending = Once()
+            let settle: @Sendable () -> Void = { [weak self] in
+                if pending.claim() { self?.lock.withLock { self?.pendingHandshakes -= 1 } }
+            }
+            self.queue.asyncAfter(deadline: .now() + self.handshakeTimeout) {
+                if pending.claim() {
+                    self.lock.withLock { self.pendingHandshakes -= 1 }
+                    connection.cancel()
+                }
+            }
             connection.stateUpdateHandler = { [weak self] state in
                 switch state {
                 case .ready:
+                    settle()
                     let peer = SyncTLS.peer(of: connection)
                     // The verify block already ran; check again on the finished handshake.
                     guard let pin = peer.pin, peer.tls13, isAcceptable(pin), let self else {
@@ -255,7 +280,10 @@ public final class SyncNWConnector: SyncConnector, @unchecked Sendable {
                 case .failed, .waiting:
                     // A refused handshake can park an inbound connection in .waiting: close it so the client's first
                     // read fails (untrustedPeer) instead of waiting for the idle timeout.
+                    settle()
                     connection.cancel()
+                case .cancelled:
+                    settle()
                 default:
                     break
                 }
