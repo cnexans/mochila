@@ -382,6 +382,17 @@ internal class SessionRunner(
         private val CAPTURE_LOCK = Any()
         private val BINARY_INTERRUPTS = setOf(SyncMessageType.END, SyncMessageType.ERROR, SyncMessageType.CANCEL, SyncMessageType.SCOPE)
 
+        /** The peer's narrowed roots with each recursive flag capped by this device's own root of the same ID. */
+        fun narrowed(theirs: List<SyncMessage.SubscribeRoot>, mine: List<SyncMessage.SubscribeRoot>): List<SyncMessage.SubscribeRoot> =
+            theirs.map { r -> SyncMessage.SubscribeRoot(r.id, r.recursive && (mine.firstOrNull { it.id == r.id }?.recursive ?: true)) }
+
+        /**
+         * The bytes of a plan's objects, saturating: each entry is at most 2^53-1, so a long list of them would wrap an
+         * unchecked sum negative. A saturated total never fits, so the capacity check defers the plan.
+         */
+        fun total(objects: List<SyncMessage.ObjectEntry>): Long =
+            objects.fold(0L) { acc, o -> SyncDefaultCapacityEstimator.add(acc, o.bytes) }
+
         fun effective(g: SyncGrant): List<SyncMessage.SubscribeRoot> {
             val byId = HashMap<WireUuid, Boolean>()
             for (r in g.outgoing + g.incoming) byId[r.id] = (byId[r.id] ?: false) || r.recursive
@@ -425,12 +436,14 @@ internal class SessionRunner(
         while (true) {
             when (val m = message(SyncSessionState.STATEMENT)) {
                 is SyncMessage.Roots -> {
-                    if (rootsDone || sub != null || st.proposal != null || st.active != null) bad()
+                    if (rootsDone || sub != null || st.proposal != null || st.active != null ||
+                        rootEntries.size + m.entries.size > config.maxPeerEntries) bad()
                     rootEntries += m.entries
                     rootsDone = m.last
                 }
                 is SyncMessage.Subscribe -> {
-                    if (subDone || (sub != null && sub.first != m.epoch)) bad()
+                    if (subDone || (sub != null && sub.first != m.epoch) ||
+                        (sub?.second?.size ?: 0) + m.roots.size > config.maxPeerEntries) bad()
                     val roots = (sub?.second ?: emptyList()) + m.roots
                     sub = m.epoch to roots
                     subDone = m.last
@@ -492,10 +505,17 @@ internal class SessionRunner(
         save(g.copy(state = SyncGrantState.REVOKED, updatedAtMillis = session.clock.nowMillis()))
     }
 
+    /**
+     * True when every root of [list] lies inside [other] without widening recursion: the same ID listed there with
+     * recursion if [list] asks for it, or a document below one of [other]'s recursive roots (whose descendants are then
+     * covered too). A peer can therefore never turn a non-recursive selection recursive by narrowing.
+     */
     private fun covered(list: List<SyncMessage.SubscribeRoot>, other: List<SyncMessage.SubscribeRoot>): Boolean {
-        val ids = other.map { it.id }.toSet()
-        val docs = adapter.documents(other).toSet()
-        return list.all { it.id in ids || it.id in docs }
+        val below = adapter.documents(other.filter { it.recursive }).toSet()
+        return list.all { r ->
+            val o = other.firstOrNull { it.id == r.id }
+            (o != null && (o.recursive || !r.recursive)) || r.id in below
+        }
     }
 
     private suspend fun select(): Boolean {
@@ -530,7 +550,8 @@ internal class SessionRunner(
                     if (mineCovered && (!theirsCovered || a0.epoch < t.first)) {
                         // Keep mine; the peer adopts it.
                     } else if (theirsCovered) {
-                        adopt(SyncGrant(peer, t.first, t.second, emptyList(), SyncGrantState.ACTIVE, now))
+                        // Never widen: each adopted root keeps this device's recursion (a root only ever narrows).
+                        adopt(SyncGrant(peer, t.first, narrowed(t.second, mine), emptyList(), SyncGrantState.ACTIVE, now))
                         (store as? SqlSyncStore)?.deleteGrant(peer, a0.epoch)
                     } else {
                         revokeLocally(a0.epoch)
@@ -641,8 +662,11 @@ internal class SessionRunner(
         val list = myHeads.keys.sorted().map { d -> myHeads[d]!!.let { SyncMessage.HeadEntry(d, it.rev, it.kind, it.digest) } }
         pages(list).let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Heads(page, i == ps.size - 1)) } }
         var done = false
+        var count = 0
         while (!done) {
             val h = message(SyncSessionState.HEADS) as? SyncMessage.Heads ?: throw SessionStop.Send(SyncErrorCode.PROTOCOL)
+            count += h.entries.size
+            if (count > config.maxPeerEntries) throw SessionStop.Send(SyncErrorCode.PROTOCOL)
             for (e in h.entries) {
                 if (theirHeads.containsKey(e.doc)) continue
                 if (e.doc !in scopeDocs && store.heads(e.doc).isNotEmpty()) continue
@@ -745,7 +769,8 @@ internal class SessionRunner(
                 send(SyncMessage.History(m.doc, r.rev, r.parents, r.digest))
             }
             is SyncMessage.Plan -> {
-                if (openPlan != null || m.epoch != epoch || m.mode != SyncPlanMode.APPLY || peerPlans.any { it.plan.id == m.id } || peerPlanned) bad()
+                if (openPlan != null || m.epoch != epoch || m.mode != SyncPlanMode.APPLY || peerPlans.any { it.plan.id == m.id } || peerPlanned ||
+                    peerPlans.size >= config.maxPeerPlans) bad()
                 if (m.doc !in scopeDocs && (store.heads(m.doc).isNotEmpty() || !couldAdmitNew(m.doc))) {
                     throw SessionStop.Send(SyncErrorCode.UNAUTHORIZED)
                 }
@@ -753,14 +778,14 @@ internal class SessionRunner(
             }
             is SyncMessage.Objects -> {
                 val open = openPlan ?: bad()
-                if (open.plan.id != m.id) bad()
+                if (open.plan.id != m.id || open.objects.size + m.entries.size > config.maxPeerEntries) bad()
                 open.objects += m.entries
                 if (open.objects.map { it.hash }.toSet().size != open.objects.size) bad()
                 if (m.last) {
                     peerPlans += open
                     openPlan = null
                     event(SyncSessionEvent.Planned(open.plan.id, open.plan.doc, SyncPlanDirection.INCOMING, open.plan.mode,
-                        open.objects.sumOf { it.bytes }))
+                        total(open.objects)))
                 }
             }
             is SyncMessage.Planned -> {
@@ -815,7 +840,7 @@ internal class SessionRunner(
             send(p.plan)
             pages(p.objects).let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Objects(p.plan.id, page, i == ps.size - 1)) } }
             (store as? SqlSyncStore)?.savePlan(SyncStoredPlan(p.plan, peer, SyncPlanDirection.OUTGOING, "queued"))
-            event(SyncSessionEvent.Planned(p.plan.id, p.plan.doc, SyncPlanDirection.OUTGOING, SyncPlanMode.APPLY, p.objects.sumOf { it.bytes }))
+            event(SyncSessionEvent.Planned(p.plan.id, p.plan.doc, SyncPlanDirection.OUTGOING, SyncPlanMode.APPLY, total(p.objects)))
         }
         return out
     }
@@ -828,7 +853,7 @@ internal class SessionRunner(
 
     private suspend fun capacity(): Boolean {
         val epoch = this.epoch ?: return false
-        val costs = peerPlans.map { p -> SyncPlanCost(p.plan.id, p.objects, SyncApplyCost(0, 0, p.objects.sumOf { it.bytes })) }
+        val costs = peerPlans.map { p -> SyncPlanCost(p.plan.id, p.objects, SyncApplyCost(0, 0, total(p.objects))) }
         val sizes = HashMap<Sha256Hex, Long>()
         peerPlans.forEach { p -> p.objects.forEach { sizes[it.hash] = it.bytes } }
         val local = ctx.estimator.estimate(costs, { heldBytes(it, sizes[it] ?: 0) }, ctx.freeSpace.freeBytes())
@@ -845,12 +870,19 @@ internal class SessionRunner(
         val authorized = hashSetOf(p.plan.manifestHash)
         val sizes = p.objects.associate { it.hash to it.bytes }
         fun bad(): Nothing = throw SessionStop.Send(SyncErrorCode.PROTOCOL)
+        // The offset of each hash's first WANT in this plan. Each object streams once; the only second WANT is the
+        // receiver's one restart from 0 after a resumed prefix failed verification (WIRE «Planning and receipts» 2).
+        val wanted = HashMap<Sha256Hex, Long>()
+        val restarted = HashSet<Sha256Hex>()
         while (true) {
             when (val m = message(SyncSessionState.SERVING)) {
                 is SyncMessage.Want -> {
                     val size = sizes[m.hash]
                     if (m.hash !in authorized || size == null) throw SessionStop.Send(SyncErrorCode.UNAUTHORIZED)
                     if (m.offset > size) bad()
+                    val first = wanted[m.hash]
+                    if (first == null) wanted[m.hash] = m.offset
+                    else if (first == 0L || m.offset != 0L || !restarted.add(m.hash)) bad()
                     if (!epochStillActive()) stopForLocalScopeChange()
                     if (m.hash == p.plan.manifestHash) authorized += sizes.keys
                     send(SyncMessage.DataHeader(m.hash, m.offset, size - m.offset))

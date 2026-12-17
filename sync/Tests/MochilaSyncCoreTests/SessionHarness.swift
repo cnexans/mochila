@@ -44,6 +44,7 @@ final class TestPeer {
     var adapterVersion = 1
     var maxObjectBytes = 1 << 31
     var maxManifestBytes = SyncSessionConfiguration.defaultMaxManifestBytes
+    var maxPeerEntries = SyncSessionConfiguration.defaultMaxPeerEntries
 
     init(_ name: String, root: URL) throws {
         self.name = name
@@ -62,7 +63,7 @@ final class TestPeer {
 
     func session(clock: SyncClock = SyncSystemClock()) -> SyncSession {
         let config = SyncSessionConfiguration(app: app, adapterVersion: adapterVersion, maxObjectBytes: maxObjectBytes,
-                                              maxManifestBytes: maxManifestBytes, localPin: pin)
+                                              maxManifestBytes: maxManifestBytes, localPin: pin, maxPeerEntries: maxPeerEntries)
         let ctx = SyncSessionContext(configuration: config, store: store, adapter: adapter,
                                      estimator: SyncDefaultCapacityEstimator(safetyReserveBytes: 0), freeSpace: free, hooks: hooks,
                                      stagingDirectory: staging)
