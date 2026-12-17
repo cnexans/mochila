@@ -17,8 +17,10 @@ code path for the Bonjour pairs for when it is enabled; the fake world's Apple d
 
 Each direction (`ab`, then `ba` with the roles swapped) runs the same scenario: seed both libraries (different
 content), turn sync on, pair, offer one document from A and approve it on B, wait for «Al día», verify, edit on A and
-sync, verify, edit on B and sync, verify, sync again and expect zero document bytes, then revoke from B, edit on A and
-verify that B did not change. Lienzo adds: an agent batch on a board with permission «confirm» (Mac CLI) that must not
+sync, verify, edit on B and sync, verify, sync again and expect zero document bytes, pause A and edit on it (B unchanged
+and no session for `--pause-wait` seconds), resume and sync, verify, then revoke from B, edit on A and verify that B did
+not change. «Qué sincronizar» must show the capacity lines before approval; with `--free-mb N` A must show `Libres N MB`,
+and an N too small for the document must block approval («Sin espacio»), which ends that direction. Lienzo adds: an agent batch on a board with permission «confirm» (Mac CLI) that must not
 travel until accepted, and a move of the selected child board into an unselected parent (B keeps the detached child
 with a notice; the destination's title appears neither in B's database nor in its diagnostics). The pending-batch check
 is skipped when A is an emulator (the agent CLI and MCP run on the Mac only).
@@ -69,9 +71,10 @@ says the app is up. The exchange directory is `/private/tmp/mochila-e2e-<run>-<r
 | `startCode` | | `code` (six digits shown) |
 | `confirm` | `accept` | `code`; fails with the reason shown when pairing fails |
 | `peers` | | `pins` of the paired devices |
-| `offer` | `peer`, `title` | (select the document in «Qué sincronizar», «Revisar acceso», approve) |
-| `accept` | `peer` | (approve the other device's proposal) |
-| `syncNow` | `peer` | |
+| `offer` | `peer`, `title` | `capacity` (the lines shown before approval), `blocked` when «Sin espacio» (not approved) |
+| `accept` | `peer`, `title` | (open «Elegir contenido», keep the offered item ticked, «Revisar acceso» → «Aprobar») |
+| `syncNow` | `peer`, `optional` | `skipped` when `optional` and there is no «Sincronizar ahora» (nothing shared) |
+| `pause` | `peer`, `paused` | («Pausar» / «Reanudar») |
 | `waitUpToDate` | `peer`, `allowPending` | `title` |
 | `revoke` | `peer`, `title` | (Apple: deselect and save; Android: «Quitar acceso») |
 | `seed`, `edit` | `ops` | Android only: the operations run in the app's process |

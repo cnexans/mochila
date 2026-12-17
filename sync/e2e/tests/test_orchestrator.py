@@ -495,6 +495,10 @@ class FakeScenarioTests(unittest.TestCase):
                 self.assertIn(f"{pair}/{d} repeat moves zero document bytes", names)
                 self.assertIn(f"{pair}/{d} revoked: B unchanged after A edits", names)
                 self.assertIn(f"{pair}/{d} revoked: A offers no «Sincronizar ahora»", names)
+                self.assertIn(f"{pair}/{d} capacity shown before approval", names)
+                self.assertIn(f"{pair}/{d} paused: an edit on A does not reach B", names)
+                self.assertIn(f"{pair}/{d} paused: no sync session while paused", names)
+                self.assertIn(f"{pair}/{d} resumed: «E2E Cuaderno» identical on both sides", names)
         shots = list(art.glob("*/libreta/mac-android/ba/steps/*-android-showQR.png"))
         self.assertTrue(shots, "a screenshot per step")
         for pair in ("mac-ipad", "ipad-ipad"):
@@ -566,6 +570,19 @@ class FakeScenarioTests(unittest.TestCase):
         self.assertEqual(checks["ipad-android/ab revoked: B unchanged after A edits"], "pass")
         self.assertEqual(checks["ipad-android/ab scenario"], "fail")
         self.assertIn("FAILURE: step edit-on-a", next(art.glob("*/libreta/ipad-android/ab/failure.txt")).read_text())
+        shutil.rmtree(art)
+
+    def test_free_space_override_is_shown_and_low_space_blocks_approval(self):
+        code, out, art = run("--app", "libreta", "--pairs", "mac-android", "--directions", "ab", "--free-mb", "7")
+        checks = {c["name"]: c["status"] for c in self.summary(art, "libreta")["checks"]}
+        self.assertEqual(code, 0, out)
+        self.assertEqual(checks["mac-android/ab free space override shown (7 MB)"], "pass")
+        shutil.rmtree(art)
+        code, out, art = run("--app", "libreta", "--pairs", "mac-android", "--directions", "ab", "--free-mb", "1")
+        checks = {c["name"]: c["status"] for c in self.summary(art, "libreta")["checks"]}
+        self.assertEqual(code, 0, out)
+        self.assertEqual(checks["mac-android/ab low space blocks approval («Sin espacio»)"], "pass")
+        self.assertNotIn("mac-android/ab first-sync: «E2E Cuaderno» identical on both sides", checks)
         shutil.rmtree(art)
 
     def test_list_and_clean(self):

@@ -176,6 +176,7 @@ final class SyncE2ESession {
         case "syncNow": return try syncNow(peer, optional: a["optional"] as? Bool ?? false)
         case "waitUpToDate": return try waitUpToDate(peer, allowPending: a["allowPending"] as? Bool ?? false, timeout)
         case "revoke": return try revoke(peer, title: a["title"] as? String ?? "")
+        case "pause": return try pause(peer, paused: a["paused"] as? Bool ?? true)
         case "status": return try status(peer)
         case "screenshot": return [:]
         case "quit":
@@ -313,11 +314,31 @@ final class SyncE2ESession {
         _ = try wait(SyncAccessibilityID.selectionPrimary, 15)
     }
 
+    /// Ticks the document, reads «Qué sincronizar»'s capacity lines (shown before approval) and approves. With a
+    /// device short of space («Sin espacio») it answers `blocked` without approving.
     private func offer(_ pin: String, title: String) throws -> [String: Any] {
         try openSelection(pin)
         click(try selectionItem(title))
+        let local = element(SyncAccessibilityID.selectionCapacityLocal)
+        _ = local.waitForExistence(timeout: 10)
+        let capacity = [SyncAccessibilityID.selectionCapacityLocal, SyncAccessibilityID.selectionCapacityRemote]
+            .map(element).filter(\.exists)
+            .map { e -> [String: Any] in ["text": e.label, "ready": (e.value as? String) != "short"] }
+        if capacity.contains(where: { $0["ready"] as? Bool == false }) || element(SyncAccessibilityID.selectionDeficit).exists {
+            return ["capacity": capacity, "blocked": true]
+        }
         try saveSelection()
-        return [:]
+        return ["capacity": capacity]
+    }
+
+    /// «Pausar» / «Reanudar» on the device's status screen.
+    private func pause(_ pin: String, paused: Bool) throws -> [String: Any] {
+        try openDevice(pin)
+        let button = try wait(SyncAccessibilityID.statusPause, 15)
+        let want = paused ? "Reanudar" : "Pausar"
+        if text(button) != want { click(button) }
+        guard waitUntil(10, { self.text(button) == want }) else { throw Failure("«\(want)» did not appear («\(text(button))»)") }
+        return ["paused": paused]
     }
 
     /// Approves the other device's proposal. The status screen only says «Hay una selección sin aprobar» with «Elegir

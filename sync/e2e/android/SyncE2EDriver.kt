@@ -191,8 +191,26 @@ abstract class SyncE2EDriver {
             val item = proposal(p, 30_000).outgoing.firstOrNull { it.title == title }
                 ?: throw StepFailure("«$title» is not offered in «Qué sincronizar»")
             if (!item.selected) act(SyncServiceAction.ToggleSelection(p, item.id, false))
-            act(SyncServiceAction.ApproveSelection(p))
-            JSONObject()
+            // The capacity lines «Qué sincronizar» shows before approval (same text as the Apple screens).
+            val ready = runCatching { await(10_000, "capacity") { s -> s.proposals.firstOrNull { it.peer == p }?.takeIf { it.local != null } } }
+                .getOrNull() ?: proposal(p, 1_000)
+            val capacity = JSONArray()
+            for (c in listOfNotNull(ready.local, ready.remote)) {
+                capacity.put(JSONObject().put("ready", c.ready)
+                    .put("text", "${c.deviceName} · Descarga ${c.downloadMB} MB · Necesita ${c.peakMB} MB · Libres ${c.freeMB} MB"))
+            }
+            if (!ready.canApprove && ready.local != null) {
+                JSONObject().put("capacity", capacity).put("blocked", true) // «Sin espacio»: nothing is approved
+            } else {
+                act(SyncServiceAction.ApproveSelection(p))
+                JSONObject().put("capacity", capacity)
+            }
+        }
+        "pause" -> {
+            val want = a.optBoolean("paused", true)
+            act(SyncServiceAction.SetPaused(want))
+            await(10_000, if (want) "paused" else "resumed") { s -> s.paused.takeIf { it == want } }
+            JSONObject().put("paused", want)
         }
         "accept" -> {
             val p = pin(a.optString("peer"))

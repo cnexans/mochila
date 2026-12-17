@@ -772,6 +772,8 @@ class Ctx:
     inject: str | None = None
     timeout: float = 180
     pairing: str = "qr"
+    free_mb: str | None = None
+    pause_wait: float = 15
     checkpoint_n: int = 0
     peer_of: dict = dataclasses.field(default_factory=dict)
     soft_failures: list = dataclasses.field(default_factory=list)
@@ -955,7 +957,9 @@ def scenario(ctx: Ctx):
     pair(ctx)
     if ctx.inject == "wrong-pin":
         return  # pairing must have failed before this point
-    a.send("offer", {"peer": ctx.peer_of[a.role], "title": shared})
+    offered = a.send("offer", {"peer": ctx.peer_of[a.role], "title": shared})
+    if not capacity_checks(ctx, offered):
+        return  # the low-space case ends here: nothing may be approved
     b.send("accept", {"peer": ctx.peer_of[b.role], "title": shared}, ctx.timeout)
     both(lambda: a.send("waitUpToDate", {"peer": ctx.peer_of[a.role]}, ctx.timeout),
          lambda: b.send("waitUpToDate", {"peer": ctx.peer_of[b.role]}, ctx.timeout))
@@ -982,6 +986,8 @@ def scenario(ctx: Ctx):
     else:
         ctx.check("repeat moves zero document bytes", repeat == 0, f"{repeat} bytes", a.label, "repeat")
 
+    pause_scenario(ctx, titles)
+
     if app == "lienzo":
         lienzo_scenarios(ctx, titles)
 
@@ -996,6 +1002,54 @@ def scenario(ctx: Ctx):
     after = checkpoint(ctx, "after-revoke")[b.role]
     ctx.check("revoked: B unchanged after A edits", summarize(app, before, shared) == summarize(app, after, shared),
               "B's copy changed", b.label, "after-revoke")
+
+
+FREE_MB_RE = re.compile(r"\bLibres (\d+) MB\b")
+
+
+def capacity_checks(ctx: Ctx, offered: dict) -> bool:
+    """«Qué sincronizar» shows the space needed and free on both devices before approval (PRD storage case); with
+    `--free-mb N` the offering device must report exactly N MB free (the Debug override took effect). The offer step
+    does not approve when a device lacks space («Sin espacio») and answers `blocked`; that is expected only with a
+    `--free-mb` too small for the document. Returns whether the scenario can go on."""
+    a = ctx.a
+    capacity = offered.get("capacity") or []
+    ctx.check("capacity shown before approval", any(c.get("text") for c in capacity),
+              f"capacity lines: {capacity}", a.label, "offer", soft=True)
+    if ctx.free_mb:
+        shown = [int(m.group(1)) for c in capacity for m in [FREE_MB_RE.search(c.get("text") or "")] if m]
+        ctx.check(f"free space override shown ({ctx.free_mb} MB)", int(ctx.free_mb) in shown,
+                  f"free MB shown: {shown}", a.label, "offer", soft=True)
+    if not offered.get("blocked"):
+        return True
+    ctx.check("low space blocks approval («Sin espacio»)", bool(ctx.free_mb),
+              f"approval blocked without a --free-mb override: {capacity}", a.label, "offer")
+    return False
+
+
+def session_lines(text: str) -> int:
+    return len(DOC_BYTES_RE.findall(text))
+
+
+def pause_scenario(ctx: Ctx, titles: list[str]):
+    """«Pausar» on A: an edit on A does not travel while paused (B unchanged, no new session in either diagnostics);
+    after «Reanudar» a round brings both sides together again."""
+    a, b = ctx.a, ctx.b
+    a.send("pause", {"peer": ctx.peer_of[a.role], "paused": True})
+    before = checkpoint(ctx, "paused")[b.role]
+    sessions = session_lines(a.diagnostics()) + session_lines(b.diagnostics())
+    edit(ctx, a, edits(ctx.app.name, "A", 4), "edit-while-paused")
+    time.sleep(ctx.pause_wait)
+    after = checkpoint(ctx, "paused-after-edit")[b.role]
+    ctx.check("paused: an edit on A does not reach B",
+              all(summarize(ctx.app.name, before, t) == summarize(ctx.app.name, after, t) for t in titles),
+              "B's copy changed while A was paused", b.label, "paused", soft=True)
+    now = session_lines(a.diagnostics()) + session_lines(b.diagnostics())
+    ctx.check("paused: no sync session while paused", now == sessions, f"{now - sessions} session(s)", a.label,
+              "paused", soft=True)
+    a.send("pause", {"peer": ctx.peer_of[a.role], "paused": False})
+    sync_round(ctx, a, "resumed")
+    verify_same(ctx, "resumed", titles)
 
 
 def lienzo_scenarios(ctx: Ctx, titles: list[str]):
@@ -1322,6 +1376,8 @@ class FakeSide(Side):
     def edits_on_host(self) -> bool:
         return self.platform != "android"
 
+    config: dict | None = None
+
     def start(self, config):
         self.config = config
 
@@ -1419,8 +1475,20 @@ class FakeSide(Side):
         return next(d for d in self._others() if d.pin == pin)
 
     def _step_offer(self, a, t):
-        self._peer(a["peer"])
+        peer = self._peer(a["peer"])
         self.dev.grants.setdefault(a["peer"], set()).add(a["title"])
+        free = int((self.config or {}).get("freeMB") or 51200)
+        capacity = [{"text": f"{n} · Descarga 1 MB · Necesita 2 MB · Libres {free} MB", "ready": free >= 2}
+                    for n in (self.role, peer.role)]
+        if free < 2:
+            self.dev.grants[a["peer"]].discard(a["title"])  # «Sin espacio»: nothing is approved
+            return {"capacity": capacity, "blocked": True}
+        return {"capacity": capacity}
+
+    def _step_pause(self, a, t):
+        self._peer(a["peer"])
+        self.dev.paused = bool(a.get("paused", True))
+        return {"paused": self.dev.paused}
 
     def _step_accept(self, a, t):
         peer = self._peer(a["peer"])
@@ -1754,7 +1822,8 @@ class Runner:
         a = self.make_side(a_role, nets[a_role], artifacts, f"A={a_role}")
         b = self.make_side(b_role, nets[b_role], artifacts, f"B={b_role}")
         ctx = Ctx(self.app, pair_name, direction, a, b, nets, self.report, artifacts, self.args.inject, self.args.step_timeout,
-                  pairing=getattr(self.args, "pairing", "qr"))
+                  pairing=getattr(self.args, "pairing", "qr"), free_mb=self.args.free_mb,
+                  pause_wait=0 if self.args.driver == "fake" else getattr(self.args, "pause_wait", 15))
         print(f"\n== {self.app.name} {pair_name} {direction}: A={a_role} B={b_role}", flush=True)
         started = []
         interrupted = False
@@ -1857,6 +1926,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--base-port", type=int, default=47310)
     run.add_argument("--free-mb", help="Debug override of the free space both sides report (MOCHILA_SYNC_FREE_MB)")
     run.add_argument("--step-timeout", type=float, default=180)
+    run.add_argument("--pause-wait", type=float, default=15, help="seconds to watch for traffic while A is paused")
     run.add_argument("--lock-wait", type=float, default=5400)
     run.add_argument("--skip-build", action="store_true")
     run.add_argument("--keep-devices", action="store_true", help="keep exchange directories (and libraries) afterwards")
