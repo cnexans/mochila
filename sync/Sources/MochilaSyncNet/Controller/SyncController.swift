@@ -153,12 +153,18 @@ public final class SyncController: SyncService {
         }
         guard poll == nil else { return }
         let interval = UInt64(dependencies.changePollInterval * 1e9)
+        // Seed the baseline now: a poll task may first run long after it is created (a busy main actor), and seeding
+        // from its first read would silently swallow every write made in between (SyncControllerTests flake).
+        if lastGeneration == nil { lastGeneration = try? adapter?.generation() }
         poll = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: interval)
                 guard let self, !Task.isCancelled else { return }
                 guard let g = try? self.adapter?.generation() else { continue }
-                if let last = self.lastGeneration, g != last { self.localWrite() }
+                if let last = self.lastGeneration, g != last {
+                    self.dependencies.diagnostics.record("write", [("poll", .flag(true))])
+                    self.localWrite()
+                }
                 self.lastGeneration = g
             }
         }
