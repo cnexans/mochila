@@ -21,7 +21,7 @@ struct LienzoCommand: ParsableCommand {
             TreeCommand.self, LsCommand.self, CatCommand.self, NeighborsCommand.self, BacklinksCommand.self, PathCommand.self,
             LayoutCommand.self, ApplyCommand.self, ImportCommand.self, ExportCommand.self, SearchCommand.self,
             ActivityCommand.self, UndoCommand.self, BatchesCommand.self, AcceptCommand.self, DiscardCommand.self,
-            WatchCommand.self, OpenCommand.self, MCPCommand.self, SkillCommand.self, VersionCommand.self,
+            WatchCommand.self, OpenCommand.self, MCPCommand.self, SkillCommand.self, VersionCommand.self, SyncCommand.self, TrashCommand.self,
         ])
 }
 
@@ -69,7 +69,7 @@ struct MCPCommand: ParsableCommand {
 enum ArgumentRewriter {
     /// Options of the CLI that take no value (a `-…` token after them is not their value).
     static let flags: Set<String> = [
-        "--directed", "--dry-run", "--full", "--no-fetch", "--out", "--with-board", "--with-children",
+        "--directed", "--dry-run", "--full", "--no-fetch", "--out", "--with-assets", "--with-board", "--with-children",
         "--help", "-h", "--version",
     ]
 

@@ -16,4 +16,16 @@ final class SyncTypesTests: XCTestCase {
             XCTAssertNil(ItemKind.fromSyncTypeID(id))
         }
     }
+
+    func testStructuralTypes() throws {
+        let file = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("conformance/sync-structural-types.txt")
+        let expected = try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init)
+        XCTAssertEqual(SyncStructuralType.allCases.map { $0.syncTypeID }.sorted(), expected)
+        for t in SyncStructuralType.allCases { XCTAssertEqual(SyncStructuralType.fromSyncTypeID(t.syncTypeID), t) }
+        // Structural and element IDs never overlap; the child-board card is not the root.
+        XCTAssertTrue(Set(expected).isDisjoint(with: ItemKind.allCases.map(\.syncTypeID)))
+        for id in ["lienzo.board.v1", "lienzo.root.v2", "libreta.folder.v1"] { XCTAssertNil(SyncStructuralType.fromSyncTypeID(id)) }
+    }
 }

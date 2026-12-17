@@ -1,0 +1,83 @@
+package dev.lienzo.sync
+
+import dev.lienzo.core.LienzoStore
+import dev.lienzo.core.syncExecute
+import dev.lienzo.core.syncQuery
+import dev.lienzo.core.syncTransaction
+import dev.mochila.sync.Sha256Hex
+import dev.mochila.sync.SyncSql
+import dev.mochila.sync.SyncSqlRow
+import dev.mochila.sync.SyncSqlValue
+import dev.mochila.sync.WireUuid
+
+/**
+ * Logical UUIDs of boards, cards and connections (twin of SyncIDs.swift). Created idempotently by [enable], never by a
+ * migration. One logical ID per local ID and kind, and the reverse.
+ */
+class LienzoSyncIds(val store: LienzoStore) {
+    enum class Kind(val raw: String) { BOARD("board"), ITEM("item"), CONNECTION("connection") }
+
+    fun enable() {
+        store.syncTransaction { for (sql in SCHEMA) store.syncExecute(sql) }
+    }
+
+    fun logical(kind: Kind, local: String): WireUuid? =
+        (store.syncQuery("SELECT logical FROM lienzo_sync_ids WHERE kind = ? AND local = ?", listOf(kind.raw, local))
+            .firstOrNull()?.values?.firstOrNull() as? String)?.let { WireUuid.parse(it) }
+
+    /** The logical ID of [local], allocating a random one on first use. */
+    fun logicalOrCreate(kind: Kind, local: String): WireUuid =
+        logical(kind, local) ?: WireUuid.random().also { map(kind, local, it) }
+
+    fun local(kind: Kind, logical: WireUuid): String? =
+        store.syncQuery("SELECT local FROM lienzo_sync_ids WHERE kind = ? AND logical = ?", listOf(kind.raw, logical.value))
+            .firstOrNull()?.values?.firstOrNull() as? String
+
+    fun map(kind: Kind, local: String, logical: WireUuid) {
+        store.syncTransaction {
+            store.syncExecute("INSERT INTO lienzo_sync_ids (kind, local, logical) VALUES (?, ?, ?)", listOf(kind.raw, local, logical.value))
+        }
+    }
+
+    internal fun saveObject(hash: Sha256Hex, data: ByteArray) {
+        store.syncExecute("INSERT OR IGNORE INTO lienzo_sync_objects (hash, data) VALUES (?, ?)", listOf(hash.value, data))
+    }
+
+    internal fun obj(hash: Sha256Hex): ByteArray? =
+        store.syncQuery("SELECT data FROM lienzo_sync_objects WHERE hash = ?", listOf(hash.value)).firstOrNull()?.values?.firstOrNull() as? ByteArray
+
+    companion object {
+        val SCHEMA = listOf(
+            "CREATE TABLE IF NOT EXISTS lienzo_sync_ids (\n    kind TEXT NOT NULL,\n    local TEXT NOT NULL,\n    logical TEXT NOT NULL,\n    PRIMARY KEY (kind, local)\n)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS lienzo_sync_ids_logical ON lienzo_sync_ids(kind, logical)",
+            "CREATE TABLE IF NOT EXISTS lienzo_sync_objects (\n    hash TEXT PRIMARY KEY,\n    data BLOB NOT NULL\n)",
+        )
+    }
+}
+
+/** [SyncSql] over the library connection, so engine rows commit with the board rows the adapter writes. */
+class LienzoSyncSql(val store: LienzoStore) : SyncSql {
+    override fun execute(sql: String, args: List<SyncSqlValue>): Int = store.syncExecute(sql, args.map(::lienzo))
+
+    override fun query(sql: String, args: List<SyncSqlValue>): List<SyncSqlRow> =
+        store.syncQuery(sql, args.map(::lienzo)).map { row -> SyncSqlRow(row.columns, row.values.map(::sync)) }
+
+    override fun <T> transaction(body: () -> T): T = store.syncTransaction(body)
+
+    private fun lienzo(v: SyncSqlValue): Any? = when (v) {
+        SyncSqlValue.Null -> null
+        is SyncSqlValue.Integer -> v.value
+        is SyncSqlValue.Real -> v.value
+        is SyncSqlValue.Text -> v.value
+        is SyncSqlValue.Blob -> v.value
+    }
+
+    private fun sync(v: Any?): SyncSqlValue = when (v) {
+        null -> SyncSqlValue.Null
+        is Long -> SyncSqlValue.Integer(v)
+        is Double -> SyncSqlValue.Real(v)
+        is String -> SyncSqlValue.Text(v)
+        is ByteArray -> SyncSqlValue.Blob(v)
+        else -> SyncSqlValue.Text(v.toString())
+    }
+}

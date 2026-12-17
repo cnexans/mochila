@@ -39,6 +39,9 @@ internal sealed class SqlValue {
 internal class SqlRow(private val columns: Map<String, Int>, val values: List<SqlValue>) {
     operator fun get(name: String): SqlValue = columns[name]?.let { values[it] } ?: SqlValue.Null
 
+    /** Column names in query order. */
+    val columnNames: List<String> get() = columns.entries.sortedBy { it.value }.map { it.key }
+
     fun string(name: String): String? = when (val v = this[name]) {
         is SqlValue.TextV -> v.v
         is SqlValue.IntV -> v.v.toString()

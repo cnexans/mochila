@@ -14,3 +14,23 @@ val ItemKind.syncTypeID: String
 
 fun ItemKind.Companion.fromSyncTypeID(id: String): ItemKind? =
     ItemKind.entries.firstOrNull { it.syncTypeID == id }
+
+/**
+ * Structural sync records that are not cards (WIRE.md «Manifest and records»): the board row of a board document and
+ * its connections. `lienzo.board.v1` is the child-board CARD, distinct from the root. Keep exhaustive.
+ */
+enum class SyncStructuralType {
+    ROOT,
+    CONNECTION,
+    ;
+
+    val syncTypeID: String
+        get() = when (this) {
+            ROOT -> "lienzo.root.v1"
+            CONNECTION -> "lienzo.connection.v1"
+        }
+
+    companion object {
+        fun fromSyncTypeID(id: String): SyncStructuralType? = entries.firstOrNull { it.syncTypeID == id }
+    }
+}

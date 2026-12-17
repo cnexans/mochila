@@ -1,0 +1,118 @@
+import Foundation
+
+/// One board document as sync received it, already translated to local IDs by `LienzoSync`: the board row and the
+/// complete live set of its cards and connections. Cards inside a column carry no meaningful x/y (the column lays
+/// them out again).
+public struct SyncedBoard: Equatable, Sendable {
+    public var board: Board
+    public var items: [Item]
+    public var connections: [Connection]
+
+    public init(board: Board, items: [Item], connections: [Connection]) {
+        self.board = board
+        self.items = items
+        self.connections = connections
+    }
+}
+
+extension Writer {
+    /// Sync apply (internal API for `LienzoSync`): makes `synced.board` hold exactly `synced.items` and
+    /// `synced.connections`, preserving every ID and never converting kinds (unlike `importArchive`), in this write's
+    /// batch. Permission checks are skipped as for `maintenance`: the content was approved on the device that made it.
+    /// Coordinates and sizes go through the import sanitizers. Throws `invalid` on a structural violation (a card or
+    /// connection of another board, a column parent that is not a column of the board, nested columns, a connection
+    /// endpoint that is not a card of the board, a board card owning its own board); the caller's write then rolls back,
+    /// so nothing is published. Afterwards columns are laid out and child links rebuilt.
+    public func applySynced(_ synced: SyncedBoard) throws {
+        try maintenance { try applySyncedBoard(synced) }
+    }
+
+    private func applySyncedBoard(_ synced: SyncedBoard) throws {
+        let boardId = synced.board.id
+        func invalid(_ what: String) -> LienzoError { LienzoError(.invalid, "synced board: \(what)") }
+        var byId: [String: Item] = [:]
+        for i in synced.items {
+            guard i.boardId == boardId else { throw invalid("card of another board") }
+            guard byId.updateValue(i, forKey: i.id) == nil else { throw invalid("repeated card id") }
+        }
+        for i in synced.items {
+            if let p = i.parentItemId {
+                guard p != i.id, let column = byId[p], column.kind == .column, i.kind != .column, column.parentItemId == nil else {
+                    throw invalid("column parent")
+                }
+            }
+            if i.kind == .board || i.kind == .ref {
+                guard let target = i.content.linkedBoardId else { throw invalid("card without target") }
+                if i.kind == .board, target == boardId { throw invalid("board card owning its own board") }
+            }
+        }
+        var connectionIds: Set<String> = []
+        for c in synced.connections {
+            guard c.boardId == boardId, connectionIds.insert(c.id).inserted else { throw invalid("connection") }
+            guard c.fromId != c.toId, byId[c.fromId] != nil, byId[c.toId] != nil else { throw invalid("connection endpoint") }
+        }
+
+        // Board row: local fields (permission) stay; a parent that is missing here or would make a cycle detaches the
+        // board to the root.
+        let beforeBoard = try store.board(boardId, includeDeleted: true)
+        var board = beforeBoard ?? synced.board
+        board.title = Self.sanitizeTitle(synced.board.title)
+        board.createdAt = synced.board.createdAt
+        board.deleted = false
+        board.parentId = nil
+        if let p = synced.board.parentId, p != boardId, try store.board(p) != nil,
+           !(try store.descendantIds(of: boardId)).contains(p) {
+            board.parentId = p
+        }
+        try commit(board: board, before: beforeBoard)
+
+        // Removals first (connections, then cards), so a card moving between columns never sees a stale structure.
+        for c in try store.connections(in: boardId) where !connectionIds.contains(c.id) {
+            var n = c; n.deleted = true
+            try commit(connection: n, before: c)
+        }
+        for i in try store.items(in: boardId) where byId[i.id] == nil {
+            for c in try store.connections(of: i.id) { var n = c; n.deleted = true; try commit(connection: n, before: c) }
+            var n = i; n.deleted = true
+            try commit(item: n, before: i)
+        }
+
+        // Cards: columns first so membership targets exist.
+        let maxZ = Int(Geometry.maxIntegerField)
+        for i in synced.items.sorted(by: { ($0.kind == .column ? 0 : 1, $0.id) < ($1.kind == .column ? 0 : 1, $1.id) }) {
+            let before = try store.item(i.id, includeDeleted: true)
+            var n = i
+            n.x = Self.clampCoordinate(i.x); n.y = Self.clampCoordinate(i.y)
+            n.z = min(max(i.z, -maxZ), maxZ)
+            n.w = i.w.isFinite && i.w > 0 ? min(i.w, Geometry.maxSize) : i.kind.defaultWidth
+            if let h = i.h { n.h = h.isFinite && h > 0 ? min(h, Geometry.maxSize) : nil }
+            n.deleted = false
+            if let before {
+                n.version = before.version; n.updatedAt = before.updatedAt; n.updatedBy = before.updatedBy
+                // A card in a column keeps its derived position until the column lays it out.
+                if n.parentItemId != nil { n.x = before.x; n.y = before.y }
+            }
+            try commit(item: n, before: before)
+        }
+
+        for c in synced.connections.sorted(by: { $0.id < $1.id }) {
+            let before = try db.queryOne("SELECT \(connectionColumns) FROM connections WHERE id = ?", [c.id]).map(Connection.init(row:))
+            var n = c
+            n.deleted = false
+            if let before { n.version = before.version; n.updatedAt = before.updatedAt; n.updatedBy = before.updatedBy }
+            try commit(connection: n, before: before)
+        }
+
+        for column in synced.items where column.kind == .column { try layoutColumn(column.id) }
+        // A board card owns its target: an orphaned target (its parent had not arrived) is adopted here.
+        for card in synced.items where card.kind == .board {
+            guard let target = card.content.linkedBoardId, let child = try store.board(target) else { continue }
+            if child.parentId == nil, !(try store.descendantIds(of: target)).contains(boardId) {
+                var n = child; n.parentId = boardId
+                try commit(board: n, before: child)
+            }
+            try reindexChildLink(boardId: target)
+        }
+        try reindexChildLink(boardId: boardId)
+    }
+}

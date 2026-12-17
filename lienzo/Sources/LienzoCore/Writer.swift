@@ -44,6 +44,11 @@ public final class Writer {
 
     /// Existing batch this write records into (`LienzoStore.write(continuing:)`).
     var continuedBatch: Batch?
+    /// Boards (sync documents) whose synced rows this write changed: recorded in `sync_dirty` by `finish` while
+    /// sync tracking is on. Column-child x/y (`layoutColumn`) and the derived indexes never add to it.
+    var syncDirtyBoards: Set<String> = []
+    /// Entities this write soft-deleted, in order: `finish` groups them into trash entries (`recordTrash`).
+    var deletedInWrite: [(entity: EntityType, id: String)] = []
 
     init(store: LienzoStore, actor: String, intent: String?, continuing batchId: String? = nil) {
         self.store = store
@@ -129,6 +134,8 @@ public final class Writer {
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, [batchId, boardId, entity.rawValue, id, op.rawValue, actor, beforeJSON, afterJSON, Date()])
         changeCount += 1
+        // Undo and discard of pending work revert creations: those are not user deletions and never reach the trash.
+        if op == .delete, undoOf == nil, revertingPendingDepth == 0 { deletedInWrite.append((entity, id)) }
     }
 
     /// Writes a board row (insert or update), bumping version and recording the change.
@@ -156,6 +163,7 @@ public final class Writer {
                    op: op(beforeDeleted: before?.deleted, afterDeleted: b.deleted), before: before, after: b)
         permissionCache[b.id] = b.permission
         touchedBoards.insert(b.id)
+        syncDirtyBoards.insert(b.id)
         if let p = b.parentId { touchedBoards.insert(p) }
         if let p = before?.parentId { touchedBoards.insert(p) }
         if before == nil || before?.title != b.title || before?.deleted != b.deleted {
@@ -211,6 +219,8 @@ public final class Writer {
                    op: op(beforeDeleted: before?.deleted, afterDeleted: i.deleted), before: before, after: i)
         touchedBoards.insert(i.boardId)
         if let b = before?.boardId { touchedBoards.insert(b) }
+        syncDirtyBoards.insert(i.boardId)
+        if let b = before?.boardId { syncDirtyBoards.insert(b) }
         let oldTitle = try before.map { try store.displayTitle(of: $0) }
         let newTitle = try store.displayTitle(of: i)
         if before == nil || oldTitle != newTitle || before?.deleted != i.deleted || before?.boardId != i.boardId {
@@ -306,6 +316,8 @@ public final class Writer {
         try record(entity: .connection, id: c.id, boardId: c.boardId,
                    op: op(beforeDeleted: before?.deleted, afterDeleted: c.deleted), before: before, after: c)
         touchedBoards.insert(c.boardId)
+        syncDirtyBoards.insert(c.boardId)
+        if let b = before?.boardId { syncDirtyBoards.insert(b) }
         try reindexConnections(from: c.fromId)
         if let b = before, b.fromId != c.fromId { try reindexConnections(from: b.fromId) }
         return c
@@ -315,11 +327,36 @@ public final class Writer {
     func setStatus(_ status: BatchStatus, ofBatch id: String) throws {
         try db.run("UPDATE batches SET status = ? WHERE id = ?", [status.rawValue, id])
         modifiedOtherRows = true
+        // Accepting (or discarding) a pending batch changes the approved state sync exports for its boards.
+        for row in try db.query("""
+            SELECT board_id AS b FROM changes WHERE batch_id = ? AND board_id IS NOT NULL
+            UNION SELECT json_extract("before", '$.boardId') FROM changes WHERE batch_id = ? AND entity != 'board'
+            """, [id, id]) {
+            if let b = row.string("b") { syncDirtyBoards.insert(b) }
+        }
+    }
+
+    /// Records this write's dirty boards under one new generation (`sync_generation`), only while sync tracking is
+    /// enabled: stores that never enable sync keep the v2 tables empty.
+    private func recordSyncDirty() throws {
+        guard !syncDirtyBoards.isEmpty else { return }
+        defer { syncDirtyBoards.removeAll() }
+        guard try db.scalarInt("SELECT enabled FROM sync_tracking WHERE id = 1") != 0 else { return }
+        try db.run("UPDATE sync_generation SET generation = generation + 1 WHERE id = 1")
+        let generation = try db.scalarInt("SELECT generation FROM sync_generation WHERE id = 1")
+        for board in syncDirtyBoards.sorted() {
+            try db.run("""
+                INSERT INTO sync_dirty (board_id, generation) VALUES (?, ?)
+                ON CONFLICT(board_id) DO UPDATE SET generation = excluded.generation
+                """, [board, generation])
+        }
     }
 
     /// Called by the store before commit: refreshes wiki links and stores the batch row.
     func finish() throws {
         try refreshWikiLinks()
+        try recordTrash()
+        try recordSyncDirty()
         guard changeCount > 0 else { return }
         let status: BatchStatus = pendingByPermission ? .pending : .applied
         if var continued = continuedBatch {

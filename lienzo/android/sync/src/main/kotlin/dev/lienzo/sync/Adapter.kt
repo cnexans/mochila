@@ -1,0 +1,181 @@
+package dev.lienzo.sync
+
+import dev.lienzo.core.Actor
+import dev.lienzo.core.TrashEntry
+import dev.lienzo.core.purgeTrash
+import dev.lienzo.core.restoreTrash
+import dev.lienzo.core.trashEntryForEntity
+import dev.lienzo.core.trashList
+import dev.lienzo.core.ItemKind
+import dev.lienzo.core.LienzoStore
+import dev.lienzo.core.SyncStructuralType
+import dev.lienzo.core.setSyncTracking
+import dev.lienzo.core.syncDirtyBoards
+import dev.lienzo.core.syncGeneration
+import dev.lienzo.core.syncPendingBoards
+import dev.lienzo.core.syncTypeID
+import dev.mochila.sync.Sha256Hex
+import dev.mochila.sync.SyncAdapter
+import dev.mochila.sync.SyncAdapterException
+import dev.mochila.sync.SyncApplyCost
+import dev.mochila.sync.SyncApplyOutcome
+import dev.mochila.sync.SyncChangeFeed
+import dev.mochila.sync.SyncErrorCode
+import dev.mochila.sync.SyncExportedRevision
+import dev.mochila.sync.SyncManifest
+import dev.mochila.sync.SyncMessage
+import dev.mochila.sync.SyncNotImplemented
+import dev.mochila.sync.SyncReviewChoice
+import dev.mochila.sync.SyncReviewPreview
+import dev.mochila.sync.SyncReviewRecord
+import dev.mochila.sync.SyncRoot
+import dev.mochila.sync.SyncRootKind
+import dev.mochila.sync.SyncStagedRevision
+import dev.mochila.sync.SyncVisibility
+import dev.mochila.sync.SyncWire
+import dev.mochila.sync.WireUuid
+
+/** The Lienzo [SyncAdapter] (twin of Adapter.swift). */
+class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
+    val ids = LienzoSyncIds(store)
+
+    /** Unsaved editor state probe (CanvasModel.editingId): true defers apply. */
+    var isEditing: (boardId: String) -> Boolean = { false }
+
+    /** Creates the adapter tables and turns change capture on (idempotent; never run by a migration). */
+    fun enable() {
+        ids.enable()
+        store.setSyncTracking(true)
+    }
+
+    override val app: String get() = APP_ID
+    override val adapterVersion: Long get() = 1
+    override val supportedTypes: List<String> get() = SUPPORTED_TYPES
+
+    override fun roots(): List<SyncRoot> {
+        val library = ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, LIBRARY_LOCAL_ID)
+        val out = arrayListOf(SyncRoot(library, SyncRootKind.LIBRARY, "Lienzo", null, 0))
+        val boards = store.boards()
+        val parents = boards.mapNotNull { it.parentId }.toSet()
+        for (b in boards) {
+            out.add(
+                SyncRoot(
+                    ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, b.id),
+                    if (b.id in parents) SyncRootKind.FOLDER else SyncRootKind.DOCUMENT,
+                    b.title,
+                    b.parentId?.let { ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, it) },
+                    boardBytes(b.id),
+                ),
+            )
+        }
+        return out
+    }
+
+    private fun boardBytes(boardId: String): Long {
+        var total = 0L
+        val assets = HashSet<String>()
+        for (i in store.items(boardId)) {
+            total += (i.content.text?.toByteArray(Charsets.UTF_8)?.size ?: 0) + 256
+            assets.addAll(i.content.assetIds)
+        }
+        for (a in assets) total += store.asset(a)?.size ?: 0
+        return total
+    }
+
+    override fun documents(roots: List<SyncMessage.SubscribeRoot>): List<WireUuid> {
+        val out = java.util.TreeSet<WireUuid>()
+        for (root in roots) {
+            val local = ids.local(LienzoSyncIds.Kind.BOARD, root.id) ?: continue
+            if (local == LIBRARY_LOCAL_ID) {
+                for (b in store.boards()) out.add(ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, b.id))
+                continue
+            }
+            if (store.board(local) == null) continue
+            out.add(root.id)
+            if (root.recursive) for (d in store.descendantIds(local)) out.add(ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, d))
+        }
+        return out.toList()
+    }
+
+    override fun title(doc: WireUuid): String? =
+        ids.local(LienzoSyncIds.Kind.BOARD, doc)?.let { store.board(it, includeDeleted = true)?.title }
+
+    override fun generation(): Long = store.syncGeneration()
+
+    override fun changes(since: Long): SyncChangeFeed {
+        val current = store.syncGeneration()
+        val locals = HashSet(store.syncDirtyBoards(since))
+        if (since == 0L) locals.addAll(store.boards().map { it.id })
+        locals.removeAll(store.syncPendingBoards())
+        return SyncChangeFeed(current, locals.map { ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, it) }.sorted())
+    }
+
+    override fun export(doc: WireUuid, rev: WireUuid, parents: List<WireUuid>, author: WireUuid, visibility: SyncVisibility): SyncExportedRevision =
+        LienzoSyncExporter(store, ids).export(doc, rev, parents, author, visibility)
+
+    override fun readObject(hash: Sha256Hex, offset: Long, length: Int): ByteArray {
+        val data = ids.obj(hash) ?: if (store.asset(hash.value) != null) store.assetData(hash.value) else null
+            ?: throw SyncAdapterException(SyncErrorCode.UNAUTHORIZED, "object")
+        if (offset < 0 || length < 0 || offset > data.size) throw SyncAdapterException(SyncErrorCode.PROTOCOL, "offset")
+        val end = minOf(data.size.toLong(), offset + length).toInt()
+        return data.copyOfRange(offset.toInt(), end)
+    }
+
+    override fun holds(hash: Sha256Hex): Boolean {
+        if (ids.obj(hash) != null) return true
+        if (store.asset(hash.value) == null) return false
+        return store.assetFile(hash.value).isFile
+    }
+
+    override fun estimateApply(manifest: SyncManifest): SyncApplyCost = LienzoSyncEstimator.cost(manifest)
+
+    override fun validate(revision: SyncStagedRevision) {
+        LienzoSyncApplier(store, ids).decode(revision)
+    }
+
+    /** The engine checks [expectedHead] against its own heads; the adapter only defers on unsaved edits. */
+    override fun apply(revision: SyncStagedRevision, expectedHead: WireUuid?): SyncApplyOutcome =
+        LienzoSyncApplier(store, ids, isEditing).apply(revision)
+
+    override fun storeReviewInput(revision: SyncStagedRevision, review: SyncReviewRecord) {
+        throw SyncNotImplemented("LienzoSyncAdapter.storeReviewInput (wave 2)")
+    }
+
+    override fun reviewPreview(review: SyncReviewRecord): SyncReviewPreview =
+        SyncReviewPreview(title(review.doc) ?: "Tablero", "Versión de este dispositivo", "Versión recibida")
+
+    override fun resolve(review: SyncReviewRecord, choice: SyncReviewChoice, fork: WireUuid?) {
+        throw SyncNotImplemented("LienzoSyncAdapter.resolve (wave 2)")
+    }
+
+    override fun restore(doc: WireUuid) {
+        val local = ids.local(LienzoSyncIds.Kind.BOARD, doc) ?: return
+        if (store.board(local) != null) return
+        val entry = store.trashEntryForEntity(local) ?: throw SyncAdapterException(SyncErrorCode.INVALID_OBJECT, "restore.doc")
+        store.write(Actor.USER, "restaurar de la papelera") { it.restoreTrash(entry.id) }
+    }
+
+    override fun purge(doc: WireUuid) {
+        val local = ids.local(LienzoSyncIds.Kind.BOARD, doc) ?: return
+        store.write(Actor.USER, "vaciar papelera") { w ->
+            for (entry in store.trashList()) if (entry.entity == TrashEntry.Entity.BOARD && entry.entityId == local) w.purgeTrash(entry.id)
+        }
+    }
+
+    companion object {
+        const val APP_ID = "lienzo"
+        internal const val LIBRARY_LOCAL_ID = "library"
+
+        val SUPPORTED_TYPES: List<String> =
+            (SyncStructuralType.entries.map { it.syncTypeID } + ItemKind.entries.map { it.syncTypeID })
+                .sortedWith { a, b -> if (a == b) 0 else if (SyncWire.precedes(a, b)) -1 else 1 }
+    }
+}
+
+/** Apply cost model (M14 capacity): journal growth ~2x the record bytes plus 4 KiB per record for links/FTS rows. */
+object LienzoSyncEstimator {
+    fun cost(manifest: SyncManifest): SyncApplyCost {
+        val recordBytes = manifest.records.sumOf { it.bytes }
+        return SyncApplyCost(0, 0, 2 * recordBytes + 4096L * manifest.records.size + 65536)
+    }
+}
