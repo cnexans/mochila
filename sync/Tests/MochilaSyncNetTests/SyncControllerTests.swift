@@ -384,6 +384,36 @@ final class SyncControllerTests: XCTestCase {
         XCTAssertTrue(pad.controller.state.errors.isEmpty)
     }
 
+    /// PRD «Offline conflict»: concurrent edits from a real round become a ready review in «Revisar versiones» on
+    /// both devices (review-mode plans, STORED), never a silent report-only conflict.
+    func testADivergentRoundOpensReviewsOnBothDevices() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let mac = try device("Mac", network), pad = try device("iPad", network)
+        let doc = WireUUID.random()
+        try mac.adapter.createDoc(doc, title: "Notas")
+        let (padPin, _) = try await pairAndShare(mac, pad, doc: doc)
+        try await eventually("commit reported") { pad.committed.contains(doc) }
+        // The Mac pauses (its listener closes), so neither edit syncs before the manual round below.
+        await mac.controller.perform(.setPaused(true))
+        let note = WireUUID.random()
+        try mac.adapter.setNote(doc, note: note, text: "desde el Mac")
+        try pad.adapter.setNote(doc, note: note, text: "desde el iPad")
+        await mac.controller.perform(.syncNow(peer: padPin))
+        for d in [mac, pad] {
+            do {
+                try await eventually("review on \(d.controller.dependencies.deviceName)", timeout: 20) {
+                    d.controller.state.reviews.contains { $0.doc == doc && !$0.waiting }
+                }
+            } catch {
+                print("MAC DIAGNOSTICS\n" + mac.controller.diagnosticsLines.joined(separator: "\n"))
+                print("PAD DIAGNOSTICS\n" + pad.controller.diagnosticsLines.joined(separator: "\n"))
+                throw error
+            }
+        }
+        XCTAssertEqual(pad.controller.state.reviews.first?.peerName, "Mac")
+        XCTAssertEqual(try pad.adapter.snapshot(doc)?.contains { $0.contains("desde el iPad") }, true, "heads stay")
+    }
+
     /// PRD «First use» 4: never claim a device is current. Up to date only after a completed round with nothing left;
     /// a device that cannot be reached shows «Sin conexión» with its last contact.
     func testStatusIsPendingOrUnreachableUnlessARoundConfirmedIt() async throws {

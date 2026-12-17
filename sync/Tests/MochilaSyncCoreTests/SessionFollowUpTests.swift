@@ -79,4 +79,37 @@ final class SessionFollowUpTests: XCTestCase {
         XCTAssertEqual(again.b.end, .done)
         XCTAssertTrue(again.a.sent.isEmpty && again.b.sent.isEmpty)
     }
+
+    // MARK: Capacity per plan
+
+    func testAPlanTooLargeForTheReceiverIsDeferredAndTheOthersStillSync() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "small")
+        try seed(a, "big", image: Data(repeating: 7, count: 600_000))
+        try seed(b, "fromB")
+        b.free.bytes = 100_000
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.a.end, .done)
+        XCTAssertEqual(r.b.end, .done)
+        XCTAssertEqual(outcomes(r.a, a.doc("small"), r), [.committed])
+        XCTAssertEqual(outcomes(r.a, a.doc("big"), r), [.rejected(.noSpace)], "deferred, not the whole batch")
+        XCTAssertEqual(outcomes(r.a, b.doc("fromB"), r), [.committed], "the other direction still syncs")
+        XCTAssertNotNil(try b.adapter.snapshot(a.doc("small")))
+        XCTAssertNil(try b.adapter.snapshot(a.doc("big")))
+        guard case .capacity(let local, _)? = b.hooks.events.first(where: { if case .capacity = $0 { true } else { false } }) else {
+            return XCTFail("no capacity event")
+        }
+        XCTAssertFalse(local.ready, "CAPACITY still reports the whole batch («Sin espacio»)")
+        b.free.bytes = 1 << 40
+        let later = await Sessions.run(a, b)
+        XCTAssertEqual(Array(later.a.sent.values), [.committed])
+        XCTAssertNotNil(try b.adapter.snapshot(a.doc("big")))
+    }
+
+    func testAHostileObjectsTotalSaturatesInsteadOfTrapping() {
+        let huge = [SyncMessage.ObjectEntry(hash: SHA256Hex.digest(of: Data([1])), bytes: Int.max),
+                    SyncMessage.ObjectEntry(hash: SHA256Hex.digest(of: Data([2])), bytes: Int.max)]
+        XCTAssertEqual(SessionRunner.total(huge), Int.max)
+        XCTAssertEqual(SessionRunner.maxListEntries, 100_000)
+    }
 }

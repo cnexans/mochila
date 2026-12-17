@@ -226,7 +226,8 @@ class SyncFakeAdapter(val sql: SyncSql, val library: WireUuid, override var supp
 
     // Review and trash (M25 and later)
 
-    override fun storeReviewInput(revision: SyncStagedRevision, review: SyncReviewRecord) = throw SyncNotImplemented("fake review")
+    /** The fake keeps no review payloads: the ledger's manifest and revision are its whole review input. */
+    override fun storeReviewInput(revision: SyncStagedRevision, review: SyncReviewRecord) {}
     override fun reviewPreview(review: SyncReviewRecord) = SyncReviewPreview(title(review.doc) ?: "", "", "")
     /** Keeps the local document as it is (the fake stores no review inputs). */
     override fun resolve(review: SyncReviewRecord, choice: SyncReviewChoice, fork: WireUuid?) = Unit

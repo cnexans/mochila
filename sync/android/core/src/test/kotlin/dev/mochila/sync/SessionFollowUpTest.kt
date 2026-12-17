@@ -86,4 +86,34 @@ class SessionFollowUpTest {
         assertEquals(SyncSessionSummary.End.Done, again.b.end)
         assertTrue(again.a.sent.isEmpty() && again.b.sent.isEmpty())
     }
+
+    @Test
+    fun aPlanTooLargeForTheReceiverIsDeferredAndTheOthersStillSync() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "small")
+        seed(a, "big", image = ByteArray(600_000) { 7 })
+        seed(b, "fromB")
+        b.free.bytes = 100_000
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, r.a.end)
+        assertEquals(SyncSessionSummary.End.Done, r.b.end)
+        assertEquals(listOf(SyncReceiptOutcome.Committed), outcomes(r.a, a.doc("small"), r))
+        assertEquals("deferred, not the whole batch", listOf(SyncReceiptOutcome.Rejected(SyncErrorCode.NO_SPACE)), outcomes(r.a, a.doc("big"), r))
+        assertEquals("the other direction still syncs", listOf(SyncReceiptOutcome.Committed), outcomes(r.a, b.doc("fromB"), r))
+        assertTrue(b.adapter.snapshot(a.doc("small")) != null)
+        assertTrue(b.adapter.snapshot(a.doc("big")) == null)
+        val cap = b.hooks.events.filterIsInstance<SyncSessionEvent.Capacity>().first()
+        assertTrue("CAPACITY still reports the whole batch", !cap.local.ready)
+        b.free.bytes = 1L shl 40
+        val later = Sessions.run(a, b)
+        assertEquals(listOf(SyncReceiptOutcome.Committed), later.a.sent.values.toList())
+        assertTrue(b.adapter.snapshot(a.doc("big")) != null)
+    }
+
+    @Test
+    fun aHostileObjectsTotalSaturatesInsteadOfWrapping() {
+        val huge = listOf(SyncMessage.ObjectEntry(Sha256Hex.digest(byteArrayOf(1)), Long.MAX_VALUE),
+            SyncMessage.ObjectEntry(Sha256Hex.digest(byteArrayOf(2)), Long.MAX_VALUE))
+        assertEquals(Long.MAX_VALUE, SessionRunner.total(huge))
+    }
 }

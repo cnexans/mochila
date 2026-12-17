@@ -271,9 +271,8 @@ public final class SyncFakeAdapter: SyncAdapter {
 
     // MARK: Review and trash (M25 and later)
 
-    public func storeReviewInput(_ revision: SyncStagedRevision, review: SyncReviewRecord) throws {
-        throw SyncNotImplemented("fake review")
-    }
+    /// The fake keeps no review payloads: the ledger's manifest and revision are its whole review input.
+    public func storeReviewInput(_ revision: SyncStagedRevision, review: SyncReviewRecord) throws {}
 
     public func reviewPreview(_ review: SyncReviewRecord) throws -> SyncReviewPreview {
         SyncReviewPreview(title: try title(doc: review.doc) ?? "", localSummary: "", remoteSummary: "")

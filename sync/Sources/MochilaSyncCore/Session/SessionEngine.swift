@@ -243,21 +243,26 @@ final class SessionRunner {
         try await send(.planned(epoch: epoch))
         while !peerPlanned { try await handlePlanning(try await message(.plans)) }
         event(.phase(.capacity))
-        let ready = try await capacity()
-        if ready {
-            event(.phase(.transfer))
-            let queue: [(SyncMessage.Plan, Bool)] = transport.role == .initiator
-                ? mine.map { ($0.plan, true) } + peerPlans.map { ($0.plan, false) }
-                : peerPlans.map { ($0.plan, false) } + mine.map { ($0.plan, true) }
-            for (plan, outgoing) in queue {
-                if outgoing {
-                    try await serve(mine.first { $0.plan.id == plan.id }!)
-                } else {
-                    try await fetch(peerPlans.first { $0.plan.id == plan.id }!)
-                }
+        try await capacity()
+        // WIRE «Capacity estimate» 4: each receiver admits the peer's plans in offer order while its running estimate
+        // stays ready and answers the rest ERROR(NO_SPACE, plan), so one document too large for this device never
+        // blocks the others (in either direction); the deferred ones wait for a later round.
+        event(.phase(.transfer))
+        let queue: [(SyncMessage.Plan, Bool)] = transport.role == .initiator
+            ? mine.map { ($0.plan, true) } + peerPlans.map { ($0.plan, false) }
+            : peerPlans.map { ($0.plan, false) } + mine.map { ($0.plan, true) }
+        for (plan, outgoing) in queue {
+            if outgoing {
+                try await serve(mine.first { $0.plan.id == plan.id }!)
+            } else if deferred.contains(plan.id) {
+                try await send(.error(SyncMessage.ErrorReport(code: .noSpace, id: plan.id)))
+                event(.error(.noSpace, plan: plan.id))
+                outcome(plan, .incoming, .rejected(.noSpace))
+            } else {
+                try await fetch(peerPlans.first { $0.plan.id == plan.id }!)
             }
-            try dropStalePending()
         }
+        try dropStalePending()
         try await finish(epoch)
     }
 
@@ -358,6 +363,14 @@ final class SessionRunner {
     // MARK: Select
 
     private static let pageSize = 200
+    /// Most entries one list may accumulate from the peer (OBJECTS of a plan, plans, HEADS, ROOTS, SUBSCRIBE); more
+    /// is PROTOCOL before anything else is allocated for it (WIRE «Session engine» 9).
+    static let maxListEntries = 100_000
+
+    /// Saturating sum of announced object lengths: a hostile total never traps or wraps.
+    static func total(_ objects: [SyncMessage.ObjectEntry]) -> Int {
+        objects.reduce(0) { SyncDefaultCapacityEstimator.add($0, $1.bytes) }
+    }
 
     private func pages<T>(_ list: [T]) -> [[T]] {
         guard !list.isEmpty else { return [[]] }
@@ -413,11 +426,13 @@ final class SessionRunner {
         while true {
             switch try await message(.statement) {
             case .roots(let r):
-                guard !rootsDone, sub == nil, st.proposal == nil, st.active == nil else { throw bad }
+                guard !rootsDone, sub == nil, st.proposal == nil, st.active == nil,
+                      rootEntries.count + r.entries.count <= Self.maxListEntries else { throw bad }
                 rootEntries += r.entries
                 rootsDone = r.last
             case .subscribe(let s):
-                guard !subDone, sub == nil || sub!.epoch == s.epoch else { throw bad }
+                guard !subDone, sub == nil || sub!.epoch == s.epoch,
+                      (sub?.roots.count ?? 0) + s.roots.count <= Self.maxListEntries else { throw bad }
                 sub = (s.epoch, (sub?.roots ?? []) + s.roots)
                 subDone = s.last
                 guard Set(sub!.roots.map(\.id)).count == sub!.roots.count else { throw bad }
@@ -635,7 +650,9 @@ final class SessionRunner {
         }
         var done = false
         while !done {
-            guard case .heads(let h) = try await message(.heads) else { throw SessionStop.send(.protocolViolation) }
+            guard case .heads(let h) = try await message(.heads), theirHeads.count + h.entries.count <= Self.maxListEntries else {
+                throw SessionStop.send(.protocolViolation)
+            }
             for e in h.entries where theirHeads[e.doc] == nil {
                 // A document this device holds outside the scope is ignored: never compared, sent or accepted.
                 if !scopeDocs.contains(e.doc), try !store.heads(doc: e.doc).isEmpty { continue }
@@ -737,22 +754,23 @@ final class SessionRunner {
             }
             try await send(.history(SyncMessage.History(doc: w.doc, rev: r.rev, parents: r.parents, digest: r.digest)))
         case .plan(let p):
-            guard openPlan == nil, p.epoch == epoch, p.mode == .apply,
-                  !peerPlans.contains(where: { $0.plan.id == p.id }), !peerPlanned else { throw bad }
+            guard openPlan == nil, p.epoch == epoch, p.mode == .apply || p.base != nil,
+                  !peerPlans.contains(where: { $0.plan.id == p.id }), !peerPlanned,
+                  peerPlans.count < Self.maxListEntries else { throw bad }
             if !scopeDocs.contains(p.doc) {
                 // Outside this device's agreed scope: a held document, or a new one no agreed root could contain.
                 if try !store.heads(doc: p.doc).isEmpty || !couldAdmitNew(p.doc) { throw SessionStop.send(.unauthorized) }
             }
             openPlan = IncomingPlan(plan: p, objects: [])
         case .objects(let o):
-            guard var open = openPlan, open.plan.id == o.id else { throw bad }
+            guard var open = openPlan, open.plan.id == o.id, open.objects.count + o.entries.count <= Self.maxListEntries else { throw bad }
             open.objects += o.entries
             guard Set(open.objects.map(\.hash)).count == open.objects.count else { throw bad }
             if o.last {
                 peerPlans.append(open)
                 openPlan = nil
                 event(.planned(plan: open.plan.id, doc: open.plan.doc, direction: .incoming, mode: open.plan.mode,
-                               bytes: open.objects.reduce(0) { $0 + $1.bytes }))
+                               bytes: Self.total(open.objects)))
             } else {
                 openPlan = open
             }
@@ -795,9 +813,16 @@ final class SessionRunner {
             sizes[head.digest] = nil
             let objects = [SyncMessage.ObjectEntry(hash: head.digest, bytes: bytes.count)]
                 + sizes.keys.sorted().map { SyncMessage.ObjectEntry(hash: $0, bytes: sizes[$0]!) }
-            let plan = SyncMessage.Plan(id: SyncIDs.plan(author: author, doc: d, base: base, head: head.rev, mode: .apply),
+            // Divergence (or an unverifiable base) goes to review on both sides (RFC «Durable review»): each side
+            // offers its branch as a review-mode plan, which the peer stores as the review's remote input (STORED).
+            let mode: SyncPlanMode
+            switch relation[d] {
+            case .divergent?, .unknownBase?: mode = base == nil ? .apply : .review
+            default: mode = .apply
+            }
+            let plan = SyncMessage.Plan(id: SyncIDs.plan(author: author, doc: d, base: base, head: head.rev, mode: mode),
                                         doc: d, base: base, head: head.rev, epoch: epoch, manifestHash: head.digest,
-                                        bytes: bytes.count, requiredTypes: manifest.requiredTypes, mode: .apply)
+                                        bytes: bytes.count, requiredTypes: manifest.requiredTypes, mode: mode)
             if objects.contains(where: { $0.bytes > peerMaxBytes }) {
                 // The peer announced a smaller object limit: never offer it; report it locally instead.
                 outcome(plan, .outgoing, .rejected(.invalidObject))
@@ -811,8 +836,8 @@ final class SessionRunner {
                 try await send(.objects(SyncMessage.Objects(id: p.plan.id, entries: page, last: i == pages(p.objects).count - 1)))
             }
             try (store as? SQLSyncStore)?.savePlan(SyncStoredPlan(plan: p.plan, peer: peer, direction: .outgoing, state: "queued"))
-            event(.planned(plan: p.plan.id, doc: p.plan.doc, direction: .outgoing, mode: .apply,
-                           bytes: p.objects.reduce(0) { $0 + $1.bytes }))
+            event(.planned(plan: p.plan.id, doc: p.plan.doc, direction: .outgoing, mode: p.plan.mode,
+                           bytes: Self.total(p.objects)))
         }
         return out
     }
@@ -833,22 +858,27 @@ final class SessionRunner {
         return 0
     }
 
-    private func capacity() async throws -> Bool {
-        guard let epoch else { return false }
+    /// Incoming plans this device cannot fit now (offer order, WIRE «Capacity estimate» 4).
+    var deferred: Set<WireUUID> = []
+
+    /// Sends the whole batch's estimate (the UI's «Sin espacio» reads it) and decides which incoming plans fit.
+    private func capacity() async throws {
+        guard let epoch else { return }
         let costs = peerPlans.map { p in
             SyncPlanCost(plan: p.plan.id, objects: p.objects,
-                         apply: SyncApplyCost(scratchBytes: 0, finalCopyBytes: 0, journalBytes: p.objects.reduce(0) { $0 + $1.bytes }))
+                         apply: SyncApplyCost(scratchBytes: 0, finalCopyBytes: 0, journalBytes: Self.total(p.objects)))
         }
         var sizes: [SHA256Hex: Int] = [:]
         for p in peerPlans { for o in p.objects { sizes[o.hash] = o.bytes } }
         let free = try ctx.freeSpace.freeBytes()
-        let local = ctx.estimator.estimate(plans: costs, held: { self.heldBytes($0, sizes[$0] ?? 0) }, freeBytes: free)
+        let held = { (h: SHA256Hex) in self.heldBytes(h, sizes[h] ?? 0) }
+        let local = ctx.estimator.estimate(plans: costs, held: held, freeBytes: free)
+        deferred = local.ready ? [] : Set(SyncCapacityFit.fit(plans: costs, estimator: ctx.estimator, held: held, freeBytes: free).deferred)
         try await send(.capacity(local.capacity(epoch: epoch)))
         guard case .capacity(let remote) = try await message(.capacity), remote.epoch == epoch else {
             throw SessionStop.send(.protocolViolation)
         }
         event(.capacity(local: local, remote: remote))
-        return local.ready && remote.ready
     }
 
     // MARK: Transfer as sender
@@ -973,7 +1003,8 @@ final class SessionRunner {
         }
         let head = try store.heads(doc: p.doc).first
         guard head?.rev == p.base else { throw PlanFailure(code: .staleBase) }
-        if let head {
+        let review = p.mode == .review
+        if let head, !review {
             switch relation[p.doc] {
             case .ancestor?: break
             default:
@@ -1003,7 +1034,7 @@ final class SessionRunner {
         if head == nil, !scopeDocs.contains(p.doc), try !adapter.admitsNew(manifest, in: scopeRoots) {
             throw SessionStop.send(.unauthorized)
         }
-        if let head, manifest.kind == .delete, try !subtreeMayBeTrashed(manifest) {
+        if let head, !review, manifest.kind == .delete, try !subtreeMayBeTrashed(manifest) {
             // Concurrent work below the deleted root: hold the whole deletion; apply nothing (reported, not applied).
             let r = SyncStoredReceipt(plan: p.id, peer: peer, doc: p.doc, head: p.head, manifestHash: p.manifestHash,
                                       outcome: .conflict(heads: [head.rev, p.head]), at: session.clock.now())
@@ -1029,6 +1060,7 @@ final class SessionRunner {
                                            freeBytes: try ctx.freeSpace.freeBytes())
         guard check.ready else { throw PlanFailure(code: .noSpace) }
         guard try epochStillActive() else { try await stopForLocalScopeChange() }
+        if review { return try await storeReview(p, staged, closure: Array(closure.keys)) }
         let receipt = SyncStoredReceipt(plan: p.id, peer: peer, doc: p.doc, head: p.head, manifestHash: p.manifestHash,
                                         outcome: .committed, at: session.clock.now())
         let author = try store.installation()
@@ -1076,6 +1108,32 @@ final class SessionRunner {
     private func onlySideEffects(_ doc: WireUUID) throws -> Bool {
         guard let g = sideEffects[doc] else { return false }
         return try !adapter.changes(since: g).documents.contains(doc)
+    }
+
+    /// A review-mode plan, checked as an apply plan: the ledger stores the remote snapshot, manifest, revision, the
+    /// review (`ready`) and the STORED receipt in one transaction; heads and the acknowledged cursor do not move.
+    private func storeReview(_ p: SyncMessage.Plan, _ staged: SyncStagedRevision, closure: [SHA256Hex]) async throws {
+        guard let staging else { throw SessionStop.send(.protocolViolation) }
+        let receipt: SyncStoredReceipt
+        do {
+            receipt = try Self.captureLock.withLock {
+                try SyncReviewLedger(store: store, adapter: adapter, now: session.clock.now).storeRemoteInput(plan: p, revision: staged)
+            }
+        } catch let e as SyncAdapterError {
+            throw PlanFailure(code: e.code)
+        } catch is SyncReconcileError {
+            throw PlanFailure(code: .invalidObject)
+        }
+        let done = Set(closure + [p.manifestHash])
+        for t in try store.pendingTransfers(peer: peer) where t.plan == p.id || done.contains(t.hash) {
+            try store.removePendingTransfer(plan: t.plan, hash: t.hash)
+        }
+        for hash in done { staging.remove(hash) }
+        if let r = try store.reviews().first(where: { $0.doc == p.doc && $0.peer == peer && $0.remoteHead == p.head }) {
+            event(.reviewOpened(review: r.id, doc: p.doc))
+        }
+        inFlight = nil
+        try await reply(receipt)
     }
 
     /// RFC «Deletion and restore»: every other held document the deletion affects must itself be a fast-forward to a
@@ -1132,6 +1190,8 @@ final class SessionRunner {
         if let prior, prior.bytes == size, staging.stagedLength(hash) >= prior.received { offset = prior.received }
         attempts: for attempt in 0..<2 {
             guard try epochStillActive() else { try await stopForLocalScopeChange() }
+            // Recheck before writing (RFC «Space reservation»): the volume may have filled since CAPACITY.
+            guard try ctx.freeSpace.freeBytes() >= size - offset else { throw PlanFailure(code: .noSpace) }
             let handle = try staging.open(hash, at: offset)
             defer { try? handle.close() }
             try await send(.want(SyncMessage.Want(hash: hash, offset: offset)))

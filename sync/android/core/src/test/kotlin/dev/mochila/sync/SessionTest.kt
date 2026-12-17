@@ -497,7 +497,7 @@ class SessionTest {
     }
 
     @Test
-    fun divergentEditsAreReportedAsConflictsAndKeepBothHeads() = runBlocking {
+    fun divergentEditsOpenAReadyReviewOnBothSidesAndKeepBothHeads() = runBlocking {
         Sessions.grantAll(a, b)
         seed(a, "a1")
         Sessions.run(a, b)
@@ -506,10 +506,21 @@ class SessionTest {
         b.adapter.setNote(d, SyncIds.label("note:a1"), "desde B")
         val r = Sessions.run(a, b)
         assertEquals(SyncSessionSummary.End.Done, r.a.end)
-        val c = r.a.sent.values.first() as SyncReceiptOutcome.Conflict
-        assertEquals(2, c.heads.size)
+        assertEquals(listOf(SyncReceiptOutcome.Stored), r.a.sent.values.toList())
+        assertEquals(listOf(SyncReceiptOutcome.Stored), r.a.received.values.toList())
+        assertTrue(r.has { it is SyncMessage.Plan && it.mode == SyncPlanMode.REVIEW })
         assertNotEquals(a.store.heads(d).first().rev, b.store.heads(d).first().rev)
         assertTrue(b.adapter.snapshot(d)!!.last().contains("desde B"))
+        for ((x, y) in listOf(a to b, b to a)) {
+            val reviews = SyncReviewLedger(x.store, x.adapter).pending()
+            assertEquals(listOf(SyncReviewRecord.State.READY), reviews.map { it.state })
+            assertEquals(y.store.heads(d).first().rev, reviews.first().remoteHead)
+        }
+        assertTrue(a.hooks.events.any { it is SyncSessionEvent.ReviewOpened && it.doc == d })
+        val again = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, again.a.end)
+        assertEquals("a replayed review moves nothing", listOf(0L, 0L), listOf(again.a.bytesIn, again.b.bytesIn))
+        assertEquals(listOf(SyncReceiptOutcome.Stored), again.a.sent.values.toList())
     }
 
     @Test
@@ -585,7 +596,7 @@ class SessionTest {
         assertEquals(SyncSessionSummary.End.Done, bc.b.end)
         assertTrue(bc.bMessages.any { it is SyncMessage.ErrorReport && it.code == SyncErrorCode.INVALID_OBJECT && it.id != null })
         assertNotNull("an independent document still syncs", b.adapter.snapshot(c.doc("other")))
-        assertTrue("the unverifiable base is reported, not applied", bc.a.received.values.any { it is SyncReceiptOutcome.Conflict })
+        assertTrue("the unverifiable base is reviewed, not applied", SyncReceiptOutcome.Stored in bc.a.received.values)
     }
 
     @Test
@@ -686,7 +697,7 @@ class SessionTest {
         assertTrue(b.adapter.snapshot(d)!!.any { it.contains("trazo nuevo") })
         b.hooks.onEvent = null
         val next = Sessions.run(a, b)
-        assertTrue("divergence is reported: ${next.a.sent}", next.a.sent.values.first() is SyncReceiptOutcome.Conflict)
+        assertEquals("divergence goes to review", listOf(SyncReceiptOutcome.Stored), next.a.sent.values.toList())
     }
 
     @Test
@@ -702,12 +713,14 @@ class SessionTest {
 
     @Test
     fun aConflictThatDoesNotNameThePlannedHeadIsAProtocolError() = runBlocking {
+        // A deletion held for concurrent work below it is answered with CONFLICT.
         Sessions.grantAll(a, b)
         seed(a, "a1")
+        seed(a, "child")
         Sessions.run(a, b)
-        val d = a.doc("a1")
-        a.adapter.setNote(d, SyncIds.label("note:a1"), "desde A")
-        b.adapter.setNote(d, SyncIds.label("note:a1"), "desde B")
+        a.adapter.deleteAffects = mapOf(a.doc("a1") to listOf(a.doc("child")))
+        a.adapter.deleteDoc(a.doc("a1"))
+        b.adapter.setNote(a.doc("child"), SyncIds.label("note:child"), "desde B")
         val r = Sessions.run(a, b, faultsB = SyncFaultTransport.Faults(rewrite = { m ->
             if (m is SyncMessage.Conflict) m.copy(heads = listOf(SyncIds.label("x"), SyncIds.label("y"))) else m
         }))

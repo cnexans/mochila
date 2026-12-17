@@ -443,6 +443,8 @@ class SyncController(
                         if (detached.none { it.doc == event.doc }) detached += dev.mochila.sync.SyncDetachedItem(WireUuid.random(), event.doc, title, name)
                     }
                 }
+                // «Revisar versiones»: a divergent round stored the peer's branch; the snapshot reads the ledger.
+                is SyncSessionEvent.ReviewOpened -> Unit
                 else -> return
             }
             scope.launch { refresh() }

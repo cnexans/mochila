@@ -790,6 +790,9 @@ public final class SyncController: SyncService {
         case .error(let code, _):
             report(Self.userError(code), peer: peer)
             refresh()
+        case .reviewOpened:
+            // «Revisar versiones»: a divergent round stored the peer's branch; the snapshot reads the review ledger.
+            refresh()
         default:
             break
         }
