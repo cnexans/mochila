@@ -57,6 +57,7 @@ import dev.mochila.sync.SyncSessionConfiguration
 import dev.mochila.sync.SyncSessionContext
 import dev.mochila.sync.SyncSessionEvent
 import dev.mochila.sync.SyncSessionHooks
+import dev.mochila.sync.SyncSessionState
 import dev.mochila.sync.SyncSessionSummary
 import dev.mochila.sync.SyncStore
 import dev.mochila.sync.SyncTransport
@@ -391,30 +392,16 @@ class SyncController(
                 progress.remove(peer)
             }
         }
-        // `sync session peer=… end=… sent=n received=n bytesIn=n bytesOut=n`: the session's document (binary) bytes,
-        // which the e2e harness reads to check that a repeat moves nothing.
-        env.diagnostics.record(
-            "session",
-            "peer" to SyncDiagnosticValue.Peer(peer),
-            "end" to SyncDiagnosticValue.Code(endCode(summary.end)),
-            "sent" to SyncDiagnosticValue.Count(summary.sent.size.toLong()),
-            "received" to SyncDiagnosticValue.Count(summary.received.size.toLong()),
-            "bytesIn" to SyncDiagnosticValue.Count(summary.bytesIn),
-            "bytesOut" to SyncDiagnosticValue.Count(summary.bytesOut),
-        )
+        // `sync session peer=… end=… sent=n received=n bytesIn=n bytesOut=n [state=…]`: the session's document (binary)
+        // bytes, which the e2e harness reads to check that a repeat moves nothing; a session that did not end done also
+        // names the protocol state it stopped in (a code, never an ID), so a failing pair can be diagnosed (Swift twin).
+        env.diagnostics.record("session", *sessionFields(peer, summary, session.trace.lastOrNull()).toTypedArray())
         val failure = userError(summary.end, peer)
         synchronized(lock) { if (failure != null) deviceErrors[peer] = failure }
         refresh()
         if (summary.end != SyncSessionSummary.End.Done) throw IllegalStateException("round ended: ${summary.end::class.simpleName}")
     }
 
-    private fun endCode(end: SyncSessionSummary.End): String = when (end) {
-        SyncSessionSummary.End.Done -> "done"
-        SyncSessionSummary.End.Cancelled -> "cancelled"
-        SyncSessionSummary.End.TimedOut -> "timedOut"
-        is SyncSessionSummary.End.Error -> "error." + end.code.wire
-        is SyncSessionSummary.End.Transport -> "transport"
-    }
 
     private fun userError(end: SyncSessionSummary.End, peer: Sha256Hex): SyncUserError? = when (end) {
         SyncSessionSummary.End.Done, SyncSessionSummary.End.Cancelled -> null
@@ -1003,6 +990,28 @@ class SyncController(
     }
 
     companion object {
+        internal fun endCode(end: SyncSessionSummary.End): String = when (end) {
+            SyncSessionSummary.End.Done -> "done"
+            SyncSessionSummary.End.Cancelled -> "cancelled"
+            SyncSessionSummary.End.TimedOut -> "timedOut"
+            is SyncSessionSummary.End.Error -> "error." + end.code.wire
+            is SyncSessionSummary.End.Transport -> "transport"
+        }
+
+        /** The fields of the `sync session` diagnostics line (Swift twin: `SyncController.sessionFields`). */
+        internal fun sessionFields(peer: Sha256Hex, summary: SyncSessionSummary, last: SyncSessionState?): List<Pair<String, SyncDiagnosticValue>> {
+            val fields = mutableListOf<Pair<String, SyncDiagnosticValue>>(
+                "peer" to SyncDiagnosticValue.Peer(peer),
+                "end" to SyncDiagnosticValue.Code(endCode(summary.end)),
+                "sent" to SyncDiagnosticValue.Count(summary.sent.size.toLong()),
+                "received" to SyncDiagnosticValue.Count(summary.received.size.toLong()),
+                "bytesIn" to SyncDiagnosticValue.Count(summary.bytesIn),
+                "bytesOut" to SyncDiagnosticValue.Count(summary.bytesOut),
+            )
+            if (summary.end != SyncSessionSummary.End.Done && last != null) fields += "state" to SyncDiagnosticValue.Code(last.wire)
+            return fields
+        }
+
         /** Shown after re-pairing an installation that was trusted under another key. */
         fun keyChangedMessage(name: String) = "La identidad de «$name» cambió. Se reemplazó la vinculación anterior y sus selecciones."
 

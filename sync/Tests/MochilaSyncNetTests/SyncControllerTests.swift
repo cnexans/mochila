@@ -508,6 +508,18 @@ final class SyncControllerTests: XCTestCase {
         XCTAssertEqual(mac.controller.state.devices.first?.status, .noSelection)
     }
 
+    /// A session that did not end done names the protocol state it stopped in; a done one does not (Kotlin twin).
+    func testSessionLineNamesTheStateOfAFailedSession() {
+        let pin = SHA256Hex.digest(of: Data("peer".utf8))
+        let d = SyncDiagnostics()
+        d.record("session", SyncController.sessionFields(peer: pin, summary: SyncSessionSummary(end: .error(.unauthorized)), last: .plans))
+        d.record("session", SyncController.sessionFields(peer: pin, summary: SyncSessionSummary(end: .done), last: .done))
+        let lines = d.recent.suffix(2)
+        XCTAssertTrue(lines.first!.hasSuffix(" end=error.UNAUTHORIZED sent=0 received=0 bytesIn=0 bytesOut=0 state=plans"), lines.first!)
+        XCTAssertTrue(lines.last!.hasSuffix(" end=done sent=0 received=0 bytesIn=0 bytesOut=0"), lines.last!)
+        XCTAssertFalse(lines.first!.contains(pin.string.prefix(12)))
+    }
+
     func testKeychainFreeErrorMapping() {
         XCTAssertEqual(SyncController.userError(.noSpace), .noSpace)
         XCTAssertEqual(SyncController.userError(.unauthorized), .accessRevoked)

@@ -17,7 +17,11 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import dev.mochila.sync.Sha256Hex
 import dev.mochila.sync.SyncDiagnostics
+import dev.mochila.sync.SyncErrorCode
+import dev.mochila.sync.SyncSessionState
+import dev.mochila.sync.SyncSessionSummary
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -495,7 +499,20 @@ class SyncControllerTest {
         // Each session leaves its document bytes in the redacted diagnostics (read by the e2e harness).
         waitUntil("session diagnostics", timeoutMillis = 10_000) { phone.diagnostics.recent.any { it.startsWith("sync session ") } }
         val line = phone.diagnostics.recent.last { it.startsWith("sync session ") }
-        assertTrue(line, Regex("""^sync session peer=peer-[0-9a-f]+ end=\S+ sent=\d+ received=\d+ bytesIn=\d+ bytesOut=\d+$""").matches(line))
+        assertTrue(line, Regex("""^sync session peer=peer-[0-9a-f]+ end=\S+ sent=\d+ received=\d+ bytesIn=\d+ bytesOut=\d+( state=[a-z]+)?$""").matches(line))
+    }
+
+    /** A session that did not end done names the protocol state it stopped in; a done one does not (Swift twin). */
+    @Test
+    fun sessionLineNamesTheStateOfAFailedSession() {
+        val pin = Sha256Hex("ab".repeat(32))
+        val d = SyncDiagnostics()
+        d.record("session", *SyncController.sessionFields(pin, SyncSessionSummary(SyncSessionSummary.End.Error(SyncErrorCode.UNAUTHORIZED)), SyncSessionState.PLANS).toTypedArray())
+        d.record("session", *SyncController.sessionFields(pin, SyncSessionSummary(SyncSessionSummary.End.Done), SyncSessionState.DONE).toTypedArray())
+        val (failed, done) = d.recent.takeLast(2)
+        assertTrue(failed, failed.endsWith(" end=error.UNAUTHORIZED sent=0 received=0 bytesIn=0 bytesOut=0 state=plans"))
+        assertTrue(done, done.endsWith(" end=done sent=0 received=0 bytesIn=0 bytesOut=0"))
+        assertFalse(failed.contains(pin.value.take(12)))
     }
 
     /**
