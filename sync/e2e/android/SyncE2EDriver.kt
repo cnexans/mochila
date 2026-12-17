@@ -136,6 +136,24 @@ abstract class SyncE2EDriver {
 
     private fun pin(s: String) = Sha256Hex.parse(s) ?: throw StepFailure("not a peer pin")
 
+    /**
+     * The peer's last contact when this side last started or saw a round (offer, accept, syncNow, waitUpToDate). The
+     * status reads «Al día» whenever a grant is active, so `waitUpToDate` also waits for a session that ended after
+     * the baseline; otherwise it returned on the stale status before the triggered round had run.
+     */
+    private val contactBaseline = HashMap<Sha256Hex, Long?>()
+
+    private fun markBaseline(p: Sha256Hex) {
+        contactBaseline[p] = state.devices.firstOrNull { it.pin == p }?.lastContactMillis
+    }
+
+    private fun roundSinceBaseline(p: Sha256Hex, d: SyncDeviceSummary): Boolean {
+        if (!contactBaseline.containsKey(p)) return true
+        val last = d.lastContactMillis ?: return false
+        val base = contactBaseline[p] ?: return true
+        return last > base
+    }
+
     private fun device(p: Sha256Hex): SyncDeviceSummary =
         state.devices.firstOrNull { it.pin == p } ?: throw StepFailure("no paired device ${p.value.take(8)}")
 
@@ -167,6 +185,7 @@ abstract class SyncE2EDriver {
         "peers" -> JSONObject().put("pins", JSONArray(state.devices.map { it.pin.value }.sorted()))
         "offer" -> {
             val p = pin(a.optString("peer"))
+            markBaseline(p)
             if (state.proposals.none { it.peer == p }) act(SyncServiceAction.EditSelection(p))
             val title = a.optString("title")
             val item = proposal(p, 30_000).outgoing.firstOrNull { it.title == title }
@@ -177,6 +196,7 @@ abstract class SyncE2EDriver {
         }
         "accept" -> {
             val p = pin(a.optString("peer"))
+            markBaseline(p)
             await(timeout, "selection proposed by the other device") { s ->
                 s.proposals.firstOrNull { it.peer == p && (it.approvedRemotely || it.incoming.any { i -> i.selected }) }
             }
@@ -184,18 +204,22 @@ abstract class SyncE2EDriver {
             JSONObject()
         }
         "syncNow" -> {
-            act(SyncServiceAction.SyncNow(pin(a.optString("peer"))))
+            val p = pin(a.optString("peer"))
+            markBaseline(p)
+            act(SyncServiceAction.SyncNow(p))
             JSONObject()
         }
         "waitUpToDate" -> {
             val p = pin(a.optString("peer"))
             val allowPending = a.optBoolean("allowPending", false)
-            val status = await(timeout, "«Al día»") { _ ->
-                device(p).status.takeIf {
-                    it == SyncDeviceSummary.Status.UpToDate ||
+            val status = await(timeout, "«Al día» after a round") { _ ->
+                val d = device(p)
+                d.status.takeIf {
+                    (it == SyncDeviceSummary.Status.UpToDate && (allowPending || roundSinceBaseline(p, d))) ||
                         (allowPending && (it is SyncDeviceSummary.Status.Pending || it == SyncDeviceSummary.Status.NoSelection))
                 }
             }
+            markBaseline(p)
             JSONObject().put("title", status.toString())
         }
         "revoke" -> {
