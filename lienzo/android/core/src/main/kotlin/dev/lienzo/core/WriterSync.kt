@@ -52,8 +52,10 @@ private fun Writer.applySyncedBoard(synced: SyncedBoard) {
     commit(board, beforeBoard)
 
     for (c in store.connections(boardId)) if (c.id !in connectionIds) commit(c.copy(deleted = true), c)
+    val unowned = HashSet<String>()
     for (i in store.items(boardId)) {
         if (byId.containsKey(i.id)) continue
+        if (i.kind == ItemKind.BOARD) i.content.linkedBoardId?.let { unowned += it }
         for (c in store.connectionsOf(i.id)) commit(c.copy(deleted = true), c)
         commit(i.copy(deleted = true), i)
     }
@@ -88,6 +90,15 @@ private fun Writer.applySyncedBoard(synced: SyncedBoard) {
         val child = store.board(target) ?: continue
         if (child.parentId == null && boardId !in store.descendantIds(target)) commit(child.copy(parentId = boardId), child)
         reindexChildLink(target)
+    }
+    // A removed ownership card releases its child (RFC «Lienzo moves across grants»: a child moved out of the shared
+    // subtree is detached to the root, never left with a parent that has no card for it). Twin of Writer+Sync.swift.
+    val owned = synced.items.filter { it.kind == ItemKind.BOARD }.mapNotNull { it.content.linkedBoardId }.toSet()
+    for (t in (unowned - owned).sorted()) {
+        val child = store.board(t) ?: continue
+        if (child.parentId != boardId) continue
+        commit(child.copy(parentId = null), child)
+        reindexChildLink(t)
     }
     reindexChildLink(boardId)
 }

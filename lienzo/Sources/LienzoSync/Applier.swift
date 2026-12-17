@@ -105,7 +105,7 @@ public struct LienzoSyncApplier {
         let actor = "sync:" + String(revision.peer.string.prefix(12))
         if m.kind == .delete || m.kind == .exit {
             guard let local = try ids.local(.board, m.doc), try store.board(local) != nil else { return .applied }
-            if isEditing(local) { return .deferred }
+            if try isBusy(local) { return .deferred }
             try store.write(actor: actor, intent: "sincronizar") { w in
                 if m.kind == .delete {
                     _ = try w.deleteBoard(local)
@@ -117,7 +117,7 @@ public struct LienzoSyncApplier {
             return .applied
         }
         let boardLocal = try ids.local(.board, m.doc) ?? allocate(.board, m.doc)
-        if isEditing(boardLocal) { return .deferred }
+        if try isBusy(boardLocal) { return .deferred }
 
         for (hash, ref) in d.assets.sorted(by: { $0.key < $1.key }) where try store.asset(hash.string) == nil {
             let url = try revision.staging.fileURL(hash)
@@ -130,10 +130,21 @@ public struct LienzoSyncApplier {
             let synced = try self.native(d, boardLocal: boardLocal)
             try w.applySynced(synced)
             try self.ids.setDeclaredParent(board: boardLocal, parent: synced.board.parentId)
+            // Children waiting for this board's ownership card that it no longer has are not its children.
+            try self.ids.releaseDeclaredChildren(of: boardLocal,
+                                                 keeping: Set(synced.items.filter { $0.kind == .board }.compactMap(\.content.linkedBoardId)))
             // Payloads become held objects: a repeat transfers nothing and this device can forward them unchanged.
             for r in m.records { try self.ids.saveObject(r.hash, try revision.staging.contains(r.hash) ? revision.staging.data(r.hash) : self.ids.object(r.hash)!) }
         }
         return .applied
+    }
+
+    /// Unsaved editor state, or a pending agent batch touching the board (RFC: exclude unapproved agent batches and
+    /// defer dependent edits): the apply would delete the batch's live cards and overwrite the ones it changed, so it
+    /// waits until the user accepts or discards the batch.
+    func isBusy(_ boardLocal: String) throws -> Bool {
+        if isEditing(boardLocal) { return true }
+        return try store.syncPendingBoards().contains(boardLocal)
     }
 
     func allocate(_ kind: LienzoSyncIDs.Kind, _ logical: WireUUID) throws -> String {

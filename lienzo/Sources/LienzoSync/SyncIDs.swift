@@ -122,6 +122,18 @@ public final class LienzoSyncIDs {
         }
     }
 
+    /// Forgets the declared parent `board` of every received board that is detached here and not in `keeping`.
+    func releaseDeclaredChildren(of board: String, keeping: Set<String>) throws {
+        let rows = try store.syncQuery("""
+            SELECT p.board FROM lienzo_sync_parents p JOIN boards x ON x.id = p.board
+            WHERE p.parent = ? AND x.parent_id IS NULL
+            """, [.text(board)])
+        for row in rows {
+            guard case .text(let child)? = row.values.first, !keeping.contains(child) else { continue }
+            try store.syncExecute("DELETE FROM lienzo_sync_parents WHERE board = ?", [.text(child)])
+        }
+    }
+
     func declaredParent(of board: String) throws -> String? {
         try store.syncQuery("SELECT parent FROM lienzo_sync_parents WHERE board = ?", [.text(board)])
             .first.flatMap { if case .text(let s)? = $0.values.first { return s } else { return nil } }

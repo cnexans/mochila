@@ -279,8 +279,10 @@ public final class SyncController: SyncService {
         // Paired devices stay listed while sync is off (the tables exist once consent was given).
         if let store, engine != nil {
             s.devices = ((try? store.peers()) ?? []).map { device($0, store: store) }
+            s.outOfSelection = adapter.flatMap { try? SyncOutOfSelection.compute(store: store, adapter: $0) } ?? [:]
         } else {
             s.devices = []
+            s.outOfSelection = [:]
         }
         if s != state { state = s }
         updatePoll()

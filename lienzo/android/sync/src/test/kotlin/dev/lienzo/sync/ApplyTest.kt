@@ -1,6 +1,15 @@
 package dev.lienzo.sync
 
 import dev.lienzo.core.Actor
+import dev.lienzo.core.moveBoard
+import dev.lienzo.core.createBoard
+import dev.lienzo.core.syncPendingBoards
+import dev.lienzo.core.setPermission
+import dev.lienzo.core.editItem
+import dev.lienzo.core.acceptBatch
+import dev.lienzo.core.ItemPatch
+import dev.lienzo.core.BoardPermission
+import dev.lienzo.core.BatchStatus
 import dev.lienzo.core.ItemKind
 import dev.lienzo.core.Json
 import dev.lienzo.core.JsonValue
@@ -238,6 +247,66 @@ class ApplyTest {
         b.adapter.purge(doc)
         assertTrue(b.store.trashList().isEmpty())
         expectCode(SyncErrorCode.INVALID_OBJECT) { b.adapter.restore(doc) }
+    }
+
+    @Test
+    fun pendingAgentBatchOnTheReceiverDefersTheApplyAndSurvivesAcceptance() = Replica().use { b ->
+        b.apply(exportA(doc), a.adapter)
+        val local = b.adapter.ids.local(LienzoSyncIds.Kind.BOARD, doc)!!
+        // An agent works on B's copy (permission confirm): a pending batch with a new card and an edited one.
+        b.store.write(Actor.USER) { it.setPermission(local, BoardPermission.CONFIRM) }
+        val edited = b.store.items(local).first { it.kind == ItemKind.NOTE }
+        val pending = b.store.write("agent:test") { w ->
+            w.editItem(edited.id, ItemPatch(text = "editado por el agente"))
+            w.addItem(local, NewItem.note("propuesta del agente"))
+        }
+        assertEquals(BatchStatus.PENDING, pending.batch?.status)
+        // A remote edit of the same board arrives: deferred, nothing of the batch is touched.
+        a.store.write(Actor.USER) { it.addItem(a.adapter.ids.local(LienzoSyncIds.Kind.BOARD, doc)!!, NewItem.note("remota")) }
+        val update = a.adapter.export(doc, WireUuid.random(), listOf(rev), author, SyncVisibility(visible))
+        assertEquals(SyncApplyOutcome.DEFERRED, b.apply(update, a.adapter))
+        fun texts() = b.store.items(local).mapNotNull { it.content.text }.toSet()
+        assertTrue(texts().containsAll(listOf("propuesta del agente", "editado por el agente")))
+        assertFalse("remota" in texts())
+        // A remote deletion defers too.
+        val deletion = SyncManifest(
+            app = LienzoSyncAdapter.APP_ID, doc = doc, rev = WireUuid.random(), author = author, parents = listOf(rev),
+            kind = SyncHeadKind.DELETE, root = null, records = emptyList(), affected = listOf(doc), group = null,
+        )
+        assertEquals(SyncApplyOutcome.DEFERRED, b.apply(SyncExportedRevision(deletion, SyncManifestCodec.encode(deletion), emptyMap()), a.adapter))
+        assertNotNull(b.store.board(local))
+        // Accepted: its cards are all there; the board applies again afterwards (the engine decides on divergence).
+        b.store.write(Actor.USER) { it.acceptBatch(pending.batch!!.id) }
+        assertTrue(texts().containsAll(listOf("propuesta del agente", "editado por el agente")))
+        assertTrue(b.store.syncPendingBoards().isEmpty())
+        assertEquals(SyncApplyOutcome.APPLIED, b.apply(update, a.adapter))
+    }
+
+    /** Twin of testRemovedOwnershipCardDetachesTheChild. */
+    @Test
+    fun removedOwnershipCardDetachesTheChild() = Replica().use { b ->
+        val (tesis, capitulo, archivo) = a.store.write(Actor.USER) { w ->
+            val t = w.createBoard("Tesis").board.id
+            val c = w.createBoard("Capítulo", t).board.id
+            Triple(t, c, w.createBoard("Archivo").board.id)
+        }.value
+        val tDoc = a.adapter.ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, tesis)
+        val cDoc = a.adapter.ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, capitulo)
+        val vis = setOf(tDoc, cDoc)
+        b.apply(a.export(cDoc, rev, author, vis), a.adapter)
+        b.apply(a.export(tDoc, rev, author, vis), a.adapter)
+        val bt = b.adapter.ids.local(LienzoSyncIds.Kind.BOARD, tDoc)!!
+        val bc = b.adapter.ids.local(LienzoSyncIds.Kind.BOARD, cDoc)!!
+        assertEquals(bt, b.store.board(bc)?.parentId)
+        a.store.write(Actor.USER) { it.moveBoard(capitulo, archivo) }
+        val update = a.adapter.export(tDoc, WireUuid.random(), listOf(rev), author, SyncVisibility(vis))
+        assertEquals(SyncApplyOutcome.APPLIED, b.apply(update, a.adapter))
+        assertNotNull(b.store.board(bc))
+        assertNull(b.store.board(bc)?.parentId)
+        assertTrue(b.store.items(bt).none { it.kind == ItemKind.BOARD })
+        val echo = b.export(cDoc, WireUuid.random(), author, vis)
+        val root = echo.manifest.records.first { it.id == cDoc }
+        assertTrue(String(echo.records.getValue(root.hash), Charsets.UTF_8).contains("\"parentId\":null"))
     }
 
     // MARK: Swift CLI interop (make sync-interop)

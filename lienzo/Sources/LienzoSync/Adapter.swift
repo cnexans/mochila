@@ -12,10 +12,11 @@ public final class LienzoSyncAdapter: SyncAdapter {
     public let ids: LienzoSyncIDs
     /// Unsaved editor state probe (CanvasModel.editing): true defers apply (RFC: defer if unsaved edits exist).
     public var isEditing: (_ boardId: String) -> Bool = { _ in false }
-    /// Documents every peer of this device may see (the union of its grants' scopes, set by `LienzoSyncService`).
-    /// The engine captures one revision per change for all peers and passes only the document itself as visible;
-    /// this widens it so that a card naming another shared board (a child board, a ref) keeps its target instead
-    /// of being redacted. Targets outside every scope stay redacted.
+    /// Documents every peer of this device may see (the union of its grants' scopes). The engine captures one
+    /// revision per change for all peers and passes only the document itself as visible; this widens it so that a
+    /// card naming another shared board (a child board, a ref) keeps its target instead of being redacted. Targets
+    /// outside every scope stay redacted. nil (the default, used by the apps) reads the grants from the engine tables
+    /// in this library (`grantScope()`), so every host widens the same way; tests may override it.
     public var scope: (() throws -> Set<WireUUID>)?
 
     public init(store: LienzoStore) {
@@ -45,8 +46,7 @@ public final class LienzoSyncAdapter: SyncAdapter {
     /// The library root (stable logical ID) plus every live board: boards with live children are folders, leaves are
     /// documents. `parent` is the parent board's logical ID (local only).
     public func roots() throws -> [SyncRoot] {
-        let library = try ids.logicalOrCreate(.board, Self.libraryLocalID)
-        var out = [SyncRoot(id: library, kind: .library, title: "Lienzo", parent: nil, bytes: 0)]
+        var out = [SyncRoot(id: Self.libraryID, kind: .library, title: "Lienzo", parent: nil, bytes: 0)]
         let boards = try store.boards()
         let parents = Set(boards.compactMap(\.parentId))
         for b in boards {
@@ -58,7 +58,12 @@ public final class LienzoSyncAdapter: SyncAdapter {
         return out
     }
 
-    /// Local key of the library root in the ID map (not a board ID: native IDs have 10 characters).
+    /// The library root («Todo Lienzo»): the same logical ID on every device (WIRE.md «Lienzo records»), so a
+    /// receiver recognizes a library selection it does not own and expands it over its own boards («Library scope
+    /// unions both libraries»). Never a board and never a document.
+    public static let libraryID = WireUUID("6c69656e-7a6f-4000-8000-6c6962726172")!
+
+    /// Legacy local key of a per-device library root in the ID map (builds before the shared `libraryID`).
     static let libraryLocalID = "library"
 
     func boardBytes(_ boardId: String) throws -> Int {
@@ -76,6 +81,10 @@ public final class LienzoSyncAdapter: SyncAdapter {
     public func documents(in roots: [SyncMessage.SubscribeRoot]) throws -> [WireUUID] {
         var out = Set<WireUUID>()
         for root in roots {
+            if root.id == Self.libraryID {
+                for b in try store.boards() { out.insert(try ids.logicalOrCreate(.board, b.id)) }
+                continue
+            }
             guard let local = try ids.local(.board, root.id) else {
                 out.insert(root.id)
                 continue
@@ -92,6 +101,21 @@ public final class LienzoSyncAdapter: SyncAdapter {
             }
         }
         return out.sorted()
+    }
+
+    /// Boards named by the board and ref cards of the boards in `scope` that are outside it (live here; a redacted
+    /// target has no board): «Fuera de la selección» on those cards.
+    public func referencedOutside(scope: Set<WireUUID>) throws -> Set<WireUUID> {
+        var out = Set<WireUUID>()
+        for doc in scope {
+            guard let local = try ids.local(.board, doc), try store.board(local) != nil else { continue }
+            for item in try store.items(in: local) where item.kind == .board || item.kind == .ref {
+                guard let target = item.content.linkedBoardId, try store.board(target) != nil else { continue }
+                let logical = try ids.logicalOrCreate(.board, target)
+                if !scope.contains(logical) { out.insert(logical) }
+            }
+        }
+        return out
     }
 
     public func title(doc: WireUUID) throws -> String? {
@@ -119,8 +143,25 @@ public final class LienzoSyncAdapter: SyncAdapter {
     public func export(doc: WireUUID, rev: WireUUID, parents: [WireUUID], author: WireUUID,
                        visibility: SyncVisibility) throws -> SyncExportedRevision {
         var visible = visibility
-        if let scope { visible.documents.formUnion(try scope()) }
+        visible.documents.formUnion(try scope?() ?? grantScope())
         return try LienzoSyncExporter(store: store, ids: ids).export(doc: doc, rev: rev, parents: parents, author: author, visibility: visible)
+    }
+
+    /// Documents in the scope of any live grant (active, proposed or approved here) with any peer, read from the
+    /// `mochila_sync_*` tables on this library's connection; empty when the engine tables do not exist yet.
+    public func grantScope() throws -> Set<WireUUID> {
+        guard !(try store.syncQuery("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'mochila_sync_grants'", [])).isEmpty
+        else { return [] }
+        let engine = SQLSyncStore(sql: LienzoSyncSQL(store: store))
+        var out = Set<WireUUID>()
+        for peer in try engine.peers() {
+            for g in try engine.grants(peer: peer.pin) where g.state != .revoked {
+                var byID: [WireUUID: Bool] = [:]
+                for r in g.outgoing + g.incoming { byID[r.id] = (byID[r.id] ?? false) || r.recursive }
+                out.formUnion(try documents(in: byID.map { SyncMessage.SubscribeRoot(id: $0.key, recursive: $0.value) }))
+            }
+        }
+        return out
     }
 
     public func readObject(_ hash: SHA256Hex, offset: Int, length: Int) throws -> Data {

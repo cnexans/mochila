@@ -71,7 +71,9 @@ extension Writer {
             var n = c; n.deleted = true
             try commit(connection: n, before: c)
         }
+        var unowned: Set<String> = []
         for i in try store.items(in: boardId) where byId[i.id] == nil {
+            if i.kind == .board, let t = i.content.linkedBoardId { unowned.insert(t) }
             for c in try store.connections(of: i.id) { var n = c; n.deleted = true; try commit(connection: n, before: c) }
             var n = i; n.deleted = true
             try commit(item: n, before: i)
@@ -112,6 +114,16 @@ extension Writer {
                 try commit(board: n, before: child)
             }
             try reindexChildLink(boardId: target)
+        }
+        // A removed ownership card releases its child (RFC «Lienzo moves across grants»: a child moved out of the
+        // shared subtree is detached to the root, never left with a parent that has no card for it). A child that
+        // already moved under another board here, or that this board still owns through another card, stays.
+        let owned = Set(synced.items.filter { $0.kind == .board }.compactMap(\.content.linkedBoardId))
+        for t in unowned.subtracting(owned).sorted() {
+            guard let child = try store.board(t), child.parentId == boardId else { continue }
+            var n = child; n.parentId = nil
+            try commit(board: n, before: child)
+            try reindexChildLink(boardId: t)
         }
         try reindexChildLink(boardId: boardId)
     }

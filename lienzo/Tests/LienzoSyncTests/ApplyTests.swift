@@ -228,4 +228,68 @@ final class ApplyTests: LienzoSyncTestCase {
         XCTAssertEqual(try b.store.trashList(), [])
         XCTAssertThrowsError(try b.adapter.restore(doc: doc))
     }
+
+    func testPendingAgentBatchOnTheReceiverDefersTheApplyAndSurvivesAcceptance() throws {
+        let (doc, _, visible) = try seededFixture()
+        let b = try Replica()
+        try b.apply(try adapter.export(doc: doc, rev: rev, parents: [], author: author, visibility: SyncVisibility(documents: visible)), from: adapter)
+        let local = try XCTUnwrap(b.adapter.ids.local(.board, doc))
+        // An agent works on B's copy (permission confirm): a pending batch with a new card and an edited one.
+        try b.store.write(actor: Actor.user) { _ = try $0.setPermission(local, .confirm) }
+        let edited = try XCTUnwrap(b.store.items(in: local).first { $0.kind == .note })
+        let pending = try b.store.write(actor: "agent:test") { w -> Item in
+            var patch = ItemPatch()
+            patch.text = "editado por el agente"
+            _ = try w.editItem(edited.id, patch)
+            return try w.addNote(to: local, text: "propuesta del agente")
+        }
+        XCTAssertEqual(pending.batch?.status, .pending)
+        // A remote edit of the same board arrives: deferred, nothing of the batch is touched.
+        _ = try store.write(actor: Actor.user) { try $0.addNote(to: try XCTUnwrap(self.adapter.ids.local(.board, doc)), text: "remota") }
+        let update = try adapter.export(doc: doc, rev: WireUUID.random(), parents: [rev], author: author, visibility: SyncVisibility(documents: visible))
+        XCTAssertEqual(try b.apply(update, from: adapter), .deferred)
+        func texts() throws -> Set<String> { Set(try b.store.items(in: local).compactMap(\.content.text)) }
+        XCTAssertTrue(try texts().isSuperset(of: ["propuesta del agente", "editado por el agente"]))
+        XCTAssertFalse(try texts().contains("remota"))
+        // Remote deletion defers too.
+        let deletion = SyncManifest(app: LienzoSyncAdapter.appID, doc: doc, rev: WireUUID.random(), author: author, parents: [rev],
+                                    kind: .delete, root: nil, records: [], affected: [doc], group: nil)
+        XCTAssertEqual(try b.apply(SyncExportedRevision(manifest: deletion, manifestBytes: try SyncManifestCodec.encode(deletion), records: [:]),
+                                   from: adapter), .deferred)
+        XCTAssertNotNil(try b.store.board(local))
+        // Accepted: its cards are all there; the board applies again afterwards (the engine decides on divergence).
+        try b.store.write(actor: Actor.user) { _ = try $0.acceptBatch(pending.batch!.id) }
+        XCTAssertTrue(try texts().isSuperset(of: ["propuesta del agente", "editado por el agente"]))
+        XCTAssertEqual(try b.store.syncPendingBoards(), [])
+        XCTAssertEqual(try b.apply(update, from: adapter), .applied)
+    }
+
+    /// RFC «Lienzo moves across grants», source only: Capítulo moves under a board B may not see. B receives only the
+    /// old parent's update without the ownership card: the child is detached to B's root (kept, never left under a
+    /// parent without its card), and B's own export of it no longer declares the old parent.
+    func testRemovedOwnershipCardDetachesTheChild() throws {
+        let (tesis, capitulo, archivo) = try store.write(actor: Actor.user) { w -> (String, String, String) in
+            let t = try w.createBoard(title: "Tesis").board.id
+            let c = try w.createBoard(title: "Capítulo", parentId: t).board.id
+            return (t, c, try w.createBoard(title: "Archivo").board.id)
+        }.value
+        let tDoc = try adapter.ids.logicalOrCreate(.board, tesis), cDoc = try adapter.ids.logicalOrCreate(.board, capitulo)
+        let visible: Set<WireUUID> = [tDoc, cDoc]
+        let b = try Replica()
+        // Child first: it waits detached with its declared parent, then the parent's card adopts it.
+        try b.apply(try adapter.export(doc: cDoc, rev: rev, parents: [], author: author, visibility: SyncVisibility(documents: visible)), from: adapter)
+        try b.apply(try adapter.export(doc: tDoc, rev: rev, parents: [], author: author, visibility: SyncVisibility(documents: visible)), from: adapter)
+        let bt = try XCTUnwrap(b.adapter.ids.local(.board, tDoc)), bc = try XCTUnwrap(b.adapter.ids.local(.board, cDoc))
+        XCTAssertEqual(try b.store.board(bc)?.parentId, bt)
+        try store.write(actor: Actor.user) { _ = try $0.moveBoard(capitulo, toParent: archivo) }
+        let update = try adapter.export(doc: tDoc, rev: WireUUID.random(), parents: [rev], author: author, visibility: SyncVisibility(documents: visible))
+        XCTAssertEqual(try b.apply(update, from: adapter), .applied)
+        XCTAssertNotNil(try b.store.board(bc), "the child stays")
+        XCTAssertNil(try b.store.board(bc)?.parentId, "detached to the root")
+        XCTAssertEqual(try b.store.items(in: bt).filter { $0.kind == .board }, [])
+        let echo = try b.export(cDoc, rev: WireUUID.random(), author: author, visible: visible)
+        let root = try XCTUnwrap(echo.manifest.records.first { $0.id == cDoc })
+        XCTAssertTrue(String(decoding: try XCTUnwrap(echo.records[root.hash]), as: UTF8.self).contains("\"parentId\":null"))
+        XCTAssertEqual(try b.store.integrityCheck(), "ok")
+    }
 }

@@ -13,8 +13,10 @@ import dev.lienzo.core.setSyncTracking
 import dev.lienzo.core.syncDirtyBoards
 import dev.lienzo.core.syncGeneration
 import dev.lienzo.core.syncPendingBoards
+import dev.lienzo.core.syncQuery
 import dev.lienzo.core.syncTypeID
 import dev.mochila.sync.Sha256Hex
+import dev.mochila.sync.SqlSyncStore
 import dev.mochila.sync.SyncAdapter
 import dev.mochila.sync.SyncAdapterException
 import dev.mochila.sync.SyncApplyCost
@@ -22,6 +24,7 @@ import dev.mochila.sync.SyncApplyOutcome
 import dev.mochila.sync.SyncChangeFeed
 import dev.mochila.sync.SyncErrorCode
 import dev.mochila.sync.SyncExportedRevision
+import dev.mochila.sync.SyncGrantState
 import dev.mochila.sync.SyncManifest
 import dev.mochila.sync.SyncMessage
 import dev.mochila.sync.SyncReviewChoice
@@ -42,9 +45,10 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
     var isEditing: (boardId: String) -> Boolean = { false }
 
     /**
-     * Documents every peer of this device may see (the union of its grants' scopes, set by [LienzoSyncService]). The
-     * engine captures one revision per change for all peers and passes only the document itself as visible; this widens
-     * it so that a card naming another shared board keeps its target. Targets outside every scope stay redacted.
+     * Documents every peer of this device may see (the union of its grants' scopes). The engine captures one revision
+     * per change for all peers and passes only the document itself as visible; this widens it so that a card naming
+     * another shared board keeps its target. Targets outside every scope stay redacted. null (the default, used by the
+     * apps) reads the grants from the engine tables in this library ([grantScope]); tests may override it.
      */
     var scope: (() -> Set<WireUuid>)? = null
 
@@ -60,8 +64,7 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
     override val supportedTypes: List<String> get() = SUPPORTED_TYPES
 
     override fun roots(): List<SyncRoot> {
-        val library = ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, LIBRARY_LOCAL_ID)
-        val out = arrayListOf(SyncRoot(library, SyncRootKind.LIBRARY, "Lienzo", null, 0))
+        val out = arrayListOf(SyncRoot(LIBRARY_ID, SyncRootKind.LIBRARY, "Lienzo", null, 0))
         val boards = store.boards()
         val parents = boards.mapNotNull { it.parentId }.toSet()
         for (b in boards) {
@@ -92,6 +95,10 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
     override fun documents(roots: List<SyncMessage.SubscribeRoot>): List<WireUuid> {
         val out = java.util.TreeSet<WireUuid>()
         for (root in roots) {
+            if (root.id == LIBRARY_ID) {
+                for (b in store.boards()) out.add(ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, b.id))
+                continue
+            }
             val local = ids.local(LienzoSyncIds.Kind.BOARD, root.id)
             if (local == null) {
                 out.add(root.id)
@@ -109,6 +116,21 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
         return out.toList()
     }
 
+    /** Boards named by the board and ref cards of the boards in [scope] that are outside it (twin of Adapter.swift). */
+    override fun referencedOutside(scope: Set<WireUuid>): Set<WireUuid> {
+        val out = HashSet<WireUuid>()
+        for (doc in scope) {
+            val local = ids.local(LienzoSyncIds.Kind.BOARD, doc)?.takeIf { store.board(it) != null } ?: continue
+            for (item in store.items(local)) {
+                if (item.kind != ItemKind.BOARD && item.kind != ItemKind.REF) continue
+                val target = item.content.linkedBoardId?.takeIf { store.board(it) != null } ?: continue
+                val logical = ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, target)
+                if (logical !in scope) out += logical
+            }
+        }
+        return out
+    }
+
     override fun title(doc: WireUuid): String? =
         ids.local(LienzoSyncIds.Kind.BOARD, doc)?.let { store.board(it, includeDeleted = true)?.title }
 
@@ -123,8 +145,25 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
     }
 
     override fun export(doc: WireUuid, rev: WireUuid, parents: List<WireUuid>, author: WireUuid, visibility: SyncVisibility): SyncExportedRevision {
-        val visible = scope?.let { SyncVisibility(visibility.documents + it()) } ?: visibility
+        val visible = SyncVisibility(visibility.documents + (scope?.invoke() ?: grantScope()))
         return LienzoSyncExporter(store, ids).export(doc, rev, parents, author, visible)
+    }
+
+    /**
+     * Documents in the scope of any live grant (active, proposed or approved here) with any peer, read from the
+     * `mochila_sync_*` tables on this library's connection; empty when the engine tables do not exist yet.
+     */
+    fun grantScope(): Set<WireUuid> {
+        if (store.syncQuery("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'mochila_sync_grants'").isEmpty()) return emptySet()
+        val engine = SqlSyncStore(LienzoSyncSql(store))
+        val out = HashSet<WireUuid>()
+        for (peer in engine.peers()) for (g in engine.grants(peer.pin)) {
+            if (g.state == SyncGrantState.REVOKED) continue
+            val byId = LinkedHashMap<WireUuid, Boolean>()
+            for (r in g.outgoing + g.incoming) byId[r.id] = (byId[r.id] ?: false) || r.recursive
+            out += documents(byId.map { SyncMessage.SubscribeRoot(it.key, it.value) })
+        }
+        return out
     }
 
     override fun readObject(hash: Sha256Hex, offset: Long, length: Int): ByteArray {
@@ -178,6 +217,13 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
 
     companion object {
         const val APP_ID = "lienzo"
+        /**
+         * The library root («Todo Lienzo»): the same logical ID on every device, so a receiver recognizes a library
+         * selection it does not own and expands it over its own boards. Never a board and never a document.
+         */
+        val LIBRARY_ID = WireUuid("6c69656e-7a6f-4000-8000-6c6962726172")
+
+        /** Legacy local key of a per-device library root in the ID map (builds before the shared [LIBRARY_ID]). */
         internal const val LIBRARY_LOCAL_ID = "library"
 
         val SUPPORTED_TYPES: List<String> =

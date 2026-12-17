@@ -67,7 +67,7 @@ object SyncServices {
     /** Debug builds only, with the fake: `--es mochila.sync.fakeBoard <board id>` maps that board to the fake's item 10. */
     const val EXTRA_FAKE_BOARD = "mochila.sync.fakeBoard"
 
-    /** Local board id → wire document ID (the adapter's mapping once the SyncController lands). */
+    /** Local board id → wire document ID: the adapter's mapping once [start] built the controller. */
     @Volatile
     var wireId: (String) -> WireUuid? = { WireUuid.parse(it) }
 
@@ -134,6 +134,7 @@ object SyncServices {
         val c = SyncController(APP, env)
         controller = c
         installed = c
+        wireId = { c.wireId(it) }
         SyncAndroidLifecycle(app, c.lifecycle).attach()
         c.start()
         scope.launch {
