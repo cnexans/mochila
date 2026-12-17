@@ -159,8 +159,10 @@ class TransportTest {
         } catch (_: SyncTransportException) {
         }
         // Control: 1.2 and 1.3 enabled connects, so the refusal above is about the version.
-        SyncTlsConnector(a).apply { protocols = arrayOf("TLSv1.2", "TLSv1.3") }.connect(local(port), b.pin).close()
+        val control = SyncTlsConnector(a).apply { protocols = arrayOf("TLSv1.2", "TLSv1.3") }.connect(local(port), b.pin)
+        control.send(binary("x"))
         inbox.first()
+        control.close()
         val accepted = inbox.all.size
 
         val oldServer = SyncTlsConnector(b, "127.0.0.1").apply { protocols = arrayOf("TLSv1.2") }

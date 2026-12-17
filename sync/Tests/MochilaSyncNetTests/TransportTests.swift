@@ -144,8 +144,10 @@ final class TransportTests: XCTestCase {
         // Control: the same override with 1.3 in range connects, so the refusal above is about the version.
         let wide = SyncNWConnector(identity: a)
         wide.tlsVersions = tls_protocol_version_t.TLSv12.rawValue...tls_protocol_version_t.TLSv13.rawValue
-        try await wide.connect(to: SyncEndpoint(host: "127.0.0.1", port: port), pin: b.pin).close()
+        let control = try await wide.connect(to: SyncEndpoint(host: "127.0.0.1", port: port), pin: b.pin)
+        try await control.send(binary("x"))
         _ = try await inbox.first()
+        control.close()
         inbox.all.forEach { $0.close() }
         let accepted = inbox.all.count
 
