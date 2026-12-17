@@ -134,7 +134,7 @@ class LienzoSyncApplier(val store: LienzoStore, val ids: LienzoSyncIds, val isEd
         return allocate(LienzoSyncIds.Kind.BOARD, u)
     }
 
-    private fun native(d: Decoded, boardLocal: String): SyncedBoard {
+    internal fun native(d: Decoded, boardLocal: String): SyncedBoard {
         val root = d.root!!
         val board = Board(id = boardLocal, title = root.title, parentId = root.parentId?.let { allocate(LienzoSyncIds.Kind.BOARD, it) }, createdAt = root.createdAt)
         val items = d.items.map { r ->
