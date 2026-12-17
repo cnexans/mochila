@@ -34,3 +34,13 @@ sync-make-check:
 		|| { echo "make-check: 'conformance' no longer runs sync-interop with LIENZO_SYNC_REQUIRE_CLI=1" >&2; exit 1; }
 	@test -f "$(ANDROID_DIR)/sync/src/test/kotlin/dev/lienzo/sync/SyncInteropTest.kt" \
 		|| { echo "make-check: the Swift CLI <-> Kotlin TLS slice (SyncInteropTest.kt) is missing" >&2; exit 1; }
+
+# Same-network simulator harness (sync/e2e/README.md): real Debug builds on this Mac, the iPad simulators and the
+# Android emulators, throwaway libraries, both directions per pair. Manual (it takes the GUI and emulator locks).
+#
+#   make sync-e2e       pair, sync and verify Lienzo on mac-ipad, ipad-ipad, mac-android, ipad-android and
+#                       android-android (make -C ../sync e2e APP=lienzo; PAIRS=… and E2E_FLAGS=… pass through)
+
+.PHONY: sync-e2e
+sync-e2e:
+	$(MAKE) -C "$(abspath ../sync)" e2e APP=lienzo $(if $(PAIRS),PAIRS="$(PAIRS)") E2E_FLAGS="$(E2E_FLAGS)"

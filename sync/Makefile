@@ -6,6 +6,11 @@
 #   make conformance     only the corpus-driven suites, in both languages
 #   make interop         Swift peer and Kotlin peer over 127.0.0.1 TLS 1.3, both directions, with pairing
 #   make android-build   build the sync-android library and run its JVM unit tests (needs the Android SDK)
+#   make e2e APP=libreta PAIRS=mac-ipad,ipad-ipad,mac-android,ipad-android,android-android
+#                        same-network simulator harness: real Debug builds on the Mac, iPad simulators and emulators
+#   make e2e-list        the pairs and the earlier e2e runs (e2e-artifacts/)
+#   make e2e-clean       remove the e2e artifacts (KEEP=n keeps the newest n runs)
+#   make e2e-selftest    the harness's own tests against its fake devices (no simulators, no emulators)
 #   make make-check      self-check of these rules (help, targets, wrapper); builds nothing
 #   make clean           remove build products
 #
@@ -57,7 +62,7 @@ conformance: conformance-swift conformance-kotlin
 
 make-check:
 	@$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) help > /dev/null
-	@for t in test swift-test kotlin-test conformance interop clean; do \
+	@for t in test swift-test kotlin-test conformance interop clean e2e e2e-list e2e-clean e2e-selftest; do \
 		$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) -n "$$t" > /dev/null 2>&1 || \
 			{ echo "make-check: target '$$t' is missing or broken" >&2; exit 1; }; \
 	done
@@ -74,7 +79,9 @@ make-check:
 		conformance/sessions/01-first-sync.json conformance/sessions/12-incompatible.json \
 		conformance/certs/vectors.json conformance/pairing/uris.json conformance/pairing/messages.json \
 		conformance/sas/vectors.json scripts/interop.sh conformance/capacity/vectors.json \
-		conformance/reconcile/decisions.json conformance/reconcile/ids.json; do \
+		conformance/reconcile/decisions.json conformance/reconcile/ids.json \
+		e2e/orchestrator.py e2e/README.md e2e/build.sh e2e/macos.sh e2e/ios_sim.sh e2e/android_emu.sh \
+		e2e/apple/SyncE2ESession.swift e2e/android/SyncE2EDriver.kt; do \
 		[ -f "$$f" ] || { echo "make-check: $$f is missing" >&2; exit 1; }; \
 	done
 	@echo "make-check: OK (help, targets, wrapper, corpus layout)"
@@ -91,3 +98,26 @@ interop:
 clean:
 	cd "$(ROOT)" && $(SWIFT) package clean
 	rm -rf "$(ROOT)/android/build" "$(ROOT)/android/core/build" "$(ROOT)/android/net/build" "$(ROOT)/android/peer/build"
+
+# Same-network simulator harness (e2e/README.md, M18/M24). APP=libreta|lienzo; PAIRS is a comma-separated subset of
+# mac-ipad, ipad-ipad, mac-android, ipad-android, android-android (both directions each). E2E_FLAGS passes more options
+# (--inject wrong-pin, --skip-build, --directions ab, --free-mb N, --strict). Holds the GUI lock and the app's emulator
+# lock; never touches emulator-5554. Artifacts: e2e-artifacts/<time>/<app>/<pair>/<direction>/.
+APP   ?= libreta
+PAIRS ?= mac-ipad,ipad-ipad,mac-android,ipad-android,android-android
+KEEP  ?= 0
+E2E_PY = python3 -I -B "$(ROOT)/e2e/orchestrator.py" --artifacts "$(ROOT)/e2e-artifacts"
+
+.PHONY: e2e e2e-list e2e-clean e2e-selftest
+e2e:
+	ANDROID_HOME="$${ANDROID_HOME:-$(ANDROID_SDK)}" JAVA_HOME="$${JAVA_HOME:-$(ANDROID_JAVA_HOME)}" \
+		$(E2E_PY) run --app "$(APP)" --pairs "$(PAIRS)" $(E2E_FLAGS)
+
+e2e-list:
+	@$(E2E_PY) list
+
+e2e-clean:
+	$(E2E_PY) clean --keep $(KEEP)
+
+e2e-selftest:
+	cd "$(ROOT)/e2e" && python3 -I -B -m unittest discover -s tests

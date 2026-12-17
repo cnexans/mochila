@@ -1,0 +1,331 @@
+"""Tests of the e2e orchestrator without devices: QR rewriting, bridging, redaction, locks, verification, and full
+scenarios against the fake world (`python3 -I -m unittest discover -s sync/e2e/tests`, or `make -C sync e2e-selftest`)."""
+import contextlib
+import io
+import importlib.util
+import json
+import os
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("orchestrator", HERE.parent / "orchestrator.py")
+o = importlib.util.module_from_spec(spec)
+sys.modules["orchestrator"] = o
+spec.loader.exec_module(o)
+
+CORPUS = o.SYNC_DIR / "conformance" / "pairing" / "uris.json"
+
+
+def run(*argv: str) -> tuple[int, str, Path]:
+    art = Path(tempfile.mkdtemp(prefix="e2e-selftest-"))
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        code = o.main(["--artifacts", str(art), "run", "--driver", "fake", "--step-timeout", "5", *argv])
+    return code, out.getvalue(), art
+
+
+class QRTests(unittest.TestCase):
+    def test_corpus_uris_parse_and_rewrite_to_themselves(self):
+        for case in json.loads(CORPUS.read_text())["valid"]:
+            q = o.parse_qr(case["uri"])
+            self.assertEqual(q["pin"], case["pin"], case["name"])
+            self.assertEqual([list(e) for e in q["endpoints"]], case["endpoints"], case["name"])
+            self.assertEqual(o.rewrite_qr(case["uri"], None), case["uri"], case["name"])
+
+    def test_rewrite_changes_only_the_endpoint(self):
+        uri = json.loads(CORPUS.read_text())["valid"][0]["uri"]
+        new = o.rewrite_qr(uri, ("10.0.2.2", 47310))
+        a, b = o.parse_qr(uri), o.parse_qr(new)
+        self.assertEqual(b["endpoints"], [("10.0.2.2", 47310)])
+        for k in ("app", "pin", "challenge", "expires"):
+            self.assertEqual(a[k], b[k])
+
+    def test_wrong_pin_differs_and_stays_well_formed(self):
+        uri = json.loads(CORPUS.read_text())["valid"][0]["uri"]
+        pin = o.parse_qr(uri)["pin"]
+        bad = o.rewrite_qr(uri, None, o.wrong_pin(pin))
+        self.assertNotEqual(o.parse_qr(bad)["pin"], pin)
+
+    def test_ipv6_endpoints_are_bracketed(self):
+        self.assertEqual(o.format_endpoint("fe80::1", 5), "[fe80::1]:5")
+
+    def test_garbage_is_refused(self):
+        with self.assertRaises(o.HarnessError):
+            o.parse_qr("https://example.com")
+
+
+class BridgeTests(unittest.TestCase):
+    def nets(self, pair):
+        return o.assign_network(o.PAIRS[pair], 47000, {"android": "emulator-5584", "android2": "emulator-5590"})
+
+    def test_apple_pairs_use_bonjour(self):
+        for pair in ("mac-ipad", "ipad-ipad"):
+            n = self.nets(pair)
+            x, y = o.PAIRS[pair]
+            self.assertIsNone(o.endpoint_for(n[x], n[y]))
+            self.assertIsNone(o.endpoint_for(n[y], n[x]))
+            self.assertFalse(o.needs_fixed_ports(o.PAIRS[pair]))
+
+    def test_mac_and_emulator(self):
+        n = self.nets("mac-android")
+        self.assertEqual(o.endpoint_for(n["android"], n["mac"]), ("10.0.2.2", n["mac"].listen_port))
+        self.assertEqual(o.endpoint_for(n["mac"], n["android"]), ("127.0.0.1", n["android"].forward_port))
+
+    def test_two_emulators_go_through_the_host_forward(self):
+        n = self.nets("android-android")
+        self.assertEqual(o.endpoint_for(n["android"], n["android2"]), ("10.0.2.2", n["android2"].forward_port))
+        self.assertEqual(o.endpoint_for(n["android2"], n["android"]), ("10.0.2.2", n["android"].forward_port))
+
+    def test_ports_are_distinct_per_side(self):
+        for pair in o.PAIRS:
+            n = self.nets(pair)
+            ports = [p for net in n.values() for p in (net.listen_port, net.forward_port) if p]
+            self.assertEqual(len(ports), len(set(ports)), pair)
+
+    def test_never_drives_the_users_emulator(self):
+        net = o.SideNet("android", 1, 2, "emulator-5554")
+        with tempfile.TemporaryDirectory() as d, self.assertRaises(o.HarnessError):
+            o.AdbSide("android", o.APPS["libreta"], net, Path(d), "A=android", "adb", [])
+
+
+class RedactionAndCountersTests(unittest.TestCase):
+    def test_redact(self):
+        text = ("pin 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08 doc "
+                "123e4567-e89b-42d3-a456-426614174000 at 192.168.1.20 qr mochila-sync:1?app=libreta&ep=x")
+        r = o.redact(text, ["Mi tesis"])
+        for secret in ("9f86d081", "123e4567", "192.168", "mochila-sync:1?"):
+            self.assertNotIn(secret, r)
+
+    def test_document_bytes_takes_the_last_session(self):
+        log = "sync session end=done bytesIn=10 bytesOut=5\nsync round outcome=success\nsync session end=done bytesIn=0 bytesOut=0\n"
+        self.assertEqual(o.document_bytes(log), 0)
+        self.assertEqual(o.document_bytes(log.rsplit("\n", 2)[0]), 15)
+        self.assertIsNone(o.document_bytes("sync round outcome=success"))
+
+
+class LockTests(unittest.TestCase):
+    def test_acquire_wait_and_stale_takeover(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "x.lock"
+            a = o.DirLock(path, owner=True, wait=0, poll=0.01)
+            self.assertTrue(a.acquire())
+            b = o.DirLock(path, owner=True, wait=0.05, poll=0.01)
+            self.assertFalse(b.acquire(), "a live holder keeps the lock")
+            a.release()
+            self.assertTrue(b.acquire())
+            b.release()
+            # A holder that is gone (pid of an exited process) is stale and taken over.
+            p = subprocess.Popen(["true"])
+            p.wait()
+            path.mkdir()
+            (path / "owner").write_text(f"{p.pid} Thu Jan  1 00:00:00 1970\n")
+            c = o.DirLock(path, owner=True, wait=0, poll=0.01)
+            self.assertTrue(c.acquire())
+            c.release()
+            self.assertFalse(path.exists())
+
+
+class SummaryTests(unittest.TestCase):
+    """The summaries read the real schemas: checked through the apps' CLIs when they are built."""
+
+    def cli(self, app):
+        cli = o.APPS[app].cli
+        if not cli.exists():
+            self.skipTest(f"{cli} is not built")
+        return cli
+
+    def test_libreta_summary_on_a_real_library(self):
+        cli = self.cli("libreta")
+        with tempfile.TemporaryDirectory() as home:
+            for args in (["new", "notebook", "N"], ["new", "text", "N", "hola"], ["new", "page", "N"]):
+                subprocess.run([str(cli), *args, "--home", home], check=True, capture_output=True)
+            s = o.libreta_summary(Path(home) / "libreta.sqlite", "N")
+            self.assertEqual(s["pages"], 2)
+            self.assertEqual([len(p) for p in s["elements"]], [1, 0])
+            self.assertIn("N", o.library_titles(Path(home) / "libreta.sqlite", "libreta"))
+
+    def test_lienzo_summary_on_a_real_library(self):
+        cli = self.cli("lienzo")
+        with tempfile.TemporaryDirectory() as home:
+            for args in (["board", "new", "T"], ["add", "note", "T", "uno"], ["add", "note", "T", "dos"],
+                         ["connect", "T#uno", "T#dos", "--label", "x"], ["board", "new", "C", "--parent", "T"]):
+                subprocess.run([str(cli), *args, "--home", home, "--actor", "user"], check=True, capture_output=True)
+            db = Path(home) / "lienzo.sqlite"
+            s = o.lienzo_summary(db, "T")
+            self.assertEqual(s["connections"], ["x"])
+            self.assertEqual(s["children"], ["C"])
+            self.assertEqual(o.lienzo_summary(db, "C")["parent"], "T")
+            self.assertTrue(o.db_contains_text(db, "uno"))
+            self.assertFalse(o.db_contains_text(db, "no está"))
+
+    def test_scenario_operations_are_valid_cli_commands(self):
+        """Every seed and edit the scenarios run on the Mac side is accepted by the real CLI, in order."""
+        for app in ("libreta", "lienzo"):
+            cli = self.cli(app)
+            with tempfile.TemporaryDirectory() as home:
+                s = o.seeds(app)
+                ops = s["a"]["ops"] + s["b"]["ops"] + o.edits(app, "A", 1) + o.edits(app, "B", 2)
+                if app == "lienzo":
+                    ops += [["board", "permission", "E2E Tesis", "confirm", "--actor", "user"],
+                            ["add", "note", "E2E Tesis", "Propuesta del agente", "--actor", "claude"],
+                            ["mv", "E2E Capítulo", "--parent", "E2E Archivo"]]
+                env = dict(os.environ, LIENZO_ACTOR="user")
+                for op in ops:
+                    r = subprocess.run([str(cli), *op, "--home", home], capture_output=True, text=True, env=env)
+                    self.assertEqual(r.returncode, 0, f"{app} {op}: {r.stderr}")
+                db = Path(home) / o.APPS[app].db_name
+                summary = o.summarize(app, db, s["shared"])
+                self.assertIsNotNone(summary)
+                if app == "libreta":
+                    self.assertEqual(summary["pages"], 3)
+                else:
+                    self.assertEqual(o.lienzo_summary(db, "E2E Capítulo")["parent"], "E2E Archivo")
+                    self.assertEqual(len(summary["connections"]), 2)
+                    r = subprocess.run([str(cli), "batches", "--status", "pending", "--format", "json", "--home", home],
+                                       capture_output=True, text=True, env=env)
+                    self.assertEqual(len(json.loads(r.stdout)), 1, "the agent note waits for approval")
+
+    def test_snapshot_reads_an_open_wal_database(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d) / "a.sqlite"
+            db = sqlite3.connect(src)
+            db.execute("PRAGMA journal_mode=WAL")
+            db.execute("CREATE TABLE t (x)")
+            db.execute("INSERT INTO t VALUES (1)")
+            db.commit()
+            copy = o.snapshot_db(src, Path(d) / "out" / "b.sqlite")
+            db.close()
+            self.assertEqual(sqlite3.connect(copy).execute("SELECT x FROM t").fetchall(), [(1,)])
+
+
+STAND_IN_DEVICE = r'''
+import json, os, sys, time
+cmd, app, xchg, logs = sys.argv[1:5]
+if cmd != "session":
+    sys.exit(0)
+config = json.load(open(os.path.join(xchg, "config.json")))
+def write(name, obj):
+    tmp = os.path.join(xchg, name + ".tmp")
+    json.dump(obj, open(tmp, "w"))
+    os.replace(tmp, os.path.join(xchg, name))
+write("ready.json", {"ok": True, "platform": "mac"})
+seq = 1
+while True:
+    path = os.path.join(xchg, f"cmd-{seq}.json")
+    while not os.path.exists(path):
+        time.sleep(0.05)
+    c = json.load(open(path))
+    out = {"echo": c["args"], "port": config.get("port"), "home": config["home"]}
+    ok = c["step"] != "boom"
+    open(os.path.join(xchg, "shots", f"{seq}-{c['step']}.png"), "wb").write(b"png")
+    write(f"done-{seq}.json", {"seq": seq, "step": c["step"], "ok": ok, "out": out,
+                               "error": None if ok else "the button was not there", "screenshot": f"{seq}-{c['step']}.png"})
+    if c["step"] == "quit":
+        break
+    seq += 1
+'''
+
+
+class ExchangeSideTests(unittest.TestCase):
+    """The Mac/simulator file exchange against a stand-in for the step test (same files as SyncE2ESession)."""
+
+    def test_steps_screenshots_failures_and_quit(self):
+        with tempfile.TemporaryDirectory() as d:
+            script = Path(d) / "device.py"
+            script.write_text(STAND_IN_DEVICE)
+            art = Path(d) / "art"
+            net = o.SideNet("mac", 47400)
+            side = o.ExchangeSide("mac", o.APPS["libreta"], net, art, "A=mac", ["python3", "-I", "-B", str(script)], "test")
+            try:
+                side.start({"port": 47400, "MOCHILA_SYNC_E2E": "1"})
+                out = side.send("offer", {"peer": "ab" * 32, "title": "E2E Cuaderno"})
+                self.assertEqual(out["echo"]["title"], "E2E Cuaderno")
+                self.assertEqual(out["port"], 47400)
+                self.assertTrue(out["home"].startswith("/private/tmp/mochila-e2e-test-mac-"))
+                self.assertTrue((art / "steps" / "01-mac-offer.png").exists())
+                with self.assertRaises(o.HarnessError) as e:
+                    side.send("boom")
+                self.assertEqual((e.exception.step, e.exception.device), ("boom", "A=mac"))
+                self.assertIn("the button was not there", str(e.exception))
+            finally:
+                side.stop()
+                side.timeline.close()
+                side.remove()
+            self.assertEqual(side.proc.returncode, 0, "quit ends the session")
+            log = (art / "steps.log").read_text()
+            self.assertIn("boom FAILED", log)
+            self.assertNotIn("abababab", log, "pins are redacted from the timeline")
+
+
+class FakeScenarioTests(unittest.TestCase):
+    def summary(self, art: Path, app: str) -> dict:
+        return json.loads(next(art.glob(f"*/{app}/summary.json")).read_text())
+
+    def test_libreta_all_pairs_both_directions(self):
+        code, out, art = run("--app", "libreta")
+        s = self.summary(art, "libreta")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(s["counts"]["fail"], 0)
+        names = {c["name"] for c in s["checks"]}
+        for pair in o.PAIRS:
+            for d in o.DIRECTIONS:
+                self.assertIn(f"{pair}/{d} scenario", names)
+                self.assertIn(f"{pair}/{d} repeat moves zero document bytes", names)
+                self.assertIn(f"{pair}/{d} revoked: B unchanged after A edits", names)
+        shots = list(art.glob("*/libreta/mac-android/ba/steps/*-android-showQR.png"))
+        self.assertTrue(shots, "a screenshot per step")
+        shutil.rmtree(art)
+
+    def test_lienzo_all_pairs_with_move_and_pending_batch(self):
+        code, out, art = run("--app", "lienzo")
+        s = self.summary(art, "lienzo")
+        self.assertEqual(code, 0, out)
+        names = {c["name"]: c["status"] for c in s["checks"]}
+        self.assertEqual(names["mac-android/ab pending agent batch not propagated"], "pass")
+        self.assertEqual(names["mac-android/ba pending agent batch"], "skipped")
+        for pair in o.PAIRS:
+            for d in o.DIRECTIONS:
+                self.assertEqual(names[f"{pair}/{d} scope exit: destination title absent from B's database"], "pass")
+                self.assertEqual(names[f"{pair}/{d} scope exit: B keeps the detached child"], "pass")
+        shutil.rmtree(art)
+
+    def test_wrong_pin_is_an_expected_failure_with_a_report(self):
+        code, out, art = run("--app", "libreta", "--pairs", "mac-android", "--inject", "wrong-pin")
+        self.assertEqual(code, 0, out)
+        failure = next(art.glob("*/libreta/mac-android/ab/failure.txt")).read_text()
+        self.assertIn("EXPECTED FAILURE: step injectQR on B=android", failure)
+        self.assertIn("UNAUTHORIZED", failure)
+        shutil.rmtree(art)
+
+    def test_a_failing_step_names_the_step_and_device(self):
+        code, out, art = run("--app", "libreta", "--pairs", "ipad-android", "--directions", "ab", "--fail-step", "syncNow@B")
+        self.assertEqual(code, 1)
+        failure = next(art.glob("*/libreta/ipad-android/ab/failure.txt")).read_text()
+        self.assertIn("FAILURE: step syncNow on B=android", failure)
+        txt = next(art.glob("*/libreta/summary.txt")).read_text()
+        self.assertIn("ipad-android/ab scenario [step syncNow on B=android]", txt)
+        timeline = next(art.glob("*/libreta/ipad-android/ab/steps.log")).read_text()
+        self.assertIn("syncNow FAILED", timeline)
+        self.assertNotIn("mochila-sync:1?", timeline, "QR payloads are redacted from the timeline")
+        shutil.rmtree(art)
+
+    def test_list_and_clean(self):
+        art = Path(tempfile.mkdtemp(prefix="e2e-selftest-"))
+        (art / "20260101-000000" / "libreta").mkdir(parents=True)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(o.main(["--artifacts", str(art), "list"]), 0)
+            self.assertEqual(o.main(["--artifacts", str(art), "clean"]), 0)
+        self.assertIn("android-android", out.getvalue())
+        self.assertFalse((art / "20260101-000000").exists())
+        shutil.rmtree(art)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -49,6 +49,8 @@ android {
     // Swift CLI for the cross-platform round trip (`make e2e-android` writes it into build/cli-fixture) ships with the
     // instrumented tests.
     sourceSets["androidTest"].assets.srcDir(rootProject.projectDir.resolve("../conformance"))
+    // The device side of the sync e2e harness (sync/e2e/android, `make -C sync e2e`), shared by Libreta and Lienzo.
+    sourceSets["androidTest"].java.srcDir(rootProject.projectDir.resolve("../../sync/e2e/android"))
     sourceSets["androidTest"].assets.srcDir(layout.buildDirectory.dir("cli-fixture"))
     // The list of corpus directories, so ConformanceOnDeviceTest notices one it does not run.
     sourceSets["androidTest"].assets.srcDir(layout.buildDirectory.dir("conformance-index"))

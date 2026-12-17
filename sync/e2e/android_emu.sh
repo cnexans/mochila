@@ -1,0 +1,57 @@
+#!/bin/bash
+# The Android emulator side of the e2e harness. The orchestrator holds the emulator lock (/private/tmp/<app>-android.lock)
+# for the whole run. Libreta uses libreta_e2e on 5584 (+ a -read-only second instance on 5590), Lienzo lienzo_e2e on
+# 5580 (+ 5582). emulator-5554 is never touched.
+#
+#   android_emu.sh boot    <app> <avd> <port> writable|read-only   boot headless, prepare (animations off, awake)
+#   android_emu.sh install <app> <serial>                           install the debug app and its androidTest APK
+#   android_emu.sh session <app> <serial> <log dir>                 run SyncE2ESteps#session until «quit»
+#   android_emu.sh stop    <app> <serial> <log dir>                 (nothing to stop: the instrumentation ends on «quit»)
+#   android_emu.sh kill    <app> <serial>                           shut the emulator down
+set -uo pipefail
+. "$(dirname "$0")/common.sh"
+cmd=$1; app=$2
+pkg="$(android_package "$app")"
+case "$cmd" in
+	boot)
+		avd=$3; port=$4; mode=$5; serial="emulator-$port"
+		refuse_forbidden "$port"
+		if "$ADB" devices | grep -q "^$serial[[:space:]]"; then
+			echo "$serial is already running: stop it first ($ADB -s $serial emu kill)" >&2; exit 1
+		fi
+		extra=(); [ "$mode" = read-only ] && extra=(-read-only)
+		nohup "$EMULATOR" -avd "$avd" -port "$port" "${extra[@]}" -no-window -no-audio -no-snapshot -no-boot-anim \
+			-gpu "${ANDROID_EMU_GPU:-swiftshader_indirect}" > "/private/tmp/mochila-e2e-emulator-$port.log" 2>&1 &
+		for _ in $(seq 1 240); do
+			[ "$("$ADB" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+			sleep 2
+		done
+		[ "$("$ADB" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] || {
+			tail -30 "/private/tmp/mochila-e2e-emulator-$port.log"; echo "$serial did not boot" >&2; exit 1; }
+		sh() { "$ADB" -s "$serial" shell "$@" 2>/dev/null | tr -d '\r'; }
+		for _ in $(seq 1 90); do [ "$(sh getprop init.svc.bootanim)" = stopped ] && sh pm path android | grep -q package: && break; sleep 1; done
+		for s in window_animation_scale transition_animation_scale animator_duration_scale; do sh settings put global "$s" 0; done
+		sh settings put global hide_error_dialogs 1
+		sh settings put system screen_off_timeout 1800000
+		sh svc power stayon true
+		sh input keyevent KEYCODE_WAKEUP; sh wm dismiss-keyguard
+		echo "booted $avd as $serial ($mode)"
+		;;
+	install)
+		serial=$3; refuse_forbidden "$serial"
+		out="$(app_dir "$app")/android/app/build/outputs/apk"
+		"$ADB" -s "$serial" install -r -t "$out/debug/app-debug.apk" &&
+			"$ADB" -s "$serial" install -r -t "$out/androidTest/debug/app-debug-androidTest.apk"
+		;;
+	session)
+		serial=$3; logs=$4; refuse_forbidden "$serial"; mkdir -p "$logs"
+		"$ADB" -s "$serial" shell am instrument -w -r -e class "$pkg.SyncE2ESteps#session" -e mochilaE2E 1 \
+			"$pkg.test/androidx.test.runner.AndroidJUnitRunner"
+		;;
+	stop) true ;;
+	kill)
+		serial=$3; refuse_forbidden "$serial"
+		"$ADB" -s "$serial" emu kill > /dev/null 2>&1 || true
+		;;
+	*) echo "usage: see the header of $0" >&2; exit 2 ;;
+esac
