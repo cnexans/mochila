@@ -1,0 +1,260 @@
+package dev.libreta.sync
+
+import dev.libreta.core.ElementContent
+import dev.libreta.core.InkTool
+import dev.libreta.core.LibretaStore
+import dev.libreta.core.Notebook
+import dev.libreta.core.PageBackground
+import dev.libreta.core.StrokePoint
+import dev.libreta.core.StrokeStyle
+import dev.libreta.core.addElement
+import dev.libreta.core.assetData
+import dev.libreta.core.createFolder
+import dev.libreta.core.createNotebook
+import dev.libreta.core.elements
+import dev.libreta.core.importPdf
+import dev.libreta.core.notebook
+import dev.libreta.core.pages
+import dev.libreta.core.syncLiveDocuments
+import dev.mochila.sync.Sha256Hex
+import dev.mochila.sync.SyncFaultTransport
+import dev.mochila.sync.SyncFixedFreeSpace
+import dev.mochila.sync.SyncGrantState
+import dev.mochila.sync.SyncMemoryTransport
+import dev.mochila.sync.SyncPeer
+import dev.mochila.sync.SyncPlatform
+import dev.mochila.sync.SyncSessionSummary
+import dev.mochila.sync.digest
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.file.Files
+
+/** A PDF of about [bytes] bytes: one page plus an unreferenced incompressible stream (Swift `LargePDF`). */
+object LargePdf {
+    fun make(bytes: Int): ByteArray {
+        val out = ByteArrayOutputStream()
+        val offsets = ArrayList<Int>()
+        fun obj(vararg parts: ByteArray) {
+            offsets += out.size()
+            out.write("${offsets.size} 0 obj\n".toByteArray())
+            for (p in parts) out.write(p)
+            out.write("\nendobj\n".toByteArray())
+        }
+        out.write("%PDF-1.4\n".toByteArray())
+        out.write(byteArrayOf('%'.code.toByte(), 0xE2.toByte(), 0xE3.toByte(), 0xCF.toByte(), 0xD3.toByte(), '\n'.code.toByte()))
+        val content = "0 0 m 200 200 l S".toByteArray()
+        obj("<< /Type /Catalog /Pages 2 0 R >>".toByteArray())
+        obj("<< /Type /Pages /Kids [3 0 R] /Count 1 >>".toByteArray())
+        obj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents 4 0 R >>".toByteArray())
+        obj("<< /Length ${content.size} >>\nstream\n".toByteArray(), content, "\nendstream".toByteArray())
+        val padding = maxOf(0, bytes - 600)
+        val filler = ByteArray(padding)
+        var x = -0x61c8864680b583ebL
+        for (i in 0 until padding) {
+            x = x * 6364136223846793005L + 1442695040888963407L
+            filler[i] = (x ushr 33).toByte()
+        }
+        obj("<< /Length $padding >>\nstream\n".toByteArray(), filler, "\nendstream".toByteArray())
+        val xref = out.size()
+        val table = StringBuilder("xref\n0 ${offsets.size + 1}\n0000000000 65535 f \n")
+        for (o in offsets) table.append(String.format("%010d 00000 n \n", o))
+        table.append("trailer\n<< /Size ${offsets.size + 1} /Root 1 0 R >>\nstartxref\n$xref\n%%EOF\n")
+        out.write(table.toString().toByteArray())
+        return out.toByteArray()
+    }
+}
+
+/** One library with sync enabled and a fixed test pin (memory transport, no TLS). Swift twin `SyncLibrary`. */
+class SyncLibrary(val name: String, root: File) : AutoCloseable {
+    val home = File(root, name)
+    val store = LibretaStore(home)
+    val service = LibretaSyncService(store).also {
+        it.freeSpace = SyncFixedFreeSpace(1L shl 40)
+        it.enable()
+    }
+    val pin: Sha256Hex = Sha256Hex.digest("peer:$name".toByteArray())
+
+    val peer get() = SyncPeer(pin, service.installation(), name, SyncPlatform.ANDROID, 0)
+
+    fun notebooks(title: String): List<Notebook> = store.syncLiveDocuments().second.filter { it.title == title }
+
+    fun elementCount(n: Notebook) = store.pages(n.id).sumOf { store.elements(it.id).size }
+
+    fun addStroke(n: Notebook, page: Int = 0, x: Double = 10.0) {
+        val p = store.pages(n.id)[page]
+        val points = (0 until 8).map { StrokePoint(x + it * 5, 20.0 + it * 3, 0.5, 10.0, 45.0, it * 8.0) }
+        store.addElement(ElementContent.stroke(StrokeStyle(InkTool.BALLPOINT, "#1C1C1EFF", 1.4), points), p.id)
+    }
+
+    fun grantState(other: SyncLibrary) = service.engine.grants(other.pin).lastOrNull()?.state
+
+    override fun close() = store.close()
+}
+
+class LibretaSyncServiceTest {
+    private val root: File = Files.createTempDirectory("libreta-sync-service").toFile()
+    private val open = ArrayList<SyncLibrary>()
+
+    @After fun tearDown() {
+        open.forEach { it.close() }
+        root.deleteRecursively()
+    }
+
+    private fun lib(name: String) = SyncLibrary(name, root).also { open += it }
+
+    private fun pair(a: SyncLibrary, b: SyncLibrary) {
+        a.service.trust(b.peer)
+        b.service.trust(a.peer)
+    }
+
+    data class Round(val a: SyncSessionSummary, val b: SyncSessionSummary) {
+        val bytes get() = a.bytesIn + a.bytesOut
+    }
+
+    private fun run(a: SyncLibrary, b: SyncLibrary, faults: SyncFaultTransport.Faults = SyncFaultTransport.Faults()): Round = runBlocking {
+        val (ta, tb) = SyncMemoryTransport.pair(a.pin, b.pin)
+        coroutineScope {
+            val ra = async { a.service.round(SyncFaultTransport(ta, faults), a.pin) }
+            val rb = async { b.service.round(tb, b.pin) }
+            Round(ra.await(), rb.await())
+        }
+    }
+
+    private fun share(n: Notebook, from: SyncLibrary, to: SyncLibrary): Round {
+        from.service.propose(to.pin, listOf(from.service.rootOfNotebook(n.id)))
+        to.service.approve(from.pin)
+        val r = run(from, to)
+        assertEquals(SyncSessionSummary.End.Done, r.a.end)
+        assertEquals(SyncSessionSummary.End.Done, r.b.end)
+        assertEquals(SyncGrantState.ACTIVE, from.grantState(to))
+        assertEquals(SyncGrantState.ACTIVE, to.grantState(from))
+        return r
+    }
+
+    @Test fun differentLibrariesRevokedFromEitherEnd() {
+        for (revokeOnOwner in listOf(true, false)) {
+            val a = lib("a-$revokeOnOwner")
+            val b = lib("b-$revokeOnOwner")
+            pair(a, b)
+            val folderA = a.store.createFolder("Clases")
+            val x = a.store.createNotebook(title = "Apuntes", folderId = folderA.id)
+            a.addStroke(x)
+            val unrelated = a.store.createNotebook(title = "Privada")
+            val sameTitle = b.store.createNotebook(title = "Apuntes")
+            b.addStroke(sameTitle, x = 200.0)
+
+            assertTrue(share(x, a, b).bytes > 0)
+            val copies = b.notebooks("Apuntes")
+            assertEquals("same-title notebooks stay independent", 2, copies.size)
+            val copy = copies.first { it.id != sameTitle.id }
+            assertEquals(1, b.elementCount(copy))
+            assertEquals(1, b.elementCount(sameTitle))
+            assertTrue(b.notebooks("Privada").isEmpty())
+
+            b.addStroke(copy, x = 60.0)
+            assertEquals(SyncSessionSummary.End.Done, run(b, a).a.end)
+            assertEquals(2, a.elementCount(x))
+            assertEquals(1, a.notebooks("Apuntes").size)
+            assertEquals(folderA.id, a.store.notebook(x.id)?.folderId)
+            assertTrue(a.store.notebook(unrelated.id) != null)
+
+            val again = run(a, b)
+            assertEquals(0L, again.bytes)
+            assertTrue(again.a.sent.isEmpty() && again.a.received.isEmpty())
+
+            (if (revokeOnOwner) a else b).service.revoke((if (revokeOnOwner) b else a).pin)
+            assertEquals(0L, run(a, b).bytes)
+            assertEquals(SyncGrantState.REVOKED, a.grantState(b))
+            assertEquals(SyncGrantState.REVOKED, b.grantState(a))
+            b.addStroke(copy, x = 120.0)
+            a.addStroke(x, x = 160.0)
+            assertEquals(0L, run(b, a).bytes)
+            assertEquals(3, a.elementCount(x))
+            assertEquals(3, b.elementCount(copy))
+        }
+    }
+
+    @Test fun interruptedTransferResumesWithoutDuplicates() {
+        val a = lib("a")
+        val b = lib("b")
+        pair(a, b)
+        val pdf = LargePdf.make(3_000_000)
+        val n = a.store.importPdf(pdf, "clase.pdf").notebook
+        a.service.propose(b.pin, listOf(a.service.rootOfNotebook(n.id)))
+        b.service.approve(a.pin)
+        val cut = run(a, b, SyncFaultTransport.Faults(closeBeforeBinary = 6))
+        assertNotEquals(SyncSessionSummary.End.Done, cut.b.end)
+        val pending = b.service.engine.allPendingTransfers()
+        assertTrue(pending.sumOf { it.received } > 0)
+        assertTrue(b.notebooks(n.title).isEmpty())
+
+        val resumed = run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, resumed.b.end)
+        assertTrue("resumed from the prefix", resumed.b.bytesIn < pdf.size)
+        assertTrue(cut.b.bytesIn + resumed.b.bytesIn <= pdf.size + 64 * 1024)
+        assertEquals(1, b.notebooks(n.title).size)
+        assertTrue(b.service.engine.allPendingTransfers().isEmpty())
+        val bg = b.store.pages(b.notebooks(n.title)[0].id)[0].background as PageBackground.Pdf
+        assertTrue(b.store.assetData(bg.assetId).contentEquals(pdf))
+    }
+
+    @Test fun penStrokeOnLargePdfTransfersOnlyRecords() {
+        val size = System.getenv("LIBRETA_SYNC_PDF_BYTES")?.toIntOrNull() ?: 20_000_000
+        val a = lib("a")
+        val b = lib("b")
+        pair(a, b)
+        val n = a.store.importPdf(LargePdf.make(size), "libro.pdf").notebook
+        val first = share(n, a, b)
+        assertTrue(first.b.bytesIn >= size - 1024)
+        a.addStroke(n)
+        val stroke = run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, stroke.b.end)
+        assertTrue("only records: ${stroke.b.bytesIn}", stroke.b.bytesIn in 1 until 64 * 1024)
+        assertEquals(1, b.elementCount(b.notebooks(n.title)[0]))
+    }
+
+    @Test fun multiHopConvergesWithoutLoops() {
+        val a = lib("a")
+        val b = lib("b")
+        val c = lib("c")
+        pair(a, b); pair(b, c); pair(c, a)
+        val x = a.store.createNotebook(title = "Viaje")
+        a.addStroke(x)
+        share(x, a, b)
+        val onB = b.notebooks("Viaje").single()
+        share(onB, b, c)
+        val onC = c.notebooks("Viaje").single()
+        assertEquals(0L, share(onC, c, a).bytes)
+        c.addStroke(onC, x = 80.0)
+        run(c, a)
+        assertEquals(2, a.elementCount(x))
+        run(a, b)
+        assertEquals(2, b.elementCount(onB))
+        assertEquals(0L, run(b, c).bytes)
+        for ((p, q) in listOf(a to b, b to c, c to a, b to a)) assertEquals("${p.name}-${q.name}", 0L, run(p, q).bytes)
+        for (l in listOf(a, b, c)) assertEquals(2, l.elementCount(l.notebooks("Viaje").single()))
+    }
+
+    @Test fun statusForgetAndPlainLibraries() {
+        val a = lib("a")
+        val b = lib("b")
+        pair(a, b)
+        a.service.approve(b.pin)
+        assertTrue(a.service.status().peers.single().approvalPending)
+        a.service.forget(b.pin)
+        assertTrue(a.service.status().peers.isEmpty())
+        LibretaStore(File(root, "plain")).use { plain ->
+            assertTrue(!LibretaSyncService(plain).isEnabled)
+            assertNull(plain.db.queryOne("SELECT name FROM sqlite_master WHERE name LIKE 'mochila_sync_%'"))
+        }
+    }
+}
