@@ -118,9 +118,12 @@ fun LienzoStore.activity(boardId: String? = null, since: Int = 0, limit: Int = 2
     result
 }
 
-/** Most recent batch by an agent (optionally within the last `withinSeconds`). */
+/**
+ * Most recent batch by an agent (optionally within the last `withinSeconds`). Same rule as [Actor.isAgent]: user and
+ * synced (`sync:…`) batches are never agent presence.
+ */
 fun LienzoStore.lastAgentBatch(withinSeconds: Double? = null): Batch? {
-    var sql = "SELECT * FROM batches WHERE actor != 'user' AND actor NOT LIKE 'user:%'"
+    var sql = "SELECT * FROM batches WHERE actor != 'user' AND actor NOT LIKE 'user:%' AND actor NOT LIKE 'sync:%'"
     val args = ArrayList<Any?>()
     if (withinSeconds != null) { sql += " AND created_at >= ?"; args.add(System.currentTimeMillis() / 1000.0 - withinSeconds) }
     sql += " ORDER BY created_at DESC, rowid DESC LIMIT 1"

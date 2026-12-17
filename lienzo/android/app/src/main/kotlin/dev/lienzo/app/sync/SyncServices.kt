@@ -40,7 +40,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
- * The app's one [SyncService]: the real [SyncController] once [start] ran (MainActivity), with AndroidKeyStore
+ * The app's one [SyncService]: the real [SyncController] once [start] ran (LienzoApplication), with AndroidKeyStore
  * identity, NSD, StatFs and ProcessLifecycleOwner. Sync stays off until the user turns it on: before that nothing is
  * created and nothing touches the network (SyncControllerTest). Consent and pause live in [LibraryConfig], apart from
  * link previews. Received boards are written through the store, whose ChangeNotifier refreshes the library.

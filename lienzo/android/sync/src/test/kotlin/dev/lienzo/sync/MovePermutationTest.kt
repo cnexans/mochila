@@ -22,14 +22,20 @@ import org.junit.Test
 
 /**
  * Twin of MovePermutationTests.swift (PRD «Board move», RFC «Lienzo moves across grants»): the parts of a board move are
- * separate revisions with `group` null (accepted exception, REVIEW.md); for rows «Both», «Source only» and «Destination
- * only», every delivery order, in one round or interrupted at every point, keeps the receiver's tree consistent and ends
- * in the same tree, with no title, ID or path of the hidden destination.
+ * separate revisions with `group` null (accepted exception, REVIEW.md); for all four visibility rows («Both», «Source
+ * only», «Destination only» and «Neither»: the child has its own grant and moves between two hidden parents), every
+ * delivery order, in one round or interrupted at every point, keeps the receiver's tree consistent and ends in the same
+ * tree, with no title, ID or path of a hidden parent.
  */
 class MovePermutationTest {
     private val author = WireUuid("22222222-2222-4222-8222-222222222222")
 
-    enum class Row { BOTH, SOURCE_ONLY, DESTINATION_ONLY }
+    enum class Row {
+        BOTH, SOURCE_ONLY, DESTINATION_ONLY, NEITHER;
+
+        /** Boards of A the receiver must never learn about: the hidden destination, and the source in «Neither». */
+        val hidden: List<String> get() = if (this == NEITHER) listOf("P", "H") else listOf("H")
+    }
 
     private class World(val a: Replica, val b: Replica, val ids: Map<String, WireUuid>, val parts: List<SyncExportedRevision>) : AutoCloseable {
         override fun close() { a.close(); b.close() }
@@ -56,6 +62,7 @@ class MovePermutationTest {
             Row.BOTH -> Triple(listOf("P", "Q", "C"), listOf("P", "Q", "C"), "Q")
             Row.SOURCE_ONLY -> Triple(listOf("P", "C"), listOf("P"), "H")
             Row.DESTINATION_ONLY -> Triple(listOf("Q"), listOf("Q", "C"), "Q")
+            Row.NEITHER -> Triple(listOf("C"), listOf("C"), "H")
         }
         scope = docs(before)
         a.adapter.changes(0) // records the scope
@@ -73,6 +80,7 @@ class MovePermutationTest {
             Row.BOTH -> listOf("C", "P", "Q")
             Row.SOURCE_ONLY -> listOf("C", "P")
             Row.DESTINATION_ONLY -> listOf("C", "Q")
+            Row.NEITHER -> listOf("C")
         }
         val parts = changed.map { export(ids.getValue(it)) }
         if (row == Row.SOURCE_ONLY) assertEquals(SyncHeadKind.EXIT, parts[0].manifest.kind)
@@ -92,13 +100,18 @@ class MovePermutationTest {
         val owned = cards(b)
         val counts = owned.groupingBy { it.second }.eachCount()
         assertTrue("$label: two cards for one board $counts", counts.values.all { it <= 1 })
-        assertFalse(label, live.any { it.title == "H" })
-        val hidden = listOf(w.ids.getValue("H").value, w.a.adapter.ids.local(LienzoSyncIds.Kind.BOARD, w.ids.getValue("H"))!!)
-        for (board in live) for (i in b.store.items(board.id)) {
-            val text = listOfNotNull(i.content.text, i.content.linkedBoardId, i.content.title).joinToString(" ")
-            for (h in hidden) assertFalse("$label: $h in ${board.title}", text.contains(h))
+        for (t in row.hidden) {
+            assertFalse("$label: $t on B", live.any { it.title == t })
+            val hidden = hiddenIds(w, t)
+            for (board in live) {
+                assertFalse("$label: $t as a parent", board.parentId in hidden)
+                for (i in b.store.items(board.id)) {
+                    val text = listOfNotNull(i.content.text, i.content.linkedBoardId, i.content.title).joinToString(" ")
+                    for (h in hidden) assertFalse("$label: $h in ${board.title}", text.contains(h))
+                }
+            }
+            assertNull("$label: $t was mapped on B", b.adapter.ids.local(LienzoSyncIds.Kind.BOARD, w.ids.getValue(t)))
         }
-        assertNull("$label: H was mapped on B", b.adapter.ids.local(LienzoSyncIds.Kind.BOARD, w.ids.getValue("H")))
         if (!final) return
         for ((owner, target) in owned) assertEquals("$label: card in ${owner.title} for a board placed elsewhere", owner.id, byId[target]?.parentId)
         fun local(t: String) = b.adapter.ids.local(LienzoSyncIds.Kind.BOARD, w.ids.getValue(t))
@@ -110,13 +123,17 @@ class MovePermutationTest {
                 assertEquals("$label: C under Q", local("Q"), byId[c]?.parentId)
                 assertEquals(label, listOf("Q"), owned.filter { it.second == c }.map { it.first.title })
             }
-            Row.SOURCE_ONLY -> {
+            Row.SOURCE_ONLY, Row.NEITHER -> {
                 assertNull("$label: C detached to the root", byId[c]?.parentId)
                 assertEquals(label, 0, owned.count { it.second == c })
             }
         }
-        if (row != Row.DESTINATION_ONLY) assertEquals("$label: P lost its card", 0, b.store.items(local("P")!!).count { it.kind == ItemKind.BOARD })
+        if (row == Row.BOTH || row == Row.SOURCE_ONLY) assertEquals("$label: P lost its card", 0, b.store.items(local("P")!!).count { it.kind == ItemKind.BOARD })
     }
+
+    /** The logical and A-local IDs of a board of A. */
+    private fun hiddenIds(w: World, title: String) =
+        listOf(w.ids.getValue(title).value, w.a.adapter.ids.local(LienzoSyncIds.Kind.BOARD, w.ids.getValue(title))!!)
 
     private fun <T> permutations(xs: List<T>): List<List<T>> =
         if (xs.size <= 1) listOf(xs) else xs.indices.flatMap { i -> permutations(xs.filterIndexed { j, _ -> j != i }).map { listOf(xs[i]) + it } }
@@ -129,7 +146,10 @@ class MovePermutationTest {
                 val label = "$row order $order split $split"
                 for (part in w.parts) {
                     val blobs = listOf(part.manifestBytes) + part.records.values
-                    assertFalse(label, blobs.any { String(it, Charsets.UTF_8).contains(w.ids.getValue("H").value) })
+                    for (t in row.hidden) {
+                        val hidden = hiddenIds(w, t)
+                        assertFalse(label, blobs.any { blob -> hidden.any { String(blob, Charsets.UTF_8).contains(it) } })
+                    }
                 }
                 for ((k, i) in order.withIndex()) {
                     if (split > 0 && k == split) check(w, row, final = false, "$label interrupted")

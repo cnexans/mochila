@@ -14,8 +14,11 @@ import dev.lienzo.core.addItem
 import dev.mochila.sync.Sha256Hex
 import dev.mochila.sync.SyncEndpoint
 import dev.mochila.sync.SyncFixedFreeSpace
+import dev.mochila.sync.SyncFrame
+import dev.mochila.sync.SyncFrameKind
 import dev.mochila.sync.SyncHeadKind
 import dev.mochila.sync.SyncMessage
+import dev.mochila.sync.SyncMessageCodec
 import dev.mochila.sync.SyncLocalIdentity
 import dev.mochila.sync.SyncPlanDirection
 import dev.mochila.sync.SyncPlatform
@@ -99,7 +102,13 @@ class SyncInteropTest {
         kotlin.service.adapter.export(d, rev, emptyList(), author, SyncVisibility(setOf(doc, child))).digest.value
 
     /** Swift serves one session; Kotlin connects. Returns Kotlin's summary and the Swift CLI's session line. */
-    private fun kotlinConnects(vararg extra: String): Pair<SyncSessionSummary, JsonValue> {
+    private fun kotlinConnects(vararg extra: String): Pair<SyncSessionSummary, JsonValue> = kotlinConnects(null, *extra)
+
+    /**
+     * As above; [interruptAfterCommits] cuts the TLS connection right after Kotlin sent that many COMMITTED receipts (a
+     * dropped connection mid-session; the Swift serve process then ends its session). The Swift line is then not read.
+     */
+    private fun kotlinConnects(interruptAfterCommits: Int?, vararg extra: String): Pair<SyncSessionSummary, JsonValue> {
         val p = ProcessBuilder(listOf(SyncFixtures.cli!!, "--home", swiftHome.path, "sync", "serve", "--count", "1") + extra)
             .apply { environment()["LIENZO_NO_NETWORK"] = "1"; environment()["LIENZO_NO_OPEN"] = "1" }
             .redirectError(ProcessBuilder.Redirect.DISCARD)
@@ -110,13 +119,18 @@ class SyncInteropTest {
             hooks.reset()
             val summary = runBlocking {
                 withTimeout(60_000) {
-                    val transport = SyncTlsConnector(identity).connect(SyncEndpoint("127.0.0.1", port), swiftPin)
+                    val tls = SyncTlsConnector(identity).connect(SyncEndpoint("127.0.0.1", port), swiftPin)
+                    val transport = interruptAfterCommits?.let { CuttingTransport(tls, it) } ?: tls
                     try {
                         kotlin.service.session(identity.pin, hooks, SyncFixedFreeSpace(1L shl 40)).run(transport)
                     } finally {
                         transport.close()
                     }
                 }
+            }
+            if (interruptAfterCommits != null) {
+                assertTrue(p.waitFor(30, TimeUnit.SECONDS))
+                return summary to JsonValue.Null
             }
             val line = Json.parse(lines.readLine())
             assertTrue(p.waitFor(30, TimeUnit.SECONDS))
@@ -254,6 +268,77 @@ class SyncInteropTest {
         assertFalse(kotlin.store.boards().any { it.title == "Secreto" })
         val (repeat, _) = kotlinConnects()
         assertEquals(listOf(0L, 0L), listOf(repeat.bytesIn, repeat.bytesOut))
+    }
+
+    /** Closes the connection right after the [limit]-th COMMITTED receipt this side sends. */
+    private class CuttingTransport(private val inner: SyncTransport, private val limit: Int) : SyncTransport by inner {
+        private var commits = 0
+
+        override suspend fun send(frame: SyncFrame) {
+            inner.send(frame)
+            if (frame.kind == SyncFrameKind.JSON && SyncMessageCodec.decode(frame.body) is SyncMessage.Committed && ++commits >= limit) {
+                inner.close()
+            }
+        }
+    }
+
+    /** Live ownership cards on Kotlin as (owner board, target board). */
+    private fun kotlinCards() = kotlin.store.boards().flatMap { b ->
+        kotlin.store.items(b.id).filter { it.kind == ItemKind.BOARD }.mapNotNull { i -> i.content.linkedBoardId?.let { b.id to it } }
+    }
+
+    /**
+     * WIRE «Byte vectors» pre-release round trip with an interrupted move, Swift → Kotlin: Swift moves Hijo from
+     * Proyecto to Destino (both shared); the session drops after Kotlin committed the first part. The tree on Kotlin
+     * never has a board with two ownership cards; the reconnection brings the rest, and Kotlin ends with Hijo under
+     * Destino, one card for it, no orphan card, and digests equal to the sender's.
+     */
+    @Test
+    fun interruptedMoveSwiftToKotlinConvergesOnReconnect() {
+        val boards0 = swiftBoards()
+        fun idOf(bs: List<JsonValue>, title: String) = bs.first { it["title"]?.stringValue == title }["id"]!!.stringValue!!
+        SyncFixtures.runCli(swiftHome, "board", "new", "Destino", "--parent", idOf(boards0, "Proyecto"))
+        cli("sync", "propose", "--peer", identity.pin.value, "--doc", doc.value)
+        val (first, _) = kotlinConnects()
+        assertEquals(SyncSessionSummary.End.Done, first.end)
+        val destino = kotlin.store.boards().first { it.title == "Destino" }.id
+        val destinoDoc = kotlin.service.adapter.ids.logical(LienzoSyncIds.Kind.BOARD, destino)!!
+        assertEquals(kotlin.local(doc), kotlin.store.board(destino)?.parentId)
+
+        val boards = swiftBoards()
+        SyncFixtures.runCli(swiftHome, "mv", idOf(boards, "Hijo"), "--parent", idOf(boards, "Destino"))
+        val (cut, _) = kotlinConnects(interruptAfterCommits = 1)
+        assertTrue("${cut.end}", cut.end != SyncSessionSummary.End.Done)
+        val parts = setOf(doc, child, destinoDoc)
+        val committed = hooks.outcomes(SyncPlanDirection.INCOMING).filter { it.key in parts && it.value == SyncReceiptOutcome.Committed }
+        assertEquals("one part before the cut: $committed", 1, committed.size)
+        assertEquals("ok", kotlin.store.integrityCheck())
+        assertTrue("single ownership while interrupted", kotlinCards().groupingBy { it.second }.eachCount().values.all { it <= 1 })
+
+        val (resumed, _) = kotlinConnects()
+        assertEquals(SyncSessionSummary.End.Done, resumed.end)
+        val hijo = kotlin.local(child)!!
+        assertEquals(destino, kotlin.store.board(hijo)?.parentId)
+        val cards = kotlinCards()
+        assertEquals(listOf(destino), cards.filter { it.second == hijo }.map { it.first })
+        for ((owner, target) in cards) {
+            if (target != LienzoSyncCodec.UNAVAILABLE.value) assertEquals("no orphan card", owner, kotlin.store.board(target)?.parentId)
+        }
+        assertTrue("no review", kotlin.service.engine.reviews().none { it.state != dev.mochila.sync.SyncReviewRecord.State.RESOLVED })
+        assertEquals("no exit from Kotlin", listOf(SyncHeadKind.UPDATE), kotlin.service.engine.heads(child).map { it.kind })
+        fun label(d: WireUuid) = if (d == doc) "Proyecto" else if (d == child) "Hijo" else "Destino"
+        for (d in parts) {
+            assertEquals("digest of ${label(d)}", swiftDigestOf(d, parts), kotlin.service.adapter.export(d, rev, emptyList(), author, SyncVisibility(parts)).digest.value)
+        }
+        // Hijo's own revision is taken once it is back in Kotlin's scope (Destino's card adopted it), possibly one
+        // round later; its content already matches. Then rounds are clean, and Swift's deep link to Hijo survives.
+        kotlinConnects()
+        val (repeat, _) = kotlinConnects()
+        assertEquals(listOf(0L, 0L), listOf(repeat.bytesIn, repeat.bytesOut))
+        val swiftProyecto = Json.parse(SyncFixtures.runCli(swiftHome, "sync", "export-doc", "--doc", doc.value, "--rev", rev.value, "--author", author.value,
+            *parts.flatMap { listOf("--visible", it.value) }.toTypedArray()))
+        val texts = (swiftProyecto["records"] as JsonValue.Arr).items.map { String(java.util.Base64.getDecoder().decode(it["data"]!!.stringValue!!)) }
+        assertTrue("Swift keeps its deep link to Hijo: $texts", texts.any { it.contains("lienzo://b/${child.value}") })
     }
 
     @Test

@@ -136,6 +136,17 @@ final class PermissionTests: LienzoTestCase {
         XCTAssertEqual(try store.items(in: b.id).count, 2)
     }
 
+    /// A sync apply (actor `sync:<peer>`) is the user's own work from another device: it never sets the
+    /// "Claude conectado" presence nor hides an earlier agent batch.
+    func testSyncAppliesAreNoAgentPresence() throws {
+        let b = try makeBoard("Sync")
+        _ = try store.write(actor: "sync:0123456789ab") { try $0.addNote(to: b.id, text: "from the iPad") }
+        XCTAssertNil(try store.lastAgentBatch(within: 60))
+        let mine = try store.write(actor: agent) { try $0.addNote(to: b.id, text: "agent") }
+        _ = try store.write(actor: "sync:0123456789ab") { try $0.addNote(to: b.id, text: "again") }
+        XCTAssertEqual(try store.lastAgentBatch(within: 60)?.id, mine.batch?.id)
+    }
+
     func testConfirmMarksAgentBatchesPending() throws {
         let b = try makeBoard("Confirm")
         try store.write(actor: user) { try $0.setPermission(b.id, .confirm) }

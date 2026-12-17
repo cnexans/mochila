@@ -381,9 +381,13 @@ fun ImageCardContent(item: Item, file: File?, modifier: Modifier = Modifier) {
 @Composable
 /**
  * A sub-board card. [outOfSelection]: sync left the sub-board out of this device's selection (PRD «First use»): the
- * card says so and how to extend the selection; the board is never fetched silently.
+ * card says so and how to extend the selection; the board is never fetched silently. [onExtendSelection] («Ampliar
+ * selección», as on Apple) opens the selection of the pair that offers it; without it the card shows a static hint.
  */
-fun BoardCardContent(info: BoardCardInfo?, title: String, modifier: Modifier = Modifier, outOfSelection: Boolean = false) {
+fun BoardCardContent(
+    info: BoardCardInfo?, title: String, modifier: Modifier = Modifier, outOfSelection: Boolean = false,
+    onExtendSelection: (() -> Unit)? = null,
+) {
     val colors = LocalLienzoColors.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -417,13 +421,16 @@ fun BoardCardContent(info: BoardCardInfo?, title: String, modifier: Modifier = M
             style = CardText.copy(fontSize = 12.sp), color = muted,
             modifier = if (outOfSelection) Modifier.testTag("card.outOfSelection") else Modifier,
         )
-        if (outOfSelection) Text(SyncText.EXTEND_SELECTION, style = CardText.copy(fontSize = 11.sp), color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (outOfSelection) ExtendSelection(onExtendSelection, muted)
     }
 }
 
 @Composable
-/** A reference card. [outOfSelection] as in [BoardCardContent]: the target is outside this device's selection. */
-fun RefCardContent(info: RefInfo?, title: String, modifier: Modifier = Modifier, outOfSelection: Boolean = false) {
+/** A reference card. [outOfSelection] and [onExtendSelection] as in [BoardCardContent]: the target is outside this device's selection. */
+fun RefCardContent(
+    info: RefInfo?, title: String, modifier: Modifier = Modifier, outOfSelection: Boolean = false,
+    onExtendSelection: (() -> Unit)? = null,
+) {
     val colors = LocalLienzoColors.current
     Column(modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("↗ REFERENCIA", style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp), color = colors.reference)
@@ -437,7 +444,21 @@ fun RefCardContent(info: RefInfo?, title: String, modifier: Modifier = Modifier,
             style = CardText.copy(fontSize = 12.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = if (outOfSelection) Modifier.testTag("card.outOfSelection") else Modifier,
         )
-        if (outOfSelection) Text(SyncText.EXTEND_SELECTION, style = CardText.copy(fontSize = 11.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+        if (outOfSelection) ExtendSelection(onExtendSelection, MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** «Ampliar selección» under an out-of-selection card, or the static hint when there is no pair to extend. */
+@Composable
+private fun ExtendSelection(onExtend: (() -> Unit)?, muted: Color) {
+    if (onExtend == null) {
+        Text(SyncText.EXTEND_SELECTION, style = CardText.copy(fontSize = 11.sp), color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    } else {
+        Text(
+            SyncText.EXTEND_SELECTION_ACTION, style = CardText.copy(fontSize = 12.sp), fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onExtend).padding(vertical = 4.dp).testTag("card.extendSelection"),
+        )
     }
 }
 

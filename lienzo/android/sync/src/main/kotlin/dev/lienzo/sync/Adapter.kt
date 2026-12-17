@@ -362,14 +362,33 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
 
     /** The engine checks [expectedHead] against its own heads; the adapter only defers on unsaved edits. */
     override fun apply(revision: SyncStagedRevision, expectedHead: WireUuid?): SyncApplyOutcome {
+        val tracked = storedScope() != null
+        val before = if (tracked) currentScope() else emptySet()
         val outcome = LienzoSyncApplier(store, ids, isEditing).apply(revision)
-        // A board received from the peer joins the scope as the peer exported it (its export here equals the head):
-        // the feed must not count it as a scope change, or the receiver showed «Cambios pendientes» after a clean round.
-        // A scope exit leaves the board outside the scope here too (the next feed read records its own, equal exit).
-        if (outcome == SyncApplyOutcome.APPLIED && revision.manifest.kind != SyncHeadKind.EXIT && storedScope() != null) {
-            store.syncExecute("INSERT OR IGNORE INTO $SCOPE_TABLE (doc) VALUES (?)", listOf(revision.manifest.doc.value))
-        }
+        if (outcome == SyncApplyOutcome.APPLIED && tracked) absorbScopeChange(before, currentScope(), revision.manifest)
         return outcome
+    }
+
+    private fun currentScope(): Set<WireUuid> = scope?.invoke() ?: grantScope()
+
+    /**
+     * Records in the stored scope what an apply changed, so the feed never takes it for a local scope change (twin of
+     * Adapter.swift): the received board joins the scope as the peer exported it (a received exit leaves it outside,
+     * and the next feed read records its own, equal exit); other boards the apply moved in or out of the scope (a
+     * removed ownership card detaches a child until its new parent's card arrives) follow the sender's revisions, or
+     * an interrupted move made this device send an `exit` for the child and a redacted re-export of the old parent.
+     */
+    private fun absorbScopeChange(before: Set<WireUuid>, after: Set<WireUuid>, m: dev.mochila.sync.SyncManifest) {
+        val joined = (after - before).toMutableSet()
+        val left = (before - after).toMutableSet()
+        left.remove(m.doc)
+        if (m.kind == SyncHeadKind.EXIT) joined.remove(m.doc) else joined.add(m.doc)
+        store.syncExecute("CREATE TABLE IF NOT EXISTS $EXIT_TABLE (doc TEXT PRIMARY KEY)")
+        for (doc in joined.sorted()) {
+            store.syncExecute("INSERT OR IGNORE INTO $SCOPE_TABLE (doc) VALUES (?)", listOf(doc.value))
+            store.syncExecute("DELETE FROM $EXIT_TABLE WHERE doc = ?", listOf(doc.value))
+        }
+        for (doc in left.sorted()) store.syncExecute("DELETE FROM $SCOPE_TABLE WHERE doc = ?", listOf(doc.value))
     }
 
     /** Board-side review storage and resolution (Review.kt). */

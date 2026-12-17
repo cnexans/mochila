@@ -253,4 +253,6 @@ object SyncText {
     /** A board or reference card whose target the selection leaves out (PRD «First use»): never fetched silently. */
     const val OUT_OF_SELECTION = "Fuera de la selección"
     const val EXTEND_SELECTION = "Ampliá la selección en Dispositivos para recibirlo."
+    /** The card action: opens «Dispositivos» on the pair that offers the target, with its selection open to edit. */
+    const val EXTEND_SELECTION_ACTION = "Ampliar selección"
 }

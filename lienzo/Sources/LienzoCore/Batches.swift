@@ -153,9 +153,10 @@ extension LienzoStore {
     }
 
     /// Most recent batch by an agent actor (for the "Claude conectado" indicator), optionally only
-    /// if it is newer than `within` seconds.
+    /// if it is newer than `within` seconds. Same rule as `Actor.isAgent`: user and synced (`sync:…`) batches are
+    /// never agent presence.
     public func lastAgentBatch(within: TimeInterval? = nil) throws -> Batch? {
-        var sql = "SELECT * FROM batches WHERE actor != 'user' AND actor NOT LIKE 'user:%'"
+        var sql = "SELECT * FROM batches WHERE actor != 'user' AND actor NOT LIKE 'user:%' AND actor NOT LIKE 'sync:%'"
         var args: [SQLBindable] = []
         if let within { sql += " AND created_at >= ?"; args.append(Date().timeIntervalSince1970 - within) }
         sql += " ORDER BY created_at DESC, rowid DESC LIMIT 1"
