@@ -11,6 +11,10 @@ public final class SyncMemoryDiscoveryNetwork: @unchecked Sendable {
     }
 
     private let lock = NSRecursiveLock()
+    /// Events reach browsers on this serial queue, never on the caller's stack, like Bonjour's own callbacks. A
+    /// lifecycle engine advertises while holding its lock and takes that lock again for each discovery event, so a
+    /// synchronous delivery between two engines advertising at once deadlocked them (lock order A→B and B→A).
+    private let delivery = DispatchQueue(label: "mochila.sync.memory-discovery")
     fileprivate var ads: [String: Ad] = [:]
     fileprivate var browsers: [ObjectIdentifier: (app: String, events: @Sendable (SyncDiscoveryEvent) -> Void)] = [:]
     public let host: String
@@ -27,8 +31,13 @@ public final class SyncMemoryDiscoveryNetwork: @unchecked Sendable {
             ads[ad.service.alias] = ad
             return browsers.filter { $0.key != ad.owner && $0.value.app == ad.service.app }.map(\.value.events)
         }
-        targets.forEach { $0(.found(ad.service)) }
+        deliver { targets.forEach { $0(.found(ad.service)) } }
     }
+
+    private func deliver(_ work: @escaping @Sendable () -> Void) { delivery.async(execute: work) }
+
+    /// Waits until every event published so far has been delivered (tests).
+    public func drain() { delivery.sync {} }
 
     fileprivate func withdraw(owner: ObjectIdentifier) {
         let (gone, targets) = lock.withLock { () -> ([Ad], [(String, @Sendable (SyncDiscoveryEvent) -> Void)]) in
@@ -36,8 +45,10 @@ public final class SyncMemoryDiscoveryNetwork: @unchecked Sendable {
             gone.forEach { ads[$0.service.alias] = nil }
             return (gone, browsers.filter { $0.key != owner }.map { ($0.value.app, $0.value.events) })
         }
-        for ad in gone {
-            for (app, events) in targets where app == ad.service.app { events(.lost(alias: ad.service.alias)) }
+        deliver {
+            for ad in gone {
+                for (app, events) in targets where app == ad.service.app { events(.lost(alias: ad.service.alias)) }
+            }
         }
     }
 
@@ -47,7 +58,7 @@ public final class SyncMemoryDiscoveryNetwork: @unchecked Sendable {
             return ads.values.filter { $0.owner != owner && $0.service.app == app }.map(\.service)
                 .sorted { $0.alias < $1.alias }
         }
-        existing.forEach { events(.found($0)) }
+        deliver { existing.forEach { events(.found($0)) } }
     }
 
     fileprivate func unsubscribe(owner: ObjectIdentifier) {
@@ -57,7 +68,7 @@ public final class SyncMemoryDiscoveryNetwork: @unchecked Sendable {
     /// Simulates the OS denying local network access to every browser.
     public func denyPermission() {
         let targets = lock.withLock { browsers.values.map(\.events) }
-        targets.forEach { $0(.failed(permissionDenied: true)) }
+        deliver { targets.forEach { $0(.failed(permissionDenied: true)) } }
     }
 }
 

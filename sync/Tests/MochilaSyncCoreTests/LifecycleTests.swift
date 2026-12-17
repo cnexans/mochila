@@ -204,6 +204,7 @@ final class LifecycleTests: XCTestCase {
         h.engine.handle(.foreground)
         await eventually { h.discovery.count("advertise") == 1 }
         h.network.denyPermission()
+        h.network.drain()  // discovery events arrive asynchronously, like Bonjour's
         XCTAssertEqual(h.engine.state.networkPermission, false)
         XCTAssertEqual(h.engine.activity, [])
         h.engine.handle(.background)
@@ -463,6 +464,29 @@ final class LifecycleTests: XCTestCase {
     }
 
     // MARK: Diagnostics
+
+    /// Regression (SyncControllerTests hang under load): a lifecycle engine advertises while holding its lock and takes
+    /// it again for every discovery event. The in-memory LAN delivered events on the advertiser's stack, so two engines
+    /// advertising at once deadlocked (A held, waited for B; B held, waited for A). Events now arrive off that stack.
+    func testMemoryDiscoveryNeverDeliversOnTheCallersStack() throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let a = SyncMemoryDiscovery(network: network), b = SyncMemoryDiscovery(network: network)
+        final class Record: @unchecked Sendable {
+            let caller = UInt(bitPattern: pthread_self())
+            let lock = NSLock()
+            var onCaller: [Bool] = []
+            func event(_: SyncDiscoveryEvent) { lock.withLock { onCaller.append(UInt(bitPattern: pthread_self()) == caller) } }
+        }
+        let record = Record()
+        try b.browse(app: "libreta", events: record.event)
+        try a.advertise(alias: "a", app: "libreta", port: 7001)
+        a.stopAdvertising()
+        try a.browse(app: "libreta", events: record.event)
+        try b.advertise(alias: "b", app: "libreta", port: 7002)
+        network.denyPermission()
+        network.drain()
+        XCTAssertEqual(record.lock.withLock { record.onCaller }, [false, false, false, false, false], "found, lost, found, denied ×2")
+    }
 
     func testDiagnosticsNeverContainTitlesIDsPinsOrEndpoints() async throws {
         let h = try Harness(consent: true, trusted: [Self.peerA, Self.peerB])
