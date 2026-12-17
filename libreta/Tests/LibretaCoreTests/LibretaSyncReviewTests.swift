@@ -202,6 +202,63 @@ final class LibretaSyncReviewTests: XCTestCase {
         XCTAssertEqual(try a.store.syncLiveDocuments().1.count, notebooks)
     }
 
+    /// The engine fetches only objects the adapter does not hold, so a divergent revision usually arrives without the
+    /// records both versions share. The real adapter stores the review input from staging plus what it holds (fix round 2).
+    func testReviewInputWithoutRecordsThisDeviceHoldsIsStoredAndResolves() throws {
+        let homeA = try home("a")
+        let fx = try LibretaSyncFixture(home: homeA)
+        let a = try LibretaReviewDevice("a", home: homeA, store: fx.store)
+        let storeB = try LibretaStore(home: try home("b"))
+        let syncB = SQLSyncStore(sql: LibretaSyncSQL(store: storeB))
+        try syncB.enable()
+        let b = LibretaSyncAdapter(store: storeB, sql: LibretaSyncSQL(store: storeB), ids: SyncStoreIDMap(store: syncB))
+        try b.enable()
+        func record(_ r: SyncExportedRevision) throws {
+            let m = r.manifest
+            try syncB.saveManifest(r.manifestBytes, digest: r.digest)
+            try syncB.saveRevision(SyncStoredRevision(doc: m.doc, rev: m.rev, parents: m.parents, digest: r.digest, kind: m.kind, author: m.author))
+            try syncB.setHead(doc: m.doc, rev: m.rev)
+        }
+        let nb = try fx.run.ref(.string("@nb"))
+        let doc = try a.doc(notebook: nb)
+        let r1 = try a.commit(doc)
+        let full = try a.staged(r1, from: a)
+        try syncB.transaction {
+            XCTAssertEqual(try b.apply(full, expectedHead: nil), .applied)
+            try record(r1)
+        }
+        // Both edit offline; B captures its own revision.
+        _ = try a.store.addPage(notebookId: nb)
+        let ra = try a.commit(doc)
+        let bLocal = try XCTUnwrap(b.exporter.native(doc: doc)).1
+        _ = try storeB.addPage(notebookId: bLocal)
+        _ = try storeB.addPage(notebookId: bLocal)
+        let rb = try b.export(doc: doc, rev: .random(), parents: [r1.manifest.rev], author: try syncB.installation(),
+                              visibility: SyncVisibility(documents: []))
+        try syncB.transaction { try record(rb) }
+
+        // A's revision staged as the engine would: only what B does not hold.
+        let staged = try a.staged(ra, from: a)
+        let stagingA = try XCTUnwrap(staged.staging as? TestStaging)
+        var skipped = 0
+        for d in ra.manifest.records where try b.holds(d.hash) {
+            stagingA.objects[d.hash] = nil
+            skipped += 1
+        }
+        XCTAssertGreaterThan(skipped, 0, "the shared records are not fetched again")
+        let ledger = SyncReviewLedger(store: syncB, adapter: b)
+        let plan = SyncMessage.Plan(id: SyncDerivedID.uuid("plan:\(ra.manifest.rev.string)"), doc: doc, base: nil, head: ra.manifest.rev,
+                                    epoch: SyncDerivedID.uuid("epoch:1"), manifestHash: ra.digest, bytes: ra.manifestBytes.count,
+                                    requiredTypes: ra.manifest.requiredTypes, mode: .review)
+        XCTAssertEqual(try ledger.storeRemoteInput(plan: plan, revision: staged).outcome, .stored)
+        XCTAssertEqual(try storeB.pages(notebookId: bLocal).count, try fx.store.pages(notebookId: nb).count + 1, "nothing applied yet")
+
+        let review = try XCTUnwrap(ledger.pending().first)
+        _ = try ledger.resolve(id: review.id, choice: .keepRemote, visibility: SyncVisibility(documents: []))
+        XCTAssertEqual(try storeB.pages(notebookId: bLocal).count, try fx.store.pages(notebookId: nb).count)
+        XCTAssertEqual(try storeB.integrityCheck(), "ok")
+    }
+
     func testKeepRemoteAndKeepLocal() throws {
         let (a, b, doc, _, _) = try conflict()
         let review = try XCTUnwrap(a.ledger.pending().first)

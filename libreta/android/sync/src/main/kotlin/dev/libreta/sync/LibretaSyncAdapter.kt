@@ -210,9 +210,10 @@ class LibretaSyncAdapter(
         return outcome
     }
 
-    // Review, trash and duplicate links: LibretaSyncReviews.
+    // Review, trash and duplicate links: LibretaSyncReviews. The input is read like validate and apply, over staging plus
+    // held records: the engine does not fetch records this device holds.
     override fun storeReviewInput(revision: SyncStagedRevision, review: SyncReviewRecord) =
-        reviews.storeInput(revision, review)
+        reviews.storeInput(withHeld(revision), review)
 
     override fun reviewPreview(review: SyncReviewRecord) = reviews.preview(review)
 

@@ -234,6 +234,61 @@ class LibretaSyncReviewTest {
         assertEquals(notebooks, a.store.syncLiveDocuments().second.size)
     }
 
+    /** The engine does not fetch records this device holds; the real adapter stores the review input anyway (fix round 2). */
+    @Test
+    fun reviewInputWithoutRecordsThisDeviceHoldsIsStoredAndResolves() {
+        val homeA = home("a")
+        val fx = LibretaSyncFixture(homeA)
+        val a = device("a", homeA, fx.store)
+        val storeB = LibretaStore(home("b"))
+        val syncB = SqlSyncStore(LibretaSyncSql(storeB)).also { it.enable() }
+        val b = LibretaSyncAdapter(storeB, LibretaSyncSql(storeB), SyncStoreIdMap(syncB)).also { it.enable() }
+        try {
+            fun record(r: SyncExportedRevision) {
+                val m = r.manifest
+                syncB.saveManifest(r.manifestBytes, r.digest)
+                syncB.saveRevision(SyncStoredRevision(m.doc, m.rev, m.parents, r.digest, m.kind, m.author))
+                syncB.setHead(m.doc, m.rev)
+            }
+            val nb = fx.ref("nb")
+            val doc = a.doc(nb)
+            val r1 = a.commit(doc)
+            val full = a.staged(r1, a)
+            syncB.transaction {
+                assertEquals(SyncApplyOutcome.APPLIED, b.apply(full, null))
+                record(r1)
+            }
+            a.store.addPage(nb)
+            val ra = a.commit(doc)
+            val bLocal = b.exporter.native(doc)!!.second
+            storeB.addPage(bLocal)
+            storeB.addPage(bLocal)
+            val rb = b.export(doc, WireUuid.random(), listOf(r1.manifest.rev), syncB.installation(), SyncVisibility(emptySet()))
+            syncB.transaction { record(rb) }
+
+            val staged = a.staged(ra, a)
+            val staging = staged.staging as TestStaging
+            var skipped = 0
+            for (d in ra.manifest.records) if (b.holds(d.hash)) {
+                staging.objects.remove(d.hash)
+                skipped += 1
+            }
+            assertTrue("the shared records are not fetched again", skipped > 0)
+            val ledger = SyncReviewLedger(syncB, b)
+            val plan = SyncMessage.Plan(
+                SyncDerivedId.uuid("plan:${ra.manifest.rev}"), doc, null, ra.manifest.rev, SyncDerivedId.uuid("epoch:1"), ra.digest,
+                ra.manifestBytes.size.toLong(), ra.manifest.requiredTypes, SyncPlanMode.REVIEW,
+            )
+            assertEquals(SyncReceiptOutcome.Stored, ledger.storeRemoteInput(plan, staged).outcome)
+            assertEquals("nothing applied yet", fx.store.pages(nb).size + 1, storeB.pages(bLocal).size)
+            ledger.resolve(ledger.pending().first().id, SyncReviewChoice.KEEP_REMOTE, SyncVisibility(emptySet()))
+            assertEquals(fx.store.pages(nb).size, storeB.pages(bLocal).size)
+            assertEquals("ok", storeB.integrityCheck())
+        } finally {
+            storeB.close()
+        }
+    }
+
     @Test
     fun keepRemoteAndKeepLocal() {
         val c = conflict()

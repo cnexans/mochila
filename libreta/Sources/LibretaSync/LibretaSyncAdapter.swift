@@ -202,8 +202,9 @@ public final class LibretaSyncAdapter: SyncAdapter {
 
     // MARK: Review, trash and duplicate links (LibretaSyncReviews)
 
+    /// Like validate and apply, over staging plus held records: the engine does not fetch records this device holds.
     public func storeReviewInput(_ revision: SyncStagedRevision, review: SyncReviewRecord) throws {
-        try reviews.storeInput(revision, review: review)
+        try reviews.storeInput(withHeld(revision), review: review)
     }
 
     public func reviewPreview(_ review: SyncReviewRecord) throws -> SyncReviewPreview { try reviews.preview(review) }
