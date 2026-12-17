@@ -134,6 +134,99 @@ enum Schema {
         );
         CREATE INDEX received_items_page ON received_items(page_id);
         """,
+        // v3 (docs/2026/12-15-sincronizacion-local RFC «Adapter obligations»): personal-device sync change tracking.
+        // Inert unless sync_tracking.enabled is set (Lecturas never sets it). Triggers mark the folder or notebook
+        // document a committed row change affects with the pending generation (current + 1); LibretaStore.write bumps
+        // sync_generation once per outer write. A document inserted and deleted before that bump (born = 1) nets out.
+        // opened_at, last_page_id, search_docs and operations are not synced and mark nothing.
+        """
+        CREATE TABLE sync_tracking (
+            enabled INTEGER NOT NULL DEFAULT 0
+        );
+        INSERT INTO sync_tracking (enabled) VALUES (0);
+
+        CREATE TABLE sync_generation (
+            value INTEGER NOT NULL
+        );
+        INSERT INTO sync_generation (value) VALUES (0);
+
+        CREATE TABLE sync_dirty (
+            doc_kind TEXT NOT NULL CHECK (doc_kind IN ('folder', 'notebook')),
+            native_id TEXT NOT NULL,
+            generation INTEGER NOT NULL,
+            born INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (doc_kind, native_id)
+        );
+        CREATE INDEX sync_dirty_generation ON sync_dirty(generation);
+
+        CREATE TRIGGER sync_folders_ai AFTER INSERT ON folders WHEN (SELECT enabled FROM sync_tracking) BEGIN
+            INSERT INTO sync_dirty (doc_kind, native_id, generation, born) VALUES ('folder', NEW.id, (SELECT value FROM sync_generation) + 1, 1)
+            ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation;
+        END;
+        CREATE TRIGGER sync_folders_au AFTER UPDATE OF parent_id, title, deleted_at ON folders
+        WHEN (SELECT enabled FROM sync_tracking) BEGIN
+            INSERT INTO sync_dirty (doc_kind, native_id, generation) VALUES ('folder', NEW.id, (SELECT value FROM sync_generation) + 1)
+            ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation;
+        END;
+        CREATE TRIGGER sync_folders_ad AFTER DELETE ON folders WHEN (SELECT enabled FROM sync_tracking) BEGIN
+            INSERT INTO sync_dirty (doc_kind, native_id, generation)
+            SELECT 'folder', OLD.id, (SELECT value FROM sync_generation) + 1
+            WHERE NOT EXISTS (SELECT 1 FROM sync_dirty WHERE doc_kind = 'folder' AND native_id = OLD.id AND born = 1)
+            ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation;
+            DELETE FROM sync_dirty WHERE doc_kind = 'folder' AND native_id = OLD.id AND born = 1;
+        END;
+
+        CREATE TRIGGER sync_notebooks_ai AFTER INSERT ON notebooks WHEN (SELECT enabled FROM sync_tracking) BEGIN
+            INSERT INTO sync_dirty (doc_kind, native_id, generation, born) VALUES ('notebook', NEW.id, (SELECT value FROM sync_generation) + 1, 1)
+            ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation;
+        END;
+        CREATE TRIGGER sync_notebooks_au AFTER UPDATE OF folder_id, title, cover_json, default_paper_json, favorite, sort_key, created_at, updated_at, deleted_at ON notebooks
+        WHEN (SELECT enabled FROM sync_tracking) BEGIN
+            INSERT INTO sync_dirty (doc_kind, native_id, generation) VALUES ('notebook', NEW.id, (SELECT value FROM sync_generation) + 1)
+            ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation;
+        END;
+        CREATE TRIGGER sync_notebooks_ad AFTER DELETE ON notebooks WHEN (SELECT enabled FROM sync_tracking) BEGIN
+            INSERT INTO sync_dirty (doc_kind, native_id, generation)
+            SELECT 'notebook', OLD.id, (SELECT value FROM sync_generation) + 1
+            WHERE NOT EXISTS (SELECT 1 FROM sync_dirty WHERE doc_kind = 'notebook' AND native_id = OLD.id AND born = 1)
+            ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation;
+            DELETE FROM sync_dirty WHERE doc_kind = 'notebook' AND native_id = OLD.id AND born = 1;
+        END;
+
+        CREATE TRIGGER sync_pages_ai AFTER INSERT ON pages WHEN (SELECT enabled FROM sync_tracking) BEGIN
+            INSERT INTO sync_dirty (doc_kind, native_id, generation)
+            SELECT 'notebook', id, (SELECT value FROM sync_generation) + 1 FROM notebooks WHERE id = NEW.notebook_id
+            ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation;
+        END;
+        CREATE TRIGGER sync_pages_au AFTER UPDATE OF notebook_id, sort_key, paper_json, background_json, bookmarked, created_at, updated_at, deleted_at ON pages
+        WHEN (SELECT enabled FROM sync_tracking) BEGIN
+            INSERT INTO sync_dirty (doc_kind, native_id, generation)
+            SELECT 'notebook', id, (SELECT value FROM sync_generation) + 1 FROM notebooks WHERE id IN (OLD.notebook_id, NEW.notebook_id)
+            ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation;
+        END;
+        CREATE TRIGGER sync_pages_ad AFTER DELETE ON pages WHEN (SELECT enabled FROM sync_tracking) BEGIN
+            INSERT INTO sync_dirty (doc_kind, native_id, generation)
+            SELECT 'notebook', id, (SELECT value FROM sync_generation) + 1 FROM notebooks WHERE id = OLD.notebook_id
+            ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation;
+        END;
+
+        CREATE TRIGGER sync_elements_ai AFTER INSERT ON elements WHEN (SELECT enabled FROM sync_tracking) BEGIN
+            INSERT INTO sync_dirty (doc_kind, native_id, generation)
+            SELECT 'notebook', notebook_id, (SELECT value FROM sync_generation) + 1 FROM pages WHERE id = NEW.page_id
+            ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation;
+        END;
+        CREATE TRIGGER sync_elements_au AFTER UPDATE OF page_id, kind, z_key, data_json, stroke_blob, created_at, updated_at ON elements
+        WHEN (SELECT enabled FROM sync_tracking) BEGIN
+            INSERT INTO sync_dirty (doc_kind, native_id, generation)
+            SELECT 'notebook', notebook_id, (SELECT value FROM sync_generation) + 1 FROM pages WHERE id IN (OLD.page_id, NEW.page_id)
+            ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation;
+        END;
+        CREATE TRIGGER sync_elements_ad AFTER DELETE ON elements WHEN (SELECT enabled FROM sync_tracking) BEGIN
+            INSERT INTO sync_dirty (doc_kind, native_id, generation)
+            SELECT 'notebook', notebook_id, (SELECT value FROM sync_generation) + 1 FROM pages WHERE id = OLD.page_id
+            ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation;
+        END;
+        """,
     ]
 
     /// Applies pending migrations inside one immediate transaction (safe against concurrent openers). A library

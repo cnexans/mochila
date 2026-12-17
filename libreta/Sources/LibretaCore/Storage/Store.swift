@@ -80,7 +80,10 @@ public final class LibretaStore: @unchecked Sendable {
         do {
             return try db.writeTransaction {
                 let v = try body()
-                if outer { try flushTouches() }
+                if outer {
+                    try flushTouches()
+                    try flushSyncGeneration()
+                }
                 return v
             }
         } catch {
