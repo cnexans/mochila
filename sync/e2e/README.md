@@ -37,6 +37,7 @@ make -C sync e2e APP=libreta PAIRS=mac-ipad,ipad-ipad,mac-android,ipad-android,a
 make -C sync e2e APP=lienzo PAIRS=mac-ipad E2E_FLAGS="--directions ab --skip-build"
 make -C sync e2e APP=libreta PAIRS=mac-android E2E_FLAGS="--inject wrong-pin"   # deliberate failure
 make -C sync e2e-list            # pairs and earlier runs
+make -C sync e2e-local-network   # the macOS Local Network grant of the Debug apps (OPEN=1 opens System Settings)
 make -C sync e2e-clean KEEP=3    # keep the newest 3 runs
 make -C sync e2e-selftest        # the orchestrator against fake devices (no simulators, no emulators)
 make -C libreta sync-e2e         # the same as APP=libreta (also lienzo)
@@ -137,6 +138,11 @@ answers that prompt in an unattended run, so the preflight reads the decision fo
 `/Library/Preferences/com.apple.networkextension.plist` and reports the `mac-*` pairs **blocked** with these
 instructions unless it was allowed: open System Settings → Privacy & Security → Local Network and turn on Libreta and
 Lienzo (or run the Debug app once, turn sync on and answer «Permitir»). `--no-local-network-check` skips the check.
+`make -C sync e2e-local-network` prints both apps' decisions (`OPEN=1` also opens that pane). macOS never asks again
+after «No permitir»: a denied app can only be turned on there. The rule is keyed by the bundle identifier (no designated
+requirement), so the grant survives the ad-hoc signed Debug rebuilds. The apps are not sandboxed, so they need no
+`com.apple.security.network.*` entitlements; `NSLocalNetworkUsageDescription` and `NSBonjourServices` (`_mochila._tcp`)
+are in both Info.plists (checked by NoNetworkTests and SyncHostTests).
 
 ## Verification
 
