@@ -913,7 +913,7 @@ def scenario(ctx: Ctx):
     if ctx.inject == "wrong-pin":
         return  # pairing must have failed before this point
     a.send("offer", {"peer": ctx.peer_of[a.role], "title": shared})
-    b.send("accept", {"peer": ctx.peer_of[b.role]}, ctx.timeout)
+    b.send("accept", {"peer": ctx.peer_of[b.role], "title": shared}, ctx.timeout)
     both(lambda: a.send("waitUpToDate", {"peer": ctx.peer_of[a.role]}, ctx.timeout),
          lambda: b.send("waitUpToDate", {"peer": ctx.peer_of[b.role]}, ctx.timeout))
     titles = [shared] + (["E2E Capítulo"] if app == "lienzo" else [])
@@ -945,8 +945,11 @@ def scenario(ctx: Ctx):
     b.send("revoke", {"peer": ctx.peer_of[b.role], "title": shared}, ctx.timeout)
     before = checkpoint(ctx, "revoked")[b.role]
     edit(ctx, a, edits(app, "A", 3), "edit-after-revoke")
-    a.send("syncNow", {"peer": ctx.peer_of[a.role]})
-    a.send("waitUpToDate", {"peer": ctx.peer_of[a.role], "allowPending": True}, ctx.timeout)
+    # With nothing shared any more A may offer no «Sincronizar ahora» at all: that is a pass of its own, not a failure.
+    if a.send("syncNow", {"peer": ctx.peer_of[a.role], "optional": True}).get("skipped"):
+        ctx.note("revoked: A offers no «Sincronizar ahora»", "pass", "")
+    else:
+        a.send("waitUpToDate", {"peer": ctx.peer_of[a.role], "allowPending": True}, ctx.timeout)
     after = checkpoint(ctx, "after-revoke")[b.role]
     ctx.check("revoked: B unchanged after A edits", summarize(app, before, shared) == summarize(app, after, shared),
               "B's copy changed", b.label, "after-revoke")
@@ -1026,6 +1029,7 @@ class FakeWorld:
         self.cond = threading.Condition(self.lock)
         self.ids = 0
         self.code_pairing = False  # like the apps: code (SAS) pairing is off on Apple until its review
+        self.revoked_hides_sync_now = True  # like the Apple status screen once nothing is shared
 
     def new_id(self) -> str:
         with self.lock:
@@ -1411,8 +1415,14 @@ class FakeSide(Side):
         return moved
 
     def _step_syncNow(self, a, t):
+        peer = self._peer(a["peer"])
+        shared = self.dev.grants.get(peer.pin) or peer.grants.get(self.dev.pin)
+        if not shared and self.world.revoked_hides_sync_now:
+            if a.get("optional"):
+                return {"skipped": True}  # like the Apple status screen: «Sin acceso a documentos», no button
+            raise HarnessError("sync.status.syncNow did not appear in 15 s")
         with self.world.cond:
-            self._round(self._peer(a["peer"]))
+            self._round(peer)
 
     def _step_waitUpToDate(self, a, t):
         self._peer(a["peer"])

@@ -1,5 +1,8 @@
 import Foundation
 import XCTest
+#if os(iOS)
+import UIKit
+#endif
 
 /// Device side of the e2e step protocol (sync/e2e/README.md «Step protocol») for the macOS and iPad apps of Libreta and
 /// Lienzo. Compiled into each app's UI test bundle next to `SyncAccessibilityID.swift`; each bundle's
@@ -123,8 +126,39 @@ final class SyncE2ESession {
         attachment.name = name
         attachment.lifetime = .keepAlways
         test.add(attachment)
-        try? image.pngRepresentation.write(to: dir.appendingPathComponent("shots").appendingPathComponent(name))
+        #if os(iOS)
+        let png = Self.upright(image.image, XCUIDevice.shared.orientation).pngData()
+        #else
+        let png: Data? = image.pngRepresentation
+        #endif
+        try? png?.write(to: dir.appendingPathComponent("shots").appendingPathComponent(name))
     }
+
+    #if os(iOS)
+    /// The screenshot as the user sees it: landscape content comes back in the portrait frame buffer (or with an
+    /// orientation flag that `pngRepresentation` drops), which made iPad step PNGs rotated by 90°.
+    static func upright(_ image: UIImage, _ orientation: UIDeviceOrientation) -> UIImage {
+        if image.imageOrientation != .up {
+            return UIGraphicsImageRenderer(size: image.size).image { _ in image.draw(at: .zero) }
+        }
+        guard orientation.isLandscape, image.size.width < image.size.height else { return image }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = image.scale
+        let size = CGSize(width: image.size.height, height: image.size.width)
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            let cg = context.cgContext
+            if orientation == .landscapeLeft {
+                // Home button on the right: the content's top is the buffer's right edge; turn it counterclockwise.
+                cg.translateBy(x: 0, y: size.height)
+                cg.rotate(by: -.pi / 2)
+            } else {
+                cg.translateBy(x: size.width, y: 0)
+                cg.rotate(by: .pi / 2)
+            }
+            image.draw(in: CGRect(origin: .zero, size: image.size))
+        }
+    }
+    #endif
 
     // MARK: Steps
 
@@ -138,8 +172,8 @@ final class SyncE2ESession {
         case "confirm": return try confirm(accept: a["accept"] as? Bool ?? true, timeout)
         case "peers": return ["pins": peers()]
         case "offer": return try offer(peer, title: a["title"] as? String ?? "")
-        case "accept": return try accept(peer, timeout)
-        case "syncNow": return try syncNow(peer)
+        case "accept": return try accept(peer, title: a["title"] as? String, timeout)
+        case "syncNow": return try syncNow(peer, optional: a["optional"] as? Bool ?? false)
         case "waitUpToDate": return try waitUpToDate(peer, allowPending: a["allowPending"] as? Bool ?? false, timeout)
         case "revoke": return try revoke(peer, title: a["title"] as? String ?? "")
         case "status": return try status(peer)
@@ -179,10 +213,14 @@ final class SyncE2ESession {
         try openPairing()
         try tap(SyncAccessibilityID.pairShowQR)
         let qr = try wait(SyncAccessibilityID.pairQR, 30)
+        // The Debug-only payload text (macOS does not expose the QR image's accessibility value as a string), then the
+        // image's value (iOS).
+        let hidden = element(SyncAccessibilityID.e2eQRPayload)
         var payload = ""
         _ = waitUntil(15) {
-            payload = (qr.value as? String) ?? ""
-            return payload.hasPrefix("mochila-sync:")
+            let candidates = hidden.exists ? [hidden.label, hidden.value as? String ?? "", self.text(hidden)] : []
+            payload = (candidates + [qr.value as? String ?? ""]).first { $0.hasPrefix("mochila-sync:") } ?? ""
+            return !payload.isEmpty
         }
         guard payload.hasPrefix("mochila-sync:") else {
             throw Failure("the QR exposes no payload (is this a Debug build with MOCHILA_SYNC_E2E=1?)")
@@ -216,13 +254,15 @@ final class SyncE2ESession {
         return ["code": code]
     }
 
-    /// Approves the other device: «Los códigos coinciden» (code) or the device approval (QR). A pairing that fails
-    /// shows `sync.pair.message`, which becomes the step's error.
+    /// Approves the other device: «Los códigos coinciden» (code). QR pairing has no approval button (showing the QR is
+    /// the approval): it goes straight to paired, so a listed device completes the step. A pairing that fails shows
+    /// `sync.pair.message`, which becomes the step's error.
     private func confirm(accept: Bool, _ timeout: TimeInterval) throws -> [String: Any] {
         let button = element(accept ? SyncAccessibilityID.pairAccept : SyncAccessibilityID.pairReject)
         let message = element(SyncAccessibilityID.pairMessage)
-        _ = waitUntil(timeout) { button.exists || (message.exists && !self.text(message).isEmpty) }
+        _ = waitUntil(timeout) { button.exists || !self.peers().isEmpty || (message.exists && !self.text(message).isEmpty) }
         guard button.exists else {
+            if !peers().isEmpty { return ["code": ""] }
             throw Failure("pairing failed: " + (message.exists ? text(message) : "no approval was offered in \(Int(timeout)) s"))
         }
         let code = element(SyncAccessibilityID.pairCodeValue)
@@ -261,7 +301,8 @@ final class SyncE2ESession {
         if element(SyncAccessibilityID.confirmApprove).waitForExistence(timeout: 10) { try tap(SyncAccessibilityID.confirmApprove) }
     }
 
-    private func offer(_ pin: String, title: String) throws -> [String: Any] {
+    /// From the device's status screen to «Qué sincronizar» («Elegir contenido» or «Editar»).
+    private func openSelection(_ pin: String) throws {
         try openDevice(pin)
         if !element(SyncAccessibilityID.selectionPrimary).waitForExistence(timeout: 5) {
             for id in [SyncAccessibilityID.statusChoose, SyncAccessibilityID.statusEdit] where element(id).exists {
@@ -269,24 +310,37 @@ final class SyncE2ESession {
                 break
             }
         }
+        _ = try wait(SyncAccessibilityID.selectionPrimary, 15)
+    }
+
+    private func offer(_ pin: String, title: String) throws -> [String: Any] {
+        try openSelection(pin)
         click(try selectionItem(title))
         try saveSelection()
         return [:]
     }
 
-    private func accept(_ pin: String, _ timeout: TimeInterval) throws -> [String: Any] {
-        try openDevice(pin)
+    /// Approves the other device's proposal. The status screen only says «Hay una selección sin aprobar» with «Elegir
+    /// contenido»: open the selection, wait for the offered item, keep it ticked, then «Revisar acceso» → «Aprobar».
+    private func accept(_ pin: String, title: String?, _ timeout: TimeInterval) throws -> [String: Any] {
         let approve = element(SyncAccessibilityID.confirmApprove)
-        let primary = element(SyncAccessibilityID.selectionPrimary)
-        guard waitUntil(timeout, { approve.exists || primary.exists }) else {
-            throw Failure("no selection to approve from this device in \(Int(timeout)) s")
+        if approve.exists { click(approve); return [:] }
+        try openSelection(pin)
+        if let title, !title.isEmpty {
+            let item = try selectionItem(title, timeout)
+            if (item.value as? String) == "0" { click(item) }
         }
-        if approve.exists { click(approve) } else { try saveSelection() }
+        try saveSelection()
         return [:]
     }
 
-    private func syncNow(_ pin: String) throws -> [String: Any] {
+    /// `optional`: after a revoke the status screen offers no «Sincronizar ahora» (nothing is shared); that is reported
+    /// as `skipped` instead of a failure.
+    private func syncNow(_ pin: String, optional: Bool) throws -> [String: Any] {
         try openDevice(pin)
+        if optional && !element(SyncAccessibilityID.statusSyncNow).waitForExistence(timeout: 5) {
+            return ["skipped": true]
+        }
         try tap(SyncAccessibilityID.statusSyncNow)
         return [:]
     }

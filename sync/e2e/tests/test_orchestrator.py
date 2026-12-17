@@ -394,6 +394,7 @@ class FakeScenarioTests(unittest.TestCase):
                 self.assertIn(f"{pair}/{d} scenario", names)
                 self.assertIn(f"{pair}/{d} repeat moves zero document bytes", names)
                 self.assertIn(f"{pair}/{d} revoked: B unchanged after A edits", names)
+                self.assertIn(f"{pair}/{d} revoked: A offers no «Sincronizar ahora»", names)
         shots = list(art.glob("*/libreta/mac-android/ba/steps/*-android-showQR.png"))
         self.assertTrue(shots, "a screenshot per step")
         for pair in ("mac-ipad", "ipad-ipad"):
