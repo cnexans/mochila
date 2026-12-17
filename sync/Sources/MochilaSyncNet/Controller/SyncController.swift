@@ -807,17 +807,30 @@ public final class SyncController: SyncService {
 
     /// Bytes a selection covers: each granted root with everything under it, once. A peer's offer has no tree; its
     /// items carry the sizes ROOTS disclosed.
-    static func selectionBytes(_ items: [SyncSelectionItem]) -> Int {
+    /// `inSync`: documents both devices already hold at the same head count 0 (only the grant's delta transfers, PRD
+    /// «Before the first transfer»). A container the peer disclosed keeps its whole size (its contents are unknown).
+    static func selectionBytes(_ items: [SyncSelectionItem], inSync: @escaping (WireUUID) -> Bool = { _ in false }) -> Int {
+        let own = { (i: SyncSelectionItem) in i.kind == .document && inSync(i.id) ? 0 : i.bytes }
         let sizes = SyncRoot.subtreeBytes(items.map {
-            SyncRoot(id: $0.id, kind: $0.kind, title: $0.title, parent: $0.parent, bytes: $0.bytes)
+            SyncRoot(id: $0.id, kind: $0.kind, title: $0.title, parent: $0.parent, bytes: own($0))
         })
-        return grantedRoots(items).reduce(0) { $0 + (sizes[$1.id] ?? $1.bytes) }
+        return grantedRoots(items).reduce(0) { $0 + (sizes[$1.id] ?? own($1)) }
+    }
+
+    /// True for a document whose local head this peer already holds (its acknowledged head equals ours).
+    static func inSync(store: SyncStore?, peer: SHA256Hex) -> (WireUUID) -> Bool {
+        { doc in
+            guard let store, let head = try? store.heads(doc: doc).first,
+                  let ack = try? store.acknowledgedHead(peer: peer, doc: doc) else { return false }
+            return head.rev == ack
+        }
     }
 
     private func capacity(_ p: SyncProposalState) -> (SyncCapacitySummary, SyncCapacitySummary) {
         let up = { (bytes: Int) in SyncCapacityEstimate.megabytesUp(bytes) }
-        let down = Self.selectionBytes(p.incoming)
-        let sent = Self.selectionBytes(p.outgoing)
+        let held = Self.inSync(store: store, peer: p.peer)
+        let down = Self.selectionBytes(p.incoming, inSync: held)
+        let sent = Self.selectionBytes(p.outgoing, inSync: held)
         // Peak: the staged download plus its final copy plus the safety reserve (the session refines it per plan).
         let reserve = SyncDefaultCapacityEstimator.defaultSafetyReserveBytes
         let free = (try? dependencies.freeSpace.freeBytes()) ?? 0

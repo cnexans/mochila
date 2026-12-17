@@ -834,8 +834,9 @@ class SyncController(
      */
     private fun withCapacity(p: SyncProposalState): SyncProposalState {
         val free = env.freeSpace.freeBytes()
-        val down = coveredBytes(p.incoming)
-        val up = coveredBytes(p.outgoing)
+        val held = inSync(running?.store, p.peer)
+        val down = coveredBytes(p.incoming, held)
+        val up = coveredBytes(p.outgoing, held)
         val reserve = SyncDefaultCapacityEstimator.DEFAULT_SAFETY_RESERVE_BYTES
         val peak = SyncCapacityEstimate.selectionPeak(down, reserve)
         val local = SyncCapacitySummary(
@@ -1138,9 +1139,19 @@ class SyncController(
          * Bytes a selection covers: each granted root with everything under it, once. A peer's offer has no tree; its
          * items carry the sizes ROOTS disclosed.
          */
-        fun coveredBytes(items: List<SyncSelectionItem>): Long {
-            val sizes = dev.mochila.sync.SyncRoot.subtreeBytes(items.map { dev.mochila.sync.SyncRoot(it.id, it.kind, it.title, it.parent, it.bytes) })
-            return grantedRoots(items).sumOf { sizes[it.id] ?: it.bytes }
+        /** Swift twin `selectionBytes(_:inSync:)`: documents both devices hold at the same head count 0. */
+        fun coveredBytes(items: List<SyncSelectionItem>, inSync: (WireUuid) -> Boolean = { false }): Long {
+            fun own(i: SyncSelectionItem) = if (i.kind == SyncRootKind.DOCUMENT && inSync(i.id)) 0L else i.bytes
+            val sizes = dev.mochila.sync.SyncRoot.subtreeBytes(items.map { dev.mochila.sync.SyncRoot(it.id, it.kind, it.title, it.parent, own(it)) })
+            return grantedRoots(items).sumOf { sizes[it.id] ?: own(it) }
+        }
+
+        /** True for a document whose local head this peer already holds (its acknowledged head equals ours). */
+        fun inSync(store: SyncStore?, peer: Sha256Hex): (WireUuid) -> Boolean = { doc ->
+            store != null && runCatching {
+                val head = store.heads(doc).firstOrNull()
+                head != null && store.acknowledgedHead(peer, doc) == head.rev
+            }.getOrDefault(false)
         }
 
         /** Documents of the pair whose local head the peer has not acknowledged, plus local edits not exported yet. */

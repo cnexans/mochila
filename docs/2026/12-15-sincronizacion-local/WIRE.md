@@ -277,6 +277,7 @@ Decided 2026-12-16. The [capacity vectors](../../../sync/conformance/capacity/ve
 2. Peak adds the download, the largest scratch of any single plan, every extra final copy, every journal growth and a 5 MB safety reserve. Plans apply serially, so scratch takes the maximum and is not summed. An empty batch has peak 0.
 3. Any unknown apply bound makes the estimate unmeasured. An unmeasured estimate is not ready and reports no deficit.
 4. `ready` compares exact peak bytes with exact free bytes. When the whole batch does not fit, plans are admitted in offer order while the running estimate stays ready, and the rest are deferred to a later round.
+5. The estimate shown before approval (from ROOTS sizes, not CAPACITY) counts only the grant's delta: a document both devices already hold at the same head (the peer's acknowledged head equals the local head) counts 0, so expanding a grant by a small document never asks for the space of what is already synced. A container the peer disclosed keeps its whole size (engine fixes round 1).
 
 ## Reconciliation, review and deletion
 
