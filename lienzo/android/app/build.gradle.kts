@@ -42,6 +42,8 @@ android {
     // The shared conformance corpus runs on the device too (ConformanceOnDeviceTest): it ships as test assets,
     // next to src/androidTest/assets (the macOS CLI fixture written by `make android-fixture`).
     sourceSets["androidTest"].assets.srcDir(rootProject.projectDir.resolve("../conformance"))
+    // The device side of the sync e2e harness (sync/e2e/android, `make -C sync e2e`), shared by Libreta and Lienzo.
+    sourceSets["androidTest"].java.srcDir(rootProject.projectDir.resolve("../../sync/e2e/android"))
 
     testOptions {
         unitTests.isReturnDefaultValues = true

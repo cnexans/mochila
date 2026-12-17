@@ -153,6 +153,7 @@ targets:
       # Single source of truth for the identifiers the tests query.
       - path: Shared/Support/AccessibilityID.swift
       - path: ../../sync/Sources/MochilaSyncUI/SyncAccessibilityID.swift
+      - path: ../../sync/e2e/apple/SyncE2ESession.swift
       # Reader of the app's idle probe file (AppIdleUITests).
       - path: Shared/Support/IdleProbeLog.swift
     dependencies:
@@ -358,6 +359,7 @@ targets:
       - path: LienzoPadUITests
       - path: Shared/Support/AccessibilityID.swift
       - path: ../../sync/Sources/MochilaSyncUI/SyncAccessibilityID.swift
+      - path: ../../sync/e2e/apple/SyncE2ESession.swift
       - path: Shared/Support/IdleProbeLog.swift
       - path: LienzoPad/Support/PadAccessibilityID.swift
       - path: LienzoShare/ShareAccessibilityID.swift
