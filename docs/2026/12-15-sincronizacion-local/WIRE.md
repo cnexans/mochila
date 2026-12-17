@@ -150,6 +150,36 @@ Decided 2026-12-16. The [graph scenarios](../../../sync/conformance/graph/scenar
 4. After the traversal, a cycle among the expanded records aborts the document (`cycle`). This check takes precedence over every other outcome.
 5. Without a hit, missing revisions are requested with WANT_HISTORY in ascending order and the classification is repeated. With both ancestries complete, the merge bases are the common revisions that are not a parent of another common revision. One base gives `divergent` with that verified base. No common revision (`disjoint`) or several bases (`multiple_bases`) gives an unknown base and requires review.
 
+## Reconciliation, review and deletion
+
+Decided 2026-12-16. The [reconciliation corpus](../../../sync/conformance/reconcile) pins these rules. Both engines implement them in `SyncReconciler`, `SyncSubtreeCheck`, `SyncReviewLedger` and `SyncTrashLedger`.
+
+1. **Actions.** Each document is decided from its graph relation and the kinds of both heads.
+   - `same` acknowledges.
+   - `ancestor` pulls, or moves the document to trash when the remote head is a deletion.
+   - `descendant` pushes. It keeps the deletion when the local head is a deletion.
+   - `needs_history` asks for history and `abort` stops the document.
+   - With no local head, the device pulls new content. A deletion of a document it never held changes nothing.
+   - `divergent` and unknown bases go to review with the reason `divergent`, `unknown_base` or `edit_versus_delete`. A divergent case where exactly one side deleted is `edit_versus_delete`.
+   - One exception for `divergent` and unknown bases: if the local head is a deletion whose payload has expired, the marker wins (`keep_deleted`). The long-offline peer still sees its own edit against the deletion and keeps it in its own review.
+2. **Derived IDs.** Some IDs must stay stable on retry without extra state. Each is built from the first 16 bytes of SHA-256(label), with the version nibble set to 8 and the RFC 4122 variant. The labels are:
+   - `review:<doc>:<lo>:<hi>`. The two heads are in UTF-8 order, so both peers derive the same review ID.
+   - `resolution:<installation>:<review>`, `fork:<installation>:<review>` and `fork-rev:<installation>:<review>`.
+   - `restore:<installation>:<deletion>`.
+   Including the installation keeps two devices that resolve the same review from producing one revision ID with different digests.
+3. **Durable review.**
+   - A review opens in `waiting`. When this device's work advances, the review keeps its ID and its durable remote input and is recomputed against the latest head. When the peer's branch advances, the review returns to `waiting`.
+   - A review-mode plan is checked as an apply plan. One transaction then stores the remote snapshot (adapter), the manifest, the revision, the review (`ready`) and a `stored` receipt. Heads and the acknowledged cursor do not move.
+   - A replay with identical metadata returns the stored receipt. A plan ID reused with different metadata is INVALID_OBJECT.
+   - Resolution is refused while the review is `waiting`. Resolving commits the adapter choice, the `sync.fork` mapping and the two-parent revision (parents in ascending order) together.
+   - «Conservar ambas» also creates the forked document with a first revision that has no parents. It propagates only if an active grant's outgoing roots cover it.
+4. **Deletion.**
+   - Only `delete` manifests delete. The affected documents are the deleted document plus the `affected` IDs this device holds.
+   - Before a subtree deletion is applied, each held document in the subtree is decided against the peer's head. If any document needs history, history is requested first. Any other action besides `trash`, `acknowledge` or `keep_deleted` holds the whole subtree for review, and so does a held document the deleting peer did not advertise.
+   - Retention runs 30 days from local receipt, and a replayed deletion keeps the original receipt time.
+   - Maintenance purges only expired payloads that no pending review pins. It keeps the compact marker.
+   - Restore is allowed only within retention. It exports a `restore` manifest whose single parent is the deletion.
+
 ## Byte vectors
 
 Hexadecimal examples include the big-endian length and kind. Both implementations must decode the same bytes. Whitespace and key order in other valid JSON encodings may differ.
