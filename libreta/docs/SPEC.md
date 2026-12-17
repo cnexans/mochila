@@ -1411,7 +1411,9 @@ What personal sync may do (Libreta and LibretaPad on Apple; the Android app like
 - **Test-environment substitutes.** Debug builds under `MOCHILA_SYNC_E2E=1` accept a typed QR payload instead of the
   camera, expose the displayed QR as an accessibility value, and take `MOCHILA_SYNC_ENDPOINT`,
   `MOCHILA_SYNC_PORT`, `MOCHILA_SYNC_FREE_MB` and `MOCHILA_SYNC_DIAGNOSTICS` for the simulator harness (`sync/e2e`;
-  the older `MOCHILA_SYNC_E2E_*` spellings are accepted as aliases). Android debuggable builds read the same hooks as
+  the older `MOCHILA_SYNC_E2E_*` spellings are accepted as aliases). Under `MOCHILA_SYNC_E2E=1` the Debug identity
+  lives in the throwaway library (`sync-e2e-identity/<app>.p256`) instead of the login keychain, or in
+  `MOCHILA_SYNC_KEY_DIR` when set (kept across the harness' restarts). Android debuggable builds read the same hooks as
   the system properties `mochila.sync.e2e`, `.port`, `.endpoint`, `.freeMB` and `.diagnostics`, set by the step test. They are compiled out of Release (`App/Shared/Sync/SyncReleaseGuard.swift` fails the Release build if
   they leak) and are never product behavior.
 
@@ -1422,7 +1424,7 @@ sync/Tests/MochilaSyncNetTests/SyncControllerTests (pairing, selection, a round,
 On devices (Carlos, manual): zero sync packets and listeners before opt-in, after denial, in background and during
 pause, with backup and handwriting enabled to check separate consent and traffic attribution.
 
-## Personal sync: what 0.2.0 delivers (status 2026-12-16)
+## Personal sync: what 0.2.0 delivers (status 2026-12-17)
 
 The rules above bound the network. This section records what the sync code does today, so tests and manual checks
 target real behavior ([CHANGES](../../docs/2026/12-15-sincronizacion-local/CHANGES.md),
@@ -1434,7 +1436,8 @@ target real behavior ([CHANGES](../../docs/2026/12-15-sincronizacion-local/CHANG
 - **Placement.** A folder shared with its subtree arrives with its subfolders and notebooks in place. A parent
   outside every grant travels as null and keeps the receiver's placement. In a library grant, a move to the root
   propagates. A notebook whose folder has not arrived waits where it is, with no placeholder folder, and moves under
-  the folder when it arrives. A folder deleted on another device goes to the Papelera alone. Its notebooks and
+  the folder when it arrives. A received document whose folder is in this device's Papelera goes to the root, like a
+  local restore, and waits for that folder (the Papelera's purge never deletes it). A folder deleted on another device goes to the Papelera alone. Its notebooks and
   subfolders follow only through their own deletions, so one with local edits is kept for review.
 - **Lecturas handoffs.** A receive from Lecturas is one write, so sync sees the whole «Notas — <Título>» notebook or
   nothing. The link from the book to that notebook (`notebook_links`, `received_items`) stays on the device that
@@ -1448,9 +1451,13 @@ target real behavior ([CHANGES](../../docs/2026/12-15-sincronizacion-local/CHANG
 - **Reviews, trash and duplicates.** Divergent edits can be kept as a review input. They resolve as keep local,
   keep remote or keep both. Keep both is refused when the received side is a deletion. Deletions restore from the
   synchronized Papelera and are purged after the retention. A suspected duplicate can be relinked to the remote
-  document. The session engine still reports divergence as CONFLICT. Wiring WANT_BRANCH and review plans into the
-  session is pending, so in practice reviews come from the ledger APIs and CLI, not from a round.
-- **Known limits.** `libreta_sync_objects` has no garbage collection. A receiver reads each verified staged object into memory,
+  document. Since fix-2 a divergence or an unknown base found in a round opens «Revisar versiones» in that same
+  round (review plans with a `base`, stored through the review ledger), as do the ledger APIs and the CLI.
+- **Pages.** Received page sort keys may tie (a key freed by a purge on one device is reused while another still
+  has the page in its Papelera): ties are accepted and ordered by page id, and restoring a page whose key a live page
+  now holds re-keys it right after that page.
+- **Known limits.** `libreta_sync_objects` is collected on enable and after each purge (fix-2): payloads no
+  current head, plan or open review references are deleted. A receiver reads each verified staged object into memory,
   which costs about 440 MB of RSS for a 200 MB PDF on Swift. Code (SAS) pairing has only in-process tests; comparing
   codes between two physical devices is a manual check.
 - **CLI.** `libreta sync enable|identity|pair|grant|approve|serve|connect|status|revoke|forget`. The CLI keeps its own
