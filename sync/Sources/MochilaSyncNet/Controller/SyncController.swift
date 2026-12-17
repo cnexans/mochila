@@ -123,6 +123,11 @@ public final class SyncController: SyncService {
         var qrText: String?
     }
 
+    /// Shown after re-pairing an installation that was trusted under another key: the old key and its selections are gone.
+    public static func keyChangedMessage(_ name: String) -> String {
+        "La identidad de «\(name)» cambió. Se reemplazó la vinculación anterior y sus selecciones."
+    }
+
     /// Shown when the scanned QR is this device's own (its pin equals the local identity's).
     public static let selfPairingMessage = "Este código es de este mismo dispositivo. Escanealo desde el otro dispositivo."
 
@@ -515,7 +520,18 @@ public final class SyncController: SyncService {
             guard pairing === run else { return }
             // Nothing is trusted once the pairing expired, even if the last frames arrived in time.
             guard dependencies.now() < run.expires else { throw SyncPairingError.expired }
-            try store.trust(peer)
+            // The same installation under a new key replaces the old pin and its grants in one transaction, and the
+            // user is told (RFC «Never accept a changed key silently»).
+            let replaced = try store.peers().filter { $0.installation == peer.installation && $0.pin != peer.pin }.map(\.pin)
+            try store.transaction {
+                for old in replaced { try store.forget(pin: old) }
+                try store.trust(peer)
+            }
+            if !replaced.isEmpty {
+                state.errors.removeAll { $0.peer.map(replaced.contains) == true }
+                state.errors.append(SyncUserError(code: .keyChanged, peer: peer.pin, message: Self.keyChangedMessage(peer.name)))
+                dependencies.diagnostics.record("pairing", [("keyChanged", .peer(peer.pin))])
+            }
             pins.set(try store.peers().map(\.pin))
             dependencies.diagnostics.record("pairing", [("paired", .peer(peer.pin))])
             refresh()

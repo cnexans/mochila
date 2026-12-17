@@ -189,6 +189,24 @@ final class StoreTests: XCTestCase {
         XCTAssertNil(try s.peer(pin: peer))
     }
 
+    /// Security review round 2: re-pairing an installation under a new key replaces the old pin and its grants in the
+    /// same transaction; another installation is untouched.
+    func testTrustingANewKeyForAKnownInstallationReplacesTheOldPin() throws {
+        let s = try store()
+        let old = Self.hash("old"), new = Self.hash("new"), other = Self.hash("other")
+        let inst = Self.uuid("inst"), at = Date(timeIntervalSince1970: 1)
+        let root = SyncMessage.SubscribeRoot(id: Self.uuid("root"), recursive: true)
+        try s.trust(SyncPeer(pin: old, installation: inst, name: "iPad", platform: .ipad, pairedAt: at))
+        try s.trust(SyncPeer(pin: other, installation: Self.uuid("inst2"), name: "Mac", platform: .mac, pairedAt: at))
+        try s.saveGrant(SyncGrant(peer: old, epoch: Self.uuid("e"), outgoing: [root], incoming: [], state: .active, updatedAt: at))
+        let replacement = SyncPeer(pin: new, installation: inst, name: "iPad", platform: .ipad, pairedAt: at)
+        XCTAssertEqual(try s.replacedPins(for: replacement), [old])
+        try s.trust(replacement)
+        XCTAssertEqual(Set(try s.peers().map(\.pin)), [new, other])
+        XCTAssertEqual(try s.grants(peer: old), [])
+        XCTAssertEqual(try s.replacedPins(for: replacement), [])
+    }
+
     func testTrashExpiryKeepsMarkers() throws {
         let s = try store()
         let m = SyncTrashMarker(doc: Self.uuid("d"), deletion: Self.uuid("r"), affected: [Self.uuid("d")],

@@ -129,23 +129,37 @@ public final class SQLSyncStore: SyncStore {
         try sql.query("SELECT * FROM mochila_sync_peers ORDER BY pin").map(peer(row:))
     }
 
+    /// Trusts `peer`. A pairing of an installation already trusted under another key replaces that key in the same
+    /// transaction: the old pin and its grants, pending transfers and acknowledgements are forgotten, so a changed key
+    /// never leaves the old one trusted beside it (RFC «Never accept a changed key silently»: hosts report it with
+    /// `replacedPins(for:)` before they call this).
     public func trust(_ peer: SyncPeer) throws {
-        try sql.execute("INSERT OR REPLACE INTO mochila_sync_peers (pin, installation, name, platform, paired_at, last_contact) VALUES (?, ?, ?, ?, ?, ?)",
-                        [.text(peer.pin.string), .text(peer.installation.string), .text(peer.name),
-                         .text(peer.platform.rawValue), .int(Self.millis(peer.pairedAt)),
-                         peer.lastContact.map { .int(Self.millis($0)) } ?? .null])
+        try sql.transaction {
+            for old in try replacedPins(for: peer) { try deletePeer(old) }
+            try sql.execute("INSERT OR REPLACE INTO mochila_sync_peers (pin, installation, name, platform, paired_at, last_contact) VALUES (?, ?, ?, ?, ?, ?)",
+                            [.text(peer.pin.string), .text(peer.installation.string), .text(peer.name),
+                             .text(peer.platform.rawValue), .int(Self.millis(peer.pairedAt)),
+                             peer.lastContact.map { .int(Self.millis($0)) } ?? .null])
+        }
+    }
+
+    /// Pins trusted for the same installation as `peer` under another key: what `trust` would replace.
+    public func replacedPins(for peer: SyncPeer) throws -> [SHA256Hex] {
+        try peers().filter { $0.installation == peer.installation && $0.pin != peer.pin }.map(\.pin)
     }
 
     public func forget(pin: SHA256Hex) throws {
-        try sql.transaction {
-            let p: [SyncSQLValue] = [.text(pin.string)]
-            try sql.execute("DELETE FROM mochila_sync_peers WHERE pin = ?", p)
-            try sql.execute("DELETE FROM mochila_sync_grants WHERE peer = ?", p)
-            try sql.execute("DELETE FROM mochila_sync_grant_roots WHERE peer = ?", p)
-            try sql.execute("DELETE FROM mochila_sync_pending WHERE peer = ?", p)
-            try sql.execute("DELETE FROM mochila_sync_acks WHERE peer = ?", p)
-            try sql.execute("DELETE FROM mochila_sync_scope_exits WHERE peer = ?", p)
-        }
+        try sql.transaction { try deletePeer(pin) }
+    }
+
+    private func deletePeer(_ pin: SHA256Hex) throws {
+        let p: [SyncSQLValue] = [.text(pin.string)]
+        try sql.execute("DELETE FROM mochila_sync_peers WHERE pin = ?", p)
+        try sql.execute("DELETE FROM mochila_sync_grants WHERE peer = ?", p)
+        try sql.execute("DELETE FROM mochila_sync_grant_roots WHERE peer = ?", p)
+        try sql.execute("DELETE FROM mochila_sync_pending WHERE peer = ?", p)
+        try sql.execute("DELETE FROM mochila_sync_acks WHERE peer = ?", p)
+        try sql.execute("DELETE FROM mochila_sync_scope_exits WHERE peer = ?", p)
     }
 
     public func recordContact(pin: SHA256Hex, at: Date) throws {

@@ -624,7 +624,19 @@ class SyncController(
     }
 
     private fun paired(r: Running, peer: SyncPeer, endpoint: SyncEndpoint?) {
-        r.store.trust(peer)
+        // The same installation under a new key replaces the old pin and its grants in one transaction, and the user
+        // is told (RFC «Never accept a changed key silently»).
+        val replaced = r.store.peers().filter { it.installation == peer.installation && it.pin != peer.pin }.map { it.pin }
+        r.store.transaction {
+            for (old in replaced) r.store.forget(old)
+            r.store.trust(peer)
+        }
+        if (replaced.isNotEmpty()) {
+            for (old in replaced) (r.connector as? SyncTlsConnector)?.disconnect(old)
+            synchronized(lock) { errors.removeAll { it.peer in replaced } }
+            addError(SyncUserError(code = SyncUserError.Code.KEY_CHANGED, peer = peer.pin, message = keyChangedMessage(peer.name)))
+            env.diagnostics.record("pairing", "keyChanged" to dev.mochila.sync.SyncDiagnosticValue.Peer(peer.pin))
+        }
         endpoint?.let { r.engine.remember(it, peer.pin) }
         val device = SyncDeviceSummary(peer.pin, peer.name, peer.platform, SyncDeviceSummary.Status.NoSelection, null, 0)
         synchronized(lock) {
@@ -880,6 +892,9 @@ class SyncController(
     }
 
     companion object {
+        /** Shown after re-pairing an installation that was trusted under another key. */
+        fun keyChangedMessage(name: String) = "La identidad de «$name» cambió. Se reemplazó la vinculación anterior y sus selecciones."
+
         /** Shown when the scanned QR is this device's own (its pin equals the local identity's). */
         const val SELF_PAIRING = "Este código es de este mismo dispositivo. Escanealo desde el otro dispositivo."
 
