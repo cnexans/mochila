@@ -180,10 +180,15 @@ public enum SyncText {
 
     public static let unknownFree = "Libres: se comprueba al conectar"
 
-    /// «Faltan 10 MB en iPad. Reducí la selección o liberá espacio.» when the device lacks room.
-    public static func deficit(_ c: SyncCapacitySummary) -> String? {
+    /// «Faltan 10 MB en iPad. Reducí la selección o liberá espacio.» when the device lacks room. On the read-only
+    /// approval of `proposer`'s selection this side cannot change it: it asks the proposer instead. Kotlin twin:
+    /// `SyncText.deficit`.
+    public static func deficit(_ c: SyncCapacitySummary, proposer: String? = nil) -> String? {
         guard !c.ready, c.deficitMB > 0 else { return nil }
-        return "Faltan \(c.deficitMB) MB en \(c.deviceName). Reducí la selección o liberá espacio."
+        let missing = "Faltan \(c.deficitMB) MB en \(c.deviceName)."
+        guard let proposer else { return missing + " Reducí la selección o liberá espacio." }
+        if c.deviceName == proposer { return missing + " Pedí a \(proposer) que reduzca la selección o libere espacio." }
+        return missing + " Liberá espacio o pedí a \(proposer) que reduzca la selección."
     }
 
     /// «32 GB disponibles», «850 MB disponibles».

@@ -29,8 +29,12 @@ class SyncTextTest {
         val p = state(Scenario.PROPOSAL_NO_SPACE).proposals.single()
         val local = p.local!!
         assertEquals("Este dispositivo · A descargar 50 MB · Necesita 70 MB · Libres 60 MB", SyncText.capacity(local))
-        assertEquals("Faltan 10 MB. Reducí la selección o liberá espacio.", SyncText.deficit(local))
+        assertEquals("Faltan 10 MB en este dispositivo. Reducí la selección o liberá espacio.", SyncText.deficit(local))
         assertNull(SyncText.deficit(p.remote!!))
+        // The read-only approval of a peer's proposal cannot reduce it: it asks the proposer (Apple's words).
+        assertEquals("Faltan 10 MB en este dispositivo. Liberá espacio o pedí a iPad que reduzca la selección.", SyncText.deficit(local, "iPad"))
+        assertEquals("Faltan 10 MB en iPad. Pedí a iPad que reduzca la selección o libere espacio.",
+            SyncText.deficit(local.copy(deviceName = "iPad"), "iPad"))
         assertEquals("Sin espacio", SyncText.approveLabel(p))
         assertFalse(p.canApprove)
     }

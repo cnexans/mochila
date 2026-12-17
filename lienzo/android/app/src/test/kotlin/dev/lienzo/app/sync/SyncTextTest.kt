@@ -23,7 +23,7 @@ class SyncTextTest {
         val fake = FakeSyncService(Scenario.PROPOSAL_NO_SPACE, "lienzo")
         val p = fake.state.value.proposals.single()
         assertEquals("Este dispositivo · A descargar 50 MB · Necesita 70 MB · Libres 60 MB", SyncText.capacity(p.local!!))
-        assertEquals("Faltan 10 MB. Reducí la selección o liberá espacio.", SyncText.deficit(p.local!!))
+        assertEquals("Faltan 10 MB en este dispositivo. Reducí la selección o liberá espacio.", SyncText.deficit(p.local!!))
         assertEquals("Sin espacio", SyncText.approveLabel(p))
         fake.perform(SyncServiceAction.ToggleSelection(p.peer, FakeSyncService.uuid(12), incoming = true))
         fake.perform(SyncServiceAction.ToggleSelection(p.peer, FakeSyncService.uuid(13), incoming = true))

@@ -590,7 +590,7 @@ struct SelectionView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(SyncAccessibilityID.selectionApproval)
         if !p.duplicates.isEmpty { duplicates(p) }
-        capacity(p)
+        capacity(p, approving: true)
         HStack {
             Button("Rechazar") { cancel() }
                 .accessibilityIdentifier(SyncAccessibilityID.selectionCancel)
@@ -752,7 +752,8 @@ struct SelectionView: View {
         .accessibilityIdentifier(id)
     }
 
-    @ViewBuilder private func capacity(_ p: SyncProposalState) -> some View {
+    /// `approving`: the read-only approval of the peer's selection, which this side cannot reduce.
+    @ViewBuilder private func capacity(_ p: SyncProposalState, approving: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if let local = p.local {
                 capacityLine(local, name: config.thisDeviceName, id: SyncAccessibilityID.selectionCapacityLocal)
@@ -763,7 +764,7 @@ struct SelectionView: View {
             ForEach([p.local, p.remote].compactMap { $0 }.compactMap { c -> String? in
                 var named = c
                 named.deviceName = c.deviceName == "Este dispositivo" ? config.thisDeviceName : c.deviceName
-                return SyncText.deficit(named)
+                return SyncText.deficit(named, proposer: approving ? device.name : nil)
             }, id: \.self) { text in
                 Text(text).bold().foregroundStyle(.red)
                     .accessibilityIdentifier(SyncAccessibilityID.selectionDeficit)

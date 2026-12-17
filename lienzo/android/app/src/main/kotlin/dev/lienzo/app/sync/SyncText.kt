@@ -234,8 +234,24 @@ object SyncText {
         "${c.deviceName} · A descargar ${c.downloadMB} MB · Necesita ${c.peakMB} MB · " +
             (c.freeMB?.let { "Libres $it MB" } ?: "Libres: se comprueba al conectar")
 
-    fun deficit(c: SyncCapacitySummary): String? =
-        if (c.deficitMB > 0) "Faltan ${c.deficitMB} MB. Reducí la selección o liberá espacio." else null
+    /**
+     * «Faltan 10 MB en iPad. Reducí la selección o liberá espacio.», Apple's words (ui/README.md «Textos comunes»):
+     * both capacity lines show together, so the line names the device. On the read-only approval of [proposer]'s
+     * selection this side cannot change it: it asks the proposer instead.
+     */
+    fun deficit(c: SyncCapacitySummary, proposer: String? = null): String? {
+        if (c.deficitMB <= 0) return null
+        val name = if (c.deviceName == THIS_DEVICE_NAME) "este dispositivo" else c.deviceName
+        val missing = "Faltan ${c.deficitMB} MB en $name."
+        return when {
+            proposer == null -> "$missing Reducí la selección o liberá espacio."
+            c.deviceName == proposer -> "$missing Pedí a $proposer que reduzca la selección o libere espacio."
+            else -> "$missing Liberá espacio o pedí a $proposer que reduzca la selección."
+        }
+    }
+
+    /** The controllers' name for the local capacity line. */
+    private const val THIS_DEVICE_NAME = "Este dispositivo"
 
     const val TEMPORARY = "El espacio necesario incluye archivos temporales."
 

@@ -426,7 +426,8 @@ private fun Approval(p: SyncProposalState, perform: (SyncServiceAction) -> Unit)
         }
     }
     if (p.duplicates.isNotEmpty()) Duplicates(p, perform)
-    Capacity(p)
+    // Read-only: a deficit asks the proposer to reduce the selection instead of this side.
+    Capacity(p, proposer = p.peerName)
     val blocked = SyncText.selectedCount(p) > 0 && !p.canApprove
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton({ perform(SyncServiceAction.CancelSelection(p.peer)) }, Modifier.testTag("sync.selection.cancel")) { Text("Rechazar") }
@@ -465,12 +466,12 @@ private fun ReadOnlyItems(items: List<SyncSelectionItem>, incoming: Boolean) {
 }
 
 @Composable
-private fun Capacity(p: SyncProposalState) {
+private fun Capacity(p: SyncProposalState, proposer: String? = null) {
     Card(Modifier.fillMaxWidth().testTag("sync.capacity")) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (c in listOfNotNull(p.local, p.remote)) {
                 Text(SyncText.capacity(c), style = MaterialTheme.typography.bodyMedium)
-                SyncText.deficit(c)?.let {
+                SyncText.deficit(c, proposer)?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("sync.deficit"))
                 }
             }
