@@ -230,6 +230,47 @@ exit 0
             self.assertFalse(any(" -r " in c for c in calls), "never install over a kept copy")
 
 
+class DeadlineScriptTests(unittest.TestCase):
+    """scripts/deadline.sh (make swift-test, conformance-swift): a hung test run ends with its whole process group,
+    so no xctest child outlives it with parent PID 1."""
+
+    SCRIPT = o.SYNC_DIR / "scripts" / "deadline.sh"
+
+    def test_a_hung_command_and_its_children_end_at_the_deadline(self):
+        import time
+        with tempfile.TemporaryDirectory() as d:
+            pidfile = Path(d) / "child"
+            started = time.monotonic()
+            r = subprocess.run([str(self.SCRIPT), "1", "/bin/bash", "-c", f"sleep 300 & echo $! > {pidfile}; wait"],
+                               capture_output=True, text=True, timeout=30)
+            self.assertEqual(r.returncode, 124, r.stderr)
+            self.assertLess(time.monotonic() - started, 15)
+            self.assertIn("still running after 1 s", r.stderr)
+            child = int(pidfile.read_text())
+            for _ in range(20):
+                try:
+                    os.kill(child, 0)
+                except ProcessLookupError:
+                    break
+                time.sleep(0.25)
+            else:
+                os.kill(child, 9)
+                self.fail("the child of the hung command outlived the deadline")
+
+    def test_status_passes_through_and_stragglers_end(self):
+        import time
+        self.assertEqual(subprocess.run([str(self.SCRIPT), "30", "/bin/bash", "-c", "exit 3"], timeout=30).returncode, 3)
+        with tempfile.TemporaryDirectory() as d:
+            pidfile = Path(d) / "child"
+            r = subprocess.run([str(self.SCRIPT), "30", "/bin/bash", "-c", f"sleep 300 & echo $! > {pidfile}"],
+                               capture_output=True, text=True, timeout=30)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            child = int(pidfile.read_text())
+            time.sleep(0.5)
+            with self.assertRaises(ProcessLookupError, msg="a straggler of the exited command kept running"):
+                os.kill(child, 0)
+
+
 class PrepareTests(unittest.TestCase):
     """Real-driver preparation with the platform drivers stubbed: failures stay per platform."""
 

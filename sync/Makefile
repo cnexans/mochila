@@ -40,8 +40,13 @@ help:
 test: swift-test kotlin-test
 	@echo "test: OK (swift-test kotlin-test)"
 
+# Every swift test run has a deadline (scripts/deadline.sh): a hung suite, or one whose swift test was killed, used to
+# leave xctest children sleeping for hours with parent PID 1. The script ends the whole process group.
+SWIFT_TEST_DEADLINE ?= 1800
+DEADLINE             = "$(ROOT)/scripts/deadline.sh" $(SWIFT_TEST_DEADLINE)
+
 swift-test:
-	cd "$(ROOT)" && $(SWIFT) test
+	cd "$(ROOT)" && $(DEADLINE) $(SWIFT) test
 
 kotlin-test:
 	$(GRADLE) :core:test --rerun :net:test --rerun :peer:assemble
@@ -52,7 +57,7 @@ android-build:
 		JAVA_HOME="$${JAVA_HOME:-$(ANDROID_JAVA_HOME)}" ./gradlew --console=plain :android:assembleDebug :android:testDebugUnitTest
 
 conformance-swift:
-	cd "$(ROOT)" && $(SWIFT) test --filter 'MochilaSyncCoreTests\.(StrictJSON|Frame|Message|Canonical|Manifest|Admission|RevisionGraph|Store|SessionTranscript|Capacity|Reconcile)|MochilaSyncNetTests\.(Certificate|Pairing)Tests'
+	cd "$(ROOT)" && $(DEADLINE) $(SWIFT) test --filter 'MochilaSyncCoreTests\.(StrictJSON|Frame|Message|Canonical|Manifest|Admission|RevisionGraph|Store|SessionTranscript|Capacity|Reconcile)|MochilaSyncNetTests\.(Certificate|Pairing)Tests'
 
 conformance-kotlin:
 	$(GRADLE) :core:test --rerun --tests 'dev.mochila.sync.*'
@@ -79,7 +84,7 @@ make-check:
 		conformance/schema-sync.sql conformance/schema-sync.golden.txt \
 		conformance/sessions/01-first-sync.json conformance/sessions/12-incompatible.json \
 		conformance/certs/vectors.json conformance/pairing/uris.json conformance/pairing/messages.json \
-		conformance/sas/vectors.json scripts/interop.sh conformance/capacity/vectors.json \
+		conformance/sas/vectors.json scripts/interop.sh scripts/deadline.sh conformance/capacity/vectors.json \
 		conformance/reconcile/decisions.json conformance/reconcile/ids.json \
 		e2e/orchestrator.py e2e/README.md e2e/build.sh e2e/macos.sh e2e/ios_sim.sh e2e/android_emu.sh \
 		e2e/apple/SyncE2ESession.swift e2e/android/SyncE2EDriver.kt; do \
