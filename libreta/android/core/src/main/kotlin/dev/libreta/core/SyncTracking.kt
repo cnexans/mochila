@@ -41,6 +41,7 @@ val LibretaStore.isSyncTrackingEnabled: Boolean
 /** Turns tracking on and marks every folder and notebook (trashed ones included) dirty as the baseline. */
 @LibretaSyncApi
 fun LibretaStore.enableSyncTracking() {
+    syncCreateAdapterTables()
     write {
         db.run("UPDATE sync_tracking SET enabled = 1")
         for ((kind, table) in listOf("folder" to "folders", "notebook" to "notebooks")) {
