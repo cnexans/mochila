@@ -42,6 +42,7 @@ final class TestPeer {
     let free = FixedFreeSpace(1 << 40)
     var app = "fake"
     var adapterVersion = 1
+    var maxManifestBytes = SyncSessionConfiguration.defaultMaxManifestBytes
 
     init(_ name: String, root: URL) throws {
         self.name = name
@@ -59,7 +60,8 @@ final class TestPeer {
     var staging: URL { dir.appendingPathComponent("staging") }
 
     func session(clock: SyncClock = SyncSystemClock()) -> SyncSession {
-        let config = SyncSessionConfiguration(app: app, adapterVersion: adapterVersion, localPin: pin)
+        let config = SyncSessionConfiguration(app: app, adapterVersion: adapterVersion, maxManifestBytes: maxManifestBytes,
+                                              localPin: pin)
         let ctx = SyncSessionContext(configuration: config, store: store, adapter: adapter,
                                      estimator: SyncDefaultCapacityEstimator(safetyReserveBytes: 0), freeSpace: free, hooks: hooks,
                                      stagingDirectory: staging)
@@ -76,6 +78,15 @@ final class TestPeer {
     }
 
     func doc(_ label: String) -> WireUUID { SyncIDs.label("doc:" + label) }
+
+    /// Total bytes of every staged file (complete or partial).
+    func stagedBytes() -> Int {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: staging.path)) ?? []
+        return names.reduce(0) { sum, n in
+            sum + (((try? FileManager.default.attributesOfItem(atPath: staging.appendingPathComponent(n).path))?[.size]
+                as? NSNumber)?.intValue ?? 0)
+        }
+    }
 }
 
 enum Sessions {

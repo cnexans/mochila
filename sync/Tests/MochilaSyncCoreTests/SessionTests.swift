@@ -329,6 +329,66 @@ final class SessionTests: XCTestCase {
         XCTAssertNil(try a.activeGrant(b), "the revoke reached the peer")
     }
 
+    // MARK: Limits (security review round 1)
+
+    /// H3: a DATA header announcing more than the planned `size - offset` is refused before anything is staged.
+    func testADataHeaderLongerThanThePlannedSizeIsRefusedBeforeStaging() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1", image: Self.big)
+        let r = await Sessions.run(a, b, faultsA: .init(rewrite: { m in
+            if case .data(let h) = m { return .data(SyncMessage.DataHeader(hash: h.hash, offset: h.offset, length: h.length + 1_000_000)) }
+            return m
+        }))
+        XCTAssertEqual(r.b.end, .error(.protocolViolation))
+        XCTAssertEqual(b.stagedBytes(), 0)
+        XCTAssertNil(try b.adapter.snapshot(a.doc("a1")))
+    }
+
+    func testADataHeaderShorterThanThePlannedSizeIsRefused() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1")
+        let r = await Sessions.run(a, b, faultsA: .init(rewrite: { m in
+            if case .data(let h) = m, h.length > 0 { return .data(SyncMessage.DataHeader(hash: h.hash, offset: h.offset, length: h.length - 1)) }
+            return m
+        }))
+        XCTAssertEqual(r.b.end, .error(.protocolViolation))
+        XCTAssertNil(try b.adapter.snapshot(a.doc("a1")))
+    }
+
+    func testAManifestOverTheManifestCapIsRejectedWithoutFetching() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1")
+        b.maxManifestBytes = 64
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.b.end, .done)
+        XCTAssertEqual(Array(r.a.sent.values), [.rejected(.invalidObject)])
+        XCTAssertEqual(r.b.bytesIn, 0)
+        XCTAssertNil(try b.adapter.snapshot(a.doc("a1")))
+    }
+
+    func testTheMailboxReadsAheadAtMostItsCapacity() async throws {
+        let box = SyncMailbox(capacity: 2)
+        let frame = try SyncFrame(kind: .binary, body: Data([1]))
+        let pushed = MailboxCounter()
+        let producer = Task {
+            for _ in 0..<5 {
+                await box.push(.frame(frame))
+                pushed.add()
+            }
+        }
+        try await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertEqual(box.queued, 2)
+        XCTAssertEqual(pushed.value, 2, "the third push waits for room")
+        for _ in 0..<5 {
+            guard case .frame = await box.next(clock: SyncSystemClock(), timeout: 5) else { return XCTFail("frame") }
+        }
+        await producer.value
+        XCTAssertEqual(pushed.value, 5)
+        box.cancel()
+        await box.push(.end)
+        XCTAssertEqual(box.queued, 0, "a cancelled mailbox drops pushes and never blocks the reader")
+    }
+
     func testACorruptedByteIsInvalidAndKeepsThePriorHead() async throws {
         try Sessions.grantAll(a, b)
         try seed(a, "a1")
@@ -528,4 +588,11 @@ final class SessionTests: XCTestCase {
         }
         XCTAssertGreaterThan(checked, 150)
     }
+}
+
+final class MailboxCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var n = 0
+    func add() { lock.withLock { n += 1 } }
+    var value: Int { lock.withLock { n } }
 }

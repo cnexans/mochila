@@ -79,17 +79,38 @@ public enum SyncIDs {
 }
 
 /// Frames read ahead from a transport, so that waiting for the next one can time out without cancelling the read.
+/// Bounded: once `capacity` frames wait, `push` suspends the reader until the engine takes one (backpressure), so a
+/// peer cannot make this device buffer frames while it writes to disk, SQLite or waits on a decision.
 final class SyncMailbox: @unchecked Sendable {
     enum Item { case frame(SyncFrame), end, failure(Error), timeout, cancelled }
 
+    /// At most this many frames are read ahead (each at most 256 KiB + 1).
+    static let defaultCapacity = 8
+
     private let lock = NSLock()
+    private let capacity: Int
     private var queue: [Item] = []
     private var waiter: CheckedContinuation<Item, Never>?
+    private var space: CheckedContinuation<Void, Never>?
     private var token = 0
     private var cancelled = false
 
-    func push(_ item: Item) {
+    init(capacity: Int = SyncMailbox.defaultCapacity) { self.capacity = max(1, capacity) }
+
+    /// Frames read ahead and not yet taken (tests).
+    var queued: Int { lock.withLock { queue.count } }
+
+    func push(_ item: Item) async {
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+            let ready: Bool = lock.withLock {
+                if cancelled || waiter != nil || queue.count < capacity { return true }
+                space = c
+                return false
+            }
+            if ready { c.resume() }
+        }
         let w: CheckedContinuation<Item, Never>? = lock.withLock {
+            if cancelled { return nil }
             if let w = waiter {
                 waiter = nil
                 return w
@@ -100,13 +121,25 @@ final class SyncMailbox: @unchecked Sendable {
         w?.resume(returning: item)
     }
 
+    private func take() -> Item? {
+        let (item, s): (Item?, CheckedContinuation<Void, Never>?) = lock.withLock {
+            guard !queue.isEmpty else { return (nil, nil) }
+            let item = queue.removeFirst()
+            defer { space = nil }
+            return (item, space)
+        }
+        s?.resume()
+        return item
+    }
+
     func cancel() {
-        let w: CheckedContinuation<Item, Never>? = lock.withLock {
+        let (w, s): (CheckedContinuation<Item, Never>?, CheckedContinuation<Void, Never>?) = lock.withLock {
             cancelled = true
-            defer { waiter = nil }
-            return waiter
+            defer { waiter = nil; space = nil }
+            return (waiter, space)
         }
         w?.resume(returning: .cancelled)
+        s?.resume()
     }
 
     /// The next item; `.timeout` once the clock passes `timeout` seconds without one.
@@ -118,20 +151,24 @@ final class SyncMailbox: @unchecked Sendable {
             return token
         }
         guard let mine else { return .cancelled }
-        if mine == -1, let item = lock.withLock({ queue.isEmpty ? nil : queue.removeFirst() }) { return item }
+        if mine == -1, let item = take() { return item }
         let timer = Task { [weak self] in
             do { try await clock.sleep(seconds: timeout) } catch { return }
             self?.expire(mine)
         }
         defer { timer.cancel() }
         return await withCheckedContinuation { (c: CheckedContinuation<Item, Never>) in
-            let ready: Item? = lock.withLock {
-                if cancelled { return .cancelled }
-                if !queue.isEmpty { return queue.removeFirst() }
-                if token != mine { return .timeout }
+            let (ready, s): (Item?, CheckedContinuation<Void, Never>?) = lock.withLock {
+                if cancelled { return (.cancelled, nil) }
+                if !queue.isEmpty {
+                    defer { space = nil }
+                    return (queue.removeFirst(), space)
+                }
+                if token != mine { return (.timeout, nil) }
                 waiter = c
-                return nil
+                return (nil, nil)
             }
+            s?.resume()
             if let ready { c.resume(returning: ready) }
         }
     }

@@ -59,7 +59,9 @@ class SyncSession(
         private set
 
     override suspend fun run(transport: SyncTransport): SyncSessionSummary = coroutineScope {
-        val inbox = Channel<Any>(Channel.UNLIMITED)
+        // Bounded read-ahead: once MAILBOX_CAPACITY frames wait, the reader suspends until the engine takes one
+        // (backpressure), so a peer cannot make this device buffer frames while it writes or waits on a decision.
+        val inbox = Channel<Any>(MAILBOX_CAPACITY)
         val reader = launch {
             try {
                 while (true) {
@@ -67,8 +69,10 @@ class SyncSession(
                     inbox.send(f)
                 }
                 inbox.send(End)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                inbox.trySend(e)
+                inbox.send(e)
             }
         }
         val runner = SessionRunner(this@SyncSession, transport, inbox, cancelSignal, this)
@@ -84,6 +88,11 @@ class SyncSession(
     }
 
     internal object End
+
+    companion object {
+        /** At most this many frames are read ahead (each at most 256 KiB + 1). */
+        const val MAILBOX_CAPACITY = 8
+    }
 }
 
 private class Statement {
@@ -838,9 +847,12 @@ internal class SessionRunner(
             return reply(r)
         }
         val sizes = ip.objects.associate { it.hash to it.bytes }
-        if (sizes[p.manifestHash] != p.bytes || p.bytes > config.maxObjectBytes) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
+        if (sizes[p.manifestHash] != p.bytes || p.bytes > minOf(config.maxObjectBytes, config.maxManifestBytes)) {
+            throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
+        }
         inFlight = p.id
-        val manifestBytes = fetchObject(p, p.manifestHash, p.bytes)
+        fetchObject(p, p.manifestHash, p.bytes)
+        val manifestBytes = staging.data(p.manifestHash)
         val manifest = runCatching { SyncManifestCodec.decode(manifestBytes, SyncProtocolId(1, config.app, config.adapterVersion)) }.getOrNull()
         if (manifest == null || manifest.doc != p.doc || manifest.rev != p.head) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
         if (admission.checkManifest(p.requiredTypes, manifest, SyncPlanDirection.INCOMING) != null) throw PlanFailure(SyncErrorCode.UNSUPPORTED_TYPE)
@@ -885,7 +897,11 @@ internal class SessionRunner(
         reply(receipt)
     }
 
-    private suspend fun fetchObject(p: SyncMessage.Plan, hash: Sha256Hex, size: Long): ByteArray {
+    /**
+     * Fetches one authorized object into staging and verifies it while streaming (nothing is held in memory). The
+     * DATA header must announce exactly the missing `size - offset` bytes, so a peer never streams more than planned.
+     */
+    private suspend fun fetchObject(p: SyncMessage.Plan, hash: Sha256Hex, size: Long) {
         fun bad(): Nothing = throw SessionStop.Send(SyncErrorCode.PROTOCOL)
         val prior = store.pendingTransfers(peer).firstOrNull { it.plan == p.id && it.hash == hash }
         var offset = 0L
@@ -898,7 +914,7 @@ internal class SessionRunner(
                 val first = (receive(SyncSessionState.FETCHING) as? Incoming.Message)?.message ?: bad()
                 if (first is SyncMessage.ErrorReport && first.id == p.id) throw PlanFailure(first.code)
                 if (first is SyncMessage.Cancel) throw SessionStop.Cancelled()
-                if (first !is SyncMessage.DataHeader || first.hash != hash || first.offset != offset) bad()
+                if (first !is SyncMessage.DataHeader || first.hash != hash || first.offset != offset || first.length != size - offset) bad()
                 var got = 0L
                 var restart = false
                 while (!restart) {
@@ -917,7 +933,7 @@ internal class SessionRunner(
                             file.fd.sync()
                             if (offset + got == size && staging.digest(hash) == hash) {
                                 staging.markVerified(hash)
-                                return staging.data(hash)
+                                return
                             }
                             staging.remove(hash)
                             store.removePendingTransfer(p.id, hash)

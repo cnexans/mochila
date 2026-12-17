@@ -47,15 +47,16 @@ public final class SyncSession: SyncSessionEngine {
         let runner = SessionRunner(session: self, transport: transport, mailbox: mailbox)
         let reader = Task { [mailbox] in
             do {
-                while let frame = try await transport.receive() { mailbox.push(.frame(frame)) }
-                mailbox.push(.end)
+                while let frame = try await transport.receive() { await mailbox.push(.frame(frame)) }
+                await mailbox.push(.end)
             } catch {
-                mailbox.push(.failure(error))
+                await mailbox.push(.failure(error))
             }
         }
         let summary = await runner.run()
         trace = runner.trace
         transport.close()
+        mailbox.cancel()
         reader.cancel()
         return summary
     }
@@ -836,10 +837,13 @@ final class SessionRunner {
             }
         }
         let sizes = Dictionary(ip.objects.map { ($0.hash, $0.bytes) }, uniquingKeysWith: { a, _ in a })
-        guard sizes[p.manifestHash] == p.bytes, p.bytes <= config.maxObjectBytes else { throw PlanFailure(code: .invalidObject) }
+        guard sizes[p.manifestHash] == p.bytes, p.bytes <= min(config.maxObjectBytes, config.maxManifestBytes) else {
+            throw PlanFailure(code: .invalidObject)
+        }
         inFlight = p.id
-        let manifestBytes = try await object(p, p.manifestHash, p.bytes)
+        try await object(p, p.manifestHash, p.bytes)
         guard let staging else { throw SessionStop.send(.protocolViolation) }
+        let manifestBytes = try staging.data(p.manifestHash)
         guard let manifest = try? SyncManifestCodec.decode(manifestBytes, expecting: SyncProtocolID(app: config.app, adapter: config.adapterVersion)),
               manifest.doc == p.doc, manifest.rev == p.head else { throw PlanFailure(code: .invalidObject) }
         if admission.checkManifest(requiredTypes: p.requiredTypes, manifest: manifest, direction: .incoming) != nil {
@@ -854,7 +858,7 @@ final class SessionRunner {
             guard sizes[hash] == bytes, bytes <= config.maxObjectBytes else { throw PlanFailure(code: .invalidObject) }
         }
         for hash in closure.keys.sorted() where try !adapter.holds(hash) && !staging.contains(hash) {
-            _ = try await object(p, hash, closure[hash]!)
+            try await object(p, hash, closure[hash]!)
         }
         let staged = SyncStagedRevision(manifest: manifest, digest: p.manifestHash, peer: peer, staging: staging)
         do { try adapter.validate(staged) } catch let e as SyncAdapterError { throw PlanFailure(code: e.code) }
@@ -889,9 +893,11 @@ final class SessionRunner {
         try await reply(receipt)
     }
 
-    /// Fetches one authorized object into staging and verifies it whole. Resumes at the recorded verified prefix of
-    /// the same digest when the staged file still holds it; a prefix that fails verification restarts from 0 once.
-    private func object(_ p: SyncMessage.Plan, _ hash: SHA256Hex, _ size: Int) async throws -> Data {
+    /// Fetches one authorized object into staging and verifies it whole (streaming; nothing is held in memory).
+    /// Resumes at the recorded verified prefix of the same digest when the staged file still holds it; a prefix that
+    /// fails verification restarts from 0 once. The DATA header must announce exactly the missing `size - offset`
+    /// bytes, so a peer can never stream more than the planned size into staging.
+    private func object(_ p: SyncMessage.Plan, _ hash: SHA256Hex, _ size: Int) async throws {
         guard let staging else { throw SessionStop.send(.protocolViolation) }
         let prior = try store.pendingTransfers(peer: peer).first { $0.plan == p.id && $0.hash == hash }
         var offset = 0
@@ -904,7 +910,8 @@ final class SessionRunner {
             guard case .message(let first) = try await receive(.fetching) else { throw SessionStop.send(.protocolViolation) }
             if case .error(let e) = first, e.id == p.id { throw PlanFailure(code: e.code) }
             if case .cancel = first { throw SessionStop.cancelled }
-            guard case .data(let header) = first, header.hash == hash, header.offset == offset else {
+            guard case .data(let header) = first, header.hash == hash, header.offset == offset,
+                  header.length == size - offset else {
                 throw SessionStop.send(.protocolViolation)
             }
             var got = 0
@@ -922,7 +929,7 @@ final class SessionRunner {
                     try handle.synchronize()
                     if offset + got == size, try staging.digest(hash) == hash {
                         staging.markVerified(hash)
-                        return try staging.data(hash)
+                        return
                     }
                     staging.remove(hash)
                     try store.removePendingTransfer(plan: p.id, hash: hash)
