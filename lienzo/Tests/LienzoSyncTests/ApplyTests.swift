@@ -76,6 +76,14 @@ final class ApplyTests: LienzoSyncTestCase {
         let childLocal = try XCTUnwrap(b.adapter.ids.local(.board, child))
         let mainLocal = try XCTUnwrap(b.adapter.ids.local(.board, doc))
         XCTAssertEqual(try b.store.board(childLocal)?.parentId, mainLocal)
+        // Link and video cards (RFC «Mandatory type allowlist») arrive with their preview image and poster.
+        for (kind, title) in [(ItemKind.link, "Artículo de ejemplo"), (.video, "Video de ejemplo")] {
+            let card = try XCTUnwrap(try b.store.items(in: mainLocal).first { $0.kind == kind }, "\(kind)")
+            XCTAssertEqual(card.content.title, title)
+            let asset = try XCTUnwrap(card.content.imageAssetId)
+            XCTAssertEqual(SHA256Hex.digest(of: try Data(contentsOf: b.store.assetURL(asset))).string, asset)
+        }
+        XCTAssertEqual(try b.store.items(in: mainLocal).first { $0.kind == .video }?.content.videoId, "dQw4w9WgXcQ")
         // Repeat: nothing changes, no generation is spent.
         let g = try b.store.syncGeneration()
         XCTAssertEqual(try b.apply(mainExport, from: adapter), .applied)

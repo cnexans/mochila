@@ -61,6 +61,9 @@ struct PadSidebarView: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
+            // Opaque: once the board list outgrows the column («Papelera» scrolled under the inset), its rows showed
+            // through the transparent inset over the «Mapa de tableros» header.
+            .background(.bar)
         }
         // The software keyboard (the pairing screen's QR field, a board title) must not squeeze the sidebar column:
         // with it the board map and footer inset rode up over «Mis dispositivos» and «Papelera».

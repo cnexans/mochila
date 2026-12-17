@@ -78,10 +78,12 @@ Lienzo: the same steps with one board root, then once more with the whole librar
 
 ### 5. Board move (Lienzo)
 
-These rules are not enforced yet («Known gaps»), so run this only to observe.
+Moves travel without move groups (accepted exception pending sign-off, REVIEW.md «Lienzo board moves without move groups»).
 
 1. Move a synced board under a parent that the peer has not selected.
-2. Record whether the peer sees the destination title. It must not.
+2. Sync. Check: the peer keeps the board at its root and shows «… salió de la selección en …». It never shows the destination title.
+3. Edit the board on both devices and sync. Check: the edits stay on each device.
+4. Move the board back under the selected parent and sync. Check: the peer places it under that parent again, with the edits made on the sender.
 
 ### 6. Temporary storage
 
@@ -150,7 +152,7 @@ These rules are not enforced yet («Known gaps»), so run this only to observe.
 Fixed in fix-1 and no longer expected to fail: moving a notebook to the library root propagates; the Lienzo whole-library selection survives later rounds; Android shows Unreachable and Pending device states; unticking part of a peer's proposal narrows it; the real controllers fill «Fuera de la selección» (Lienzo cards that reference boards outside the selection). File any of these as a new bug.
 
 - Since fix-2, divergence opens «Revisar versiones» in the same round (WIRE «Session engine» 10). The duplicates preview is listed with a peer's proposal, but linking does not open a review for the two parentless histories.
-- Lienzo has no per-peer projection, and the board-move rules (move groups, `exit`) are not enforced. Since fix-1 (round 3), a source-only move converges: the peer detaches the child to its root and the session ends normally.
+- Lienzo has no per-peer projection, and moves have no move group: the parts of a move commit separately. Since fix round 1 (2026-12-17), a source-only move sends an `exit`: the peer keeps the child detached at its root with a notice.
 - Code (SAS) pairing is on on Apple and Android since 2026-12-17, released without active-interception tests (accepted risk, REVIEW.md «Code pairing gate»). It has only in-process tests: comparing codes between two physical devices, especially Mac ↔ Mac, is still to be tried here. While sync is paused a device does not browse, so its code screen can only be dialed.
 - On the receiver, each staged object is read whole into memory after verification.
 

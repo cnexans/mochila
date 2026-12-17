@@ -56,6 +56,8 @@ Show download, peak required space and available storage per device. If either l
 | Cancellation, low storage or crash | Reopen the previous valid document or the fully committed new one. Retry without duplicates |
 | App or scope unauthorized | No document names, previews or assets outside the approved selection |
 
+Board move note (2026-12-17): moves are delivered as separate parts, not as one group transaction. Reordered and interrupted parts converge with no destination disclosure, duplicate parent or orphan card, and a board that leaves the selection arrives as a scope exit. The missing group commit is an accepted exception pending Carlos's sign-off ([REVIEW «Lienzo board moves without move groups»](REVIEW.md#lienzo-board-moves-without-move-groups--fix-round-1-2026-12-17)).
+
 Validate macOS, iPad and Android in every platform pairing and both directions. Automatic discovery, cross-app recognition and safe merging require prototype results. Manual sync, per-app pairing and preserving both versions are the respective fallbacks. A manual button cannot overcome a network that blocks peer traffic.
 
 ## Compatibility requirement

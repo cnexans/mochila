@@ -45,21 +45,34 @@ public final class LienzoSyncAdapter: SyncAdapter {
         (SyncStructuralType.allCases.map(\.syncTypeID) + ItemKind.allCases.map(\.syncTypeID)).sorted(by: SyncWire.precedes)
     }
 
-    public var supportedTypes: [String] { Self.supportedTypes }
+    /// The types this build sends in HELLO. Narrowed only to model an older build (tests, `lienzo sync serve
+    /// --without-type`, a test-environment substitute): a board with a card of a missing type is refused with
+    /// UNSUPPORTED_TYPE and arrives after the upgrade.
+    public var supportedTypes: [String] = LienzoSyncAdapter.supportedTypes
 
     // MARK: Selection
 
-    /// The library root (stable logical ID) plus every live board: boards with live children are folders, leaves are
-    /// documents. `parent` is the parent board's logical ID (local only).
+    /// The library root (stable logical ID) plus every live board in its approved state: boards with live children
+    /// are folders, leaves are documents. `parent` is the parent board's logical ID (local only). A board a pending
+    /// agent batch touches shows its title, parent and size from before the batch, and a board that exists only
+    /// through a pending batch is left out: a selection proposal (ROOTS) never discloses unapproved agent work
+    /// (RFC «Adapter obligations», Lienzo).
     public func roots() throws -> [SyncRoot] {
         var out = [SyncRoot(id: Self.libraryID, kind: .library, title: "Lienzo", parent: nil, bytes: 0)]
-        let boards = try store.boards()
-        let parents = Set(boards.compactMap(\.parentId))
-        for b in boards {
+        let pending = try store.syncPendingBoards()
+        var boards: [(board: Board, items: [Item]?)] = []
+        for b in try store.boards() {
+            guard pending.contains(b.id) else { boards.append((b, nil)); continue }
+            let state = try store.syncApprovedState(boardId: b.id)
+            guard let approved = state.board, !approved.deleted else { continue }
+            boards.append((approved, state.items))
+        }
+        let parents = Set(boards.compactMap(\.board.parentId))
+        for (b, items) in boards {
             let id = try ids.logicalOrCreate(.board, b.id)
             let parent = try b.parentId.map { try ids.logicalOrCreate(.board, $0) }
             out.append(SyncRoot(id: id, kind: parents.contains(b.id) ? .folder : .document, title: b.title, parent: parent,
-                                bytes: try boardBytes(b.id)))
+                                bytes: try boardBytes(b.id, items: items)))
         }
         return out
     }
@@ -72,10 +85,10 @@ public final class LienzoSyncAdapter: SyncAdapter {
     /// Legacy local key of a per-device library root in the ID map (builds before the shared `libraryID`).
     static let libraryLocalID = "library"
 
-    func boardBytes(_ boardId: String) throws -> Int {
+    func boardBytes(_ boardId: String, items: [Item]? = nil) throws -> Int {
         var total = 0
         var assets = Set<String>()
-        for i in try store.items(in: boardId) {
+        for i in try items ?? store.items(in: boardId) {
             total += i.content.text?.utf8.count ?? 0
             total += 256
             assets.formUnion(i.content.assetIds)
@@ -233,6 +246,16 @@ public final class LienzoSyncAdapter: SyncAdapter {
                     }
                 }
             }
+            // Scope exits (RFC «Lienzo moves across grants», row «Source only»): a board that leaves the recorded scope
+            // while it is still held here (moved under an unselected parent, or deselected) exports as an `exit` until
+            // it is back in scope (`export`); a board back in scope exports normally again.
+            try store.syncExecute("CREATE TABLE IF NOT EXISTS \(Self.exitTable) (doc TEXT PRIMARY KEY)")
+            if let stored {
+                for doc in stored.subtracting(scope).sorted() {
+                    try store.syncExecute("INSERT OR IGNORE INTO \(Self.exitTable) (doc) VALUES (?)", [.text(doc.string)])
+                }
+            }
+            for doc in scope.sorted() { try store.syncExecute("DELETE FROM \(Self.exitTable) WHERE doc = ?", [.text(doc.string)]) }
             try store.syncExecute("CREATE TABLE IF NOT EXISTS \(Self.scopeTable) (doc TEXT PRIMARY KEY)")
             try store.syncExecute("DELETE FROM \(Self.scopeTable)")
             for doc in scope.sorted() { try store.syncExecute("INSERT INTO \(Self.scopeTable) (doc) VALUES (?)", [.text(doc.string)]) }
@@ -249,6 +272,16 @@ public final class LienzoSyncAdapter: SyncAdapter {
     }
 
     static let scopeTable = "lienzo_sync_scope"
+    static let exitTable = "lienzo_sync_exits"
+
+    /// True when `doc` is a live board here that left every grant's scope since it was shared (`markScopeChange`):
+    /// it exports as a scope exit, never revealing where it went.
+    func exitsScope(_ doc: WireUUID, scope: Set<WireUUID>) throws -> Bool {
+        guard !scope.contains(doc), let local = try ids.local(.board, doc), try store.board(local) != nil,
+              !(try store.syncQuery("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", [.text(Self.exitTable)])).isEmpty
+        else { return false }
+        return !(try store.syncQuery("SELECT 1 FROM \(Self.exitTable) WHERE doc = ?", [.text(doc.string)])).isEmpty
+    }
 
     /// True when a live card of `board` names an asset whose row or file is missing here.
     func missesAsset(_ board: String) throws -> Bool {
@@ -264,8 +297,16 @@ public final class LienzoSyncAdapter: SyncAdapter {
 
     public func export(doc: WireUUID, rev: WireUUID, parents: [WireUUID], author: WireUUID,
                        visibility: SyncVisibility) throws -> SyncExportedRevision {
+        let shared = try scope?() ?? grantScope()
+        if try exitsScope(doc, scope: shared) {
+            // RFC «Lienzo moves across grants», row «Source only»: a scope exit without destination metadata (root
+            // null, no records, affected [doc]). The peer keeps its copy detached with a notice; later edits stay here.
+            let manifest = SyncManifest(app: Self.appID, doc: doc, rev: rev, author: author, parents: parents,
+                                        kind: .exit, root: nil, records: [], affected: [doc], group: nil)
+            return SyncExportedRevision(manifest: manifest, manifestBytes: try SyncManifestCodec.encode(manifest), records: [:])
+        }
         var visible = visibility
-        visible.documents.formUnion(try scope?() ?? grantScope())
+        visible.documents.formUnion(shared)
         return try LienzoSyncExporter(store: store, ids: ids).export(doc: doc, rev: rev, parents: parents, author: author, visibility: visible)
     }
 
@@ -333,7 +374,9 @@ public final class LienzoSyncAdapter: SyncAdapter {
         let outcome = try LienzoSyncApplier(store: store, ids: ids, isEditing: isEditing).apply(revision)
         // A board received from the peer joins the scope as the peer exported it (its export here equals the head):
         // the feed must not count it as a scope change, or the receiver showed «Cambios pendientes» after a clean round.
-        if outcome == .applied, try storedScope() != nil {
+        // A scope exit leaves the board outside the scope here too (the next feed read records its own exit, equal to
+        // the received head).
+        if outcome == .applied, revision.manifest.kind != .exit, try storedScope() != nil {
             try store.syncExecute("INSERT OR IGNORE INTO \(Self.scopeTable) (doc) VALUES (?)", [.text(revision.manifest.doc.string)])
         }
         return outcome

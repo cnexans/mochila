@@ -64,7 +64,7 @@ This review compared documents, prototype source and type mappings. The proposed
 | 2 | [Durable review](RFC.md#durable-review) | Restart with the remote device unavailable |
 | 3 | [Wire contract](WIRE.md) | Cross-language payload tests for all codecs |
 | 4 | [Consent lifecycle](RFC.md#consent-and-lifecycle) | Physical device traffic checks |
-| 5 | [Move visibility](RFC.md#lienzo-moves-across-grants) | Interrupted and reordered group application |
+| 5 | [Move visibility](RFC.md#lienzo-moves-across-grants) | Interrupted and reordered group application (parts replayed per language; group commit is an accepted exception, below) |
 | 6 | [Space reservation](RFC.md#space-reservation) | Low disk during staging and commit |
 
 ## Accepted exceptions
@@ -74,6 +74,13 @@ This review compared documents, prototype source and type mappings. The proposed
 - Exception to [RFC](RFC.md) «Only disclose the proposed IDs, titles and kinds to the authenticated peer» and «Never include a hidden parent ID». The engine captures one revision per local change and sends the same manifest to every peer. Export visibility is therefore the union of this device's **active** grants with all peers. A Libreta notebook shared with peer B whose folder is granted only to peer C carries that folder's logical UUID as `folderId` in the revision that B receives. A Lienzo card linking to a board shared only with C keeps that target's logical UUID for B.
 - Bound: only random logical UUIDs leave the device, never a title, kind, path, record or byte of content. B cannot request the hidden document: a WANT for it is UNAUTHORIZED, and a PLAN for it is refused. Proposed and locally approved grants disclose nothing until both sides activate them. Before round 2 they widened the union too, which this review fixed.
 - Pinned by `testAFolderProposedToAnotherPeerIsNotDisclosed` (Libreta, Swift and Kotlin) and `OnlyActiveGrantsWidenExportVisibility` (Lienzo, Swift and Kotlin). Per-peer projection, with a distinct revision per projected manifest as the RFC requires for moves across grants, removes the exception. It is follow-up work.
+- **Pending:** sign-off by Carlos.
+
+### Lienzo board moves without move groups · fix round 1, 2026-12-17
+
+- Exception to [RFC](RFC.md) «Lienzo moves across grants» («Capture child, old and new parent heads and ownership cards together», «publishing in one transaction», «Acknowledge only after group commit») and to the PRD «Board move» acceptance as a group transaction. A move travels as separate revisions of the child, the old parent and the new parent with `group` null, and each commits in its own transaction. No `move` manifest or move group is produced; `SyncMoveGroupCheck` exists in the engine but no adapter uses it.
+- What holds: a child that leaves every grant («Source only») is sent as an `exit` manifest without destination metadata, and the peer keeps its copy detached at the root with a notice (PRD «Moving out»). Edits made afterwards on either side stay local, as the PRD asks of a detached copy. Every delivery order of the parts, in one round or interrupted at every point and then replayed, ends in the same tree with single ownership, no orphan card and no hidden destination title or ID, for rows «Both», «Source only» and «Destination only» (`MovePermutationTests`, `MovePermutationTest`; sessions in `TreeChangeTests`/`TreeChangeTest`; Swift → Kotlin exit in `SyncInteropTest`). Between parts a receiver may briefly show the child at its root or under its old parent.
+- Removed by per-peer projection with grouped move manifests (follow-up work, with the exception above).
 - **Pending:** sign-off by Carlos.
 
 ## Code pairing gate

@@ -281,10 +281,13 @@ struct SyncServeCommand: ParsableCommand {
     @Option(help: "Port (0 picks a free one).") var port: UInt16 = 0
     @Option(help: "Sessions to run before exiting.") var count = 1
     @Flag(help: "Refuse incoming selection proposals (default: approve).") var refuse = false
+    /// Test-environment substitute for an older build (never product behavior): leave this type out of HELLO.
+    @Option(name: .long, help: .hidden) var withoutType: [String] = []
     @OptionGroup var common: CommonOptions
 
     func run() throws {
         let service = try SyncCLI.service(common)
+        service.adapter.supportedTypes.removeAll { withoutType.contains($0) }
         let local = try SyncCLI.identity(service)
         let engine = service.engine
         let approve = !refuse

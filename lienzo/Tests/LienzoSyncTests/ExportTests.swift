@@ -18,8 +18,11 @@ final class ExportTests: LienzoSyncTestCase {
         // The manifest is canonical, validates and declares exactly the types of its records.
         let decoded = try SyncManifestCodec.decode(r.manifestBytes, expecting: SyncProtocolID(app: "lienzo"))
         XCTAssertEqual(decoded, r.manifest)
+        // Every advertised type (conformance/sync-types.txt) plus the structural ones: link and video included.
         XCTAssertEqual(decoded.requiredTypes, ["lienzo.board.v1", "lienzo.column.v1", "lienzo.connection.v1", "lienzo.image.v1",
-                                               "lienzo.note.v1", "lienzo.ref.v1", "lienzo.root.v1"])
+                                               "lienzo.link.v1", "lienzo.note.v1", "lienzo.ref.v1", "lienzo.root.v1",
+                                               "lienzo.video.v1"])
+        XCTAssertEqual(Set(decoded.requiredTypes), Set(LienzoSyncAdapter.supportedTypes))
         // Every payload decodes strictly and hashes to its descriptor.
         for d in r.manifest.records {
             let payload = try XCTUnwrap(r.records[d.hash])
@@ -102,6 +105,32 @@ final class ExportTests: LienzoSyncTestCase {
         XCTAssertEqual(try records(), accepted)
         try store.write(actor: Actor.user) { _ = try $0.discardBatch(second.batch!.id) }
         XCTAssertEqual(try records(), accepted)
+    }
+
+    /// Regression: `roots()` read the current board rows, so a selection proposal (ROOTS) disclosed the title, size and
+    /// existence of boards a pending agent batch renamed or created. It lists the approved state now.
+    func testRootsNeverDiscloseAPendingAgentBatch() throws {
+        let board = try store.write(actor: Actor.user) { try $0.createBoard(title: "Revisado") }.value.board
+        _ = try store.write(actor: Actor.user) { try $0.addNote(to: board.id, text: "base") }
+        try store.write(actor: Actor.user) { _ = try $0.setPermission(board.id, .confirm) }
+        let bytesBefore = try XCTUnwrap(try adapter.roots().first { $0.title == "Revisado" }).bytes
+        let pending = try store.write(actor: "agent:test") { w -> Item in
+            _ = try w.renameBoard(board.id, title: "Propuesto")
+            _ = try w.createBoard(title: "Hijo del agente", parentId: board.id)
+            return try w.addNote(to: board.id, text: String(repeating: "propuesta del agente ", count: 50))
+        }
+        XCTAssertEqual(pending.batch?.status, .pending)
+        let titles = try adapter.roots().map(\.title)
+        XCTAssertTrue(titles.contains("Revisado"), "\(titles)")
+        XCTAssertFalse(titles.contains("Propuesto"), "\(titles)")
+        XCTAssertFalse(titles.contains("Hijo del agente"), "\(titles)")
+        let root = try XCTUnwrap(try adapter.roots().first { $0.title == "Revisado" })
+        XCTAssertEqual(root.bytes, bytesBefore)
+        XCTAssertEqual(root.kind, .document)
+        try store.write(actor: Actor.user) { _ = try $0.acceptBatch(pending.batch!.id) }
+        let accepted = try adapter.roots()
+        XCTAssertTrue(accepted.contains { $0.title == "Propuesto" && $0.kind == .folder })
+        XCTAssertTrue(accepted.contains { $0.title == "Hijo del agente" })
     }
 
     func testDeletedBoardExportsADeleteManifest() throws {

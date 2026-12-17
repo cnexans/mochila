@@ -132,6 +132,9 @@ class SyncTextTest {
         assertEquals("Selección individual", SyncText.scopeName(listOf(f, all.incoming.first { it.id == top })))
         assertEquals("Sincronización completada.", SyncText.completion(SyncDeviceSummary.Status.Syncing(1, 2), SyncDeviceSummary.Status.UpToDate))
         assertNull(SyncText.completion(SyncDeviceSummary.Status.Pending(1), SyncDeviceSummary.Status.UpToDate))
+        // The app noun, like Apple and ui/README.md («2 tableros esperan…»), never «documentos».
+        assertEquals("1 tablero", SyncText.documents(1))
+        assertEquals("3 tableros", SyncText.documents(3))
         assertFalse("no code pairing offered while it is off", SyncText.scannerUnavailable(false).contains("código numérico"))
         assertTrue(SyncText.scannerUnavailable(true).contains("código numérico"))
     }

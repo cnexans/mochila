@@ -1,5 +1,5 @@
 {
-  "description": "Board 'Proyecto' under a hidden parent: a column with two cards, a free note with deep links (visible child, hidden board), a connection, a child-board card (visible), a ref card to a hidden board's card and an image. Visible: Proyecto and Hijo.",
+  "description": "Board 'Proyecto' under a hidden parent: a column with two cards, a free note with deep links (visible child, hidden board), a connection, a child-board card (visible), a ref card to a hidden board's card, an image, a link card with its preview image and a video card with its poster. Visible: Proyecto and Hijo.",
   "boards": [
     {
       "id": "parentx2aa",
@@ -200,6 +200,44 @@
       "deleted": 0
     },
     {
+      "id": "linkxx2aaa",
+      "board_id": "tabqer2aaa",
+      "kind": "link",
+      "x": 1000,
+      "y": 80,
+      "w": 280,
+      "h": null,
+      "z": 8,
+      "color": null,
+      "parent_item_id": null,
+      "sort_index": 0.0,
+      "content": "{\"contentType\":\"text/html\",\"imageAssetId\":\"34d38f45d7f3bab7415d19fb368dae33219ecd55449c49ef8c1afa4b1d4e34f5\",\"imageURL\":\"https://example.com/og.png\",\"siteName\":\"example.com\",\"summary\":\"Un resumen del artículo\",\"title\":\"Artículo de ejemplo\",\"titleEdited\":true,\"url\":\"https://example.com/articulo\"}",
+      "created_at": 1765000000.258,
+      "updated_at": 1765000005.25,
+      "updated_by": "agent:cli",
+      "version": 2,
+      "deleted": 0
+    },
+    {
+      "id": "videox2aaa",
+      "board_id": "tabqer2aaa",
+      "kind": "video",
+      "x": 1000,
+      "y": 400,
+      "w": 320,
+      "h": null,
+      "z": 9,
+      "color": null,
+      "parent_item_id": null,
+      "sort_index": 0.0,
+      "content": "{\"channel\":\"Canal de ejemplo\",\"imageAssetId\":\"82a863b49326dda66ddebb1e9822598c95d60a07792cdc9c07b0f1e196f8ee49\",\"imageURL\":\"https://img.example.com/vi/abc/0.jpg\",\"title\":\"Video de ejemplo\",\"url\":\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\",\"videoId\":\"dQw4w9WgXcQ\"}",
+      "created_at": 1765000000.259,
+      "updated_at": 1765000005.25,
+      "updated_by": "agent:cli",
+      "version": 2,
+      "deleted": 0
+    },
+    {
       "id": "sitemx2aaa",
       "board_id": "secretx2aa",
       "kind": "note",
@@ -245,6 +283,26 @@
       "height": 1,
       "created_at": 1765000000.25,
       "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP438AAAAQBAYDFKhhdAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "34d38f45d7f3bab7415d19fb368dae33219ecd55449c49ef8c1afa4b1d4e34f5",
+      "mime": "image/png",
+      "size": 69,
+      "original_name": "vista.png",
+      "width": 1,
+      "height": 1,
+      "created_at": 1765000000.25,
+      "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPgqjgBAAHaAUsQ+/EAAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "82a863b49326dda66ddebb1e9822598c95d60a07792cdc9c07b0f1e196f8ee49",
+      "mime": "image/png",
+      "size": 69,
+      "original_name": "portada.png",
+      "width": 1,
+      "height": 1,
+      "created_at": 1765000000.25,
+      "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGM4oaEBAALUARkFUI+kAAAAAElFTkSuQmCC"
     }
   ],
   "ids": [
@@ -312,6 +370,16 @@
       "kind": "item",
       "local": "sitemx2aaa",
       "logical": "7a9e35d3-d86d-a3a1-20cd-78fc0385b837"
+    },
+    {
+      "kind": "item",
+      "local": "linkxx2aaa",
+      "logical": "16a83969-210f-550b-d0ad-652d0a42842d"
+    },
+    {
+      "kind": "item",
+      "local": "videox2aaa",
+      "logical": "2f324e1b-2413-3fe5-bbc4-f6f3c3fca8e0"
     },
     {
       "kind": "connection",

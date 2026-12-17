@@ -1,6 +1,10 @@
 package dev.lienzo.sync
 
 import dev.lienzo.core.Actor
+import dev.lienzo.core.ItemContent
+import dev.lienzo.core.createBoard
+import dev.lienzo.core.ItemPatch
+import dev.lienzo.core.editItem
 import dev.lienzo.core.ItemKind
 import dev.lienzo.core.Json
 import dev.lienzo.core.JsonValue
@@ -10,6 +14,8 @@ import dev.lienzo.core.addItem
 import dev.mochila.sync.Sha256Hex
 import dev.mochila.sync.SyncEndpoint
 import dev.mochila.sync.SyncFixedFreeSpace
+import dev.mochila.sync.SyncHeadKind
+import dev.mochila.sync.SyncMessage
 import dev.mochila.sync.SyncLocalIdentity
 import dev.mochila.sync.SyncPlanDirection
 import dev.mochila.sync.SyncPlatform
@@ -93,8 +99,8 @@ class SyncInteropTest {
         kotlin.service.adapter.export(d, rev, emptyList(), author, SyncVisibility(setOf(doc, child))).digest.value
 
     /** Swift serves one session; Kotlin connects. Returns Kotlin's summary and the Swift CLI's session line. */
-    private fun kotlinConnects(): Pair<SyncSessionSummary, JsonValue> {
-        val p = ProcessBuilder(SyncFixtures.cli!!, "--home", swiftHome.path, "sync", "serve", "--count", "1")
+    private fun kotlinConnects(vararg extra: String): Pair<SyncSessionSummary, JsonValue> {
+        val p = ProcessBuilder(listOf(SyncFixtures.cli!!, "--home", swiftHome.path, "sync", "serve", "--count", "1") + extra)
             .apply { environment()["LIENZO_NO_NETWORK"] = "1"; environment()["LIENZO_NO_OPEN"] = "1" }
             .redirectError(ProcessBuilder.Redirect.DISCARD)
             .start()
@@ -148,6 +154,108 @@ class SyncInteropTest {
         }
     }
 
+    private fun swiftBoards(): List<JsonValue> = (Json.parse(SyncFixtures.runCli(swiftHome, "boards")) as JsonValue.Arr).items
+
+    private fun swiftDigestOf(d: WireUuid, visible: Set<WireUuid>): String =
+        cli("sync", "export-doc", "--doc", d.value, "--rev", rev.value, "--author", author.value,
+            *visible.flatMap { listOf("--visible", it.value) }.toTypedArray())["digest"]!!.stringValue!!
+
+    /**
+     * WIRE «Byte vectors» pre-release round trip with an unsupported card type, Swift → Kotlin: the Kotlin receiver
+     * models an older build without `lienzo.video.v1` (narrowed HELLO types). Proyecto (with a video card) is refused
+     * with UNSUPPORTED_TYPE and nothing of it is written; Hijo commits. After the upgrade Proyecto arrives with equal
+     * records. The hidden parent «Privado» never reaches Kotlin.
+     */
+    @Test
+    fun unsupportedTypeSwiftToKotlinWaitsForTheUpgrade() {
+        cli("sync", "propose", "--peer", identity.pin.value, "--doc", doc.value)
+        kotlin.service.adapter.supportedTypes = LienzoSyncAdapter.SUPPORTED_TYPES - "lienzo.video.v1"
+        val (old, _) = kotlinConnects()
+        assertEquals(SyncSessionSummary.End.Done, old.end)
+        val got = hooks.outcomes(SyncPlanDirection.INCOMING)
+        assertEquals(SyncReceiptOutcome.Committed, got[child])
+        assertTrue("${got[doc]}", got[doc] != SyncReceiptOutcome.Committed)
+        assertTrue(hooks.planErrors.contains(dev.mochila.sync.SyncErrorCode.UNSUPPORTED_TYPE))
+        assertTrue("no partial write", kotlin.local(doc)?.let { kotlin.store.board(it) } == null)
+
+        kotlin.service.adapter.supportedTypes = LienzoSyncAdapter.SUPPORTED_TYPES
+        val (upgraded, _) = kotlinConnects()
+        assertEquals(SyncSessionSummary.End.Done, upgraded.end)
+        assertEquals(SyncReceiptOutcome.Committed, hooks.outcomes(SyncPlanDirection.INCOMING)[doc])
+        assertEquals(swiftDigest(doc), kotlinDigest(doc))
+        assertEquals(kotlin.local(doc), kotlin.store.board(kotlin.local(child)!!)?.parentId)
+        assertFalse("hidden parent", kotlin.store.boards().any { it.title == "Privado" || it.title == "Secreto" })
+    }
+
+    /**
+     * The same Kotlin → Swift: the Swift receiver lacks `lienzo.video.v1` (`lienzo sync serve --without-type`, a
+     * test-environment substitute). Both Kotlin boards sit under a parent that is not shared (hidden parent): Swift
+     * receives them at its root, without the parent's title or ID.
+     */
+    @Test
+    fun unsupportedTypeKotlinToSwiftWaitsForTheUpgrade() {
+        val (simple, mixed, hidden) = kotlin.store.write(Actor.USER) { w ->
+            val h = w.createBoard("Privado K").board
+            val s = w.createBoard("Simple", h.id).board
+            w.addItem(s.id, NewItem.note("solo texto"))
+            val m = w.createBoard("Mixto", h.id).board
+            w.addItem(m.id, NewItem.note("con video"))
+            w.addItem(m.id, NewItem(ItemKind.VIDEO, ItemContent(url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ", videoId = "dQw4w9WgXcQ", title = "Video")))
+            Triple(s.id, m.id, h.id)
+        }.value
+        val ids = kotlin.service.adapter.ids
+        val simpleDoc = ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, simple)
+        val mixedDoc = ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, mixed)
+        val hiddenDoc = ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, hidden)
+        kotlin.service.propose(swiftPin, listOf(SyncMessage.SubscribeRoot(simpleDoc, false), SyncMessage.SubscribeRoot(mixedDoc, false)))
+        val (old, line) = kotlinConnects("--without-type", "lienzo.video.v1")
+        assertEquals(SyncSessionSummary.End.Done, old.end)
+        val sent = hooks.outcomes(SyncPlanDirection.OUTGOING)
+        assertEquals(SyncReceiptOutcome.Committed, sent[simpleDoc])
+        assertEquals(SyncReceiptOutcome.Rejected(dev.mochila.sync.SyncErrorCode.UNSUPPORTED_TYPE), sent[mixedDoc])
+        val titles = swiftBoards().map { it["title"]?.stringValue }
+        assertTrue("$titles", "Simple" in titles)
+        assertFalse("no partial write $titles", "Mixto" in titles)
+        assertFalse("hidden parent", "Privado K" in titles || line.toString().contains("Privado K"))
+
+        val (upgraded, _) = kotlinConnects()
+        assertEquals(SyncSessionSummary.End.Done, upgraded.end)
+        assertEquals(SyncReceiptOutcome.Committed, hooks.outcomes(SyncPlanDirection.OUTGOING)[mixedDoc])
+        val after = swiftBoards()
+        assertTrue(after.any { it["title"]?.stringValue == "Mixto" })
+        assertFalse("hidden parent", after.any { it["title"]?.stringValue == "Privado K" })
+        val visible = setOf(simpleDoc, mixedDoc)
+        assertEquals(kotlin.service.adapter.export(mixedDoc, rev, emptyList(), author, SyncVisibility(visible)).digest.value,
+            swiftDigestOf(mixedDoc, visible))
+        // The hidden parent's ID never travels: the Swift export names no parent.
+        val swiftExport = SyncFixtures.runCli(swiftHome, "sync", "export-doc", "--doc", mixedDoc.value, "--rev", rev.value, "--author", author.value)
+        assertFalse(swiftExport.contains(hiddenDoc.value))
+    }
+
+    /**
+     * Cross-language scope exit (RFC «Lienzo moves across grants», row «Source only»): the Swift side moves the shared
+     * child Hijo under a board outside the selection (Secreto). Kotlin keeps Hijo detached at its root, its head is the
+     * received `exit`, and nothing of Secreto arrives.
+     */
+    @Test
+    fun moveOutOfTheSelectionSwiftToKotlinSendsAScopeExit() {
+        cli("sync", "propose", "--peer", identity.pin.value, "--doc", doc.value)
+        kotlinConnects()
+        assertEquals(kotlin.local(doc), kotlin.store.board(kotlin.local(child)!!)?.parentId)
+        val boards = swiftBoards()
+        fun idOf(title: String) = boards.first { it["title"]?.stringValue == title }["id"]!!.stringValue!!
+        SyncFixtures.runCli(swiftHome, "mv", idOf("Hijo"), "--parent", idOf("Secreto"))
+        val (k, _) = kotlinConnects()
+        assertEquals(SyncSessionSummary.End.Done, k.end)
+        assertTrue(hooks.planErrors.isEmpty())
+        assertEquals(SyncHeadKind.EXIT, kotlin.service.engine.heads(child).first().kind)
+        assertEquals(null, kotlin.store.board(kotlin.local(child)!!)?.parentId)
+        assertEquals(0, kotlin.store.items(kotlin.local(doc)!!).count { it.kind == ItemKind.BOARD })
+        assertFalse(kotlin.store.boards().any { it.title == "Secreto" })
+        val (repeat, _) = kotlinConnects()
+        assertEquals(listOf(0L, 0L), listOf(repeat.bytesIn, repeat.bytesOut))
+    }
+
     @Test
     fun swiftToKotlinThenKotlinToSwiftThenRevokeOverTls() {
         // Swift offers Proyecto (Hijo comes along); Kotlin approves and receives both over TLS.
@@ -168,6 +276,11 @@ class SyncInteropTest {
         val image = items.first { it.kind == ItemKind.IMAGE }.content.assetIds.first()
         assertEquals(image, Sha256Hex.digest(kotlin.store.assetData(image)).value)
         assertEquals(LienzoSyncCodec.UNAVAILABLE.value, items.first { it.kind == ItemKind.REF }.content.linkedBoardId)
+        // Link and video cards with their preview image and poster (RFC «Mandatory type allowlist»).
+        for (kind in listOf(ItemKind.LINK, ItemKind.VIDEO)) {
+            val asset = items.first { it.kind == kind }.content.imageAssetId!!
+            assertEquals(asset, Sha256Hex.digest(kotlin.store.assetData(asset)).value)
+        }
         assertFalse(kotlin.store.boards().any { it.title == "Secreto" || it.title == "Privado" })
 
         // Repeat: zero bytes either way.
@@ -176,7 +289,12 @@ class SyncInteropTest {
         assertEquals(listOf(0L, 0L), listOf(k2.bytesIn, k2.bytesOut))
 
         // Kotlin edits; the Swift CLI connects to Kotlin's listener and pulls the edit.
-        kotlin.store.write(Actor.USER) { it.addItem(main, NewItem.note("desde Kotlin")) }
+        kotlin.store.write(Actor.USER) { w ->
+            w.addItem(main, NewItem.note("desde Kotlin"))
+            // Link and video cards edited on Kotlin travel back to Swift (compared by digest below).
+            w.editItem(items.first { it.kind == ItemKind.LINK }.id, ItemPatch(title = "Artículo editado en Kotlin"))
+            w.editItem(items.first { it.kind == ItemKind.VIDEO }.id, ItemPatch(title = "Video editado en Kotlin"))
+        }
         val (k3, s3) = swiftConnects()
         assertEquals(SyncSessionSummary.End.Done, k3.end)
         assertEquals("committed", s3["received"]!![doc.value]!!.stringValue)
