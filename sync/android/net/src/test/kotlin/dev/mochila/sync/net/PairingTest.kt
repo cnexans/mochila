@@ -304,6 +304,29 @@ class PairingTest {
         }
     }
 
+    /** Security round 1: a connection closed before PAIR_HELLO does not use up a failure; garbage still does. */
+    @Test
+    fun aConnectionClosedBeforeHelloDoesNotCountAsAFailure() = runBlocking {
+        val b = Side()
+        val window = window()
+        suspend fun probe(window: SyncPairingWindow, side: Side, frames: List<dev.mochila.sync.SyncFrame>) = coroutineScope {
+            val (ti, tr) = SyncMemoryTransport.pair(newIdentity().pin, side.identity.pin)
+            val responder = async { runCatching { SyncPairingSession("libreta", side.installation, window).pair(tr, SyncPairingMethod.ShowQr, side.identity, "Mac", SyncPlatform.MAC, side.screen) } }
+            for (f in frames) runCatching { ti.send(f) }
+            ti.close()
+            responder.await()
+        }
+        repeat(5) { probe(window, b, emptyList()) }
+        assertTrue("five silent probes leave the window open", window.isOpen)
+        val (left, right) = run(Side(), b, SyncPairingMethod.Code, window)
+        assertTrue(left.isSuccess && right.isSuccess)
+
+        val other = window()
+        val c = Side()
+        repeat(3) { probe(other, c, listOf(SyncPairMessageCodec.frame(SyncPairMessage.Commit(Sha256Hex.digest(ByteArray(0)))))) }
+        assertEquals("messages out of order still count", SyncPairingWindow.Closure.RATE_LIMITED, other.closed)
+    }
+
     @Test
     fun aWindowWithoutCodePairingRefusesIt() = runBlocking {
         val window = SyncPairingWindow("libreta", allowsCode = false)

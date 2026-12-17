@@ -59,8 +59,11 @@ public final class SyncPairingSession: SyncPairing {
                                          delegate: delegate)
             } catch {
                 // Every failed attempt counts toward the window's three-failure limit (a wrong challenge counts in admit).
+                // A connection that closes before sending anything presented nothing and does not count: the higher
+                // pin's code probe, or a second resolved endpoint of the same device (security round 1). The
+                // handshake cap and the timeout bound those.
                 let e = error as? SyncPairingError
-                if e == nil || e == .rejected || e == .incompatible { pairingWindow.recordFailure() }
+                if exchange.received > 0, e == nil || e == .rejected || e == .incompatible { pairingWindow.recordFailure() }
                 throw error
             }
         case (.initiator, .scannedQR(let payload)):
@@ -193,6 +196,8 @@ final class Exchange {
     let transport: SyncTransport
     var transcript: [Data] = []
     var recording = true
+    /// Frames received so far, well formed or not.
+    private(set) var received = 0
 
     init(_ transport: SyncTransport) {
         self.transport = transport
@@ -208,6 +213,7 @@ final class Exchange {
         guard let frame = try await transport.receive() else {
             throw SyncPairingViolation(reason: "connection closed")
         }
+        received += 1
         guard frame.kind == .json, let message = try? SyncPairMessageCodec.decode(frame.body) else {
             throw try await fail(violation: "malformed message")
         }

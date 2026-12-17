@@ -65,8 +65,10 @@ class SyncPairingSession(
                 return respond(x, window, me, anonymous, local, delegate)
             } catch (e: Exception) {
                 // Every failed attempt counts toward the window's three-failure limit (a wrong challenge counts in admit).
-                if (e !is SyncPairingException || e.code == SyncPairingException.Code.REJECTED ||
-                    e.code == SyncPairingException.Code.INCOMPATIBLE) window.recordFailure()
+                // A connection that closes before sending anything presented nothing and does not count: the higher
+                // pin's code probe, or a second resolved endpoint of the same device (security round 1).
+                if (x.received > 0 && (e !is SyncPairingException || e.code == SyncPairingException.Code.REJECTED ||
+                    e.code == SyncPairingException.Code.INCOMPATIBLE)) window.recordFailure()
                 throw e
             }
         }
@@ -181,6 +183,10 @@ internal class Exchange(val transport: SyncTransport) {
     val transcript = ArrayList<ByteArray>()
     var recording = true
 
+    /** Frames received so far, well formed or not. */
+    var received = 0
+        private set
+
     suspend fun send(message: SyncPairMessage) {
         val frame = SyncPairMessageCodec.frame(message)
         if (recording) transcript.add(frame.encoded())
@@ -189,6 +195,7 @@ internal class Exchange(val transport: SyncTransport) {
 
     suspend fun receive(): SyncPairMessage {
         val frame = transport.receive() ?: throw SyncPairingViolation("connection closed")
+        received++
         val message = try {
             if (frame.kind != SyncFrameKind.JSON) null else SyncPairMessageCodec.decode(frame.body)
         } catch (_: SyncPairMessageException) {
