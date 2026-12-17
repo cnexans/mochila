@@ -182,11 +182,19 @@ Frontmatter `name: lienzo`, description triggering on boards/mind maps/"organiza
 
 Makefile targets: `build`, `test` (core+CLI+MCP), `app` (xcodegen + xcodebuild build), `e2e-noui` (test + durability + perf), `e2e-ui` (XCUITest; takes control of mouse/keyboard), `perf-ui` (CA6 measurements; takes control of mouse/keyboard, never fails on the numbers), `e2e` (all), `install` (copies `lienzo` to `~/.local/bin` and the app to `~/Applications`). UI test failures save screenshots + DB copy to `e2e-artifacts/`.
 
-## Personal sync moves (0.2.0, not yet enforced)
+## Personal sync moves (0.2.0, without move groups)
 
 Apply the [visibility and atomicity rules](../../docs/2026/12-15-sincronizacion-local/RFC.md#lienzo-moves-across-grants) to synchronized ownership changes. Maintain the single-parent tree and rebuild derived links atomically. Test interrupted moves in all four visibility combinations. Preserve local reference removal, manual import ID remapping and agent permissions.
 
-## Personal sync: what 0.2.0 delivers (status 2026-12-16)
+Status 2026-12-17: a move travels as separate revisions of the child, the old parent and the new parent with `group`
+null, so its parts commit in separate transactions. This is an accepted exception pending Carlos's sign-off
+(REVIEW.md «Lienzo board moves without move groups»). A child that leaves every grant («Source only») is sent as an
+`exit` manifest without destination metadata, so the peer keeps it detached with a notice. Every delivery order, in
+one round or interrupted at every point, converges to the same tree with single ownership and no hidden destination
+(`MovePermutationTests` / `MovePermutationTest`, rows «Both», «Source only» and «Destination only»). The fourth row,
+«Neither», sends nothing.
+
+## Personal sync: what 0.2.0 delivers (status 2026-12-17)
 
 Serverless sync between the user's own devices on the local network, off until consent
 ([PRD](../../docs/2026/12-15-sincronizacion-local/PRD.md), [RFC](../../docs/2026/12-15-sincronizacion-local/RFC.md),
@@ -198,21 +206,26 @@ in [SPEC-MOBILE](SPEC-MOBILE.md) «Device sync».
   links and FTS stay local. Targets outside the selection are redacted (WIRE.md «Lienzo boards»).
 - **Engine and adapter.** `LienzoSyncAdapter` and `LienzoSyncService` (`LienzoSync` / `dev.lienzo:sync`) are the same
   in Swift and Kotlin. Writer schema v2 keeps the generation and the dirty log. `applySynced` writes as
-  `sync:<peer>`. The adapter tables `lienzo_sync_parents`, `lienzo_sync_reviews` and `lienzo_sync_pins` are created on
-  enable.
+  `sync:<peer>`. The adapter tables `lienzo_sync_ids`, `lienzo_sync_objects`, `lienzo_sync_parents`,
+  `lienzo_sync_reviews` and `lienzo_sync_pins` are created on enable. `lienzo_sync_scope` (the grant scope the change
+  feed last saw) and `lienzo_sync_exits` (boards that left it while still held here) are created on the first feed
+  read. None of them is created by a migration.
 - **Apps.** macOS, iPad and Android run the real SyncController behind consent («Mis dispositivos» / «Dispositivos»).
   They use a P-256 identity in the Keychain or AndroidKeyStore, Bonjour or NSD `_mochila._tcp`, and TLS 1.3 with
   pinned keys. Exchange happens only in the foreground. LienzoShare links no sync code.
 - **Reviews and trash.** Divergent board edits can be stored, previewed and resolved. In keep both, child-board
   cards in a fork become reference cards. Synchronized deletions are recoverable from the Papelera. The session
-  engine still answers divergence with CONFLICT only; the WANT_BRANCH and review-plan wiring is pending.
-- **Known limits.** There is no per-peer projection: export visibility is the union of all live grants. A peer can
-  therefore learn the logical ID (never the title or content) of a board selected only for another peer. A parent is
-  not re-exported when its visibility grows until its content changes. The moves rules above are not enforced yet:
-  no move group or `exit` manifest is sent. A sync update that drops an ownership card detaches the child to the
-  root. A child moved out of the selection on the sending device is detached to the root on the peer, which keeps
-  it and stops offering it to the sender (WIRE.md «Lienzo records»). Code (SAS) pairing is on in every
-  controller since 2026-12-17 (REVIEW.md «Code pairing gate»).
+  engine stores a divergent branch as a review on both sides (review-mode plans, STORED); the user resolves it in
+  «Revisar versiones».
+- **Known limits.** There is no per-peer projection: export visibility is the union of the documents in this
+  device's **active** grants with any peer (proposed or locally approved grants disclose nothing). A peer can
+  therefore learn the logical ID (never the title or content) of a board selected only for another peer (REVIEW.md
+  «Cross-peer logical IDs in shared revisions»). When that union changes, the next capture exports every board in
+  the old or new union again (`lienzo_sync_scope`). Moves have no move group (section above). A sync update that
+  drops an ownership card detaches the child to the root. A child moved out of the selection on the sending device
+  arrives as an `exit`: the peer keeps it detached at its root with «… salió de la selección», and later edits on
+  either side stay local (WIRE.md «Lienzo records»). Code (SAS) pairing is on in every controller since 2026-12-17
+  (REVIEW.md «Code pairing gate»).
 - **CLI.** `lienzo sync enable|export-doc|apply-doc|identity|trust|propose|revoke|status|serve|connect` and the review
   tools `receive|commit|store-review|reviews|resolve|roots|duplicates|link`. `trust --pin` replaces QR pairing in
   tests. `make sync-interop` runs the Swift CLI against the Kotlin `:sync` tests over TLS. `make sync-e2e` runs the
