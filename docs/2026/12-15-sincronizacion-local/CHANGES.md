@@ -146,3 +146,69 @@ Skipped:
 
 - XCUITest and Android instrumentation runs (`make -C libreta e2e-ui`, `e2e-ipad`, `make -C lienzo e2e-ui`, `e2e-ipad`) and their PNG artifacts. These belong to the integration round with the real controller.
 - `scripts/review-step.sh full` for Lecturas.
+
+## 2026-12-16 · Wave 2 integration (two-peer slices, controllers, reviews, review UI, harness; M31 docs)
+
+Merged the seven wave-2 track branches into `feat/sincronizacion-local-0.2.0` with `git merge --no-ff`, in this order:
+
+- `e756d48` Libreta slice (`sync/w2-libreta-slice`): `LibretaSyncAdapter` and `LibretaSyncService` in Swift and Kotlin, `libreta sync enable|identity|pair|grant|approve|serve|connect|status|revoke|forget`, `make sync-test|sync-interop|sync-perf`. When an incoming notebook has a null `folderId`, the local folder is kept, so moves to the library root do not propagate yet (WIRE «Libreta documents»).
+- `cc73907` Lienzo slice (`sync/w2-lienzo-slice`): `LienzoSyncService`, scope-wide export, an orphan-aware scope and `lienzo sync identity|trust|propose|revoke|status|serve|connect`. `SyncNWTransport` now cancels refused connections instead of leaving reads pending.
+- `b21c46c` Apple wiring (`sync/w2-apple-wiring`): `SyncController`, `SyncControllerDependencies`, `SyncKeychainKeyStorage` and `SyncLocalAddress` in `MochilaSyncNet/Controller`. The real controller runs on macOS and iPad behind consent.
+- `36f7a2d` Android wiring (`sync/w2-android-wiring`): the real SyncController in both Android apps, with AndroidKeyStore, NSD, StatFs and the process lifecycle, plus the debug e2e extras.
+- `1806a71` review storage (`sync/w2-review-storage`): `SyncAdapter.relink`, `SyncDuplicates`, `SyncMoveGroupCheck`, Libreta and Lienzo review storage and resolution, trash restore and purge, and duplicate relink.
+- `9f7de68` review UI (`sync/w2-review-ui`): review, Papelera, update-needed, offline, scope-exit and subtree states on all platforms. Adds `SyncServiceState.detached` and `.synced` and `SyncRoute.review`.
+- `8d6377a` harness (`sync/w2-harness`): `sync/e2e` orchestrator, Apple and Android step drivers, `make -C sync e2e|e2e-list|e2e-clean|e2e-selftest` and `make sync-e2e` per app.
+
+Conflict resolutions, kept in the merge commits:
+
+- `sync/CONTRACTS.md`: every track's change-log lines kept.
+- `lienzo sync`: the session subcommands and the review subcommands (`reviewSubcommands`) are both registered.
+- The Libreta and Lienzo `SyncAppHost` on Apple keep the real controller, the probe and the lifecycle hooks. The review-UI `wireID` mapping and `isSynced` are added on top. The same applies to the Android `SyncServices`: the e2e extras and `start()` are kept, and the fake-folder or fake-board mapping, `wireId` and `isSynced` are added.
+- `mk/sync.mk` in both apps: `sync-test`, `sync-interop` and `sync-perf` are kept and `sync-e2e` is added. `CONFORMANCE_EXTRA` keeps `sync-interop`.
+
+Integration fixes, `0856c86`:
+
+- `LibretaSyncAdapter`, in Swift and Kotlin, delegates `storeReviewInput`, `reviewPreview`, `resolve`, `restore`, `purge` and `relink` to `LibretaSyncReviews` and enables its tables. Before, they were stubs. Regression test in both service suites: `testAdapterDelegatesTrashToReviews` and `adapterDelegatesTrashToReviews`.
+- Libreta on Apple: `SyncAppHost.makeAdapter` returns the real adapter instead of throwing `SyncNotImplemented`, and `wireID` maps local folders and notebooks through the engine mappings.
+- Libreta on Android: `openAdapter` uses `dev.libreta:sync` `LibretaSyncAdapter`. The app-local `LibretaAppSyncAdapter` stand-in was removed, and the device test was updated.
+- e2e hook names now match the harness. Apple `SyncE2EHooks` reads `MOCHILA_SYNC_PORT`, `MOCHILA_SYNC_ENDPOINT` and `MOCHILA_SYNC_DIAGNOSTICS`, and still accepts `MOCHILA_SYNC_E2E_*` as aliases. Android `SyncServices` reads the system properties `mochila.sync.e2e`, `.port`, `.endpoint`, `.freeMB` and `.diagnostics` that `SyncE2EDriver` sets, and appends redacted diagnostics to the given file.
+
+M31 documentation, `8af0a51`:
+
+- `libreta/docs/SPEC.md` and `lienzo/docs/SPEC.md` describe what 0.2.0 sync delivers and its limits.
+- `docs/README.md` shows the initiative as in integration.
+- [MANUAL-DEVICE-TESTS.md](MANUAL-DEVICE-TESTS.md) is the physical-device guide.
+
+Verification on the macOS host (Swift 6.2.3; JVM 17 from the Android Studio JBR; `ANDROID_HOME` = `~/Library/Android/sdk`). Results are at `0856c86` unless noted, all passing:
+
+- `make -C sync test`: 175 Swift tests and 144 Kotlin tests (`:core` 125, `:net` 19).
+- `make -C sync conformance`, `make -C sync make-check` and `make -C sync e2e-selftest` (23 orchestrator tests).
+- `make -C sync interop`: 32 checks passed, in both directions, including SAS pairing.
+- Libreta: `swift test` ran 270 tests with 2 skipped, which are environment-gated: `LIBRETA_INK_PREVIEW` and `LIBRETA_REAL_PDF`. It ran at the merge head. After the fix, `LibretaSyncServiceTests` and `LibretaSyncReviewTests` were rerun: 11 tests. On Android, `:core:test` ran 95 tests with 8 skipped, `:sync:test` ran 30 with 5 skipped (interop without the CLI), and `:app:testDebugUnitTest` ran 69. `:app:assembleDebug` and `:app:compileDebugAndroidTestKotlin` succeeded. `make -C libreta sync-interop`: 5 tests, 0 skipped. `make -C libreta make-check` passed.
+- Lienzo: `swift test` ran 335 tests. On Android, `:core:test` ran 123 tests with 2 skipped, `:sync:test` ran 30, and `:app:testDebugUnitTest` ran 84. `:app:assembleDebug` and `:app:compileDebugAndroidTestKotlin` succeeded. `make -C lienzo sync-interop` ran 30 `:sync` tests with 0 skipped. `make -C lienzo make-check` passed.
+- Apps: `make -C libreta app-test` ran 146 LibretaTests and `make -C lienzo app-test` ran 150 LienzoTests, so both macOS apps built. `make -C libreta ipad` and `make -C lienzo ipad` built for the iOS Simulator.
+- Lecturas: `scripts/review-step.sh core` passed at `0856c86`. As in wave 1, it ran with `status.showUntrackedFiles=no` because of the untracked `.claude/` directory.
+
+Failed: none.
+
+Blocked:
+
+- Same-network simulator runs (`make -C sync e2e APP=libreta|lienzo`) were not attempted here. They take the GUI lock, the simulators and the `libreta_e2e`/`lienzo_e2e` emulators. The drivers were written without a device to run them on, so the first real run will need tuning (sync/e2e/README.md).
+- The zero-bytes harness check is blocked until the controllers log `sync session … bytesIn=n bytesOut=n` per session.
+- Device-only checks are left for Carlos, following MANUAL-DEVICE-TESTS.md.
+
+Skipped:
+
+- XCUITest, iPad UI and Android instrumentation runs: `e2e-ui`, `e2e-ipad`, `connectedDebugAndroidTest`, including `SyncControllerDeviceTest` and the review-UI tests. They compile but did not run.
+- Lecturas `scripts/review-step.sh full`.
+- `make -C libreta sync-perf` (opt-in; 200 MB transfer).
+
+Still open after wave 2 (see the track notes in the merge commits):
+
+- The session engine answers divergence with CONFLICT only. It does not yet call WANT_BRANCH, review plans, `SyncMoveGroupCheck.hold` or `SyncDuplicates.suspected`.
+- The receiver reads each whole staged object into memory.
+- `libreta_sync_objects` has no garbage collection.
+- Lienzo has no per-peer projection, and its whole-library selection fails after the first round.
+- Code (SAS) pairing is off in the Apple controller.
+- `outOfSelection` is never filled by the real controllers.
+- `SyncController.kt` is duplicated in the two Android apps.
