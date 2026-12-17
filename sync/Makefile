@@ -4,6 +4,7 @@
 #   make swift-test      swift test only
 #   make kotlin-test     Gradle :core and :net tests and the :peer build, with Android Studio's JDK
 #   make conformance     only the corpus-driven suites, in both languages
+#   make android-build   build the sync-android library and run its JVM unit tests (needs the Android SDK)
 #   make make-check      self-check of these rules (help, targets, wrapper); builds nothing
 #   make clean           remove build products
 #
@@ -16,6 +17,7 @@ SHELL := /bin/bash
 ROOT              := $(abspath .)
 SWIFT             ?= swift
 ANDROID_JAVA_HOME ?= /Applications/Android Studio.app/Contents/jbr/Contents/Home
+ANDROID_SDK       ?= $(HOME)/Library/Android/sdk
 GRADLE             = cd "$(ROOT)/android" && JAVA_HOME="$${JAVA_HOME:-$(ANDROID_JAVA_HOME)}" ./gradlew --console=plain
 
 .PHONY: test swift-test kotlin-test conformance conformance-swift conformance-kotlin make-check clean help
@@ -36,6 +38,11 @@ swift-test:
 
 kotlin-test:
 	$(GRADLE) :core:test --rerun :net:test --rerun :peer:assemble
+
+.PHONY: android-build
+android-build:
+	cd "$(ROOT)/android" && ANDROID_HOME="$${ANDROID_HOME:-$(ANDROID_SDK)}" \
+		JAVA_HOME="$${JAVA_HOME:-$(ANDROID_JAVA_HOME)}" ./gradlew --console=plain :android:assembleDebug :android:testDebugUnitTest
 
 conformance-swift:
 	cd "$(ROOT)" && $(SWIFT) test --filter 'MochilaSyncCoreTests\.(StrictJSON|Frame|Message|Canonical|Manifest|Admission|RevisionGraph|Capacity)'
