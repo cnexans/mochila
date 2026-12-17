@@ -459,7 +459,7 @@ final class LifecycleTests: XCTestCase {
         h.engine.onUntrustedConnection = { t in handed += 1; t.close() }
         h.engine.handle(.foreground)
         h.engine.setPairing(true)
-        XCTAssertEqual(h.engine.activity, [.advertise, .listen], "pairing advertises and listens even while paused, never exchanges")
+        XCTAssertEqual(h.engine.activity, [.browse, .advertise, .listen], "pairing advertises, browses and listens even while paused, never exchanges")
         await eventually { h.connector.listening }
         h.connector.deliverIncoming(from: Self.stranger)
         XCTAssertEqual(handed, 1)
@@ -476,7 +476,10 @@ final class LifecycleTests: XCTestCase {
         h.engine.handle(.foreground)
         h.engine.setPairing(true)
         await eventually { h.connector.listening }
+        // Code pairing: the lower pin must find the other device's service to dial it, even while paused.
+        XCTAssertTrue(h.discovery.isBrowsing)
         try h.peerAppears(Self.peerA)
+        await eventually { !h.engine.discoveredServices.isEmpty }  // the code initiator sees the service
         h.engine.handle(.durableWrite)
         h.clock.advance(by: 10)
         await settle()
@@ -512,7 +515,7 @@ final class LifecycleTests: XCTestCase {
     func testThePolicyNeverAllowsExchangeForAPairingWindowWhilePaused() {
         var s = SyncLifecycleState(consent: true, paused: true, foreground: true, networkPermission: true, pairing: true,
                                    manualEncounter: false)
-        XCTAssertEqual(SyncLifecyclePolicy.allowed(s), [.advertise, .listen])
+        XCTAssertEqual(SyncLifecyclePolicy.allowed(s), [.browse, .advertise, .listen])
         s.manualEncounter = true
         XCTAssertEqual(SyncLifecyclePolicy.allowed(s), [.browse, .advertise, .listen, .exchange])
         s.paused = false

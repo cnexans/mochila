@@ -463,6 +463,8 @@ class LifecycleTest {
         h.engine.handle(SyncLifecycleEvent.Foreground)
         h.engine.setPairing(true)
         eventually { h.connector.listening }
+        // Code pairing: the lower pin must find the other device's service to dial it, even while paused.
+        assertTrue(h.discovery.isBrowsing)
         h.peerAppears(PEER_A)
         h.engine.handle(SyncLifecycleEvent.DurableWrite)
         h.clock.advance(10_000)
@@ -486,7 +488,7 @@ class LifecycleTest {
         }
         h.engine.handle(SyncLifecycleEvent.Foreground)
         h.engine.setPairing(true)
-        assertEquals("pairing advertises and listens even while paused, never exchanges", setOf(SyncActivity.ADVERTISE, SyncActivity.LISTEN), h.engine.activity)
+        assertEquals("pairing advertises, browses and listens even while paused, never exchanges", setOf(SyncActivity.BROWSE, SyncActivity.ADVERTISE, SyncActivity.LISTEN), h.engine.activity)
         eventually { h.connector.listening }
         h.connector.deliverIncoming(STRANGER)
         assertEquals(1, handed)

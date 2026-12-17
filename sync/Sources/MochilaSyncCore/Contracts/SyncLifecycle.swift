@@ -75,9 +75,10 @@ public enum SyncLifecyclePolicy {
         guard s.consent, s.foreground, s.networkPermission != false else { return [] }
         if !s.paused { return .all }
         // Paused: one manual foreground encounter with a known device; no advertising. A pairing window only lets the
-        // new device reach this one (advertise and listen for untrusted keys); it never lifts the pause for exchange.
+        // new device and this one find each other (advertise, browse, and listen for untrusted keys: code pairing has
+        // the lower pin dial a discovered service); it never lifts the pause for exchange with trusted peers.
         var a: SyncActivity = s.manualEncounter ? [.browse, .listen, .exchange] : []
-        if s.pairing { a.formUnion([.advertise, .listen]) }
+        if s.pairing { a.formUnion([.browse, .advertise, .listen]) }
         return a
     }
 }
