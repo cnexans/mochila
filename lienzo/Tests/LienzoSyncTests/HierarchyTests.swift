@@ -35,7 +35,7 @@ final class HierarchyTests: XCTestCase {
 
     /// Tesis (with a note) owning Capítulo (with a note); logical IDs fixed so the child sorts first or last.
     @discardableResult
-    func seedTesis(childFirst: Bool) throws -> (tesis: WireUUID, capitulo: WireUUID) {
+    func seedTesis(childFirst: Bool, childOnly: Bool = false) throws -> (tesis: WireUUID, capitulo: WireUUID) {
         let low = WireUUID("00000000-0000-4000-8000-000000000001")!, high = WireUUID("ffffffff-ffff-4fff-bfff-ffffffffffff")!
         let (tesis, capitulo) = childFirst ? (high, low) : (low, high)
         try a.store.write(actor: Actor.user) { w in
@@ -47,7 +47,8 @@ final class HierarchyTests: XCTestCase {
             try self.a.service.adapter.ids.map(.board, local: c.id, logical: capitulo)
         }
         try a.trust(b); try b.trust(a)
-        try a.service.propose(peer: b.pin, roots: [SyncMessage.SubscribeRoot(id: tesis, recursive: true)])
+        try a.service.propose(peer: b.pin, roots: [childOnly ? SyncMessage.SubscribeRoot(id: capitulo, recursive: false)
+                                                             : SyncMessage.SubscribeRoot(id: tesis, recursive: true)])
         return (tesis, capitulo)
     }
 
@@ -127,5 +128,37 @@ final class HierarchyTests: XCTestCase {
         XCTAssertEqual(Set(try b.store.boards().map(\.title)), ["E2E Tesis", "E2E Capítulo", "E2E Solo B"])
         XCTAssertNil(try b.local(library).flatMap { try b.store.board($0) }, "the library ID is never a board")
         XCTAssertEqual(try b.digest(ids.tesis), try a.digest(ids.tesis))
+    }
+
+    /// Child-only grant (REVIEW finding: a redacted parent is no detachment): A grants Capítulo without Tesis, so B
+    /// holds it as a local root and sends `parentId` null back. A keeps Capítulo under Tesis (Tesis still has its
+    /// ownership card), and a clean repeat round changes nothing on either side.
+    func testChildOnlyGrantKeepsTheOwnersHierarchy() async throws {
+        let ids = try seedTesis(childFirst: true, childOnly: true)
+        let (sa, sb) = await run(a, b)
+        XCTAssertEqual(sa.end, .done); XCTAssertEqual(sb.end, .done)
+        let cb = try XCTUnwrap(b.local(ids.capitulo))
+        XCTAssertNil(try b.store.board(cb)?.parentId, "B holds the child as a local root")
+        XCTAssertNil(try b.local(ids.tesis).flatMap { try b.store.board($0) }, "the parent never reaches B")
+        _ = try b.store.write(actor: Actor.user) { try $0.addNote(to: cb, text: "Editado en B") }
+        let (rb, ra) = await run(b, a)
+        XCTAssertEqual(rb.end, .done); XCTAssertEqual(ra.end, .done)
+        func checkOwner(_ label: String) throws {
+            let t = try XCTUnwrap(a.local(ids.tesis)), c = try XCTUnwrap(a.local(ids.capitulo))
+            XCTAssertTrue(try a.store.items(in: c).contains { $0.content.text == "Editado en B" }, "\(label): the edit returned")
+            XCTAssertEqual(try a.store.board(c)?.parentId, t, "\(label): Capítulo still under Tesis on A")
+            XCTAssertEqual(try a.store.items(in: t).filter { $0.kind == .board }.map(\.content.linkedBoardId), [c], label)
+            XCTAssertEqual(try a.store.integrityCheck(), "ok", label)
+        }
+        try checkOwner("first return")
+        for round in 0..<2 {
+            let (x, y) = await run(a, b)
+            XCTAssertEqual(x.end, .done, "repeat \(round)"); XCTAssertEqual(y.end, .done, "repeat \(round)")
+            let (z, w) = await run(b, a)
+            XCTAssertEqual(z.end, .done, "repeat \(round)"); XCTAssertEqual(w.end, .done, "repeat \(round)")
+            try checkOwner("repeat \(round)")
+            XCTAssertNil(try b.store.board(cb)?.parentId, "repeat \(round): B keeps a local root")
+        }
+        XCTAssertEqual(try b.digest(ids.capitulo), try a.digest(ids.capitulo))
     }
 }

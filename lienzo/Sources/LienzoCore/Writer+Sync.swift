@@ -53,16 +53,21 @@ extension Writer {
         }
 
         // Board row: local fields (permission) stay; a parent that is missing here or would make a cycle detaches the
-        // board to the root.
+        // board to the root. A null parent is also what a peer that cannot see the parent sends (a child-only grant
+        // redacts it), so it keeps the local placement while that parent is live and still holds an ownership card for
+        // the board; a removed card releases the child when the parent's own revision arrives.
         let beforeBoard = try store.board(boardId, includeDeleted: true)
         var board = beforeBoard ?? synced.board
         board.title = Self.sanitizeTitle(synced.board.title)
         board.createdAt = synced.board.createdAt
         board.deleted = false
         board.parentId = nil
-        if let p = synced.board.parentId, p != boardId, try store.board(p) != nil,
-           !(try store.descendantIds(of: boardId)).contains(p) {
-            board.parentId = p
+        let descendants = try store.descendantIds(of: boardId)
+        if let p = synced.board.parentId {
+            if p != boardId, try store.board(p) != nil, !descendants.contains(p) { board.parentId = p }
+        } else if let local = beforeBoard?.parentId, local != boardId, try store.board(local) != nil, !descendants.contains(local),
+                  try store.items(in: local).contains(where: { $0.kind == .board && $0.content.linkedBoardId == boardId }) {
+            board.parentId = local
         }
         try commit(board: board, before: beforeBoard)
 

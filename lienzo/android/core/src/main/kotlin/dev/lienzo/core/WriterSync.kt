@@ -41,10 +41,20 @@ private fun Writer.applySyncedBoard(synced: SyncedBoard) {
         if (c.fromId == c.toId || byId[c.fromId] == null || byId[c.toId] == null) throw invalid("connection endpoint")
     }
 
+    // A parent that is missing here or would make a cycle detaches the board to the root. A null parent is also what a
+    // peer that cannot see the parent sends (a child-only grant redacts it), so it keeps the local placement while that
+    // parent is live and still holds an ownership card for the board. Twin of Writer+Sync.swift.
     val beforeBoard = store.board(boardId, includeDeleted = true)
+    val descendants = store.descendantIds(boardId)
     var parent: String? = null
-    synced.board.parentId?.let { p ->
-        if (p != boardId && store.board(p) != null && p !in store.descendantIds(boardId)) parent = p
+    val received = synced.board.parentId
+    if (received != null) {
+        if (received != boardId && store.board(received) != null && received !in descendants) parent = received
+    } else {
+        val local = beforeBoard?.parentId
+        if (local != null && local != boardId && store.board(local) != null && local !in descendants &&
+            store.items(local).any { it.kind == ItemKind.BOARD && it.content.linkedBoardId == boardId }
+        ) parent = local
     }
     val board = (beforeBoard ?: synced.board).copy(
         title = sanitizeBoardTitle(synced.board.title), createdAt = synced.board.createdAt, deleted = false, parentId = parent,

@@ -61,7 +61,7 @@ class HierarchyTest {
         rx.await() to ry.await()
     }
 
-    private fun seed(childFirst: Boolean): Pair<WireUuid, WireUuid> {
+    private fun seed(childFirst: Boolean, childOnly: Boolean = false): Pair<WireUuid, WireUuid> {
         val low = WireUuid("00000000-0000-4000-8000-000000000001")
         val high = WireUuid("ffffffff-ffff-4fff-bfff-ffffffffffff")
         val (tesis, capitulo) = if (childFirst) high to low else low to high
@@ -75,7 +75,7 @@ class HierarchyTest {
         }
         a.trust(b)
         b.trust(a)
-        a.service.propose(b.pin, listOf(SyncMessage.SubscribeRoot(tesis, true)))
+        a.service.propose(b.pin, listOf(if (childOnly) SyncMessage.SubscribeRoot(capitulo, false) else SyncMessage.SubscribeRoot(tesis, true)))
         return tesis to capitulo
     }
 
@@ -146,5 +146,40 @@ class HierarchyTest {
         assertEquals(titles, b.store.boards().map { it.title }.toSet())
         assertNull("the library ID is never a board", b.local(library)?.let { b.store.board(it) })
         assertEquals(a.digest(ids.first), b.digest(ids.first))
+    }
+
+    /** Twin of testChildOnlyGrantKeepsTheOwnersHierarchy: a redacted (null) parent from B is no detachment on A. */
+    @Test
+    fun childOnlyGrantKeepsTheOwnersHierarchy() {
+        val (tesis, capitulo) = seed(childFirst = true, childOnly = true)
+        val (sa, sb) = run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, sa.end)
+        assertEquals(SyncSessionSummary.End.Done, sb.end)
+        val cb = b.local(capitulo)!!
+        assertNull("B holds the child as a local root", b.store.board(cb)?.parentId)
+        assertNull("the parent never reaches B", b.local(tesis)?.let { b.store.board(it) })
+        b.store.write(Actor.USER) { it.addItem(cb, NewItem.note("Editado en B")) }
+        val (rb, ra) = run(b, a)
+        assertEquals(SyncSessionSummary.End.Done, rb.end)
+        assertEquals(SyncSessionSummary.End.Done, ra.end)
+        fun checkOwner(label: String) {
+            val t = a.local(tesis)!!
+            val c = a.local(capitulo)!!
+            assertTrue("$label: the edit returned", a.store.items(c).any { it.content.text == "Editado en B" })
+            assertEquals("$label: Capítulo still under Tesis on A", t, a.store.board(c)?.parentId)
+            assertEquals(label, listOf(c), a.store.items(t).filter { it.kind == ItemKind.BOARD }.map { it.content.linkedBoardId })
+        }
+        checkOwner("first return")
+        for (round in 0 until 2) {
+            val (x, y) = run(a, b)
+            assertEquals("repeat $round", SyncSessionSummary.End.Done, x.end)
+            assertEquals("repeat $round", SyncSessionSummary.End.Done, y.end)
+            val (z, w) = run(b, a)
+            assertEquals("repeat $round", SyncSessionSummary.End.Done, z.end)
+            assertEquals("repeat $round", SyncSessionSummary.End.Done, w.end)
+            checkOwner("repeat $round")
+            assertNull("repeat $round: B keeps a local root", b.store.board(cb)?.parentId)
+        }
+        assertEquals(a.digest(capitulo), b.digest(capitulo))
     }
 }
