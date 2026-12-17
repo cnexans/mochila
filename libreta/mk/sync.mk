@@ -13,3 +13,13 @@ sync-conformance:
 	@echo "sync-conformance: OK (Swift and Kotlin sync suites)"
 
 CONFORMANCE_EXTRA += sync-conformance
+
+# Same-network simulator harness (sync/e2e/README.md): real Debug builds on this Mac, the iPad simulators and the
+# Android emulators, throwaway libraries, both directions per pair. Manual (it takes the GUI and emulator locks).
+#
+#   make sync-e2e       pair, sync and verify Libreta on mac-ipad, ipad-ipad, mac-android, ipad-android and
+#                       android-android (make -C ../sync e2e APP=libreta; PAIRS=… and E2E_FLAGS=… pass through)
+
+.PHONY: sync-e2e
+sync-e2e:
+	$(MAKE) -C "$(abspath ../sync)" e2e APP=libreta $(if $(PAIRS),PAIRS="$(PAIRS)") E2E_FLAGS="$(E2E_FLAGS)"

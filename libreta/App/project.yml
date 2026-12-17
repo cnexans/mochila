@@ -164,6 +164,7 @@ targets:
       # Single source of truth for the identifiers the tests query.
       - path: Shared/Support/AccessibilityID.swift
       - path: ../../sync/Sources/MochilaSyncUI/SyncAccessibilityID.swift
+      - path: ../../sync/e2e/apple/SyncE2ESession.swift
       - path: Shared/Support/PerfLog.swift
     dependencies:
       - target: Libreta
@@ -327,6 +328,7 @@ targets:
       - path: LibretaPadUITests
       - path: Shared/Support/AccessibilityID.swift
       - path: ../../sync/Sources/MochilaSyncUI/SyncAccessibilityID.swift
+      - path: ../../sync/e2e/apple/SyncE2ESession.swift
       - path: Shared/Support/PerfLog.swift
       - path: LibretaPad/Support/PadAccessibilityID.swift
       - path: LibretaPadTests/Support/ArchiveCanonical.swift
