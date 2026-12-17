@@ -176,7 +176,6 @@ class LibretaSyncApplier(val exporter: LibretaSyncExporter, var probe: LibretaDi
     }
 
     private val sql get() = exporter.sql
-    private var pendingReady = false
 
     /**
      * The native parent for a received `parentId`/`folderId` (WIRE.md «Libreta documents»): null is a parent redacted
@@ -186,10 +185,8 @@ class LibretaSyncApplier(val exporter: LibretaSyncExporter, var probe: LibretaDi
      * `libreta_sync_pending_parents` until that folder's own revision arrives.
      */
     private fun parent(wire: WireUuid?, current: String?, kind: SyncDocumentKind, child: String): String? {
-        if (!pendingReady) {
-            sql.execute(LibretaSyncExporter.PENDING_SCHEMA, emptyList())
-            pendingReady = true
-        }
+        // On every call, not cached: DDL is transactional, so a table created by an apply that rolled back is gone.
+        sql.execute(LibretaSyncExporter.PENDING_SCHEMA, emptyList())
         sql.execute(
             "DELETE FROM libreta_sync_pending_parents WHERE kind = ? AND native_id = ?",
             listOf(SyncSqlValue.Text(kind.raw), SyncSqlValue.Text(child)),
@@ -216,8 +213,8 @@ class LibretaSyncApplier(val exporter: LibretaSyncExporter, var probe: LibretaDi
     }
 
     /** Moves the children that were waiting for the folder [logical] (now live as [folder]) under it. */
+    /** Runs after [parent] in the same apply, so the table exists. */
     private fun adoptWaiting(logical: WireUuid, folder: String, notebooks: MutableList<String>, folders: MutableList<String>) {
-        if (!pendingReady) return
         val rows = sql.query("SELECT kind, native_id FROM libreta_sync_pending_parents WHERE parent = ?", listOf(SyncSqlValue.Text(logical.value)))
         sql.execute("DELETE FROM libreta_sync_pending_parents WHERE parent = ?", listOf(SyncSqlValue.Text(logical.value)))
         for (r in rows) {

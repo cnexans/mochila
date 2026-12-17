@@ -234,6 +234,19 @@ final class LibretaSyncApplyTests: XCTestCase {
         XCTAssertEqual(try after.integrityCheck(), "ok")
     }
 
+    /// The first apply on a fresh receiver creates the waiting-parents table inside its transaction; when that apply
+    /// rolls back, the table goes with it, and later applies must not assume it exists (review fix 2, issue 1).
+    func testARolledBackFirstApplyDoesNotBreakLaterApplies() throws {
+        struct Crash: Error {}
+        let exported = try fx.exportAll(source)
+        let first = try XCTUnwrap(exported.first { $0.1.manifest.records.first?.type == "libreta.folder.v1" }).1
+        XCTAssertThrowsError(try target.write { _ = try applier.apply(try staged(first)); throw Crash() })
+        XCTAssertTrue(try target.db.query("SELECT name FROM sqlite_master WHERE name = 'libreta_sync_pending_parents'").isEmpty,
+                      "the table rolled back with the apply")
+        for (label, r) in exported { XCTAssertEqual(try applier.apply(try staged(r)), .applied, label) }
+        XCTAssertEqual(try target.integrityCheck(), "ok")
+    }
+
     func testUndoEntryBeforeARemoteApplyConflicts() throws {
         let nb = try nbRevision()
         _ = try applier.apply(try staged(nb))

@@ -40,6 +40,7 @@ public final class LibretaSyncAdapter: SyncAdapter {
     public func enable() throws {
         try store.syncCreateAdapterTables()
         for statement in Self.schema.split(separator: ";") { try sql.execute(String(statement), []) }
+        try sql.execute(LibretaSyncExporter.pendingSchema, [])
         if try !store.isSyncTrackingEnabled { try store.enableSyncTracking() }
         try reviews.enable()
     }

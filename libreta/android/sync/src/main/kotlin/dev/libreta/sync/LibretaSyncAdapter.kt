@@ -72,6 +72,7 @@ class LibretaSyncAdapter(
         store.syncCreateAdapterTables()
         sql.execute(SCHEMA, emptyList())
         sql.execute(SCOPE_SCHEMA, emptyList())
+        sql.execute(LibretaSyncExporter.PENDING_SCHEMA, emptyList())
         if (!store.isSyncTrackingEnabled) store.enableSyncTracking()
         reviews.enable()
     }
