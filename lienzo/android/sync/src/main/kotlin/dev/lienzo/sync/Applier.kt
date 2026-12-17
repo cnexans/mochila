@@ -11,6 +11,7 @@ import dev.lienzo.core.SyncedBoard
 import dev.lienzo.core.applySynced
 import dev.lienzo.core.deleteBoard
 import dev.lienzo.core.moveBoard
+import dev.lienzo.core.syncPendingBoards
 import dev.mochila.sync.Sha256Hex
 import dev.mochila.sync.SyncAdapterException
 import dev.mochila.sync.SyncApplyOutcome
@@ -107,12 +108,12 @@ class LienzoSyncApplier(val store: LienzoStore, val ids: LienzoSyncIds, val isEd
         val actor = "sync:" + revision.peer.value.take(12)
         if (m.kind == SyncHeadKind.DELETE || m.kind == SyncHeadKind.EXIT) {
             val local = ids.local(LienzoSyncIds.Kind.BOARD, m.doc)?.takeIf { store.board(it) != null } ?: return SyncApplyOutcome.APPLIED
-            if (isEditing(local)) return SyncApplyOutcome.DEFERRED
+            if (isBusy(local)) return SyncApplyOutcome.DEFERRED
             store.write(actor, "sincronizar") { w -> if (m.kind == SyncHeadKind.DELETE) w.deleteBoard(local) else w.moveBoard(local, null) }
             return SyncApplyOutcome.APPLIED
         }
         val boardLocal = ids.local(LienzoSyncIds.Kind.BOARD, m.doc) ?: allocate(LienzoSyncIds.Kind.BOARD, m.doc)
-        if (isEditing(boardLocal)) return SyncApplyOutcome.DEFERRED
+        if (isBusy(boardLocal)) return SyncApplyOutcome.DEFERRED
         for (hash in d.assets.keys.sorted()) {
             if (store.asset(hash.value) != null) continue
             val asset = store.importAsset(revision.staging.file(hash))
@@ -126,6 +127,13 @@ class LienzoSyncApplier(val store: LienzoStore, val ids: LienzoSyncIds, val isEd
         }
         return SyncApplyOutcome.APPLIED
     }
+
+    /**
+     * Unsaved editor state, or a pending agent batch touching the board (RFC: exclude unapproved agent batches and defer
+     * dependent edits): the apply would delete the batch's live cards and overwrite the ones it changed, so it waits
+     * until the user accepts or discards the batch.
+     */
+    private fun isBusy(boardLocal: String): Boolean = isEditing(boardLocal) || boardLocal in store.syncPendingBoards()
 
     private fun allocate(kind: LienzoSyncIds.Kind, logical: WireUuid): String =
         ids.local(kind, logical) ?: IdGenerator.make().also { ids.map(kind, it, logical) }

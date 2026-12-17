@@ -228,4 +228,39 @@ final class ApplyTests: LienzoSyncTestCase {
         XCTAssertEqual(try b.store.trashList(), [])
         XCTAssertThrowsError(try b.adapter.restore(doc: doc))
     }
+
+    func testPendingAgentBatchOnTheReceiverDefersTheApplyAndSurvivesAcceptance() throws {
+        let (doc, _, visible) = try seededFixture()
+        let b = try Replica()
+        try b.apply(try adapter.export(doc: doc, rev: rev, parents: [], author: author, visibility: SyncVisibility(documents: visible)), from: adapter)
+        let local = try XCTUnwrap(b.adapter.ids.local(.board, doc))
+        // An agent works on B's copy (permission confirm): a pending batch with a new card and an edited one.
+        try b.store.write(actor: Actor.user) { _ = try $0.setPermission(local, .confirm) }
+        let edited = try XCTUnwrap(b.store.items(in: local).first { $0.kind == .note })
+        let pending = try b.store.write(actor: "agent:test") { w -> Item in
+            var patch = ItemPatch()
+            patch.text = "editado por el agente"
+            _ = try w.editItem(edited.id, patch)
+            return try w.addNote(to: local, text: "propuesta del agente")
+        }
+        XCTAssertEqual(pending.batch?.status, .pending)
+        // A remote edit of the same board arrives: deferred, nothing of the batch is touched.
+        _ = try store.write(actor: Actor.user) { try $0.addNote(to: try XCTUnwrap(self.adapter.ids.local(.board, doc)), text: "remota") }
+        let update = try adapter.export(doc: doc, rev: WireUUID.random(), parents: [rev], author: author, visibility: SyncVisibility(documents: visible))
+        XCTAssertEqual(try b.apply(update, from: adapter), .deferred)
+        func texts() throws -> Set<String> { Set(try b.store.items(in: local).compactMap(\.content.text)) }
+        XCTAssertTrue(try texts().isSuperset(of: ["propuesta del agente", "editado por el agente"]))
+        XCTAssertFalse(try texts().contains("remota"))
+        // Remote deletion defers too.
+        let deletion = SyncManifest(app: LienzoSyncAdapter.appID, doc: doc, rev: WireUUID.random(), author: author, parents: [rev],
+                                    kind: .delete, root: nil, records: [], affected: [doc], group: nil)
+        XCTAssertEqual(try b.apply(SyncExportedRevision(manifest: deletion, manifestBytes: try SyncManifestCodec.encode(deletion), records: [:]),
+                                   from: adapter), .deferred)
+        XCTAssertNotNil(try b.store.board(local))
+        // Accepted: its cards are all there; the board applies again afterwards (the engine decides on divergence).
+        try b.store.write(actor: Actor.user) { _ = try $0.acceptBatch(pending.batch!.id) }
+        XCTAssertTrue(try texts().isSuperset(of: ["propuesta del agente", "editado por el agente"]))
+        XCTAssertEqual(try b.store.syncPendingBoards(), [])
+        XCTAssertEqual(try b.apply(update, from: adapter), .applied)
+    }
 }
