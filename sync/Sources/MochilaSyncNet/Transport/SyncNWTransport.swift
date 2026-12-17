@@ -157,6 +157,9 @@ public final class SyncNWConnector: SyncConnector, @unchecked Sendable {
     /// Bind the listener to this address only (the interop peer uses 127.0.0.1); nil listens on every interface.
     public let listenHost: String?
     var tlsVersions = tls_protocol_version_t.TLSv13.rawValue...tls_protocol_version_t.TLSv13.rawValue
+    /// An unreachable address (for example an emulator's NAT-internal address seen over Bonjour) can sit in
+    /// `.preparing` for minutes; give up after this many seconds so the round fails and the next endpoint is tried.
+    public var connectTimeout: TimeInterval = 10
     private let queue = DispatchQueue(label: "dev.mochila.sync.net")
     private let lock = NSLock()
     private var listener: NWListener?
@@ -219,6 +222,11 @@ public final class SyncNWConnector: SyncConnector, @unchecked Sendable {
                 }
             }
             connection.start(queue: queue)
+            queue.asyncAfter(deadline: .now() + connectTimeout) {
+                guard once.claim() else { return }
+                connection.cancel()
+                continuation.resume(throwing: SyncTransportError.failed(reason: "connect timeout"))
+            }
         }
     }
 

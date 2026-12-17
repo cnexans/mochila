@@ -170,6 +170,15 @@
    },
    {
     "json": {
+     "digest": "6df77088ad0cb1b0dd429c44c31141065dccb1da9c1ccc4932d136237ecb301a",
+     "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
+     "parents": [],
+     "rev": "3a0d650b-b493-c2a8-e5b6-1f57704c0944",
+     "type": "HISTORY"
+    }
+   },
+   {
+    "json": {
      "downloadMB": 0,
      "epoch": "7e79de4e-e5cd-d5c4-25e2-d98cfd354bee",
      "freeMB": 1099511,
@@ -290,6 +299,13 @@
      "entries": [],
      "last": true,
      "type": "HEADS"
+    }
+   },
+   {
+    "json": {
+     "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
+     "rev": "3a0d650b-b493-c2a8-e5b6-1f57704c0944",
+     "type": "WANT_HISTORY"
     }
    },
    {

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// Objects of incoming plans staged as private files `<hash>.part` under the session's staging directory (RFC
@@ -38,9 +39,13 @@ public final class SyncFileStaging: SyncStaging {
         return h
     }
 
-    /// SHA-256 of the whole staged file.
+    /// SHA-256 of the whole staged file, read in 1 MiB chunks (assets can be hundreds of MB).
     func digest(_ hash: SHA256Hex) throws -> SHA256Hex {
-        SHA256Hex.digest(of: try Data(contentsOf: url(hash)))
+        let h = try FileHandle(forReadingFrom: url(hash))
+        defer { try? h.close() }
+        var hasher = SHA256()
+        while let chunk = try h.read(upToCount: 1 << 20), !chunk.isEmpty { hasher.update(data: chunk) }
+        return SHA256Hex(hasher.finalize().map { String(format: "%02x", $0) }.joined())!
     }
 
     func markVerified(_ hash: SHA256Hex) { verified.insert(hash) }

@@ -220,7 +220,14 @@ final class SyncControllerTests: XCTestCase {
         // A local edit is noticed by the generation poll and synced without a manual request.
         let applied = try pad.adapter.totalApplies()
         try mac.adapter.setNote(doc, note: .random(), text: "primera línea")
-        try await eventually("automatic round after a local edit", timeout: 20) { (try? pad.adapter.totalApplies()) ?? 0 > applied }
+        do {
+            try await eventually("automatic round after a local edit", timeout: 20) { (try? pad.adapter.totalApplies()) ?? 0 > applied }
+        } catch {
+            // Which round was skipped: the redacted lifecycle diagnostics of both sides.
+            print("MAC DIAGNOSTICS\n" + mac.controller.diagnosticsLines.joined(separator: "\n"))
+            print("PAD DIAGNOSTICS\n" + pad.controller.diagnosticsLines.joined(separator: "\n"))
+            throw error
+        }
 
         // Pause: a manual round still runs once with the named device; pause stays on.
         await pad.controller.perform(.setPaused(true))

@@ -57,6 +57,13 @@ public struct SyncCapacityEstimate: Equatable, Sendable {
     public static func megabytesUp(_ bytes: Int) -> Int { bytes <= 0 ? 0 : (bytes - 1) / 1_000_000 + 1 }
     public static func megabytesDown(_ bytes: Int) -> Int { max(0, bytes) / 1_000_000 }
 
+    /// The selection screen's «Necesita» before any plan, identical on every platform: nothing for an empty
+    /// selection, otherwise the staged download, its final copy and the safety reserve.
+    public static func selectionPeak(downloadBytes: Int,
+                                     reserveBytes: Int = SyncDefaultCapacityEstimator.defaultSafetyReserveBytes) -> Int {
+        downloadBytes <= 0 ? 0 : downloadBytes * 2 + reserveBytes
+    }
+
     public func capacity(epoch: WireUUID) -> SyncMessage.Capacity {
         SyncMessage.Capacity(epoch: epoch, downloadMB: Self.megabytesUp(downloadBytes),
                              peakMB: Self.megabytesUp(peakBytes), freeMB: Self.megabytesDown(freeBytes), ready: ready)

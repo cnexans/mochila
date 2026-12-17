@@ -423,7 +423,7 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
     private func manualSync(_ peer: SHA256Hex?) {
         let trusted = Set(trustedPins())
         guard st.consent, st.foreground else { return }
-        if st.paused, !st.pairing {
+        if st.paused {
             guard let peer, trusted.contains(peer) else { return }
             if !st.manualEncounter {
                 st.manualEncounter = true
@@ -460,7 +460,8 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
 
     private func requestRound(_ pin: SHA256Hex, _ requested: SyncRoundTrigger) {
         guard allowed().contains(.exchange) else { return }
-        if st.paused, !st.pairing, !(st.manualEncounter && pin == manualPeer) { return }
+        // An open pairing window advertises and listens while paused, but never lifts the pause for trusted peers.
+        if st.paused, !(st.manualEncounter && pin == manualPeer) { return }
         // Inside a manual encounter every round with the named peer is the manual one (it bypasses backoff).
         let trigger: SyncRoundTrigger = st.manualEncounter && pin == manualPeer ? .manual : requested
         var p = peers[pin] ?? Peer()
@@ -469,7 +470,19 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
             peers[pin] = p
             return
         }
-        if trigger != .manual, clock.now < p.notBefore { return }  // the retry timer will come back
+        if trigger != .manual, trigger != .retry, clock.now < p.notBefore {
+            // Backing off: the retry timer runs the round. Make sure there is one, so a write is never left waiting
+            // for an unrelated trigger. The retry itself always runs (a timer may fire a hair before `notBefore`).
+            if p.retry == nil {
+                p.retry = clock.schedule(after: p.notBefore - clock.now) { [weak self] in
+                    guard let self else { return }
+                    self.lock.withLock { self.requestRound(pin, .retry) }
+                }
+            }
+            peers[pin] = p
+            diagnostics.record("deferred", [("peer", .peer(pin)), ("trigger", .code(trigger.rawValue))])
+            return
+        }
         let candidates = candidates(for: pin)
         guard !candidates.isEmpty else { return }  // a later discovery or remembered endpoint triggers it
         p.retry?.cancel()
@@ -593,7 +606,7 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
                 if st.pairing, let untrusted { untrusted(transport) } else { transport.close() }
                 return
             }
-            if st.paused, !st.pairing, !(st.manualEncounter && pin == manualPeer) { return transport.close() }
+            if st.paused, !(st.manualEncounter && pin == manualPeer) { return transport.close() }
             var p = peers[pin] ?? Peer()
             if let existing = p.connection {
                 if !existing.outgoing || Self.keepsOutgoing(localPin: localPin, peerPin: pin) {

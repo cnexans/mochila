@@ -11,6 +11,13 @@
     [-5, 0, 0],
     [9007199254740991, 9007199255, 9007199254]
   ],
+  "selectionPeakAbout": "The selection screen before any plan: rows are [selectedDownloadBytes, peakBytes]. Nothing selected needs nothing; otherwise twice the download (staged copy plus final copy) plus the safety reserve. Both languages use SyncCapacityEstimate.selectionPeak.",
+  "selectionPeak": [
+    [0, 0],
+    [1, 5000002],
+    [25000000, 55000000],
+    [1000000000, 2005000000]
+  ],
   "scenarios": [
     {
       "name": "prd-60-free-50-download-70-peak",

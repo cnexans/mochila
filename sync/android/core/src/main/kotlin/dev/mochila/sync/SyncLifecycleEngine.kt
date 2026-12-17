@@ -377,7 +377,7 @@ class SyncLifecycleEngine(
     private fun manualSync(peer: Sha256Hex?) {
         val trusted = trustedPins().toSet()
         if (!st.consent || !st.foreground) return
-        if (st.paused && !st.pairing) {
+        if (st.paused) {
             if (peer == null || peer !in trusted) return
             if (!st.manualEncounter) {
                 st = st.copy(manualEncounter = true)
@@ -415,14 +415,22 @@ class SyncLifecycleEngine(
 
     private fun requestRound(pin: Sha256Hex, requested: SyncRoundTrigger) {
         if (SyncActivity.EXCHANGE !in allowed()) return
-        if (st.paused && !st.pairing && !inManualEncounter(pin)) return
+        // An open pairing window advertises and listens while paused, but never lifts the pause for trusted peers.
+        if (st.paused && !inManualEncounter(pin)) return
         val trigger = if (inManualEncounter(pin)) SyncRoundTrigger.MANUAL else requested
         val p = peers.getOrPut(pin) { Peer() }
         if (p.connection != null) {
             if (p.pending == null || trigger == SyncRoundTrigger.MANUAL) p.pending = trigger
             return
         }
-        if (trigger != SyncRoundTrigger.MANUAL && clock.nowMillis < p.notBefore) return
+        if (trigger != SyncRoundTrigger.MANUAL && trigger != SyncRoundTrigger.RETRY && clock.nowMillis < p.notBefore) {
+            // Backing off: the retry timer runs the round; make sure there is one. The retry itself always runs.
+            if (p.retry == null) {
+                p.retry = clock.schedule(p.notBefore - clock.nowMillis) { lock.withLock { requestRound(pin, SyncRoundTrigger.RETRY) } }
+            }
+            log("deferred", "peer" to SyncDiagnosticValue.Peer(pin), "trigger" to code(trigger.wire))
+            return
+        }
         val candidates = candidates(pin)
         if (candidates.isEmpty()) return
         p.retry?.cancel()
@@ -540,7 +548,7 @@ class SyncLifecycleEngine(
                 if (st.pairing && pairing != null) pairing(transport) else transport.close()
                 return
             }
-            if (st.paused && !st.pairing && !inManualEncounter(pin)) return transport.close()
+            if (st.paused && !inManualEncounter(pin)) return transport.close()
             val p = peers.getOrPut(pin) { Peer() }
             p.connection?.let { existing ->
                 if (!existing.outgoing || keepsOutgoing(localPin, pin)) {

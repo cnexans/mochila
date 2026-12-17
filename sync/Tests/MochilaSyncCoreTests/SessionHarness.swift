@@ -42,6 +42,7 @@ final class TestPeer {
     let free = FixedFreeSpace(1 << 40)
     var app = "fake"
     var adapterVersion = 1
+    var maxObjectBytes = 1 << 31
 
     init(_ name: String, root: URL) throws {
         self.name = name
@@ -59,7 +60,7 @@ final class TestPeer {
     var staging: URL { dir.appendingPathComponent("staging") }
 
     func session(clock: SyncClock = SyncSystemClock()) -> SyncSession {
-        let config = SyncSessionConfiguration(app: app, adapterVersion: adapterVersion, localPin: pin)
+        let config = SyncSessionConfiguration(app: app, adapterVersion: adapterVersion, maxObjectBytes: maxObjectBytes, localPin: pin)
         let ctx = SyncSessionContext(configuration: config, store: store, adapter: adapter,
                                      estimator: SyncDefaultCapacityEstimator(safetyReserveBytes: 0), freeSpace: free, hooks: hooks,
                                      stagingDirectory: staging)
@@ -118,10 +119,11 @@ enum Sessions {
 
     /// Runs one session, `a` as initiator.
     static func run(_ a: TestPeer, _ b: TestPeer, faultsA: SyncFaultTransport.Faults = .init(),
-                    faultsB: SyncFaultTransport.Faults = .init()) async -> Result {
+                    faultsB: SyncFaultTransport.Faults = .init(), clockA: SyncClock = SyncSystemClock(),
+                    clockB: SyncClock = SyncSystemClock()) async -> Result {
         let (ta, tb) = SyncMemoryTransport.pair(initiatorPin: a.pin, responderPin: b.pin)
         let fa = SyncFaultTransport(ta, faults: faultsA), fb = SyncFaultTransport(tb, faults: faultsB)
-        let sa = a.session(), sb = b.session()
+        let sa = a.session(clock: clockA), sb = b.session(clock: clockB)
         async let ra = sa.run(over: fa)
         async let rb = sb.run(over: fb)
         let (x, y) = await (ra, rb)

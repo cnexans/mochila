@@ -39,10 +39,11 @@ class TestPeer(val name: String, root: File) {
     val free = FixedFreeSpace(1L shl 40)
     var app = "fake"
     var adapterVersion = 1L
+    var maxObjectBytes = 1L shl 31
     val staging: File get() = dir.resolve("staging")
 
     fun session(clock: SyncClock = SyncSystemClock()): SyncSession {
-        val config = SyncSessionConfiguration(app = app, adapterVersion = adapterVersion, localPin = pin)
+        val config = SyncSessionConfiguration(app = app, adapterVersion = adapterVersion, maxObjectBytes = maxObjectBytes, localPin = pin)
         val ctx = SyncSessionContext(config, store, adapter, SyncDefaultCapacityEstimator(safetyReserveBytes = 0), free, hooks, staging)
         return SyncSession(ctx, clock, ids::next)
     }
@@ -86,12 +87,13 @@ object Sessions {
     }
 
     suspend fun run(a: TestPeer, b: TestPeer, faultsA: SyncFaultTransport.Faults = SyncFaultTransport.Faults(),
-                    faultsB: SyncFaultTransport.Faults = SyncFaultTransport.Faults()): Result = coroutineScope {
+                    faultsB: SyncFaultTransport.Faults = SyncFaultTransport.Faults(),
+                    clockA: SyncClock = SyncSystemClock(), clockB: SyncClock = SyncSystemClock()): Result = coroutineScope {
         val (ta, tb) = SyncMemoryTransport.pair(a.pin, b.pin)
         val fa = SyncFaultTransport(ta, faultsA)
         val fb = SyncFaultTransport(tb, faultsB)
-        val sa = a.session()
-        val sb = b.session()
+        val sa = a.session(clockA)
+        val sb = b.session(clockB)
         val ra = async { sa.run(fa) }
         val rb = async { sb.run(fb) }
         Result(ra.await(), rb.await(), fa.log, fb.log, sa, sb)

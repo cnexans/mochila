@@ -34,6 +34,7 @@ class LifecycleTest {
         paused: Boolean = false,
         trusted: List<Sha256Hex> = listOf(PEER_A),
         debounceMillis: Long = 2_000,
+        earlyMillis: Long = 0,
     ) {
         val network = SyncMemoryDiscoveryNetwork()
         val discovery = SyncMemoryDiscovery(network)
@@ -41,11 +42,16 @@ class LifecycleTest {
         val connector = FakeConnector(localPin)
         val runner = FakeRunner()
         val clock = SyncManualScheduler()
+        /** What the engine sees: timers firing [earlyMillis] before their deadline. */
+        private val scheduler: SyncScheduler = if (earlyMillis == 0L) clock else object : SyncScheduler {
+            override val nowMillis get() = clock.nowMillis
+            override fun schedule(delayMillis: Long, work: () -> Unit) = clock.schedule(maxOf(0, delayMillis - earlyMillis), work)
+        }
         val settings = SyncMemoryLifecycleSettings(consent, paused)
         val lines = java.util.Collections.synchronizedList(mutableListOf<String>())
         val engine = SyncLifecycleEngine(
             SyncLifecycleConfiguration("libreta", debounceMillis, SyncBackoff(2_000, 60_000, 0.5)),
-            localPin, settings, { trusted }, discovery, connector, runner, clock, SyncSeededRandom(7),
+            localPin, settings, { trusted }, discovery, connector, runner, scheduler, SyncSeededRandom(7),
             SyncDiagnostics(SyncSeededRandom(9)) { lines += it },
         )
 
@@ -230,6 +236,22 @@ class LifecycleTest {
     }
 
     @Test
+    fun aRetryTimerFiringEarlyStillRunsTheRoundAndAWriteDuringBackoffIsNotLost() {
+        val h = Harness(consent = true, earlyMillis = 10)
+        h.runner.fail = true
+        h.engine.handle(SyncLifecycleEvent.Foreground)
+        h.peerAppears(PEER_A)
+        eventually { h.engine.backoff(PEER_A).first == 1 }
+        h.runner.fail = false
+        h.engine.handle(SyncLifecycleEvent.DurableWrite)
+        val wait = h.engine.backoff(PEER_A).second - h.clock.nowMillis
+        h.clock.advance(wait - 5)
+        eventually { h.runner.total == 2 }
+        eventually { h.engine.backoff(PEER_A).first == 0 }
+        assertEquals(SyncRoundTrigger.RETRY, h.runner.triggers(PEER_A).last())
+    }
+
+    @Test
     fun failedRoundsBackOffAndManualSyncBypassesTheDelay() {
         val h = Harness(consent = true)
         h.runner.fail = true
@@ -329,6 +351,25 @@ class LifecycleTest {
         h.clock.advance(10_000)
         settle()
         assertEquals(listOf(SyncRoundTrigger.DISCOVERY, SyncRoundTrigger.DURABLE_WRITE), h.runner.triggers(PEER_A))
+    }
+
+    @Test
+    fun openingPairingWhilePausedNeverSyncsTrustedPeers() {
+        val h = Harness(consent = true, paused = true)
+        h.engine.handle(SyncLifecycleEvent.Foreground)
+        h.engine.setPairing(true)
+        eventually { h.connector.listening }
+        h.peerAppears(PEER_A)
+        h.engine.handle(SyncLifecycleEvent.DurableWrite)
+        h.clock.advance(10_000)
+        settle()
+        assertEquals(0, h.runner.total)
+        assertTrue(h.connector.deliverIncoming(PEER_A)?.closed ?: true)
+        settle()
+        assertEquals(0, h.runner.total)
+        h.engine.handle(SyncLifecycleEvent.ManualSync(PEER_A))
+        eventually { h.runner.total == 1 }
+        assertEquals(listOf(SyncRoundTrigger.MANUAL), h.runner.triggers(PEER_A))
     }
 
     @Test

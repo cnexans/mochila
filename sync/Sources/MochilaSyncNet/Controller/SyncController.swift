@@ -153,12 +153,18 @@ public final class SyncController: SyncService {
         }
         guard poll == nil else { return }
         let interval = UInt64(dependencies.changePollInterval * 1e9)
+        // Seed the baseline now: a poll task may first run long after it is created (a busy main actor), and seeding
+        // from its first read would silently swallow every write made in between (SyncControllerTests flake).
+        if lastGeneration == nil { lastGeneration = try? adapter?.generation() }
         poll = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: interval)
                 guard let self, !Task.isCancelled else { return }
                 guard let g = try? self.adapter?.generation() else { continue }
-                if let last = self.lastGeneration, g != last { self.localWrite() }
+                if let last = self.lastGeneration, g != last {
+                    self.dependencies.diagnostics.record("write", [("poll", .flag(true))])
+                    self.localWrite()
+                }
                 self.lastGeneration = g
             }
         }
@@ -446,12 +452,12 @@ public final class SyncController: SyncService {
         // Peak: the staged download plus its final copy plus the safety reserve (the session refines it per plan).
         let reserve = SyncDefaultCapacityEstimator.defaultSafetyReserveBytes
         let free = (try? dependencies.freeSpace.freeBytes()) ?? 0
-        let localPeak = down == 0 ? 0 : down * 2 + reserve
+        let localPeak = SyncCapacityEstimate.selectionPeak(downloadBytes: down, reserveBytes: reserve)
         let local = SyncCapacitySummary(deviceName: "Este dispositivo", downloadMB: up(down), peakMB: up(localPeak),
                                         freeMB: SyncCapacityEstimate.megabytesDown(free), ready: localPeak <= free)
         // The peer checks its own space when it approves and again before every transfer (capacity phase); until a
         // session reports it, its free figure is unknown and only what this device would send is shown.
-        let remotePeak = sent == 0 ? 0 : sent * 2 + reserve
+        let remotePeak = SyncCapacityEstimate.selectionPeak(downloadBytes: sent, reserveBytes: reserve)
         let remoteFreeMB = remoteFree[p.peer]
         let remote = SyncCapacitySummary(deviceName: p.peerName, downloadMB: up(sent), peakMB: up(remotePeak),
                                          freeMB: remoteFreeMB ?? up(remotePeak),

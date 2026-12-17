@@ -30,7 +30,19 @@ class SyncFileStaging(val directory: File) : SyncStaging {
             seek(offset)
         }
 
-    internal fun digest(hash: Sha256Hex) = Sha256Hex.digest(fileOf(hash).readBytes())
+    /** SHA-256 of the whole staged file, read in 1 MiB chunks (assets can be hundreds of MB). */
+    internal fun digest(hash: Sha256Hex): Sha256Hex {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        val buf = ByteArray(1 shl 20)
+        fileOf(hash).inputStream().use { input ->
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        return Sha256Hex.parse(md.digest().joinToString("") { "%02x".format(it) })!!
+    }
     internal fun markVerified(hash: Sha256Hex) {
         verified += hash
     }

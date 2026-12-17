@@ -116,11 +116,16 @@ internal class SessionRunner(
     private var epoch: WireUuid? = null
     private var admission: SyncTypeAdmission? = null
     private var scopeDocs: Set<WireUuid> = emptySet()
+    private var scopeRoots: List<SyncMessage.SubscribeRoot> = emptyList()
+    private var peerMaxBytes = Long.MAX_VALUE
     private val myHeads = HashMap<WireUuid, SyncStoredRevision>()
     private val theirHeads = HashMap<WireUuid, SyncMessage.HeadEntry>()
     private val relation = HashMap<WireUuid, SyncRevisionRelation>()
     private val learned = HashMap<WireUuid, MutableList<SyncRevisionRecord>>()
-    private val outstanding = HashSet<String>()
+    /** WANT_HISTORY requests awaiting an answer: rev -> doc. */
+    private val outstanding = HashMap<WireUuid, WireUuid>()
+    /** Revisions the peer answered as not held (ERROR(INVALID_OBJECT, rev)). */
+    private val unavailable = HashSet<WireUuid>()
     private val peerPlans = ArrayList<IncomingPlan>()
     private var openPlan: IncomingPlan? = null
     private var peerPlanned = false
@@ -225,7 +230,8 @@ internal class SessionRunner(
                     throw bad
                 }
                 if (message.type !in state.accepted) throw bad
-                if (binary && message.type != SyncMessageType.END && message.type != SyncMessageType.ERROR) throw bad
+                // Inside DATA..END only END, ERROR, CANCEL and SCOPE(revoke) may interrupt the binary frames.
+                if (binary && message.type !in BINARY_INTERRUPTS) throw bad
                 if (message is SyncMessage.ErrorReport && (message.code.closesSession || message.id == null)) {
                     throw SessionStop.Remote(message.code)
                 }
@@ -279,8 +285,19 @@ internal class SessionRunner(
             for ((id, outgoing) in queue) {
                 if (outgoing) serve(mine.first { it.plan.id == id }) else fetch(peerPlans.first { it.plan.id == id })
             }
+            dropStalePending()
         }
         finish(epoch)
+    }
+
+    /** After a full transfer phase: drop pending rows (and files) whose hash no plan of this round still needs. */
+    private fun dropStalePending() {
+        val needed = peerPlans.flatMap { p -> p.objects.map { it.hash } }.toSet()
+        for (t in store.pendingTransfers(peer)) {
+            if (t.hash in needed) continue
+            store.removePendingTransfer(t.plan, t.hash)
+            staging.remove(t.hash)
+        }
     }
 
     private suspend fun finish(epoch: WireUuid) {
@@ -292,34 +309,44 @@ internal class SessionRunner(
     }
 
     private fun startup() {
-        staging = SyncFileStaging(ctx.stagingDirectory)
-        val pending = (store as? SqlSyncStore)?.allPendingTransfers() ?: store.pendingTransfers(peer)
-        staging.removeOrphans(pending.map { it.hash }.toSet())
+        // One subdirectory per peer: a session's orphan sweep never touches another peer's open files.
+        staging = SyncFileStaging(ctx.stagingDirectory.resolve(peer.value.take(16)))
+        staging.removeOrphans(store.pendingTransfers(peer).map { it.hash }.toSet())
         captureLocalChanges()
     }
 
-    private fun captureLocalChanges() {
+    /** Serialized process-wide: concurrent rounds with different peers must not each capture the same change. */
+    private fun captureLocalChanges() = synchronized(CAPTURE_LOCK) { captureUnlocked() }
+
+    private fun captureUnlocked() {
         val feed = adapter.changes(store.generationCursor())
         val author = store.installation()
-        for (doc in feed.documents) {
-            val head = store.heads(doc).firstOrNull()
-            val exported = adapter.export(doc, session.ids(), listOfNotNull(head?.rev), author, SyncVisibility(setOf(doc)))
-            val m = exported.manifest
-            if (head != null) {
-                val old = store.manifest(head.digest)?.let { runCatching { SyncManifestCodec.decode(it, null) }.getOrNull() }
-                if (old != null && old.kind == m.kind && old.root == m.root && old.records == m.records && old.affected == m.affected &&
-                    old.group == m.group
-                ) continue
-            }
-            if (head == null && m.kind == SyncHeadKind.DELETE) continue
-            store.transaction {
-                store.saveRevision(SyncStoredRevision(doc, m.rev, m.parents, exported.digest, m.kind, author))
-                store.saveManifest(exported.manifestBytes, exported.digest)
-                store.setHead(doc, m.rev)
-            }
-        }
+        for (doc in feed.documents) capture(doc, author)
         store.setGenerationCursor(feed.generation)
     }
+
+    /** Exports [doc] as a new head unless its content equals the current head. True when it saved one. */
+    private fun capture(doc: WireUuid, author: WireUuid): Boolean {
+        val head = store.heads(doc).firstOrNull()
+        val exported = adapter.export(doc, session.ids(), listOfNotNull(head?.rev), author, SyncVisibility(setOf(doc)))
+        val m = exported.manifest
+        if (head != null) {
+            val old = store.manifest(head.digest)?.let { runCatching { SyncManifestCodec.decode(it, null) }.getOrNull() }
+            if (old != null && old.kind == m.kind && old.root == m.root && old.records == m.records && old.affected == m.affected &&
+                old.group == m.group
+            ) return false
+        }
+        if (head == null && m.kind == SyncHeadKind.DELETE) return false
+        store.transaction {
+            store.saveRevision(SyncStoredRevision(doc, m.rev, m.parents, exported.digest, m.kind, author))
+            store.saveManifest(exported.manifestBytes, exported.digest)
+            store.setHead(doc, m.rev)
+        }
+        return true
+    }
+
+    /** A new document may be received only when an agreed root could contain it (Swift twin documents it). */
+    private fun couldAdmitNew(doc: WireUuid): Boolean = scopeRoots.any { it.id == doc || it.recursive }
 
     private suspend fun negotiate() {
         val types = adapter.supportedTypes
@@ -330,6 +357,7 @@ internal class SessionRunner(
             throw SessionStop.Send(SyncErrorCode.INCOMPATIBLE)
         }
         admission = adm
+        peerMaxBytes = hello.maxBytes
         if (store.peer(peer) == null) throw SessionStop.Send(SyncErrorCode.UNAUTHORIZED)
     }
 
@@ -339,6 +367,8 @@ internal class SessionRunner(
 
     companion object {
         const val PAGE = 200
+        private val CAPTURE_LOCK = Any()
+        private val BINARY_INTERRUPTS = setOf(SyncMessageType.END, SyncMessageType.ERROR, SyncMessageType.CANCEL, SyncMessageType.SCOPE)
 
         fun effective(g: SyncGrant): List<SyncMessage.SubscribeRoot> {
             val byId = HashMap<WireUuid, Boolean>()
@@ -571,7 +601,10 @@ internal class SessionRunner(
         }
         val agreed = active
         epoch = agreed?.epoch
-        if (proceed && agreed != null) scopeDocs = adapter.documents(effective(agreed)).toSet()
+        if (proceed && agreed != null) {
+            scopeRoots = effective(agreed)
+            scopeDocs = adapter.documents(scopeRoots).toSet()
+        }
         return proceed && agreed != null
     }
 
@@ -622,19 +655,56 @@ internal class SessionRunner(
                     (learned[d] ?: emptyList())
                 val r = SyncRevisionGraph.classify(local.ref, SyncRevisionRef(remote.rev, remote.digest), records, config.historyBudget)
                 if (r is SyncRevisionRelation.NeedsHistory) {
-                    requests += r.missing.map { SyncMessage.WantHistory(d, it) }
-                    still += d
+                    val ask = r.missing.filter { it !in unavailable }
+                    if (ask.isEmpty()) {
+                        // The peer does not hold the missing ancestry: the base cannot be verified, so review.
+                        relation[d] = SyncRevisionRelation.UnknownBase(SyncRevisionRelation.UnknownBase.Reason.BUDGET)
+                    } else {
+                        requests += ask.map { SyncMessage.WantHistory(d, it) }
+                        still += d
+                    }
                 } else {
                     relation[d] = r
                 }
             }
             open = still
             if (requests.isEmpty()) break
-            for (r in requests) {
-                outstanding += r.doc.value + r.rev.value
-                send(r)
+            askHistory(requests)
+        }
+        fetchNewAncestry()
+    }
+
+    private suspend fun askHistory(requests: List<SyncMessage.WantHistory>) {
+        for (r in requests) {
+            outstanding[r.rev] = r.doc
+            send(r)
+        }
+        while (outstanding.isNotEmpty()) handlePlanning(message(SyncSessionState.HISTORY))
+    }
+
+    /** A document new to this device arrives with its ancestry (up to the per-round bound). Swift twin documents it. */
+    private suspend fun fetchNewAncestry() {
+        val count = HashMap<WireUuid, Int>()
+        var frontier = theirHeads.keys.sorted().filter { d -> myHeads[d] == null && store.heads(d).isEmpty() }
+            .map { SyncMessage.WantHistory(it, theirHeads[it]!!.rev) }
+        val asked = frontier.map { it.rev }.toHashSet()
+        frontier.forEach { count[it.doc] = 1 }
+        while (frontier.isNotEmpty()) {
+            val before = learned.values.flatten().map { it.rev }.toHashSet()
+            askHistory(frontier)
+            val next = ArrayList<SyncMessage.WantHistory>()
+            for (d in learned.keys.sorted()) {
+                for (record in learned[d]!!) {
+                    if (record.rev in before) continue
+                    for (parent in record.parents) {
+                        if ((count[d] ?: 0) >= config.historyBudget) continue
+                        if (!asked.add(parent) || store.ancestry(d, parent, 1).isNotEmpty()) continue
+                        count[d] = (count[d] ?: 0) + 1
+                        next += SyncMessage.WantHistory(d, parent)
+                    }
+                }
             }
-            while (outstanding.isNotEmpty()) handlePlanning(message(SyncSessionState.HISTORY))
+            frontier = next
         }
     }
 
@@ -642,17 +712,31 @@ internal class SessionRunner(
         fun bad(): Nothing = throw SessionStop.Send(SyncErrorCode.PROTOCOL)
         when (m) {
             is SyncMessage.History -> {
-                if (!outstanding.remove(m.doc.value + m.rev.value)) bad()
+                if (outstanding[m.rev] != m.doc) bad()
+                outstanding.remove(m.rev)
                 learned.getOrPut(m.doc) { ArrayList() } += SyncRevisionRecord(m.rev, m.parents, m.digest)
+            }
+            is SyncMessage.ErrorReport -> {
+                // ERROR(INVALID_OBJECT, rev): the peer does not hold that revision.
+                val rev = m.id
+                if (m.code != SyncErrorCode.INVALID_OBJECT || rev == null || outstanding.remove(rev) == null) bad()
+                unavailable += rev
             }
             is SyncMessage.WantHistory -> {
                 if (m.doc !in scopeDocs) throw SessionStop.Send(SyncErrorCode.UNAUTHORIZED)
-                val r = store.ancestry(m.doc, m.rev, 1).firstOrNull() ?: bad()
+                val r = store.ancestry(m.doc, m.rev, 1).firstOrNull()
+                if (r == null) {
+                    // A relay may hold a document without part of its ancestry: say so instead of closing the session.
+                    send(SyncMessage.ErrorReport(SyncErrorCode.INVALID_OBJECT, m.rev))
+                    return
+                }
                 send(SyncMessage.History(m.doc, r.rev, r.parents, r.digest))
             }
             is SyncMessage.Plan -> {
                 if (openPlan != null || m.epoch != epoch || m.mode != SyncPlanMode.APPLY || peerPlans.any { it.plan.id == m.id } || peerPlanned) bad()
-                if (m.doc !in scopeDocs && store.heads(m.doc).isNotEmpty()) throw SessionStop.Send(SyncErrorCode.UNAUTHORIZED)
+                if (m.doc !in scopeDocs && (store.heads(m.doc).isNotEmpty() || !couldAdmitNew(m.doc))) {
+                    throw SessionStop.Send(SyncErrorCode.UNAUTHORIZED)
+                }
                 openPlan = IncomingPlan(m, ArrayList())
             }
             is SyncMessage.Objects -> {
@@ -700,6 +784,11 @@ internal class SessionRunner(
                 sizes.keys.sorted().map { SyncMessage.ObjectEntry(it, sizes[it]!!) }
             val plan = SyncMessage.Plan(SyncIds.plan(author, d, base, head.rev, SyncPlanMode.APPLY), d, base, head.rev, epoch, head.digest,
                 bytes.size.toLong(), manifest.requiredTypes, SyncPlanMode.APPLY)
+            if (objects.any { it.bytes > peerMaxBytes }) {
+                // The peer announced a smaller object limit: never offer it; report it locally instead.
+                outcome(plan, SyncPlanDirection.OUTGOING, SyncReceiptOutcome.Rejected(SyncErrorCode.INVALID_OBJECT))
+                continue
+            }
             out += OutgoingPlan(plan, manifest, bytes, objects)
         }
         for (p in out) {
@@ -746,7 +835,10 @@ internal class SessionRunner(
                     if (m.hash == p.plan.manifestHash) authorized += sizes.keys
                     send(SyncMessage.DataHeader(m.hash, m.offset, size - m.offset))
                     var offset = m.offset
+                    inFlight = p.plan.id
                     while (offset < size) {
+                        // A local revocation stops the object mid-stream: SCOPE(revoke), then CANCEL.
+                        if (offset > m.offset && !epochStillActive()) stopForLocalScopeChange()
                         val n = minOf(SyncFrameLimits.MAX_BINARY_BODY.toLong(), size - offset).toInt()
                         val chunk = if (m.hash == p.plan.manifestHash) {
                             p.manifestBytes.copyOfRange(offset.toInt(), offset.toInt() + n)
@@ -757,6 +849,7 @@ internal class SessionRunner(
                         sendBinary(chunk)
                         offset += n
                     }
+                    inFlight = null
                     send(SyncMessage.End(m.hash))
                 }
                 is SyncMessage.Committed -> {
@@ -765,11 +858,11 @@ internal class SessionRunner(
                     return outcome(p.plan, SyncPlanDirection.OUTGOING, SyncReceiptOutcome.Committed)
                 }
                 is SyncMessage.Stored -> {
-                    if (m.id != p.plan.id) bad()
+                    if (m.id != p.plan.id || m.doc != p.plan.doc || m.head != p.plan.head || m.manifestHash != p.plan.manifestHash) bad()
                     return outcome(p.plan, SyncPlanDirection.OUTGOING, SyncReceiptOutcome.Stored)
                 }
                 is SyncMessage.Conflict -> {
-                    if (m.id != p.plan.id) bad()
+                    if (m.id != p.plan.id || p.plan.head !in m.heads) bad()
                     return outcome(p.plan, SyncPlanDirection.OUTGOING, SyncReceiptOutcome.Conflict(m.heads))
                 }
                 is SyncMessage.ErrorReport -> {
@@ -829,6 +922,9 @@ internal class SessionRunner(
         }
         val admission = this.admission ?: throw SessionStop.Send(SyncErrorCode.PROTOCOL)
         if (admission.checkPlan(p.requiredTypes, SyncPlanDirection.INCOMING) != null) throw PlanFailure(SyncErrorCode.UNSUPPORTED_TYPE)
+        // The relation was classified for the advertised head: a plan for another revision would skip that check.
+        val advertised = theirHeads[p.doc]
+        if (advertised == null || advertised.rev != p.head || advertised.digest != p.manifestHash) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
         val head = store.heads(p.doc).firstOrNull()
         if (head?.rev != p.base) throw PlanFailure(SyncErrorCode.STALE_BASE)
         if (head != null && relation[p.doc] != SyncRevisionRelation.Ancestor) {
@@ -840,10 +936,22 @@ internal class SessionRunner(
         val sizes = ip.objects.associate { it.hash to it.bytes }
         if (sizes[p.manifestHash] != p.bytes || p.bytes > config.maxObjectBytes) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
         inFlight = p.id
-        val manifestBytes = fetchObject(p, p.manifestHash, p.bytes)
+        val manifestBytes = fetchObject(p, p.manifestHash, p.bytes, keep = true) ?: throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
         val manifest = runCatching { SyncManifestCodec.decode(manifestBytes, SyncProtocolId(1, config.app, config.adapterVersion)) }.getOrNull()
         if (manifest == null || manifest.doc != p.doc || manifest.rev != p.head) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
         if (admission.checkManifest(p.requiredTypes, manifest, SyncPlanDirection.INCOMING) != null) throw PlanFailure(SyncErrorCode.UNSUPPORTED_TYPE)
+        (learned[p.doc]?.firstOrNull { it.rev == p.head } ?: store.ancestry(p.doc, p.head, 1).firstOrNull())?.let {
+            if (it.parents != manifest.parents || it.digest != p.manifestHash) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
+        }
+        if (head == null && p.doc !in scopeDocs && !adapter.admitsNew(manifest, scopeRoots)) throw SessionStop.Send(SyncErrorCode.UNAUTHORIZED)
+        if (head != null && manifest.kind == SyncHeadKind.DELETE && !subtreeMayBeTrashed(manifest)) {
+            // Concurrent work below the deleted root: hold the whole deletion; apply nothing.
+            val r = SyncStoredReceipt(peer = peer, plan = p.id, doc = p.doc, head = p.head, manifestHash = p.manifestHash,
+                outcome = SyncReceiptOutcome.Conflict(listOf(head.rev, p.head)), atMillis = session.clock.nowMillis())
+            store.saveReceipt(r)
+            inFlight = null
+            return reply(r)
+        }
         val closure = HashMap<Sha256Hex, Long>()
         for (r in manifest.records) {
             closure[r.hash] = r.bytes
@@ -851,7 +959,7 @@ internal class SessionRunner(
         }
         for ((hash, bytes) in closure) if (sizes[hash] != bytes || bytes > config.maxObjectBytes) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
         for (hash in closure.keys.sorted()) {
-            if (!adapter.holds(hash) && !staging.contains(hash)) fetchObject(p, hash, closure[hash]!!)
+            if (!adapter.holds(hash) && !staging.contains(hash)) fetchObject(p, hash, closure[hash]!!, keep = false)
         }
         val staged = SyncStagedRevision(manifest, p.manifestHash, peer, staging)
         try {
@@ -864,18 +972,35 @@ internal class SessionRunner(
         if (!check.ready) throw PlanFailure(SyncErrorCode.NO_SPACE)
         if (!epochStillActive()) stopForLocalScopeChange()
         val receipt = SyncStoredReceipt(p.id, peer, p.doc, p.head, p.manifestHash, SyncReceiptOutcome.Committed, session.clock.nowMillis())
-        val applied = store.transaction {
-            if (store.heads(p.doc).firstOrNull()?.rev != p.base) return@transaction SyncApplyOutcome.STALE_BASE
-            val o = adapter.apply(staged, p.base)
-            if (o != SyncApplyOutcome.APPLIED) return@transaction o
-            learned[p.doc]?.let { store.saveHistory(p.doc, it) }
-            store.saveRevision(SyncStoredRevision(p.doc, p.head, manifest.parents, p.manifestHash, manifest.kind, manifest.author))
-            store.saveManifest(manifestBytes, p.manifestHash)
-            store.setHead(p.doc, p.head)
-            store.setAcknowledgedHead(peer, p.doc, p.head)
-            store.saveReceipt(receipt)
-            store.pendingTransfers(peer).filter { it.plan == p.id }.forEach { store.removePendingTransfer(it.plan, it.hash) }
-            SyncApplyOutcome.APPLIED
+        val author = store.installation()
+        val applied = try {
+            synchronized(CAPTURE_LOCK) {
+                store.transaction {
+                    if (store.heads(p.doc).firstOrNull()?.rev != p.base) return@transaction SyncApplyOutcome.STALE_BASE
+                    // Recheck the destination generation under the write lock: a local edit since capture wins.
+                    if (p.doc in adapter.changes(store.generationCursor()).documents && capture(p.doc, author)) {
+                        return@transaction SyncApplyOutcome.STALE_BASE
+                    }
+                    val o = adapter.apply(staged, p.base)
+                    if (o != SyncApplyOutcome.APPLIED) return@transaction o
+                    learned[p.doc]?.let { store.saveHistory(p.doc, it) }
+                    store.saveRevision(SyncStoredRevision(p.doc, p.head, manifest.parents, p.manifestHash, manifest.kind, manifest.author))
+                    store.saveManifest(manifestBytes, p.manifestHash)
+                    store.setHead(p.doc, p.head)
+                    store.setAcknowledgedHead(peer, p.doc, p.head)
+                    if (manifest.kind == SyncHeadKind.DELETE) {
+                        // The 30-day retention counts from local receipt, by this device's clock.
+                        SyncTrashLedger(store, adapter, session.clock::nowMillis).recordDeletion(p.doc, p.head, manifest.affected)
+                    }
+                    store.saveReceipt(receipt)
+                    val done = manifest.records.flatMap { r -> listOf(r.hash) + r.assets.map { it.hash } }.toSet() + p.manifestHash
+                    store.pendingTransfers(peer).filter { it.plan == p.id || it.hash in done }.forEach { store.removePendingTransfer(it.plan, it.hash) }
+                    SyncApplyOutcome.APPLIED
+                }
+            }
+        } catch (e: SyncAdapterException) {
+            // The rollback already undid any partial write; reject this plan only.
+            throw PlanFailure(e.code)
         }
         if (applied != SyncApplyOutcome.APPLIED) throw PlanFailure(SyncErrorCode.STALE_BASE)
         closure.keys.forEach { staging.remove(it) }
@@ -885,9 +1010,26 @@ internal class SessionRunner(
         reply(receipt)
     }
 
-    private suspend fun fetchObject(p: SyncMessage.Plan, hash: Sha256Hex, size: Long): ByteArray {
+    /** Returns the bytes only with [keep] (the manifest); other objects stay on disk for the adapter. */
+    /** Swift twin `subtreeMayBeTrashed` documents the rule. */
+    private fun subtreeMayBeTrashed(manifest: SyncManifest): Boolean {
+        val held = hashSetOf(manifest.doc)
+        for (d in manifest.affected) if (store.heads(d).isNotEmpty()) held += d
+        val docs = SyncSubtreeCheck.deletedDocuments(manifest, held)
+        val actions = HashMap<WireUuid, SyncReconcileAction>()
+        actions[manifest.doc] = SyncReconcileAction.Trash
+        for (d in docs) {
+            if (d == manifest.doc) continue
+            val theirs = theirHeads[d] ?: continue
+            actions[d] = SyncReconciler.decide(relation[d], store.heads(d).firstOrNull()?.kind, theirs.kind, null)
+        }
+        return SyncSubtreeCheck.evaluate(docs, actions) is SyncSubtreeCheck.Verdict.Apply
+    }
+
+    private suspend fun fetchObject(p: SyncMessage.Plan, hash: Sha256Hex, size: Long, keep: Boolean): ByteArray? {
         fun bad(): Nothing = throw SessionStop.Send(SyncErrorCode.PROTOCOL)
-        val prior = store.pendingTransfers(peer).firstOrNull { it.plan == p.id && it.hash == hash }
+        // Staging is keyed by hash, so a verified prefix is reused whichever plan fetched it.
+        val prior = store.pendingTransfers(peer).firstOrNull { it.hash == hash && it.bytes == size }
         var offset = 0L
         if (prior != null && prior.bytes == size && staging.stagedLength(hash) >= prior.received) offset = prior.received
         for (attempt in 0 until 2) {
@@ -898,7 +1040,7 @@ internal class SessionRunner(
                 val first = (receive(SyncSessionState.FETCHING) as? Incoming.Message)?.message ?: bad()
                 if (first is SyncMessage.ErrorReport && first.id == p.id) throw PlanFailure(first.code)
                 if (first is SyncMessage.Cancel) throw SessionStop.Cancelled()
-                if (first !is SyncMessage.DataHeader || first.hash != hash || first.offset != offset) bad()
+                if (first !is SyncMessage.DataHeader || first.hash != hash || first.offset != offset || first.length != size - offset) bad()
                 var got = 0L
                 var restart = false
                 while (!restart) {
@@ -913,14 +1055,15 @@ internal class SessionRunner(
                         is Incoming.Message -> {
                             val m = item.message
                             if (m is SyncMessage.ErrorReport && m.id == p.id) throw PlanFailure(m.code)
+                            if (m is SyncMessage.Cancel && m.id == p.id) throw SessionStop.Cancelled()
                             if (m !is SyncMessage.End || m.hash != hash || got != first.length) bad()
                             file.fd.sync()
                             if (offset + got == size && staging.digest(hash) == hash) {
                                 staging.markVerified(hash)
-                                return staging.data(hash)
+                                return if (keep) staging.data(hash) else null
                             }
                             staging.remove(hash)
-                            store.removePendingTransfer(p.id, hash)
+                            store.pendingTransfers(peer).filter { it.hash == hash }.forEach { store.removePendingTransfer(it.plan, it.hash) }
                             if (offset == 0L || attempt == 1) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
                             offset = 0
                             restart = true

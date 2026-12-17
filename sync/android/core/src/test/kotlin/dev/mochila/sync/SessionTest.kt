@@ -298,14 +298,18 @@ class SessionTest {
     fun aCrashBeforeCommitLeavesNothingAndTheRetryApplies() = runBlocking {
         Sessions.grantAll(a, b)
         seed(a, "a1")
+        seed(a, "a2")
         b.adapter.failApply = true
-        assertNotEquals(SyncSessionSummary.End.Done, Sessions.run(a, b).b.end)
+        val crashed = Sessions.run(a, b)
+        // An adapter failure inside the apply transaction rejects that plan only and the round goes on.
+        assertEquals(SyncSessionSummary.End.Done, crashed.b.end)
+        assertEquals(List(2) { SyncReceiptOutcome.Rejected(SyncErrorCode.INVALID_OBJECT) }, crashed.a.sent.values.toList())
         assertNull(b.adapter.snapshot(a.doc("a1")))
         assertEquals(emptyList<SyncStoredRevision>(), b.store.heads(a.doc("a1")))
         b.adapter.failApply = false
         assertEquals(SyncSessionSummary.End.Done, Sessions.run(a, b).b.end)
         assertConverged(a, b)
-        assertEquals(1, b.adapter.totalApplies())
+        assertEquals(2, b.adapter.totalApplies())
     }
 
     @Test
@@ -380,7 +384,7 @@ class SessionTest {
         a.adapter.addImage(a.doc("a1"), SyncIds.label("image:2"), BIG.reversedArray())
         Sessions.run(a, b, faultsA = SyncFaultTransport.Faults(closeWhen = Cut()::check))
         val t = b.store.pendingTransfers(a.pin).first { it.received < it.bytes && it.received > 0 }
-        val file = b.staging.resolve(SqlSyncStore.stagedName(t.hash))
+        val file = b.staging.resolve(a.pin.value.take(16)).resolve(SqlSyncStore.stagedName(t.hash))
         val bytes = file.readBytes()
         bytes[10] = (bytes[10].toInt() xor 0xFF).toByte()
         file.writeBytes(bytes)
@@ -446,6 +450,259 @@ class SessionTest {
         assertTrue(again.a.sent.isEmpty() && again.a.received.isEmpty())
         assertEquals(1, listOf(a, b, c).map { it.store.heads(d).firstOrNull()?.rev }.toSet().size)
         assertConverged(a, c)
+    }
+
+    @Test
+    fun multiHopThroughARelayWithPartialHistoryConverges() = runBlocking {
+        val c = TestPeer("c", root)
+        val d = TestPeer("d", root)
+        Sessions.grantAll(a, b, SyncIds.label("epoch:ab"), listOf(c.library, d.library))
+        Sessions.grantAll(b, c, SyncIds.label("epoch:bc"), listOf(a.library, d.library))
+        Sessions.grantAll(c, a, SyncIds.label("epoch:ca"), listOf(b.library, d.library))
+        Sessions.grantAll(a, d, SyncIds.label("epoch:ad"), listOf(b.library, c.library))
+        val doc = a.doc("x")
+        a.adapter.createDoc(doc, "X")
+        a.adapter.setNote(doc, SyncIds.label("n"), "1")
+        Sessions.run(a, b)
+        a.adapter.setNote(doc, SyncIds.label("n"), "2")
+        Sessions.run(a, d)
+        a.adapter.setNote(doc, SyncIds.label("n"), "3")
+        val ac = Sessions.run(a, c)
+        assertEquals(SyncSessionSummary.End.Done, ac.b.end)
+        assertEquals("the new document arrives with its ancestry", 3, c.store.ancestry(doc, c.store.heads(doc).first().rev, 10).size)
+        val bc = Sessions.run(b, c)
+        assertEquals(SyncSessionSummary.End.Done, bc.a.end)
+        assertEquals(SyncSessionSummary.End.Done, bc.b.end)
+        assertEquals(listOf<SyncReceiptOutcome>(SyncReceiptOutcome.Committed), bc.a.received.values.toList())
+        assertEquals(b.store.heads(doc).firstOrNull()?.rev, c.store.heads(doc).firstOrNull()?.rev)
+        assertConverged(b, c)
+    }
+
+    @Test
+    fun anAncestorTheRelayDoesNotHoldIsAnUnknownBaseNotAProtocolError() = runBlocking {
+        val c = TestPeer("c", root)
+        Sessions.grantAll(a, b, SyncIds.label("epoch:ab"), listOf(c.library))
+        Sessions.grantAll(b, c, SyncIds.label("epoch:bc"), listOf(a.library))
+        Sessions.grantAll(c, a, SyncIds.label("epoch:ca"), listOf(b.library))
+        val doc = a.doc("x")
+        a.adapter.createDoc(doc, "X")
+        a.adapter.setNote(doc, SyncIds.label("n"), "1")
+        Sessions.run(a, b)
+        a.adapter.setNote(doc, SyncIds.label("n"), "2")
+        Sessions.run(a, c)
+        a.adapter.setNote(doc, SyncIds.label("n"), "3")
+        Sessions.run(a, c)
+        val head = c.store.heads(doc).first()
+        c.sql.execute("DELETE FROM mochila_sync_revisions WHERE doc = ? AND rev <> ?",
+            listOf(SyncSqlValue.Text(doc.value), SyncSqlValue.Text(head.rev.value)))
+        seed(c, "other")
+        val bc = Sessions.run(b, c)
+        assertEquals(SyncSessionSummary.End.Done, bc.a.end)
+        assertEquals(SyncSessionSummary.End.Done, bc.b.end)
+        assertTrue(bc.bMessages.any { it is SyncMessage.ErrorReport && it.code == SyncErrorCode.INVALID_OBJECT && it.id != null })
+        assertNotNull("an independent document still syncs", b.adapter.snapshot(c.doc("other")))
+        assertTrue("the unverifiable base is reported, not applied", bc.a.received.values.any { it is SyncReceiptOutcome.Conflict })
+    }
+
+    @Test
+    fun concurrentRoundsWithTwoPeersCaptureOneRevisionPerEdit() = runBlocking {
+        val c = TestPeer("c", root)
+        Sessions.grantAll(a, b, SyncIds.label("epoch:ab"), listOf(c.library))
+        Sessions.grantAll(a, c, SyncIds.label("epoch:ac"), listOf(b.library))
+        val d = a.doc("x")
+        a.adapter.createDoc(d, "X")
+        for (i in 0 until 10) {
+            a.adapter.setNote(d, SyncIds.label("n"), "v$i")
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                val r1 = async { Sessions.run(a, b) }
+                val r2 = async { Sessions.run(a, c) }
+                r1.await()
+                r2.await()
+            }
+            val ha = a.store.heads(d).firstOrNull()?.rev
+            assertEquals("edit $i", ha, b.store.heads(d).firstOrNull()?.rev)
+            assertEquals("edit $i", ha, c.store.heads(d).firstOrNull()?.rev)
+        }
+        val revs = a.sql.query("SELECT COUNT(*) AS n FROM mochila_sync_revisions WHERE doc = ?", listOf(SyncSqlValue.Text(d.value)))
+            .first().long("n")
+        assertEquals(10L, revs)
+    }
+
+    @Test
+    fun anAdapterFailureRejectsOnlyThatPlan() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1")
+        seed(a, "a2")
+        var once = false
+        b.hooks.onEvent = { e ->
+            if (e is SyncSessionEvent.Transferred && !once) { once = true; b.adapter.failApply = true }
+            if (e is SyncSessionEvent.Outcome) b.adapter.failApply = false
+        }
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, r.b.end)
+        assertEquals(1, r.a.sent.values.count { it == SyncReceiptOutcome.Committed })
+        assertEquals(1, r.a.sent.values.count { it == SyncReceiptOutcome.Rejected(SyncErrorCode.INVALID_OBJECT) })
+    }
+
+    @Test
+    fun aPeerCannotPushANewDocumentOutsideTheReceiversGrant() = runBlocking {
+        a.trust(b)
+        b.trust(a)
+        val x = a.doc("x")
+        val y = a.doc("y")
+        seed(a, "x")
+        seed(a, "y", note = "privado")
+        val e = SyncIds.label("epoch:x")
+        a.store.saveGrant(SyncGrant(b.pin, e, listOf(SyncMessage.SubscribeRoot(x, false), SyncMessage.SubscribeRoot(y, false)), emptyList(),
+            SyncGrantState.ACTIVE, 0))
+        b.store.saveGrant(SyncGrant(a.pin, e, emptyList(), listOf(SyncMessage.SubscribeRoot(x, false)), SyncGrantState.ACTIVE, 0))
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Error(SyncErrorCode.UNAUTHORIZED), r.b.end)
+        assertNull(b.adapter.snapshot(y))
+        assertTrue(b.store.heads(y).isEmpty())
+    }
+
+    @Test
+    fun aPlanForARevisionOtherThanTheAdvertisedHeadIsRejected() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1")
+        Sessions.run(a, b)
+        a.adapter.setNote(a.doc("a1"), SyncIds.label("note:a1"), "nuevo")
+        val prior = b.store.heads(a.doc("a1")).firstOrNull()?.rev
+        val other = Sha256Hex.digest("otro".toByteArray())
+        val r = Sessions.run(a, b, faultsA = SyncFaultTransport.Faults(rewrite = { m ->
+            if (m is SyncMessage.Heads) SyncMessage.Heads(m.entries.map { it.copy(digest = other) }, m.last) else m
+        }))
+        assertEquals(SyncSessionSummary.End.Done, r.b.end)
+        assertEquals(listOf<SyncReceiptOutcome>(SyncReceiptOutcome.Rejected(SyncErrorCode.INVALID_OBJECT)), r.a.sent.values.toList())
+        assertEquals(prior, b.store.heads(a.doc("a1")).firstOrNull()?.rev)
+    }
+
+    @Test
+    fun anEditCommittedDuringTheTransferBecomesALocalRevisionAndThePlanIsStale() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1")
+        Sessions.run(a, b)
+        val d = a.doc("a1")
+        val base = b.store.heads(d).first().rev
+        a.adapter.setNote(d, SyncIds.label("note:a1"), "desde A")
+        var once = false
+        b.hooks.onEvent = { e ->
+            if (e is SyncSessionEvent.Transferred && !once) {
+                once = true
+                b.adapter.setNote(d, SyncIds.label("note:b"), "trazo nuevo")
+            }
+        }
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, r.b.end)
+        assertEquals(listOf<SyncReceiptOutcome>(SyncReceiptOutcome.Rejected(SyncErrorCode.STALE_BASE)), r.a.sent.values.toList())
+        val head = b.store.heads(d).first()
+        assertNotEquals("the local edit is a revision now", base, head.rev)
+        assertEquals(listOf(base), head.parents)
+        assertTrue(b.adapter.snapshot(d)!!.any { it.contains("trazo nuevo") })
+        b.hooks.onEvent = null
+        val next = Sessions.run(a, b)
+        assertTrue("divergence is reported: ${next.a.sent}", next.a.sent.values.first() is SyncReceiptOutcome.Conflict)
+    }
+
+    @Test
+    fun aDataLengthBeyondTheObjectIsAProtocolError() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1")
+        val r = Sessions.run(a, b, faultsA = SyncFaultTransport.Faults(rewrite = { m ->
+            if (m is SyncMessage.DataHeader) m.copy(length = m.length + 1_000_000) else m
+        }))
+        assertEquals(SyncSessionSummary.End.Error(SyncErrorCode.PROTOCOL), r.b.end)
+        assertNull(b.adapter.snapshot(a.doc("a1")))
+    }
+
+    @Test
+    fun aConflictThatDoesNotNameThePlannedHeadIsAProtocolError() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1")
+        Sessions.run(a, b)
+        val d = a.doc("a1")
+        a.adapter.setNote(d, SyncIds.label("note:a1"), "desde A")
+        b.adapter.setNote(d, SyncIds.label("note:a1"), "desde B")
+        val r = Sessions.run(a, b, faultsB = SyncFaultTransport.Faults(rewrite = { m ->
+            if (m is SyncMessage.Conflict) m.copy(heads = listOf(SyncIds.label("x"), SyncIds.label("y"))) else m
+        }))
+        assertEquals(SyncSessionSummary.End.Error(SyncErrorCode.PROTOCOL), r.a.end)
+    }
+
+    @Test
+    fun objectsAboveThePeersMaxBytesAreNotOffered() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "small")
+        seed(a, "big", image = BIG)
+        b.maxObjectBytes = 100_000
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, r.a.end)
+        assertEquals(1, r.aMessages.count { it is SyncMessage.Plan })
+        assertEquals(1, r.a.sent.values.count { it == SyncReceiptOutcome.Rejected(SyncErrorCode.INVALID_OBJECT) })
+        assertNotNull(b.adapter.snapshot(a.doc("small")))
+        assertTrue(r.b.bytesIn < 100_000)
+    }
+
+    @Test
+    fun pendingRowsOfASupersededPlanAreDroppedAfterTheNextRound() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1", image = BIG)
+        Sessions.run(a, b, faultsA = SyncFaultTransport.Faults(closeWhen = Cut()::check))
+        val stale = b.store.pendingTransfers(a.pin).filter { it.received < it.bytes }
+        assertFalse("no partial object", stale.isEmpty())
+        val dir = b.staging.resolve(a.pin.value.take(16))
+        assertTrue(dir.resolve(SqlSyncStore.stagedName(stale[0].hash)).exists())
+        a.adapter.addImage(a.doc("a1"), SyncIds.label("image:a1"), BIG.reversedArray())
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, r.b.end)
+        assertTrue(b.store.pendingTransfers(a.pin).isEmpty())
+        assertTrue(dir.listFiles()!!.none { it.name.endsWith(".part") })
+    }
+
+    @Test
+    fun aSenderRevokeMidObjectStopsTheStreamAndTheReceiverRevokes() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1", image = BIG)
+        var full = 0
+        val r = Sessions.run(a, b, faultsA = SyncFaultTransport.Faults(closeWhen = { f ->
+            if (f.kind == SyncFrameKind.BINARY && f.bodySize == SyncFrameLimits.MAX_BINARY_BODY) {
+                full++
+                if (full == 1) a.store.grants(b.pin).firstOrNull { it.state == SyncGrantState.ACTIVE }?.let {
+                    a.store.saveGrant(it.copy(state = SyncGrantState.REVOKED))
+                }
+            }
+            false
+        }))
+        assertEquals(SyncSessionSummary.End.Cancelled, r.a.end)
+        assertEquals(SyncSessionSummary.End.Cancelled, r.b.end)
+        assertEquals("the rest of the object is not streamed", 1,
+            r.aSent.count { it.kind == SyncFrameKind.BINARY && it.bodySize == SyncFrameLimits.MAX_BINARY_BODY })
+        val tail = r.aMessages.takeLast(2)
+        assertEquals(SyncMessage.Scope(Sessions.EPOCH, SyncScopeState.REVOKE), tail.first())
+        assertTrue("CANCEL follows SCOPE(revoke): $tail", tail.last() is SyncMessage.Cancel)
+        assertNull("the receiver revoked too", b.activeGrant(a))
+        assertNull(b.adapter.snapshot(a.doc("a1")))
+    }
+
+    @Test
+    fun aReceivedDeletionRecordsATrashMarkerByTheReceiversClockDespiteSkew() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1")
+        val clockA = SyncManualClock(1_800_000_000_000 + 9 * 86_400_000L)
+        val clockB = SyncManualClock(1_800_000_000_000)
+        Sessions.run(a, b, clockA = clockA, clockB = clockB)
+        a.adapter.deleteDoc(a.doc("a1"))
+        val r = Sessions.run(a, b, clockA = clockA, clockB = clockB)
+        assertEquals(listOf<SyncReceiptOutcome>(SyncReceiptOutcome.Committed), r.a.sent.values.toList())
+        val ledger = SyncTrashLedger(b.store, b.adapter, clockB::nowMillis)
+        val marker = ledger.marker(a.doc("a1"))!!
+        assertEquals(clockB.nowMillis(), marker.receivedAtMillis)
+        assertEquals(30L, SyncTrashLedger.daysLeft(marker, clockB.nowMillis()))
+        assertEquals(SyncMarkerState.RESTORABLE, ledger.markerState(a.doc("a1")))
+        assertEquals(a.store.heads(a.doc("a1")).map { it.rev }, b.store.heads(a.doc("a1")).map { it.rev })
+        Sessions.run(a, b, clockA = clockA, clockB = clockB)
+        assertEquals(marker.receivedAtMillis, ledger.marker(a.doc("a1"))?.receivedAtMillis)
     }
 
     // Transition table

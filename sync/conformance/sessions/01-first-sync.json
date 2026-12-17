@@ -110,6 +110,22 @@
    },
    {
     "json": {
+     "doc": "d9ad1633-6126-5da0-6153-b5064da80916",
+     "rev": "d04f5c05-2704-9839-ccb9-f751b18b4c9e",
+     "type": "WANT_HISTORY"
+    }
+   },
+   {
+    "json": {
+     "digest": "8e9d45a0f2160b9ddd8cfe80da8e52ec340e170cc304d538b913b67772e50ef9",
+     "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
+     "parents": [],
+     "rev": "3a0d650b-b493-c2a8-e5b6-1f57704c0944",
+     "type": "HISTORY"
+    }
+   },
+   {
+    "json": {
      "base": null,
      "bytes": 919,
      "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
@@ -360,6 +376,22 @@
      ],
      "last": true,
      "type": "HEADS"
+    }
+   },
+   {
+    "json": {
+     "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
+     "rev": "3a0d650b-b493-c2a8-e5b6-1f57704c0944",
+     "type": "WANT_HISTORY"
+    }
+   },
+   {
+    "json": {
+     "digest": "1bf34f0caf8c05e31fe8a99776302a987a7431308d72bffa6a17d4216ff08671",
+     "doc": "d9ad1633-6126-5da0-6153-b5064da80916",
+     "parents": [],
+     "rev": "d04f5c05-2704-9839-ccb9-f751b18b4c9e",
+     "type": "HISTORY"
     }
    },
    {

@@ -286,16 +286,20 @@ final class SessionTests: XCTestCase {
     func testACrashBeforeCommitLeavesNothingAndTheRetryApplies() async throws {
         try Sessions.grantAll(a, b)
         try seed(a, "a1")
+        try seed(a, "a2")
         b.adapter.failApply = true
         let crashed = await Sessions.run(a, b)
-        XCTAssertNotEqual(crashed.b.end, .done)
+        // An adapter failure inside the apply transaction rejects that plan only (rolled back, nothing written) and
+        // the round goes on with the other documents.
+        XCTAssertEqual(crashed.b.end, .done)
+        XCTAssertEqual(Array(crashed.a.sent.values), [.rejected(.invalidObject), .rejected(.invalidObject)])
         XCTAssertNil(try b.adapter.snapshot(a.doc("a1")))
         XCTAssertEqual(try b.store.heads(doc: a.doc("a1")), [])
         b.adapter.failApply = false
         let retry = await Sessions.run(a, b)
         XCTAssertEqual(retry.b.end, .done)
         try assertConverged(a, b)
-        XCTAssertEqual(try b.adapter.totalApplies(), 1)
+        XCTAssertEqual(try b.adapter.totalApplies(), 2)
     }
 
     func testWantingAnUnauthorizedHashGetsUnauthorizedAndClose() async throws {
@@ -379,7 +383,7 @@ final class SessionTests: XCTestCase {
         guard let t = try b.store.pendingTransfers(peer: a.pin).first(where: { $0.received < $0.bytes && $0.received > 0 }) else {
             return XCTFail("no partial object")
         }
-        let file = b.staging.appendingPathComponent(SQLSyncStore.stagedName(t.hash))
+        let file = b.staging.appendingPathComponent(String(a.pin.string.prefix(16))).appendingPathComponent(SQLSyncStore.stagedName(t.hash))
         var bytes = try Data(contentsOf: file)
         bytes[10] ^= 0xFF
         try bytes.write(to: file)
@@ -447,6 +451,289 @@ final class SessionTests: XCTestCase {
         XCTAssertTrue(again.a.sent.isEmpty && again.a.received.isEmpty)
         XCTAssertEqual(Set(try [a, b, c].map { try $0.store.heads(doc: d).first?.rev }).count, 1)
         try assertConverged(a, c)
+    }
+
+    /// A relay that received a document new still answers for its ancestry: A makes r1..r3, B gets r1, D gets r2, C
+    /// gets the document new at r3. B and C then fast-forward instead of failing the round.
+    func testMultiHopThroughARelayWithPartialHistoryConverges() async throws {
+        let c = try TestPeer("c", root: root), d = try TestPeer("d", root: root)
+        try Sessions.grantAll(a, b, epoch: SyncIDs.label("epoch:ab"), also: [c.library, d.library])
+        try Sessions.grantAll(b, c, epoch: SyncIDs.label("epoch:bc"), also: [a.library, d.library])
+        try Sessions.grantAll(c, a, epoch: SyncIDs.label("epoch:ca"), also: [b.library, d.library])
+        try Sessions.grantAll(a, d, epoch: SyncIDs.label("epoch:ad"), also: [b.library, c.library])
+        let doc = a.doc("x")
+        try a.adapter.createDoc(doc, title: "X")
+        try a.adapter.setNote(doc, note: SyncIDs.label("n"), text: "1")
+        _ = await Sessions.run(a, b)
+        try a.adapter.setNote(doc, note: SyncIDs.label("n"), text: "2")
+        _ = await Sessions.run(a, d)
+        try a.adapter.setNote(doc, note: SyncIDs.label("n"), text: "3")
+        let ac = await Sessions.run(a, c)
+        XCTAssertEqual(ac.b.end, .done)
+        XCTAssertEqual(try c.store.ancestry(doc: doc, from: try c.store.heads(doc: doc).first!.rev, budget: 10).count, 3,
+                       "the new document arrives with its ancestry")
+        let bc = await Sessions.run(b, c)
+        XCTAssertEqual(bc.a.end, .done)
+        XCTAssertEqual(bc.b.end, .done)
+        XCTAssertEqual(Array(bc.a.received.values), [.committed])
+        XCTAssertEqual(try b.store.heads(doc: doc).first?.rev, try c.store.heads(doc: doc).first?.rev)
+        try assertConverged(b, c)
+    }
+
+    /// A relay that lacks an ancestor answers ERROR(INVALID_OBJECT, rev); the asker classifies an unknown base and the
+    /// round still finishes (the document is reported, not lost), and every other document keeps syncing.
+    func testAnAncestorTheRelayDoesNotHoldIsAnUnknownBaseNotAProtocolError() async throws {
+        let c = try TestPeer("c", root: root)
+        try Sessions.grantAll(a, b, epoch: SyncIDs.label("epoch:ab"), also: [c.library])
+        try Sessions.grantAll(b, c, epoch: SyncIDs.label("epoch:bc"), also: [a.library])
+        try Sessions.grantAll(c, a, epoch: SyncIDs.label("epoch:ca"), also: [b.library])
+        let doc = a.doc("x")
+        try a.adapter.createDoc(doc, title: "X")
+        try a.adapter.setNote(doc, note: SyncIDs.label("n"), text: "1")
+        _ = await Sessions.run(a, b)
+        try a.adapter.setNote(doc, note: SyncIDs.label("n"), text: "2")
+        _ = await Sessions.run(a, c)
+        try a.adapter.setNote(doc, note: SyncIDs.label("n"), text: "3")
+        _ = await Sessions.run(a, c)
+        // C lost part of its ancestry (as with a relay older than this fix).
+        let head = try c.store.heads(doc: doc).first!
+        try c.sql.execute("DELETE FROM mochila_sync_revisions WHERE doc = ? AND rev <> ?", [.text(doc.string), .text(head.rev.string)])
+        try seed(c, "other")
+        let bc = await Sessions.run(b, c)
+        XCTAssertEqual(bc.a.end, .done)
+        XCTAssertEqual(bc.b.end, .done)
+        XCTAssertTrue(bc.bMessages.contains { if case .error(let e) = $0 { return e.code == .invalidObject && e.id != nil } else { return false } })
+        XCTAssertNotNil(try b.adapter.snapshot(c.doc("other")), "an independent document still syncs")
+        guard case .conflict? = bc.a.received.values.first(where: { if case .conflict = $0 { return true } else { return false } }) else {
+            return XCTFail("the unverifiable base is reported, not applied: \(bc.a.received)")
+        }
+    }
+
+    /// Rounds with two peers start together after one edit: the edit becomes one revision, never two siblings.
+    func testConcurrentRoundsWithTwoPeersCaptureOneRevisionPerEdit() async throws {
+        let c = try TestPeer("c", root: root)
+        try Sessions.grantAll(a, b, epoch: SyncIDs.label("epoch:ab"), also: [c.library])
+        try Sessions.grantAll(a, c, epoch: SyncIDs.label("epoch:ac"), also: [b.library])
+        let d = a.doc("x")
+        try a.adapter.createDoc(d, title: "X")
+        for i in 0..<10 {
+            try a.adapter.setNote(d, note: SyncIDs.label("n"), text: "v\(i)")
+            async let r1 = Sessions.run(a, b)
+            async let r2 = Sessions.run(a, c)
+            _ = await (r1, r2)
+            let ha = try a.store.heads(doc: d).first?.rev
+            XCTAssertEqual(try b.store.heads(doc: d).first?.rev, ha, "edit \(i)")
+            XCTAssertEqual(try c.store.heads(doc: d).first?.rev, ha, "edit \(i)")
+        }
+        let revs = try a.sql.query("SELECT COUNT(*) AS n FROM mochila_sync_revisions WHERE doc = ?", [.text(d.string)]).first?.int("n")
+        XCTAssertEqual(revs, 10)
+    }
+
+    /// One document whose apply fails does not block the next one (RFC: a failed document never prevents progress).
+    func testAnAdapterFailureRejectsOnlyThatPlan() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1")
+        try seed(a, "a2")
+        final class FailFirst: @unchecked Sendable { var done = false }
+        let once = FailFirst(), adapter = b.adapter
+        b.hooks.onEvent = { e in
+            if case .transferred = e, !once.done { once.done = true; adapter.failApply = true }
+            if case .outcome = e { adapter.failApply = false }
+        }
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.b.end, .done)
+        XCTAssertEqual(r.a.sent.values.filter { $0 == .committed }.count, 1)
+        XCTAssertEqual(r.a.sent.values.filter { $0 == .rejected(.invalidObject) }.count, 1)
+    }
+
+    /// A peer cannot push a document outside the receiver's own grant, even if its stored grant for the same epoch
+    /// lists it (hostile H7).
+    func testAPeerCannotPushANewDocumentOutsideTheReceiversGrant() async throws {
+        try a.trust(b)
+        try b.trust(a)
+        let x = a.doc("x"), y = a.doc("y")
+        try seed(a, "x")
+        try seed(a, "y", note: "privado")
+        let e = SyncIDs.label("epoch:x"), at = Date(timeIntervalSince1970: 0)
+        try a.store.saveGrant(SyncGrant(peer: b.pin, epoch: e, outgoing: [.init(id: x, recursive: false), .init(id: y, recursive: false)],
+                                        incoming: [], state: .active, updatedAt: at))
+        try b.store.saveGrant(SyncGrant(peer: a.pin, epoch: e, outgoing: [], incoming: [.init(id: x, recursive: false)],
+                                        state: .active, updatedAt: at))
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.b.end, .error(.unauthorized))
+        XCTAssertNil(try b.adapter.snapshot(y))
+        XCTAssertEqual(try b.store.heads(doc: y), [])
+    }
+
+    /// A plan whose head or manifest hash differs from the advertised head is rejected, never fast-forwarded.
+    func testAPlanForARevisionOtherThanTheAdvertisedHeadIsRejected() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1")
+        _ = await Sessions.run(a, b)
+        try a.adapter.setNote(a.doc("a1"), note: SyncIDs.label("note:a1"), text: "nuevo")
+        let prior = try b.store.heads(doc: a.doc("a1")).first?.rev
+        let r = await Sessions.run(a, b, faultsA: .init(rewrite: { m in
+            if case .heads(var h) = m {
+                h.entries = h.entries.map { var e = $0; e.digest = SHA256Hex.digest(of: Data("otro".utf8)); return e }
+                return .heads(h)
+            }
+            return m
+        }))
+        XCTAssertEqual(r.b.end, .done)
+        XCTAssertEqual(Array(r.a.sent.values), [.rejected(.invalidObject)])
+        XCTAssertEqual(try b.store.heads(doc: a.doc("a1")).first?.rev, prior)
+    }
+
+    /// A local edit committed after the round's capture and before the plan commits is never overwritten: it becomes
+    /// a local revision and the plan is stale (RFC «Incremental transfer»: recheck the generation under the lock).
+    func testAnEditCommittedDuringTheTransferBecomesALocalRevisionAndThePlanIsStale() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1")
+        _ = await Sessions.run(a, b)
+        let d = a.doc("a1")
+        let base = try b.store.heads(doc: d).first!.rev
+        try a.adapter.setNote(d, note: SyncIDs.label("note:a1"), text: "desde A")
+        final class Once: @unchecked Sendable { var done = false }
+        let once = Once(), adapter = b.adapter
+        b.hooks.onEvent = { e in
+            if case .transferred = e, !once.done {
+                once.done = true
+                try? adapter.setNote(d, note: SyncIDs.label("note:b"), text: "trazo nuevo")
+            }
+        }
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.b.end, .done)
+        XCTAssertEqual(Array(r.a.sent.values), [.rejected(.staleBase)])
+        let head = try b.store.heads(doc: d).first!
+        XCTAssertNotEqual(head.rev, base, "the local edit is a revision now")
+        XCTAssertEqual(head.parents, [base])
+        XCTAssertEqual(try b.adapter.snapshot(d)?.contains { $0.contains("trazo nuevo") }, true)
+        b.hooks.onEvent = nil
+        let next = await Sessions.run(a, b)
+        guard case .conflict? = next.a.sent.values.first else { return XCTFail("divergence is reported: \(next.a.sent)") }
+    }
+
+    /// DATA announcing more than the remaining object bytes is a protocol error before anything is staged (H3).
+    func testADataLengthBeyondTheObjectIsAProtocolError() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1")
+        let r = await Sessions.run(a, b, faultsA: .init(rewrite: { m in
+            if case .data(var h) = m { h.length += 1_000_000; return .data(h) }
+            return m
+        }))
+        XCTAssertEqual(r.b.end, .error(.protocolViolation))
+        XCTAssertNil(try b.adapter.snapshot(a.doc("a1")))
+    }
+
+    /// A CONFLICT that does not name the planned head is a protocol error.
+    func testAConflictThatDoesNotNameThePlannedHeadIsAProtocolError() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1")
+        _ = await Sessions.run(a, b)
+        let d = a.doc("a1")
+        try a.adapter.setNote(d, note: SyncIDs.label("note:a1"), text: "desde A")
+        try b.adapter.setNote(d, note: SyncIDs.label("note:a1"), text: "desde B")
+        let r = await Sessions.run(a, b, faultsB: .init(rewrite: { m in
+            if case .conflict(var c) = m { c.heads = [SyncIDs.label("x"), SyncIDs.label("y")]; return .conflict(c) }
+            return m
+        }))
+        XCTAssertEqual(r.a.end, .error(.protocolViolation))
+    }
+
+    /// The sender never offers an object larger than the receiver's HELLO maxBytes.
+    func testObjectsAboveThePeersMaxBytesAreNotOffered() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "small")
+        try seed(a, "big", image: Self.big)
+        b.maxObjectBytes = 100_000
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.a.end, .done)
+        XCTAssertEqual(r.aMessages.filter { if case .plan = $0 { return true } else { return false } }.count, 1)
+        XCTAssertEqual(r.a.sent.values.filter { $0 == .rejected(.invalidObject) }.count, 1)
+        XCTAssertNotNil(try b.adapter.snapshot(a.doc("small")))
+        XCTAssertLessThan(r.b.bytesIn, 100_000)
+    }
+
+    /// Pending rows of a plan the peer superseded are dropped with their staged files after the next full round, and
+    /// staging lives in a per-peer directory.
+    func testPendingRowsOfASupersededPlanAreDroppedAfterTheNextRound() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1", image: Self.big)
+        final class Cut: @unchecked Sendable {
+            var full = false
+            func check(_ f: SyncFrame) -> Bool {
+                guard f.kind == .binary else { return false }
+                if full { return true }
+                full = f.body.count == SyncFrameLimits.maxBinaryBody
+                return false
+            }
+        }
+        _ = await Sessions.run(a, b, faultsA: .init(closeWhen: Cut().check))
+        let stale = try b.store.pendingTransfers(peer: a.pin).filter { $0.received < $0.bytes }
+        guard !stale.isEmpty else { return XCTFail("no partial object") }
+        let dir = b.staging.appendingPathComponent(String(a.pin.string.prefix(16)))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent(SQLSyncStore.stagedName(stale[0].hash)).path))
+        // A replaces the image before B resumes: the half-fetched object is no longer planned.
+        try a.adapter.addImage(a.doc("a1"), image: SyncIDs.label("image:a1"), bytes: Data(Self.big.reversed()))
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.b.end, .done)
+        XCTAssertEqual(try b.store.pendingTransfers(peer: a.pin), [])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasSuffix(".part") }, [])
+    }
+
+    /// The sender revokes while an object is streaming: it stops mid-object with SCOPE(revoke) then CANCEL, and the
+    /// receiver revokes its own grant and ends cancelled (hostile H5), committing nothing.
+    func testASenderRevokeMidObjectStopsTheStreamAndTheReceiverRevokes() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1", image: Self.big)
+        final class Revoker: @unchecked Sendable {
+            let store: SQLSyncStore, peer: SHA256Hex
+            var full = 0
+            init(_ store: SQLSyncStore, _ peer: SHA256Hex) { self.store = store; self.peer = peer }
+            func check(_ f: SyncFrame) -> Bool {
+                if f.kind == .binary, f.body.count == SyncFrameLimits.maxBinaryBody {
+                    full += 1
+                    if full == 1, var g = try? store.grants(peer: peer).first(where: { $0.state == .active }) {
+                        g.state = .revoked
+                        try? store.saveGrant(g)
+                    }
+                }
+                return false
+            }
+        }
+        let r = await Sessions.run(a, b, faultsA: .init(closeWhen: Revoker(a.store, b.pin).check))
+        XCTAssertEqual(r.a.end, .cancelled)
+        XCTAssertEqual(r.b.end, .cancelled)
+        let full = r.aSent.filter { $0.kind == .binary && $0.body.count == SyncFrameLimits.maxBinaryBody }.count
+        XCTAssertEqual(full, 1, "the rest of the object is not streamed")
+        let tail = r.aMessages.suffix(2)
+        XCTAssertEqual(tail.first, .scope(SyncMessage.Scope(epoch: Sessions.epoch, state: .revoke)))
+        if case .cancel? = tail.last {} else { XCTFail("CANCEL follows SCOPE(revoke): \(tail)") }
+        XCTAssertNil(try b.activeGrant(a), "the receiver revoked too")
+        XCTAssertNil(try b.adapter.snapshot(a.doc("a1")))
+    }
+
+    /// A received deletion leaves a trash marker whose 30-day retention counts from local receipt by the receiver's
+    /// clock; the sender's clock (days apart) changes nothing in ordering, receipts or expiry (RFC regression list:
+    /// clock skew).
+    func testAReceivedDeletionRecordsATrashMarkerByTheReceiversClockDespiteSkew() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1")
+        let clockA = SyncManualClock(start: Date(timeIntervalSince1970: 1_800_000_000 + 9 * 86_400))
+        let clockB = SyncManualClock(start: Date(timeIntervalSince1970: 1_800_000_000))
+        _ = await Sessions.run(a, b, clockA: clockA, clockB: clockB)
+        try a.adapter.deleteDoc(a.doc("a1"))
+        let r = await Sessions.run(a, b, clockA: clockA, clockB: clockB)
+        XCTAssertEqual(Array(r.a.sent.values), [.committed])
+        let ledger = SyncTrashLedger(store: b.store, adapter: b.adapter, now: clockB.now)
+        let marker = try XCTUnwrap(try ledger.marker(doc: a.doc("a1")))
+        XCTAssertEqual(marker.receivedAt, clockB.now())
+        XCTAssertEqual(SyncTrashLedger.daysLeft(marker, now: clockB.now()), 30)
+        XCTAssertEqual(try ledger.markerState(doc: a.doc("a1")), .restorable)
+        XCTAssertEqual(try a.store.heads(doc: a.doc("a1")).map(\.rev), try b.store.heads(doc: a.doc("a1")).map(\.rev))
+        // A replay keeps the original receipt time.
+        _ = await Sessions.run(a, b, clockA: clockA, clockB: clockB)
+        XCTAssertEqual(try ledger.marker(doc: a.doc("a1"))?.receivedAt, marker.receivedAt)
     }
 
     // MARK: Transition table

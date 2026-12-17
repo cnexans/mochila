@@ -187,4 +187,13 @@ public protocol SyncAdapter: AnyObject {
     /// In transaction: the local document `doc` takes the logical ID `remote` after the user confirmed a suspected
     /// duplicate (`SyncDuplicates.link`). Its records keep their own logical IDs.
     func relink(doc: WireUUID, to remote: WireUUID) throws
+
+    /// Whether a document this device does not hold yet lies inside `roots` (the agreed scope), judged from its
+    /// validated manifest, for example a notebook whose folder is a selected folder. Called only when a recursive
+    /// container root could cover it; a document listed as a root is always admitted. Default: true.
+    func admitsNew(_ manifest: SyncManifest, in roots: [SyncMessage.SubscribeRoot]) throws -> Bool
+}
+
+extension SyncAdapter {
+    public func admitsNew(_ manifest: SyncManifest, in roots: [SyncMessage.SubscribeRoot]) throws -> Bool { true }
 }
