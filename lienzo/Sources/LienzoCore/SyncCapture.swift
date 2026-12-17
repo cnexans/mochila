@@ -85,3 +85,83 @@ extension LienzoStore {
         try db.writeTransaction(body)
     }
 }
+
+/// A board's approved state for sync export: what it would be without any `pending` agent batch.
+public struct SyncBoardState: Equatable, Sendable {
+    /// The board row (deleted rows included); nil when it only exists through a pending batch.
+    public var board: Board?
+    /// Live cards of the board, ascending by id.
+    public var items: [Item]
+    /// Live connections of the board whose endpoints are live cards of it, ascending by id.
+    public var connections: [Connection]
+    /// True when a pending batch touches this board (the change feed defers it).
+    public var hasPending: Bool
+}
+
+extension LienzoStore {
+    /// The approved state of `boardId` (RFC «Adapter obligations», Lienzo: exclude unapproved agent batches). Every
+    /// entity touched by a pending batch is taken as the `before` of its FIRST pending change (absent when that change
+    /// created it), so pending work never leaves the device until the user accepts it.
+    public func syncApprovedState(boardId: String) throws -> SyncBoardState {
+        try read {
+            var first: [String: String?] = [:]  // "<entity>:<id>" -> before JSON of the first pending change
+            var pendingItemIds: Set<String> = []
+            var pendingConnectionIds: Set<String> = []
+            var hasPending = false
+            let rows = try db.query("""
+                SELECT c.entity AS entity, c.entity_id AS id, c.board_id AS board, c."before" AS before
+                FROM changes c JOIN batches b ON b.id = c.batch_id WHERE b.status = 'pending' ORDER BY c.seq
+                """)
+            for row in rows {
+                let entity = row.string("entity") ?? "", id = row.string("id") ?? ""
+                let key = entity + ":" + id
+                if first[key] == nil { first[key] = .some(row.string("before")) }
+                let beforeBoard = row.string("before").flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }?["boardId"] as? String
+                let touches = row.string("board") == boardId || beforeBoard == boardId || (entity == "board" && id == boardId)
+                if touches { hasPending = true }
+                if entity == "item", touches { pendingItemIds.insert(id) }
+                if entity == "connection", touches { pendingConnectionIds.insert(id) }
+            }
+            func approved<T: Decodable>(_ entity: String, _ id: String, current: () throws -> T?) throws -> T? {
+                guard let before = first[entity + ":" + id] else { return try current() }
+                guard let json = before else { return nil }
+                return try LienzoJSON.decoder.decode(T.self, from: Data(json.utf8))
+            }
+            let board: Board? = try approved("board", boardId) { try self.board(boardId, includeDeleted: true) }
+            var itemIds = Set(try db.query("SELECT id FROM items WHERE board_id = ?", [boardId]).compactMap { $0.string("id") })
+            itemIds.formUnion(pendingItemIds)
+            var items: [Item] = []
+            for id in itemIds.sorted() {
+                if let i: Item = try approved("item", id, current: { try self.item(id, includeDeleted: true) }), i.boardId == boardId, !i.deleted {
+                    items.append(i)
+                }
+            }
+            let live = Set(items.map(\.id))
+            var connectionIds = Set(try db.query("SELECT id FROM connections WHERE board_id = ?", [boardId]).compactMap { $0.string("id") })
+            connectionIds.formUnion(pendingConnectionIds)
+            var connections: [Connection] = []
+            for id in connectionIds.sorted() {
+                let current = { try self.db.queryOne("SELECT \(connectionColumns) FROM connections WHERE id = ?", [id]).map(Connection.init(row:)) }
+                if let c: Connection = try approved("connection", id, current: current), c.boardId == boardId, !c.deleted,
+                   live.contains(c.fromId), live.contains(c.toId) {
+                    connections.append(c)
+                }
+            }
+            return SyncBoardState(board: board, items: items, connections: connections, hasPending: hasPending)
+        }
+    }
+
+    /// Boards a pending agent batch touches (deferred by the sync change feed until accepted or discarded).
+    public func syncPendingBoards() throws -> Set<String> {
+        var out: Set<String> = []
+        for row in try db.query("""
+            SELECT c.board_id AS b, json_extract(c."before", '$.boardId') AS pb, c.entity AS e, c.entity_id AS id
+            FROM changes c JOIN batches b ON b.id = c.batch_id WHERE b.status = 'pending'
+            """) {
+            if let b = row.string("b") { out.insert(b) }
+            if let b = row.string("pb") { out.insert(b) }
+            if row.string("e") == "board", let id = row.string("id") { out.insert(id) }
+        }
+        return out
+    }
+}

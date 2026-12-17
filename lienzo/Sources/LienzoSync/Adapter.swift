@@ -1,0 +1,181 @@
+import Foundation
+import LienzoCore
+import MochilaSyncCore
+
+/// The Lienzo `SyncAdapter` (RFC «Adapter obligations», Lienzo): a board is a document, its hierarchy gives folders,
+/// pending agent batches are excluded (their boards are deferred by the change feed), out-of-scope targets are redacted
+/// and deletions go to the recoverable trash.
+public final class LienzoSyncAdapter: SyncAdapter {
+    public static let appID = "lienzo"
+
+    public let store: LienzoStore
+    public let ids: LienzoSyncIDs
+    /// Unsaved editor state probe (CanvasModel.editing): true defers apply (RFC: defer if unsaved edits exist).
+    public var isEditing: (_ boardId: String) -> Bool = { _ in false }
+
+    public init(store: LienzoStore) {
+        self.store = store
+        self.ids = LienzoSyncIDs(store: store)
+    }
+
+    /// Creates the adapter tables and turns change capture on (idempotent; never run by a migration).
+    public func enable() throws {
+        try ids.enable()
+        try store.setSyncTracking(true)
+    }
+
+    public var app: String { Self.appID }
+    public var adapterVersion: Int { 1 }
+
+    /// Structural and element types with a working codec, ascending.
+    public static var supportedTypes: [String] {
+        (SyncStructuralType.allCases.map(\.syncTypeID) + ItemKind.allCases.map(\.syncTypeID)).sorted(by: SyncWire.precedes)
+    }
+
+    public var supportedTypes: [String] { Self.supportedTypes }
+
+    // MARK: Selection
+
+    /// The library root (stable logical ID) plus every live board: boards with live children are folders, leaves are
+    /// documents. `parent` is the parent board's logical ID (local only).
+    public func roots() throws -> [SyncRoot] {
+        let library = try ids.logicalOrCreate(.board, Self.libraryLocalID)
+        var out = [SyncRoot(id: library, kind: .library, title: "Lienzo", parent: nil, bytes: 0)]
+        let boards = try store.boards()
+        let parents = Set(boards.compactMap(\.parentId))
+        for b in boards {
+            let id = try ids.logicalOrCreate(.board, b.id)
+            let parent = try b.parentId.map { try ids.logicalOrCreate(.board, $0) }
+            out.append(SyncRoot(id: id, kind: parents.contains(b.id) ? .folder : .document, title: b.title, parent: parent,
+                                bytes: try boardBytes(b.id)))
+        }
+        return out
+    }
+
+    /// Local key of the library root in the ID map (not a board ID: native IDs have 10 characters).
+    static let libraryLocalID = "library"
+
+    func boardBytes(_ boardId: String) throws -> Int {
+        var total = 0
+        var assets = Set<String>()
+        for i in try store.items(in: boardId) {
+            total += i.content.text?.utf8.count ?? 0
+            total += 256
+            assets.formUnion(i.content.assetIds)
+        }
+        for a in assets { total += try store.asset(a)?.size ?? 0 }
+        return total
+    }
+
+    public func documents(in roots: [SyncMessage.SubscribeRoot]) throws -> [WireUUID] {
+        var out = Set<WireUUID>()
+        for root in roots {
+            guard let local = try ids.local(.board, root.id) else { continue }
+            if local == Self.libraryLocalID {
+                for b in try store.boards() { out.insert(try ids.logicalOrCreate(.board, b.id)) }
+                continue
+            }
+            guard try store.board(local) != nil else { continue }
+            out.insert(root.id)
+            if root.recursive {
+                for d in try store.descendantIds(of: local) { out.insert(try ids.logicalOrCreate(.board, d)) }
+            }
+        }
+        return out.sorted()
+    }
+
+    public func title(doc: WireUUID) throws -> String? {
+        guard let local = try ids.local(.board, doc) else { return nil }
+        return try store.board(local, includeDeleted: true)?.title
+    }
+
+    // MARK: Change feed
+
+    public func generation() throws -> Int64 { try store.syncGeneration() }
+
+    /// Boards changed after `generation` (all boards from 0), minus boards a pending agent batch touches: those stay
+    /// local until the user accepts or discards the batch, which marks them dirty again.
+    public func changes(since generation: Int64) throws -> SyncChangeFeed {
+        let current = try store.syncGeneration()
+        var locals = Set(try store.syncDirtyBoards(since: generation))
+        if generation == 0 { locals.formUnion(try store.boards().map(\.id)) }
+        locals.subtract(try store.syncPendingBoards())
+        let docs = try locals.map { try ids.logicalOrCreate(.board, $0) }.sorted()
+        return SyncChangeFeed(generation: current, documents: docs)
+    }
+
+    // MARK: Export
+
+    public func export(doc: WireUUID, rev: WireUUID, parents: [WireUUID], author: WireUUID,
+                       visibility: SyncVisibility) throws -> SyncExportedRevision {
+        try LienzoSyncExporter(store: store, ids: ids).export(doc: doc, rev: rev, parents: parents, author: author, visibility: visibility)
+    }
+
+    public func readObject(_ hash: SHA256Hex, offset: Int, length: Int) throws -> Data {
+        let data: Data
+        if let record = try ids.object(hash) {
+            data = record
+        } else if try store.asset(hash.string) != nil {
+            data = try store.assetData(hash.string)
+        } else {
+            throw SyncAdapterError(.unauthorized, "object")
+        }
+        guard offset >= 0, length >= 0, offset <= data.count else { throw SyncAdapterError(.protocolViolation, "offset") }
+        return data.subdata(in: offset..<min(data.count, offset + length))
+    }
+
+    public func holds(_ hash: SHA256Hex) throws -> Bool {
+        if try ids.object(hash) != nil { return true }
+        guard try store.asset(hash.string) != nil else { return false }
+        return FileManager.default.fileExists(atPath: store.assetURL(hash.string).path)
+    }
+
+    // MARK: Apply
+
+    /// Local costs beyond the download: no scratch (records are decoded in memory), assets move by rename from staging
+    /// on the same volume (no extra copy), and the journal holds about twice the record bytes plus index rows.
+    public func estimateApply(_ manifest: SyncManifest) throws -> SyncApplyCost {
+        LienzoSyncEstimator.cost(of: manifest)
+    }
+
+    public func validate(_ revision: SyncStagedRevision) throws {
+        throw SyncNotImplemented("LienzoSyncAdapter.validate (M20)")
+    }
+
+    public func apply(_ revision: SyncStagedRevision, expectedHead: WireUUID?) throws -> SyncApplyOutcome {
+        throw SyncNotImplemented("LienzoSyncAdapter.apply (M20)")
+    }
+
+    // MARK: Review
+
+    public func storeReviewInput(_ revision: SyncStagedRevision, review: SyncReviewRecord) throws {
+        throw SyncNotImplemented("LienzoSyncAdapter.storeReviewInput (wave 2)")
+    }
+
+    public func reviewPreview(_ review: SyncReviewRecord) throws -> SyncReviewPreview {
+        let title = try self.title(doc: review.doc) ?? "Tablero"
+        return SyncReviewPreview(title: title, localSummary: "Versión de este dispositivo", remoteSummary: "Versión recibida")
+    }
+
+    public func resolve(_ review: SyncReviewRecord, choice: SyncReviewChoice, fork: WireUUID?) throws {
+        throw SyncNotImplemented("LienzoSyncAdapter.resolve (wave 2)")
+    }
+
+    // MARK: Trash
+
+    public func restore(doc: WireUUID) throws {
+        throw SyncNotImplemented("LienzoSyncAdapter.restore (M28)")
+    }
+
+    public func purge(doc: WireUUID) throws {
+        throw SyncNotImplemented("LienzoSyncAdapter.purge (M28)")
+    }
+}
+
+/// Apply cost model (M14 capacity): journal growth ~2x the record bytes plus 4 KiB per record for links/FTS rows.
+public enum LienzoSyncEstimator {
+    public static func cost(of manifest: SyncManifest) -> SyncApplyCost {
+        let recordBytes = manifest.records.reduce(0) { $0 + $1.bytes }
+        return SyncApplyCost(scratchBytes: 0, finalCopyBytes: 0, journalBytes: 2 * recordBytes + 4096 * manifest.records.count + 65536)
+    }
+}

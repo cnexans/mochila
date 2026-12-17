@@ -1,0 +1,344 @@
+{
+  "description": "Board 'Proyecto' under a hidden parent: a column with two cards, a free note with deep links (visible child, hidden board), a connection, a child-board card (visible), a ref card to a hidden board's card and an image. Visible: Proyecto and Hijo.",
+  "boards": [
+    {
+      "id": "parentx2aa",
+      "title": "Privado",
+      "parent_id": null,
+      "permission": "free",
+      "created_at": 1765000000.25,
+      "updated_at": 1765000001.25,
+      "updated_by": "user",
+      "version": 3,
+      "deleted": 0
+    },
+    {
+      "id": "tabqer2aaa",
+      "title": "Proyecto",
+      "parent_id": "parentx2aa",
+      "permission": "free",
+      "created_at": 1765000000.25,
+      "updated_at": 1765000001.25,
+      "updated_by": "user",
+      "version": 3,
+      "deleted": 0
+    },
+    {
+      "id": "hijxx2aaaa",
+      "title": "Hijo",
+      "parent_id": "tabqer2aaa",
+      "permission": "free",
+      "created_at": 1765000000.25,
+      "updated_at": 1765000001.25,
+      "updated_by": "user",
+      "version": 3,
+      "deleted": 0
+    },
+    {
+      "id": "secretx2aa",
+      "title": "Secreto",
+      "parent_id": null,
+      "permission": "free",
+      "created_at": 1765000000.25,
+      "updated_at": 1765000001.25,
+      "updated_by": "user",
+      "version": 3,
+      "deleted": 0
+    }
+  ],
+  "items": [
+    {
+      "id": "cardmain2a",
+      "board_id": "parentx2aa",
+      "kind": "board",
+      "x": 10,
+      "y": 10,
+      "w": 220,
+      "h": null,
+      "z": 1,
+      "color": null,
+      "parent_item_id": null,
+      "sort_index": 0.0,
+      "content": "{\"linkedBoardId\":\"tabqer2aaa\"}",
+      "created_at": 1765000000.25,
+      "updated_at": 1765000005.25,
+      "updated_by": "agent:cli",
+      "version": 2,
+      "deleted": 0
+    },
+    {
+      "id": "colxmn2aaa",
+      "board_id": "tabqer2aaa",
+      "kind": "column",
+      "x": 40,
+      "y": 40,
+      "w": 260,
+      "h": null,
+      "z": 1,
+      "color": "yellow",
+      "parent_item_id": null,
+      "sort_index": 0.0,
+      "content": "{\"title\":\"Ideas\"}",
+      "created_at": 1765000000.251,
+      "updated_at": 1765000005.25,
+      "updated_by": "agent:cli",
+      "version": 2,
+      "deleted": 0
+    },
+    {
+      "id": "nxtea2aaaa",
+      "board_id": "tabqer2aaa",
+      "kind": "note",
+      "x": 52.5,
+      "y": 96.75,
+      "w": 236,
+      "h": null,
+      "z": 2,
+      "color": null,
+      "parent_item_id": "colxmn2aaa",
+      "sort_index": 0,
+      "content": "{\"text\":\"Primera\"}",
+      "created_at": 1765000000.252,
+      "updated_at": 1765000005.25,
+      "updated_by": "agent:cli",
+      "version": 2,
+      "deleted": 0
+    },
+    {
+      "id": "nxteb2aaaa",
+      "board_id": "tabqer2aaa",
+      "kind": "note",
+      "x": 52.5,
+      "y": 180,
+      "w": 236,
+      "h": null,
+      "z": 3,
+      "color": null,
+      "parent_item_id": "colxmn2aaa",
+      "sort_index": 1.5,
+      "content": "{\"text\":\"Segunda – ñ\"}",
+      "created_at": 1765000000.253,
+      "updated_at": 1765000005.25,
+      "updated_by": "agent:cli",
+      "version": 2,
+      "deleted": 0
+    },
+    {
+      "id": "nxtec2aaaa",
+      "board_id": "tabqer2aaa",
+      "kind": "note",
+      "x": 400.25,
+      "y": 80,
+      "w": 220,
+      "h": null,
+      "z": 4,
+      "color": null,
+      "parent_item_id": null,
+      "sort_index": 0.0,
+      "content": "{\"text\":\"Ver lienzo://b/hijxx2aaaa y lienzo://b/secretx2aa#sitemx2aaa y [[Hijo]]\"}",
+      "created_at": 1765000000.254,
+      "updated_at": 1765000005.25,
+      "updated_by": "agent:cli",
+      "version": 2,
+      "deleted": 0
+    },
+    {
+      "id": "cardhij2aa",
+      "board_id": "tabqer2aaa",
+      "kind": "board",
+      "x": 700,
+      "y": 80,
+      "w": 220,
+      "h": null,
+      "z": 5,
+      "color": null,
+      "parent_item_id": null,
+      "sort_index": 0.0,
+      "content": "{\"linkedBoardId\":\"hijxx2aaaa\"}",
+      "created_at": 1765000000.255,
+      "updated_at": 1765000005.25,
+      "updated_by": "agent:cli",
+      "version": 2,
+      "deleted": 0
+    },
+    {
+      "id": "refsec2aaa",
+      "board_id": "tabqer2aaa",
+      "kind": "ref",
+      "x": 700,
+      "y": 300,
+      "w": 220,
+      "h": null,
+      "z": 6,
+      "color": null,
+      "parent_item_id": null,
+      "sort_index": 0.0,
+      "content": "{\"linkedBoardId\":\"secretx2aa\",\"linkedItemId\":\"sitemx2aaa\"}",
+      "created_at": 1765000000.256,
+      "updated_at": 1765000005.25,
+      "updated_by": "agent:cli",
+      "version": 2,
+      "deleted": 0
+    },
+    {
+      "id": "imagex2aaa",
+      "board_id": "tabqer2aaa",
+      "kind": "image",
+      "x": 400,
+      "y": 300,
+      "w": 240,
+      "h": 240,
+      "z": 7,
+      "color": null,
+      "parent_item_id": null,
+      "sort_index": 0.0,
+      "content": "{\"assetId\":\"4371149be76808ede2e39736bd07c9a9209f1d6207cfb3a530c7a2e84ab1a5a2\",\"title\":\"Foto\"}",
+      "created_at": 1765000000.257,
+      "updated_at": 1765000005.25,
+      "updated_by": "agent:cli",
+      "version": 2,
+      "deleted": 0
+    },
+    {
+      "id": "sitemx2aaa",
+      "board_id": "secretx2aa",
+      "kind": "note",
+      "x": 0,
+      "y": 0,
+      "w": 220,
+      "h": null,
+      "z": 1,
+      "color": null,
+      "parent_item_id": null,
+      "sort_index": 0.0,
+      "content": "{\"text\":\"Secreto: clave\"}",
+      "created_at": 1765000000.25,
+      "updated_at": 1765000005.25,
+      "updated_by": "agent:cli",
+      "version": 2,
+      "deleted": 0
+    }
+  ],
+  "connections": [
+    {
+      "id": "cxnnab2aaa",
+      "board_id": "tabqer2aaa",
+      "from_id": "nxtec2aaaa",
+      "to_id": "cardhij2aa",
+      "label": "relación",
+      "color": "red",
+      "style": "dashed",
+      "created_at": 1765000000.26,
+      "updated_at": 1765000000.26,
+      "updated_by": "user",
+      "version": 1,
+      "deleted": 0
+    }
+  ],
+  "assets": [
+    {
+      "id": "4371149be76808ede2e39736bd07c9a9209f1d6207cfb3a530c7a2e84ab1a5a2",
+      "mime": "image/png",
+      "size": 69,
+      "original_name": "foto.png",
+      "width": 1,
+      "height": 1,
+      "created_at": 1765000000.25,
+      "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP438AAAAQBAYDFKhhdAAAAAElFTkSuQmCC"
+    }
+  ],
+  "ids": [
+    {
+      "kind": "board",
+      "local": "parentx2aa",
+      "logical": "5e8c433f-7924-a016-9fe2-c458122d20ba"
+    },
+    {
+      "kind": "board",
+      "local": "tabqer2aaa",
+      "logical": "8dce1cfc-4198-012e-af5a-0a480398500d"
+    },
+    {
+      "kind": "board",
+      "local": "hijxx2aaaa",
+      "logical": "2985297d-bf55-ed94-c01b-dad9ae0ac2ce"
+    },
+    {
+      "kind": "board",
+      "local": "secretx2aa",
+      "logical": "25a2b3c7-97fe-c663-ef8c-0a14b81ba6e5"
+    },
+    {
+      "kind": "item",
+      "local": "cardmain2a",
+      "logical": "e2a75745-85cb-6cb7-79d8-9feed6a5f67d"
+    },
+    {
+      "kind": "item",
+      "local": "colxmn2aaa",
+      "logical": "63753e7d-5aa7-f3c9-2241-ae3acc4186c0"
+    },
+    {
+      "kind": "item",
+      "local": "nxtea2aaaa",
+      "logical": "4aa76cd3-208f-b842-c58a-0dd701257061"
+    },
+    {
+      "kind": "item",
+      "local": "nxteb2aaaa",
+      "logical": "f8c8a9a1-edc5-8d06-a3a3-406f6184f5c9"
+    },
+    {
+      "kind": "item",
+      "local": "nxtec2aaaa",
+      "logical": "34fa6610-58e1-8d4f-74c4-5bd820f983c6"
+    },
+    {
+      "kind": "item",
+      "local": "cardhij2aa",
+      "logical": "bedce0e2-d0f5-4c63-9383-713a10948ec1"
+    },
+    {
+      "kind": "item",
+      "local": "refsec2aaa",
+      "logical": "7d72073d-972f-22ed-b254-92a9ef49259a"
+    },
+    {
+      "kind": "item",
+      "local": "imagex2aaa",
+      "logical": "c72a0489-084c-4a58-c2fc-409d1b273e42"
+    },
+    {
+      "kind": "item",
+      "local": "sitemx2aaa",
+      "logical": "7a9e35d3-d86d-a3a1-20cd-78fc0385b837"
+    },
+    {
+      "kind": "connection",
+      "local": "cxnnab2aaa",
+      "logical": "60556514-4feb-16ff-6089-803982b78e27"
+    }
+  ],
+  "export": {
+    "doc": "8dce1cfc-4198-012e-af5a-0a480398500d",
+    "rev": "b91c42f4-8c9c-5b04-0fe8-127bc7300b33",
+    "author": "1a925f71-30e2-116d-20dc-cc294f106bdd",
+    "parents": [],
+    "visible": [
+      "8dce1cfc-4198-012e-af5a-0a480398500d",
+      "2985297d-bf55-ed94-c01b-dad9ae0ac2ce"
+    ]
+  },
+  "hidden": [
+    "Privado",
+    "Secreto",
+    "Secreto: clave",
+    "parentx2aa",
+    "secretx2aa",
+    "sitemx2aaa",
+    "cardmain2a",
+    "5e8c433f-7924-a016-9fe2-c458122d20ba",
+    "25a2b3c7-97fe-c663-ef8c-0a14b81ba6e5",
+    "7a9e35d3-d86d-a3a1-20cd-78fc0385b837"
+  ]
+}

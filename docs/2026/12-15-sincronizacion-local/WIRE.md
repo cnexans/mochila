@@ -150,6 +150,19 @@ Decided 2026-12-16. The [graph scenarios](../../../sync/conformance/graph/scenar
 4. After the traversal, a cycle among the expanded records aborts the document (`cycle`). This check takes precedence over every other outcome.
 5. Without a hit, missing revisions are requested with WANT_HISTORY in ascending order and the classification is repeated. With both ancestries complete, the merge bases are the common revisions that are not a parent of another common revision. One base gives `divergent` with that verified base. No common revision (`disjoint`) or several bases (`multiple_bases`) gives an unknown base and requires review.
 
+## Lienzo records
+
+Decided 2026-12-16 with the Lienzo adapter (M19). The [board fixture](../../../lienzo/conformance/sync/board.json) and its [expected records](../../../lienzo/conformance/sync/board.expected.json) pin these rules in Swift and Kotlin.
+
+- A board is a document. Its manifest holds one `lienzo.root.v1` record (the board row, ID = the document ID), one record per live card typed by its kind (`lienzo.note.v1`, `lienzo.column.v1`, `lienzo.board.v1` for a child-board card, …) and one `lienzo.connection.v1` per live connection whose endpoints are live cards of the board. Structural IDs live in [sync-structural-types.txt](../../../lienzo/conformance/sync-structural-types.txt).
+- Payloads are canonical JSON. Root: `createdAt`, `id`, `parentId`, `title`. Card: `color`, `content`, `createdAt`, `h`, `id`, `parentItemId`, `sortIndex`, `w`, `x`, `y`, `z`. Connection: `color`, `createdAt`, `fromId`, `id`, `label`, `style`, `toId`. Every key is present; absent values are null. `content` holds only the set fields of the native card content.
+- Reals (coordinates, sizes, `sortIndex`, `createdAt` in seconds since 1970) are strings of the 16 lowercase hex digits of their IEEE-754 binary64 bits, because canonical JSON carries integers only. -0 is written as 0. Non-finite values are invalid.
+- Excluded: `kind` (the type carries it), `boardId` (the root owns every record), `deleted` (deletion is a delete revision), the links index, `items_fts`, `boards_fts` and the x/y of a card inside a column, which are null because the column derives them. `version`, `updatedAt`, `updatedBy` and `permission` stay local (recommended), so agent authorship and permissions never travel.
+- Refs: a card in a column refs its column; a connection refs both endpoints.
+- IDs are logical UUIDs from a per-library map. A board the receiver may not see is replaced by the unavailable target `00000000-0000-0000-0000-000000000000` in `linkedBoardId` and in `lienzo://b/<id>` deep links, and the card part (`linkedItemId`, `#<id>`) is dropped. A hidden parent board becomes a null `parentId`. No hidden ID, title or path appears in the records.
+- Assets keep their SHA-256 (the native asset ID) in `assetId`, `imageAssetId` and `iconAssetId`, and the record lists them with size and MIME.
+- Pending agent batches never leave the device: each entity a pending batch touched is exported as the `before` of its first pending change, and the change feed defers the whole board until the batch is accepted or discarded.
+
 ## Byte vectors
 
 Hexadecimal examples include the big-endian length and kind. Both implementations must decode the same bytes. Whitespace and key order in other valid JSON encodings may differ.

@@ -17,4 +17,13 @@ class SyncTypesTest {
             assertNull(ItemKind.fromSyncTypeID(id))
         }
     }
+
+    @Test
+    fun structuralTypes() {
+        val expected = File(System.getProperty("lienzo.conformance.dir"), "sync-structural-types.txt").readLines()
+        assertEquals(expected, SyncStructuralType.entries.map { it.syncTypeID }.sorted())
+        for (t in SyncStructuralType.entries) assertEquals(t, SyncStructuralType.fromSyncTypeID(t.syncTypeID))
+        assertEquals(emptySet<String>(), expected.toSet().intersect(ItemKind.entries.map { it.syncTypeID }.toSet()))
+        for (id in listOf("lienzo.board.v1", "lienzo.root.v2", "libreta.folder.v1")) assertNull(SyncStructuralType.fromSyncTypeID(id))
+    }
 }

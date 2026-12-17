@@ -48,3 +48,79 @@ fun LienzoStore.syncQuery(sql: String, args: List<Any?> = emptyList()): List<Lie
 
 /** Runs [body] atomically on the library connection: a savepoint inside an open transaction, else BEGIN IMMEDIATE. */
 fun <T> LienzoStore.syncTransaction(body: () -> T): T = db.writeTransaction(body)
+
+/** A board's approved state for sync export: what it would be without any `pending` agent batch (twin of Swift). */
+data class SyncBoardState(
+    /** The board row (deleted rows included); null when it only exists through a pending batch. */
+    val board: Board?,
+    /** Live cards of the board, ascending by id. */
+    val items: List<Item>,
+    /** Live connections of the board whose endpoints are live cards of it, ascending by id. */
+    val connections: List<Connection>,
+    /** True when a pending batch touches this board (the change feed defers it). */
+    val hasPending: Boolean,
+)
+
+/**
+ * The approved state of [boardId] (RFC «Adapter obligations», Lienzo: exclude unapproved agent batches). Every entity
+ * touched by a pending batch is taken as the `before` of its FIRST pending change (absent when that change created it),
+ * so pending work never leaves the device until the user accepts it.
+ */
+fun LienzoStore.syncApprovedState(boardId: String): SyncBoardState = read {
+    val first = HashMap<String, String?>()
+    val pendingItemIds = HashSet<String>()
+    val pendingConnectionIds = HashSet<String>()
+    var hasPending = false
+    val rows = db.query(
+        "SELECT c.entity AS entity, c.entity_id AS id, c.board_id AS board, c.\"before\" AS before\n" +
+            "FROM changes c JOIN batches b ON b.id = c.batch_id WHERE b.status = 'pending' ORDER BY c.seq",
+    )
+    for (row in rows) {
+        val entity = row.string("entity") ?: ""
+        val id = row.string("id") ?: ""
+        val key = "$entity:$id"
+        if (!first.containsKey(key)) first[key] = row.string("before")
+        val beforeBoard = row.string("before")?.let { runCatching { Json.parse(it)["boardId"]?.stringValue }.getOrNull() }
+        val touches = row.string("board") == boardId || beforeBoard == boardId || (entity == "board" && id == boardId)
+        if (touches) hasPending = true
+        if (entity == "item" && touches) pendingItemIds.add(id)
+        if (entity == "connection" && touches) pendingConnectionIds.add(id)
+    }
+    fun <T> approved(entity: String, id: String, decode: (JsonValue) -> T, current: () -> T?): T? {
+        val key = "$entity:$id"
+        if (!first.containsKey(key)) return current()
+        val json = first[key] ?: return null
+        return decode(Json.parse(json))
+    }
+    val board = approved("board", boardId, Board::fromJson) { board(boardId, includeDeleted = true) }
+    val itemIds = java.util.TreeSet<String>()
+    db.query("SELECT id FROM items WHERE board_id = ?", boardId).mapNotNullTo(itemIds) { it.string("id") }
+    itemIds.addAll(pendingItemIds)
+    val items = itemIds.mapNotNull { id ->
+        approved("item", id, Item::fromJson) { item(id, includeDeleted = true) }?.takeIf { it.boardId == boardId && !it.deleted }
+    }
+    val live = items.map { it.id }.toSet()
+    val connectionIds = java.util.TreeSet<String>()
+    db.query("SELECT id FROM connections WHERE board_id = ?", boardId).mapNotNullTo(connectionIds) { it.string("id") }
+    connectionIds.addAll(pendingConnectionIds)
+    val connections = connectionIds.mapNotNull { id ->
+        approved("connection", id, Connection::fromJson) {
+            db.queryOne("SELECT $CONNECTION_COLUMNS FROM connections WHERE id = ?", id)?.let(::connectionFromRow)
+        }?.takeIf { it.boardId == boardId && !it.deleted && it.fromId in live && it.toId in live }
+    }
+    SyncBoardState(board, items, connections, hasPending)
+}
+
+/** Boards a pending agent batch touches (deferred by the sync change feed until accepted or discarded). */
+fun LienzoStore.syncPendingBoards(): Set<String> {
+    val out = HashSet<String>()
+    for (row in db.query(
+        "SELECT c.board_id AS b, json_extract(c.\"before\", '$.boardId') AS pb, c.entity AS e, c.entity_id AS id\n" +
+            "FROM changes c JOIN batches b ON b.id = c.batch_id WHERE b.status = 'pending'",
+    )) {
+        row.string("b")?.let { out.add(it) }
+        row.string("pb")?.let { out.add(it) }
+        if (row.string("e") == "board") row.string("id")?.let { out.add(it) }
+    }
+    return out
+}

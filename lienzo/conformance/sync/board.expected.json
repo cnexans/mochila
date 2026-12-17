@@ -1,0 +1,60 @@
+{
+  "digest" : "6bb8c4db1ec2942be4075638f831527b85dc5776fcf64e8b769a5fef37d7d5a8",
+  "manifest" : "{\"adapter\":1,\"affected\":[],\"app\":\"lienzo\",\"author\":\"1a925f71-30e2-116d-20dc-cc294f106bdd\",\"doc\":\"8dce1cfc-4198-012e-af5a-0a480398500d\",\"group\":null,\"kind\":\"update\",\"parents\":[],\"records\":[{\"assets\":[],\"bytes\":358,\"hash\":\"606782f662182770de99126ca2457105ae1764278855546957b54d3922194f9c\",\"id\":\"34fa6610-58e1-8d4f-74c4-5bd820f983c6\",\"refs\":[],\"type\":\"lienzo.note.v1\"},{\"assets\":[],\"bytes\":259,\"hash\":\"4abd1365910767e89ce08c82517ea38dd2c65c50a862fde9990dc2a882ea2351\",\"id\":\"4aa76cd3-208f-b842-c58a-0dd701257061\",\"refs\":[\"63753e7d-5aa7-f3c9-2241-ae3acc4186c0\"],\"type\":\"lienzo.note.v1\"},{\"assets\":[],\"bytes\":221,\"hash\":\"3a17ee45a1ad73d0823274d9bc8b737e7eab221775798c069647818baf318013\",\"id\":\"60556514-4feb-16ff-6089-803982b78e27\",\"refs\":[\"34fa6610-58e1-8d4f-74c4-5bd820f983c6\",\"bedce0e2-d0f5-4c63-9383-713a10948ec1\"],\"type\":\"lienzo.connection.v1\"},{\"assets\":[],\"bytes\":256,\"hash\":\"469b395b55ca053b7b302f179b201816d881a7524b290ca3aed66a7bd1a303be\",\"id\":\"63753e7d-5aa7-f3c9-2241-ae3acc4186c0\",\"refs\":[],\"type\":\"lienzo.column.v1\"},{\"assets\":[],\"bytes\":291,\"hash\":\"5a05f3c04102b138b2c2eb0021ce0a311658a96f26d7fd119cc52559fcdcf846\",\"id\":\"7d72073d-972f-22ed-b254-92a9ef49259a\",\"refs\":[],\"type\":\"lienzo.ref.v1\"},{\"assets\":[],\"bytes\":111,\"hash\":\"f0a84d6aac1b4217c023af0617eebdd00bb5937a0f6800741a057ffea225f3d7\",\"id\":\"8dce1cfc-4198-012e-af5a-0a480398500d\",\"refs\":[],\"type\":\"lienzo.root.v1\"},{\"assets\":[],\"bytes\":291,\"hash\":\"4dbcf96c2235a0cd30a808687fd91cab1c50fa25b8927750fe09ad178a641774\",\"id\":\"bedce0e2-d0f5-4c63-9383-713a10948ec1\",\"refs\":[],\"type\":\"lienzo.board.v1\"},{\"assets\":[{\"bytes\":69,\"hash\":\"4371149be76808ede2e39736bd07c9a9209f1d6207cfb3a530c7a2e84ab1a5a2\",\"mime\":\"image/png\"}],\"bytes\":342,\"hash\":\"c16230730d53bdf678a77dc52a087d86b3e92e2b047187c6ff6da3464e9a9b17\",\"id\":\"c72a0489-084c-4a58-c2fc-409d1b273e42\",\"refs\":[],\"type\":\"lienzo.image.v1\"},{\"assets\":[],\"bytes\":266,\"hash\":\"bf7de2907c7d19db01d119005f4a3767c270323ea174ba7121464fc8890a24d7\",\"id\":\"f8c8a9a1-edc5-8d06-a3a3-406f6184f5c9\",\"refs\":[\"63753e7d-5aa7-f3c9-2241-ae3acc4186c0\"],\"type\":\"lienzo.note.v1\"}],\"rev\":\"b91c42f4-8c9c-5b04-0fe8-127bc7300b33\",\"root\":\"8dce1cfc-4198-012e-af5a-0a480398500d\",\"v\":1}",
+  "records" : [
+    {
+      "hash" : "606782f662182770de99126ca2457105ae1764278855546957b54d3922194f9c",
+      "id" : "34fa6610-58e1-8d4f-74c4-5bd820f983c6",
+      "payload" : "{\"color\":null,\"content\":{\"text\":\"Ver lienzo://b/2985297d-bf55-ed94-c01b-dad9ae0ac2ce y lienzo://b/00000000-0000-0000-0000-000000000000 y [[Hijo]]\"},\"createdAt\":\"41da4cf0d0104189\",\"h\":null,\"id\":\"34fa6610-58e1-8d4f-74c4-5bd820f983c6\",\"parentItemId\":null,\"sortIndex\":\"0000000000000000\",\"w\":\"406b800000000000\",\"x\":\"4079040000000000\",\"y\":\"4054000000000000\",\"z\":4}",
+      "type" : "lienzo.note.v1"
+    },
+    {
+      "hash" : "4abd1365910767e89ce08c82517ea38dd2c65c50a862fde9990dc2a882ea2351",
+      "id" : "4aa76cd3-208f-b842-c58a-0dd701257061",
+      "payload" : "{\"color\":null,\"content\":{\"text\":\"Primera\"},\"createdAt\":\"41da4cf0d01020c5\",\"h\":null,\"id\":\"4aa76cd3-208f-b842-c58a-0dd701257061\",\"parentItemId\":\"63753e7d-5aa7-f3c9-2241-ae3acc4186c0\",\"sortIndex\":\"0000000000000000\",\"w\":\"406d800000000000\",\"x\":null,\"y\":null,\"z\":2}",
+      "type" : "lienzo.note.v1"
+    },
+    {
+      "hash" : "3a17ee45a1ad73d0823274d9bc8b737e7eab221775798c069647818baf318013",
+      "id" : "60556514-4feb-16ff-6089-803982b78e27",
+      "payload" : "{\"color\":\"red\",\"createdAt\":\"41da4cf0d010a3d7\",\"fromId\":\"34fa6610-58e1-8d4f-74c4-5bd820f983c6\",\"id\":\"60556514-4feb-16ff-6089-803982b78e27\",\"label\":\"relación\",\"style\":\"dashed\",\"toId\":\"bedce0e2-d0f5-4c63-9383-713a10948ec1\"}",
+      "type" : "lienzo.connection.v1"
+    },
+    {
+      "hash" : "469b395b55ca053b7b302f179b201816d881a7524b290ca3aed66a7bd1a303be",
+      "id" : "63753e7d-5aa7-f3c9-2241-ae3acc4186c0",
+      "payload" : "{\"color\":\"yellow\",\"content\":{\"title\":\"Ideas\"},\"createdAt\":\"41da4cf0d0101062\",\"h\":null,\"id\":\"63753e7d-5aa7-f3c9-2241-ae3acc4186c0\",\"parentItemId\":null,\"sortIndex\":\"0000000000000000\",\"w\":\"4070400000000000\",\"x\":\"4044000000000000\",\"y\":\"4044000000000000\",\"z\":1}",
+      "type" : "lienzo.column.v1"
+    },
+    {
+      "hash" : "5a05f3c04102b138b2c2eb0021ce0a311658a96f26d7fd119cc52559fcdcf846",
+      "id" : "7d72073d-972f-22ed-b254-92a9ef49259a",
+      "payload" : "{\"color\":null,\"content\":{\"linkedBoardId\":\"00000000-0000-0000-0000-000000000000\"},\"createdAt\":\"41da4cf0d010624e\",\"h\":null,\"id\":\"7d72073d-972f-22ed-b254-92a9ef49259a\",\"parentItemId\":null,\"sortIndex\":\"0000000000000000\",\"w\":\"406b800000000000\",\"x\":\"4085e00000000000\",\"y\":\"4072c00000000000\",\"z\":6}",
+      "type" : "lienzo.ref.v1"
+    },
+    {
+      "hash" : "f0a84d6aac1b4217c023af0617eebdd00bb5937a0f6800741a057ffea225f3d7",
+      "id" : "8dce1cfc-4198-012e-af5a-0a480398500d",
+      "payload" : "{\"createdAt\":\"41da4cf0d0100000\",\"id\":\"8dce1cfc-4198-012e-af5a-0a480398500d\",\"parentId\":null,\"title\":\"Proyecto\"}",
+      "type" : "lienzo.root.v1"
+    },
+    {
+      "hash" : "4dbcf96c2235a0cd30a808687fd91cab1c50fa25b8927750fe09ad178a641774",
+      "id" : "bedce0e2-d0f5-4c63-9383-713a10948ec1",
+      "payload" : "{\"color\":null,\"content\":{\"linkedBoardId\":\"2985297d-bf55-ed94-c01b-dad9ae0ac2ce\"},\"createdAt\":\"41da4cf0d01051ec\",\"h\":null,\"id\":\"bedce0e2-d0f5-4c63-9383-713a10948ec1\",\"parentItemId\":null,\"sortIndex\":\"0000000000000000\",\"w\":\"406b800000000000\",\"x\":\"4085e00000000000\",\"y\":\"4054000000000000\",\"z\":5}",
+      "type" : "lienzo.board.v1"
+    },
+    {
+      "hash" : "c16230730d53bdf678a77dc52a087d86b3e92e2b047187c6ff6da3464e9a9b17",
+      "id" : "c72a0489-084c-4a58-c2fc-409d1b273e42",
+      "payload" : "{\"color\":null,\"content\":{\"assetId\":\"4371149be76808ede2e39736bd07c9a9209f1d6207cfb3a530c7a2e84ab1a5a2\",\"title\":\"Foto\"},\"createdAt\":\"41da4cf0d01072b0\",\"h\":\"406e000000000000\",\"id\":\"c72a0489-084c-4a58-c2fc-409d1b273e42\",\"parentItemId\":null,\"sortIndex\":\"0000000000000000\",\"w\":\"406e000000000000\",\"x\":\"4079000000000000\",\"y\":\"4072c00000000000\",\"z\":7}",
+      "type" : "lienzo.image.v1"
+    },
+    {
+      "hash" : "bf7de2907c7d19db01d119005f4a3767c270323ea174ba7121464fc8890a24d7",
+      "id" : "f8c8a9a1-edc5-8d06-a3a3-406f6184f5c9",
+      "payload" : "{\"color\":null,\"content\":{\"text\":\"Segunda – ñ\"},\"createdAt\":\"41da4cf0d0103127\",\"h\":null,\"id\":\"f8c8a9a1-edc5-8d06-a3a3-406f6184f5c9\",\"parentItemId\":\"63753e7d-5aa7-f3c9-2241-ae3acc4186c0\",\"sortIndex\":\"3ff8000000000000\",\"w\":\"406d800000000000\",\"x\":null,\"y\":null,\"z\":3}",
+      "type" : "lienzo.note.v1"
+    }
+  ]
+}

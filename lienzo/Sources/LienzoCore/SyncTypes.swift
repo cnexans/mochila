@@ -16,3 +16,21 @@ extension ItemKind {
         allCases.first { $0.syncTypeID == id }
     }
 }
+
+/// Structural sync records that are not cards (WIRE.md «Manifest and records»): the board row of a board document and
+/// its connections. `lienzo.board.v1` is the child-board CARD, distinct from the root. Keep exhaustive.
+public enum SyncStructuralType: String, CaseIterable, Sendable {
+    case root
+    case connection
+
+    public var syncTypeID: String {
+        switch self {
+        case .root: return "lienzo.root.v1"
+        case .connection: return "lienzo.connection.v1"
+        }
+    }
+
+    public static func fromSyncTypeID(_ id: String) -> Self? {
+        allCases.first { $0.syncTypeID == id }
+    }
+}
