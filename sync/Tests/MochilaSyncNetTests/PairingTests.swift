@@ -257,6 +257,75 @@ final class PairingTests: XCTestCase {
         XCTAssertEqual(window.closed, .paired)
     }
 
+    /// Security round 1: code pairing admits any key, so before both PAIR_CONFIRM(true) neither side discloses its
+    /// device name or stable installation UUID; the real PAIR_PEER follows the confirmations.
+    func testCodePairingDisclosesNamesAndInstallationsOnlyAfterBothConfirmations() async throws {
+        for confirms in [true, false] {
+            let (a, b) = (try Side(), try Side(Screen(confirms: confirms)))
+            let window = SyncPairingWindow(app: "libreta")
+            let (ti, tr) = SyncMemoryTransport.pair(initiatorPin: a.identity.pin, responderPin: b.identity.pin)
+            let (li, lr) = (SyncFaultTransport(ti), SyncFaultTransport(tr))
+            async let left = attempt { try await SyncPairingSession(app: "libreta", installation: a.installation)
+                .pair(over: li, method: .code, local: a.identity, deviceName: "iPad de Ana", platform: .ipad, delegate: a.screen) }
+            async let right = attempt { try await SyncPairingSession(app: "libreta", installation: b.installation, window: window)
+                .pair(over: lr, method: .showQR, local: b.identity, deviceName: "Mac de Ana", platform: .mac, delegate: b.screen) }
+            let (l, r) = await (left, right)
+            for (log, name, installation) in [(li.log, "iPad de Ana", a.installation), (lr.log, "Mac de Ana", b.installation)] {
+                let messages = try log.map { try SyncPairMessageCodec.decode($0.body) }
+                let confirmed = messages.firstIndex { if case .confirm = $0 { true } else { false } } ?? messages.count
+                for m in messages[..<confirmed] {
+                    if case let .peer(id, n, _) = m {
+                        XCTAssertNotEqual(id, installation)
+                        XCTAssertNotEqual(n, name)
+                    }
+                }
+                let late = messages[confirmed...].contains { if case .peer = $0 { true } else { false } }
+                XCTAssertEqual(late, confirms, "the real PAIR_PEER only after both confirmations")
+            }
+            XCTAssertEqual(b.screen.codes, a.screen.codes)
+            if confirms {
+                XCTAssertEqual(try l.get().name, "Mac de Ana")
+                XCTAssertEqual(try l.get().installation, b.installation)
+                XCTAssertEqual(try r.get().name, "iPad de Ana")
+                XCTAssertEqual(try r.get().installation, a.installation)
+            } else {
+                XCTAssertThrowsError(try l.get())
+            }
+        }
+    }
+
+    /// Security round 1: a connection that closes before PAIR_HELLO (the higher pin's probe, a second endpoint of the
+    /// same device) presented nothing and does not use up one of the three failures; one that sends garbage does.
+    func testAConnectionClosedBeforeHelloDoesNotCountAsAFailure() async throws {
+        let b = try Side()
+        let window = SyncPairingWindow(app: "libreta")
+        func probe(_ frames: [SyncFrame]) async {
+            let (ti, tr) = SyncMemoryTransport.pair(initiatorPin: try! newIdentity().pin, responderPin: b.identity.pin)
+            async let responder = attempt { try await SyncPairingSession(app: "libreta", installation: b.installation, window: window)
+                .pair(over: tr, method: .showQR, local: b.identity, deviceName: "Mac", platform: .mac, delegate: b.screen) }
+            for f in frames { try? await ti.send(f) }
+            ti.close()
+            _ = await responder
+        }
+        for _ in 0..<5 { await probe([]) }
+        XCTAssertTrue(window.isOpen, "five silent probes leave the window open")
+        let (left, right) = await run(try Side(), b, method: .code, window: window)
+        XCTAssertNoThrow(try left.get())
+        XCTAssertNoThrow(try right.get())
+
+        let other = SyncPairingWindow(app: "libreta")
+        let c = try Side()
+        for _ in 0..<3 {
+            let (ti, tr) = SyncMemoryTransport.pair(initiatorPin: try newIdentity().pin, responderPin: c.identity.pin)
+            async let responder = attempt { try await SyncPairingSession(app: "libreta", installation: c.installation, window: other)
+                .pair(over: tr, method: .showQR, local: c.identity, deviceName: "Mac", platform: .mac, delegate: c.screen) }
+            try await ti.send(SyncPairMessageCodec.frame(.commit(commitment: SHA256Hex.digest(of: Data()))))
+            ti.close()
+            _ = await responder
+        }
+        XCTAssertEqual(other.closed, .rateLimited, "messages out of order still count")
+    }
+
     func testAWindowWithoutCodePairingRefusesIt() async throws {
         let window = SyncPairingWindow(app: "libreta", allowsCode: false)
         let (left, right) = await run(try Side(), try Side(), method: .code, window: window)
@@ -314,8 +383,9 @@ final class PairingTests: XCTestCase {
             _ = try await ir.receive() // the initiator's reveal, too late to steer the responder's code
             try await put(ra, .reveal(SyncHex.encode(cheatReveal ? rng.bytes(32) : fakeA)))
             // Each side sends exactly one PAIR_CONFIRM (or an error and closes).
-            async let up: Void = { if let f = try? await ir.receive() { try? await ra.send(f) } else { ra.close() } }()
-            async let down: Void = { if let f = try? await ra.receive() { try? await ir.send(f) } else { ir.close() } }()
+            // When both confirm, each then sends its real PAIR_PEER: forward at most two frames each way.
+            async let up: Void = { for _ in 0..<2 { if let f = try? await ir.receive() { try? await ra.send(f) } else { ra.close(); return } } }()
+            async let down: Void = { for _ in 0..<2 { if let f = try? await ra.receive() { try? await ir.send(f) } else { ir.close(); return } } }()
             _ = await (up, down)
         } catch {
             relayError = error

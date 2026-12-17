@@ -6,7 +6,8 @@ import Security
 /// would copy the key to other devices), readable after the first unlock so a round can finish when the screen locks.
 ///
 /// macOS tries the data-protection keychain first; unsigned Debug builds lack the entitlement it needs
-/// (errSecMissingEntitlement), so they fall back to the login keychain.
+/// (errSecMissingEntitlement), so they, and only they, fall back to the login keychain. A data-protection lookup that
+/// finds nothing (errSecItemNotFound) never falls back.
 public final class SyncKeychainKeyStorage: SyncKeyStorage, @unchecked Sendable {
     public static let defaultService = "dev.mochila.sync.identity"
     public let service: String
@@ -45,12 +46,19 @@ public final class SyncKeychainKeyStorage: SyncKeyStorage, @unchecked Sendable {
             let status = SecItemCopyMatching(q as CFDictionary, &out)
             switch status {
             case errSecSuccess: return out as? Data
-            case errSecItemNotFound, errSecMissingEntitlement: continue
+            case errSecItemNotFound, errSecMissingEntitlement:
+                // Security round 1: an entitled build that finds nothing never adopts a login-keychain item another
+                // local process could have planted (with a permissive ACL, ignoring ThisDeviceOnly).
+                if dp && !Self.fallsBackToLoginKeychain(after: status) { return nil }
+                continue
             default: throw SyncKeychainError(status: status)
             }
         }
         return nil
     }
+
+    /// Only a build without the data-protection keychain entitlement (unsigned Debug) uses the login keychain.
+    static func fallsBackToLoginKeychain(after status: OSStatus) -> Bool { status == errSecMissingEntitlement }
 
     public func store(_ material: Data, app: String) throws {
         var last = errSecSuccess

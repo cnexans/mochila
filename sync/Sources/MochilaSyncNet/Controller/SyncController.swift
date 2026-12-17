@@ -658,6 +658,8 @@ public final class SyncController: SyncService {
                 for old in replaced { try store.forget(pin: old) }
                 try store.trust(peer)
             }
+            // A round already running under a replaced key ends now (security round 1; Kotlin disconnects too).
+            for old in replaced { dropLive(peer: old) }
             if !replaced.isEmpty {
                 state.errors.removeAll { $0.peer.map(replaced.contains) == true }
                 state.errors.append(SyncUserError(code: .keyChanged, peer: peer.pin, message: Self.keyChangedMessage(peer.name)))
@@ -982,12 +984,7 @@ public final class SyncController: SyncService {
     }
 
     private func forget(peer: SHA256Hex) {
-        sessions[peer]?.cancel()
-        (connector as? SyncNWConnector)?.disconnect(pin: peer)
-        decisions.removeValue(forKey: peer)?.resume(returning: false)
-        offers.removeValue(forKey: peer)
-        state.awaitingProposal.remove(peer)
-        state.proposals.removeAll { $0.peer == peer }
+        dropLive(peer: peer)
         state.errors.removeAll { $0.peer == peer }
         do {
             try store?.forget(pin: peer)
@@ -996,6 +993,16 @@ public final class SyncController: SyncService {
             report(.transferFailed)
         }
         refresh()
+    }
+
+    /// Ends whatever runs under `peer`'s key: its round, its open connections and any pending decision.
+    private func dropLive(peer: SHA256Hex) {
+        sessions[peer]?.cancel()
+        (connector as? SyncDisconnectingConnector)?.disconnect(pin: peer)
+        decisions.removeValue(forKey: peer)?.resume(returning: false)
+        offers.removeValue(forKey: peer)
+        state.awaitingProposal.remove(peer)
+        state.proposals.removeAll { $0.peer == peer }
     }
 
     // MARK: Rounds (called by SyncControllerRunner)
@@ -1104,6 +1111,28 @@ public final class SyncController: SyncService {
         }
     }
 
+    static let alsoHere = "también en este dispositivo: se sincroniza en ambos sentidos"
+
+    /// What the peer offers, as this user approves it. A root whose ID also names something on this device is shown
+    /// with the local title and kind (approving it shares this device's copy too, RFC «Bilateral grants»): the peer's
+    /// title is never trusted for local content, and the library always reads «Toda la biblioteca». nil when a
+    /// declared kind differs from the local one. Kotlin twin: `SyncController.incomingItems`.
+    static func incomingItems(_ entries: [SyncMessage.RootEntry], local: [SyncRoot]) -> [SyncSelectionItem]? {
+        var out: [SyncSelectionItem] = []
+        for e in entries {
+            guard let l = local.first(where: { $0.id == e.id }) else {
+                out.append(SyncSelectionItem(id: e.id, kind: e.kind, title: e.title, parent: nil, bytes: e.bytes ?? 0,
+                                             selected: true))
+                continue
+            }
+            guard l.kind == e.kind else { return nil }
+            let title = l.kind == .library ? "Toda la biblioteca" : "\(l.title) (\(alsoHere))"
+            out.append(SyncSelectionItem(id: e.id, kind: l.kind, title: title, parent: nil, bytes: e.bytes ?? 0,
+                                         selected: true))
+        }
+        return out
+    }
+
     static func remoteRevoked(_ name: String) -> String { "\(name) quitó el acceso. Las copias locales se conservan." }
     static func remoteDeclined(_ name: String) -> String {
         "\(name) no aprobó la selección. Si le falta espacio, elegí menos contenido."
@@ -1131,10 +1160,13 @@ public final class SyncController: SyncService {
             // first transfer»): a download that does not fit keeps «Sin espacio» and cannot be approved.
             SyncSelectionItem(id: e.id, kind: e.kind, title: e.title, parent: nil, bytes: e.bytes ?? 0, selected: true)
         }
+        let localRoots = (try? adapter?.roots()) ?? []
+        // The engine already rejects a kind that differs from the local root (PROTOCOL); never show one either.
+        guard let incoming = Self.incomingItems(proposal.incoming, local: localRoots) else { return false }
         // PRD «Existing libraries»: preview look-alikes before linking; they stay separate unless the user links them.
-        let duplicates = SyncDuplicates.suspected(local: (try? adapter?.roots()) ?? [], remote: proposal.incoming)
+        let duplicates = SyncDuplicates.suspected(local: localRoots, remote: proposal.incoming)
         setProposal(SyncProposalState(peer: proposal.peer, peerName: peer.name, outgoing: proposal.outgoing.map(item),
-                                      incoming: proposal.incoming.map(item), local: nil, remote: nil,
+                                      incoming: incoming, local: nil, remote: nil,
                                       approvedLocally: false, approvedRemotely: true, duplicates: duplicates))
         refresh()
         let wait = dependencies.decisionTimeout

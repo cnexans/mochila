@@ -157,7 +157,12 @@ public protocol SyncCodePairingConnector: SyncConnector {
     func connectForCodePairing(to endpoint: SyncEndpoint) async throws -> SyncTransport
 }
 
-public final class SyncNWConnector: SyncConnector, SyncCodePairingConnector, @unchecked Sendable {
+/// A connector that can close every open connection with one peer (forget, or a re-pair that replaced its key).
+public protocol SyncDisconnectingConnector: SyncConnector {
+    func disconnect(pin: SHA256Hex)
+}
+
+public final class SyncNWConnector: SyncConnector, SyncCodePairingConnector, SyncDisconnectingConnector, @unchecked Sendable {
     public let identity: SyncLocalIdentity
     /// Bind the listener to this address only (the interop peer uses 127.0.0.1); nil listens on every interface.
     public let listenHost: String?
@@ -208,14 +213,21 @@ public final class SyncNWConnector: SyncConnector, SyncCodePairingConnector, @un
             if !ok { once.verifyRejected = true }
             return ok
         }
-        let connection = NWConnection(host: NWEndpoint.Host(endpoint.host), port: port,
-                                      using: NWParameters(tls: options, tcp: NWProtocolTCP.Options()))
+        let parameters = NWParameters(tls: options, tcp: NWProtocolTCP.Options())
+        // RFC «Connection lifecycle» 5: never an internet path, even to a remembered endpoint.
+        parameters.prohibitedInterfaceTypes = [.cellular]
+        let connection = NWConnection(host: NWEndpoint.Host(endpoint.host), port: port, using: parameters)
         return try await withCheckedThrowingContinuation { continuation in
             connection.stateUpdateHandler = { [weak self] state in
                 switch state {
                 case .ready:
                     guard once.claim() else { return }
                     let peer = SyncTLS.peer(of: connection)
+                    guard SyncLocalPath.admits(connection, outbound: true) else {
+                        connection.cancel()
+                        continuation.resume(throwing: SyncTransportError.failed(reason: "not local"))
+                        return
+                    }
                     guard let pin = peer.pin, peer.tls13, expected == nil || pin == expected, let self else {
                         connection.cancel()
                         continuation.resume(throwing: SyncTransportError.untrustedPeer)
@@ -251,6 +263,8 @@ public final class SyncNWConnector: SyncConnector, SyncCodePairingConnector, @un
         }
         let parameters = NWParameters(tls: options, tcp: NWProtocolTCP.Options())
         parameters.allowLocalEndpointReuse = true
+        // RFC «Connection lifecycle» 5: not reachable over cellular; other sources are checked per connection.
+        parameters.prohibitedInterfaceTypes = [.cellular]
         let listener: NWListener
         if let listenHost {
             parameters.requiredLocalEndpoint = .hostPort(host: NWEndpoint.Host(listenHost), port: NWEndpoint.Port(rawValue: port) ?? .any)
@@ -269,6 +283,12 @@ public final class SyncNWConnector: SyncConnector, SyncCodePairingConnector, @un
                 return true
             }
             guard admitted else { return connection.cancel() }
+            // A routable IPv4 source never reaches the TLS handshake (nor the pairing window); IPv6 needs the local
+            // address too, so it is checked again once ready.
+            guard SyncLocalPath.admits(remote: connection.endpoint, local: nil, partial: true) else {
+                self.lock.withLock { self.pendingHandshakes -= 1 }
+                return connection.cancel()
+            }
             let pending = Once()
             let settle: @Sendable () -> Void = { [weak self] in
                 if pending.claim() { self?.lock.withLock { self?.pendingHandshakes -= 1 } }
@@ -285,7 +305,7 @@ public final class SyncNWConnector: SyncConnector, SyncCodePairingConnector, @un
                     settle()
                     let peer = SyncTLS.peer(of: connection)
                     // The verify block already ran; check again on the finished handshake.
-                    guard let pin = peer.pin, peer.tls13, isAcceptable(pin), let self else {
+                    guard SyncLocalPath.admits(connection), let pin = peer.pin, peer.tls13, isAcceptable(pin), let self else {
                         connection.cancel()
                         return
                     }
@@ -354,6 +374,54 @@ extension SyncTransportError {
         switch self {
         case .untrustedPeer: .unauthorized
         case .closed, .timedOut, .failed: .protocolViolation
+        }
+    }
+}
+
+/// Whether a connection stays on the local network (RFC «Connection lifecycle» 5). Private, loopback and link-local
+/// IPv4 (an IPv4-mapped IPv6 address counts as its IPv4); loopback, link-local and unique-local IPv6; a global IPv6 peer
+/// only when it shares this end's /64 prefix (the same link: SLAAC hosts of one LAN share it, an internet host over
+/// cellular never does). Kotlin twin: `SyncLocalPath` in SyncTlsTransport.kt.
+enum SyncLocalPath {
+    /// On a ready connection. An outbound dial whose resolved address is not reported (a name) is let through: it
+    /// already excludes cellular, and an inbound connection always reports its source address.
+    static func admits(_ connection: NWConnection, outbound: Bool = false) -> Bool {
+        let remote = connection.currentPath?.remoteEndpoint ?? connection.endpoint
+        if outbound, bytes(remote) == nil { return true }
+        return admits(remote: remote, local: connection.currentPath?.localEndpoint)
+    }
+
+    /// `partial`: the local end is not known yet, so a global IPv6 remote is let through for the later full check.
+    static func admits(remote: NWEndpoint, local: NWEndpoint?, partial: Bool = false) -> Bool {
+        guard let r = bytes(remote) else { return false }
+        let l = local.flatMap(bytes)
+        if partial, r.count == 16, l == nil { return admits(remote: r, local: r) }
+        return admits(remote: r, local: l)
+    }
+
+    static func admits(remote: [UInt8], local: [UInt8]?) -> Bool {
+        let r = unmapped(remote)
+        if r.count == 4 {
+            return r[0] == 10 || r[0] == 127 || (r[0] == 172 && (16...31).contains(r[1])) || (r[0] == 192 && r[1] == 168)
+                || (r[0] == 169 && r[1] == 254)
+        }
+        guard r.count == 16 else { return false }
+        let loopback = r[0..<15].allSatisfy { $0 == 0 } && r[15] == 1
+        if loopback || (r[0] == 0xFE && r[1] & 0xC0 == 0x80) || r[0] & 0xFE == 0xFC { return true }
+        guard let l = local.map(unmapped), l.count == 16 else { return false }
+        return r[0..<8] == l[0..<8]
+    }
+
+    private static func unmapped(_ a: [UInt8]) -> [UInt8] {
+        a.count == 16 && a[0..<10].allSatisfy { $0 == 0 } && a[10] == 0xFF && a[11] == 0xFF ? Array(a[12..<16]) : a
+    }
+
+    private static func bytes(_ endpoint: NWEndpoint) -> [UInt8]? {
+        guard case .hostPort(let host, _) = endpoint else { return nil }
+        switch host {
+        case .ipv4(let a): return [UInt8](a.rawValue)
+        case .ipv6(let a): return [UInt8](a.rawValue)
+        default: return nil
         }
     }
 }

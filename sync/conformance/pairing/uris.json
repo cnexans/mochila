@@ -6,14 +6,14 @@
       "app": "libreta",
       "endpoints": [
         [
-          "192.168.1.20",
+          "10.0.0.20",
           5584
         ]
       ],
       "pin": "d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c",
       "challenge": "29f44e21a218cce0382e8ba294b37f27ce61575c240805e6940d96a217573fb0",
       "expires": 1797465600,
-      "uri": "mochila-sync:1?app=libreta&ep=192.168.1.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600"
+      "uri": "mochila-sync:1?app=libreta&ep=10.0.0.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600"
     },
     {
       "name": "lienzo-three-endpoints",
@@ -81,25 +81,25 @@
   "invalid": [
     {
       "name": "other-app",
-      "uri": "mochila-sync:1?app=libreta&ep=192.168.1.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
+      "uri": "mochila-sync:1?app=libreta&ep=10.0.0.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
       "app": "lienzo",
       "error": "wrong_app"
     },
     {
       "name": "version-2",
-      "uri": "mochila-sync:2?app=libreta&ep=192.168.1.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
+      "uri": "mochila-sync:2?app=libreta&ep=10.0.0.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
       "app": "libreta",
       "error": "unsupported_version"
     },
     {
       "name": "version-leading-zero",
-      "uri": "mochila-sync:01?app=libreta&ep=192.168.1.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
+      "uri": "mochila-sync:01?app=libreta&ep=10.0.0.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
       "app": "libreta",
       "error": "malformed"
     },
     {
       "name": "wrong-scheme",
-      "uri": "mochila:1?app=libreta&ep=192.168.1.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
+      "uri": "mochila:1?app=libreta&ep=10.0.0.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
       "app": "libreta",
       "error": "malformed"
     },
@@ -111,85 +111,85 @@
     },
     {
       "name": "reordered",
-      "uri": "mochila-sync:1?ep=192.168.1.20:5584&app=libreta&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
+      "uri": "mochila-sync:1?ep=10.0.0.20:5584&app=libreta&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
       "app": "libreta",
       "error": "malformed"
     },
     {
       "name": "duplicate-parameter",
-      "uri": "mochila-sync:1?app=libreta&ep=192.168.1.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600&exp=1",
+      "uri": "mochila-sync:1?app=libreta&ep=10.0.0.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600&exp=1",
       "app": "libreta",
       "error": "malformed"
     },
     {
       "name": "missing-exp",
-      "uri": "mochila-sync:1?app=libreta&ep=192.168.1.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A",
+      "uri": "mochila-sync:1?app=libreta&ep=10.0.0.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A",
       "app": "libreta",
       "error": "malformed"
     },
     {
       "name": "unknown-parameter",
-      "uri": "mochila-sync:1?app=libreta&ep=192.168.1.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&name=mac&exp=1797465600",
+      "uri": "mochila-sync:1?app=libreta&ep=10.0.0.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&name=mac&exp=1797465600",
       "app": "libreta",
       "error": "malformed"
     },
     {
       "name": "uppercase-pin",
-      "uri": "mochila-sync:1?app=libreta&ep=192.168.1.20:5584&fp=D98921329600E7546FF99BB0232E772E2AC1F02886F6E04CBCBE8DAAFC6C868C&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
+      "uri": "mochila-sync:1?app=libreta&ep=10.0.0.20:5584&fp=D98921329600E7546FF99BB0232E772E2AC1F02886F6E04CBCBE8DAAFC6C868C&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
       "app": "libreta",
       "error": "malformed"
     },
     {
       "name": "short-pin",
-      "uri": "mochila-sync:1?app=libreta&ep=192.168.1.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c86&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
+      "uri": "mochila-sync:1?app=libreta&ep=10.0.0.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c86&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
       "app": "libreta",
       "error": "malformed"
     },
     {
       "name": "challenge-padded",
-      "uri": "mochila-sync:1?app=libreta&ep=192.168.1.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A=&exp=1797465600",
+      "uri": "mochila-sync:1?app=libreta&ep=10.0.0.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A=&exp=1797465600",
       "app": "libreta",
       "error": "malformed"
     },
     {
       "name": "challenge-standard-alphabet",
-      "uri": "mochila-sync:1?app=libreta&ep=192.168.1.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=+fROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
+      "uri": "mochila-sync:1?app=libreta&ep=10.0.0.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=+fROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
       "app": "libreta",
       "error": "malformed"
     },
     {
       "name": "challenge-noncanonical-tail",
-      "uri": "mochila-sync:1?app=libreta&ep=192.168.1.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB&exp=1797465600",
+      "uri": "mochila-sync:1?app=libreta&ep=10.0.0.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB&exp=1797465600",
       "app": "libreta",
       "error": "malformed"
     },
     {
       "name": "challenge-16-bytes",
-      "uri": "mochila-sync:1?app=libreta&ep=192.168.1.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_Jw&exp=1797465600",
+      "uri": "mochila-sync:1?app=libreta&ep=10.0.0.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_Jw&exp=1797465600",
       "app": "libreta",
       "error": "malformed"
     },
     {
       "name": "port-zero",
-      "uri": "mochila-sync:1?app=libreta&ep=192.168.1.20:0&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
+      "uri": "mochila-sync:1?app=libreta&ep=10.0.0.20:0&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
       "app": "libreta",
       "error": "malformed"
     },
     {
       "name": "port-too-large",
-      "uri": "mochila-sync:1?app=libreta&ep=192.168.1.20:65536&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
+      "uri": "mochila-sync:1?app=libreta&ep=10.0.0.20:65536&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
       "app": "libreta",
       "error": "malformed"
     },
     {
       "name": "port-leading-zero",
-      "uri": "mochila-sync:1?app=libreta&ep=192.168.1.20:05584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
+      "uri": "mochila-sync:1?app=libreta&ep=10.0.0.20:05584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
       "app": "libreta",
       "error": "malformed"
     },
     {
       "name": "no-port",
-      "uri": "mochila-sync:1?app=libreta&ep=192.168.1.20&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
+      "uri": "mochila-sync:1?app=libreta&ep=10.0.0.20&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
       "app": "libreta",
       "error": "malformed"
     },
@@ -225,25 +225,25 @@
     },
     {
       "name": "empty-endpoint",
-      "uri": "mochila-sync:1?app=libreta&ep=192.168.1.20:5584,&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
+      "uri": "mochila-sync:1?app=libreta&ep=10.0.0.20:5584,&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
       "app": "libreta",
       "error": "malformed"
     },
     {
       "name": "exp-negative",
-      "uri": "mochila-sync:1?app=libreta&ep=192.168.1.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=-1",
+      "uri": "mochila-sync:1?app=libreta&ep=10.0.0.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=-1",
       "app": "libreta",
       "error": "malformed"
     },
     {
       "name": "exp-leading-zero",
-      "uri": "mochila-sync:1?app=libreta&ep=192.168.1.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=01797465600",
+      "uri": "mochila-sync:1?app=libreta&ep=10.0.0.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=01797465600",
       "app": "libreta",
       "error": "malformed"
     },
     {
       "name": "bad-app",
-      "uri": "mochila-sync:1?app=Libreta&ep=192.168.1.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
+      "uri": "mochila-sync:1?app=Libreta&ep=10.0.0.20:5584&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
       "app": "libreta",
       "error": "malformed"
     },
@@ -285,7 +285,7 @@
     },
     {
       "name": "public-alternate",
-      "uri": "mochila-sync:1?app=libreta&ep=192.168.1.20:5584,8.8.8.8:443&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
+      "uri": "mochila-sync:1?app=libreta&ep=10.0.0.20:5584,8.8.8.8:443&fp=d98921329600e7546ff99bb0232e772e2ac1f02886f6e04cbcbe8daafc6c868c&ch=KfROIaIYzOA4LouilLN_J85hV1wkCAXmlA2WohdXP7A&exp=1797465600",
       "app": "libreta",
       "error": "malformed"
     },

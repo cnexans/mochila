@@ -112,6 +112,17 @@ class RedactionAndCountersTests(unittest.TestCase):
         for secret in ("9f86d081", "123e4567", "192.0.2", "mochila-sync:1?"):
             self.assertNotIn(secret, r)
 
+    def test_redact_hides_registered_device_names(self):
+        o.register_names("Mac de Ana Ejemplo", "ana-mac")
+        try:
+            r = o.redact("waitUpToDate {\"title\": \"Al día con Mac de Ana Ejemplo\"} host ana-mac.local")
+            self.assertNotIn("Ana", r)
+            self.assertNotIn("ana-mac", r)
+            self.assertIn("<device>", r)
+            self.assertEqual(o.redact_names("A=mac capacity Mac de Ana Ejemplo · 3 MB"), "A=mac capacity <device> · 3 MB")
+        finally:
+            o._NAMES.clear()
+
     def test_document_bytes_takes_the_last_session(self):
         log = "sync session end=done bytesIn=10 bytesOut=5\nsync round outcome=success\nsync session end=done bytesIn=0 bytesOut=0\n"
         self.assertEqual(o.document_bytes(log), 0)

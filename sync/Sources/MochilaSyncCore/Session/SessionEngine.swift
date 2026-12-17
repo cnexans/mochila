@@ -519,6 +519,13 @@ final class SessionRunner {
                     for e in rootEntries where e.kind != .document {
                         guard proposed.roots.first(where: { $0.id == e.id })?.recursive == true else { throw bad }
                     }
+                    // A proposed root that names something on this device must declare its local kind: approving it
+                    // shares this device's content under that ID too, so a peer cannot relabel the library or a local
+                    // folder as an innocuous item (RFC «Bilateral grants»).
+                    let local = try adapter.roots()
+                    for e in rootEntries {
+                        if let l = local.first(where: { $0.id == e.id }), l.kind != e.kind { throw bad }
+                    }
                     st.proposal = (s.epoch, proposed.roots, rootEntries)
                     rootEntries = []
                     rootsDone = false

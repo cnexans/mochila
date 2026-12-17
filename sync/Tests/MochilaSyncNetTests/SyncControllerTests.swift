@@ -4,7 +4,7 @@ import MochilaSyncCore
 import XCTest
 
 /// Counts every network entry point of a real localhost TLS connector.
-final class RecordingConnector: SyncCodePairingConnector, @unchecked Sendable {
+final class RecordingConnector: SyncCodePairingConnector, SyncDisconnectingConnector, @unchecked Sendable {
     let base: SyncNWConnector
     private let lock = NSLock()
     private var calls: [String: Int] = [:]
@@ -20,6 +20,15 @@ final class RecordingConnector: SyncCodePairingConnector, @unchecked Sendable {
     func connect(to endpoint: SyncEndpoint, pin: SHA256Hex) async throws -> SyncTransport {
         bump("connect")
         return try await base.connect(to: endpoint, pin: pin)
+    }
+
+    private var dropped: [SHA256Hex] = []
+    /// Pins whose connections the controller closed.
+    var disconnected: [SHA256Hex] { lock.withLock { dropped } }
+
+    func disconnect(pin: SHA256Hex) {
+        lock.withLock { dropped.append(pin) }
+        base.disconnect(pin: pin)
     }
 
     func connectForCodePairing(to endpoint: SyncEndpoint) async throws -> SyncTransport {
@@ -133,6 +142,67 @@ final class SyncControllerTests: XCTestCase {
         let d = try Device(name: name, network: network, library: .random())
         devices.append(d)
         return d
+    }
+
+    /// Security round 1: a re-pair that replaces an installation's key also closes what still runs under the old key
+    /// (Kotlin already disconnected it), not only its rows.
+    func testARePairThatReplacesAKeyClosesTheOldKeysConnections() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let mac = try device("Mac", network), pad = try device("iPad", network)
+        for d in [mac, pad] {
+            d.controller.setActive(true)
+            await d.controller.perform(.setEnabled(true))
+        }
+        func pair(_ scanner: Device) async throws {
+            await mac.controller.perform(.startPairing(.showQR))
+            try await eventually("QR") { if case .showingQR = mac.controller.state.pairing { true } else { false } }
+            guard case .showingQR(let text, _) = mac.controller.state.pairing else { return XCTFail() }
+            await scanner.controller.perform(.startPairing(.scannedQR(try SyncPairingURI.decode(text, app: "fake"))))
+            for d in [mac, scanner] {
+                try await eventually("device approval") { if case .approvingPeer = d.controller.state.pairing { true } else { false } }
+            }
+            await mac.controller.perform(.confirmCode(true))
+            await scanner.controller.perform(.confirmCode(true))
+            try await eventually("paired") { if case .paired = mac.controller.state.pairing { true } else { false } }
+        }
+        try await pair(pad)
+        let old = try XCTUnwrap(mac.controller.state.devices.first?.pin)
+        let installation = try SQLSyncStore(sql: pad.sql).installation()
+        pad.stop()
+        // The same installation comes back with a new key (a reinstall that kept the library).
+        let again = try device("iPad", network)
+        try SQLSyncStore(sql: again.sql).enable(installation: installation)
+        again.controller.setActive(true)
+        await again.controller.perform(.setEnabled(true))
+        try await pair(again)
+        XCTAssertEqual(mac.controller.state.devices.count, 1)
+        XCTAssertNotEqual(mac.controller.state.devices.first?.pin, old)
+        XCTAssertTrue(mac.connector?.disconnected.contains(old) ?? false, "the old key's connections are closed")
+        XCTAssertTrue(mac.controller.state.errors.contains { $0.code == .keyChanged })
+    }
+
+    /// Security round 1: an entitled build that finds no identity in the data-protection keychain never adopts a
+    /// login-keychain item (one another local process could plant); only a missing entitlement falls back.
+    func testOnlyAMissingEntitlementFallsBackToTheLoginKeychain() {
+        XCTAssertFalse(SyncKeychainKeyStorage.fallsBackToLoginKeychain(after: errSecItemNotFound))
+        XCTAssertTrue(SyncKeychainKeyStorage.fallsBackToLoginKeychain(after: errSecMissingEntitlement))
+        XCTAssertFalse(SyncKeychainKeyStorage.fallsBackToLoginKeychain(after: errSecSuccess))
+    }
+
+    /// Security round: a peer's title and kind never describe content of this device. The library ID labelled as a
+    /// folder is refused; under its real kind it reads «Toda la biblioteca»; a local document keeps its own title.
+    func testAPeerCannotRelabelLocalContentInItsProposal() {
+        let library = WireUUID.random(), doc = WireUUID.random(), remote = WireUUID.random()
+        let local = [SyncRoot(id: library, kind: .library, title: "Biblioteca", parent: nil, bytes: 0),
+                     SyncRoot(id: doc, kind: .document, title: "Diario", parent: library, bytes: 10)]
+        XCTAssertNil(SyncController.incomingItems([.init(id: library, kind: .folder, title: "Fotos del viaje")], local: local))
+        XCTAssertNil(SyncController.incomingItems([.init(id: doc, kind: .folder, title: "Fotos")], local: local))
+        let items = SyncController.incomingItems([.init(id: library, kind: .library, title: "Fotos del viaje"),
+                                                  .init(id: doc, kind: .document, title: "Fotos"),
+                                                  .init(id: remote, kind: .document, title: "Recetas", bytes: 5)], local: local)
+        XCTAssertEqual(items?.map(\.title), ["Toda la biblioteca", "Diario (\(SyncController.alsoHere))", "Recetas"])
+        XCTAssertEqual(items?.map(\.kind), [.library, .document, .document])
+        XCTAssertFalse(items?.contains { $0.title.contains("Fotos") } ?? true)
     }
 
     /// RFC «Consent and lifecycle»: before consent no identity, no tables, no browse, advertise or listen, even in the
@@ -358,8 +428,9 @@ final class SyncControllerTests: XCTestCase {
             guard case .comparingCode(let a, let aPeer) = mac.controller.state.pairing,
                   case .comparingCode(let b, let bPeer) = other.controller.state.pairing else { return XCTFail() }
             XCTAssertEqual(a, b, "both screens show the same code")
-            XCTAssertEqual(aPeer, "Mac de estudio")
-            XCTAssertEqual(bPeer, "Mac")
+            // Security round 1: device names travel only after both confirmations; the comparison shows the platform.
+            XCTAssertEqual(aPeer, SyncPairingSession.genericName(.mac))
+            XCTAssertEqual(bPeer, SyncPairingSession.genericName(.mac))
             XCTAssertEqual(try SQLSyncStore(sql: mac.sql).peers(), [], "nothing is trusted before both confirm")
             await mac.controller.perform(.confirmCode(true))
             await other.controller.perform(.confirmCode(confirmed))
@@ -428,8 +499,9 @@ final class SyncControllerTests: XCTestCase {
             guard case .comparingCode(let a, let nameA) = mac.controller.state.pairing,
                   case .comparingCode(let b, let nameB) = pad.controller.state.pairing else { return XCTFail() }
             XCTAssertEqual(a, b, "both screens show the same code")
-            XCTAssertEqual(nameA, "iPad")
-            XCTAssertEqual(nameB, "Mac")
+            // Both fakes run on platform .mac; the real names arrive only after both confirmations (checked below).
+            XCTAssertEqual(nameA, SyncPairingSession.genericName(.mac))
+            XCTAssertEqual(nameB, SyncPairingSession.genericName(.mac))
             XCTAssertEqual(mac.controller.state.devices, [], "nothing is trusted before both confirm")
             await mac.controller.perform(.confirmCode(true))
             await pad.controller.perform(.confirmCode(accept))

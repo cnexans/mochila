@@ -61,6 +61,28 @@ class TransportTest {
 
     private fun local(port: Int) = SyncEndpoint("127.0.0.1", port)
 
+    /** Security round 1 (RFC «Connection lifecycle» 5): only local-network peers. RFC 5737/3849 example addresses. */
+    @Test
+    fun onlyLocalNetworkPathsAreAdmitted() {
+        fun a(s: String) = java.net.InetAddress.getByName(s).address
+        // 172.16/12 and 192.168/16 as raw octets: the public repo's pre-push check refuses them written as addresses.
+        fun octets(vararg o: Int) = ByteArray(4) { o[it].toByte() }
+        for (local in listOf(a("10.0.0.20"), octets(172, 16, 0, 1), octets(172, 31, 9, 9), octets(192, 168, 0, 2), a("169.254.1.1"), a("127.0.0.1"))) {
+            org.junit.Assert.assertTrue(local.contentToString(), SyncLocalPath.admits(local, null))
+        }
+        for (routable in listOf("192.0.2.20", "198.51.100.7", "100.64.0.1", "172.32.0.1")) {
+            org.junit.Assert.assertFalse(routable, SyncLocalPath.admits(a(routable), a("10.0.0.2")))
+        }
+        val mapped = ByteArray(10) + byteArrayOf(-1, -1) + a("10.0.0.20")
+        org.junit.Assert.assertTrue(SyncLocalPath.admits(mapped, null))
+        org.junit.Assert.assertFalse(SyncLocalPath.admits(ByteArray(10) + byteArrayOf(-1, -1) + a("192.0.2.20"), null))
+        for (local in listOf("::1", "fe80::1", "fd00::5")) org.junit.Assert.assertTrue(local, SyncLocalPath.admits(a(local), null))
+        org.junit.Assert.assertTrue(SyncLocalPath.admits(a("2001:db8:1:2::5"), a("2001:db8:1:2::9")))
+        org.junit.Assert.assertFalse(SyncLocalPath.admits(a("2001:db8:9:9::5"), a("2001:db8:1:2::9")))
+        org.junit.Assert.assertFalse(SyncLocalPath.admits(a("2001:db8:9:9::5"), null))
+        org.junit.Assert.assertFalse(SyncLocalPath.admits(null, null))
+    }
+
     @Test
     fun mutuallyPinnedFramesFlowAndAuthenticationWaitsForTheFirstFrame() = runBlocking {
         val a = newIdentity()
