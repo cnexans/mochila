@@ -57,6 +57,18 @@ extension LibretaStore {
         try write { _ = try db.run("UPDATE sync_tracking SET enabled = 0") }
     }
 
+    /// Runs `body` in one write with the change triggers off, restoring the flag after: for writes a received
+    /// revision implies but that are not local edits (a remote folder delete moving its live children to the parent
+    /// first). Marks already present stay, so concurrent local work is still captured.
+    @_spi(Sync) public func syncUntracked<T>(_ body: () throws -> T) throws -> T {
+        try write {
+            let was = try db.queryOne("SELECT enabled FROM sync_tracking")?.int64("enabled") ?? 0
+            try db.run("UPDATE sync_tracking SET enabled = 0")
+            defer { _ = try? db.run("UPDATE sync_tracking SET enabled = \(was == 0 ? 0 : 1)") }
+            return try body()
+        }
+    }
+
     /// The last committed generation. Rows written by raw SQL outside `write` are stamped at the next write.
     @_spi(Sync) public func syncGeneration() throws -> Int64 {
         try read { try db.queryOne("SELECT value FROM sync_generation")?.int64("value") ?? 0 }

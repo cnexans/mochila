@@ -18,6 +18,7 @@ import dev.libreta.core.syncApplyFolder
 import dev.libreta.core.syncApplyNotebook
 import dev.libreta.core.syncHasAsset
 import dev.libreta.core.syncLiveDocuments
+import dev.libreta.core.syncUntracked
 import dev.libreta.core.syncStoreIncomingAssets
 import dev.libreta.core.syncTypeID
 import dev.libreta.core.trashFolder
@@ -278,9 +279,10 @@ class LibretaSyncApplier(val exporter: LibretaSyncExporter, var probe: LibretaDi
         val folders = ArrayList<String>()
         val decoded = if (m.kind == SyncHeadKind.DELETE || m.kind == SyncHeadKind.EXIT) null else decode(revision)
         try {
-            store.write {
+            // Untracked: the received revision or writes implied by it, never a local edit (Swift twin documents why).
+            store.syncUntracked {
                 if (decoded == null) {
-                    val (kind, local) = exporter.native(m.doc) ?: return@write
+                    val (kind, local) = exporter.native(m.doc) ?: return@syncUntracked
                     when (kind) {
                         SyncDocumentKind.FOLDER -> trashFolderAlone(local, notebooks, folders)
                         SyncDocumentKind.NOTEBOOK -> if (store.notebook(local)?.deletedAt == null && store.notebook(local) != null) {
@@ -288,7 +290,7 @@ class LibretaSyncApplier(val exporter: LibretaSyncExporter, var probe: LibretaDi
                             notebooks += local
                         }
                     }
-                    return@write
+                    return@syncUntracked
                 }
                 when (decoded.kind) {
                     SyncDocumentKind.FOLDER -> {

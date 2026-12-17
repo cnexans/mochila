@@ -63,6 +63,22 @@ fun LibretaStore.disableSyncTracking() {
     write { db.run("UPDATE sync_tracking SET enabled = 0") }
 }
 
+/**
+ * Runs [body] in one write with the change triggers off, restoring the flag after: for writes a received revision
+ * implies but that are not local edits (a remote folder delete moving its live children to the parent first). Marks
+ * already present stay, so concurrent local work is still captured.
+ */
+@LibretaSyncApi
+fun <T> LibretaStore.syncUntracked(body: () -> T): T = write {
+    val was = db.queryOne("SELECT enabled FROM sync_tracking")?.long("enabled") ?: 0L
+    db.run("UPDATE sync_tracking SET enabled = 0")
+    try {
+        body()
+    } finally {
+        db.run("UPDATE sync_tracking SET enabled = ?", was)
+    }
+}
+
 /** The last committed generation. */
 @LibretaSyncApi
 fun LibretaStore.syncGeneration(): Long = read { db.queryOne("SELECT value FROM sync_generation")?.long("value") ?: 0L }

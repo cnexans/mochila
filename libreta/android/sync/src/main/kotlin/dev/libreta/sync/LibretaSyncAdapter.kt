@@ -9,6 +9,7 @@ import dev.libreta.core.enableSyncTracking
 import dev.libreta.core.folder
 import dev.libreta.core.isSyncTrackingEnabled
 import dev.libreta.core.notebook
+import dev.libreta.core.syncAllDocuments
 import dev.libreta.core.syncCreateAdapterTables
 import dev.libreta.core.syncGeneration
 import dev.libreta.core.syncHasAsset
@@ -81,6 +82,33 @@ class LibretaSyncAdapter(
 
     override fun roots(): List<SyncRoot> = exporter.roots()
     override fun documents(roots: List<SyncMessage.SubscribeRoot>): List<WireUuid> = exporter.documents(roots)
+
+    /** Containers before contents, contents' deletions before their folder's (Swift twin documents it). */
+    override fun planOrder(docs: List<WireUuid>): List<WireUuid> {
+        val (folders, notebooks) = store.syncAllDocuments()
+        val folderById = folders.associateBy { it.id }
+        val trashedNotebooks = notebooks.filter { it.deletedAt != null }.map { it.id }.toSet()
+        fun depth(id: String): Int {
+            var d = 0
+            var current: String? = id
+            while (current != null && d < 64) {
+                d += 1
+                current = folderById[current]?.parentId
+            }
+            return d
+        }
+        data class Key(val group: Int, val depth: Int, val index: Int, val doc: WireUuid)
+        val keyed = docs.mapIndexed { i, doc ->
+            val native = exporter.native(doc)
+            when {
+                native == null -> Key(2, 0, i, doc)
+                native.first == SyncDocumentKind.FOLDER ->
+                    if (folderById[native.second]?.deletedAt == null) Key(0, depth(native.second), i, doc) else Key(3, -depth(native.second), i, doc)
+                else -> Key(if (native.second in trashedNotebooks) 2 else 1, 0, i, doc)
+            }
+        }
+        return keyed.sortedWith(compareBy({ it.group }, { it.depth }, { it.index })).map { it.doc }
+    }
 
     override fun title(doc: WireUuid): String? {
         val (kind, local) = exporter.native(doc) ?: return null

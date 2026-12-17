@@ -237,7 +237,11 @@ public final class LibretaSyncApplier {
         var change = LibretaSyncChange(notebooks: [], folders: [])
         let decoded: Decoded? = m.kind == .delete || m.kind == .exit ? nil : try decode(revision)
         do {
-            try store.write {
+            // Untracked: everything written here is the received revision or implied by it (adopting a waiting
+            // notebook, detaching a deleted folder's children), never a local edit. The engine rechecks the generation
+            // before each apply, so tracked derived writes became local revisions that held later plans of the same
+            // round (STALE_BASE). Marks already present stay, so concurrent local work is still captured.
+            try store.syncUntracked {
                 switch m.kind {
                 case .delete, .exit:
                     guard let (kind, local) = try exporter.native(doc: m.doc) else { return }

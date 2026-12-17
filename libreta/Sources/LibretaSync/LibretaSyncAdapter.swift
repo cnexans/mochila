@@ -58,6 +58,33 @@ public final class LibretaSyncAdapter: SyncAdapter {
     public func roots() throws -> [SyncRoot] { try exporter.roots() }
     public func documents(in roots: [SyncMessage.SubscribeRoot]) throws -> [WireUUID] { try exporter.documents(in: roots) }
 
+    /// Live folders first, parents before children, then live notebooks; deleted notebooks next and deleted folders
+    /// last, deepest first. A receiver applies plans in this order, so a notebook never waits for a folder of the same
+    /// round (which the commit-time scope check would refuse) and a deleted folder's children arrive as their own
+    /// deletes before the folder's (RFC «Deletion and restore»).
+    public func planOrder(_ docs: [WireUUID]) throws -> [WireUUID] {
+        let (folders, notebooks) = try store.syncAllDocuments()
+        let folderByID = Dictionary(folders.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let trashedNotebooks = Set(notebooks.filter { $0.deletedAt != nil }.map(\.id))
+        func depth(_ id: String) -> Int {
+            var d = 0, current: String? = id
+            while let c = current, d < 64 { d += 1; current = folderByID[c]?.parentId }
+            return d
+        }
+        var keyed: [(group: Int, depth: Int, index: Int, doc: WireUUID)] = []
+        for (i, doc) in docs.enumerated() {
+            switch try exporter.native(doc: doc) {
+            case (.folder, let local)?:
+                if folderByID[local]?.deletedAt == nil { keyed.append((0, depth(local), i, doc)) } else { keyed.append((3, -depth(local), i, doc)) }
+            case (.notebook, let local)?:
+                keyed.append((trashedNotebooks.contains(local) ? 2 : 1, 0, i, doc))
+            case nil:
+                keyed.append((2, 0, i, doc))
+            }
+        }
+        return keyed.sorted { ($0.group, $0.depth, $0.index) < ($1.group, $1.depth, $1.index) }.map(\.doc)
+    }
+
     public func title(doc: WireUUID) throws -> String? {
         guard let (kind, local) = try exporter.native(doc: doc) else { return nil }
         switch kind {
