@@ -84,9 +84,16 @@ fun QrScanner(onText: (String) -> Unit, onCancel: () -> Unit) {
     }
     var denied by remember { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it; denied = !it }
+    // camera.any is not required by the manifest: a device without a usable camera, or one that fails to bind, says
+    // so instead of a blank preview.
+    var unavailable by remember { mutableStateOf(!context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) }
+    if (unavailable) {
+        ScannerUnavailable(onCancel)
+        return
+    }
     LaunchedEffect(Unit) { if (!granted) ask.launch(Manifest.permission.CAMERA) }
     Column {
-        if (granted) CameraPreview(onText)
+        if (granted) CameraPreview(onText) { unavailable = true }
         if (denied) Text(
             "Sin acceso a la cámara. Permití la cámara en Ajustes o mostrá el código QR en este dispositivo.",
             Modifier.testTag("sync.cameraDenied"),
@@ -96,7 +103,7 @@ fun QrScanner(onText: (String) -> Unit, onCancel: () -> Unit) {
 }
 
 @Composable
-private fun CameraPreview(onText: (String) -> Unit) {
+private fun CameraPreview(onText: (String) -> Unit, onUnavailable: () -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val executor = remember { Executors.newSingleThreadExecutor() }
@@ -125,8 +132,11 @@ private fun CameraPreview(onText: (String) -> Unit) {
                 }
                 runCatching {
                     provider.unbindAll()
-                    provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
-                }
+                    // The back camera when there is one, else any (camera.any: some tablets have only a front one).
+                    val selector = listOf(CameraSelector.DEFAULT_BACK_CAMERA, CameraSelector.DEFAULT_FRONT_CAMERA)
+                        .firstOrNull { runCatching { provider.hasCamera(it) }.getOrDefault(false) } ?: error("no camera")
+                    provider.bindToLifecycle(owner, selector, preview, analysis)
+                }.onFailure { onUnavailable() }
             }, ContextCompat.getMainExecutor(ctx))
             view
         },

@@ -8,6 +8,7 @@ import dev.mochila.sync.SyncProposalState
 import dev.mochila.sync.SyncRootKind
 import dev.mochila.sync.SyncSelectionItem
 import dev.mochila.sync.SyncServiceState
+import dev.mochila.sync.WireUuid
 import kotlin.math.ceil
 
 /**
@@ -68,7 +69,8 @@ object SyncText {
     fun headline(d: SyncDeviceSummary, paused: Boolean): String = when (d.status) {
         SyncDeviceSummary.Status.UpToDate -> if (paused) "Sincronización en pausa" else "Al día con ${d.name}"
         is SyncDeviceSummary.Status.Syncing -> "Sincronizando…"
-        is SyncDeviceSummary.Status.Pending -> if (paused) "Sincronización en pausa" else "Cambios pendientes"
+        // As the prototype and Apple: pending changes win over the pause in the title.
+        is SyncDeviceSummary.Status.Pending -> "Cambios pendientes"
         SyncDeviceSummary.Status.Unreachable -> "${d.name} está sin conexión"
         SyncDeviceSummary.Status.AwaitingApproval -> "Confirmar en ${d.name}"
         SyncDeviceSummary.Status.NoSelection -> "${d.name} vinculado"
@@ -99,8 +101,56 @@ object SyncText {
                 SyncRootKind.DOCUMENT -> it.title
             }
         }
-        return "$names. Los cambios se sincronizarán en ambos sentidos. Después, aprobá también en ${p.peerName}. Podés revocar el acceso en cualquiera de los dispositivos."
+        // A proposal the peer made is already approved there: no second approval to ask for.
+        val then = if (p.approvedRemotely) "" else " Después, aprobá también en ${p.peerName}."
+        return "$names. Los cambios se sincronizarán en ambos sentidos.$then Podés revocar el acceso en cualquiera de los dispositivos."
     }
+
+    /**
+     * Whether the draft grants anything the pair's active grant ([granted] roots) does not cover: an item neither
+     * granted nor under a granted ancestor. Narrowing never expands.
+     */
+    fun expands(items: List<SyncSelectionItem>, granted: Set<WireUuid>): Boolean {
+        val byId = items.associateBy { it.id }
+        return items.any { item ->
+            item.selected && item.id !in granted && generateSequence(item.parent) { byId[it]?.parent }.take(64).none { it in granted }
+        }
+    }
+
+    /**
+     * Whether saving needs «Revisar acceso» and its scope dialog: a peer's proposal always does (this screen approves
+     * the exact selection), and so does anything beyond the active grant. A narrowing is saved at once (prototype
+     * save(), RFC «Bilateral grants»).
+     */
+    fun needsReview(p: SyncProposalState, granted: Set<WireUuid>): Boolean =
+        (p.approvedRemotely && !p.approvedLocally) || expands(p.incoming + p.outgoing, granted)
+
+    const val NO_ACCESS = "Sin acceso a documentos"
+    const val EMPTY_SCOPE = "Sin acceso a documentos. Las copias locales se conservan."
+    const val COMPLETED = "Sincronización completada."
+
+    /** «Contenido sincronizado» as the prototype names it: «Toda la biblioteca», the one folder, «Selección individual». */
+    fun scopeName(roots: List<SyncSelectionItem>): String = when {
+        roots.isEmpty() -> NO_ACCESS
+        roots.any { it.kind == SyncRootKind.LIBRARY } -> "Toda la biblioteca"
+        roots.size == 1 && roots[0].kind == SyncRootKind.FOLDER -> roots[0].title
+        else -> "Selección individual"
+    }
+
+    /** «Sincronización completada.» when a round ends with the pair up to date. */
+    fun completion(old: SyncDeviceSummary.Status, new: SyncDeviceSummary.Status): String? =
+        if (old is SyncDeviceSummary.Status.Syncing && new == SyncDeviceSummary.Status.UpToDate) COMPLETED else null
+
+    /** «iPad propone sincronizar: …» above a peer's proposal. */
+    fun proposalNotice(p: SyncProposalState): String {
+        val names = confirmScope(p).substringBefore(". Los cambios")
+        return "${p.peerName} propone sincronizar: $names. Revisá y aprobá la misma selección."
+    }
+
+    /** The scanner fallback; code pairing is offered only while it is enabled. */
+    fun scannerUnavailable(codePairing: Boolean) =
+        "Este dispositivo no puede escanear códigos QR. Mostrá el código QR en este dispositivo y escanealo desde el otro" +
+            (if (codePairing) ", o compará un código numérico." else ".")
 
     fun percent(bytes: Long, of: Long): Int = if (of <= 0) 0 else ((bytes * 100) / of).toInt().coerceIn(0, 100)
 
