@@ -25,6 +25,8 @@ dependencies {
     api(project(":core"))
     api("dev.mochila:sync-core")
     testImplementation(libs.junit)
+    // SyncInteropTest: TLS sessions with the Swift CLI (JSSE transport); the adapter itself never links it.
+    testImplementation("dev.mochila:sync-net")
 }
 
 tasks.test {

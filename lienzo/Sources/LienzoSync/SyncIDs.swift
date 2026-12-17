@@ -64,6 +64,14 @@ public final class LienzoSyncIDs {
         )
         """,
         "CREATE UNIQUE INDEX IF NOT EXISTS lienzo_sync_ids_logical ON lienzo_sync_ids(kind, logical)",
+        // Declared parent (local IDs) of each received board: a child that arrives before its parent stays detached
+        // until the parent's ownership card adopts it, and still belongs to the parent's recursive scope meanwhile.
+        """
+        CREATE TABLE IF NOT EXISTS lienzo_sync_parents (
+            board TEXT PRIMARY KEY,
+            parent TEXT NOT NULL
+        )
+        """,
         """
         CREATE TABLE IF NOT EXISTS lienzo_sync_objects (
             hash TEXT PRIMARY KEY,
@@ -102,6 +110,51 @@ public final class LienzoSyncIDs {
             try store.syncExecute("INSERT INTO lienzo_sync_ids (kind, local, logical) VALUES (?, ?, ?)",
                                   [.text(kind.rawValue), .text(local), .text(logical.string)])
         }
+    }
+
+    // MARK: Declared parents of received boards
+
+    func setDeclaredParent(board: String, parent: String?) throws {
+        if let parent {
+            try store.syncExecute("INSERT OR REPLACE INTO lienzo_sync_parents (board, parent) VALUES (?, ?)", [.text(board), .text(parent)])
+        } else {
+            try store.syncExecute("DELETE FROM lienzo_sync_parents WHERE board = ?", [.text(board)])
+        }
+    }
+
+    func declaredParent(of board: String) throws -> String? {
+        try store.syncQuery("SELECT parent FROM lienzo_sync_parents WHERE board = ?", [.text(board)])
+            .first.flatMap { if case .text(let s)? = $0.values.first { return s } else { return nil } }
+    }
+
+    /// Boards under `board` in a recursive selection: live descendants, detached boards that declared it (or one of
+    /// those) as their parent and wait for adoption, and children its board cards own that have not arrived yet
+    /// (mapped, no row), with their own descendants.
+    public func scopeDescendants(of board: String) throws -> [String] {
+        var out: [String] = []
+        var seen: Set<String> = [board]
+        var queue = [board]
+        while !queue.isEmpty {
+            let b = queue.removeFirst()
+            var next = try store.descendantIds(of: b)
+            next += try store.syncQuery("""
+                SELECT p.board FROM lienzo_sync_parents p JOIN boards x ON x.id = p.board
+                WHERE p.parent = ? AND x.parent_id IS NULL AND x.deleted = 0 ORDER BY p.board
+                """, [.text(b)]).compactMap { if case .text(let s)? = $0.values.first { return s } else { return nil } }
+            next += try store.syncQuery("""
+                SELECT DISTINCT json_extract(i.content, '$.linkedBoardId') FROM items i JOIN lienzo_sync_ids m
+                  ON m.kind = 'board' AND m.local = json_extract(i.content, '$.linkedBoardId')
+                WHERE i.board_id = ? AND i.kind = 'board' AND i.deleted = 0
+                  AND NOT EXISTS (SELECT 1 FROM boards x WHERE x.id = m.local)
+                ORDER BY 1
+                """, [.text(b)]).compactMap { if case .text(let s)? = $0.values.first { return s } else { return nil } }
+            for c in next where !seen.contains(c) {
+                seen.insert(c)
+                out.append(c)
+                queue.append(c)
+            }
+        }
+        return out
     }
 
     // MARK: Record payloads kept for `readObject` (small; assets live in the library's assets directory)

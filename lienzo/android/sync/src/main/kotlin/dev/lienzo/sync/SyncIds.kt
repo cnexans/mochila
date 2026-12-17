@@ -39,6 +39,52 @@ class LienzoSyncIds(val store: LienzoStore) {
         }
     }
 
+    // Declared parents of received boards (twin of SyncIDs.swift).
+
+    internal fun setDeclaredParent(board: String, parent: String?) {
+        if (parent != null) {
+            store.syncExecute("INSERT OR REPLACE INTO lienzo_sync_parents (board, parent) VALUES (?, ?)", listOf(board, parent))
+        } else {
+            store.syncExecute("DELETE FROM lienzo_sync_parents WHERE board = ?", listOf(board))
+        }
+    }
+
+    internal fun declaredParent(board: String): String? =
+        store.syncQuery("SELECT parent FROM lienzo_sync_parents WHERE board = ?", listOf(board)).firstOrNull()?.values?.firstOrNull() as? String
+
+    /**
+     * Boards under [board] in a recursive selection: live descendants, detached boards that declared it (or one of those)
+     * as their parent and wait for adoption, and children its board cards own that have not arrived yet (mapped, no
+     * row), with their own descendants.
+     */
+    fun scopeDescendants(board: String): List<String> {
+        val out = ArrayList<String>()
+        val seen = hashSetOf(board)
+        val queue = ArrayDeque(listOf(board))
+        while (queue.isNotEmpty()) {
+            val b = queue.removeFirst()
+            val next = ArrayList(store.descendantIds(b))
+            next += store.syncQuery(
+                "SELECT p.board FROM lienzo_sync_parents p JOIN boards x ON x.id = p.board\n" +
+                    "WHERE p.parent = ? AND x.parent_id IS NULL AND x.deleted = 0 ORDER BY p.board",
+                listOf(b),
+            ).mapNotNull { it.values.firstOrNull() as? String }
+            next += store.syncQuery(
+                "SELECT DISTINCT json_extract(i.content, '$.linkedBoardId') FROM items i JOIN lienzo_sync_ids m\n" +
+                    "  ON m.kind = 'board' AND m.local = json_extract(i.content, '$.linkedBoardId')\n" +
+                    "WHERE i.board_id = ? AND i.kind = 'board' AND i.deleted = 0\n" +
+                    "  AND NOT EXISTS (SELECT 1 FROM boards x WHERE x.id = m.local)\n" +
+                    "ORDER BY 1",
+                listOf(b),
+            ).mapNotNull { it.values.firstOrNull() as? String }
+            for (c in next) if (seen.add(c)) {
+                out += c
+                queue += c
+            }
+        }
+        return out
+    }
+
     internal fun saveObject(hash: Sha256Hex, data: ByteArray) {
         store.syncExecute("INSERT OR IGNORE INTO lienzo_sync_objects (hash, data) VALUES (?, ?)", listOf(hash.value, data))
     }
@@ -50,6 +96,7 @@ class LienzoSyncIds(val store: LienzoStore) {
         val SCHEMA = listOf(
             "CREATE TABLE IF NOT EXISTS lienzo_sync_ids (\n    kind TEXT NOT NULL,\n    local TEXT NOT NULL,\n    logical TEXT NOT NULL,\n    PRIMARY KEY (kind, local)\n)",
             "CREATE UNIQUE INDEX IF NOT EXISTS lienzo_sync_ids_logical ON lienzo_sync_ids(kind, logical)",
+            "CREATE TABLE IF NOT EXISTS lienzo_sync_parents (\n    board TEXT PRIMARY KEY,\n    parent TEXT NOT NULL\n)",
             "CREATE TABLE IF NOT EXISTS lienzo_sync_objects (\n    hash TEXT PRIMARY KEY,\n    data BLOB NOT NULL\n)",
         )
     }

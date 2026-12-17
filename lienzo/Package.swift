@@ -32,6 +32,8 @@ let package = Package(
             dependencies: [
                 "LienzoCore",
                 "LienzoSync",
+                // `lienzo sync serve|connect`: TLS 1.3 sessions with pinned peers (never linked by LienzoCore or LienzoSync).
+                .product(name: "MochilaSyncNet", package: "MochilaSync"),
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ]
         ),

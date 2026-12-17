@@ -12,6 +12,11 @@ public final class LienzoSyncAdapter: SyncAdapter {
     public let ids: LienzoSyncIDs
     /// Unsaved editor state probe (CanvasModel.editing): true defers apply (RFC: defer if unsaved edits exist).
     public var isEditing: (_ boardId: String) -> Bool = { _ in false }
+    /// Documents every peer of this device may see (the union of its grants' scopes, set by `LienzoSyncService`).
+    /// The engine captures one revision per change for all peers and passes only the document itself as visible;
+    /// this widens it so that a card naming another shared board (a child board, a ref) keeps its target instead
+    /// of being redacted. Targets outside every scope stay redacted.
+    public var scope: (() throws -> Set<WireUUID>)?
 
     public init(store: LienzoStore) {
         self.store = store
@@ -70,15 +75,19 @@ public final class LienzoSyncAdapter: SyncAdapter {
     public func documents(in roots: [SyncMessage.SubscribeRoot]) throws -> [WireUUID] {
         var out = Set<WireUUID>()
         for root in roots {
-            guard let local = try ids.local(.board, root.id) else { continue }
+            guard let local = try ids.local(.board, root.id) else {
+                out.insert(root.id)
+                continue
+            }
             if local == Self.libraryLocalID {
                 for b in try store.boards() { out.insert(try ids.logicalOrCreate(.board, b.id)) }
                 continue
             }
-            guard try store.board(local) != nil else { continue }
+            // A selected board counts even before it arrives (or after it went to the trash): children that came
+            // first hang under its allocated local ID, so the receiver's scope covers them too.
             out.insert(root.id)
             if root.recursive {
-                for d in try store.descendantIds(of: local) { out.insert(try ids.logicalOrCreate(.board, d)) }
+                for d in try ids.scopeDescendants(of: local) { out.insert(try ids.logicalOrCreate(.board, d)) }
             }
         }
         return out.sorted()
@@ -108,7 +117,9 @@ public final class LienzoSyncAdapter: SyncAdapter {
 
     public func export(doc: WireUUID, rev: WireUUID, parents: [WireUUID], author: WireUUID,
                        visibility: SyncVisibility) throws -> SyncExportedRevision {
-        try LienzoSyncExporter(store: store, ids: ids).export(doc: doc, rev: rev, parents: parents, author: author, visibility: visibility)
+        var visible = visibility
+        if let scope { visible.documents.formUnion(try scope()) }
+        return try LienzoSyncExporter(store: store, ids: ids).export(doc: doc, rev: rev, parents: parents, author: author, visibility: visible)
     }
 
     public func readObject(_ hash: SHA256Hex, offset: Int, length: Int) throws -> Data {

@@ -129,6 +129,7 @@ public struct LienzoSyncApplier {
         try store.write(actor: actor, intent: "sincronizar") { w in
             let synced = try self.native(d, boardLocal: boardLocal)
             try w.applySynced(synced)
+            try self.ids.setDeclaredParent(board: boardLocal, parent: synced.board.parentId)
             // Payloads become held objects: a repeat transfers nothing and this device can forward them unchanged.
             for r in m.records { try self.ids.saveObject(r.hash, try revision.staging.contains(r.hash) ? revision.staging.data(r.hash) : self.ids.object(r.hash)!) }
         }
