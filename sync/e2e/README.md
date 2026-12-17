@@ -5,16 +5,22 @@ and syncs them pair by pair, in both directions:
 
 | Pair | Sides | Network |
 | --- | --- | --- |
-| `mac-ipad` | macOS app ↔ iPad simulator | real Bonjour; code pairing, both codes read through accessibility |
-| `ipad-ipad` | iPad Pro 11-inch (M5) ↔ iPad Air 11-inch (M3) | real Bonjour; code pairing |
+| `mac-ipad` | macOS app ↔ iPad simulator | real Bonjour; QR pairing with an injected payload |
+| `ipad-ipad` | iPad Pro 11-inch (M5) ↔ iPad Air 11-inch (M3) | real Bonjour; QR (injected) |
 | `mac-android` | macOS app ↔ Android emulator | bridged (below); QR pairing with an injected payload |
 | `ipad-android` | iPad simulator ↔ Android emulator | bridged; QR |
-| `android-android` | two emulators of the app's AVD (the second `-read-only`) | bridged; QR |
+| `android-android` | two emulators of the app's AVD (both `-read-only`) | bridged; QR |
+
+Every pair pairs through the QR: code (SAS) pairing stays off in the apps until its protocol review (`pair.sas.v1` is
+gated; the Apple controller answers «Usá el código QR para vincular este dispositivo.»). `--pairing code` keeps the
+code path for the Bonjour pairs for when it is enabled; the fake world's Apple devices refuse it like the apps do.
 
 Each direction (`ab`, then `ba` with the roles swapped) runs the same scenario: seed both libraries (different
 content), turn sync on, pair, offer one document from A and approve it on B, wait for «Al día», verify, edit on A and
-sync, verify, edit on B and sync, verify, sync again and expect zero document bytes, then revoke from B, edit on A and
-verify that B did not change. Lienzo adds: an agent batch on a board with permission «confirm» (Mac CLI) that must not
+sync, verify, edit on B and sync, verify, sync again and expect zero document bytes, pause A and edit on it (B unchanged
+and no session for `--pause-wait` seconds), resume and sync, verify, then revoke from B, edit on A and verify that B did
+not change. «Qué sincronizar» must show the capacity lines before approval; with `--free-mb N` A must show `Libres N MB`,
+and an N too small for the document must block approval («Sin espacio»), which ends that direction. Lienzo adds: an agent batch on a board with permission «confirm» (Mac CLI) that must not
 travel until accepted, and a move of the selected child board into an unselected parent (B keeps the detached child
 with a notice; the destination's title appears neither in B's database nor in its diagnostics). The pending-batch check
 is skipped when A is an emulator (the agent CLI and MCP run on the Mac only).
@@ -30,8 +36,10 @@ make -C libreta sync-e2e         # the same as APP=libreta (also lienzo)
 ```
 
 Results are reported as pass, fail, blocked and skipped separately. A platform that is not available (no simulator of
-that name, no AVD, developer tools access disabled, a lock held by another run) makes its pairs **blocked**, not failed;
-`--strict` fails the run on blocked checks too.
+that name, no AVD, developer tools access disabled, a lock held by another run, a failed build or boot) makes its pairs
+**blocked**, not failed. Each platform is prepared on its own, so a failed emulator boot blocks only the pairs with an
+Android side. `--strict` fails the run on blocked checks too, and a run where every check is blocked (nothing ran) exits
+non-zero even without it.
 
 ## Pieces
 
@@ -63,9 +71,10 @@ says the app is up. The exchange directory is `/private/tmp/mochila-e2e-<run>-<r
 | `startCode` | | `code` (six digits shown) |
 | `confirm` | `accept` | `code`; fails with the reason shown when pairing fails |
 | `peers` | | `pins` of the paired devices |
-| `offer` | `peer`, `title` | (select the document in «Qué sincronizar», «Revisar acceso», approve) |
-| `accept` | `peer` | (approve the other device's proposal) |
-| `syncNow` | `peer` | |
+| `offer` | `peer`, `title` | `capacity` (the lines shown before approval), `blocked` when «Sin espacio» (not approved) |
+| `accept` | `peer`, `title` | (open «Elegir contenido», keep the offered item ticked, «Revisar acceso» → «Aprobar») |
+| `syncNow` | `peer`, `optional` | `skipped` when `optional` and there is no «Sincronizar ahora» (nothing shared) |
+| `pause` | `peer`, `paused` | («Pausar» / «Reanudar») |
 | `waitUpToDate` | `peer`, `allowPending` | `title` |
 | `revoke` | `peer`, `title` | (Apple: deselect and save; Android: «Quitar acceso») |
 | `seed`, `edit` | `ops` | Android only: the operations run in the app's process |
@@ -101,8 +110,15 @@ property `mochila.sync.e2e`, set by the step test before the activity starts).
   `sync session …` line (the SyncSessionSummary counters); without such a line the check is **blocked**, not passed.
 
 What this harness does not cover (Carlos tests it manually): physical Mac, iPad and Android devices on a real LAN and a
-phone hotspot, real mDNS for emulators, camera scanning, and local-network permission prompts (not enforced on
-simulators or on the unsandboxed macOS build).
+phone hotspot, real mDNS for emulators, camera scanning, and the local-network permission prompts themselves.
+
+**One-time setup on the Mac: Local Network.** The simulators do not enforce Local Network privacy, but the Debug macOS
+apps do (macOS 15 and later, unsandboxed or not): on first network use they ask «¿Permitir que … busque dispositivos en
+las redes locales?», and denied or unanswered they show «Sin acceso a la red local» and sync cannot turn on. Nobody
+answers that prompt in an unattended run, so the preflight reads the decision for `dev.<app>.<App>` from
+`/Library/Preferences/com.apple.networkextension.plist` and reports the `mac-*` pairs **blocked** with these
+instructions unless it was allowed: open System Settings → Privacy & Security → Local Network and turn on Libreta and
+Lienzo (or run the Debug app once, turn sync on and answer «Permitir»). `--no-local-network-check` skips the check.
 
 ## Verification
 
@@ -121,6 +137,10 @@ timeline; QR payloads and pins redacted), `steps/<n>-<role>-<step>.png`, `device
 `failure.txt` naming the step and device with pointers to the last screenshots and logs.
 
 The Mac and simulator sides hold the shared GUI lock `/private/tmp/lienzo-ui.lock` (the macOS UI test drives the mouse
-and keyboard); the Android sides hold `/private/tmp/<app>-android.lock` (the protocol of
-libreta/android/app/scripts/emulator-lock.sh). Libreta uses `libreta_e2e` on 5584 and a second `-read-only` instance on
-5590; Lienzo uses `lienzo_e2e` on 5580 and 5582. emulator-5554 is never touched.
+and keyboard). The harness records its owner (`<pid> <start time>`) in it, so a lock left by an interrupted harness run
+is taken over, while other suites' bare `mkdir` locks are only waited for. Ctrl-C or SIGTERM kills each side's driver
+process group (xcodebuild, `log stream`, `am instrument`), removes the exchange directories, shuts the emulators down,
+releases the locks and exits 130; the Android sides hold `/private/tmp/<app>-android.lock` (the protocol of
+libreta/android/app/scripts/emulator-lock.sh). Libreta uses `libreta_e2e` on 5584 and a second instance on 5590; Lienzo uses
+`lienzo_e2e` on 5580 and 5582. One instance boots writable; when two are needed both boot `-read-only` (the emulator
+refuses a second instance of an AVD otherwise). emulator-5554 is never touched.

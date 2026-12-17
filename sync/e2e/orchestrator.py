@@ -31,6 +31,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import sqlite3
 import subprocess
 import sys
@@ -76,6 +77,10 @@ class AppSpec:
     avd: str
     emu_ports: tuple[int, int]
     ipad_sims: tuple[str, str] = ("iPad Pro 11-inch (M5)", "iPad Air 11-inch (M3)")
+
+    @property
+    def mac_bundle(self) -> str:
+        return f"dev.{self.name}.{self.title}"
 
     @property
     def app_dir(self) -> Path:
@@ -442,6 +447,22 @@ class Side:
     def stop(self):
         pass
 
+    def kill(self):
+        """Interrupted run: end the driver's whole process group (xcodebuild, log stream, am instrument) at once."""
+        proc = getattr(self, "proc", None)
+        if not proc or proc.poll() is not None:
+            return
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            try:
+                os.killpg(proc.pid, sig)
+            except (ProcessLookupError, PermissionError):
+                return
+            try:
+                proc.wait(5)
+                return
+            except subprocess.TimeoutExpired:
+                continue
+
     def _exchange(self, cmd: dict, timeout: float) -> dict:
         raise NotImplementedError
 
@@ -531,6 +552,11 @@ class ExchangeSide(Side):
         if diag.exists():
             (self.artifacts / "diagnostics").mkdir(exist_ok=True)
             (self.artifacts / "diagnostics" / f"{self.role}.log").write_text(redact(diag.read_text(errors="replace")))
+
+    def kill(self):
+        super().kill()
+        subprocess.run(self.driver + ["stop", self.app.name, str(self.dir), str(self.artifacts / "devices" / self.role)],
+                       capture_output=True, timeout=60)
 
     def copy_db(self, dest):
         return snapshot_db(self.home / self.app.db_name, dest)
@@ -636,6 +662,11 @@ class AdbSide(Side):
             (self.artifacts / "diagnostics").mkdir(exist_ok=True)
             (self.artifacts / "diagnostics" / f"{self.role}.log").write_text(diag)
 
+    def kill(self):
+        super().kill()
+        self._adb("shell", "am", "force-stop", self.app.android_package, check=False)
+        self._adb("forward", "--remove", f"tcp:{self.net.forward_port}", check=False)
+
     def copy_db(self, dest):
         tmp = Path(tempfile.mkdtemp(prefix="mochila-e2e-db-"))
         try:
@@ -673,10 +704,14 @@ def _started(pid: int) -> str:
 
 
 class DirLock:
-    """`mkdir` lock. With `owner=True` it writes `<pid> <start time>` and takes over a lock whose holder is gone."""
+    """`mkdir` lock. With `owner=True` it writes `<pid> <start time>` and takes over a lock whose holder is gone (an
+    ownerless lock counts as gone after 30 s). With `write_owner=True` only (the shared GUI lock, which other suites take
+    with a bare `mkdir`) it writes its owner too and takes over only a lock whose recorded owner is gone, so an
+    interrupted run cannot leave the GUI lock behind for the next one, and other suites' locks are never touched."""
 
-    def __init__(self, path: Path, owner: bool, wait: float, poll: float = 5):
+    def __init__(self, path: Path, owner: bool, wait: float, poll: float = 5, write_owner: bool = False):
         self.path, self.owner, self.wait, self.poll = path, owner, wait, poll
+        self.write_owner = owner or write_owner
         self.me = f"{os.getpid()} {_started(os.getpid())}"
         self.held = False
 
@@ -701,12 +736,12 @@ class DirLock:
         while True:
             try:
                 self.path.mkdir()
-                if self.owner:
+                if self.write_owner:
                     (self.path / "owner").write_text(self.me + "\n")
                 self.held = True
                 return True
             except FileExistsError:
-                if self.owner and self._stale():
+                if self.write_owner and self._stale():
                     print(f"Taking over a stale lock {self.path}", flush=True)
                     shutil.rmtree(self.path, ignore_errors=True)
                     continue
@@ -736,18 +771,27 @@ class Ctx:
     artifacts: Path
     inject: str | None = None
     timeout: float = 180
+    pairing: str = "qr"
+    free_mb: str | None = None
+    pause_wait: float = 15
     checkpoint_n: int = 0
     peer_of: dict = dataclasses.field(default_factory=dict)
+    soft_failures: list = dataclasses.field(default_factory=list)
 
     @property
     def name(self) -> str:
         return f"{self.pair}/{self.direction}"
 
-    def check(self, name: str, ok: bool, detail: str = "", device: str | None = None, step: str | None = None):
+    def check(self, name: str, ok: bool, detail: str = "", device: str | None = None, step: str | None = None,
+              soft: bool = False):
+        """Records the check; a failed check stops the scenario unless `soft` (later checks can still run)."""
         self.report.add(Check(f"{self.name} {name}", "pass", "", device, step) if ok else
                         Check(f"{self.name} {name}", "fail", detail, device, step))
         if not ok:
-            raise HarnessError(f"{name}: {detail}", device, step)
+            error = HarnessError(f"{name}: {detail}", device, step)
+            if not soft:
+                raise error
+            self.soft_failures.append(error)
 
     def note(self, name: str, status: str, detail: str):
         self.report.add(Check(f"{self.name} {name}", status, detail))
@@ -824,8 +868,10 @@ def verify_same(ctx: Ctx, label: str, titles: list[str]) -> dict[str, Path]:
     for t in titles:
         sa = summarize(ctx.app.name, dbs[ctx.a.role], t)
         sb = summarize(ctx.app.name, dbs[ctx.b.role], t)
+        # Soft: a difference is recorded and the scenario goes on, so the later checks (edits, pending batch, move,
+        # revoke) still report.
         ctx.check(f"{label}: «{t}» identical on both sides", sa is not None and sa == sb,
-                  f"A={_short(sa)} B={_short(sb)}", ctx.b.label, label)
+                  f"A={_short(sa)} B={_short(sb)}", ctx.b.label, label, soft=True)
     return dbs
 
 
@@ -847,9 +893,12 @@ def sync_round(ctx: Ctx, initiator: Side, label: str) -> int | None:
 def pair(ctx: Ctx):
     a, b = ctx.a, ctx.b
     both(lambda: a.send("enable"), lambda: b.send("enable"))
-    code_pairing = endpoint_for(ctx.nets[b.role], ctx.nets[a.role]) is None and ctx.inject != "wrong-pin"
+    # QR for every pair: code (SAS) pairing stays off in the apps until its protocol review (pair.sas.v1 is gated;
+    # the Apple controller answers «Usá el código QR…»). `--pairing code` keeps the path for when it is enabled.
+    code_pairing = (ctx.pairing == "code" and endpoint_for(ctx.nets[b.role], ctx.nets[a.role]) is None
+                    and ctx.inject != "wrong-pin")
     if code_pairing:
-        # Real Bonjour between the Mac and simulators: code pairing, both codes read through accessibility.
+        # Real Bonjour between the Mac and simulators: both codes read through accessibility.
         ca, cb = both(lambda: a.send("startCode", {}, ctx.timeout), lambda: b.send("startCode", {"peerHint": a.platform}, ctx.timeout))
         ctx.check("pairing codes match", bool(ca.get("code")) and ca.get("code") == cb.get("code"),
                   "codes differ or are missing", b.label, "startCode")
@@ -908,8 +957,10 @@ def scenario(ctx: Ctx):
     pair(ctx)
     if ctx.inject == "wrong-pin":
         return  # pairing must have failed before this point
-    a.send("offer", {"peer": ctx.peer_of[a.role], "title": shared})
-    b.send("accept", {"peer": ctx.peer_of[b.role]}, ctx.timeout)
+    offered = a.send("offer", {"peer": ctx.peer_of[a.role], "title": shared})
+    if not capacity_checks(ctx, offered):
+        return  # the low-space case ends here: nothing may be approved
+    b.send("accept", {"peer": ctx.peer_of[b.role], "title": shared}, ctx.timeout)
     both(lambda: a.send("waitUpToDate", {"peer": ctx.peer_of[a.role]}, ctx.timeout),
          lambda: b.send("waitUpToDate", {"peer": ctx.peer_of[b.role]}, ctx.timeout))
     titles = [shared] + (["E2E Capítulo"] if app == "lienzo" else [])
@@ -935,17 +986,70 @@ def scenario(ctx: Ctx):
     else:
         ctx.check("repeat moves zero document bytes", repeat == 0, f"{repeat} bytes", a.label, "repeat")
 
+    pause_scenario(ctx, titles)
+
     if app == "lienzo":
         lienzo_scenarios(ctx, titles)
 
     b.send("revoke", {"peer": ctx.peer_of[b.role], "title": shared}, ctx.timeout)
     before = checkpoint(ctx, "revoked")[b.role]
     edit(ctx, a, edits(app, "A", 3), "edit-after-revoke")
-    a.send("syncNow", {"peer": ctx.peer_of[a.role]})
-    a.send("waitUpToDate", {"peer": ctx.peer_of[a.role], "allowPending": True}, ctx.timeout)
+    # With nothing shared any more A may offer no «Sincronizar ahora» at all: that is a pass of its own, not a failure.
+    if a.send("syncNow", {"peer": ctx.peer_of[a.role], "optional": True}).get("skipped"):
+        ctx.note("revoked: A offers no «Sincronizar ahora»", "pass", "")
+    else:
+        a.send("waitUpToDate", {"peer": ctx.peer_of[a.role], "allowPending": True}, ctx.timeout)
     after = checkpoint(ctx, "after-revoke")[b.role]
     ctx.check("revoked: B unchanged after A edits", summarize(app, before, shared) == summarize(app, after, shared),
               "B's copy changed", b.label, "after-revoke")
+
+
+FREE_MB_RE = re.compile(r"\bLibres (\d+) MB\b")
+
+
+def capacity_checks(ctx: Ctx, offered: dict) -> bool:
+    """«Qué sincronizar» shows the space needed and free on both devices before approval (PRD storage case); with
+    `--free-mb N` the offering device must report exactly N MB free (the Debug override took effect). The offer step
+    does not approve when a device lacks space («Sin espacio») and answers `blocked`; that is expected only with a
+    `--free-mb` too small for the document. Returns whether the scenario can go on."""
+    a = ctx.a
+    capacity = offered.get("capacity") or []
+    ctx.check("capacity shown before approval", any(c.get("text") for c in capacity),
+              f"capacity lines: {capacity}", a.label, "offer", soft=True)
+    if ctx.free_mb:
+        shown = [int(m.group(1)) for c in capacity for m in [FREE_MB_RE.search(c.get("text") or "")] if m]
+        ctx.check(f"free space override shown ({ctx.free_mb} MB)", int(ctx.free_mb) in shown,
+                  f"free MB shown: {shown}", a.label, "offer", soft=True)
+    if not offered.get("blocked"):
+        return True
+    ctx.check("low space blocks approval («Sin espacio»)", bool(ctx.free_mb),
+              f"approval blocked without a --free-mb override: {capacity}", a.label, "offer")
+    return False
+
+
+def session_lines(text: str) -> int:
+    return len(DOC_BYTES_RE.findall(text))
+
+
+def pause_scenario(ctx: Ctx, titles: list[str]):
+    """«Pausar» on A: an edit on A does not travel while paused (B unchanged, no new session in either diagnostics);
+    after «Reanudar» a round brings both sides together again."""
+    a, b = ctx.a, ctx.b
+    a.send("pause", {"peer": ctx.peer_of[a.role], "paused": True})
+    before = checkpoint(ctx, "paused")[b.role]
+    sessions = session_lines(a.diagnostics()) + session_lines(b.diagnostics())
+    edit(ctx, a, edits(ctx.app.name, "A", 4), "edit-while-paused")
+    time.sleep(ctx.pause_wait)
+    after = checkpoint(ctx, "paused-after-edit")[b.role]
+    ctx.check("paused: an edit on A does not reach B",
+              all(summarize(ctx.app.name, before, t) == summarize(ctx.app.name, after, t) for t in titles),
+              "B's copy changed while A was paused", b.label, "paused", soft=True)
+    now = session_lines(a.diagnostics()) + session_lines(b.diagnostics())
+    ctx.check("paused: no sync session while paused", now == sessions, f"{now - sessions} session(s)", a.label,
+              "paused", soft=True)
+    a.send("pause", {"peer": ctx.peer_of[a.role], "paused": False})
+    sync_round(ctx, a, "resumed")
+    verify_same(ctx, "resumed", titles)
 
 
 def lienzo_scenarios(ctx: Ctx, titles: list[str]):
@@ -1021,6 +1125,8 @@ class FakeWorld:
         self.lock = threading.RLock()
         self.cond = threading.Condition(self.lock)
         self.ids = 0
+        self.code_pairing = False  # like the apps: code (SAS) pairing is off on Apple until its review
+        self.revoked_hides_sync_now = True  # like the Apple status screen once nothing is shared
 
     def new_id(self) -> str:
         with self.lock:
@@ -1270,6 +1376,8 @@ class FakeSide(Side):
     def edits_on_host(self) -> bool:
         return self.platform != "android"
 
+    config: dict | None = None
+
     def start(self, config):
         self.config = config
 
@@ -1336,6 +1444,9 @@ class FakeSide(Side):
         return self.world.nets[role]
 
     def _step_startCode(self, a, t):
+        if self.platform in ("mac", "ipad") and not self.world.code_pairing:
+            # SyncController.startPairing(.code) while pair.sas.v1 is gated.
+            raise HarnessError("pairing failed: «Usá el código QR para vincular este dispositivo.»")
         with self.world.cond:
             self.dev.pairing = {"code": True}
             self.world.cond.notify_all()
@@ -1364,8 +1475,20 @@ class FakeSide(Side):
         return next(d for d in self._others() if d.pin == pin)
 
     def _step_offer(self, a, t):
-        self._peer(a["peer"])
+        peer = self._peer(a["peer"])
         self.dev.grants.setdefault(a["peer"], set()).add(a["title"])
+        free = int((self.config or {}).get("freeMB") or 51200)
+        capacity = [{"text": f"{n} · Descarga 1 MB · Necesita 2 MB · Libres {free} MB", "ready": free >= 2}
+                    for n in (self.role, peer.role)]
+        if free < 2:
+            self.dev.grants[a["peer"]].discard(a["title"])  # «Sin espacio»: nothing is approved
+            return {"capacity": capacity, "blocked": True}
+        return {"capacity": capacity}
+
+    def _step_pause(self, a, t):
+        self._peer(a["peer"])
+        self.dev.paused = bool(a.get("paused", True))
+        return {"paused": self.dev.paused}
 
     def _step_accept(self, a, t):
         peer = self._peer(a["peer"])
@@ -1403,8 +1526,14 @@ class FakeSide(Side):
         return moved
 
     def _step_syncNow(self, a, t):
+        peer = self._peer(a["peer"])
+        shared = self.dev.grants.get(peer.pin) or peer.grants.get(self.dev.pin)
+        if not shared and self.world.revoked_hides_sync_now:
+            if a.get("optional"):
+                return {"skipped": True}  # like the Apple status screen: «Sin acceso a documentos», no button
+            raise HarnessError("sync.status.syncNow did not appear in 15 s")
         with self.world.cond:
-            self._round(self._peer(a["peer"]))
+            self._round(peer)
 
     def _step_waitUpToDate(self, a, t):
         self._peer(a["peer"])
@@ -1444,7 +1573,41 @@ def find_tools() -> Tools:
     return Tools(str(sdk / "platform-tools/adb"), str(sdk / "emulator/emulator"), sdk)
 
 
-def preflight(app: AppSpec, roles: set[str], tools: Tools) -> dict[str, str]:
+NE_PREFERENCES = Path("/Library/Preferences/com.apple.networkextension.plist")
+
+
+def local_network_status(bundle: str, path: Path = NE_PREFERENCES) -> str:
+    """macOS Local Network privacy for `bundle`: allowed, denied, undetermined (the system prompt is still to come, and
+    nobody answers it in an unattended run) or unknown (the store cannot be read). The decisions live in the
+    NetworkExtension preferences (an NSKeyedArchiver plist readable by everyone): one rule per SigningIdentifier, with
+    MulticastPreferenceSet once the user answered and DenyMulticast when the answer was «No permitir»."""
+    import plistlib
+    try:
+        with path.open("rb") as f:
+            objects = plistlib.load(f).get("$objects", [])
+    except (OSError, ValueError, plistlib.InvalidFileException, AttributeError):
+        return "unknown"
+
+    def deref(v):
+        return objects[v.data] if isinstance(v, plistlib.UID) and v.data < len(objects) else v
+
+    answers = [bool(o.get("DenyMulticast")) for o in objects
+               if isinstance(o, dict) and deref(o.get("SigningIdentifier")) == bundle and o.get("MulticastPreferenceSet")]
+    if not answers:
+        return "undetermined"
+    return "denied" if any(answers) else "allowed"
+
+
+def local_network_blocker(app: AppSpec, status: str) -> str | None:
+    if status in ("allowed", "unknown"):
+        return None
+    what = "was denied" if status == "denied" else "was never granted (the system prompt would wait for a click)"
+    return (f"Local Network access for the Debug {app.title} app ({app.mac_bundle}) {what}: grant it once in System "
+            f"Settings → Privacy & Security → Local Network ({app.title} on), or run the Debug app, turn sync on and "
+            f"answer «Permitir»; then rerun (--no-local-network-check skips this check)")
+
+
+def preflight(app: AppSpec, roles: set[str], tools: Tools, local_network: bool = True) -> dict[str, str]:
     """Why each platform cannot run here (empty when everything is available)."""
     blocked = {}
     platforms = {platform_of(r) for r in roles}
@@ -1455,6 +1618,12 @@ def preflight(app: AppSpec, roles: set[str], tools: Tools) -> dict[str, str]:
             r = subprocess.run(["DevToolsSecurity", "-status"], capture_output=True, text=True)
             if "enabled" not in (r.stdout + r.stderr):
                 blocked["mac"] = blocked["ipad"] = "developer tools access is disabled (sudo DevToolsSecurity -enable)"
+    if "mac" in platforms and "mac" not in blocked and local_network:
+        # The macOS app is not sandbox-exempt from Local Network privacy (Darwin 25 prompts on first use); the
+        # simulators do not enforce it.
+        why = local_network_blocker(app, local_network_status(app.mac_bundle))
+        if why:
+            blocked["mac"] = why
     if "ipad" in platforms and "ipad" not in blocked:
         r = subprocess.run(["xcrun", "simctl", "list", "devices", "available"], capture_output=True, text=True)
         want = app.ipad_sims[:2 if "ipad2" in roles else 1]
@@ -1469,6 +1638,15 @@ def preflight(app: AppSpec, roles: set[str], tools: Tools) -> dict[str, str]:
             if app.avd not in r.stdout.split():
                 blocked["android"] = f"the AVD {app.avd} does not exist"
     return blocked
+
+
+def _raise_interrupt(signum, frame):
+    raise KeyboardInterrupt
+
+
+def emulator_mode(instances: int) -> str:
+    """The emulator refuses a second instance of an AVD unless every instance runs `-read-only`."""
+    return "read-only" if instances > 1 else "writable"
 
 
 def run_driver(script: str, *args: str, log: Path | None = None, timeout: float = 3600) -> None:
@@ -1512,7 +1690,12 @@ class Runner:
         pairs = self.pairs()
         self.root.mkdir(parents=True, exist_ok=True)
         roles = {r for p in pairs for r in PAIRS[p]}
-        blocked = {} if self.args.driver == "fake" else preflight(self.app, roles, self.tools)
+        blocked = {} if self.args.driver == "fake" else preflight(
+            self.app, roles, self.tools, not getattr(self.args, "no_local_network_check", False))
+        # SIGTERM unwinds like Ctrl-C: the pair's sides are killed (process groups), exchange directories removed,
+        # emulators shut down and the locks released before exiting.
+        previous = signal.signal(signal.SIGTERM, _raise_interrupt) if threading.current_thread() is threading.main_thread() else None
+        interrupted = False
         try:
             if self.args.driver == "real":
                 self._prepare(roles, blocked)
@@ -1523,19 +1706,30 @@ class Runner:
                         self.report.add(Check(f"{p}/{d}", "blocked", why))
                         continue
                     self.run_pair(p, d)
+        except KeyboardInterrupt:
+            interrupted = True
+            self.report.add(Check("run", "fail", "interrupted (SIGINT or SIGTERM)"))
         finally:
             self._teardown()
             text = self.report.write()
+            if previous is not None:
+                signal.signal(signal.SIGTERM, previous)
         print("\n" + text)
         print(f"\nArtifacts: {self.root}")
-        return 0 if self.report.ok and not (self.args.strict and self.report.counts()["blocked"]) else 1
+        if interrupted:
+            return 130
+        counts = self.report.counts()
+        if counts["blocked"] and not (counts["pass"] or counts["fail"]):
+            print("\nNothing ran: every check is blocked (see the reasons above).")
+            return 1
+        return 0 if self.report.ok and not (self.args.strict and counts["blocked"]) else 1
 
     # -- real devices
     def _prepare(self, roles: set[str], blocked: dict[str, str]):
         log = self.root / "prepare.log"
         platforms = {platform_of(r) for r in roles} - set(blocked)
         if platforms & {"mac", "ipad"}:
-            lock = DirLock(GUI_LOCK, owner=False, wait=self.args.lock_wait)
+            lock = DirLock(GUI_LOCK, owner=False, wait=self.args.lock_wait, write_owner=True)
             print(f"Waiting for the GUI lock {GUI_LOCK}…", flush=True)
             if not lock.acquire():
                 for p in ("mac", "ipad"):
@@ -1551,31 +1745,47 @@ class Runner:
                 self.locks.append(lock)
         if self.args.skip_build:
             print("Skipping builds (--skip-build)", flush=True)
-        try:
-            if not self.args.skip_build:
+        else:
+            # Mac and simulator seeds and edits go through the host CLI: without it those sides cannot run (Android
+            # sides only lose the CLI export checks, which are then skipped).
+            try:
                 run_driver("build.sh", self.app.name, "cli", log=log)
-                for p in ("mac", "ipad", "android"):
-                    if p in platforms and p not in blocked:
-                        print(f"Building {self.app.name} for {p}…", flush=True)
-                        run_driver("build.sh", self.app.name, p, log=log)
-            if "ipad" in platforms and "ipad" not in blocked:
-                n = 2 if "ipad2" in roles else 1
-                for name in self.app.ipad_sims[:n]:
-                    run_driver("ios_sim.sh", "boot", self.app.name, name, log=log, timeout=400)
-            if "android" in platforms and "android" not in blocked:
-                ports = self.app.emu_ports[:2 if "android2" in roles else 1]
-                for i, port in enumerate(ports):
-                    run_driver("android_emu.sh", "boot", self.app.name, self.app.avd, str(port),
-                               "read-only" if i else "writable", log=log, timeout=600)
-                    self.booted.append(f"emulator-{port}")
-                    run_driver("android_emu.sh", "install", self.app.name, f"emulator-{port}", log=log, timeout=600)
-                    self.background.append(subprocess.Popen(
-                        [self.tools.adb, "-s", f"emulator-{port}", "logcat", "-v", "threadtime"],
-                        stdout=(self.root / f"logcat-emulator-{port}.txt").open("w"), stderr=subprocess.STDOUT,
-                        start_new_session=True))
+            except HarnessError as e:
+                for p in {"mac", "ipad"} & platforms:
+                    blocked.setdefault(p, f"preparation failed: {e}")
+        # One try per platform: a failure blocks that platform only, the others still run.
+        for p in ("mac", "ipad", "android"):
+            if p in platforms:
+                self._prepare_platform({p}, blocked, lambda p=p: self._prepare_one(p, roles, log))
+
+    def _prepare_platform(self, platforms: set[str], blocked: dict[str, str], step: Callable[[], None]):
+        if not platforms or platforms <= set(blocked):
+            return
+        try:
+            step()
         except HarnessError as e:
             for p in platforms:
                 blocked.setdefault(p, f"preparation failed: {e}")
+
+    def _prepare_one(self, p: str, roles: set[str], log: Path):
+        if not self.args.skip_build:
+            print(f"Building {self.app.name} for {p}…", flush=True)
+            run_driver("build.sh", self.app.name, p, log=log)
+        if p == "ipad":
+            n = 2 if "ipad2" in roles else 1
+            for name in self.app.ipad_sims[:n]:
+                run_driver("ios_sim.sh", "boot", self.app.name, name, log=log, timeout=400)
+        elif p == "android":
+            ports = self.app.emu_ports[:2 if "android2" in roles else 1]
+            for port in ports:
+                run_driver("android_emu.sh", "boot", self.app.name, self.app.avd, str(port), emulator_mode(len(ports)),
+                           log=log, timeout=600)
+                self.booted.append(f"emulator-{port}")
+                run_driver("android_emu.sh", "install", self.app.name, f"emulator-{port}", log=log, timeout=600)
+                self.background.append(subprocess.Popen(
+                    [self.tools.adb, "-s", f"emulator-{port}", "logcat", "-v", "threadtime"],
+                    stdout=(self.root / f"logcat-emulator-{port}.txt").open("w"), stderr=subprocess.STDOUT,
+                    start_new_session=True))
 
     def _teardown(self):
         for proc in self.background:
@@ -1611,9 +1821,12 @@ class Runner:
             self.world.nets = nets
         a = self.make_side(a_role, nets[a_role], artifacts, f"A={a_role}")
         b = self.make_side(b_role, nets[b_role], artifacts, f"B={b_role}")
-        ctx = Ctx(self.app, pair_name, direction, a, b, nets, self.report, artifacts, self.args.inject, self.args.step_timeout)
+        ctx = Ctx(self.app, pair_name, direction, a, b, nets, self.report, artifacts, self.args.inject, self.args.step_timeout,
+                  pairing=getattr(self.args, "pairing", "qr"), free_mb=self.args.free_mb,
+                  pause_wait=0 if self.args.driver == "fake" else getattr(self.args, "pause_wait", 15))
         print(f"\n== {self.app.name} {pair_name} {direction}: A={a_role} B={b_role}", flush=True)
         started = []
+        interrupted = False
         try:
             for side, other in ((a, b), (b, a)):
                 env = {"MOCHILA_SYNC_E2E": "1", "app": self.app.name, "role": side.role, "run": self.run_id}
@@ -1624,11 +1837,16 @@ class Runner:
                         env["endpoint"] = format_endpoint(*ep)
                 if self.args.free_mb:
                     env["freeMB"] = self.args.free_mb
+                started.append(side)  # before start: an interrupt during start still kills its driver
                 side.start(env)
-                started.append(side)
             scenario(ctx)
             if ctx.inject == "wrong-pin":
                 self.report.add(Check(f"{ctx.name} wrong pin is refused", "fail", "pairing succeeded with a wrong pin", b.label, "confirm"))
+            elif ctx.soft_failures:
+                first = ctx.soft_failures[0]
+                self.report.add(Check(f"{ctx.name} scenario", "fail", f"{len(ctx.soft_failures)} check(s) failed; first: {first}",
+                                      first.device, first.step))
+                self._failure_file(artifacts, first)
             else:
                 self.report.add(Check(f"{ctx.name} scenario", "pass"))
         except HarnessError as e:
@@ -1639,10 +1857,13 @@ class Runner:
                 if not any(c.status == "fail" and c.name.startswith(ctx.name) for c in self.report.checks):
                     self.report.add(Check(f"{ctx.name} scenario", "fail", str(e), e.device, e.step))
                 self._failure_file(artifacts, e)
+        except KeyboardInterrupt:
+            interrupted = True
+            raise
         finally:
             for side in started:
                 try:
-                    side.stop()
+                    side.kill() if interrupted else side.stop()
                 except Exception as e:  # keep tearing down the other side
                     print(f"stop {side.label}: {e}", flush=True)
             for side in (a, b):
@@ -1699,13 +1920,18 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--directions", default="ab,ba")
     run.add_argument("--driver", choices=("real", "fake"), default="real")
     run.add_argument("--inject", choices=("wrong-pin",), help="deliberate failure: the scanner gets a QR with another pin")
+    run.add_argument("--pairing", choices=("qr", "code"), default="qr",
+                     help="code: SAS code pairing between Bonjour sides (off in the apps until pair.sas.v1 is reviewed)")
     run.add_argument("--fail-step", help="fake driver: make STEP fail (STEP@A or STEP@B for one side)")
     run.add_argument("--base-port", type=int, default=47310)
     run.add_argument("--free-mb", help="Debug override of the free space both sides report (MOCHILA_SYNC_FREE_MB)")
     run.add_argument("--step-timeout", type=float, default=180)
+    run.add_argument("--pause-wait", type=float, default=15, help="seconds to watch for traffic while A is paused")
     run.add_argument("--lock-wait", type=float, default=5400)
     run.add_argument("--skip-build", action="store_true")
     run.add_argument("--keep-devices", action="store_true", help="keep exchange directories (and libraries) afterwards")
+    run.add_argument("--no-local-network-check", action="store_true",
+                     help="skip the macOS Local Network authorization preflight of the Debug app")
     run.add_argument("--strict", action="store_true", help="blocked checks fail the run too")
     ls = sub.add_parser("list")
     ls.set_defaults()

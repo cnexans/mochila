@@ -1,7 +1,7 @@
 #!/bin/bash
 # The Android emulator side of the e2e harness. The orchestrator holds the emulator lock (/private/tmp/<app>-android.lock)
-# for the whole run. Libreta uses libreta_e2e on 5584 (+ a -read-only second instance on 5590), Lienzo lienzo_e2e on
-# 5580 (+ 5582). emulator-5554 is never touched.
+# for the whole run. Libreta uses libreta_e2e on 5584 (+ 5590), Lienzo lienzo_e2e on 5580
+# (+ 5582); with two instances both run -read-only (the emulator refuses a second writable one). emulator-5554 is never touched.
 #
 #   android_emu.sh boot    <app> <avd> <port> writable|read-only   boot headless, prepare (animations off, awake)
 #   android_emu.sh install <app> <serial>                           install the debug app and its androidTest APK
@@ -19,8 +19,9 @@ case "$cmd" in
 		if "$ADB" devices | grep -q "^$serial[[:space:]]"; then
 			echo "$serial is already running: stop it first ($ADB -s $serial emu kill)" >&2; exit 1
 		fi
+		# ${extra[@]+…}: macOS /bin/bash 3.2 treats an empty array as unbound under `set -u`.
 		extra=(); [ "$mode" = read-only ] && extra=(-read-only)
-		nohup "$EMULATOR" -avd "$avd" -port "$port" "${extra[@]}" -no-window -no-audio -no-snapshot -no-boot-anim \
+		nohup "$EMULATOR" -avd "$avd" -port "$port" ${extra[@]+"${extra[@]}"} -no-window -no-audio -no-snapshot -no-boot-anim \
 			-gpu "${ANDROID_EMU_GPU:-swiftshader_indirect}" > "/private/tmp/mochila-e2e-emulator-$port.log" 2>&1 &
 		for _ in $(seq 1 240); do
 			[ "$("$ADB" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break

@@ -217,6 +217,15 @@ final class SyncControllerTests: XCTestCase {
         await pad.controller.perform(.approveSelection(peer: macPin))
         try await eventually("document received", timeout: 20) { (try? pad.adapter.allDocs()) == [doc] }
         try await eventually("commit reported") { pad.committed.contains(doc) }
+        // The e2e harness reads the document bytes of each session from the redacted diagnostics.
+        try await eventually("session diagnostics") {
+            pad.controller.diagnosticsLines.contains { $0.hasPrefix("sync session peer=peer-") && $0.contains("end=done") }
+        }
+        let session = try XCTUnwrap(pad.controller.diagnosticsLines.last { $0.hasPrefix("sync session ") })
+        let bytesIn = session.split(separator: " ").first { $0.hasPrefix("bytesIn=") }.flatMap { Int($0.dropFirst(8)) }
+        XCTAssertGreaterThan(bytesIn ?? 0, 0, session)
+        XCTAssertTrue(session.contains(" bytesOut="), session)
+        XCTAssertFalse(session.contains(macPin.string.prefix(12)), "pins never reach diagnostics")
 
         // A local edit is noticed by the generation poll and synced without a manual request.
         let applied = try pad.adapter.totalApplies()

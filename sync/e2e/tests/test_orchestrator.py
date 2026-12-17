@@ -109,6 +109,158 @@ class RedactionAndCountersTests(unittest.TestCase):
         self.assertIsNone(o.document_bytes("sync round outcome=success"))
 
 
+class AndroidEmuScriptTests(unittest.TestCase):
+    """android_emu.sh under macOS /bin/bash 3.2 (`set -u`) against a fake SDK: both boot modes reach the emulator."""
+
+    def boot(self, mode: str) -> list[str]:
+        with tempfile.TemporaryDirectory() as sdk:
+            sdk = Path(sdk)
+            (sdk / "platform-tools").mkdir()
+            (sdk / "emulator").mkdir()
+            adb = sdk / "platform-tools" / "adb"
+            adb.write_text(f"""#!/bin/bash
+case "$*" in
+  devices) echo "List of devices attached" ;;
+  *"getprop sys.boot_completed"*) [ -f "{sdk}/args" ] && echo 1 ;;
+  *"getprop init.svc.bootanim"*) echo stopped ;;
+  *"pm path android"*) echo package:/system/framework/framework-res.apk ;;
+esac
+exit 0
+""")
+            emu = sdk / "emulator" / "emulator"
+            emu.write_text(f'#!/bin/bash\nprintf "%s\\n" "$@" > "{sdk}/args.tmp" && mv "{sdk}/args.tmp" "{sdk}/args"\n')
+            for f in (adb, emu):
+                f.chmod(0o755)
+            r = subprocess.run(["/bin/bash", str(o.E2E_DIR / "android_emu.sh"), "boot", "libreta", "libreta_e2e", "5598", mode],
+                               env=dict(os.environ, ANDROID_HOME=str(sdk)), capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return (sdk / "args").read_text().split()
+
+    def test_writable_boot_with_an_empty_extra_array(self):
+        args = self.boot("writable")
+        self.assertIn("libreta_e2e", args)
+        self.assertNotIn("-read-only", args)
+
+    def test_read_only_boot(self):
+        self.assertIn("-read-only", self.boot("read-only"))
+
+
+class PrepareTests(unittest.TestCase):
+    """Real-driver preparation with the platform drivers stubbed: failures stay per platform."""
+
+    def runner(self, art: Path, pairs: str, skip_build=True):
+        import argparse
+        args = argparse.Namespace(app="libreta", pairs=pairs, directions="ab", driver="real", inject=None, fail_step=None,
+                                  base_port=47310, free_mb=None, step_timeout=5, lock_wait=0, skip_build=skip_build,
+                                  keep_devices=False, strict=False, artifacts=str(art), pairing="qr")
+        r = o.Runner(args)
+        r.root.mkdir(parents=True, exist_ok=True)
+        return r
+
+    def setUp(self):
+        self.calls = []
+        self.saved = (o.run_driver, o.DirLock, o.preflight, o.subprocess.Popen)
+        test = self
+
+        def run_driver(script, *args, log=None, timeout=0):
+            test.calls.append((script, *args))
+            if script == "android_emu.sh" and args[0] == "boot" and getattr(test, "android_fails", False):
+                raise o.HarnessError("android_emu.sh boot libreta failed with 1")
+
+        class Lock:
+            def __init__(self, *a, **k):
+                pass
+
+            def acquire(self):
+                return True
+
+            def release(self):
+                pass
+
+        class Proc:
+            def __init__(self, *a, **k):
+                pass
+
+            def terminate(self):
+                pass
+
+            def poll(self):
+                return 0
+
+        o.run_driver, o.DirLock, o.subprocess.Popen = run_driver, Lock, Proc
+        o.preflight = lambda app, roles, tools, local_network=True: dict(getattr(test, "preflight_blocked", {}))
+
+    def tearDown(self):
+        o.run_driver, o.DirLock, o.preflight, o.subprocess.Popen = self.saved
+
+    def test_an_android_failure_blocks_android_only(self):
+        self.android_fails = True
+        with tempfile.TemporaryDirectory() as d:
+            r = self.runner(Path(d), "mac-ipad,ipad-ipad,android-android", skip_build=False)
+            blocked = {}
+            with contextlib.redirect_stdout(io.StringIO()):
+                r._prepare({"mac", "ipad", "ipad2", "android", "android2"}, blocked)
+        self.assertEqual(set(blocked), {"android"})
+        self.assertIn("preparation failed", blocked["android"])
+        self.assertIn(("ios_sim.sh", "boot", "libreta", "iPad Air 11-inch (M3)"), self.calls)
+        self.assertIn(("build.sh", "libreta", "mac"), self.calls)
+
+    def test_two_emulators_both_boot_read_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = self.runner(Path(d), "android-android")
+            blocked = {}
+            with contextlib.redirect_stdout(io.StringIO()):
+                r._prepare({"android", "android2"}, blocked)
+        boots = [c for c in self.calls if c[:2] == ("android_emu.sh", "boot")]
+        self.assertEqual([c[-1] for c in boots], ["read-only", "read-only"])
+        self.assertEqual(o.emulator_mode(1), "writable")
+
+    def test_every_check_blocked_exits_non_zero(self):
+        self.preflight_blocked = {"android": "the AVD libreta_e2e does not exist"}
+        with tempfile.TemporaryDirectory() as d:
+            r = self.runner(Path(d), "android-android")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                code = r.run()
+        self.assertEqual(code, 1)
+        self.assertIn("every check is blocked", out.getvalue())
+
+
+class LocalNetworkTests(unittest.TestCase):
+    """The Local Network preflight reads the NetworkExtension store (an NSKeyedArchiver plist)."""
+
+    def store(self, d: str, rules: list[tuple[str, bool, bool]]) -> Path:
+        import plistlib
+        objects = ["$null"]
+        for bundle, answered, deny in rules:
+            objects.append(bundle)
+            objects.append({"SigningIdentifier": plistlib.UID(len(objects) - 1), "MulticastPreferenceSet": answered,
+                            "DenyMulticast": deny, "DenyAll": False})
+        path = Path(d) / "ne.plist"
+        path.write_bytes(plistlib.dumps({"$archiver": "NSKeyedArchiver", "$objects": objects, "$top": {}},
+                                        fmt=plistlib.FMT_BINARY))
+        return path
+
+    def test_statuses(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = self.store(d, [("dev.libreta.Libreta", True, True), ("dev.lienzo.Lienzo", False, True),
+                               ("dev.libreta.LibretaPad", True, False)])
+            self.assertEqual(o.local_network_status("dev.libreta.Libreta", p), "denied")
+            self.assertEqual(o.local_network_status("dev.lienzo.Lienzo", p), "undetermined")
+            self.assertEqual(o.local_network_status("dev.libreta.LibretaPad", p), "allowed")
+            self.assertEqual(o.local_network_status("dev.other.App", p), "undetermined")
+            self.assertEqual(o.local_network_status("dev.libreta.Libreta", Path(d) / "missing.plist"), "unknown")
+
+    def test_blocker_explains_the_one_time_grant(self):
+        app = o.APPS["lienzo"]
+        self.assertEqual(app.mac_bundle, "dev.lienzo.Lienzo")
+        self.assertIsNone(o.local_network_blocker(app, "allowed"))
+        self.assertIsNone(o.local_network_blocker(app, "unknown"))
+        why = o.local_network_blocker(app, "undetermined")
+        self.assertIn("Privacy & Security → Local Network", why)
+        self.assertIn("never granted", why)
+        self.assertIn("was denied", o.local_network_blocker(app, "denied"))
+
+
 class LockTests(unittest.TestCase):
     def test_acquire_wait_and_stale_takeover(self):
         with tempfile.TemporaryDirectory() as d:
@@ -129,6 +281,70 @@ class LockTests(unittest.TestCase):
             self.assertTrue(c.acquire())
             c.release()
             self.assertFalse(path.exists())
+
+
+class InterruptTests(unittest.TestCase):
+    def test_gui_lock_records_its_owner_and_never_takes_over_an_ownerless_lock(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "ui.lock"
+            path.mkdir()  # another suite's bare `mkdir` lock
+            os.utime(path, (0, 0))
+            self.assertFalse(o.DirLock(path, owner=False, wait=0, poll=0.01, write_owner=True).acquire())
+            path.rmdir()
+            mine = o.DirLock(path, owner=False, wait=0, poll=0.01, write_owner=True)
+            self.assertTrue(mine.acquire())
+            self.assertTrue((path / "owner").read_text().startswith(f"{os.getpid()} "))
+            mine.held = False  # an interrupted run that never released it, whose process is gone
+            p = subprocess.Popen(["true"])
+            p.wait()
+            (path / "owner").write_text(f"{p.pid} Thu Jan  1 00:00:00 1970\n")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertTrue(o.DirLock(path, owner=False, wait=0, poll=0.01, write_owner=True).acquire())
+            shutil.rmtree(path)
+
+    def test_kill_ends_the_driver_and_its_children(self):
+        with tempfile.TemporaryDirectory() as d:
+            script = Path(d) / "driver.sh"
+            script.write_text("""#!/bin/bash
+[ "$1" = stop ] && exit 0
+sleep 300 &
+echo $! > "$3/child.pid"
+echo '{"ok": true}' > "$3/ready.json"
+wait
+""")
+            script.chmod(0o755)
+            side = o.ExchangeSide("mac", o.APPS["libreta"], o.SideNet("mac", 47400), Path(d) / "art", "A=mac",
+                                  [str(script)], "test")
+            try:
+                side.start({})
+                child = int((side.dir / "child.pid").read_text())
+                side.kill()
+                self.assertIsNotNone(side.proc.poll(), "the driver is gone")
+                for _ in range(50):
+                    try:
+                        os.kill(child, 0)
+                    except ProcessLookupError:
+                        break
+                    import time
+                    time.sleep(0.1)
+                else:
+                    self.fail("the driver's child (xcodebuild, log stream) survived")
+            finally:
+                side.timeline.close()
+                side.remove()
+
+    def test_an_interrupted_run_reports_and_exits_130(self):
+        art = Path(tempfile.mkdtemp(prefix="e2e-selftest-"))
+        saved = o.Runner.run_pair
+        o.Runner.run_pair = lambda self, p, d: (_ for _ in ()).throw(KeyboardInterrupt())
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = o.main(["--artifacts", str(art), "run", "--driver", "fake", "--app", "libreta", "--pairs", "mac-ipad"])
+        finally:
+            o.Runner.run_pair = saved
+        self.assertEqual(code, 130)
+        self.assertIn("interrupted", next(art.glob("*/libreta/summary.txt")).read_text())
+        shutil.rmtree(art)
 
 
 class SummaryTests(unittest.TestCase):
@@ -278,8 +494,26 @@ class FakeScenarioTests(unittest.TestCase):
                 self.assertIn(f"{pair}/{d} scenario", names)
                 self.assertIn(f"{pair}/{d} repeat moves zero document bytes", names)
                 self.assertIn(f"{pair}/{d} revoked: B unchanged after A edits", names)
+                self.assertIn(f"{pair}/{d} revoked: A offers no «Sincronizar ahora»", names)
+                self.assertIn(f"{pair}/{d} capacity shown before approval", names)
+                self.assertIn(f"{pair}/{d} paused: an edit on A does not reach B", names)
+                self.assertIn(f"{pair}/{d} paused: no sync session while paused", names)
+                self.assertIn(f"{pair}/{d} resumed: «E2E Cuaderno» identical on both sides", names)
         shots = list(art.glob("*/libreta/mac-android/ba/steps/*-android-showQR.png"))
         self.assertTrue(shots, "a screenshot per step")
+        for pair in ("mac-ipad", "ipad-ipad"):
+            timeline = next(art.glob(f"*/libreta/{pair}/ab/steps.log")).read_text()
+            self.assertIn("showQR", timeline, "Bonjour pairs pair through QR too")
+            self.assertNotIn("startCode", timeline, "code pairing is off in the apps")
+        shutil.rmtree(art)
+
+    def test_code_pairing_is_refused_by_apple_sides(self):
+        """The fake Apple devices refuse code pairing like SyncController while pair.sas.v1 is gated."""
+        code, out, art = run("--app", "libreta", "--pairs", "mac-ipad", "--directions", "ab", "--pairing", "code")
+        self.assertEqual(code, 1, out)
+        failure = next(art.glob("*/libreta/mac-ipad/ab/failure.txt")).read_text()
+        self.assertIn("step startCode", failure)
+        self.assertIn("Usá el código QR", failure)
         shutil.rmtree(art)
 
     def test_lienzo_all_pairs_with_move_and_pending_batch(self):
@@ -313,6 +547,42 @@ class FakeScenarioTests(unittest.TestCase):
         timeline = next(art.glob("*/libreta/ipad-android/ab/steps.log")).read_text()
         self.assertIn("syncNow FAILED", timeline)
         self.assertNotIn("mochila-sync:1?", timeline, "QR payloads are redacted from the timeline")
+        shutil.rmtree(art)
+
+    def test_a_failed_verification_does_not_stop_the_later_checks(self):
+        original = o.libreta_summary
+
+        def diverging(db_path, title):
+            s = original(db_path, title)
+            if s and "edit-on-a" in str(db_path) and Path(db_path).stem == "android":
+                s = dict(s, pages=s["pages"] + 1)
+            return s
+
+        o.libreta_summary = diverging
+        try:
+            code, out, art = run("--app", "libreta", "--pairs", "ipad-android", "--directions", "ab")
+        finally:
+            o.libreta_summary = original
+        self.assertEqual(code, 1, out)
+        checks = {c["name"]: c["status"] for c in self.summary(art, "libreta")["checks"]}
+        self.assertEqual(checks["ipad-android/ab edit-on-a: «E2E Cuaderno» identical on both sides"], "fail")
+        self.assertEqual(checks["ipad-android/ab edit-on-b: «E2E Cuaderno» identical on both sides"], "pass")
+        self.assertEqual(checks["ipad-android/ab revoked: B unchanged after A edits"], "pass")
+        self.assertEqual(checks["ipad-android/ab scenario"], "fail")
+        self.assertIn("FAILURE: step edit-on-a", next(art.glob("*/libreta/ipad-android/ab/failure.txt")).read_text())
+        shutil.rmtree(art)
+
+    def test_free_space_override_is_shown_and_low_space_blocks_approval(self):
+        code, out, art = run("--app", "libreta", "--pairs", "mac-android", "--directions", "ab", "--free-mb", "7")
+        checks = {c["name"]: c["status"] for c in self.summary(art, "libreta")["checks"]}
+        self.assertEqual(code, 0, out)
+        self.assertEqual(checks["mac-android/ab free space override shown (7 MB)"], "pass")
+        shutil.rmtree(art)
+        code, out, art = run("--app", "libreta", "--pairs", "mac-android", "--directions", "ab", "--free-mb", "1")
+        checks = {c["name"]: c["status"] for c in self.summary(art, "libreta")["checks"]}
+        self.assertEqual(code, 0, out)
+        self.assertEqual(checks["mac-android/ab low space blocks approval («Sin espacio»)"], "pass")
+        self.assertNotIn("mac-android/ab first-sync: «E2E Cuaderno» identical on both sides", checks)
         shutil.rmtree(art)
 
     def test_list_and_clean(self):

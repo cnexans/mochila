@@ -38,6 +38,9 @@ public enum SyncAccessibilityID {
     /// Debug builds under MOCHILA_SYNC_E2E=1 only: a scanned QR payload typed in instead of the camera.
     public static let e2eQRInput = "sync.e2e.qrInput"
     public static let e2eQRSubmit = "sync.e2e.qrSubmit"
+    /// Debug builds under MOCHILA_SYNC_E2E=1 only: the shown QR payload as a near-invisible text (XCUITest on macOS
+    /// does not expose the accessibility value of the QR image as a string).
+    public static let e2eQRPayload = "sync.e2e.qrPayload"
 
     // Selection («Qué sincronizar»)
     public static let selectionAll = "sync.selection.all"

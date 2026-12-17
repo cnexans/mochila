@@ -383,6 +383,17 @@ struct PairingView: View {
             .accessibilityLabel("Código QR de vinculación")
             .accessibilityValue(config.e2e ? text : "")
             .accessibilityIdentifier(SyncAccessibilityID.pairQR)
+            if config.e2e {
+                // Test-environment substitute (Debug, MOCHILA_SYNC_E2E=1): the payload for the harness to read.
+                Text(verbatim: text)
+                    .font(.system(size: 1))
+                    .lineLimit(1)
+                    .frame(width: 1, height: 1)
+                    .opacity(0.02)
+                    .accessibilityLabel(Text(verbatim: text))
+                    .accessibilityValue(Text(verbatim: text))
+                    .accessibilityIdentifier(SyncAccessibilityID.e2eQRPayload)
+            }
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 Text(SyncText.expiry(remaining: expiresAt.timeIntervalSince(config.now())))
                     .monospacedDigit()
