@@ -49,17 +49,27 @@ public final class LienzoSyncAdapter: SyncAdapter {
 
     // MARK: Selection
 
-    /// The library root (stable logical ID) plus every live board: boards with live children are folders, leaves are
-    /// documents. `parent` is the parent board's logical ID (local only).
+    /// The library root (stable logical ID) plus every live board in its approved state: boards with live children
+    /// are folders, leaves are documents. `parent` is the parent board's logical ID (local only). A board a pending
+    /// agent batch touches shows its title, parent and size from before the batch, and a board that exists only
+    /// through a pending batch is left out: a selection proposal (ROOTS) never discloses unapproved agent work
+    /// (RFC «Adapter obligations», Lienzo).
     public func roots() throws -> [SyncRoot] {
         var out = [SyncRoot(id: Self.libraryID, kind: .library, title: "Lienzo", parent: nil, bytes: 0)]
-        let boards = try store.boards()
-        let parents = Set(boards.compactMap(\.parentId))
-        for b in boards {
+        let pending = try store.syncPendingBoards()
+        var boards: [(board: Board, items: [Item]?)] = []
+        for b in try store.boards() {
+            guard pending.contains(b.id) else { boards.append((b, nil)); continue }
+            let state = try store.syncApprovedState(boardId: b.id)
+            guard let approved = state.board, !approved.deleted else { continue }
+            boards.append((approved, state.items))
+        }
+        let parents = Set(boards.compactMap(\.board.parentId))
+        for (b, items) in boards {
             let id = try ids.logicalOrCreate(.board, b.id)
             let parent = try b.parentId.map { try ids.logicalOrCreate(.board, $0) }
             out.append(SyncRoot(id: id, kind: parents.contains(b.id) ? .folder : .document, title: b.title, parent: parent,
-                                bytes: try boardBytes(b.id)))
+                                bytes: try boardBytes(b.id, items: items)))
         }
         return out
     }
@@ -72,10 +82,10 @@ public final class LienzoSyncAdapter: SyncAdapter {
     /// Legacy local key of a per-device library root in the ID map (builds before the shared `libraryID`).
     static let libraryLocalID = "library"
 
-    func boardBytes(_ boardId: String) throws -> Int {
+    func boardBytes(_ boardId: String, items: [Item]? = nil) throws -> Int {
         var total = 0
         var assets = Set<String>()
-        for i in try store.items(in: boardId) {
+        for i in try items ?? store.items(in: boardId) {
             total += i.content.text?.utf8.count ?? 0
             total += 256
             assets.formUnion(i.content.assetIds)

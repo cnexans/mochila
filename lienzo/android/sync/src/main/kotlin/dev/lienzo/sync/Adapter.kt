@@ -1,6 +1,9 @@
 package dev.lienzo.sync
 
 import dev.lienzo.core.Actor
+import dev.lienzo.core.Board
+import dev.lienzo.core.Item
+import dev.lienzo.core.syncApprovedState
 import dev.lienzo.core.TrashEntry
 import dev.lienzo.core.purgeTrash
 import dev.lienzo.core.restoreTrash
@@ -70,28 +73,40 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
     override val adapterVersion: Long get() = 1
     override val supportedTypes: List<String> get() = SUPPORTED_TYPES
 
+    /**
+     * The library root plus every live board in its approved state: a board a pending agent batch touches shows its
+     * title, parent and size from before the batch, and one that exists only through a pending batch is left out, so a
+     * selection proposal never discloses unapproved agent work (twin of Adapter.swift).
+     */
     override fun roots(): List<SyncRoot> {
         val out = arrayListOf(SyncRoot(LIBRARY_ID, SyncRootKind.LIBRARY, "Lienzo", null, 0))
-        val boards = store.boards()
-        val parents = boards.mapNotNull { it.parentId }.toSet()
-        for (b in boards) {
+        val pending = store.syncPendingBoards()
+        val boards = ArrayList<Pair<Board, List<Item>?>>()
+        for (b in store.boards()) {
+            if (b.id !in pending) { boards.add(b to null); continue }
+            val state = store.syncApprovedState(b.id)
+            val approved = state.board?.takeIf { !it.deleted } ?: continue
+            boards.add(approved to state.items)
+        }
+        val parents = boards.mapNotNull { it.first.parentId }.toSet()
+        for ((b, items) in boards) {
             out.add(
                 SyncRoot(
                     ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, b.id),
                     if (b.id in parents) SyncRootKind.FOLDER else SyncRootKind.DOCUMENT,
                     b.title,
                     b.parentId?.let { ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, it) },
-                    boardBytes(b.id),
+                    boardBytes(b.id, items),
                 ),
             )
         }
         return out
     }
 
-    private fun boardBytes(boardId: String): Long {
+    private fun boardBytes(boardId: String, items: List<Item>? = null): Long {
         var total = 0L
         val assets = HashSet<String>()
-        for (i in store.items(boardId)) {
+        for (i in items ?: store.items(boardId)) {
             total += (i.content.text?.toByteArray(Charsets.UTF_8)?.size ?: 0) + 256
             assets.addAll(i.content.assetIds)
         }

@@ -109,6 +109,32 @@ class ExportTest {
         assertNotEquals(r.digest, SyncFixtures.export(fixture, adapter).digest)
     }
 
+    /** Twin of testRootsNeverDiscloseAPendingAgentBatch: ROOTS list the approved state of each board. */
+    @Test
+    fun rootsNeverDiscloseAPendingAgentBatch() {
+        val board = store.write(Actor.USER) { it.createBoard("Revisado") }.value.board
+        store.write(Actor.USER) { it.addItem(board.id, NewItem.note("base")) }
+        store.write(Actor.USER) { it.setPermission(board.id, BoardPermission.CONFIRM) }
+        val bytesBefore = adapter.roots().first { it.title == "Revisado" }.bytes
+        val pending = store.write("agent:test") { w ->
+            w.renameBoard(board.id, "Propuesto")
+            w.createBoard("Hijo del agente", board.id)
+            w.addItem(board.id, NewItem.note("propuesta del agente ".repeat(50)))
+        }
+        assertEquals(BatchStatus.PENDING, pending.batch?.status)
+        val titles = adapter.roots().map { it.title }
+        assertTrue("$titles", "Revisado" in titles)
+        assertFalse("$titles", "Propuesto" in titles)
+        assertFalse("$titles", "Hijo del agente" in titles)
+        val root = adapter.roots().first { it.title == "Revisado" }
+        assertEquals(bytesBefore, root.bytes)
+        assertEquals(SyncRootKind.DOCUMENT, root.kind)
+        store.write(Actor.USER) { it.acceptBatch(pending.batch!!.id) }
+        val accepted = adapter.roots()
+        assertTrue(accepted.any { it.title == "Propuesto" && it.kind == SyncRootKind.FOLDER })
+        assertTrue(accepted.any { it.title == "Hijo del agente" })
+    }
+
     @Test
     fun pendingAgentBatchIsExcludedUntilAccepted() {
         val board = store.write(Actor.USER) { it.createBoard("Revisado") }.value.board

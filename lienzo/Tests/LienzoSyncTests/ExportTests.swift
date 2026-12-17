@@ -104,6 +104,32 @@ final class ExportTests: LienzoSyncTestCase {
         XCTAssertEqual(try records(), accepted)
     }
 
+    /// Regression: `roots()` read the current board rows, so a selection proposal (ROOTS) disclosed the title, size and
+    /// existence of boards a pending agent batch renamed or created. It lists the approved state now.
+    func testRootsNeverDiscloseAPendingAgentBatch() throws {
+        let board = try store.write(actor: Actor.user) { try $0.createBoard(title: "Revisado") }.value.board
+        _ = try store.write(actor: Actor.user) { try $0.addNote(to: board.id, text: "base") }
+        try store.write(actor: Actor.user) { _ = try $0.setPermission(board.id, .confirm) }
+        let bytesBefore = try XCTUnwrap(try adapter.roots().first { $0.title == "Revisado" }).bytes
+        let pending = try store.write(actor: "agent:test") { w -> Item in
+            _ = try w.renameBoard(board.id, title: "Propuesto")
+            _ = try w.createBoard(title: "Hijo del agente", parentId: board.id)
+            return try w.addNote(to: board.id, text: String(repeating: "propuesta del agente ", count: 50))
+        }
+        XCTAssertEqual(pending.batch?.status, .pending)
+        let titles = try adapter.roots().map(\.title)
+        XCTAssertTrue(titles.contains("Revisado"), "\(titles)")
+        XCTAssertFalse(titles.contains("Propuesto"), "\(titles)")
+        XCTAssertFalse(titles.contains("Hijo del agente"), "\(titles)")
+        let root = try XCTUnwrap(try adapter.roots().first { $0.title == "Revisado" })
+        XCTAssertEqual(root.bytes, bytesBefore)
+        XCTAssertEqual(root.kind, .document)
+        try store.write(actor: Actor.user) { _ = try $0.acceptBatch(pending.batch!.id) }
+        let accepted = try adapter.roots()
+        XCTAssertTrue(accepted.contains { $0.title == "Propuesto" && $0.kind == .folder })
+        XCTAssertTrue(accepted.contains { $0.title == "Hijo del agente" })
+    }
+
     func testDeletedBoardExportsADeleteManifest() throws {
         let board = try store.write(actor: Actor.user) { try $0.createBoard(title: "Borrar") }.value.board
         let doc = try adapter.ids.logicalOrCreate(.board, board.id)
