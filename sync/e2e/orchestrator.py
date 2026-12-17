@@ -285,6 +285,25 @@ def lienzo_summary(db_path: Path, title: str) -> dict | None:
         db.close()
 
 
+def has_scope_exit(db_path: Path, title: str) -> bool:
+    """True when the board's sync head on this device is a scope exit (`exit`): the controller shows the detached
+    notice (`sync.detached.<doc>`) from that head. The fake world records the notice itself in `notices`."""
+    db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    try:
+        tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        if "notices" in tables:
+            return db.execute("SELECT 1 FROM notices WHERE doc = ?", (title,)).fetchone() is not None
+        if not {"lienzo_sync_ids", "mochila_sync_heads", "mochila_sync_revisions"} <= tables:
+            return False
+        row = db.execute("""
+            SELECT 1 FROM boards b JOIN lienzo_sync_ids i ON i.kind = 'board' AND i.local = b.id
+            JOIN mochila_sync_heads h ON h.doc = i.logical JOIN mochila_sync_revisions r ON r.doc = h.doc AND r.rev = h.rev
+            WHERE b.title = ? AND b.deleted = 0 AND r.kind = 'exit'""", (title,)).fetchone()
+        return row is not None
+    finally:
+        db.close()
+
+
 def _note_text(content: str) -> str:
     try:
         v = json.loads(content or "{}")
@@ -1307,6 +1326,8 @@ def lienzo_scenarios(ctx: Ctx, titles: list[str]):
               "«E2E Archivo» found in B's DB", b.label, "move-out")
     ctx.check("scope exit: destination title absent from B's diagnostics", "E2E Archivo" not in b.diagnostics(),
               "«E2E Archivo» found in diagnostics", b.label, "move-out")
+    ctx.check("scope exit: B stored the exit head behind «… salió de la selección» (sync.detached.<doc>)",
+              has_scope_exit(dbs[b.role], "E2E Capítulo"), "no exit head for the child on B", b.label, "move-out")
     b.send("screenshot", {"name": "detached-notice", "title": "E2E Capítulo"})
     tesis = lienzo_summary(dbs[b.role], "E2E Tesis")
     ctx.check("scope exit: the child left the selected parent on B", tesis is not None and "E2E Capítulo" not in tesis["children"],

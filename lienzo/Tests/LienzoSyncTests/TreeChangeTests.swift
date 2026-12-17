@@ -212,11 +212,49 @@ final class TreeChangeTests: XCTestCase {
         XCTAssertNil(try b.store.board(cb)?.parentId)
         XCTAssertEqual(try b.store.items(in: try XCTUnwrap(b.local(logical(a, "P")))).filter { $0.kind == .board }.count, 0)
         XCTAssertFalse(try b.store.boards().contains { $0.title == "H" })
+        // Regression: the move travelled only as updates, so B stored no scope exit and showed no detached notice.
+        // A sends an `exit` without destination metadata; B's head for C is that exit (the controller's notice).
+        let cl = try logical(a, "C")
+        let exitA = try XCTUnwrap(try a.service.engine.heads(doc: cl).first)
+        XCTAssertEqual(exitA.kind, .exit)
+        XCTAssertEqual(try b.service.engine.heads(doc: cl).first?.rev, exitA.rev)
+        let exitManifest = try SyncManifestCodec.decode(try XCTUnwrap(try b.service.engine.manifest(digest: exitA.digest)), expecting: nil)
+        XCTAssertNil(exitManifest.root); XCTAssertEqual(exitManifest.records, []); XCTAssertEqual(exitManifest.affected, [cl])
+        XCTAssertFalse(String(decoding: try XCTUnwrap(try b.service.engine.manifest(digest: exitA.digest)), as: UTF8.self)
+            .contains(try logical(a, "H").string), "no destination")
         await assertClean("after move out")
         _ = try a.store.write(actor: Actor.user) { try $0.addNote(to: c, text: "ya no compartido") }
         _ = await run(a, b)
         XCTAssertFalse(try b.store.items(in: cb).contains { $0.content.text == "ya no compartido" })
+        // B's own edits to its detached copy stay local, and every round stays clean.
+        _ = try b.store.write(actor: Actor.user) { try $0.addNote(to: cb, text: "copia de b") }
+        await assertClean("after edits on both detached copies")
+        XCTAssertFalse(try a.store.items(in: c).contains { $0.content.text == "copia de b" })
         XCTAssertEqual(try b.store.integrityCheck(), "ok")
+    }
+
+    /// Back in scope after an exit: A moves C from H back under P; B places C under P again and receives the edits A
+    /// made while C was outside the selection.
+    func testMoveBackIntoTheSharedSubtreeAfterAScopeExit() async throws {
+        try seed()
+        try a.store.write(actor: Actor.user) { w in _ = try w.createBoard(title: "H") }
+        try a.service.propose(peer: b.pin, roots: [SyncMessage.SubscribeRoot(id: try logical(a, "P"), recursive: true)])
+        _ = await run(a, b)
+        let c = try XCTUnwrap(a.local(logical(a, "C"))), h = try XCTUnwrap(a.local(logical(a, "H")))
+        let p = try XCTUnwrap(a.local(logical(a, "P")))
+        try a.store.write(actor: Actor.user) { _ = try $0.moveBoard(c, toParent: h) }
+        _ = await run(a, b)
+        XCTAssertEqual(try b.service.engine.heads(doc: try logical(a, "C")).first?.kind, .exit)
+        _ = try a.store.write(actor: Actor.user) { try $0.addNote(to: c, text: "afuera") }
+        try a.store.write(actor: Actor.user) { _ = try $0.moveBoard(c, toParent: p) }
+        let (s, r) = await run(a, b)
+        XCTAssertEqual(s.end, .done); XCTAssertEqual(r.end, .done)
+        XCTAssertEqual(a.hooks.planErrors + b.hooks.planErrors, [])
+        let cb = try XCTUnwrap(b.local(logical(a, "C"))), pb = try XCTUnwrap(b.local(logical(a, "P")))
+        XCTAssertEqual(try b.store.board(cb)?.parentId, pb)
+        XCTAssertTrue(try b.store.items(in: cb).contains { $0.content.text == "afuera" })
+        XCTAssertEqual(try b.service.engine.heads(doc: try logical(a, "C")).first?.kind, .update)
+        await assertClean("after move back")
     }
 
     /// Row «Destination only»: Q is shared (recursive), H is not; A moves C (with its note) from H into Q. B receives C

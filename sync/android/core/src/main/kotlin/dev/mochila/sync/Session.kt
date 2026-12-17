@@ -376,7 +376,7 @@ internal class SessionRunner(
                 old.group == m.group
             ) return false
         }
-        if (head == null && m.kind == SyncHeadKind.DELETE) return false
+        if (head == null && (m.kind == SyncHeadKind.DELETE || m.kind == SyncHeadKind.EXIT)) return false
         store.transaction {
             store.saveRevision(SyncStoredRevision(doc, m.rev, m.parents, exported.digest, m.kind, author))
             store.saveManifest(exported.manifestBytes, exported.digest)
@@ -545,13 +545,14 @@ internal class SessionRunner(
     }
 
     /**
-     * Documents whose local head is a deletion and that this peer already acknowledged a revision of. An adapter may stop
-     * listing a deleted document under its roots; the deletion must still be compared and sent (and the peer's revisions
-     * for it compared, not refused as outside the scope), on both sides of the pair.
+     * Documents whose local head is a deletion or a scope exit and that this peer already acknowledged a revision of. An
+     * adapter stops listing a deleted document, or one that left the shared selection (a Lienzo board moved under an
+     * unselected parent), under its roots; the deletion or exit must still be compared and sent (and the peer's revisions
+     * for it compared, not refused as outside the scope), on both sides of the pair (twin of SessionEngine.swift).
      */
     internal fun deletedShared(): Set<WireUuid> = store.sql.query(
         "SELECT a.doc AS doc FROM mochila_sync_acks a JOIN mochila_sync_heads h ON h.doc = a.doc " +
-            "JOIN mochila_sync_revisions r ON r.doc = h.doc AND r.rev = h.rev WHERE a.peer = ? AND r.kind = 'delete'",
+            "JOIN mochila_sync_revisions r ON r.doc = h.doc AND r.rev = h.rev WHERE a.peer = ? AND r.kind IN ('delete', 'exit')",
         listOf(SyncSqlValue.Text(peer.value)),
     ).mapNotNull { it.text("doc")?.let(WireUuid::parse) }.toSet()
 
@@ -1136,8 +1137,11 @@ internal class SessionRunner(
                     val before = adapter.generation()
                     val o = adapter.apply(staged, p.base)
                     if (o != SyncApplyOutcome.APPLIED) return@transaction o
+                    // Read the feed before the generation: reading it may mark documents under a new generation (a
+                    // Lienzo board re-entering the scope when this apply adopts it), a side effect of this apply too.
+                    val implied = adapter.changes(before).documents
                     val after = adapter.generation()
-                    for (d in adapter.changes(before).documents) if (d != p.doc) sideEffects[d] = after
+                    for (d in implied) if (d != p.doc) sideEffects[d] = after
                     if (manifest.root != null && p.doc !in adapter.documents(roots)) throw OutOfScope()
                     learned[p.doc]?.let { store.saveHistory(p.doc, it) }
                     store.saveRevision(SyncStoredRevision(p.doc, p.head, manifest.parents, p.manifestHash, manifest.kind, manifest.author))

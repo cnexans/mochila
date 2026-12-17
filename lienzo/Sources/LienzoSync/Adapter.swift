@@ -233,6 +233,16 @@ public final class LienzoSyncAdapter: SyncAdapter {
                     }
                 }
             }
+            // Scope exits (RFC «Lienzo moves across grants», row «Source only»): a board that leaves the recorded scope
+            // while it is still held here (moved under an unselected parent, or deselected) exports as an `exit` until
+            // it is back in scope (`export`); a board back in scope exports normally again.
+            try store.syncExecute("CREATE TABLE IF NOT EXISTS \(Self.exitTable) (doc TEXT PRIMARY KEY)")
+            if let stored {
+                for doc in stored.subtracting(scope).sorted() {
+                    try store.syncExecute("INSERT OR IGNORE INTO \(Self.exitTable) (doc) VALUES (?)", [.text(doc.string)])
+                }
+            }
+            for doc in scope.sorted() { try store.syncExecute("DELETE FROM \(Self.exitTable) WHERE doc = ?", [.text(doc.string)]) }
             try store.syncExecute("CREATE TABLE IF NOT EXISTS \(Self.scopeTable) (doc TEXT PRIMARY KEY)")
             try store.syncExecute("DELETE FROM \(Self.scopeTable)")
             for doc in scope.sorted() { try store.syncExecute("INSERT INTO \(Self.scopeTable) (doc) VALUES (?)", [.text(doc.string)]) }
@@ -249,6 +259,16 @@ public final class LienzoSyncAdapter: SyncAdapter {
     }
 
     static let scopeTable = "lienzo_sync_scope"
+    static let exitTable = "lienzo_sync_exits"
+
+    /// True when `doc` is a live board here that left every grant's scope since it was shared (`markScopeChange`):
+    /// it exports as a scope exit, never revealing where it went.
+    func exitsScope(_ doc: WireUUID, scope: Set<WireUUID>) throws -> Bool {
+        guard !scope.contains(doc), let local = try ids.local(.board, doc), try store.board(local) != nil,
+              !(try store.syncQuery("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", [.text(Self.exitTable)])).isEmpty
+        else { return false }
+        return !(try store.syncQuery("SELECT 1 FROM \(Self.exitTable) WHERE doc = ?", [.text(doc.string)])).isEmpty
+    }
 
     /// True when a live card of `board` names an asset whose row or file is missing here.
     func missesAsset(_ board: String) throws -> Bool {
@@ -264,8 +284,16 @@ public final class LienzoSyncAdapter: SyncAdapter {
 
     public func export(doc: WireUUID, rev: WireUUID, parents: [WireUUID], author: WireUUID,
                        visibility: SyncVisibility) throws -> SyncExportedRevision {
+        let shared = try scope?() ?? grantScope()
+        if try exitsScope(doc, scope: shared) {
+            // RFC «Lienzo moves across grants», row «Source only»: a scope exit without destination metadata (root
+            // null, no records, affected [doc]). The peer keeps its copy detached with a notice; later edits stay here.
+            let manifest = SyncManifest(app: Self.appID, doc: doc, rev: rev, author: author, parents: parents,
+                                        kind: .exit, root: nil, records: [], affected: [doc], group: nil)
+            return SyncExportedRevision(manifest: manifest, manifestBytes: try SyncManifestCodec.encode(manifest), records: [:])
+        }
         var visible = visibility
-        visible.documents.formUnion(try scope?() ?? grantScope())
+        visible.documents.formUnion(shared)
         return try LienzoSyncExporter(store: store, ids: ids).export(doc: doc, rev: rev, parents: parents, author: author, visibility: visible)
     }
 
@@ -333,7 +361,9 @@ public final class LienzoSyncAdapter: SyncAdapter {
         let outcome = try LienzoSyncApplier(store: store, ids: ids, isEditing: isEditing).apply(revision)
         // A board received from the peer joins the scope as the peer exported it (its export here equals the head):
         // the feed must not count it as a scope change, or the receiver showed «Cambios pendientes» after a clean round.
-        if outcome == .applied, try storedScope() != nil {
+        // A scope exit leaves the board outside the scope here too (the next feed read records its own exit, equal to
+        // the received head).
+        if outcome == .applied, revision.manifest.kind != .exit, try storedScope() != nil {
             try store.syncExecute("INSERT OR IGNORE INTO \(Self.scopeTable) (doc) VALUES (?)", [.text(revision.manifest.doc.string)])
         }
         return outcome

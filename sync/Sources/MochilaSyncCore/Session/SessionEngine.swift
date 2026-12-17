@@ -334,7 +334,7 @@ final class SessionRunner {
            old.group == m.group {
             return false
         }
-        if head == nil && m.kind == .delete { return false }
+        if head == nil && (m.kind == .delete || m.kind == .exit) { return false }
         try store.transaction {
             try store.saveRevision(SyncStoredRevision(doc: doc, rev: m.rev, parents: m.parents, digest: exported.digest,
                                                       kind: m.kind, author: author))
@@ -620,13 +620,14 @@ final class SessionRunner {
         return proceed && active != nil
     }
 
-    /// Documents whose local head is a deletion and that this peer already acknowledged a revision of. An adapter may
-    /// stop listing a deleted document under its roots; the deletion must still be compared and sent (and the peer's
+    /// Documents whose local head is a deletion or a scope exit and that this peer already acknowledged a revision of.
+    /// An adapter stops listing a deleted document, or one that left the shared selection (a Lienzo board moved under
+    /// an unselected parent), under its roots; the deletion or exit must still be compared and sent (and the peer's
     /// revisions for it compared, not refused as outside the scope), on both sides of the pair.
     func deletedShared() throws -> Set<WireUUID> {
         let rows = try store.sql.query("""
             SELECT a.doc AS doc FROM mochila_sync_acks a JOIN mochila_sync_heads h ON h.doc = a.doc
-            JOIN mochila_sync_revisions r ON r.doc = h.doc AND r.rev = h.rev WHERE a.peer = ? AND r.kind = 'delete'
+            JOIN mochila_sync_revisions r ON r.doc = h.doc AND r.rev = h.rev WHERE a.peer = ? AND r.kind IN ('delete', 'exit')
             """, [.text(peer.string)])
         return Set(rows.compactMap { $0.text("doc").flatMap(WireUUID.init) })
     }
@@ -1138,8 +1139,12 @@ final class SessionRunner {
                 let before = try adapter.generation()
                 let o = try applyLocked(p, staged, manifest, manifestBytes, receipt, roots: roots)
                 if o == .applied {
+                    // Read the feed before the generation: reading it may itself mark documents under a new generation
+                    // (a Lienzo board that re-enters the scope when this apply adopts it), and that mark is a side
+                    // effect of this apply too.
+                    let implied = try adapter.changes(since: before).documents
                     let after = try adapter.generation()
-                    for d in try adapter.changes(since: before).documents where d != p.doc { sideEffects[d] = after }
+                    for d in implied where d != p.doc { sideEffects[d] = after }
                 }
                 return o
             } }

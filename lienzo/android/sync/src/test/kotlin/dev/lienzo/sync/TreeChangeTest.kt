@@ -1,6 +1,9 @@
 package dev.lienzo.sync
 
 import dev.lienzo.core.Actor
+import dev.lienzo.core.ItemPatch
+import dev.lienzo.core.connect
+import dev.lienzo.core.editItem
 import dev.lienzo.core.ItemKind
 import dev.lienzo.core.NewItem
 import dev.lienzo.core.addItem
@@ -9,6 +12,8 @@ import dev.lienzo.core.deleteBoard
 import dev.lienzo.core.moveBoard
 import dev.mochila.sync.SyncDefaultCapacityEstimator
 import dev.mochila.sync.SyncFixedFreeSpace
+import dev.mochila.sync.SyncHeadKind
+import dev.mochila.sync.SyncManifestCodec
 import dev.mochila.sync.SyncMemoryTransport
 import dev.mochila.sync.SyncMessage
 import dev.mochila.sync.SyncReceiptOutcome
@@ -25,6 +30,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -265,11 +271,115 @@ class TreeChangeTest {
         val cb = b.local(logical(a, "C"))!!
         assertEquals(null, b.store.board(cb)?.parentId)
         assertEquals(0, b.store.items(b.local(logical(a, "P"))!!).count { it.kind == ItemKind.BOARD })
+        // Regression (twin): A sends a scope exit without destination metadata; B's head for C is that exit.
+        val cl = logical(a, "C")
+        val exitA = a.service.engine.heads(cl).first()
+        assertEquals(SyncHeadKind.EXIT, exitA.kind)
+        assertEquals(exitA.rev, b.service.engine.heads(cl).first().rev)
+        val bytes = b.service.engine.manifest(exitA.digest)!!
+        val m = SyncManifestCodec.decode(bytes, null)
+        assertEquals(null, m.root)
+        assertEquals(emptyList<Any>(), m.records)
+        assertEquals(listOf(cl), m.affected)
+        assertFalse("no destination", String(bytes).contains(logical(a, "H").value))
         assertClean("after move out")
         a.store.write(Actor.USER) { it.addItem(c, NewItem.note("ya no compartido")) }
         run(a, b)
         assertTrue(b.store.items(cb).none { it.content.text == "ya no compartido" })
+        b.store.write(Actor.USER) { it.addItem(cb, NewItem.note("copia de b")) }
+        assertClean("after edits on both detached copies")
+        assertTrue(a.store.items(c).none { it.content.text == "copia de b" })
         assertEquals("ok", b.store.integrityCheck())
+    }
+
+    /** Twin of testMoveBackIntoTheSharedSubtreeAfterAScopeExit. */
+    @Test
+    fun moveBackIntoTheSharedSubtreeAfterAScopeExit() {
+        seed()
+        a.store.write(Actor.USER) { it.createBoard("H") }
+        a.service.propose(b.pin, listOf(SyncMessage.SubscribeRoot(logical(a, "P"), true)))
+        run(a, b)
+        val c = a.local(logical(a, "C"))!!
+        val h = a.local(logical(a, "H"))!!
+        val p = a.local(logical(a, "P"))!!
+        a.store.write(Actor.USER) { it.moveBoard(c, h) }
+        run(a, b)
+        assertEquals(SyncHeadKind.EXIT, b.service.engine.heads(logical(a, "C")).first().kind)
+        a.store.write(Actor.USER) { it.addItem(c, NewItem.note("afuera")) }
+        a.store.write(Actor.USER) { it.moveBoard(c, p) }
+        assertDone("move back", run(a, b))
+        assertEquals(emptyList<Any>(), a.hooks.planErrors + b.hooks.planErrors)
+        val cb = b.local(logical(a, "C"))!!
+        assertEquals(b.local(logical(a, "P")), b.store.board(cb)?.parentId)
+        assertTrue(b.store.items(cb).any { it.content.text == "afuera" })
+        assertEquals(SyncHeadKind.UPDATE, b.service.engine.heads(logical(a, "C")).first().kind)
+        assertClean("after move back")
+    }
+
+    /**
+     * Twin of testChildKeepsItsParentWhenTheGrantActivatesAfterARestart: exports made before the grant activates hide
+     * every other board; the activating round must export again from the persisted scope (`lienzo_sync_scope`) even
+     * after a restart (each [run] builds a fresh adapter, as an app restart does).
+     */
+    @Test
+    fun childKeepsItsParentWhenTheGrantActivatesAfterARestart() {
+        seed()
+        run(a, b) // paired, nothing shared: this capture exports every board with nothing else visible
+        assertTrue(a.service.adapter.storedScope() != null)
+        a.service.propose(b.pin, listOf(SyncMessage.SubscribeRoot(logical(a, "P"), true)))
+        assertDone("activation", run(a, b))
+        assertEquals(setOf("P", "C"), live(b))
+        assertEquals("the child keeps its parent", b.local(logical(a, "P")), b.store.board(b.local(logical(a, "C"))!!)!!.parentId)
+        assertClean("after first sync")
+    }
+
+    /** Twin of testHarnessScenarioMoveOutAfterEditsStaysClean (the sync/e2e orchestrator's Lienzo scenario). */
+    @Test
+    fun harnessScenarioMoveOutAfterEditsStaysClean() {
+        a.store.write(Actor.USER) { w ->
+            val t = w.createBoard("T").board
+            w.addItem(t.id, NewItem.note("Idea inicial"))
+            w.addItem(t.id, NewItem.note("Segunda idea"))
+            val c = w.createBoard("C", t.id).board
+            w.addItem(c.id, NewItem.note("Borrador"))
+            val h = w.createBoard("H").board
+            w.addItem(h.id, NewItem.note("Nota privada"))
+        }
+        b.store.write(Actor.USER) { w ->
+            val s = w.createBoard("S").board
+            w.addItem(s.id, NewItem.note("Nota local de B"))
+        }
+        a.service.propose(b.pin, listOf(SyncMessage.SubscribeRoot(logical(a, "T"), true)))
+        fun poll() { for (d in listOf(a, b)) d.service.adapter.changes(d.service.engine.generationCursor()) }
+        fun polled(x: SyncDevice, y: SyncDevice): Pair<SyncSessionSummary, SyncSessionSummary> { poll(); val r = run(x, y); poll(); return r }
+        polled(a, b)
+        assertEquals(setOf("S", "T", "C"), live(b))
+        fun edit(d: SyncDevice, n: Int) {
+            val t = d.local(logical(a, "T"))!!
+            d.store.write(Actor.USER) { w ->
+                val items = d.store.items(t)
+                val first = items.first { it.content.text?.startsWith("Idea inicial") == true }
+                val second = items.first { it.content.text == "Segunda idea" }
+                w.editItem(first.id, ItemPatch(text = "Idea inicial\nEdición $n desde ${d.name}"))
+                val note = w.addItem(t, NewItem.note("Nota $n desde ${d.name}"))
+                w.connect(second.id, note.id, label = "flecha $n")
+            }
+        }
+        edit(a, 1)
+        polled(a, b)
+        edit(b, 2)
+        polled(b, a)
+        assertClean("after edits")
+        val c = a.local(logical(a, "C"))!!
+        val h = a.local(logical(a, "H"))!!
+        a.store.write(Actor.USER) { it.moveBoard(c, h) }
+        val s = polled(a, b)
+        assertDone("move out", s)
+        assertEquals(emptyList<Any>(), a.hooks.planErrors + b.hooks.planErrors)
+        val cb = b.local(logical(a, "C"))!!
+        assertEquals(null, b.store.board(cb)?.parentId)
+        assertTrue(b.store.boards().none { it.title == "H" })
+        assertClean("after move out")
     }
 
     /** Twin of testMoveIntoTheSharedSubtreeInstallsTheChildOnThePeer (row «Destination only»). */
