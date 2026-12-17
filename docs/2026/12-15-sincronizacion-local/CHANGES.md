@@ -496,3 +496,72 @@ Still open:
 ## 2026-12-17 — Findings register
 
 Added the [findings register](FINDINGS.md). It consolidates about 350 raw reports from the milestone reviews, the review and test rounds, the simulator harness, the acceptance critic and Carlos's device reports into 207 findings. Each finding has its severity, the round that found it and its resolution, with commits and regression tests. At `a68d699`: 122 resolved, 3 accepted, 1 rejected, 73 open and 8 blocked. The verification round on `7bb29e7` was still running, so its findings are open unless a commit resolves them. Documentation only: no code, schema or behavior changed, and no suites were run.
+
+## 2026-12-17 — Wave fix-1 (findings register) integration
+
+Four track branches, each started from the findings register (`c318a7d`), were merged with `--no-ff`, in this order. None had conflicts, and no integration fixes were needed.
+
+- `1d88217` engine (`sync/fix1-engine`: `b10d940`, `311690a`, `78d504b`, `c34539f`, `a5e182c`, `0c335ce`, `3948630`, `bab9b0e`, `1932e25`):
+  - Pending transfers are looked up and dropped by peer, hash and plan with indexed SQL. `SyncStore` gains `pendingTransfers(peer:hash:)` and `removePendingTransfers(peer:plan:hashes:)`, with default implementations.
+  - A failed manual round while paused no longer uses up the manual encounter.
+  - The `saveReceipt` comment says that a conflict is replaced (F-041).
+  - A scope change seen at a WANT sends SCOPE(revoke) and then CANCEL (F-031). After a narrowing while another epoch stays active, no SCOPE(revoke) is sent, as WIRE «Session engine» 6 requires. Only the missing CANCEL was fixed.
+  - Whatever an adapter wrote before declining an apply is rolled back (F-033). `SyncFakeAdapter` gains `declineAfterWriting`.
+  - A review keeps the remote ancestry it fetched (F-032). `SyncReviewLedger.storeRemoteInput` gains a trailing `history` parameter.
+  - The ancestry walk of new documents is bounded per round (F-034), with `newAncestryFactor = 4`.
+  - A replacing connection's round starts only after the replaced one ends (F-030).
+  - The Kotlin code-pairing test waits up to 20 s for the codes, like its Swift twin (F-199). The root cause of the flake was not reproduced.
+- `a5149ed` Lienzo (`sync/fix1-lienzo`: `98cf3d5`, `e06dbb7`, `4271530`, `41a20ab`, `b6d8ba0`, `b9675ab`, `c74df70`, `6f4d819`):
+  - When a peer sends a redacted null parent, the owner keeps its board placement.
+  - Synced batches (`sync:` actors) stay out of the agent presence pill.
+  - Android has «Ampliar selección» on out-of-selection board and ref cards.
+  - The «Neither» row of the board-move permutations is covered.
+  - New bug and fix: after an interrupted move, the receiver no longer echoes its transient detachment. Both Lienzo adapters absorb the scope change (`absorbScopeChange`).
+  - REVIEW.md has the new board-move evidence. The exception still needs Carlos's sign-off.
+- `32da870` UI (`sync/fix1-ui`: `a9d5d3c`, `eefc58b`, `b67bd7d`, `6a0f305`, `a479d20`, `3368cbc`, `eb9840a`, `e84367e`, `ee81737`, `aabe6cc`):
+  - A document rejected in a plan (UNSUPPORTED_TYPE, NO_SPACE) is named on both sides, instead of the device being reported up to date.
+  - Android uses Apple's words for the status detail, the sidebar, pairing, consent and selection.
+  - The space deficit names the device, and approval asks the proposer.
+  - Each «Revisar versiones» on Apple starts at «Conservar ambas».
+  - Android returns to pairing after «Olvidar dispositivo».
+  - The status-row actions on macOS are tinted.
+  - The verification code, the Papelera and the device rows have accessibility labels.
+  - When a paired device is not found, the app says that pending changes are kept.
+  - Libreta's pair filter title is «Mis dispositivos».
+- `aeaeaa3` harness (`sync/fix1-harness`: `eb4781c`, `9c159c7`, `e5cc780`, `4bc051e`, `98e3b0e`):
+  - When a driver times out, only the affected platform is blocked.
+  - `simctl` boot is bounded.
+  - The Android syncNow step tolerates the automatic round that runs on resume.
+  - Lienzo's delete → Papelera → restore is driven.
+  - The docs say that `make interop` checks transport, pinning, pairing and codecs, not the session engine.
+
+Verification at `aeaeaa3` on the macOS host (JVM 17 from the Android Studio JBR). Each language ran its suites serially, and the two languages ran in parallel:
+
+- sync: `make -C sync swift-test`: 272 tests, 0 failures. `make -C sync kotlin-test`: `:core:test` 186 and `:net:test` 63, 0 failures. `make -C sync conformance`, `make-check` and `e2e-selftest` (66 tests) passed. `make -C sync interop`: 32 passed, 0 failed.
+- Libreta: `make -C libreta test`: 284 tests (2 skipped), 0 failures. Android `:core:test` 98 (8 skipped) and `:sync:test` 47 (7 skipped), 0 failures.
+- Lienzo: `make -C lienzo test`: 367 tests, 0 failures. Android `:core:test` 124 (2 skipped) and `:sync:test` 64 (10 skipped), 0 failures.
+- Apps: `sync/e2e/build.sh <app> mac|ipad` built Libreta and Lienzo for macOS (build-for-testing) and for the iOS Simulator. `:app:assembleDebug` and `:app:compileDebugAndroidTestKotlin` built both Android apps.
+- Lecturas: `scripts/review-step.sh core` passed.
+
+Failed: none.
+
+Blocked:
+
+- Same-network simulator and emulator runs (`make -C sync e2e`) were not run. Libreta mac-ipad and mac-android also need Carlos to allow Local Network for the Debug Libreta app once (`make -C sync e2e-local-network OPEN=1`).
+- The Lienzo sign-off items in REVIEW.md (cross-peer logical IDs, board moves without move groups) wait on Carlos.
+
+Skipped:
+
+- Android instrumentation runs (including Lienzo's `SyncTest.outOfSelectionCardsExtendTheSelection`), iPad UI tests and Mac XCUITests. These were compiled only.
+- `make -C libreta sync-interop` and `make -C lienzo sync-interop`. The CLI-backed Kotlin interop tests in `:sync:test` were skipped because no CLI property was set.
+- Lecturas `scripts/review-step.sh full`, and `:android:testDebugUnitTest` of `sync/android`.
+
+Still open:
+
+- F-156, «Hora desconocida» in «Revisar versiones». It needs per-side edit times in `SyncReviewPreview`, filled by the adapters.
+- After an interrupted Lienzo move, the receiver may take the child's own revision one round later.
+- The three-device chain, choosing a version in «Revisar versiones», and Libreta delete → Papelera → restore are not yet driven by the harness.
+- The layer (b) peers still run `FakeExchange`, not the session engine.
+- A Swift controller-test flake, `testOnlyTheQRSideProposesAndTheScannerApprovesTheExactSelection`, was seen once under parallel load and was not investigated.
+- FINDINGS.md was not updated, so the rows these merges resolve still read Open.
+- Carlos's manual check on his Android, iPad and Mac: pair, approve, sync both ways and see edits return.
