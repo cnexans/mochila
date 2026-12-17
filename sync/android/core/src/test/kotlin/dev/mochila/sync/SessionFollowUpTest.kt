@@ -117,6 +117,22 @@ class SessionFollowUpTest {
         assertEquals(Long.MAX_VALUE, SessionRunner.total(huge))
     }
 
+    /** Overlapping roots (the library and a document inside it) inventory and transfer each document once. */
+    @Test
+    fun overlappingRootsSendEachDocumentOnce() = runBlocking {
+        seed(a, "a1")
+        seed(a, "a2")
+        Sessions.grantAll(a, b, also = listOf(a.doc("a1")))
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, r.a.end)
+        val heads = r.aMessages.filterIsInstance<SyncMessage.Heads>().flatMap { h -> h.entries.map { it.doc } }
+        assertEquals("each document listed once", listOf(a.doc("a1"), a.doc("a2")).sorted(), heads.sorted())
+        assertEquals(listOf(SyncReceiptOutcome.Committed, SyncReceiptOutcome.Committed), r.a.sent.values.toList())
+        assertTrue(b.adapter.snapshot(a.doc("a1")) != null && b.adapter.snapshot(a.doc("a2")) != null)
+        val again = Sessions.run(a, b)
+        assertTrue(again.a.sent.isEmpty() && again.b.sent.isEmpty())
+    }
+
     @Test
     fun aNarrowingNeverWidensARootToRecursive() {
         val f = SyncIds.label("folder")

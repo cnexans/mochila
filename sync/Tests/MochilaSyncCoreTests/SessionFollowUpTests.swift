@@ -115,6 +115,22 @@ final class SessionFollowUpTests: XCTestCase {
 
     // MARK: Scope arbitration and proposals
 
+    /// Overlapping roots (the library and a document inside it) inventory and transfer each document once.
+    func testOverlappingRootsSendEachDocumentOnce() async throws {
+        try seed(a, "a1")
+        try seed(a, "a2")
+        try Sessions.grantAll(a, b, also: [a.doc("a1")])
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.a.end, .done)
+        let heads = r.aMessages.flatMap { m -> [WireUUID] in if case .heads(let h) = m { return h.entries.map(\.doc) } else { return [] } }
+        XCTAssertEqual(heads.sorted(), [a.doc("a1"), a.doc("a2")].sorted(), "each document listed once")
+        XCTAssertEqual(Array(r.a.sent.values), [.committed, .committed])
+        XCTAssertNotNil(try b.adapter.snapshot(a.doc("a1")))
+        XCTAssertNotNil(try b.adapter.snapshot(a.doc("a2")))
+        let again = await Sessions.run(a, b)
+        XCTAssertTrue(again.a.sent.isEmpty && again.b.sent.isEmpty)
+    }
+
     func testANarrowingNeverWidensARootToRecursive() {
         let f = SyncIDs.label("folder")
         typealias R = SyncMessage.SubscribeRoot
