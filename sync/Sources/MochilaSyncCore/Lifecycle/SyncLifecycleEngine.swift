@@ -261,7 +261,8 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
     }
 
     /// Opens or closes the pairing window (two minutes, timed by the pairing flow). While open, the device advertises
-    /// and listens even when paused, and untrusted keys reach `onUntrustedConnection`.
+    /// and listens even when paused, and untrusted keys reach `onUntrustedConnection`; trusted peers still get no
+    /// rounds while paused. Only the side showing the QR opens it (the scanning side dials out with a pinned key).
     public func setPairing(_ open: Bool) {
         lock.withLock {
             st.pairing = open
@@ -423,7 +424,7 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
     private func manualSync(_ peer: SHA256Hex?) {
         let trusted = Set(trustedPins())
         guard st.consent, st.foreground else { return }
-        if st.paused, !st.pairing {
+        if st.paused {
             guard let peer, trusted.contains(peer) else { return }
             if !st.manualEncounter {
                 st.manualEncounter = true
@@ -460,7 +461,7 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
 
     private func requestRound(_ pin: SHA256Hex, _ requested: SyncRoundTrigger) {
         guard allowed().contains(.exchange) else { return }
-        if st.paused, !st.pairing, !(st.manualEncounter && pin == manualPeer) { return }
+        if st.paused, !(st.manualEncounter && pin == manualPeer) { return }
         // Inside a manual encounter every round with the named peer is the manual one (it bypasses backoff).
         let trigger: SyncRoundTrigger = st.manualEncounter && pin == manualPeer ? .manual : requested
         var p = peers[pin] ?? Peer()
@@ -588,12 +589,14 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
     private func incoming(_ transport: SyncTransport, generation: Int) {
         lock.withLock {
             let pin = transport.peerPin
-            guard generation == listenGeneration, listening, allowed().contains(.exchange) else { return transport.close() }
+            guard generation == listenGeneration, listening, allowed().contains(.listen) else { return transport.close() }
             guard trustedPins().contains(pin) else {
                 if st.pairing, let untrusted { untrusted(transport) } else { transport.close() }
                 return
             }
-            if st.paused, !st.pairing, !(st.manualEncounter && pin == manualPeer) { return transport.close() }
+            // A pairing window never opens exchange with trusted peers while paused (RFC «Consent and lifecycle»).
+            guard allowed().contains(.exchange) else { return transport.close() }
+            if st.paused, !(st.manualEncounter && pin == manualPeer) { return transport.close() }
             var p = peers[pin] ?? Peer()
             if let existing = p.connection {
                 if !existing.outgoing || Self.keepsOutgoing(localPin: localPin, peerPin: pin) {

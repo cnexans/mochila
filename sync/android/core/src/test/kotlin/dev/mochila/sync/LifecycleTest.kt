@@ -341,7 +341,7 @@ class LifecycleTest {
         }
         h.engine.handle(SyncLifecycleEvent.Foreground)
         h.engine.setPairing(true)
-        assertEquals("pairing advertises even while paused", SyncLifecyclePolicy.ALL, h.engine.activity)
+        assertEquals("pairing advertises and listens even while paused, never exchanges", setOf(SyncActivity.ADVERTISE, SyncActivity.LISTEN), h.engine.activity)
         eventually { h.connector.listening }
         h.connector.deliverIncoming(STRANGER)
         assertEquals(1, handed)
@@ -349,6 +349,26 @@ class LifecycleTest {
         assertEquals(emptySet<SyncActivity>(), h.engine.activity)
         assertNull(h.connector.deliverIncoming(STRANGER))
         assertEquals(1, handed)
+    }
+
+    /** Security review round 1: a pairing window while paused runs zero rounds with trusted peers. */
+    @Test
+    fun pausedWithAPairingWindowRunsNoRoundWithTrustedPeers() {
+        val h = Harness(consent = true, paused = true)
+        h.engine.onUntrustedConnection = { it.close() }
+        h.engine.handle(SyncLifecycleEvent.Foreground)
+        h.engine.setPairing(true)
+        eventually { h.connector.listening }
+        h.peerAppears(PEER_A, 7001)
+        h.engine.handle(SyncLifecycleEvent.DurableWrite)
+        h.clock.advance(10_000)
+        h.connector.deliverIncoming(PEER_A)
+        settle()
+        assertEquals(0, h.runner.total)
+        h.engine.setPairing(false)
+        h.engine.handle(SyncLifecycleEvent.ManualSync(PEER_A))
+        eventually { h.runner.total == 1 }
+        assertEquals("only the named manual encounter runs", listOf(SyncRoundTrigger.MANUAL), h.runner.triggers(PEER_A))
     }
 
     @Test

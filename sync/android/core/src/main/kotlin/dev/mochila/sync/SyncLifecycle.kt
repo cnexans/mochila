@@ -41,8 +41,11 @@ object SyncLifecyclePolicy {
 
     fun allowed(s: SyncLifecycleState): Set<SyncActivity> {
         if (!s.consent || !s.foreground || s.networkPermission == false) return emptySet()
-        if (s.pairing || !s.paused) return ALL
-        return if (s.manualEncounter) setOf(SyncActivity.BROWSE, SyncActivity.LISTEN, SyncActivity.EXCHANGE) else emptySet()
+        if (!s.paused) return ALL
+        // A pairing window only lets the new device reach this one; it never lifts the pause for exchange.
+        val a = if (s.manualEncounter) mutableSetOf(SyncActivity.BROWSE, SyncActivity.LISTEN, SyncActivity.EXCHANGE) else mutableSetOf()
+        if (s.pairing) a += setOf(SyncActivity.ADVERTISE, SyncActivity.LISTEN)
+        return a
     }
 }
 

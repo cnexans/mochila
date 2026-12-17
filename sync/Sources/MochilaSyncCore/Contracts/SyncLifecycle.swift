@@ -73,9 +73,12 @@ public struct SyncActivity: OptionSet, Hashable, Sendable {
 public enum SyncLifecyclePolicy {
     public static func allowed(_ s: SyncLifecycleState) -> SyncActivity {
         guard s.consent, s.foreground, s.networkPermission != false else { return [] }
-        if s.pairing || !s.paused { return .all }
-        // Paused: one manual foreground encounter with a known device; no advertising.
-        return s.manualEncounter ? [.browse, .listen, .exchange] : []
+        if !s.paused { return .all }
+        // Paused: one manual foreground encounter with a known device; no advertising. A pairing window only lets the
+        // new device reach this one (advertise and listen for untrusted keys); it never lifts the pause for exchange.
+        var a: SyncActivity = s.manualEncounter ? [.browse, .listen, .exchange] : []
+        if s.pairing { a.formUnion([.advertise, .listen]) }
+        return a
     }
 }
 
