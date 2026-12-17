@@ -53,13 +53,13 @@ Run each one in both directions and on every platform pair you have: Mac ↔ iPa
 6. Repeat, but revoke from A this time.
 7. Record the time from foreground entry to «Al día con …».
 
-Lienzo: the same steps with one board root. A whole-library selection fails after the first round («Known gaps»), so select board roots.
+Lienzo: the same steps with one board root, then with the whole library. Deleting or moving a child board must converge in the next round with no conflict left on either side.
 
 ### 2. Offline conflict
 
 1. With a notebook synced, turn Wi-Fi off on both devices. Edit the same page differently on each.
 2. Restart both apps. Turn Wi-Fi back on.
-3. Expected today: the round reports a conflict for that document, and other documents keep syncing. «Revisar versiones» with both versions is the PRD target, but the session engine does not create reviews yet («Known gaps»). Record what the screen shows.
+3. Expected: the round opens «Revisar versiones» for that document on both devices with both versions, and other documents keep syncing. Neither head moves until a choice is made. Record what the screen shows.
 4. Retry twice. Check: neither device gains an extra copy of the notebook.
 
 ### 3. Adapter compatibility
@@ -147,9 +147,8 @@ These rules are not enforced yet («Known gaps»), so run this only to observe.
 
 ## Known gaps on this commit (expected results, not new bugs)
 
-- The engine reports divergence as CONFLICT. Review inputs, «Revisar versiones» from a round, keep both and the duplicates preview exist in the adapters and the CLI but are not driven by a session yet.
-- Moving a notebook to the library root does not propagate.
-- Lienzo has no per-peer projection, its whole-library selection fails after the first round, and the board-move rules are not enforced.
+- The duplicates preview exists in the adapters and the CLI but is not driven by a session yet.
+- Lienzo has no per-peer projection, and the board-move rules are not enforced.
 - Code (SAS) pairing is off on Apple. On Android it has only been compiled.
 - Android shows no Unreachable or Pending device status. Unticking part of a peer's proposal does not narrow it: approval is all or nothing.
 - «Fuera de la selección» is filled only by the fake service.
