@@ -73,7 +73,7 @@ final class Device {
             freeSpace: SyncFixedFreeSpace(bytes: 10_000_000_000), estimator: SyncDefaultCapacityEstimator(safetyReserveBytes: 0),
             stagingDirectory: directory.appendingPathComponent("staging"),
             lifecycle: SyncLifecycleConfiguration(app: "fake", debounce: 0.05),
-            qrEndpoint: { SyncEndpoint(host: "127.0.0.1", port: $0) })
+            qrEndpoint: { SyncEndpoint(host: "127.0.0.1", port: $0) }, changePollInterval: 0.1)
         controller = SyncController(dependencies: deps)
         controller.onCommitted = { [weak self] in self?.committed += $0 }
         // The factory runs once, when consent starts the engine.
@@ -216,6 +216,11 @@ final class SyncControllerTests: XCTestCase {
         await pad.controller.perform(.approveSelection(peer: macPin))
         try await eventually("document received", timeout: 20) { (try? pad.adapter.allDocs()) == [doc] }
         try await eventually("commit reported") { pad.committed.contains(doc) }
+
+        // A local edit is noticed by the generation poll and synced without a manual request.
+        let applied = try pad.adapter.totalApplies()
+        try mac.adapter.setNote(doc, note: .random(), text: "primera línea")
+        try await eventually("automatic round after a local edit", timeout: 20) { (try? pad.adapter.totalApplies()) ?? 0 > applied }
 
         // Pause: a manual round still runs once with the named device; pause stays on.
         await pad.controller.perform(.setPaused(true))

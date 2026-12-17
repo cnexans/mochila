@@ -38,6 +38,9 @@ public struct SyncControllerDependencies {
     public var networkAllowed: Bool
     /// HELLO features this build implements.
     public var features: [String]
+    /// How often the controller reads the adapter generation while it may exchange, to turn local edits into
+    /// `durableWrite` events (hosts whose store has no write notification). 0 disables it.
+    public var changePollInterval: TimeInterval
     public var scheduler: SyncScheduler
     public var diagnostics: SyncDiagnostics
     public var now: @Sendable () -> Date
@@ -48,7 +51,7 @@ public struct SyncControllerDependencies {
                 freeSpace: SyncFreeSpaceProvider, estimator: SyncCapacityEstimator = SyncDefaultCapacityEstimator(),
                 stagingDirectory: URL, lifecycle: SyncLifecycleConfiguration? = nil,
                 qrEndpoint: ((UInt16) -> SyncEndpoint?)? = nil, networkAllowed: Bool = true, features: [String] = [],
-                scheduler: SyncScheduler = SyncDispatchScheduler(), diagnostics: SyncDiagnostics = SyncDiagnostics(),
+                changePollInterval: TimeInterval = 3, scheduler: SyncScheduler = SyncDispatchScheduler(), diagnostics: SyncDiagnostics = SyncDiagnostics(),
                 now: @escaping @Sendable () -> Date = { Date() }) {
         self.app = app
         self.deviceName = deviceName
@@ -65,6 +68,7 @@ public struct SyncControllerDependencies {
         self.qrEndpoint = qrEndpoint ?? { port in SyncLocalAddress.ipv4().first.map { SyncEndpoint(host: $0, port: port) } }
         self.networkAllowed = networkAllowed
         self.features = features
+        self.changePollInterval = changePollInterval
         self.scheduler = scheduler
         self.diagnostics = diagnostics
         self.now = now
@@ -100,6 +104,8 @@ public final class SyncController: SyncService {
     @ObservationIgnored private var sessions: [SHA256Hex: SyncSession] = [:]
     @ObservationIgnored private var progress: [SHA256Hex: (bytes: Int, of: Int)] = [:]
     /// The peer's free space in MB as its last CAPACITY reported it.
+    @ObservationIgnored private var poll: Task<Void, Never>?
+    @ObservationIgnored private var lastGeneration: Int64?
     @ObservationIgnored private var remoteFree: [SHA256Hex: Int] = [:]
 
     private final class Pairing {
@@ -135,6 +141,27 @@ public final class SyncController: SyncService {
         if !isActive { closePairing(.idle) }
         engine?.handle(isActive ? .foreground : .background)
         refresh()
+    }
+
+    /// Polls the adapter generation while exchange is allowed; a change becomes a debounced `durableWrite`.
+    private func updatePoll() {
+        let wanted = dependencies.changePollInterval > 0 && activity.contains(.exchange) && adapter != nil
+        if !wanted {
+            poll?.cancel()
+            poll = nil
+            return
+        }
+        guard poll == nil else { return }
+        let interval = UInt64(dependencies.changePollInterval * 1e9)
+        poll = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: interval)
+                guard let self, !Task.isCancelled else { return }
+                guard let g = try? self.adapter?.generation() else { continue }
+                if let last = self.lastGeneration, g != last { self.localWrite() }
+                self.lastGeneration = g
+            }
+        }
     }
 
     /// The network path changed (the host's path monitor, if any).
@@ -245,6 +272,7 @@ public final class SyncController: SyncService {
             s.devices = []
         }
         if s != state { state = s }
+        updatePoll()
     }
 
     private func device(_ peer: SyncPeer, store: SyncStore) -> SyncDeviceSummary {
