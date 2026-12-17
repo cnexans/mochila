@@ -4,6 +4,8 @@ import SwiftUI
 /// Child board card: title, preview grid of its first cards and "Sub-tablero · N tarjetas".
 struct BoardCardView: View {
     let info: BoardCardInfo?
+    /// «Fuera de la selección» when sync keeps the child board outside this device's selection.
+    var sync: SyncCardContext? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -16,6 +18,7 @@ struct BoardCardView: View {
             }
             preview
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            OutOfSelectionBadge(context: sync, boardId: info?.boardId)
             Text(footer)
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.secondaryText)

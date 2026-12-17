@@ -83,6 +83,10 @@ struct LienzoCommands: Commands {
                 .keyboardShortcut("1", modifiers: [.command, .option])
             Button("Actividad") { app.toggleInspector(.activity) }
                 .keyboardShortcut("2", modifiers: [.command, .option])
+            if app.sync != nil {
+                Divider()
+                Button("Mis dispositivos") { app.syncDestination = .sync(.devices) }
+            }
         }
 
         CommandMenu("Ir") {

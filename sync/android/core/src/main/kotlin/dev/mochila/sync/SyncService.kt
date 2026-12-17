@@ -126,6 +126,12 @@ data class SyncServiceState(
     val reviews: List<SyncReviewItem> = emptyList(),
     val trash: List<SyncTrashItem> = emptyList(),
     val errors: List<SyncUserError> = emptyList(),
+    /**
+     * Documents referenced by local documents that this device does not keep because they are outside its selection,
+     * mapped to the paired device that offers them («Fuera de la selección» · «Ampliar selección»; never fetched
+     * silently).
+     */
+    val outOfSelection: Map<WireUuid, Sha256Hex> = emptyMap(),
 )
 
 /** Every user action. */
@@ -144,6 +150,10 @@ sealed interface SyncServiceAction {
     data class ResolveReview(val id: WireUuid, val choice: SyncReviewChoice) : SyncServiceAction
     data class Restore(val doc: WireUuid) : SyncServiceAction
     data class DismissError(val id: WireUuid) : SyncServiceAction
+    /** «Editar» / «Ampliar selección»: open a draft prefilled with the pair's current selection. */
+    data class EditSelection(val peer: Sha256Hex) : SyncServiceAction
+    /** «Cancelar» during «Sincronizando…»: stop the running round; unsent changes stay pending. */
+    data class CancelSync(val peer: Sha256Hex) : SyncServiceAction
 }
 
 /** The facade. [perform] returns after [state] reflects the action's immediate effect. */

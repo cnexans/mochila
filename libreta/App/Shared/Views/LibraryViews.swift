@@ -1,4 +1,6 @@
 import LibretaCore
+import MochilaSyncCore
+import MochilaSyncUI
 import SwiftUI
 
 /// Modal prompts of the library.
@@ -51,6 +53,8 @@ struct MoveRequest: Identifiable {
 /// The library's sidebar (docs/mockups/Library: Biblioteca, Carpetas, Papelera).
 struct LibrarySidebar: View {
     @Bindable var library: LibraryModel
+    /// «Mis dispositivos» (hidden when the build has no sync service).
+    var sync: SyncAppHost? = nil
     var onPrompt: (LibraryPrompt) -> Void
     var onMove: (MoveRequest) -> Void
 
@@ -86,6 +90,9 @@ struct LibrarySidebar: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Nueva carpeta")
             }
+            if let sync {
+                devicesSection(sync)
+            }
             Section {
                 row(library.trashCount > 0 ? "Papelera · \(library.trashCount)" : "Papelera", systemImage: "trash",
                     id: AccessibilityID.sidebarTrash)
@@ -102,8 +109,25 @@ struct LibrarySidebar: View {
         .accessibilityLabel("Biblioteca")
     }
 
+    /// «Mis dispositivos» between Carpetas and Papelera (docs/2026/12-15-sincronizacion-local/ui/Libreta.html):
+    /// this device with its free space, each paired device with where it is, and «Vincular dispositivo / otro».
+    @ViewBuilder private func devicesSection(_ sync: SyncAppHost) -> some View {
+        let state = sync.service.state
+        Section("Mis dispositivos") {
+            SyncSidebarThisDevice(config: sync.config).tag(LibrarySection.sync(.devices))
+            if state.consent == .on {
+                ForEach(state.devices) { d in
+                    SyncSidebarDeviceRow(device: d, paused: state.paused, now: sync.config.now())
+                        .tag(LibrarySection.sync(.status(d.pin.string)))
+                }
+                SyncSidebarPairRow(hasDevices: !state.devices.isEmpty).tag(LibrarySection.sync(.pairing))
+            }
+        }
+    }
+
     private var footer: some View {
-        Text("Biblioteca local de este dispositivo\nSin sincronización · se comparte con .libreta")
+        let state = sync?.service.state
+        return Text(SyncFooter.text(consent: state?.consent, devices: state?.devices.count ?? 0, exportExtension: ".libreta"))
             .scaledFont(11.5, relativeTo: .caption)
             .foregroundStyle(Theme.secondaryText)
             .lineLimit(4)
@@ -163,6 +187,27 @@ struct LibraryContentView: View {
     var sidebar: SidebarToggle? = nil
 
     var body: some View {
+        if case .sync(let route) = library.section, let sync = app.sync {
+            syncScreens(sync, route: route)
+        } else {
+            libraryBody
+        }
+    }
+
+    /// «Mis dispositivos», pairing, «Qué sincronizar» and a device's status (MochilaSyncUI) in the main area.
+    private func syncScreens(_ sync: SyncAppHost, route: SyncRoute) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if sidebar != nil {
+                HStack { sidebarButton; Spacer() }.padding(.horizontal, 24).padding(.top, 8)
+            }
+            SyncScreen(service: sync.service, config: sync.config,
+                       route: Binding(get: { route }, set: { library.section = .sync($0) }))
+        }
+        .background(Theme.libraryBackground)
+        .tint(Theme.accent)
+    }
+
+    private var libraryBody: some View {
         VStack(spacing: 0) {
             header
             Divider().overlay(Theme.border)

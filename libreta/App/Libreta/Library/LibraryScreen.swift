@@ -14,7 +14,7 @@ struct LibraryScreen: View {
 
     var body: some View {
         NavigationSplitView {
-            LibrarySidebar(library: library, onPrompt: { prompt = $0 }, onMove: { move = $0 })
+            LibrarySidebar(library: library, sync: app.sync, onPrompt: { prompt = $0 }, onMove: { move = $0 })
                 .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 320)
         } detail: {
             LibraryContentView(library: library, app: app,

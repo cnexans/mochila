@@ -51,8 +51,14 @@
 	<string>public.app-category.productivity</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_mochila._tcp</string>
+	</array>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 Carlos Nexans · MIT</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Libreta usa la red local para encontrar tus dispositivos vinculados y sincronizar las libretas que elijas. Nada sale de tu red.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>UTExportedTypeDeclarations</key>

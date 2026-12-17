@@ -5,6 +5,8 @@ import SwiftUI
 /// card chrome.
 struct RefCardView: View {
     let info: RefCardInfo?
+    /// «Fuera de la selección» when sync keeps the target board outside this device's selection.
+    var sync: SyncCardContext? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -27,6 +29,7 @@ struct RefCardView: View {
                 .foregroundStyle(info?.exists == false ? Color.red : Theme.secondaryText)
                 .lineLimit(1)
                 .truncationMode(.middle)
+            OutOfSelectionBadge(context: sync, boardId: info?.targetBoardId)
         }
         .padding(Theme.cardPadding)
         .frame(maxWidth: .infinity, minHeight: CardMetrics.minAutoHeight, alignment: .topLeading)

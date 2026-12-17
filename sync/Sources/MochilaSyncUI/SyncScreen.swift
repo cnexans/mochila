@@ -1,0 +1,732 @@
+import MochilaSyncCore
+import SwiftUI
+
+/// The sync screens of the main area (docs/2026/12-15-sincronizacion-local/ui): «Mis dispositivos», pairing,
+/// «Qué sincronizar» and the pair's status. Driven only by `SyncService` (a `FakeSyncService` until the app's
+/// SyncController lands); every control has a `SyncAccessibilityID`.
+public struct SyncScreen: View {
+    let service: any SyncService
+    let config: SyncUIConfig
+    @Binding var route: SyncRoute
+    @State private var notice: String?
+    /// Off for offscreen renders (ImageRenderer draws no ScrollView content).
+    var scrolls = true
+
+    public init(service: any SyncService, config: SyncUIConfig, route: Binding<SyncRoute>) {
+        self.service = service
+        self.config = config
+        _route = route
+    }
+
+    private var state: SyncServiceState { service.state }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            networkLine
+            if scrolls {
+                ScrollView { page }
+            } else {
+                page
+                Spacer(minLength: 0)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(SyncAccessibilityID.screen)
+        .onChange(of: route) { _, _ in notice = nil }
+        .onChange(of: state.pairing) { _, pairing in
+            // A confirmed pairing continues to «Qué sincronizar», which starts with nothing selected.
+            if case .paired(let d) = pairing, route == .pairing { route = .selection(d.pin.string) }
+        }
+    }
+
+    private var page: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            content
+            if let notice {
+                NoticeView(text: notice).accessibilityIdentifier(SyncAccessibilityID.notice)
+            }
+            ForEach(state.errors) { error in
+                HStack(alignment: .top) {
+                    NoticeView(text: error.message, warning: true)
+                    Button("Cerrar") { perform(.dismissError(id: error.id)) }.buttonStyle(.borderless)
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier(SyncAccessibilityID.error)
+            }
+        }
+        .frame(maxWidth: 640, alignment: .leading)
+        .padding(.horizontal, 32)
+        .padding(.vertical, 22)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var networkLine: some View {
+        let (symbol, text): (String, String) = switch state.consent {
+        case .off: ("wifi.slash", "Sincronización local desactivada")
+        case .permissionDenied: ("wifi.exclamationmark", "Sin acceso a la red local")
+        case .on: (state.paused ? "pause.circle" : "wifi", state.paused ? "Red local · En pausa" : "Red local")
+        }
+        return Label(text, systemImage: symbol)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 32)
+            .padding(.top, 16)
+    }
+
+    @ViewBuilder private var content: some View {
+        if state.consent != .on && route != .devices {
+            ConsentView(config: config, consent: state.consent) { perform(.setEnabled(true)) }
+        } else {
+            switch route {
+            case .devices:
+                DevicesView(state: state, config: config, route: $route, perform: perform)
+            case .pairing:
+                PairingView(state: state, config: config, route: $route, perform: perform)
+            case .selection(let pin):
+                if let device = device(pin) {
+                    SelectionView(service: service, device: device, config: config, route: $route, notice: $notice)
+                } else {
+                    missingDevice
+                }
+            case .status(let pin):
+                if let device = device(pin) {
+                    StatusView(state: state, device: device, config: config, route: $route, notice: $notice,
+                               perform: perform)
+                } else {
+                    missingDevice
+                }
+            }
+        }
+    }
+
+    private var missingDevice: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Title("Dispositivo no vinculado")
+            Text("Este dispositivo ya no está vinculado. Las copias locales se conservan.")
+            Button("Vincular dispositivo") { route = .pairing }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier(SyncAccessibilityID.devicesPair)
+        }
+    }
+
+    private func device(_ pin: String) -> SyncDeviceSummary? { state.devices.first { $0.pin.string == pin } }
+
+    private func perform(_ action: SyncServiceAction) {
+        Task { @MainActor in await service.perform(action) }
+    }
+}
+
+// MARK: Pieces
+
+struct Title: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text)
+            .font(.title2.bold())
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier(SyncAccessibilityID.title)
+    }
+}
+
+struct NoticeView: View {
+    let text: String
+    var warning = false
+    var body: some View {
+        Text(text)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .background(RoundedRectangle(cornerRadius: 8).fill(warning ? Color.orange.opacity(0.14) : Color.accentColor.opacity(0.1)))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(text)
+            .accessibilityValue(text)
+    }
+}
+
+struct InfoRow<Trailing: View>: View {
+    let symbol: String
+    let title: String
+    let detail: String
+    var id: String?
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).frame(width: 24).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(detail).font(.caption).foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier(id ?? "")
+            Spacer(minLength: 8)
+            trailing
+        }
+        .padding(.vertical, 6)
+    }
+}
+
+extension InfoRow where Trailing == EmptyView {
+    init(symbol: String, title: String, detail: String, id: String? = nil) {
+        self.init(symbol: symbol, title: title, detail: detail, id: id) { EmptyView() }
+    }
+}
+
+/// A confirmation in a sheet (controls with identifiers; system alerts hide them on macOS).
+struct ConfirmSheet: View {
+    let title: String
+    let message: String
+    let confirm: String
+    var destructive = false
+    let confirmID: String
+    let cancelID: String
+    let onCancel: () -> Void
+    let onConfirm: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(title).font(.title3.bold()).accessibilityAddTraits(.isHeader)
+            Text(message).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button("Cancelar", action: onCancel)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier(cancelID)
+                Button(confirm, role: destructive ? .destructive : nil, action: onConfirm)
+                    .buttonStyle(.borderedProminent)
+                    .tint(destructive ? .red : .accentColor)
+                    .accessibilityIdentifier(confirmID)
+            }
+        }
+        .padding(24)
+        .frame(minWidth: 320, idealWidth: 420)
+    }
+}
+
+// MARK: Consent
+
+struct ConsentView: View {
+    let config: SyncUIConfig
+    let consent: SyncConsentState
+    let enable: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Title("Sincronizar mis dispositivos")
+            Text("\(config.appName) puede sincronizar tu biblioteca con tus otros dispositivos en la misma red local o en el punto de acceso de tu teléfono. Sin cuentas ni nube.")
+            Text("Hasta que la actives, \(config.appName) no busca, anuncia ni recibe nada en la red.")
+                .foregroundStyle(.secondary)
+            if consent == .permissionDenied {
+                NoticeView(text: SyncUserError.Code.permissionDenied.defaultMessage, warning: true)
+            } else {
+                Button("Activar sincronización local", action: enable)
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier(SyncAccessibilityID.enable)
+            }
+        }
+    }
+}
+
+// MARK: Mis dispositivos
+
+struct DevicesView: View {
+    let state: SyncServiceState
+    let config: SyncUIConfig
+    @Binding var route: SyncRoute
+    let perform: (SyncServiceAction) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Title("Mis dispositivos")
+            if state.consent != .on {
+                ConsentView(config: config, consent: state.consent) { perform(.setEnabled(true)) }
+            } else {
+                Text("Cada dispositivo guarda una copia editable de lo que elijas. Sincronizan cuando ambas apps están abiertas en la misma red.")
+                    .foregroundStyle(.secondary)
+                InfoRow(symbol: config.thisDeviceName.contains("Mac") ? "laptopcomputer" : "ipad",
+                        title: "Este dispositivo · \(config.thisDeviceName)",
+                        detail: SyncFreeSpace.availableBytes().map(SyncText.freeSpace(bytes:)) ?? "Espacio desconocido")
+                Divider()
+                if state.devices.isEmpty {
+                    Text("Todavía no vinculaste ningún dispositivo.").foregroundStyle(.secondary)
+                }
+                ForEach(state.devices) { d in
+                    InfoRow(symbol: d.platform.symbol, title: d.name,
+                            detail: SyncText.sidebarDetail(d, paused: state.paused, now: config.now()) + " · "
+                                + SyncText.documents(d.documents, noun: config.documentNoun),
+                            id: SyncAccessibilityID.devicesRow(d.pin.string)) {
+                        Button("Ver") { route = .status(d.pin.string) }.buttonStyle(.borderless)
+                    }
+                }
+                HStack {
+                    Button(state.devices.isEmpty ? "Vincular dispositivo" : "Vincular otro") { route = .pairing }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier(SyncAccessibilityID.devicesPair)
+                    Spacer()
+                    Button("Desactivar sincronización") { perform(.setEnabled(false)) }
+                        .accessibilityIdentifier(SyncAccessibilityID.disable)
+                }
+            }
+        }
+    }
+}
+
+// MARK: Pairing
+
+struct PairingView: View {
+    let state: SyncServiceState
+    let config: SyncUIConfig
+    @Binding var route: SyncRoute
+    let perform: (SyncServiceAction) -> Void
+    @State private var scanning = false
+    @State private var scanError: String?
+    @State private var e2ePayload = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            switch state.pairing {
+            case .idle, .paired, .failed:
+                if scanning { scanner } else { options }
+            case .scanning:
+                scanner
+            case .showingQR(let text, let expiresAt):
+                qr(text: text, expiresAt: expiresAt)
+            case .connecting(let name):
+                Title("Vincular dispositivo")
+                ProgressView(name.map { "Conectando con \($0)…" } ?? "Conectando…")
+                cancelButton
+            case .comparingCode(let code, let name):
+                compare(code: code, peerName: name)
+            case .awaitingPeer(let name):
+                Title("Vincular \(name)")
+                ProgressView("Esperando la confirmación en \(name)…")
+                Text(SyncText.pairingIsSafe).foregroundStyle(.secondary)
+                cancelButton
+            }
+            if config.e2e { e2eHook }
+        }
+    }
+
+    private var options: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Title("Vincular dispositivo")
+            Text("Abrí «Mis dispositivos → Vincular dispositivo» en \(config.appName) en el otro dispositivo. Conectá ambos a la misma red o al punto de acceso de tu teléfono.")
+            if case .failed(let error) = state.pairing {
+                NoticeView(text: error.message, warning: true).accessibilityIdentifier(SyncAccessibilityID.pairMessage)
+            }
+            if let scanError {
+                NoticeView(text: scanError, warning: true).accessibilityIdentifier(SyncAccessibilityID.pairMessage)
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                Button { perform(.startPairing(.showQR)) } label: {
+                    Label("Mostrar código QR", systemImage: "qrcode")
+                }
+                .accessibilityIdentifier(SyncAccessibilityID.pairShowQR)
+                if config.canScan {
+                    Button { scanError = nil; scanning = true } label: {
+                        Label("Escanear código QR", systemImage: "qrcode.viewfinder")
+                    }
+                    .accessibilityIdentifier(SyncAccessibilityID.pairScan)
+                }
+                Button { perform(.startPairing(.code)) } label: {
+                    Label("Comparar código de verificación", systemImage: "number")
+                }
+                .accessibilityIdentifier(SyncAccessibilityID.pairCode)
+            }
+            .buttonStyle(.bordered)
+            Text(SyncText.pairingIsSafe).font(.callout).foregroundStyle(.secondary)
+        }
+    }
+
+    private func qr(text: String, expiresAt: Date) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Title("Escaneá este código")
+            Text("Escaneá el código con \(config.appName) en el otro dispositivo, desde «Vincular dispositivo → Escanear código QR».")
+            Group {
+                if let image = SyncQRImage.cgImage(for: text) {
+                    Image(decorative: image, scale: 1).interpolation(.none).resizable().scaledToFit()
+                } else {
+                    Image(systemName: "qrcode").resizable().scaledToFit()
+                }
+            }
+            .frame(width: 220, height: 220)
+            .padding(12)
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 12))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Código QR de vinculación")
+            .accessibilityValue(config.e2e ? text : "")
+            .accessibilityIdentifier(SyncAccessibilityID.pairQR)
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                Text(SyncText.expiry(remaining: expiresAt.timeIntervalSince(config.now())))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier(SyncAccessibilityID.pairExpiry)
+            }
+            Text(SyncText.pairingIsSafe).font(.callout).foregroundStyle(.secondary)
+            cancelButton
+        }
+    }
+
+    private func compare(code: SyncSASCode, peerName: String) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Title("Vincular \(peerName)")
+            Text("Comprobá que los códigos coincidan en ambos dispositivos.")
+            VStack(spacing: 6) {
+                Text("Código de verificación").font(.caption).foregroundStyle(.secondary)
+                Text(code.description)
+                    .font(.system(size: 40, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .accessibilityLabel(code.digits.map(String.init).joined(separator: " "))
+                    .accessibilityValue(code.digits)
+                    .accessibilityIdentifier(SyncAccessibilityID.pairCodeValue)
+                Text("Tenés dos minutos para confirmar.").font(.caption).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity)
+            Text(SyncText.pairingIsSafe).font(.callout).foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button("No coinciden") { perform(.confirmCode(false)) }
+                    .accessibilityIdentifier(SyncAccessibilityID.pairReject)
+                Button("Los códigos coinciden") { perform(.confirmCode(true)) }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier(SyncAccessibilityID.pairAccept)
+            }
+        }
+    }
+
+    @ViewBuilder private var scanner: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Title("Escanear código QR")
+            #if os(iOS)
+            SyncQRScanner { text in
+                scanning = false
+                submit(text)
+            }
+            .frame(maxWidth: .infinity, minHeight: 280, maxHeight: 360)
+            .accessibilityIdentifier(SyncAccessibilityID.pairScanner)
+            #endif
+            Text("Si la cámara no está disponible, usá «Comparar código de verificación».")
+                .font(.callout).foregroundStyle(.secondary)
+            Button("Cancelar") {
+                scanning = false
+                if state.pairing != .idle { perform(.cancelPairing) }
+            }
+            .accessibilityIdentifier(SyncAccessibilityID.pairCancel)
+        }
+    }
+
+    private var cancelButton: some View {
+        Button("Cancelar") { perform(.cancelPairing) }
+            .accessibilityIdentifier(SyncAccessibilityID.pairCancel)
+    }
+
+    /// Test-environment substitute for the camera (Debug, MOCHILA_SYNC_E2E=1): a typed QR payload.
+    private var e2eHook: some View {
+        HStack {
+            TextField("QR escaneado (prueba)", text: $e2ePayload)
+                .textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier(SyncAccessibilityID.e2eQRInput)
+            Button("Usar") { submit(e2ePayload) }
+                .accessibilityIdentifier(SyncAccessibilityID.e2eQRSubmit)
+        }
+        .font(.caption)
+    }
+
+    private func submit(_ text: String) {
+        do {
+            let payload = try SyncPairingURI.decode(text.trimmingCharacters(in: .whitespacesAndNewlines), app: config.app)
+            scanError = nil
+            perform(.startPairing(.scannedQR(payload)))
+        } catch {
+            scanError = "Ese código QR no es de \(config.appName). Abrí «Vincular dispositivo» en \(config.appName) en el otro dispositivo."
+        }
+    }
+}
+
+// MARK: Qué sincronizar
+
+struct SelectionView: View {
+    let service: any SyncService
+    let device: SyncDeviceSummary
+    let config: SyncUIConfig
+    @Binding var route: SyncRoute
+    @Binding var notice: String?
+    /// What the pair had when editing started: narrowing it needs no remote approval.
+    @State private var initial: Set<WireUUID>?
+    @State private var confirming = false
+
+    private var proposal: SyncProposalState? { service.state.proposals.first { $0.peer == device.pin } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if let p = proposal {
+                content(p)
+            } else {
+                Title("Qué sincronizar")
+                ProgressView()
+            }
+        }
+        .task(id: device.pin) {
+            if proposal == nil { await service.perform(.editSelection(peer: device.pin)) }
+            // A pair with nothing granted yet expands with any item; an existing grant narrows freely.
+            if initial == nil, let p = proposal {
+                initial = device.documents == 0 ? [] : Set((p.incoming + p.outgoing).filter(\.selected).map(\.id))
+            }
+        }
+        .sheet(isPresented: $confirming) {
+            if let p = proposal {
+                ConfirmSheet(title: "Confirmar en \(device.name)",
+                             message: SyncText.scope(p.incoming + p.outgoing,
+                                                     all: SyncSelectionLogic.allSelected(p.incoming) && !p.incoming.isEmpty,
+                                                     folderDetail: config.folderDetail)
+                                 + ". Los cambios se sincronizarán en ambos sentidos. Después, aprobá también en \(device.name). Podés revocar el acceso en cualquiera de los dispositivos.",
+                             confirm: "Aprobar", confirmID: SyncAccessibilityID.confirmApprove,
+                             cancelID: SyncAccessibilityID.confirmCancel,
+                             onCancel: { confirming = false },
+                             onConfirm: { confirming = false; approve() })
+            }
+        }
+    }
+
+    @ViewBuilder private func content(_ p: SyncProposalState) -> some View {
+        let items = p.incoming + p.outgoing
+        let anySelected = items.contains(where: \.selected)
+        let blocked = anySelected && !p.canApprove
+        let expands = SyncSelectionLogic.expands(items, from: initial ?? [])
+        Title(p.approvedLocally && !p.approvedRemotely ? "Confirmar en \(device.name)" : "Qué sincronizar")
+        Text("Ambos dispositivos podrán editar, restaurar y eliminar lo seleccionado. Quitar el acceso conserva las copias locales.")
+        if p.approvedLocally && !p.approvedRemotely {
+            NoticeView(text: "Esperando la aprobación en \(device.name). Abrí \(config.appName) en \(device.name) y aprobá la misma selección.")
+                .accessibilityIdentifier(SyncAccessibilityID.selectionWaiting)
+        }
+        if !p.incoming.isEmpty {
+            section(p.outgoing.isEmpty ? nil : "Recibir de \(device.name)", items: p.incoming, incoming: true, peer: p.peer)
+        }
+        if !p.outgoing.isEmpty {
+            section("Enviar a \(device.name)", items: p.outgoing, incoming: false, peer: p.peer)
+        }
+        capacity(p)
+        HStack {
+            Button("Cancelar") { cancel() }
+                .accessibilityIdentifier(SyncAccessibilityID.selectionCancel)
+            Spacer()
+            Group {
+                if blocked {
+                    Button("Sin espacio") {}.disabled(true)
+                } else if !anySelected {
+                    Button("Guardar sin sincronizar") { saveEmpty() }
+                } else if expands {
+                    Button("Revisar acceso") { confirming = true }
+                } else {
+                    Button("Guardar") { approve() }
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier(SyncAccessibilityID.selectionPrimary)
+        }
+    }
+
+    @ViewBuilder
+    private func section(_ header: String?, items: [SyncSelectionItem], incoming: Bool, peer: SHA256Hex) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let header { Text(header).font(.headline) }
+            if incoming {
+                check(title: "Toda la biblioteca", detail: "Todo lo que ofrece \(device.name)",
+                      symbol: "books.vertical", on: SyncSelectionLogic.allSelected(items),
+                      id: SyncAccessibilityID.selectionAll) {
+                    toggle(SyncSelectionLogic.togglesForAll(items), incoming: incoming, peer: peer)
+                }
+            }
+            ForEach(SyncSelectionLogic.ordered(items), id: \.item.id) { entry in
+                let item = entry.item
+                check(title: item.title,
+                      detail: item.kind == .folder ? config.folderDetail : "\(max(1, SyncText.megabytes(item.bytes))) MB",
+                      symbol: item.kind == .folder ? "folder" : "doc",
+                      on: item.selected, id: SyncAccessibilityID.selectionItem(item.id.string)) {
+                    toggle(SyncSelectionLogic.toggles(for: item.id, in: items), incoming: incoming, peer: peer)
+                }
+                .padding(.leading, Double(entry.depth) * 24)
+            }
+        }
+    }
+
+    private func check(title: String, detail: String, symbol: String, on: Bool, id: String,
+                       action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: on ? "checkmark.square.fill" : "square")
+                    .foregroundStyle(on ? Color.accentColor : .secondary)
+                Image(systemName: symbol).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).foregroundStyle(.primary)
+                    Text(detail).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
+            .contentShape(Rectangle())
+            .padding(.vertical, 4)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title), \(detail)")
+        .accessibilityValue(on ? "1" : "0")
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+        .accessibilityIdentifier(id)
+    }
+
+    @ViewBuilder private func capacity(_ p: SyncProposalState) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let local = p.local {
+                capacityLine(local, name: config.thisDeviceName, id: SyncAccessibilityID.selectionCapacityLocal)
+            }
+            if let remote = p.remote {
+                capacityLine(remote, name: device.name, id: SyncAccessibilityID.selectionCapacityRemote)
+            }
+            ForEach([p.local, p.remote].compactMap { $0 }.compactMap { c -> String? in
+                var named = c
+                named.deviceName = c.deviceName == "Este dispositivo" ? config.thisDeviceName : c.deviceName
+                return SyncText.deficit(named)
+            }, id: \.self) { text in
+                Text(text).bold().foregroundStyle(.red)
+                    .accessibilityIdentifier(SyncAccessibilityID.selectionDeficit)
+            }
+            Text("El espacio necesario incluye archivos temporales.").font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.accentColor.opacity(0.08)))
+    }
+
+    private func capacityLine(_ c: SyncCapacitySummary, name: String, id: String) -> some View {
+        var named = c
+        named.deviceName = c.deviceName == "Este dispositivo" ? name : c.deviceName
+        let text = SyncText.capacity(named)
+        return Text(text)
+            .accessibilityLabel(text)
+            .accessibilityValue(c.ready ? "ready" : "short")
+            .accessibilityIdentifier(id)
+    }
+
+    private func toggle(_ ids: [WireUUID], incoming: Bool, peer: SHA256Hex) {
+        Task { @MainActor in
+            for id in ids { await service.perform(.toggleSelection(peer: peer, item: id, incoming: incoming)) }
+        }
+    }
+
+    private func approve() {
+        let pin = device.pin
+        Task { @MainActor in
+            await service.perform(.approveSelection(peer: pin))
+            if !service.state.proposals.contains(where: { $0.peer == pin }) { route = .status(pin.string) }
+        }
+    }
+
+    /// Nothing selected: revoke without remote approval and keep local copies.
+    private func saveEmpty() {
+        let pin = device.pin
+        Task { @MainActor in
+            await service.perform(.revokeAll(peer: pin))
+            await service.perform(.cancelSelection(peer: pin))
+            route = .status(pin.string)
+            notice = SyncText.emptyScope
+        }
+    }
+
+    private func cancel() {
+        let pin = device.pin
+        Task { @MainActor in
+            await service.perform(.cancelSelection(peer: pin))
+            route = .status(pin.string)
+        }
+    }
+}
+
+// MARK: Status
+
+struct StatusView: View {
+    let state: SyncServiceState
+    let device: SyncDeviceSummary
+    let config: SyncUIConfig
+    @Binding var route: SyncRoute
+    @Binding var notice: String?
+    let perform: (SyncServiceAction) -> Void
+    @State private var forgetting = false
+
+    var body: some View {
+        let d = device
+        let syncing: (Int, Int)? = { if case .syncing(let b, let t) = d.status { return (b, t) }; return nil }()
+        VStack(alignment: .leading, spacing: 14) {
+            Text(SyncText.statusTitle(d, paused: state.paused))
+                .font(.title2.bold())
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier(SyncAccessibilityID.statusTitle)
+            Text(SyncText.statusDetail(d, now: config.now()))
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier(SyncAccessibilityID.statusDetail)
+            if let (bytes, total) = syncing {
+                ProgressView(value: Double(bytes), total: Double(max(total, 1))) {
+                    Text(SyncText.progress(bytes: bytes, of: total)).font(.caption)
+                }
+                .accessibilityIdentifier(SyncAccessibilityID.statusProgress)
+            }
+            if state.proposals.contains(where: { $0.peer == d.pin }) {
+                NoticeView(text: "Hay una selección sin aprobar para \(d.name).")
+            }
+            InfoRow(symbol: "folder", title: "Contenido sincronizado",
+                    detail: d.documents == 0 ? "Sin acceso a documentos" : SyncText.documents(d.documents, noun: config.documentNoun),
+                    id: SyncAccessibilityID.statusScope) {
+                if syncing == nil {
+                    Button("Editar") { route = .selection(d.pin.string) }
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier(SyncAccessibilityID.statusEdit)
+                }
+            }
+            if syncing == nil {
+                InfoRow(symbol: "arrow.triangle.2.circlepath", title: "Sincronización automática",
+                        detail: state.paused ? "En pausa" : "Con ambas apps abiertas",
+                        id: SyncAccessibilityID.statusAutomatic) {
+                    Button(state.paused ? "Reanudar" : "Pausar") { perform(.setPaused(!state.paused)) }
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier(SyncAccessibilityID.statusPause)
+                }
+            }
+            HStack {
+                if syncing != nil {
+                    Button("Cancelar") {
+                        perform(.cancelSync(peer: d.pin))
+                        notice = "Transferencia cancelada. Cambios pendientes para el próximo intento."
+                    }
+                    .accessibilityIdentifier(SyncAccessibilityID.statusCancel)
+                } else {
+                    Button("Olvidar dispositivo") { forgetting = true }
+                        .accessibilityIdentifier(SyncAccessibilityID.statusForget)
+                    Spacer()
+                    if d.documents > 0 {
+                        Button("Sincronizar ahora") {
+                            perform(.syncNow(peer: d.pin))
+                            notice = state.paused ? "Sincronización manual con \(d.name). La pausa sigue activa." : nil
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier(SyncAccessibilityID.statusSyncNow)
+                    } else {
+                        Button("Elegir contenido") { route = .selection(d.pin.string) }
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier(SyncAccessibilityID.statusChoose)
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $forgetting) {
+            ConfirmSheet(title: "¿Olvidar \(d.name)?",
+                         message: "Se revocará el acceso. Las copias locales seguirán disponibles.",
+                         confirm: "Olvidar", destructive: true,
+                         confirmID: SyncAccessibilityID.forgetConfirm, cancelID: SyncAccessibilityID.forgetCancel,
+                         onCancel: { forgetting = false },
+                         onConfirm: {
+                             forgetting = false
+                             perform(.forget(peer: d.pin))
+                             route = .pairing
+                         })
+        }
+    }
+}

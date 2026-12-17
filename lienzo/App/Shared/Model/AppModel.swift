@@ -34,6 +34,10 @@ final class AppModel {
     #endif
 
     var statusMessage: StatusMessage?
+    /// «Mis dispositivos»: the sync facade (nil when this build has none; see SyncAppHost).
+    @ObservationIgnored var sync: SyncAppHost? = SyncAppHost.make()
+    /// The sync screens or «Papelera» replace the canvas while set; opening a board clears it.
+    var syncDestination: SyncDestination?
     var urlPrompt: URLPromptKind?
     /// Board waiting for delete confirmation (sidebar).
     var boardPendingDeletion: Board?

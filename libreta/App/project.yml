@@ -28,6 +28,10 @@ settings:
 packages:
   LibretaPackage:
     path: ..
+  # Personal-device sync (docs/2026/12-15-sincronizacion-local): the shared engine and its SwiftUI screens. Only the
+  # Libreta and LibretaPad targets (and their tests) link it; Lecturas never does.
+  MochilaSync:
+    path: ../../sync
 
 targets:
   # ---------------------------------------------------------------------------------------------
@@ -52,6 +56,10 @@ targets:
     dependencies:
       - package: LibretaPackage
         product: LibretaCore
+      - package: MochilaSync
+        product: MochilaSyncCore
+      - package: MochilaSync
+        product: MochilaSyncUI
     info:
       path: Libreta/Info.plist
       properties:
@@ -64,6 +72,11 @@ targets:
         LSMinimumSystemVersion: "14.0"
         NSHumanReadableCopyright: "© 2026 Carlos Nexans · MIT"
         NSPrincipalClass: NSApplication
+        # Personal-device sync, off until the user enables it in «Mis dispositivos» (PRD «First use»): only the
+        # _mochila._tcp Bonjour service on the local network. No App Transport Security keys.
+        NSLocalNetworkUsageDescription: "Libreta usa la red local para encontrar tus dispositivos vinculados y sincronizar las libretas que elijas. Nada sale de tu red."
+        NSBonjourServices:
+          - _mochila._tcp
         # `.libreta` notebooks (Archivo ▸ Exportar libreta). Same type on iPad (dev.libreta.notebook) and
         # Android (MIME application/vnd.libreta+json). Opening one from Finder imports a copy; opening a PDF
         # (Abrir con ▸ Libreta) imports it as a new notebook.
@@ -127,6 +140,10 @@ targets:
     dependencies:
       - package: LibretaPackage
         product: LibretaCore
+      - package: MochilaSync
+        product: MochilaSyncCore
+      - package: MochilaSync
+        product: MochilaSyncUI
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.libreta.LibretaTests
@@ -146,6 +163,7 @@ targets:
           - "*.entitlements"
       # Single source of truth for the identifiers the tests query.
       - path: Shared/Support/AccessibilityID.swift
+      - path: ../../sync/Sources/MochilaSyncUI/SyncAccessibilityID.swift
       - path: Shared/Support/PerfLog.swift
     dependencies:
       - target: Libreta
@@ -179,6 +197,10 @@ targets:
     dependencies:
       - package: LibretaPackage
         product: LibretaCore
+      - package: MochilaSync
+        product: MochilaSyncCore
+      - package: MochilaSync
+        product: MochilaSyncUI
     info:
       path: LibretaPad/Info.plist
       properties:
@@ -199,7 +221,11 @@ targets:
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         # «Imagen ▸ Cámara». Photos uses the system picker (no permission needed).
-        NSCameraUsageDescription: "Libreta usa la cámara para insertar fotos en tus páginas. Las fotos se guardan solo en este iPad."
+        NSCameraUsageDescription: "Libreta usa la cámara para insertar fotos en tus páginas y para escanear el código QR al vincular tus dispositivos. Las fotos se guardan solo en este iPad."
+        # Personal-device sync, off until the user enables it in «Mis dispositivos» (PRD «First use»).
+        NSLocalNetworkUsageDescription: "Libreta usa la red local para encontrar tus dispositivos vinculados y sincronizar las libretas que elijas. Nada sale de tu red."
+        NSBonjourServices:
+          - _mochila._tcp
         ITSAppUsesNonExemptEncryption: false
         # `.libreta` notebooks: same type as macOS (dev.libreta.notebook) and Android (application/vnd.libreta+json).
         # Opening one (Files, AirDrop, share sheet) imports a copy; opening a PDF imports it as a new notebook.
@@ -278,6 +304,10 @@ targets:
     dependencies:
       - package: LibretaPackage
         product: LibretaCore
+      - package: MochilaSync
+        product: MochilaSyncCore
+      - package: MochilaSync
+        product: MochilaSyncUI
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.libreta.LibretaPadTests
@@ -296,6 +326,7 @@ targets:
     sources:
       - path: LibretaPadUITests
       - path: Shared/Support/AccessibilityID.swift
+      - path: ../../sync/Sources/MochilaSyncUI/SyncAccessibilityID.swift
       - path: Shared/Support/PerfLog.swift
       - path: LibretaPad/Support/PadAccessibilityID.swift
       - path: LibretaPadTests/Support/ArchiveCanonical.swift

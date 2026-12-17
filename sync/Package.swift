@@ -14,6 +14,7 @@ let package = Package(
         .library(name: "MochilaSyncCore", targets: ["MochilaSyncCore"]),
         .library(name: "MochilaSyncNet", targets: ["MochilaSyncNet"]),
         .executable(name: "mochila-sync-peer", targets: ["mochila-sync-peer"]),
+        .library(name: "MochilaSyncUI", targets: ["MochilaSyncUI"]),
     ],
     targets: [
         .target(
@@ -37,6 +38,17 @@ let package = Package(
         .testTarget(
             name: "MochilaSyncNetTests",
             dependencies: ["MochilaSyncNet"]
+        ),
+        // SwiftUI sync screens shared by the Libreta and Lienzo Apple apps («Mis dispositivos», pairing, «Qué
+        // sincronizar», status), driven by the SyncService facade. No network code (the apps' SyncController links
+        // MochilaSyncNet). Accessibility IDs in SyncAccessibilityID.swift are compiled into the apps' UI tests too.
+        .target(
+            name: "MochilaSyncUI",
+            dependencies: ["MochilaSyncCore"]
+        ),
+        .testTarget(
+            name: "MochilaSyncUITests",
+            dependencies: ["MochilaSyncUI"]
         ),
     ]
 )

@@ -117,6 +117,9 @@ enum AccessibilityID {
 
     // Sidebar
     static let sidebar = "sidebar"
+    /// «Papelera» of synchronized deletions in the sidebar (placeholder until M28/M30) and its screen.
+    static let sidebarSyncTrash = "sidebar.syncTrash"
+    static let syncTrash = "sync.trash"
     static func sidebarBoard(_ id: String) -> String { "sidebar.board.\(id)" }
     static let sidebarNewBoard = "sidebar.newBoard"
     static let sidebarRenameField = "sidebar.renameField"

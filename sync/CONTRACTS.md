@@ -119,3 +119,7 @@ tests); it never imports another track's unfinished code.
   module. The lifecycle's monotonic scheduler was renamed `SyncScheduler` / `SyncManualScheduler` /
   `SyncDispatchScheduler` (Kotlin `SyncSystemScheduler`) so it does not collide with the session's `SyncClock`.
   `SyncDefaultCapacityEstimator` is the capacity track's (5 MB reserve); the engine's duplicate was removed.
+- 2026-12-16 (apple-ui, M16/M22): additive. `SyncServiceState.outOfSelection` (doc → offering peer, default empty)
+  for «Fuera de la selección»; `SyncServiceAction.editSelection(peer:)` («Editar», «Ampliar selección») and
+  `.cancelSync(peer:)` («Cancelar» while «Sincronizando…»); fake scenario `outOfSelection` / `OUT_OF_SELECTION`.
+  Consumers that switch exhaustively over `SyncServiceAction` must add the two cases.

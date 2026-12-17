@@ -21,10 +21,14 @@ final class NoNetworkPadTests: XCTestCase {
         XCTAssertEqual(offenders, [], "networking APIs in the iPad app")
     }
 
+    /// Personal-device sync (docs/2026/12-15-sincronizacion-local) adds only local-network keys: the usage text and
+    /// the single _mochila._tcp Bonjour service. Still no App Transport Security keys and no entitlements.
     func testInfoPlistAndProjectDeclareNoNetworkAccess() throws {
         let plist = try String(contentsOf: PadTestFiles.appRoot.appendingPathComponent("LibretaPad/Info.plist"), encoding: .utf8)
         XCTAssertFalse(plist.contains("NSAppTransportSecurity"))
-        XCTAssertFalse(plist.contains("NSLocalNetworkUsageDescription"))
+        XCTAssertTrue(plist.contains("NSLocalNetworkUsageDescription"))
+        let bonjour = try XCTUnwrap(NSDictionary(contentsOf: PadTestFiles.appRoot.appendingPathComponent("LibretaPad/Info.plist"))?["NSBonjourServices"] as? [String])
+        XCTAssertEqual(bonjour, ["_mochila._tcp"])
         let yml = try String(contentsOf: PadTestFiles.appRoot.appendingPathComponent("project.yml"), encoding: .utf8)
         XCTAssertFalse(yml.contains("NSAppTransportSecurity"))
         XCTAssertFalse(yml.contains("network.client"))

@@ -1,0 +1,73 @@
+import Foundation
+
+/// Accessibility identifiers of the sync screens shared by Libreta and Lienzo (macOS and iPad). The XCUITest targets
+/// compile this file directly (it imports Foundation only), so tests and views share one source of truth. Stable
+/// strings: tests match them; they are never shown.
+public enum SyncAccessibilityID {
+    public static let screen = "sync.screen"
+    public static let title = "sync.title"
+    public static let notice = "sync.notice"
+    public static let error = "sync.error"
+
+    // Sidebar («Mis dispositivos»)
+    public static let sidebarSection = "sync.sidebar.section"
+    public static let sidebarThisDevice = "sync.sidebar.thisDevice"
+    public static let sidebarPair = "sync.sidebar.pair"
+    public static func sidebarDevice(_ pin: String) -> String { "sync.sidebar.device.\(pin)" }
+
+    // Consent
+    public static let enable = "sync.consent.enable"
+    public static let disable = "sync.consent.disable"
+
+    // Mis dispositivos
+    public static let devicesPair = "sync.devices.pair"
+    public static func devicesRow(_ pin: String) -> String { "sync.devices.row.\(pin)" }
+
+    // Pairing
+    public static let pairShowQR = "sync.pair.showQR"
+    public static let pairScan = "sync.pair.scan"
+    public static let pairCode = "sync.pair.code"
+    public static let pairQR = "sync.pair.qr"
+    public static let pairExpiry = "sync.pair.expiry"
+    public static let pairCodeValue = "sync.pair.codeValue"
+    public static let pairReject = "sync.pair.reject"
+    public static let pairAccept = "sync.pair.accept"
+    public static let pairCancel = "sync.pair.cancel"
+    public static let pairMessage = "sync.pair.message"
+    public static let pairScanner = "sync.pair.scanner"
+    /// Debug builds under MOCHILA_SYNC_E2E=1 only: a scanned QR payload typed in instead of the camera.
+    public static let e2eQRInput = "sync.e2e.qrInput"
+    public static let e2eQRSubmit = "sync.e2e.qrSubmit"
+
+    // Selection («Qué sincronizar»)
+    public static let selectionAll = "sync.selection.all"
+    public static func selectionItem(_ id: String) -> String { "sync.selection.item.\(id)" }
+    public static let selectionCapacityLocal = "sync.selection.capacity.local"
+    public static let selectionCapacityRemote = "sync.selection.capacity.remote"
+    public static let selectionDeficit = "sync.selection.deficit"
+    public static let selectionCancel = "sync.selection.cancel"
+    /// «Revisar acceso», «Guardar», «Guardar sin sincronizar» or the disabled «Sin espacio».
+    public static let selectionPrimary = "sync.selection.primary"
+    public static let selectionWaiting = "sync.selection.waiting"
+    public static let confirmApprove = "sync.confirm.approve"
+    public static let confirmCancel = "sync.confirm.cancel"
+
+    // Status
+    public static let statusTitle = "sync.status.title"
+    public static let statusDetail = "sync.status.detail"
+    public static let statusProgress = "sync.status.progress"
+    public static let statusCancel = "sync.status.cancel"
+    public static let statusEdit = "sync.status.edit"
+    public static let statusScope = "sync.status.scope"
+    public static let statusPause = "sync.status.pause"
+    public static let statusAutomatic = "sync.status.automatic"
+    public static let statusSyncNow = "sync.status.syncNow"
+    public static let statusChoose = "sync.status.choose"
+    public static let statusForget = "sync.status.forget"
+    public static let forgetConfirm = "sync.forget.confirm"
+    public static let forgetCancel = "sync.forget.cancel"
+
+    // «Fuera de la selección» (Lienzo cards)
+    public static func outOfSelection(_ id: String) -> String { "sync.outOfSelection.\(id)" }
+    public static func extendSelection(_ id: String) -> String { "sync.extendSelection.\(id)" }
+}

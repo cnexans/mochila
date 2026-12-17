@@ -129,7 +129,9 @@ struct PadBoardDetailView: View {
 
     var body: some View {
         Group {
-            if app.document.board != nil {
+            if let destination = app.syncDestination, let host = app.sync {
+                SyncDestinationView(host: host, destination: destination)
+            } else if app.document.board != nil {
                 PadCanvasView()
             } else {
                 EmptyLibraryView()

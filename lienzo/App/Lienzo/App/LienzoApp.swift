@@ -45,11 +45,21 @@ final class AppBootstrap {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         MainActor.assumeIsolated { AppBootstrap.shared.start() }
+        DebugSnapshot.scheduleIfRequested()
     }
 
     /// `lienzo://b/<board>[#<item>]` deep links (URL scheme registered in Info.plist).
     func application(_ application: NSApplication, open urls: [URL]) {
         MainActor.assumeIsolated { AppBootstrap.shared.open(urls) }
+    }
+
+    /// Sync lifecycle (RFC «Consent and lifecycle»): discovery and sessions only while the app is active.
+    func applicationDidBecomeActive(_ notification: Notification) {
+        MainActor.assumeIsolated { AppBootstrap.shared.model?.sync?.appDidBecomeActive() }
+    }
+
+    func applicationWillResignActive(_ notification: Notification) {
+        MainActor.assumeIsolated { AppBootstrap.shared.model?.sync?.appWillResignActive() }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
