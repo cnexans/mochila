@@ -416,6 +416,7 @@ class SummaryTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as home:
                 s = o.seeds(app)
                 ops = s["a"]["ops"] + s["b"]["ops"] + o.edits(app, "A", 1) + o.edits(app, "B", 2)
+                ops += o.conflict_seed_ops(app) + o.conflict_ops(app, "A", 5) + o.conflict_ops(app, "B", 6)
                 if app == "lienzo":
                     ops += [["board", "permission", "E2E Tesis", "confirm", "--actor", "user"],
                             ["add", "note", "E2E Tesis", "Propuesta del agente", "--actor", "claude"],
@@ -539,6 +540,15 @@ class FakeScenarioTests(unittest.TestCase):
         checks = {c["name"]: c["status"] for c in s["checks"]}
         for pair, (x, y) in o.PAIRS.items():
             for d in o.DIRECTIONS:
+                for side, role in (("A", x if d == "ab" else y), ("B", y if d == "ab" else x)):
+                    for check in (f"«Revisar versiones» opens on {side}", f"{side}'s copy does not move until a choice is made",
+                                  f"«Revisar versiones» listed on {side}", f"the review on {side} survives a restart",
+                                  f"«Revisar versiones» listed after a restart on {side}"):
+                        self.assertEqual(checks[f"{pair}/{d} offline conflict: {check}"], "pass", f"{pair}/{d} {check}")
+                    restart = checks.get(f"{pair}/{d} offline conflict: {side} restarts")
+                    self.assertEqual(restart, "skipped" if o.platform_of(role) == "android" else None, f"{pair}/{d} {side}")
+        for pair, (x, y) in o.PAIRS.items():
+            for d in o.DIRECTIONS:
                 a_role = x if d == "ab" else y
                 want = "skipped" if o.platform_of(a_role) == "android" else "pass"
                 self.assertEqual(checks[f"{pair}/{d} big PDF: one stroke moves no PDF bytes"], want, f"{pair}/{d}")
@@ -657,6 +667,22 @@ class FakeScenarioTests(unittest.TestCase):
         self.assertEqual((blocked["status"], blocked["step"], blocked["device"]), ("fail", "accept", "B=ipad2"))
         self.assertEqual(checks["ipad-ipad/ab capacity shown before approval on B"]["status"], "pass")
         self.assertNotIn("ipad-ipad/ab first-sync: «E2E Cuaderno» identical on both sides", checks)
+        shutil.rmtree(art)
+
+    def test_a_divergence_without_a_review_fails_the_offline_conflict(self):
+        """An engine that lets one side's offline edit overwrite the other's (no «Revisar versiones») fails the
+        conflict checks; the later revoke checks still run."""
+        o.FakeWorld.opens_reviews = False
+        try:
+            code, out, art = run("--app", "lienzo", "--pairs", "mac-ipad", "--directions", "ab")
+        finally:
+            o.FakeWorld.opens_reviews = True
+        self.assertEqual(code, 1, out)
+        checks = {c["name"]: c["status"] for c in self.summary(art, "lienzo")["checks"]}
+        self.assertEqual(checks["mac-ipad/ab offline conflict: «Revisar versiones» opens on A"], "fail")
+        self.assertEqual(checks["mac-ipad/ab offline conflict: the review on B survives a restart"], "fail")
+        self.assertEqual(checks["mac-ipad/ab offline conflict: A's copy does not move until a choice is made"], "fail")
+        self.assertEqual(checks["mac-ipad/ab revoked by B: B unchanged after A edits"], "pass")
         shutil.rmtree(art)
 
     def test_the_summary_is_written_after_every_pair_and_marks_an_aborted_run(self):

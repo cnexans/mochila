@@ -193,6 +193,12 @@ final class SyncE2ESession {
         case "revoke": return try revoke(peer, title: a["title"] as? String ?? "")
         case "pause": return try pause(peer, paused: a["paused"] as? Bool ?? true)
         case "status": return try status(peer)
+        case "reviews": return try reviews(peer, timeout)
+        case "relaunch":
+            // The offline-conflict review must survive a restart: a new app process on the same library.
+            app.terminate()
+            try launch()
+            return [:]
         case "screenshot": return [:]
         case "quit":
             app.terminate()
@@ -463,6 +469,15 @@ final class SyncE2ESession {
         try openDevice(pin)
         return ["title": text(try wait(SyncAccessibilityID.statusTitle, 15)),
                 "detail": element(SyncAccessibilityID.statusDetail).exists ? text(element(SyncAccessibilityID.statusDetail)) : ""]
+    }
+
+    /// The «Revisar versiones» rows on the device's status screen (their combined labels name the document).
+    private func reviews(_ pin: String, _ timeout: TimeInterval) throws -> [String: Any] {
+        try openDevice(pin)
+        let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "sync.review.row."))
+        _ = waitUntil(min(timeout, 30)) { rows.count > 0 }
+        snap("reviews")
+        return ["titles": rows.allElementsBoundByIndex.map { text($0) }]
     }
 
     // MARK: UI helpers (non-asserting: a failed step reports, the loop goes on)
