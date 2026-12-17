@@ -243,4 +243,109 @@ final class TreeChangeTests: XCTestCase {
         XCTAssertTrue(try b.store.items(in: cb).contains { $0.content.text == "en C" })
         await assertClean("after move in")
     }
+
+    /// The harness's Lienzo scenario (sync/e2e orchestrator `lienzo_scenarios`): T owns C, H is unselected; edits travel
+    /// both ways (notes and connections), then A moves C under H. B keeps C detached and every later round is clean.
+    func testHarnessScenarioMoveOutAfterEditsStaysClean() async throws {
+        try a.store.write(actor: Actor.user) { w in
+            let t = try w.createBoard(title: "T").board
+            _ = try w.addNote(to: t.id, text: "Idea inicial")
+            _ = try w.addNote(to: t.id, text: "Segunda idea")
+            let c = try w.createBoard(title: "C", parentId: t.id).board
+            _ = try w.addNote(to: c.id, text: "Borrador")
+            let h = try w.createBoard(title: "H").board
+            _ = try w.addNote(to: h.id, text: "Nota privada")
+        }
+        try b.store.write(actor: Actor.user) { w in
+            let s = try w.createBoard(title: "S").board
+            _ = try w.addNote(to: s.id, text: "Nota local de B")
+        }
+        try a.service.propose(peer: b.pin, roots: [SyncMessage.SubscribeRoot(id: try logical(a, "T"), recursive: true)])
+        _ = await polled(a, b)
+        XCTAssertEqual(try live(b), ["S", "T", "C"])
+        func edit(_ d: SyncDevice, _ n: Int) throws {
+            let t = try XCTUnwrap(d.local(logical(a, "T")))
+            try d.store.write(actor: Actor.user) { w in
+                let items = try d.store.items(in: t)
+                let first = try XCTUnwrap(items.first { $0.content.text?.hasPrefix("Idea inicial") == true })
+                let second = try XCTUnwrap(items.first { $0.content.text == "Segunda idea" })
+                var patch = ItemPatch()
+                patch.text = "Idea inicial\nEdición \(n) desde \(d.name)"
+                _ = try w.editItem(first.id, patch)
+                let note = try w.addNote(to: t, text: "Nota \(n) desde \(d.name)")
+                _ = try w.connect(from: second.id, to: note.id, label: "flecha \(n)")
+            }
+        }
+        try edit(a, 1)
+        _ = await polled(a, b)
+        try edit(b, 2)
+        _ = await polled(b, a)
+        await assertClean("after edits")
+        let c = try XCTUnwrap(a.local(logical(a, "C"))), h = try XCTUnwrap(a.local(logical(a, "H")))
+        try a.store.write(actor: Actor.user) { _ = try $0.moveBoard(c, toParent: h) }
+        // The app's status screen reads the change feed between rounds («Cambios pendientes»): a read, never a capture.
+        for d in [a!, b!] { _ = try d.adapter.changes(since: try d.service.engine.generationCursor()) }
+        let (s, r) = await polled(a, b)
+        XCTAssertEqual(s.end, .done); XCTAssertEqual(r.end, .done)
+        XCTAssertEqual(a.hooks.planErrors + b.hooks.planErrors, [])
+        for d in [a!, b!] { _ = try d.adapter.changes(since: try d.service.engine.generationCursor()) }
+        let cb = try XCTUnwrap(b.local(logical(a, "C")))
+        XCTAssertNil(try b.store.board(cb)?.parentId)
+        XCTAssertFalse(try b.store.boards().contains { $0.title == "H" })
+        await assertClean("after move out")
+    }
+
+    /// Exports made before a grant activates hide every other board (a proposed grant discloses nothing), so a child's
+    /// `parentId` is null then. The round that activates the grant must export again with the new visibility even when
+    /// this adapter never saw the old scope: the app restarted since (a fresh adapter), or its status screen read the
+    /// change feed between the activation and the capture. Otherwise the child arrives detached (parent=null).
+    func testChildKeepsItsParentWhenTheGrantActivatesAfterARestart() async throws {
+        try seed()
+        _ = await run(a, b) // paired, nothing shared: this capture exports every board with nothing else visible
+        a.adapter = LienzoSyncAdapter(store: a.store) // the app restarts
+        try a.service.propose(peer: b.pin, roots: [SyncMessage.SubscribeRoot(id: try logical(a, "P"), recursive: true)])
+        _ = await run(a, b)
+        XCTAssertEqual(try live(b), ["P", "C"])
+        let cb = try XCTUnwrap(b.local(logical(a, "C"))), pb = try XCTUnwrap(b.local(logical(a, "P")))
+        XCTAssertEqual(try b.store.board(cb)?.parentId, pb, "the child keeps its parent")
+        await assertClean("after first sync")
+    }
+
+    func testChildKeepsItsParentWhenTheStatusScreenReadsTheFeedBeforeTheCapture() async throws {
+        try seed()
+        _ = await run(a, b)
+        try a.service.propose(peer: b.pin, roots: [SyncMessage.SubscribeRoot(id: try logical(a, "P"), recursive: true)])
+        // The status screen reads the feed right after the grant activates, before the round's second capture.
+        let hooked = ReadingHooks(base: a.hooks, read: { [a] in _ = try? a!.adapter.changes(since: (try? a!.service.engine.generationCursor()) ?? 0) })
+        let (tx, ty) = SyncMemoryTransport.pair(initiatorPin: a.pin, responderPin: b.pin)
+        var ctx = a.session().context
+        ctx.hooks = hooked
+        async let rx = SyncSession(context: ctx).run(over: tx)
+        async let ry = b.session().run(over: ty)
+        let (sx, sy) = await (rx, ry)
+        XCTAssertEqual(sx.end, .done); XCTAssertEqual(sy.end, .done)
+        XCTAssertEqual(try live(b), ["P", "C"], "\(sx) \(sy)")
+        let cb = try XCTUnwrap(b.local(logical(a, "C"))), pb = try XCTUnwrap(b.local(logical(a, "P")))
+        XCTAssertEqual(try b.store.board(cb)?.parentId, pb, "the child keeps its parent")
+    }
+
+    /// A round between status-screen refreshes: the controller reads the change feed before and after every round.
+    func polled(_ x: SyncDevice, _ y: SyncDevice) async -> (SyncSessionSummary, SyncSessionSummary) {
+        for d in [a!, b!] { _ = try? d.adapter.changes(since: (try? d.service.engine.generationCursor()) ?? 0) }
+        let r = await run(x, y)
+        for d in [a!, b!] { _ = try? d.adapter.changes(since: (try? d.service.engine.generationCursor()) ?? 0) }
+        return r
+    }
+}
+
+/// Session hooks that run `read` when the round activates a grant (the controller refreshes its status screen then).
+final class ReadingHooks: SyncSessionHooks, @unchecked Sendable {
+    let base: SyncSessionHooks
+    let read: () -> Void
+    init(base: SyncSessionHooks, read: @escaping () -> Void) { self.base = base; self.read = read }
+    func decide(_ proposal: SyncScopeProposal) async -> Bool { await base.decide(proposal) }
+    func event(_ event: SyncSessionEvent) {
+        if case .scopeChanged(_, .active) = event { read() }
+        base.event(event)
+    }
 }

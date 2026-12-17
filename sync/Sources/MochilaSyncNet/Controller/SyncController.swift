@@ -1006,16 +1006,14 @@ public final class SyncController: SyncService {
     }
 
     func sessionEnded(peer: SHA256Hex, summary: SyncSessionSummary) {
+        let last = sessions[peer]?.trace.last
         sessions[peer] = nil
         transports[peer] = nil
         progress[peer] = nil
-        // `sync session peer=… end=… sent=n received=n bytesIn=n bytesOut=n`: the document (binary) bytes of the
-        // session, which the e2e harness reads to check that a repeat moves nothing.
-        dependencies.diagnostics.record("session", [
-            ("peer", .peer(peer)), ("end", .code(Self.endCode(summary.end))),
-            ("sent", .count(summary.sent.count)), ("received", .count(summary.received.count)),
-            ("bytesIn", .count(summary.bytesIn)), ("bytesOut", .count(summary.bytesOut)),
-        ])
+        // `sync session peer=… end=… sent=n received=n bytesIn=n bytesOut=n [state=…]`: the document (binary) bytes of
+        // the session, which the e2e harness reads to check that a repeat moves nothing; a session that did not end
+        // done also names the protocol state it stopped in (a code, never an ID), so a failing pair can be diagnosed.
+        dependencies.diagnostics.record("session", Self.sessionFields(peer: peer, summary: summary, last: last))
         switch summary.end {
         case .done:
             try? store?.recordContact(pin: peer, at: dependencies.now())
@@ -1027,6 +1025,18 @@ public final class SyncController: SyncService {
         let committed = summary.received.filter { $0.value == .committed }.map(\.key)
         if !committed.isEmpty { onCommitted?(committed.sorted()) }
         refresh()
+    }
+
+    /// The fields of the `sync session` diagnostics line. Kotlin twin: `SyncController.sessionFields`.
+    static func sessionFields(peer: SHA256Hex, summary: SyncSessionSummary,
+                              last: SyncSessionState?) -> [(String, SyncDiagnosticValue)] {
+        var fields: [(String, SyncDiagnosticValue)] = [
+            ("peer", .peer(peer)), ("end", .code(endCode(summary.end))),
+            ("sent", .count(summary.sent.count)), ("received", .count(summary.received.count)),
+            ("bytesIn", .count(summary.bytesIn)), ("bytesOut", .count(summary.bytesOut)),
+        ]
+        if summary.end != .done, let last { fields.append(("state", .code(last.rawValue))) }
+        return fields
     }
 
     static func endCode(_ end: SyncSessionSummary.End) -> String {

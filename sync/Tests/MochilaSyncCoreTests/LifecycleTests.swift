@@ -106,6 +106,28 @@ final class LifecycleTests: XCTestCase {
         XCTAssertTrue(try h.settings.consent())
     }
 
+    /// Back in the foreground the listener reopens on the port it had, so a QR shown before (its `ep` names that port)
+    /// and the endpoints peers remembered stay valid; a port taken meanwhile falls back to any free one.
+    func testTheListenerReopensOnItsPortAfterBackground() async throws {
+        let h = try Harness(consent: true)
+        h.engine.handle(.foreground)
+        await eventually { h.engine.listeningPort != nil }
+        let first = try XCTUnwrap(h.engine.listeningPort)
+        h.engine.handle(.background)
+        XCTAssertNil(h.engine.listeningPort)
+        h.engine.handle(.foreground)
+        await eventually { h.engine.listeningPort != nil }
+        XCTAssertEqual(h.engine.listeningPort, first)
+        XCTAssertEqual(h.connector.listenPorts, [0, first])
+
+        h.engine.handle(.background)
+        h.connector.busyPorts = [first]
+        h.engine.handle(.foreground)
+        await eventually { h.engine.listeningPort != nil }
+        XCTAssertNotEqual(h.engine.listeningPort, first)
+        XCTAssertEqual(h.connector.listenPorts, [0, first, first, 0])
+    }
+
     func testPauseBackgroundAndPermissionLossStopEverythingAndStayQuiet() async throws {
         for stop in ["pause", "background", "permission", "consent"] {
             let h = try Harness(consent: true)
@@ -546,6 +568,10 @@ final class FakeConnector: SyncConnector, @unchecked Sendable {
     }
     private var _reachable: [SyncEndpoint: SHA256Hex] = [:]
     private(set) var listenCalls = 0
+    /// Ports asked for, in order; `busyPorts` refuse to bind (taken by another process).
+    private(set) var listenPorts: [UInt16] = []
+    var busyPorts: Set<UInt16> = []
+    private var nextPort: UInt16 = 45_000
     private(set) var stopListeningCalls = 0
     private(set) var connectCalls = 0
     private(set) var acceptedIncoming = 0
@@ -574,12 +600,16 @@ final class FakeConnector: SyncConnector, @unchecked Sendable {
 
     func listen(port: UInt16, isAcceptable: @escaping @Sendable (SHA256Hex) -> Bool,
                 accept: @escaping @Sendable (SyncTransport) -> Void) async throws -> UInt16 {
-        lock.withLock {
+        try lock.withLock {
             listenCalls += 1
+            listenPorts.append(port)
+            if busyPorts.contains(port) { throw SyncTransportError.failed(reason: "address in use") }
             self.isAcceptable = isAcceptable
             self.accept = accept
+            if port != 0 { return port }
+            defer { nextPort += 1 }
+            return nextPort
         }
-        return 45_000
     }
 
     func stopListening() {

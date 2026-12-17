@@ -62,6 +62,8 @@ final class SyncE2ESession {
                      "freeMB": "MOCHILA_SYNC_FREE_MB",
                      "diagnostics": "MOCHILA_SYNC_DIAGNOSTICS"]
         for (key, name) in hooks { if let v = setting(key) { env[name] = v } }
+        // The identity outlives a relaunch (the offline-conflict restart), as the Keychain does for a real app.
+        if let home = setting("home") { env["MOCHILA_SYNC_KEY_DIR"] = home + ".sync-key" }
         return env
     }
 

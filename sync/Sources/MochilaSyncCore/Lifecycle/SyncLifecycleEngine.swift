@@ -140,6 +140,9 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
     private var listening = false
     private var listenGeneration = 0
     private var port: UInt16?
+    /// The port the listener last bound. A listener closed by background, pause or a network change reopens on it
+    /// when it is still free, so a QR shown before (its `ep` names this port) and remembered endpoints stay valid.
+    private var lastPort: UInt16?
     private var alias: String?
     private var services: [String: SyncDiscoveredService] = [:]
     private var aliasPins: [String: SHA256Hex] = [:]
@@ -341,16 +344,22 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
             listening = true
             listenGeneration += 1
             let generation = listenGeneration
-            let port = configuration.listenPort
+            let configured = configuration.listenPort
+            let preferred = configured != 0 ? configured : (lastPort ?? 0)
             Task { [weak self, connector] in
+                let isAcceptable: @Sendable (SHA256Hex) -> Bool = { [weak self] pin in self?.acceptable(pin) ?? false }
+                let accept: @Sendable (SyncTransport) -> Void = { [weak self] transport in
+                    guard let self else { return transport.close() }
+                    self.incoming(transport, generation: generation)
+                }
                 do {
-                    let bound = try await connector.listen(
-                        port: port,
-                        isAcceptable: { [weak self] pin in self?.acceptable(pin) ?? false },
-                        accept: { [weak self] transport in
-                            guard let self else { return transport.close() }
-                            self.incoming(transport, generation: generation)
-                        })
+                    let bound: UInt16
+                    do {
+                        bound = try await connector.listen(port: preferred, isAcceptable: isAcceptable, accept: accept)
+                    } catch where preferred != configured {
+                        // The previous port is taken now: any free one.
+                        bound = try await connector.listen(port: configured, isAcceptable: isAcceptable, accept: accept)
+                    }
                     self?.listenStarted(generation: generation, port: bound)
                 } catch {
                     self?.listenFailed(generation: generation)
@@ -395,6 +404,7 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
                 return
             }
             port = bound
+            lastPort = bound
             diagnostics.record("listener", [("open", .flag(true))])
             apply()
             notify()

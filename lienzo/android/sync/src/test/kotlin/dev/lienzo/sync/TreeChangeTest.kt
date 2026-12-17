@@ -15,6 +15,10 @@ import dev.mochila.sync.SyncReceiptOutcome
 import dev.mochila.sync.SyncSession
 import dev.mochila.sync.SyncSessionConfiguration
 import dev.mochila.sync.SyncSessionContext
+import dev.mochila.sync.SyncScopeProposal
+import dev.mochila.sync.SyncScopeState
+import dev.mochila.sync.SyncSessionEvent
+import dev.mochila.sync.SyncSessionHooks
 import dev.mochila.sync.SyncSessionSummary
 import dev.mochila.sync.WireUuid
 import kotlinx.coroutines.async
@@ -45,19 +49,19 @@ class TreeChangeTest {
     }
 
     /** A session over a bare adapter, as the apps build it. */
-    private fun appSession(d: SyncDevice): SyncSession {
-        val adapter = LienzoSyncAdapter(d.store).also { it.enable() }
+    private fun appSession(d: SyncDevice, hooks: SyncSessionHooks = d.hooks, shared: Boolean = false): SyncSession {
+        val adapter = if (shared) d.service.adapter else LienzoSyncAdapter(d.store).also { it.enable() }
         val config = SyncSessionConfiguration(LienzoSyncAdapter.APP_ID, adapter.adapterVersion, localPin = d.pin)
         return SyncSession(
-            SyncSessionContext(config, d.service.engine, adapter, SyncDefaultCapacityEstimator(), SyncFixedFreeSpace(1L shl 40), d.hooks, d.service.stagingDirectory),
+            SyncSessionContext(config, d.service.engine, adapter, SyncDefaultCapacityEstimator(), SyncFixedFreeSpace(1L shl 40), hooks, d.service.stagingDirectory),
         )
     }
 
-    private fun run(x: SyncDevice, y: SyncDevice) = runBlocking {
+    private fun run(x: SyncDevice, y: SyncDevice, xHooks: SyncSessionHooks = x.hooks, shared: Boolean = false) = runBlocking {
         x.hooks.reset()
         y.hooks.reset()
         val (tx, ty) = SyncMemoryTransport.pair(x.pin, y.pin)
-        val rx = async { appSession(x).run(tx) }
+        val rx = async { appSession(x, xHooks, shared).run(tx) }
         val ry = async { appSession(y).run(ty) }
         rx.await() to ry.await()
     }
@@ -100,6 +104,33 @@ class TreeChangeTest {
     }
 
     private fun shareLibrary() = a.service.propose(b.pin, listOf(SyncMessage.SubscribeRoot(LienzoSyncAdapter.LIBRARY_ID, true)))
+
+    /**
+     * Exports made before a grant activates hide every other board, so a child's `parentId` is null then. The round
+     * that activates the grant must export again with the new visibility even when the status screen read the change
+     * feed between the activation and the capture; otherwise the child arrived detached (parent=null). Swift twin.
+     */
+    @Test
+    fun childKeepsItsParentWhenTheStatusScreenReadsTheFeedBeforeTheCapture() {
+        seed()
+        run(a, b)
+        a.service.propose(b.pin, listOf(SyncMessage.SubscribeRoot(logical(a, "P"), true)))
+        val reading = object : SyncSessionHooks {
+            override suspend fun decide(proposal: SyncScopeProposal) = a.hooks.decide(proposal)
+            override fun event(event: SyncSessionEvent) {
+                // The controller refreshes its status screen (and the pending count) when a grant activates.
+                if (event is SyncSessionEvent.ScopeChanged && event.state == SyncScopeState.ACTIVE) {
+                    a.service.adapter.changes(a.service.engine.generationCursor())
+                }
+                a.hooks.event(event)
+            }
+        }
+        // One adapter for the status screen and the sessions, as SyncController holds it.
+        assertDone("activation", run(a, b, reading, shared = true))
+        assertEquals(setOf("P", "C"), live(b))
+        assertEquals("the child keeps its parent", b.local(logical(a, "P")), b.store.board(b.local(logical(a, "C"))!!)!!.parentId)
+        assertClean("after first sync")
+    }
 
     @Test
     fun deletesUnderALibraryGrantReachThePeerAndStayClean() {

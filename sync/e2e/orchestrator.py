@@ -949,6 +949,20 @@ def pair(ctx: Ctx):
         ctx.check("paired: the device that showed the QR proposes, the scanner waits", waiting == (False, True),
                   f"A waits={waiting[0]}, B waits={waiting[1]}", b.label, "awaiting")
     ctx.proposer = a if not waiting[0] else b
+    foreground_check(ctx, "paired", "peers")
+
+
+def foreground_check(ctx: Ctx, when: str, step: str):
+    """While the step test drives the app it stays in the foreground: no Android side may have logged `lifecycle
+    event=background` (ProcessLifecycleOwner ON_STOP, which closes the listener and stops sync) before the scenario
+    ends; the only expected one is when the instrumentation finishes, after the last step. (The macOS app resigns
+    active whenever another app takes the focus, which the UI test runner can cause: not checked there.)"""
+    for side in (ctx.a, ctx.b):
+        if platform_of(side.role) != "android":
+            continue
+        log = side.diagnostics()
+        ctx.check(f"{when}: {side.role} stays in the foreground", "lifecycle event=background" not in log,
+                  "the app went to the background (sync stopped)", side.label, step, soft=True)
 
 
 # Starting content. Titles carry the side so «Different libraries» is visible in the databases.
@@ -1008,6 +1022,7 @@ def scenario(ctx: Ctx):
     ctx.check("different libraries: unselected content stays on A", all(t not in lib_b for t in s["a_only"]),
               f"B={lib_b}", b.label, "first-sync")
     cli_checks(ctx, dbs, shared)
+    foreground_check(ctx, "first-sync", "first-sync")
 
     edit(ctx, a, edits(app, "A", 1), "edit-a")
     sync_round(ctx, a, "a-to-b")
