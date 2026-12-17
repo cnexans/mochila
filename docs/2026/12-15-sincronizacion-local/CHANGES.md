@@ -414,3 +414,81 @@ Still open (from the track notes in the merge commits):
 - Kotlin twins of the Swift-only restart-between-rounds and harness move-out tests.
 - Libreta's `markScopeChange` writes dirty rows at generation+1 without bumping `sync_generation`. This was not investigated.
 - Manual Debug builds of the Mac apps outside the harness still show the login-keychain prompt after each ad-hoc rebuild. Release and stable signing are unaffected.
+
+## 2026-12-17 — Wave fix1 integration (engine, security, Libreta, Lienzo, harness)
+
+Carlos's binding decisions of 2026-12-17 still apply: sync must work end to end first, and code (SAS) pairing ships on Apple and Android without active-interception tests, with the residual risk accepted (REVIEW.md «Code pairing gate», RFC «Connection lifecycle» 3, WIRE.md «Pairing»).
+
+Five fix1 tracks were merged into `feat/sincronizacion-local-0.2.0` one at a time with `--no-ff`:
+
+- `7b1eb83` engine (`sync/fix1-engine`: `1a2dccd`, `488c97c`, `01866e3`, `6b8ab61`, `296f3ff`, `6e27622`, `140fcaa`). Frames are written through an outbox, so two large libraries never block each other. A local edit is never taken as a side effect of another apply. A fast-forward that supersedes a review closes it and never resolves away the head. A newer incoming connection from the same peer replaces a stale one. Only the grant delta is estimated before approval. A paused device browses during a pairing window, so code pairing can dial. Control lists are paged by encoded size, and ROOTS titles are capped. The fixer was cut off before it reported, so its tests were rerun here (see Verification).
+- `6a1faa4` security (`sync/fix1-security`: `e7fe067`, `4c68ed8`, `91eaf2a`, `ff855a9`, `f1544d8`, `1a050c8`, `cad368e`, `06828d3`):
+  - A peer cannot relabel local content in its scope proposal.
+  - Code pairing discloses names and installations only after both sides confirm.
+  - A pairing connection closed before PAIR_HELLO does not count as a failure.
+  - Listeners and dials stay on the local network.
+  - The macOS identity falls back to the login keychain only when the entitlement is missing.
+  - On Apple, a re-pair that replaces a key closes the old key's connections.
+  - The URI corpus and the QR example use a private-range placeholder, `10.0.0.20`, instead of `192.168.x.x`.
+  - The e2e harness redacts this Mac's device names in steps.log and summaries.
+- `e814094` Libreta (`sync/fix1-libreta`: `9f74143`, `e6ccd17`, `f9264c4`, `1bebbf6`, `179f4b6`):
+  - A received document is never revived inside a trashed folder.
+  - Tied page sort keys are accepted, and a restored page that collides is re-keyed.
+  - The Android subtree-deletion warning is resolved through the adapter's mapping.
+  - A read-only perf budget is measured again before it fails.
+  - The SPEC sync status is updated.
+- `ea0c9ba` Lienzo (`sync/fix1-lienzo`: `a5e0a28`, `49363ce`, `264c12b`, `e02c8fe`, `e19d404`, `0a50528`, `6bfb01b`, `fa91b2a`):
+  - A shared board that moves under an unselected parent sends a scope exit.
+  - Selection roots are listed in their approved state.
+  - Android pending changes are counted in boards, as on Apple.
+  - The shared fixture covers link and video cards.
+  - Board move parts are replayed in every order and interruption.
+  - New Swift↔Kotlin round trips cover unsupported types, hidden parents and scope exits.
+  - Scope exits are documented, and moves without groups are recorded as an exception.
+  - The iPad sidebar's board-map inset stays opaque.
+- `7bb29e7` harness (`sync/fix1-harness`: `47003f2`, `f89a135`, `28b510e`, `de07e4b`, `6db796c`, `bfae9e3`, `1e49f5b`, `12d49f8`, `6d32d3f`):
+  - Every adb call is bounded.
+  - The emulator starts without nohup.
+  - Device logs are info-level and gzipped, with retention and a free-space preflight.
+  - Apple driver fixes cover scrolling, read-only approval rows, and capacity and notice reads.
+  - A blocked offer is cancelled and the selection reduced.
+  - The WIRE.md QR example uses an mDNS name.
+  - `swift test` runs under `sync/scripts/deadline.sh`, which ends its whole process group.
+  - The DevToolsSecurity preflight is fixed.
+  - The status docs are updated.
+
+Conflict resolutions, kept in the merge commits:
+
+- `ea0c9ba` `SessionEngine.swift` and `Session.kt`, at the apply's side-effect bookkeeping. Engine had renamed the map to `effects`, which is merged after commit, and excludes documents a local edit already changed (`edited`). Lienzo reads the change feed before the generation, because reading it can mark a re-entering board under a new generation. Both are kept: `implied` is read first, then `after`, and the loop records `implied` minus the plan's document and `edited` into `effects`. In Kotlin the scope check (`OutOfScope`) still runs before anything is recorded.
+- `7bb29e7` WIRE.md QR example. Harness's `mac.local:5584` was kept, along with its note that decoders reject RFC 5737 hosts. Security's `10.0.0.20` remains in `sync/conformance/pairing/uris.json`, because the corpus needs an IPv4 local endpoint that decodes.
+- `7bb29e7` `sync/e2e/orchestrator.py`, Lienzo move-out. Lienzo's DB check for the stored exit head (`has_scope_exit`) and harness's on-screen notice check (skipped on drivers that do not read notices) are both kept, with one screenshot call.
+
+No integration fixes were needed after the merges.
+
+Verification at `7bb29e7` on the macOS host (JVM 17 from the Android Studio JBR):
+
+- sync: `make -C sync swift-test`: 265 tests, 0 failures in a serial run. `make -C sync kotlin-test`: `:core:test` 179 and `:net:test` 62, 0 failures. `make -C sync conformance`, `make-check` and `e2e-selftest` (61 tests) passed. `make -C sync interop`: 32 passed, 0 failed, including SAS pairing in both directions.
+- Libreta: `make -C libreta test`: 284 tests (2 skipped), 0 failures. Android `:core:test` 98 (8 skipped) and `:sync:test` 47 (7 skipped), 0 failures.
+- Lienzo: `make -C lienzo test`: 364 tests, 0 failures. Android `:core:test` 123 (2 skipped) and `:sync:test` 61 (9 skipped), 0 failures.
+- Apps: `sync/e2e/build.sh <app> mac|ipad` built Libreta and Lienzo for macOS (build-for-testing) and for the iOS Simulator. `:app:assembleDebug` and `:app:compileDebugAndroidTestKotlin` built both Android apps (with `ANDROID_HOME` set).
+- Lecturas: `scripts/review-step.sh core` passed at `7bb29e7`.
+
+Failed:
+
+- In the first sync `swift test`, run in parallel with the Libreta suite, `SyncControllerTests.testPairSelectSyncPauseAndForget` timed out («timed out waiting for manual round»). This is the same load flake recorded in wave fix-2. The test passed when rerun alone, all 26 controller tests passed together, and the full suite passed in a serial rerun.
+
+Blocked:
+
+- Same-network simulator and emulator runs (`make -C sync e2e`) were not attempted. They need the GUI lock, the simulators and the e2e emulators. Libreta mac-ipad and mac-android also need Carlos to allow Local Network for the Debug Libreta app once.
+
+Skipped:
+
+- iPad UI tests, Mac XCUITests and Android instrumentation runs (compiled only).
+- `make -C libreta sync-interop` and `make -C lienzo sync-interop`. The CLI-backed Kotlin interop tests in `:sync:test` were skipped because no CLI property was set.
+- Lecturas `scripts/review-step.sh full`.
+- `:android:testDebugUnitTest` of `sync/android`.
+
+Still open:
+
+- Code comparison between two physical devices, and the whole pair → approve → sync both ways → edits return flow on Carlos's Android, iPad and Mac, is his manual check.
+- Rerun the e2e pairs to prove the engine outbox and the Lienzo scope-exit changes on simulators and emulators.
