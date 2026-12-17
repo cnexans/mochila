@@ -32,6 +32,9 @@ let package = Package(
             dependencies: [
                 "LibretaCore",
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
+                // `libreta sync …` (CLI only; Lecturas never links these).
+                "LibretaSync",
+                .product(name: "MochilaSyncNet", package: "MochilaSync"),
             ]
         ),
         .testTarget(
