@@ -314,6 +314,8 @@ struct PairingView: View {
                 cancelButton
             case .comparingCode(let code, let name):
                 compare(code: code, peerName: name)
+            case .approvingPeer(let name, let platform):
+                approve(peerName: name, platform: platform)
             case .awaitingPeer(let name):
                 Title("Vincular \(name)")
                 ProgressView("Esperando la confirmación en \(name)…")
@@ -381,6 +383,23 @@ struct PairingView: View {
             }
             Text(SyncText.pairingIsSafe).font(.callout).foregroundStyle(.secondary)
             cancelButton
+        }
+    }
+
+    /// Each screen approves the other device before it is trusted (RFC «Connection lifecycle» 3).
+    private func approve(peerName: String, platform: SyncPlatform) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Title("¿Vincular \(peerName)?")
+            Text("\(peerName) (\(SyncText.platformName(platform))) quiere vincularse con este dispositivo. Aprobalo solo si es tuyo y lo tenés delante.")
+            Text(SyncText.pairingIsSafe).font(.callout).foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button("Rechazar") { perform(.confirmCode(false)) }
+                    .accessibilityIdentifier(SyncAccessibilityID.pairReject)
+                Button("Vincular") { perform(.confirmCode(true)) }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier(SyncAccessibilityID.pairAccept)
+            }
         }
     }
 

@@ -29,7 +29,9 @@ class ContractTest {
             setOf(SyncActivity.BROWSE, SyncActivity.LISTEN, SyncActivity.EXCHANGE),
             SyncLifecyclePolicy.allowed(paused.copy(manualEncounter = true)),
         )
-        assertEquals(SyncLifecyclePolicy.ALL, SyncLifecyclePolicy.allowed(paused.copy(pairing = true)))
+        // Security review round 1: a pairing window never lifts the pause for exchange.
+        assertEquals(setOf(SyncActivity.ADVERTISE, SyncActivity.LISTEN), SyncLifecyclePolicy.allowed(paused.copy(pairing = true)))
+        assertEquals(SyncLifecyclePolicy.ALL, SyncLifecyclePolicy.allowed(paused.copy(pairing = true, manualEncounter = true)))
     }
 
     @Test

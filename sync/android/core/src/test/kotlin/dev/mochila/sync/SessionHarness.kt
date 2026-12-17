@@ -40,10 +40,14 @@ class TestPeer(val name: String, root: File) {
     var app = "fake"
     var adapterVersion = 1L
     var maxObjectBytes = 1L shl 31
+    var maxManifestBytes = SyncSessionConfiguration.DEFAULT_MAX_MANIFEST_BYTES
     val staging: File get() = dir.resolve("staging")
 
     fun session(clock: SyncClock = SyncSystemClock()): SyncSession {
-        val config = SyncSessionConfiguration(app = app, adapterVersion = adapterVersion, maxObjectBytes = maxObjectBytes, localPin = pin)
+        val config = SyncSessionConfiguration(
+            app = app, adapterVersion = adapterVersion, maxObjectBytes = maxObjectBytes,
+            maxManifestBytes = maxManifestBytes, localPin = pin,
+        )
         val ctx = SyncSessionContext(config, store, adapter, SyncDefaultCapacityEstimator(safetyReserveBytes = 0), free, hooks, staging)
         return SyncSession(ctx, clock, ids::next)
     }
@@ -54,6 +58,9 @@ class TestPeer(val name: String, root: File) {
     fun activeGrant(other: TestPeer) = store.grants(other.pin).firstOrNull { it.state == SyncGrantState.ACTIVE }
 
     fun doc(label: String) = SyncIds.label("doc:$label")
+
+    /** Total bytes of every staged file (complete or partial). */
+    fun stagedBytes(): Long = staging.walkTopDown().filter { it.isFile }.sumOf { it.length() }
 }
 
 object Sessions {

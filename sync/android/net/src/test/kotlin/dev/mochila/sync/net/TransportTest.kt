@@ -229,4 +229,34 @@ class TransportTest {
         }
         assertNull(after)
     }
+
+    /** Security review round 1: silent sockets cannot park handshakes; the excess beyond the cap is closed at once. */
+    @Test
+    fun stalledHandshakesTimeOutAndAreCapped() = runBlocking {
+        val a = newIdentity()
+        val b = newIdentity()
+        val inbox = Inbox()
+        val connector = SyncTlsConnector(b, "127.0.0.1")
+        connectors.add(connector)
+        connector.handshakeTimeoutMillis = 300
+        val port = connector.listen(0, { it == a.pin }, { inbox.all.add(it) })
+        val silent = (0 until SyncTlsConnector.MAX_PENDING_HANDSHAKES + 4).map { java.net.Socket("127.0.0.1", port) }
+        delay(150)
+        assertTrue("at most the cap handshakes at once", connector.handshaking <= SyncTlsConnector.MAX_PENDING_HANDSHAKES)
+        for (sock in silent) {
+            sock.soTimeout = 5_000
+            // At most a TLS alert record arrives, then end of stream: the listener closed it.
+            val input = sock.getInputStream()
+            var n = 0
+            while (input.read() != -1) assertTrue("only an alert before the close", ++n < 64)
+            sock.close()
+        }
+        val deadline = System.currentTimeMillis() + 2_000
+        while (connector.handshaking > 0 && System.currentTimeMillis() < deadline) delay(20)
+        assertEquals(0, connector.handshaking)
+        val client = SyncTlsConnector(a).connect(local(port), b.pin)
+        client.send(binary("still serving"))
+        assertArrayEquals("still serving".toByteArray(), inbox.first().receive()!!.body)
+        client.close()
+    }
 }

@@ -33,6 +33,7 @@ kotlin {
 
 dependencies {
     api(project(":core"))
+    implementation(project(":net"))
     implementation(libs.androidx.lifecycle.process)
     testImplementation(libs.junit)
 }

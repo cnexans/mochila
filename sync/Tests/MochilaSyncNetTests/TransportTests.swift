@@ -207,6 +207,32 @@ final class TransportTests: XCTestCase {
         XCTAssertEqual(perConnection, [2, 2])
     }
 
+    /// Security review round 1: silent TCP clients cannot park inbound handshakes; the excess beyond the cap is
+    /// closed at once and stalled ones time out, while a real peer still connects.
+    func testStalledInboundHandshakesTimeOutAndAreCapped() async throws {
+        let (a, b) = (try newIdentity(), try newIdentity())
+        let inbox = Inbox()
+        let connector = SyncNWConnector(identity: b, listenHost: "127.0.0.1")
+        connectors.append(connector)
+        connector.handshakeTimeout = 0.3
+        let port = try await connector.listen(port: 0, isAcceptable: { $0 == a.pin }, accept: { inbox.add($0) })
+        let silent = (0..<(SyncNWConnector.maxPendingHandshakes + 4)).map { _ in
+            NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!, using: .tcp)
+        }
+        silent.forEach { $0.start(queue: .global()) }
+        try await Task.sleep(nanoseconds: 150_000_000)
+        XCTAssertLessThanOrEqual(connector.handshaking, SyncNWConnector.maxPendingHandshakes)
+        let deadline = Date().addingTimeInterval(3)
+        while connector.handshaking > 0, Date() < deadline { try await Task.sleep(nanoseconds: 20_000_000) }
+        XCTAssertEqual(connector.handshaking, 0, "stalled handshakes time out")
+        silent.forEach { $0.cancel() }
+        let client = try await SyncNWConnector(identity: a).connect(to: SyncEndpoint(host: "127.0.0.1", port: port), pin: b.pin)
+        try await client.send(binary("still serving"))
+        let got = try await inbox.first().receive()
+        XCTAssertEqual(got, try binary("still serving"))
+        client.close()
+    }
+
     func testDisconnectClosesLiveTransportsOfThatPeer() async throws {
         let (a, b) = (try newIdentity(), try newIdentity())
         let inbox = Inbox()

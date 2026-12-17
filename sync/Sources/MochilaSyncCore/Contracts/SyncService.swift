@@ -121,6 +121,9 @@ public enum SyncPairingState: Equatable, Sendable {
     case connecting(peerName: String?)
     /// Both screens show `code`; the user confirms or rejects.
     case comparingCode(code: SyncSASCode, peerName: String)
+    /// The other device authenticated (QR); this screen asks its user to approve or reject it with
+    /// `.confirmCode(true|false)` (RFC «Connection lifecycle» 3). Nothing is trusted before both screens approve.
+    case approvingPeer(peerName: String, platform: SyncPlatform)
     /// This side confirmed; waiting for the other screen.
     case awaitingPeer(peerName: String)
     case paired(SyncDeviceSummary)
@@ -311,7 +314,8 @@ public enum SyncServiceAction: Equatable, Sendable {
     /// «Sincronizar ahora»; nil means every reachable trusted device.
     case syncNow(peer: SHA256Hex?)
     case startPairing(SyncPairingMethod)
-    /// The user confirmed (true) or rejected (false) the displayed code.
+    /// The user confirmed (true) or rejected (false) the displayed code (`.comparingCode`) or the device asking to
+    /// pair (`.approvingPeer`).
     case confirmCode(Bool)
     case cancelPairing
     /// Toggle one item in the pair's draft selection. `incoming` selects among the peer's items.

@@ -364,7 +364,7 @@ final class LifecycleTests: XCTestCase {
         h.engine.onUntrustedConnection = { t in handed += 1; t.close() }
         h.engine.handle(.foreground)
         h.engine.setPairing(true)
-        XCTAssertEqual(h.engine.activity, .all, "pairing advertises even while paused")
+        XCTAssertEqual(h.engine.activity, [.advertise, .listen], "pairing advertises and listens even while paused, never exchanges")
         await eventually { h.connector.listening }
         h.connector.deliverIncoming(from: Self.stranger)
         XCTAssertEqual(handed, 1)
@@ -392,6 +392,36 @@ final class LifecycleTests: XCTestCase {
         h.engine.handle(.manualSync(peer: Self.peerA))
         await eventually { h.runner.total == 1 }
         XCTAssertEqual(h.runner.triggers(Self.peerA), [.manual])
+    }
+
+    /// Security review round 1: a pairing window while paused runs zero rounds with trusted peers, whether they are
+    /// discovered, asked for by a durable write or connect in.
+    func testPausedWithAPairingWindowRunsNoRoundWithTrustedPeers() async throws {
+        let h = try Harness(consent: true, paused: true)
+        h.engine.onUntrustedConnection = { $0.close() }
+        h.engine.handle(.foreground)
+        h.engine.setPairing(true)
+        await eventually { h.connector.listening }
+        try h.peerAppears(Self.peerA)
+        h.engine.handle(.durableWrite)
+        h.clock.advance(by: 10)
+        h.connector.deliverIncoming(from: Self.peerA)
+        await settle()
+        XCTAssertEqual(h.runner.total, 0)
+        h.engine.setPairing(false)
+        h.engine.handle(.manualSync(peer: Self.peerA))
+        await eventually { h.runner.total == 1 }
+        XCTAssertEqual(h.runner.triggers(Self.peerA), [.manual], "only the named manual encounter runs")
+    }
+
+    func testThePolicyNeverAllowsExchangeForAPairingWindowWhilePaused() {
+        var s = SyncLifecycleState(consent: true, paused: true, foreground: true, networkPermission: true, pairing: true,
+                                   manualEncounter: false)
+        XCTAssertEqual(SyncLifecyclePolicy.allowed(s), [.advertise, .listen])
+        s.manualEncounter = true
+        XCTAssertEqual(SyncLifecyclePolicy.allowed(s), [.browse, .advertise, .listen, .exchange])
+        s.paused = false
+        XCTAssertEqual(SyncLifecyclePolicy.allowed(s), .all)
     }
 
     // MARK: Diagnostics

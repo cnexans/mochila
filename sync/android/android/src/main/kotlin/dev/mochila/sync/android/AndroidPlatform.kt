@@ -9,7 +9,7 @@ import android.security.keystore.KeyProperties
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
-import dev.mochila.sync.Sha256Hex
+import dev.mochila.sync.net.SyncCertificate
 import dev.mochila.sync.digest
 import dev.mochila.sync.SyncFreeSpaceProvider
 import dev.mochila.sync.SyncIdentityProvider
@@ -18,6 +18,7 @@ import dev.mochila.sync.SyncLifecycleEvent
 import dev.mochila.sync.SyncLocalIdentity
 import java.io.File
 import java.math.BigInteger
+import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.spec.ECGenParameterSpec
@@ -34,8 +35,8 @@ class StatFsFreeSpaceProvider(private val path: File) : SyncFreeSpaceProvider {
 }
 
 /**
- * The per-app P-256 identity in AndroidKeyStore (non-extractable). AndroidKeyStore self-signs the certificate for a
- * signing key; peers trust only the SPKI pin, never the certificate fields, so the subject carries no device data.
+ * The per-app P-256 identity in AndroidKeyStore (non-extractable). The TLS certificate is the WIRE encoder's, signed
+ * by the KeyStore key; peers trust only the SPKI pin, never the certificate fields, so it carries no device data.
  */
 class AndroidKeyStoreIdentityProvider : SyncIdentityProvider {
     private fun keyStore() = KeyStore.getInstance(KEYSTORE).apply { load(null) }
@@ -58,8 +59,11 @@ class AndroidKeyStoreIdentityProvider : SyncIdentityProvider {
             generator.generateKeyPair()
         }
         val entry = ks.getEntry(alias, null) as KeyStore.PrivateKeyEntry
-        val certificate = entry.certificate
-        return SyncLocalIdentity(entry.privateKey, certificate.encoded, Sha256Hex.digest(certificate.publicKey.encoded))
+        // Present the WIRE «Identity and TLS» certificate (the shared DER encoder: CN=mochila-sync, serial from the
+        // SPKI, fixed validity) signed inside AndroidKeyStore, so every platform emits the same certificate shape
+        // and the certificate vectors cover production Android. The KeyStore's own placeholder certificate is
+        // only the container's.
+        return SyncCertificate.selfSigned(KeyPair(entry.certificate.publicKey, entry.privateKey))
     }
 
     override fun reset(app: String) {

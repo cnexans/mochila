@@ -219,12 +219,13 @@ abstract class SyncE2EDriver {
     private fun confirm(accept: Boolean, timeout: Long): JSONObject {
         val reached = await(timeout, "pairing approval") { s ->
             s.pairing.takeIf {
-                it is SyncPairingState.ComparingCode || it is SyncPairingState.Failed || it is SyncPairingState.Paired
+                it is SyncPairingState.ComparingCode || it is SyncPairingState.ApprovingPeer ||
+                    it is SyncPairingState.Failed || it is SyncPairingState.Paired
             }
         }
         if (reached is SyncPairingState.Failed) throw StepFailure("pairing failed: ${reached.error.code.name} ${reached.error.message}")
         val code = (reached as? SyncPairingState.ComparingCode)?.code?.digits ?: ""
-        if (reached is SyncPairingState.ComparingCode) act(SyncServiceAction.ConfirmCode(accept))
+        if (reached is SyncPairingState.ComparingCode || reached is SyncPairingState.ApprovingPeer) act(SyncServiceAction.ConfirmCode(accept))
         val done = await(timeout, "paired") { s ->
             s.pairing.takeIf { it is SyncPairingState.Paired || it is SyncPairingState.Failed }
                 ?: s.pairing.takeIf { s.devices.isNotEmpty() && it == SyncPairingState.Idle }

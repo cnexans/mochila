@@ -59,7 +59,9 @@ class SyncSession(
         private set
 
     override suspend fun run(transport: SyncTransport): SyncSessionSummary = coroutineScope {
-        val inbox = Channel<Any>(Channel.UNLIMITED)
+        // Bounded read-ahead: once MAILBOX_CAPACITY frames wait, the reader suspends until the engine takes one
+        // (backpressure), so a peer cannot make this device buffer frames while it writes or waits on a decision.
+        val inbox = Channel<Any>(MAILBOX_CAPACITY)
         val reader = launch {
             try {
                 while (true) {
@@ -67,8 +69,10 @@ class SyncSession(
                     inbox.send(f)
                 }
                 inbox.send(End)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                inbox.trySend(e)
+                inbox.send(e)
             }
         }
         val runner = SessionRunner(this@SyncSession, transport, inbox, cancelSignal, this)
@@ -84,6 +88,11 @@ class SyncSession(
     }
 
     internal object End
+
+    companion object {
+        /** At most this many frames are read ahead (each at most 256 KiB + 1). */
+        const val MAILBOX_CAPACITY = 8
+    }
 }
 
 private class Statement {
@@ -98,6 +107,9 @@ private class IncomingPlan(val plan: SyncMessage.Plan, val objects: MutableList<
 private class OutgoingPlan(val plan: SyncMessage.Plan, val manifest: SyncManifest, val manifestBytes: ByteArray, val objects: List<SyncMessage.ObjectEntry>)
 
 private class PlanFailure(val code: SyncErrorCode) : Exception()
+
+/** Rolls the apply transaction back: the applied document would fall outside the session's agreed scope. */
+private class OutOfScope : Exception()
 
 internal class SessionRunner(
     private val session: SyncSession,
@@ -934,9 +946,12 @@ internal class SessionRunner(
             return reply(r)
         }
         val sizes = ip.objects.associate { it.hash to it.bytes }
-        if (sizes[p.manifestHash] != p.bytes || p.bytes > config.maxObjectBytes) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
+        if (sizes[p.manifestHash] != p.bytes || p.bytes > minOf(config.maxObjectBytes, config.maxManifestBytes)) {
+            throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
+        }
         inFlight = p.id
-        val manifestBytes = fetchObject(p, p.manifestHash, p.bytes, keep = true) ?: throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
+        fetchObject(p, p.manifestHash, p.bytes)
+        val manifestBytes = staging.data(p.manifestHash)
         val manifest = runCatching { SyncManifestCodec.decode(manifestBytes, SyncProtocolId(1, config.app, config.adapterVersion)) }.getOrNull()
         if (manifest == null || manifest.doc != p.doc || manifest.rev != p.head) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
         if (admission.checkManifest(p.requiredTypes, manifest, SyncPlanDirection.INCOMING) != null) throw PlanFailure(SyncErrorCode.UNSUPPORTED_TYPE)
@@ -959,7 +974,7 @@ internal class SessionRunner(
         }
         for ((hash, bytes) in closure) if (sizes[hash] != bytes || bytes > config.maxObjectBytes) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
         for (hash in closure.keys.sorted()) {
-            if (!adapter.holds(hash) && !staging.contains(hash)) fetchObject(p, hash, closure[hash]!!, keep = false)
+            if (!adapter.holds(hash) && !staging.contains(hash)) fetchObject(p, hash, closure[hash]!!)
         }
         val staged = SyncStagedRevision(manifest, p.manifestHash, peer, staging)
         try {
@@ -973,6 +988,9 @@ internal class SessionRunner(
         if (!epochStillActive()) stopForLocalScopeChange()
         val receipt = SyncStoredReceipt(p.id, peer, p.doc, p.head, p.manifestHash, SyncReceiptOutcome.Committed, session.clock.nowMillis())
         val author = store.installation()
+        // RFC «Recheck authorization at commit» (Swift twin documents it): a document new to this device must lie in
+        // the epoch's effective roots after the write, or nothing commits and the plan is rejected (plan-level code).
+        val roots = store.grants(peer).firstOrNull { it.state == SyncGrantState.ACTIVE && it.epoch == epoch }?.let(::effective) ?: emptyList()
         val applied = try {
             synchronized(CAPTURE_LOCK) {
                 store.transaction {
@@ -983,6 +1001,7 @@ internal class SessionRunner(
                     }
                     val o = adapter.apply(staged, p.base)
                     if (o != SyncApplyOutcome.APPLIED) return@transaction o
+                    if (manifest.root != null && p.doc !in adapter.documents(roots)) throw OutOfScope()
                     learned[p.doc]?.let { store.saveHistory(p.doc, it) }
                     store.saveRevision(SyncStoredRevision(p.doc, p.head, manifest.parents, p.manifestHash, manifest.kind, manifest.author))
                     store.saveManifest(manifestBytes, p.manifestHash)
@@ -998,6 +1017,8 @@ internal class SessionRunner(
                     SyncApplyOutcome.APPLIED
                 }
             }
+        } catch (e: OutOfScope) {
+            throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
         } catch (e: SyncAdapterException) {
             // The rollback already undid any partial write; reject this plan only.
             throw PlanFailure(e.code)
@@ -1010,7 +1031,6 @@ internal class SessionRunner(
         reply(receipt)
     }
 
-    /** Returns the bytes only with [keep] (the manifest); other objects stay on disk for the adapter. */
     /** Swift twin `subtreeMayBeTrashed` documents the rule. */
     private fun subtreeMayBeTrashed(manifest: SyncManifest): Boolean {
         val held = hashSetOf(manifest.doc)
@@ -1026,7 +1046,11 @@ internal class SessionRunner(
         return SyncSubtreeCheck.evaluate(docs, actions) is SyncSubtreeCheck.Verdict.Apply
     }
 
-    private suspend fun fetchObject(p: SyncMessage.Plan, hash: Sha256Hex, size: Long, keep: Boolean): ByteArray? {
+    /**
+     * Fetches one authorized object into staging and verifies it while streaming (nothing is held in memory). The
+     * DATA header must announce exactly the missing `size - offset` bytes, so a peer never streams more than planned.
+     */
+    private suspend fun fetchObject(p: SyncMessage.Plan, hash: Sha256Hex, size: Long) {
         fun bad(): Nothing = throw SessionStop.Send(SyncErrorCode.PROTOCOL)
         // Staging is keyed by hash, so a verified prefix is reused whichever plan fetched it.
         val prior = store.pendingTransfers(peer).firstOrNull { it.hash == hash && it.bytes == size }
@@ -1060,7 +1084,7 @@ internal class SessionRunner(
                             file.fd.sync()
                             if (offset + got == size && staging.digest(hash) == hash) {
                                 staging.markVerified(hash)
-                                return if (keep) staging.data(hash) else null
+                                return
                             }
                             staging.remove(hash)
                             store.pendingTransfers(peer).filter { it.hash == hash }.forEach { store.removePendingTransfer(it.plan, it.hash) }

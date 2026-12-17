@@ -30,11 +30,11 @@ class SyncFileStaging(val directory: File) : SyncStaging {
             seek(offset)
         }
 
-    /** SHA-256 of the whole staged file, read in 1 MiB chunks (assets can be hundreds of MB). */
+    /** SHA-256 of the whole staged file, streamed (objects may exceed what one array holds). */
     internal fun digest(hash: Sha256Hex): Sha256Hex {
         val md = java.security.MessageDigest.getInstance("SHA-256")
-        val buf = ByteArray(1 shl 20)
         fileOf(hash).inputStream().use { input ->
+            val buf = ByteArray(1 shl 20)
             while (true) {
                 val n = input.read(buf)
                 if (n < 0) break
@@ -56,11 +56,18 @@ class SyncFileStaging(val directory: File) : SyncStaging {
 
     override fun data(hash: Sha256Hex): ByteArray {
         if (hash !in verified) throw SyncAdapterException(SyncErrorCode.INVALID_OBJECT, "staging")
+        // Objects may be up to 2 GiB, beyond one ByteArray: such an object is only reachable through file().
+        if (fileOf(hash).length() > MAX_IN_MEMORY) throw SyncAdapterException(SyncErrorCode.INVALID_OBJECT, "staging.size")
         return fileOf(hash).readBytes()
     }
 
     override fun file(hash: Sha256Hex): File {
         if (hash !in verified) throw SyncAdapterException(SyncErrorCode.INVALID_OBJECT, "staging")
         return fileOf(hash)
+    }
+
+    companion object {
+        /** The largest object `data` reads whole (below the JVM array limit). */
+        const val MAX_IN_MEMORY = Int.MAX_VALUE.toLong() - 8
     }
 }

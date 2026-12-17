@@ -20,7 +20,7 @@ final class ContractTests: XCTestCase {
         XCTAssertEqual(SyncLifecyclePolicy.allowed(manual), [.browse, .listen, .exchange])
         var pairing = paused
         pairing.pairing = true
-        XCTAssertEqual(SyncLifecyclePolicy.allowed(pairing), .all)
+        XCTAssertEqual(SyncLifecyclePolicy.allowed(pairing), [.advertise, .listen], "pairing never lifts the pause for exchange")
     }
 
     func testCapacityRoundsCostsUpAndFreeSpaceDown() {

@@ -121,6 +121,11 @@ class SyncController(
         val codeConnect: suspend (SyncConnector, SyncEndpoint) -> SyncTransport = { c, e ->
             (c as? SyncTlsConnector)?.connectForCodePairing(e) ?: throw SyncPairingException(SyncPairingException.Code.INCOMPATIBLE)
         },
+        /**
+         * Code (SAS) pairing in the product UI. Off until the human security review signs it off (REVIEW.md «Code
+         * pairing gate»), as on Apple; the SAS engine tests keep covering it.
+         */
+        val codePairing: Boolean = false,
         /** How long a peer's proposal waits for this user's decision inside a round. */
         val decisionTimeoutMillis: Long = 100_000,
         /**
@@ -151,6 +156,8 @@ class SyncController(
     private var window: SyncPairingWindow? = null
     private var pairingJob: Job? = null
     private var codeAnswer: CompletableDeferred<Boolean>? = null
+    /** The untrusted connection being paired while this screen shows the QR (closed on cancel or failure). */
+    private var responder: SyncTransport? = null
     private val drafts = LinkedHashMap<Sha256Hex, SyncProposalState>()
     private val decisions = HashMap<Sha256Hex, Pair<SyncScopeProposal, CompletableDeferred<Boolean>>>()
     private val sessions = HashMap<Sha256Hex, SyncSession>()
@@ -251,9 +258,12 @@ class SyncController(
             }
             is SyncServiceAction.RevokeAll -> {
                 val r = running ?: return
-                r.store.grants(action.peer).filter { it.state != SyncGrantState.REVOKED }.forEach {
-                    r.store.saveGrant(it.copy(state = SyncGrantState.REVOKED, updatedAtMillis = env.nowMillis()))
+                r.store.transaction {
+                    r.store.grants(action.peer).filter { it.state != SyncGrantState.REVOKED }.forEach {
+                        r.store.saveGrant(it.copy(state = SyncGrantState.REVOKED, updatedAtMillis = env.nowMillis()))
+                    }
                 }
+                synchronized(lock) { sessions[action.peer] }?.cancel()
                 r.engine.handle(SyncLifecycleEvent.ManualSync(action.peer))
             }
             is SyncServiceAction.Forget -> {
@@ -415,10 +425,18 @@ class SyncController(
         }
 
         override suspend fun approve(peerName: String, platform: SyncPlatform): Boolean {
-            // Showing or scanning the QR on both screens is the user's approval; the other screen confirms too.
-            synchronized(lock) { pairing = SyncPairingState.AwaitingPeer(peerName) }
+            // Each screen asks its user to approve the other device (RFC «Connection lifecycle» 3): showing or scanning
+            // the QR is not an approval. Cancelling, failing or the pairing deadline answers no.
+            val answer = CompletableDeferred<Boolean>()
+            synchronized(lock) {
+                codeAnswer = answer
+                pairing = SyncPairingState.ApprovingPeer(peerName, platform)
+            }
             refresh()
-            return true
+            val approved = answer.await()
+            if (approved) synchronized(lock) { if (codeAnswer === answer || codeAnswer == null) pairing = SyncPairingState.AwaitingPeer(peerName) }
+            refresh()
+            return approved
         }
     }
 
@@ -426,9 +444,14 @@ class SyncController(
         if (!env.settings.consent()) return
         val r = ensureRunning()
         cancelPairing()
+        if (method == SyncPairingMethod.Code && !env.codePairing) {
+            // Code (SAS) pairing stays off until its security review is signed off (REVIEW.md «Code pairing gate»),
+            // as on Apple; QR pairing covers every pair.
+            return fail(SyncUserError.Code.PAIRING_REJECTED)
+        }
         when (method) {
             SyncPairingMethod.ShowQr, SyncPairingMethod.Code -> {
-                val w = SyncPairingWindow(app, allowsCode = method == SyncPairingMethod.Code, nowMillis = env.nowMillis)
+                val w = SyncPairingWindow(app, allowsCode = method == SyncPairingMethod.Code && env.codePairing, nowMillis = env.nowMillis)
                 synchronized(lock) {
                     window = w
                     pairing = SyncPairingState.Connecting(null)
@@ -454,11 +477,13 @@ class SyncController(
                 }
             }
             is SyncPairingMethod.ScannedQr -> {
+                // The scanning side dials out to the QR's pinned key: no pairing window, so no untrusted listener.
                 synchronized(lock) { pairing = SyncPairingState.Connecting(null) }
                 refresh()
                 pairingJob = scope.launch {
                     val p = method.payload
                     if (p.expiresMillis?.let { env.nowMillis() >= it } == true) return@launch fail(SyncUserError.Code.PAIRING_EXPIRED)
+                    val deadline = minOf(p.expiresMillis ?: Long.MAX_VALUE, env.nowMillis() + SyncPairingWindow.DURATION_MILLIS)
                     var transport: SyncTransport? = null
                     var used: SyncEndpoint? = null
                     for (e in listOf(p.endpoint) + p.alternateEndpoints) {
@@ -466,7 +491,12 @@ class SyncController(
                         if (transport != null) { used = e; break }
                     }
                     if (transport == null || used == null) return@launch fail(SyncUserError.Code.PEER_NOT_FOUND)
-                    pair(r, transport, method, used)
+                    // The whole exchange ends at the deadline: a peer that stalls never keeps this screen pairing.
+                    val done = withTimeoutOrNull((deadline - env.nowMillis()).coerceAtLeast(0)) { pair(r, transport, method, used, deadline); true }
+                    if (done == null) {
+                        transport.close()
+                        fail(SyncUserError.Code.PAIRING_EXPIRED)
+                    }
                 }
             }
         }
@@ -499,25 +529,47 @@ class SyncController(
         }
     }
 
+    /**
+     * An untrusted connection while this screen shows the QR. One responder at a time; it is tracked so cancelling or
+     * failing the pairing closes it, and it is bounded by the window's expiry (a peer that passes TLS and then stalls
+     * cannot keep this device in pairing mode). Nothing is trusted once the window closed.
+     */
     private fun respond(r: Running, transport: SyncTransport) {
-        val w = synchronized(lock) { window } ?: return transport.close()
+        val w = synchronized(lock) {
+            val w = window
+            if (w == null || responder != null) null else w.also { responder = transport }
+        } ?: return transport.close()
         scope.launch {
             try {
-                val peer = SyncPairingSession(app, r.store.installation(), w, env.nowMillis)
-                    .pair(transport, SyncPairingMethod.ShowQr, r.identity, env.deviceName(), env.platform, delegate)
+                val peer = withTimeoutOrNull((w.expiresMillis - env.nowMillis()).coerceAtLeast(0)) {
+                    SyncPairingSession(app, r.store.installation(), w, env.nowMillis)
+                        .pair(transport, SyncPairingMethod.ShowQr, r.identity, env.deviceName(), env.platform, delegate)
+                }
                 transport.close()
-                paired(r, peer, null)
+                when {
+                    peer == null -> fail(SyncUserError.Code.PAIRING_EXPIRED)
+                    synchronized(lock) { window !== w } || env.nowMillis() >= w.expiresMillis -> Unit
+                    else -> paired(r, peer, null)
+                }
             } catch (e: Exception) {
+                transport.close()
                 failed(e)
+            } finally {
+                synchronized(lock) { if (responder === transport) responder = null }
             }
         }
     }
 
-    private suspend fun pair(r: Running, transport: SyncTransport, method: SyncPairingMethod, endpoint: SyncEndpoint) {
+    private suspend fun pair(
+        r: Running, transport: SyncTransport, method: SyncPairingMethod, endpoint: SyncEndpoint,
+        deadline: Long = Long.MAX_VALUE,
+    ) {
         try {
             val peer = SyncPairingSession(app, r.store.installation(), null, env.nowMillis)
                 .pair(transport, method, r.identity, env.deviceName(), env.platform, delegate)
             transport.close()
+            // Nothing is trusted after the deadline, even if the last frames arrived in time.
+            if (env.nowMillis() >= deadline) return fail(SyncUserError.Code.PAIRING_EXPIRED)
             paired(r, peer, endpoint)
         } catch (e: Exception) {
             failed(e)
@@ -557,6 +609,8 @@ class SyncController(
             window = null
             codeAnswer?.complete(false)
             codeAnswer = null
+            responder?.close()
+            responder = null
             pairing = SyncPairingState.Failed(SyncUserError(code = code))
         }
         engine?.setPairing(false)
@@ -569,6 +623,8 @@ class SyncController(
             window = null
             codeAnswer?.complete(false)
             codeAnswer = null
+            responder?.close()
+            responder = null
             pairing = SyncPairingState.Idle
             pairingJob.also { pairingJob = null }
         }
@@ -636,8 +692,23 @@ class SyncController(
             .sortedBy { it.id }
         val now = env.nowMillis()
         r.store.transaction {
+            val active = r.store.grants(peer).firstOrNull { it.state == SyncGrantState.ACTIVE }
+            val narrows = active != null && active.outgoing.map { it.id }.toSet().containsAll(roots.map { it.id })
             r.store.grants(peer).filter { it.state == SyncGrantState.PROPOSED }.forEach { r.store.saveGrant(it.copy(state = SyncGrantState.REVOKED, updatedAtMillis = now)) }
-            r.store.saveGrant(SyncGrant(peer, WireUuid.random(), roots, emptyList(), SyncGrantState.PROPOSED, now))
+            when {
+                // Nothing left on either side: the same as «Dejar de sincronizar todo».
+                roots.isEmpty() && (active == null || active.incoming.isEmpty()) ->
+                    r.store.grants(peer).filter { it.state != SyncGrantState.REVOKED }
+                        .forEach { r.store.saveGrant(it.copy(state = SyncGrantState.REVOKED, updatedAtMillis = now)) }
+                // Narrowing takes effect at once without remote approval (RFC «Bilateral grants»): a new active epoch
+                // replaces the wider one; the next round tells the peer.
+                narrows -> {
+                    r.store.saveGrant(active!!.copy(state = SyncGrantState.REVOKED, updatedAtMillis = now))
+                    r.store.saveGrant(SyncGrant(peer, WireUuid.random(), roots, active.incoming, SyncGrantState.ACTIVE, now))
+                }
+                // Expanding needs both approvals again; the current agreement stays until then.
+                else -> r.store.saveGrant(SyncGrant(peer, WireUuid.random(), roots, emptyList(), SyncGrantState.PROPOSED, now))
+            }
         }
         synchronized(lock) { drafts.remove(peer) }
         r.engine.handle(SyncLifecycleEvent.ManualSync(peer))

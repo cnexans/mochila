@@ -47,15 +47,16 @@ public final class SyncSession: SyncSessionEngine {
         let runner = SessionRunner(session: self, transport: transport, mailbox: mailbox)
         let reader = Task { [mailbox] in
             do {
-                while let frame = try await transport.receive() { mailbox.push(.frame(frame)) }
-                mailbox.push(.end)
+                while let frame = try await transport.receive() { await mailbox.push(.frame(frame)) }
+                await mailbox.push(.end)
             } catch {
-                mailbox.push(.failure(error))
+                await mailbox.push(.failure(error))
             }
         }
         let summary = await runner.run()
         trace = runner.trace
         transport.close()
+        mailbox.cancel()
         reader.cancel()
         return summary
     }
@@ -889,6 +890,8 @@ final class SessionRunner {
     // MARK: Transfer as receiver
 
     private struct PlanFailure: Error { let code: SyncErrorCode }
+    /// Rolls the apply transaction back: the applied document would fall outside the session's agreed scope.
+    private struct OutOfScope: Error {}
 
     private func fetch(_ ip: IncomingPlan) async throws {
         let p = ip.plan
@@ -946,12 +949,13 @@ final class SessionRunner {
             }
         }
         let sizes = Dictionary(ip.objects.map { ($0.hash, $0.bytes) }, uniquingKeysWith: { a, _ in a })
-        guard sizes[p.manifestHash] == p.bytes, p.bytes <= config.maxObjectBytes else { throw PlanFailure(code: .invalidObject) }
-        inFlight = p.id
-        guard let manifestBytes = try await object(p, p.manifestHash, p.bytes, keep: true) else {
+        guard sizes[p.manifestHash] == p.bytes, p.bytes <= min(config.maxObjectBytes, config.maxManifestBytes) else {
             throw PlanFailure(code: .invalidObject)
         }
+        inFlight = p.id
+        try await object(p, p.manifestHash, p.bytes)
         guard let staging else { throw SessionStop.send(.protocolViolation) }
+        let manifestBytes = try staging.data(p.manifestHash)
         guard let manifest = try? SyncManifestCodec.decode(manifestBytes, expecting: SyncProtocolID(app: config.app, adapter: config.adapterVersion)),
               manifest.doc == p.doc, manifest.rev == p.head else { throw PlanFailure(code: .invalidObject) }
         if admission.checkManifest(requiredTypes: p.requiredTypes, manifest: manifest, direction: .incoming) != nil {
@@ -981,7 +985,7 @@ final class SessionRunner {
             guard sizes[hash] == bytes, bytes <= config.maxObjectBytes else { throw PlanFailure(code: .invalidObject) }
         }
         for hash in closure.keys.sorted() where try !adapter.holds(hash) && !staging.contains(hash) {
-            try await object(p, hash, closure[hash]!, keep: false)
+            try await object(p, hash, closure[hash]!)
         }
         let staged = SyncStagedRevision(manifest: manifest, digest: p.manifestHash, peer: peer, staging: staging)
         do { try adapter.validate(staged) } catch let e as SyncAdapterError { throw PlanFailure(code: e.code) }
@@ -993,6 +997,10 @@ final class SessionRunner {
         let receipt = SyncStoredReceipt(plan: p.id, peer: peer, doc: p.doc, head: p.head, manifestHash: p.manifestHash,
                                         outcome: .committed, at: session.clock.now())
         let author = try store.installation()
+        // RFC «Recheck authorization at commit»: a document this device did not hold yet passed the PLAN check
+        // unchecked, so after the write it must lie inside the session epoch's effective roots (a granted root, or
+        // placed under one); otherwise nothing commits and the plan is rejected. Delete and exit carry no content.
+        let roots = try store.grants(peer: peer).first { $0.state == .active && $0.epoch == epoch }.map(Self.effective) ?? []
         let applied: SyncApplyOutcome
         do {
             applied = try Self.captureLock.withLock { try store.transaction {
@@ -1003,8 +1011,12 @@ final class SessionRunner {
                    try capture(p.doc, author: author) {
                     return .staleBase
                 }
-                return try applyLocked(p, staged, manifest, manifestBytes, receipt)
+                return try applyLocked(p, staged, manifest, manifestBytes, receipt, roots: roots)
             } }
+        } catch is OutOfScope {
+            // A plan-level code, not UNAUTHORIZED (which closes the session): a legitimate document whose container
+            // has not arrived yet (Libreta places it under a placeholder at the root) commits in a later round.
+            throw PlanFailure(code: .invalidObject)
         } catch let e as SyncAdapterError {
             // The rollback already undid any partial write; reject this plan only.
             throw PlanFailure(code: e.code)
@@ -1036,9 +1048,11 @@ final class SessionRunner {
 
     /// In transaction, under the capture lock: the adapter writes, then history, revision, head and receipt.
     private func applyLocked(_ p: SyncMessage.Plan, _ staged: SyncStagedRevision, _ manifest: SyncManifest,
-                             _ manifestBytes: Data, _ receipt: SyncStoredReceipt) throws -> SyncApplyOutcome {
+                             _ manifestBytes: Data, _ receipt: SyncStoredReceipt,
+                             roots: [SyncMessage.SubscribeRoot]) throws -> SyncApplyOutcome {
         let o = try adapter.apply(staged, expectedHead: p.base)
         guard o == .applied else { return o }
+        if manifest.root != nil, try !adapter.documents(in: roots).contains(p.doc) { throw OutOfScope() }
         if let l = learned[p.doc] { try store.saveHistory(doc: p.doc, records: l) }
         try store.saveRevision(SyncStoredRevision(doc: p.doc, rev: p.head, parents: manifest.parents,
                                                   digest: p.manifestHash, kind: manifest.kind, author: manifest.author))
@@ -1058,11 +1072,11 @@ final class SessionRunner {
         return .applied
     }
 
-    /// Fetches one authorized object into staging and verifies it whole. Resumes at the recorded verified prefix of
-    /// the same digest when the staged file still holds it; a prefix that fails verification restarts from 0 once.
-    /// Returns the bytes only with `keep` (the manifest); other objects stay on disk for the adapter.
-    @discardableResult
-    private func object(_ p: SyncMessage.Plan, _ hash: SHA256Hex, _ size: Int, keep: Bool) async throws -> Data? {
+    /// Fetches one authorized object into staging and verifies it whole (streaming; nothing is held in memory).
+    /// Resumes at the recorded verified prefix of the same digest when the staged file still holds it; a prefix that
+    /// fails verification restarts from 0 once. The DATA header must announce exactly the missing `size - offset`
+    /// bytes, so a peer can never stream more than the planned size into staging.
+    private func object(_ p: SyncMessage.Plan, _ hash: SHA256Hex, _ size: Int) async throws {
         guard let staging else { throw SessionStop.send(.protocolViolation) }
         // Staging is keyed by hash, so a verified prefix is reused whichever plan fetched it.
         let prior = try store.pendingTransfers(peer: peer).first { $0.hash == hash && $0.bytes == size }
@@ -1076,7 +1090,8 @@ final class SessionRunner {
             guard case .message(let first) = try await receive(.fetching) else { throw SessionStop.send(.protocolViolation) }
             if case .error(let e) = first, e.id == p.id { throw PlanFailure(code: e.code) }
             if case .cancel = first { throw SessionStop.cancelled }
-            guard case .data(let header) = first, header.hash == hash, header.offset == offset, header.length == size - offset else {
+            guard case .data(let header) = first, header.hash == hash, header.offset == offset,
+                  header.length == size - offset else {
                 throw SessionStop.send(.protocolViolation)
             }
             var got = 0
@@ -1094,7 +1109,7 @@ final class SessionRunner {
                     try handle.synchronize()
                     if offset + got == size, try staging.digest(hash) == hash {
                         staging.markVerified(hash)
-                        return keep ? try staging.data(hash) : nil
+                        return
                     }
                     staging.remove(hash)
                     for t in try store.pendingTransfers(peer: peer) where t.hash == hash {

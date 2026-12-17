@@ -185,8 +185,21 @@ class SyncTlsTransport internal constructor(
 
 /** JSSE TLSv1.3 connector with SPKI pinning. [listenHost] binds the listener to one address (127.0.0.1 in interop). */
 class SyncTlsConnector(val identity: SyncLocalIdentity, val listenHost: String? = null) : SyncConnector {
+    companion object {
+        /** TLS handshakes (listener and dialer) must finish within this many milliseconds. */
+        const val HANDSHAKE_TIMEOUT_MILLIS = 10_000
+        /** Unauthenticated sockets the listener handshakes at once. */
+        const val MAX_PENDING_HANDSHAKES = 8
+    }
+
+    /** Handshakes in progress on the listener (tests). */
+    internal val handshaking: Int get() = pendingHandshakes.get()
+
     /** Overridable only so tests can prove TLS 1.2 is refused. */
     internal var protocols = arrayOf("TLSv1.3")
+    /** A handshake that has not finished by then is dropped (a LAN host cannot park sockets and threads). */
+    internal var handshakeTimeoutMillis = HANDSHAKE_TIMEOUT_MILLIS
+    private val pendingHandshakes = java.util.concurrent.atomic.AtomicInteger()
     private var server: ServerSocket? = null
     private val live = ConcurrentHashMap.newKeySet<SyncTlsTransport>()
 
@@ -206,7 +219,9 @@ class SyncTlsConnector(val identity: SyncLocalIdentity, val listenHost: String? 
             throw SyncTransportException.Failed("unreachable")
         }
         try {
+            socket.soTimeout = handshakeTimeoutMillis
             socket.startHandshake()
+            socket.soTimeout = 0
         } catch (e: IOException) {
             // Our pin check failed, or the listener refused this key or version (an alert, or a reset when its
             // refusal overtakes our Finished): either way the peer is not authenticated.
@@ -235,7 +250,19 @@ class SyncTlsConnector(val identity: SyncLocalIdentity, val listenHost: String? 
                     } catch (_: IOException) {
                         break
                     }
-                    thread(isDaemon = true, name = "mochila-sync-handshake") { handshake(plain, isAcceptable, accept) }
+                    // At most MAX_PENDING_HANDSHAKES unauthenticated sockets at a time; the excess is closed at once.
+                    if (pendingHandshakes.incrementAndGet() > MAX_PENDING_HANDSHAKES) {
+                        pendingHandshakes.decrementAndGet()
+                        runCatching { plain.close() }
+                        continue
+                    }
+                    thread(isDaemon = true, name = "mochila-sync-handshake") {
+                        try {
+                            handshake(plain, isAcceptable, accept)
+                        } finally {
+                            pendingHandshakes.decrementAndGet()
+                        }
+                    }
                 }
             }
             listener.localPort
@@ -244,6 +271,7 @@ class SyncTlsConnector(val identity: SyncLocalIdentity, val listenHost: String? 
     private fun handshake(plain: Socket, isAcceptable: (Sha256Hex) -> Boolean, accept: (SyncTransport) -> Unit) {
         val trust = SyncTls.PinningTrustManager { it != null && isAcceptable(it) }
         val socket = try {
+            plain.soTimeout = handshakeTimeoutMillis
             SyncTls.context(identity, trust).socketFactory.createSocket(plain, null, plain.port, true) as SSLSocket
         } catch (_: IOException) {
             plain.close()
@@ -253,8 +281,9 @@ class SyncTlsConnector(val identity: SyncLocalIdentity, val listenHost: String? 
             socket.useClientMode = false
             socket.needClientAuth = true
             socket.enabledProtocols = protocols
-            socket.soTimeout = 0
+            socket.soTimeout = handshakeTimeoutMillis
             socket.startHandshake()
+            socket.soTimeout = 0
         } catch (_: IOException) {
             socket.close()
             return

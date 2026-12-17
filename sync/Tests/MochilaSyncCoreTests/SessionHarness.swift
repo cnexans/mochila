@@ -43,6 +43,7 @@ final class TestPeer {
     var app = "fake"
     var adapterVersion = 1
     var maxObjectBytes = 1 << 31
+    var maxManifestBytes = SyncSessionConfiguration.defaultMaxManifestBytes
 
     init(_ name: String, root: URL) throws {
         self.name = name
@@ -60,7 +61,8 @@ final class TestPeer {
     var staging: URL { dir.appendingPathComponent("staging") }
 
     func session(clock: SyncClock = SyncSystemClock()) -> SyncSession {
-        let config = SyncSessionConfiguration(app: app, adapterVersion: adapterVersion, maxObjectBytes: maxObjectBytes, localPin: pin)
+        let config = SyncSessionConfiguration(app: app, adapterVersion: adapterVersion, maxObjectBytes: maxObjectBytes,
+                                              maxManifestBytes: maxManifestBytes, localPin: pin)
         let ctx = SyncSessionContext(configuration: config, store: store, adapter: adapter,
                                      estimator: SyncDefaultCapacityEstimator(safetyReserveBytes: 0), freeSpace: free, hooks: hooks,
                                      stagingDirectory: staging)
@@ -77,6 +79,18 @@ final class TestPeer {
     }
 
     func doc(_ label: String) -> WireUUID { SyncIDs.label("doc:" + label) }
+
+    /// Total bytes of every staged file (complete or partial).
+    /// Bytes of every staged file, in any per-peer subdirectory (directory entries themselves are not counted).
+    func stagedBytes() -> Int {
+        guard let e = FileManager.default.enumerator(at: staging, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey]) else { return 0 }
+        var sum = 0
+        for case let u as URL in e {
+            let v = try? u.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+            if v?.isRegularFile == true { sum += v?.fileSize ?? 0 }
+        }
+        return sum
+    }
 }
 
 enum Sessions {

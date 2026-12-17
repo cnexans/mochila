@@ -196,6 +196,7 @@ final class SyncControllerTests: XCTestCase {
         guard case .showingQR(let text, _) = mac.controller.state.pairing else { return XCTFail() }
         let payload = try SyncPairingURI.decode(text, app: "fake")
         await pad.controller.perform(.startPairing(.scannedQR(payload)))
+        try await approveBoth(mac, pad)
         try await eventually("paired") {
             if case .paired = mac.controller.state.pairing, case .paired = pad.controller.state.pairing { true } else { false }
         }
@@ -243,6 +244,66 @@ final class SyncControllerTests: XCTestCase {
         await pad.controller.perform(.forget(peer: macPin))
         XCTAssertTrue(pad.controller.state.devices.isEmpty)
         XCTAssertEqual(try pad.adapter.allDocs(), [doc], "forgetting keeps received content")
+    }
+
+    /// Both screens ask their user to approve the other device; nothing is trusted before both say yes.
+    func approveBoth(_ x: Device, _ y: Device) async throws {
+        for d in [x, y] {
+            try await eventually("device approval on \(d.controller.dependencies.deviceName)") {
+                if case .approvingPeer = d.controller.state.pairing { true } else { false }
+            }
+        }
+        XCTAssertEqual(x.controller.state.devices, [], "no device is trusted before the approvals")
+        guard case .approvingPeer(let name, let platform) = x.controller.state.pairing else { return XCTFail() }
+        XCTAssertEqual(name, y.controller.dependencies.deviceName)
+        XCTAssertEqual(platform, .mac)
+        await x.controller.perform(.confirmCode(true))
+        await y.controller.perform(.confirmCode(true))
+    }
+
+    /// Security review round 1: scanning or showing the QR is not an approval. Rejecting on one screen pairs nobody.
+    func testRejectingTheDeviceOnOneScreenPairsNobody() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let mac = try device("Mac", network), pad = try device("iPad", network)
+        for d in [mac, pad] {
+            d.controller.setActive(true)
+            await d.controller.perform(.setEnabled(true))
+        }
+        await mac.controller.perform(.startPairing(.showQR))
+        try await eventually("QR") { if case .showingQR = mac.controller.state.pairing { true } else { false } }
+        guard case .showingQR(let text, _) = mac.controller.state.pairing else { return XCTFail() }
+        await pad.controller.perform(.startPairing(.scannedQR(try SyncPairingURI.decode(text, app: "fake"))))
+        for d in [mac, pad] {
+            try await eventually("device approval") { if case .approvingPeer = d.controller.state.pairing { true } else { false } }
+        }
+        await pad.controller.perform(.confirmCode(true))
+        await mac.controller.perform(.confirmCode(false))
+        try await eventually("both fail") {
+            if case .failed = mac.controller.state.pairing, case .failed = pad.controller.state.pairing { true } else { false }
+        }
+        XCTAssertEqual(mac.controller.state.devices, [])
+        XCTAssertEqual(pad.controller.state.devices, [])
+        XCTAssertEqual(try SQLSyncStore(sql: mac.sql).peers(), [])
+        XCTAssertEqual(try SQLSyncStore(sql: pad.sql).peers(), [])
+    }
+
+    /// Security review round 1: «Dejar de sincronizar todo» with an expansion proposal pending after the active grant
+    /// revokes both, so no epoch stays active behind a «sin selección» row.
+    func testRevokeAllRevokesTheActiveGrantEvenWithAPendingProposal() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let mac = try device("Mac", network)
+        mac.controller.setActive(true)
+        await mac.controller.perform(.setEnabled(true))
+        let store = SQLSyncStore(sql: mac.sql)
+        let peer = SHA256Hex.digest(of: Data("peer".utf8))
+        try store.trust(SyncPeer(pin: peer, installation: .random(), name: "iPad", platform: .ipad, pairedAt: Date()))
+        let root = [SyncMessage.SubscribeRoot(id: .random(), recursive: false)]
+        try store.saveGrant(SyncGrant(peer: peer, epoch: .random(), outgoing: root, incoming: [], state: .active, updatedAt: Date()))
+        try store.saveGrant(SyncGrant(peer: peer, epoch: .random(), outgoing: root + [SyncMessage.SubscribeRoot(id: .random(), recursive: false)],
+                                      incoming: [], state: .proposed, updatedAt: Date()))
+        await mac.controller.perform(.revokeAll(peer: peer))
+        XCTAssertEqual(try store.grants(peer: peer).filter { $0.state != .revoked }, [], "no live grant is left")
+        XCTAssertEqual(mac.controller.state.devices.first?.status, .noSelection)
     }
 
     func testKeychainFreeErrorMapping() {

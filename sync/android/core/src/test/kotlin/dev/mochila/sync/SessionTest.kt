@@ -340,6 +340,90 @@ class SessionTest {
         assertNull("the revoke reached the peer", a.activeGrant(b))
     }
 
+    // Scope at commit (security review round 1)
+
+    /** H7: a peer whose epoch claims a wider scope pushes a new document outside the approved roots; nothing is written. */
+    @Test
+    fun aNewDocumentOutsideTheApprovedRootsIsNeverWritten() = runBlocking {
+        a.trust(b)
+        b.trust(a)
+        seed(a, "shared")
+        seed(a, "private")
+        a.store.saveGrant(SyncGrant(b.pin, Sessions.EPOCH, listOf(SyncMessage.SubscribeRoot(a.library, true)), emptyList(), SyncGrantState.ACTIVE, 0))
+        b.store.saveGrant(SyncGrant(a.pin, Sessions.EPOCH, emptyList(), listOf(SyncMessage.SubscribeRoot(a.doc("shared"), false)), SyncGrantState.ACTIVE, 0))
+        // Since the engine fix round (WIRE «Session engine» 8) the PLAN check refuses it first and closes the session.
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Error(SyncErrorCode.UNAUTHORIZED), r.b.end)
+        assertNull(b.adapter.snapshot(a.doc("private")))
+        assertEquals(emptyList<SyncStoredRevision>(), b.store.heads(a.doc("private")))
+        assertTrue("at most the approved document commits", b.adapter.totalApplies() <= 1)
+    }
+
+    @Test
+    fun aNewDocumentUnderAGrantedRecursiveRootCommits() = runBlocking {
+        a.trust(b)
+        b.trust(a)
+        seed(a, "inside")
+        val lib = listOf(SyncMessage.SubscribeRoot(a.library, true))
+        a.store.saveGrant(SyncGrant(b.pin, Sessions.EPOCH, lib, emptyList(), SyncGrantState.ACTIVE, 0))
+        b.store.saveGrant(SyncGrant(a.pin, Sessions.EPOCH, emptyList(), lib, SyncGrantState.ACTIVE, 0))
+        val r = Sessions.run(a, b)
+        assertEquals(listOf<SyncReceiptOutcome>(SyncReceiptOutcome.Committed), r.a.sent.values.toList())
+        assertNotNull(b.adapter.snapshot(a.doc("inside")))
+    }
+
+    // Limits (security review round 1)
+
+    /** H3: a DATA header announcing more than the planned `size - offset` is refused before anything is staged. */
+    @Test
+    fun aDataHeaderLongerThanThePlannedSizeIsRefusedBeforeStaging() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1", image = BIG)
+        val r = Sessions.run(a, b, faultsA = SyncFaultTransport.Faults(rewrite = { m ->
+            if (m is SyncMessage.DataHeader) SyncMessage.DataHeader(m.hash, m.offset, m.length + 1_000_000) else m
+        }))
+        assertEquals(SyncSessionSummary.End.Error(SyncErrorCode.PROTOCOL), r.b.end)
+        assertEquals(0L, b.stagedBytes())
+        assertNull(b.adapter.snapshot(a.doc("a1")))
+    }
+
+    @Test
+    fun aDataHeaderShorterThanThePlannedSizeIsRefused() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1")
+        val r = Sessions.run(a, b, faultsA = SyncFaultTransport.Faults(rewrite = { m ->
+            if (m is SyncMessage.DataHeader && m.length > 0) SyncMessage.DataHeader(m.hash, m.offset, m.length - 1) else m
+        }))
+        assertEquals(SyncSessionSummary.End.Error(SyncErrorCode.PROTOCOL), r.b.end)
+        assertNull(b.adapter.snapshot(a.doc("a1")))
+    }
+
+    @Test
+    fun aManifestOverTheManifestCapIsRejectedWithoutFetching() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1")
+        b.maxManifestBytes = 64
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, r.b.end)
+        assertEquals(listOf<SyncReceiptOutcome>(SyncReceiptOutcome.Rejected(SyncErrorCode.INVALID_OBJECT)), r.a.sent.values.toList())
+        assertEquals(0L, r.b.bytesIn)
+        assertNull(b.adapter.snapshot(a.doc("a1")))
+    }
+
+    @Test
+    fun stagedObjectsAreHashedStreamingAndHugeOnesAreNeverReadWhole() {
+        val staging = SyncFileStaging(root.resolve("huge"))
+        val bytes = ByteArray(3_000_000) { (it * 13).toByte() }
+        val hash = Sha256Hex.digest(bytes)
+        staging.open(hash, 0).use { it.write(bytes) }
+        assertEquals(hash, staging.digest(hash))
+        staging.markVerified(hash)
+        assertEquals(bytes.size, staging.data(hash).size)
+        java.io.RandomAccessFile(staging.fileOf(hash), "rw").use { it.setLength(SyncFileStaging.MAX_IN_MEMORY + 1) }
+        val e = runCatching { staging.data(hash) }.exceptionOrNull()
+        assertTrue("an adapter error, never an OutOfMemoryError: $e", e is SyncAdapterException)
+    }
+
     @Test
     fun aCorruptedByteIsInvalidAndKeepsThePriorHead() = runBlocking {
         Sessions.grantAll(a, b)

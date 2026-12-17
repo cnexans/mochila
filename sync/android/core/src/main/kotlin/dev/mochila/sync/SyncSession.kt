@@ -8,12 +8,19 @@ data class SyncSessionConfiguration(
     val adapterVersion: Long = 1,
     val features: List<String> = emptyList(),
     val maxObjectBytes: Long = 1L shl 31,
+    /** The largest manifest this device fetches: manifests are read whole into memory, unlike payloads and assets. */
+    val maxManifestBytes: Long = DEFAULT_MAX_MANIFEST_BYTES,
     val idleTimeoutMillis: Long = 120_000,
     val historyBudget: Int = SyncRevisionGraph.MAX_REVISIONS_PER_ROUND,
     val manual: Boolean = false,
     /** This device's own SPKI pin; the lower of both pins coordinates concurrent scope proposals. */
     val localPin: Sha256Hex? = null,
-)
+) {
+    companion object {
+        /** 16 MiB: far above any real manifest, small enough to parse in memory. */
+        const val DEFAULT_MAX_MANIFEST_BYTES = 16L shl 20
+    }
+}
 
 enum class SyncSessionPhase(override val wire: String) : WireEnum {
     NEGOTIATE("negotiate"), SELECT("select"), COMPARE("compare"), PLAN("plan"), CAPACITY("capacity"),

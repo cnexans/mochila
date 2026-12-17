@@ -2,12 +2,16 @@ import Foundation
 
 /// Fixed parameters of one session (one TLS connection with one trusted peer).
 public struct SyncSessionConfiguration: Equatable, Sendable {
+    /// 16 MiB: far above any real manifest, small enough to parse in memory.
+    public static let defaultMaxManifestBytes = 16 << 20
     public var app: String
     public var adapterVersion: Int
     /// HELLO features this build implements; the session uses the intersection.
     public var features: [String]
     /// HELLO maxBytes: the largest single object this device accepts.
     public var maxObjectBytes: Int
+    /// The largest manifest this device fetches: manifests are read whole into memory, unlike payloads and assets.
+    public var maxManifestBytes: Int
     /// Sessions idle this long expire and retry later from persisted state (RFC: 120 s).
     public var idleTimeout: TimeInterval
     /// Per-document, per-round history bound (RFC: 4096).
@@ -19,12 +23,13 @@ public struct SyncSessionConfiguration: Equatable, Sendable {
     public var localPin: SHA256Hex?
 
     public init(app: String, adapterVersion: Int = 1, features: [String] = [], maxObjectBytes: Int = 1 << 31,
-                idleTimeout: TimeInterval = 120, historyBudget: Int = SyncRevisionGraph.maxRevisionsPerRound,
+                maxManifestBytes: Int = SyncSessionConfiguration.defaultMaxManifestBytes, idleTimeout: TimeInterval = 120, historyBudget: Int = SyncRevisionGraph.maxRevisionsPerRound,
                 manual: Bool = false, localPin: SHA256Hex? = nil) {
         self.app = app
         self.adapterVersion = adapterVersion
         self.features = features
         self.maxObjectBytes = maxObjectBytes
+        self.maxManifestBytes = maxManifestBytes
         self.idleTimeout = idleTimeout
         self.historyBudget = historyBudget
         self.manual = manual

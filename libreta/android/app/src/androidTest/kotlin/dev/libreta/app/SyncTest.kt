@@ -1,6 +1,7 @@
 package dev.libreta.app
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,13 +39,23 @@ class SyncTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun show(scenario: Scenario, start: SyncRoute = SyncRoute.Devices): FakeSyncService {
+    private fun show(scenario: Scenario, start: SyncRoute = SyncRoute.Devices, codePairing: Boolean = true): FakeSyncService {
         val fake = FakeSyncService(scenario, "libreta")
         compose.setContent {
             var route by remember { mutableStateOf(start) }
-            MaterialTheme { SyncContent(fake, route, { route = it }, nowMillis = { FakeSyncService.NOW }) }
+            // The SAS comparison screen stays covered here although the product hides code pairing.
+            CompositionLocalProvider(dev.libreta.app.sync.LocalSyncCodePairing provides codePairing) {
+                MaterialTheme { SyncContent(fake, route, { route = it }, nowMillis = { FakeSyncService.NOW }) }
+            }
         }
         return fake
+    }
+
+    @Test
+    fun codePairingIsHiddenInTheProduct() {
+        show(Scenario.NO_DEVICES, SyncRoute.Pair, codePairing = false)
+        compose.onNodeWithTag("sync.pair.showQr").assertIsDisplayed()
+        compose.onNodeWithTag("sync.pair.code").assertDoesNotExist()
     }
 
     private fun click(tag: String) = compose.onNodeWithTag(tag).performScrollTo().performClick()

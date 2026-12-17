@@ -84,6 +84,17 @@ public struct SyncUIConfig {
 
 /// The Spanish strings of the sync screens, as pure functions (tested in MochilaSyncUITests).
 public enum SyncText {
+    /// «Mac», «iPad», «iPhone», «Android», «otro dispositivo».
+    public static func platformName(_ p: SyncPlatform) -> String {
+        switch p {
+        case .mac: "Mac"
+        case .ipad: "iPad"
+        case .iphone: "iPhone"
+        case .android: "Android"
+        case .other: "otro dispositivo"
+        }
+    }
+
     /// «hace un momento», «hace 5 min», «hace 1 h», «hace 2 días».
     public static func ago(_ date: Date, now: Date) -> String {
         let s = max(0, now.timeIntervalSince(date))

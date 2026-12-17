@@ -333,6 +333,103 @@ final class SessionTests: XCTestCase {
         XCTAssertNil(try a.activeGrant(b), "the revoke reached the peer")
     }
 
+    // MARK: Scope at commit (security review round 1)
+
+    /// H7: a peer whose epoch claims a wider scope pushes a document new to the receiver and outside the receiver's
+    /// approved roots. Nothing is written. Since the engine fix round (WIRE «Session engine» 8), a new document outside
+    /// every agreed root, recursive or listed, is refused at PLAN time and closes the session with UNAUTHORIZED; the
+    /// commit-time recheck (rule 9) stays as a second line for recursive roots.
+    func testANewDocumentOutsideTheApprovedRootsIsNeverWritten() async throws {
+        try a.trust(b)
+        try b.trust(a)
+        try seed(a, "shared")
+        try seed(a, "private")
+        let at = Date(timeIntervalSince1970: 0)
+        let shared = [SyncMessage.SubscribeRoot(id: a.doc("shared"), recursive: false)]
+        try a.store.saveGrant(SyncGrant(peer: b.pin, epoch: Sessions.epoch, outgoing: [SyncMessage.SubscribeRoot(id: a.library, recursive: true)],
+                                        incoming: [], state: .active, updatedAt: at))
+        try b.store.saveGrant(SyncGrant(peer: a.pin, epoch: Sessions.epoch, outgoing: [], incoming: shared, state: .active, updatedAt: at))
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.b.end, .error(.unauthorized))
+        XCTAssertNil(try b.adapter.snapshot(a.doc("private")))
+        XCTAssertEqual(try b.store.heads(doc: a.doc("private")), [])
+        XCTAssertLessThanOrEqual(try b.adapter.totalApplies(), 1, "at most the approved document commits")
+    }
+
+    /// The same check under a recursive grant: a document new to the receiver and placed under a granted root commits.
+    func testANewDocumentUnderAGrantedRecursiveRootCommits() async throws {
+        try a.trust(b)
+        try b.trust(a)
+        try seed(a, "inside")
+        let at = Date(timeIntervalSince1970: 0)
+        let lib = [SyncMessage.SubscribeRoot(id: a.library, recursive: true)]
+        try a.store.saveGrant(SyncGrant(peer: b.pin, epoch: Sessions.epoch, outgoing: lib, incoming: [], state: .active, updatedAt: at))
+        try b.store.saveGrant(SyncGrant(peer: a.pin, epoch: Sessions.epoch, outgoing: [], incoming: lib, state: .active, updatedAt: at))
+        let ok = await Sessions.run(a, b)
+        XCTAssertEqual(Array(ok.a.sent.values), [.committed])
+        XCTAssertNotNil(try b.adapter.snapshot(a.doc("inside")))
+    }
+
+    // MARK: Limits (security review round 1)
+
+    /// H3: a DATA header announcing more than the planned `size - offset` is refused before anything is staged.
+    func testADataHeaderLongerThanThePlannedSizeIsRefusedBeforeStaging() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1", image: Self.big)
+        let r = await Sessions.run(a, b, faultsA: .init(rewrite: { m in
+            if case .data(let h) = m { return .data(SyncMessage.DataHeader(hash: h.hash, offset: h.offset, length: h.length + 1_000_000)) }
+            return m
+        }))
+        XCTAssertEqual(r.b.end, .error(.protocolViolation))
+        XCTAssertEqual(b.stagedBytes(), 0)
+        XCTAssertNil(try b.adapter.snapshot(a.doc("a1")))
+    }
+
+    func testADataHeaderShorterThanThePlannedSizeIsRefused() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1")
+        let r = await Sessions.run(a, b, faultsA: .init(rewrite: { m in
+            if case .data(let h) = m, h.length > 0 { return .data(SyncMessage.DataHeader(hash: h.hash, offset: h.offset, length: h.length - 1)) }
+            return m
+        }))
+        XCTAssertEqual(r.b.end, .error(.protocolViolation))
+        XCTAssertNil(try b.adapter.snapshot(a.doc("a1")))
+    }
+
+    func testAManifestOverTheManifestCapIsRejectedWithoutFetching() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1")
+        b.maxManifestBytes = 64
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.b.end, .done)
+        XCTAssertEqual(Array(r.a.sent.values), [.rejected(.invalidObject)])
+        XCTAssertEqual(r.b.bytesIn, 0)
+        XCTAssertNil(try b.adapter.snapshot(a.doc("a1")))
+    }
+
+    func testTheMailboxReadsAheadAtMostItsCapacity() async throws {
+        let box = SyncMailbox(capacity: 2)
+        let frame = try SyncFrame(kind: .binary, body: Data([1]))
+        let pushed = MailboxCounter()
+        let producer = Task {
+            for _ in 0..<5 {
+                await box.push(.frame(frame))
+                pushed.add()
+            }
+        }
+        try await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertEqual(box.queued, 2)
+        XCTAssertEqual(pushed.value, 2, "the third push waits for room")
+        for _ in 0..<5 {
+            guard case .frame = await box.next(clock: SyncSystemClock(), timeout: 5) else { return XCTFail("frame") }
+        }
+        await producer.value
+        XCTAssertEqual(pushed.value, 5)
+        box.cancel()
+        await box.push(.end)
+        XCTAssertEqual(box.queued, 0, "a cancelled mailbox drops pushes and never blocks the reader")
+    }
+
     func testACorruptedByteIsInvalidAndKeepsThePriorHead() async throws {
         try Sessions.grantAll(a, b)
         try seed(a, "a1")
@@ -815,4 +912,11 @@ final class SessionTests: XCTestCase {
         }
         XCTAssertGreaterThan(checked, 150)
     }
+}
+
+final class MailboxCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var n = 0
+    func add() { lock.withLock { n += 1 } }
+    var value: Int { lock.withLock { n } }
 }

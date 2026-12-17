@@ -211,7 +211,10 @@ class SyncLifecycleEngine(
         }
     }
 
-    /** Opens or closes the pairing window: advertise and listen even while paused; untrusted keys go to pairing. */
+    /**
+     * Opens or closes the pairing window: advertise and listen even while paused; untrusted keys go to pairing. Trusted
+     * peers still get no rounds while paused. Only the side showing the QR opens it.
+     */
     fun setPairing(open: Boolean) {
         lock.withLock {
             st = st.copy(pairing = open)
@@ -542,12 +545,14 @@ class SyncLifecycleEngine(
     private fun incoming(transport: SyncTransport, generation: Int) {
         lock.withLock {
             val pin = transport.peerPin
-            if (generation != listenGeneration || !listening || SyncActivity.EXCHANGE !in allowed()) return transport.close()
+            if (generation != listenGeneration || !listening || SyncActivity.LISTEN !in allowed()) return transport.close()
             if (pin !in trustedPins()) {
                 val pairing = onUntrustedConnection
                 if (st.pairing && pairing != null) pairing(transport) else transport.close()
                 return
             }
+            // A pairing window never opens exchange with trusted peers while paused.
+            if (SyncActivity.EXCHANGE !in allowed()) return transport.close()
             if (st.paused && !inManualEncounter(pin)) return transport.close()
             val p = peers.getOrPut(pin) { Peer() }
             p.connection?.let { existing ->
