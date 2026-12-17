@@ -824,6 +824,36 @@ final class SessionTests: XCTestCase {
         XCTAssertNil(try b.adapter.snapshot(a.doc("a1")))
     }
 
+    /// F-031: a revoke the sender sees at a WANT, before any DATA, still sends SCOPE(revoke) then CANCEL for the plan
+    /// (the plan counts as in flight from the WANT on), and the receiver revokes too.
+    func testASenderRevokeSeenAtAWantSendsScopeRevokeThenCancel() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1")
+        final class Revoker: @unchecked Sendable {
+            let store: SQLSyncStore, peer: SHA256Hex
+            var done = false
+            init(_ store: SQLSyncStore, _ peer: SHA256Hex) { self.store = store; self.peer = peer }
+            func check(_ f: SyncFrame) -> Bool {
+                if !done, f.kind == .json, case .want? = try? SyncMessageCodec.decode(f.body),
+                   var g = try? store.grants(peer: peer).first(where: { $0.state == .active }) {
+                    done = true
+                    g.state = .revoked
+                    try? store.saveGrant(g)
+                }
+                return false
+            }
+        }
+        let r = await Sessions.run(a, b, faultsB: .init(closeWhen: Revoker(a.store, b.pin).check))
+        XCTAssertEqual(r.a.end, .cancelled)
+        XCTAssertEqual(r.b.end, .cancelled)
+        XCTAssertFalse(r.aMessages.contains { if case .data = $0 { true } else { false } }, "no DATA after the revoke")
+        let tail = r.aMessages.suffix(2)
+        XCTAssertEqual(tail.first, .scope(SyncMessage.Scope(epoch: Sessions.epoch, state: .revoke)))
+        if case .cancel? = tail.last {} else { XCTFail("CANCEL follows SCOPE(revoke): \(tail)") }
+        XCTAssertNil(try b.activeGrant(a), "the receiver revoked too")
+        XCTAssertNil(try b.adapter.snapshot(a.doc("a1")))
+    }
+
     /// A received deletion leaves a trash marker whose 30-day retention counts from local receipt by the receiver's
     /// clock; the sender's clock (days apart) changes nothing in ordering, receipts or expiry (RFC regression list:
     /// clock skew).

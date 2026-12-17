@@ -1016,12 +1016,13 @@ final class SessionRunner {
                 } else {
                     wanted[w.hash] = w.offset
                 }
+                // In flight from the WANT on: a local scope change seen here still CANCELs the plan (WIRE 6).
+                inFlight = p.plan.id
+                defer { inFlight = nil }
                 guard try epochStillActive() else { try await stopForLocalScopeChange() }
                 if w.hash == p.plan.manifestHash { authorized.formUnion(sizes.keys) }
                 try await send(.data(SyncMessage.DataHeader(hash: w.hash, offset: w.offset, length: size - w.offset)))
                 var offset = w.offset
-                inFlight = p.plan.id
-                defer { inFlight = nil }
                 while offset < size {
                     // A local revocation stops the object mid-stream: SCOPE(revoke), then CANCEL (WIRE «Session engine» 6).
                     if offset > w.offset, try !epochStillActive() { try await stopForLocalScopeChange() }

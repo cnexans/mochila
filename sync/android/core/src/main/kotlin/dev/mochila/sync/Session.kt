@@ -1018,11 +1018,12 @@ internal class SessionRunner(
                     val first = wanted[m.hash]
                     if (first == null) wanted[m.hash] = m.offset
                     else if (first == 0L || m.offset != 0L || !restarted.add(m.hash)) bad()
+                    // In flight from the WANT on: a local scope change seen here still CANCELs the plan (WIRE 6).
+                    inFlight = p.plan.id
                     if (!epochStillActive()) stopForLocalScopeChange()
                     if (m.hash == p.plan.manifestHash) authorized += sizes.keys
                     send(SyncMessage.DataHeader(m.hash, m.offset, size - m.offset))
                     var offset = m.offset
-                    inFlight = p.plan.id
                     while (offset < size) {
                         // A local revocation stops the object mid-stream: SCOPE(revoke), then CANCEL.
                         if (offset > m.offset && !epochStillActive()) stopForLocalScopeChange()

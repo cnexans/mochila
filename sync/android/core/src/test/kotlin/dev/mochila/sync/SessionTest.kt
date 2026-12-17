@@ -782,6 +782,31 @@ class SessionTest {
         assertNull(b.adapter.snapshot(a.doc("a1")))
     }
 
+    /** F-031: a revoke the sender sees at a WANT, before any DATA, still sends SCOPE(revoke) then CANCEL. */
+    @Test
+    fun aSenderRevokeSeenAtAWantSendsScopeRevokeThenCancel() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1")
+        var done = false
+        val r = Sessions.run(a, b, faultsB = SyncFaultTransport.Faults(closeWhen = { f ->
+            if (!done && f.kind == SyncFrameKind.JSON && runCatching { SyncMessageCodec.decode(f.body) }.getOrNull() is SyncMessage.Want) {
+                a.store.grants(b.pin).firstOrNull { it.state == SyncGrantState.ACTIVE }?.let {
+                    done = true
+                    a.store.saveGrant(it.copy(state = SyncGrantState.REVOKED))
+                }
+            }
+            false
+        }))
+        assertEquals(SyncSessionSummary.End.Cancelled, r.a.end)
+        assertEquals(SyncSessionSummary.End.Cancelled, r.b.end)
+        assertTrue("no DATA after the revoke", r.aMessages.none { it is SyncMessage.DataHeader })
+        val tail = r.aMessages.takeLast(2)
+        assertEquals(SyncMessage.Scope(Sessions.EPOCH, SyncScopeState.REVOKE), tail.first())
+        assertTrue("CANCEL follows SCOPE(revoke): $tail", tail.last() is SyncMessage.Cancel)
+        assertNull("the receiver revoked too", b.activeGrant(a))
+        assertNull(b.adapter.snapshot(a.doc("a1")))
+    }
+
     @Test
     fun aReceivedDeletionRecordsATrashMarkerByTheReceiversClockDespiteSkew() = runBlocking {
         Sessions.grantAll(a, b)
