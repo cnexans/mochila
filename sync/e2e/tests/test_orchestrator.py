@@ -1035,6 +1035,35 @@ class FakeScenarioTests(unittest.TestCase):
         shutil.rmtree(art)
 
 
+class AndroidDriverSourceTests(unittest.TestCase):
+    """The Android step driver (compiled only into the apps' androidTest APKs; `./gradlew :app:compileDebugAndroidTestKotlin`
+    builds it)."""
+
+    DRIVER = o.E2E_DIR / "android" / "SyncE2EDriver.kt"
+
+    def body(self, text: str, signature: str) -> str:
+        start = text.index(signature)
+        end = text.find("\n    private fun ", start + len(signature))
+        return text[start:end]
+
+    def test_sync_now_tolerates_the_auto_round_on_resume(self):
+        # Lienzo android-android/ab step 29: the auto round on resume recomposed the status screen and «Sincronizar
+        # ahora» left the tree between finding it and clicking it.
+        text = self.DRIVER.read_text()
+        step = text[text.index('"syncNow" -> {'):text.index('"waitUpToDate" -> {')]
+        self.assertIn("syncNowOnScreen(p)", step)
+        self.assertNotIn('press("sync.now")', step)
+        self.assertLess(step.index("markBaseline(p)"), step.index("syncNowOnScreen(p)"))
+        tolerant = self.body(text, "private fun syncNowOnScreen(")
+        self.assertIn("repeat(SYNC_NOW_ATTEMPTS)", tolerant)
+        self.assertIn("runCatching { press(\"sync.now\"", tolerant)
+        self.assertLess(tolerant.index("roundRunning(p)"), tolerant.index('press("sync.now"'), "a running round counts")
+        running = self.body(text, "private fun roundRunning(")
+        self.assertIn('exists("sync.progress")', running)
+        self.assertIn("Status.Syncing", running)
+        self.assertRegex(text, r"const val SYNC_NOW_ATTEMPTS = 3\b")
+
+
 class AppleStepSourceTests(unittest.TestCase):
     """The Apple step session (compiled only into the apps' UI test bundles) and the Debug QR hook field."""
 
