@@ -1435,6 +1435,10 @@ target real behavior ([CHANGES](../../docs/2026/12-15-sincronizacion-local/CHANG
   propagates. A notebook whose folder has not arrived waits where it is, with no placeholder folder, and moves under
   the folder when it arrives. A folder deleted on another device goes to the Papelera alone. Its notebooks and
   subfolders follow only through their own deletions, so one with local edits is kept for review.
+- **Lecturas handoffs.** A receive from Lecturas is one write, so sync sees the whole «Notas — <Título>» notebook or
+  nothing. The link from the book to that notebook (`notebook_links`, `received_items`) stays on the device that
+  received it. A later Lecturas send for the same book on another device creates its own «Notas — <Título>» there,
+  and both notebooks sync as separate documents.
 - **Adapter.** `LibretaSyncAdapter` (SwiftPM target `LibretaSync`, Gradle `dev.libreta:sync`) is the same in both
   languages. The apps (macOS, iPad, Android) and the `libreta sync` CLI use it. It creates `libreta_sync_objects`,
   `libreta_sync_approvals`, `libreta_sync_scope`, `libreta_sync_reviews` and `libreta_sync_review_objects` on enable
