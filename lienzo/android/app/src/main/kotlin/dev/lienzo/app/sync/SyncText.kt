@@ -180,7 +180,8 @@ object SyncText {
 
     fun percent(bytes: Long, of: Long): Int = if (of <= 0) 0 else ((bytes * 100) / of).toInt().coerceIn(0, 100)
 
-    fun documents(n: Int) = if (n == 1) "1 documento" else "$n documentos"
+    /** The app noun (ui/README.md: «2 tableros esperan…»), like Apple's documentNoun. */
+    fun documents(n: Int) = if (n == 1) "1 tablero" else "$n tableros"
 
     /** «Último encuentro · hace 1 h»: never claims every device is current. */
     fun lastContact(d: SyncDeviceSummary, nowMillis: Long) = "Último encuentro · " + ago(d.lastContactMillis, nowMillis)
