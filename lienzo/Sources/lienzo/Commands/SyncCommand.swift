@@ -10,7 +10,8 @@ struct SyncCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "sync",
         abstract: "Sync adapter tools: enable change capture, export or apply one board document as wire records.",
-        subcommands: [SyncEnableCommand.self, SyncExportDocCommand.self, SyncApplyDocCommand.self])
+        subcommands: [SyncEnableCommand.self, SyncExportDocCommand.self, SyncApplyDocCommand.self]
+            + SyncCommand.reviewSubcommands)
 }
 
 struct SyncEnableCommand: ParsableCommand {
@@ -116,4 +117,12 @@ struct SyncApplyDocCommand: ParsableCommand {
         Console.out(Console.jsonLine(.object(["doc": .string(manifest.doc.string), "outcome": .string("\(outcome)"),
                                               "generation": .int(Int(try store.syncGeneration()))])))
     }
+}
+
+extension SyncCommand {
+    /// Review and existing-library tools (SyncReviewCommands.swift).
+    static let reviewSubcommands: [ParsableCommand.Type] = [
+        SyncReceiveCommand.self, SyncCommitCommand.self, SyncStoreReviewCommand.self, SyncReviewsCommand.self,
+        SyncResolveCommand.self, SyncRootsCommand.self, SyncDuplicatesCommand.self, SyncLinkCommand.self,
+    ]
 }

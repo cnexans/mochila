@@ -21,6 +21,7 @@ public final class LienzoSyncAdapter: SyncAdapter {
     /// Creates the adapter tables and turns change capture on (idempotent; never run by a migration).
     public func enable() throws {
         try ids.enable()
+        try reviews.enable()
         try store.setSyncTracking(true)
     }
 
@@ -151,17 +152,23 @@ public final class LienzoSyncAdapter: SyncAdapter {
 
     // MARK: Review
 
+    /// Board-side review storage and resolution (Review.swift).
+    public var reviews: LienzoSyncReviews { LienzoSyncReviews(store: store, ids: ids, isEditing: isEditing) }
+
     public func storeReviewInput(_ revision: SyncStagedRevision, review: SyncReviewRecord) throws {
-        throw SyncNotImplemented("LienzoSyncAdapter.storeReviewInput (wave 2)")
+        try reviews.storeInput(revision, review: review)
     }
 
     public func reviewPreview(_ review: SyncReviewRecord) throws -> SyncReviewPreview {
-        let title = try self.title(doc: review.doc) ?? "Tablero"
-        return SyncReviewPreview(title: title, localSummary: "Versión de este dispositivo", remoteSummary: "Versión recibida")
+        try reviews.preview(review)
     }
 
     public func resolve(_ review: SyncReviewRecord, choice: SyncReviewChoice, fork: WireUUID?) throws {
-        throw SyncNotImplemented("LienzoSyncAdapter.resolve (wave 2)")
+        try reviews.resolve(review, choice: choice, fork: fork)
+    }
+
+    public func relink(doc: WireUUID, to remote: WireUUID) throws {
+        try reviews.relink(doc: doc, to: remote)
     }
 
     // MARK: Trash
