@@ -53,7 +53,7 @@ Run each one in both directions and on every platform pair you have: Mac ↔ iPa
 6. Repeat, but revoke from A this time.
 7. Record the time from foreground entry to «Al día con …».
 
-Lienzo: the same steps with one board root. A whole-library selection fails after the first round («Known gaps»), so select board roots.
+Lienzo: the same steps with one board root, then once more with the whole library selected. Check: the whole-library selection keeps syncing after the first round, in both directions (fixed in fix-1).
 
 ### 2. Offline conflict
 
@@ -89,7 +89,7 @@ These rules are not enforced yet («Known gaps»), so run this only to observe.
 2. Offer a selection of about 50 MB, for example a notebook with a large PDF.
 3. Check: the selection screen names the device that lacks space and shows the deficit. The transfer does not start.
 4. Reduce the selection and retry. Free space and retry again.
-5. Android before approval counts only local free space. The binding check is CAPACITY inside the round. Record which screen blocks.
+5. Both platforms show the needed and free space of both devices before approval; a peer that has not reported its free space shows it as unknown. The binding check is CAPACITY inside the round. Record which screen blocks.
 
 ### 7. Two platforms, internet disconnected
 
@@ -147,12 +147,11 @@ These rules are not enforced yet («Known gaps»), so run this only to observe.
 
 ## Known gaps on this commit (expected results, not new bugs)
 
+Fixed in fix-1 and no longer expected to fail: moving a notebook to the library root propagates; the Lienzo whole-library selection survives later rounds; Android shows Unreachable and Pending device states; unticking part of a peer's proposal narrows it; the real controllers fill «Fuera de la selección» (Lienzo cards that reference boards outside the selection). File any of these as a new bug.
+
 - The engine reports divergence as CONFLICT. Review inputs, «Revisar versiones» from a round, keep both and the duplicates preview exist in the adapters and the CLI but are not driven by a session yet.
-- Moving a notebook to the library root does not propagate.
-- Lienzo has no per-peer projection, its whole-library selection fails after the first round, and the board-move rules are not enforced.
+- Lienzo has no per-peer projection, and the board-move rules (move groups, `exit`) are not enforced.
 - Code (SAS) pairing is off on Apple. On Android it has only been compiled.
-- Android shows no Unreachable or Pending device status. Unticking part of a peer's proposal does not narrow it: approval is all or nothing.
-- «Fuera de la selección» is filled only by the fake service.
 - On the receiver, each staged object is read whole into memory after verification.
 
 ## Reporting
