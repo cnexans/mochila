@@ -195,6 +195,8 @@ final class SessionTests: XCTestCase {
         _ = try store.write(actor: Actor.user) { try $0.createBoard(title: "Antes") }
         let service = LienzoSyncService(store: store)
         try service.enable()
+        // `enable` now raises generation 0 to 1 (fix-lienzo); reset it to cover a library enabled by an older build.
+        _ = try store.syncExecute("UPDATE sync_generation SET generation = 0 WHERE id = 1")
         XCTAssertEqual(try store.syncGeneration(), 0)
         let first = try service.adapter.changes(since: 0)
         XCTAssertEqual(first.documents.count, 1, "cursor 0 captures every board")
@@ -298,5 +300,55 @@ final class SessionTests: XCTestCase {
         XCTAssertFalse(try texts(b).contains("solo aquí"))
         XCTAssertFalse(try b.service.engine.grants(peer: a.pin).contains { $0.state == .active })
         XCTAssertTrue(try texts(a).contains("solo aquí"))
+    }
+
+    /// SyncController.pendingDocuments: documents changed since the engine's cursor, or whose head the peer has not
+    /// acknowledged.
+    func pending(_ d: SyncDevice, peer: SHA256Hex, docs: [WireUUID]) throws -> Int {
+        let engine = d.service.engine
+        var waiting = Set(try d.service.adapter.changes(since: try engine.generationCursor()).documents).intersection(docs)
+        for doc in docs where !waiting.contains(doc) {
+            guard let head = try engine.heads(doc: doc).first?.rev else { continue }
+            if try engine.acknowledgedHead(peer: peer, doc: doc) != head { waiting.insert(doc) }
+        }
+        return waiting.count
+    }
+
+    /// A library whose boards predate sync (no tracked write since enabling) reaches «Al día» after one clean round,
+    /// on both sides, without any further edit.
+    func testFirstSyncWithoutEditsIsUpToDate() async throws {
+        XCTAssertEqual(try pending(a, peer: b.pin, docs: [doc, child]), 2)
+        try offer(a, b)
+        let (sa, sb) = await run(a, b)
+        XCTAssertEqual(sa.end, .done); XCTAssertEqual(sb.end, .done)
+        XCTAssertEqual(try pending(a, peer: b.pin, docs: [doc, child]), 0)
+        XCTAssertEqual(try pending(b, peer: a.pin, docs: [doc, child]), 0)
+        XCTAssertGreaterThan(try a.service.engine.generationCursor(), 0)
+    }
+
+    /// A card whose asset file is missing on the sender (a transient local condition) never travels without its image:
+    /// the board waits, the peer keeps its copy, and the edit travels once the file is back.
+    func testBoardWithAMissingAssetFileWaitsInsteadOfDroppingTheImage() async throws {
+        try offer(a, b)
+        _ = await run(a, b)
+        func image(_ d: SyncDevice) throws -> Item? { try d.store.items(in: try XCTUnwrap(d.local(doc))).first { $0.kind == .image } }
+        let asset = try XCTUnwrap(try image(a)?.content.assetId)
+        let url = a.store.assetURL(asset), aside = url.appendingPathExtension("aside")
+        try FileManager.default.moveItem(at: url, to: aside)
+        try note(a, "sin archivo")
+        XCTAssertThrowsError(try a.service.adapter.export(doc: doc, rev: Self.rev, parents: [], author: Self.author,
+                                                          visibility: SyncVisibility(documents: [doc])))
+        let (sa, sb) = await run(a, b)
+        XCTAssertEqual(sa.end, .done); XCTAssertEqual(sb.end, .done)
+        XCTAssertFalse(try texts(b).contains("sin archivo"))
+        XCTAssertEqual(try image(b)?.content.assetId, asset)
+        XCTAssertFalse(try a.service.adapter.changes(since: try a.service.engine.generationCursor()).documents.contains(doc))
+        try FileManager.default.moveItem(at: aside, to: url)
+        let (ra, rb) = await run(a, b)
+        XCTAssertEqual(ra.end, .done); XCTAssertEqual(rb.end, .done)
+        XCTAssertTrue(try texts(b).contains("sin archivo"))
+        XCTAssertEqual(try image(b)?.content.assetId, asset)
+        XCTAssertEqual(try b.digest(doc), try a.digest(doc))
+        XCTAssertEqual(try pending(a, peer: b.pin, docs: [doc, child]), 0)
     }
 }

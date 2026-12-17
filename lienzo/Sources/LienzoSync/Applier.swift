@@ -120,6 +120,7 @@ public struct LienzoSyncApplier {
             guard let local = try ids.local(.board, m.doc), try store.board(local) != nil else { return .applied }
             if try isBusy(local) { return .deferred }
             try store.write(actor: actor, intent: "sincronizar") { w in
+                w.tracksSyncChanges = false
                 if m.kind == .delete {
                     _ = try w.deleteBoard(local)
                 } else {
@@ -138,6 +139,8 @@ public struct LienzoSyncApplier {
         }
 
         try store.write(actor: actor, intent: "sincronizar") { w in
+            // Untracked: the received revision and what it implies (adopting or releasing children) are no local edit.
+            w.tracksSyncChanges = false
             let synced = try self.native(d, boardLocal: boardLocal)
             try w.applySynced(synced)
             try self.ids.setDeclaredParent(board: boardLocal, parent: synced.board.parentId)

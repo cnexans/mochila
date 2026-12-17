@@ -75,8 +75,10 @@ class LienzoSyncExporter(val store: LienzoStore, val ids: LienzoSyncIds) {
                 fun asset(k: String, v: String?) {
                     if (v == null) return
                     val hash = Sha256Hex.parse(v) ?: return
-                    val a = store.asset(v) ?: return
-                    if (!store.assetFile(v).isFile) return
+                    // Never export the card without an asset it names (the peer would drop its copy); the change feed
+                    // defers such a board until the file is back (twin of Exporter.swift).
+                    val a = store.asset(v)?.takeIf { store.assetFile(v).isFile }
+                        ?: throw SyncAdapterException(SyncErrorCode.INVALID_OBJECT, "asset")
                     content.add(k to SyncJson.Str(v))
                     assets.add(SyncAssetRef(hash, a.size.toLong(), if (SyncWire.isMime(a.mime)) a.mime else "application/octet-stream"))
                 }

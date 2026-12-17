@@ -1,0 +1,229 @@
+import Foundation
+import LienzoCore
+import LienzoSync
+import MochilaSyncCore
+import XCTest
+
+/// Structural changes after a first sync (RFC «Deletion and restore», «Lienzo moves across grants»): deleting a board
+/// inside a shared scope reaches the peer and the pair stays clean; moving a board between visible parents never
+/// leaves it in conflict.
+final class TreeChangeTests: XCTestCase {
+    var a: SyncDevice!
+    var b: SyncDevice!
+
+    override func setUpWithError() throws {
+        a = try SyncDevice("a")
+        b = try SyncDevice("b")
+        for d in [a!, b!] {
+            let bare = LienzoSyncAdapter(store: d.store)
+            try bare.enable()
+            d.adapter = bare
+        }
+        try a.trust(b); try b.trust(a)
+    }
+
+    override func tearDown() { a = nil; b = nil }
+
+    func run(_ x: SyncDevice, _ y: SyncDevice) async -> (SyncSessionSummary, SyncSessionSummary) {
+        let (tx, ty) = SyncMemoryTransport.pair(initiatorPin: x.pin, responderPin: y.pin)
+        x.hooks.reset(); y.hooks.reset()
+        let sx = x.session(), sy = y.session()
+        async let rx = sx.run(over: tx)
+        async let ry = sy.run(over: ty)
+        return await (rx, ry)
+    }
+
+    /// Boards by title on `d`, created by `make` on A.
+    func logical(_ d: SyncDevice, _ title: String, includeDeleted: Bool = false) throws -> WireUUID {
+        let board = try XCTUnwrap(try d.store.boards(includeDeleted: includeDeleted).first { $0.title == title }, title)
+        return try d.service.adapter.ids.logicalOrCreate(.board, board.id)
+    }
+
+    func live(_ d: SyncDevice) throws -> Set<String> { Set(try d.store.boards().map(\.title)) }
+
+    /// A clean round: both ends done, nothing moves, no plan errors.
+    func assertClean(_ label: String, file: StaticString = #filePath, line: UInt = #line) async {
+        for (x, y) in [(a!, b!), (b!, a!)] {
+            let (sx, sy) = await run(x, y)
+            XCTAssertEqual(sx.end, .done, "\(label) \(x.name)→\(y.name)", file: file, line: line)
+            XCTAssertEqual(sy.end, .done, "\(label) \(x.name)→\(y.name)", file: file, line: line)
+            XCTAssertEqual([sx.bytesIn, sx.bytesOut, sy.bytesIn, sy.bytesOut], [0, 0, 0, 0], "\(label) repeat", file: file, line: line)
+            XCTAssertEqual(x.hooks.planErrors + y.hooks.planErrors, [], "\(label)", file: file, line: line)
+        }
+    }
+
+    /// P owns C; R is a root board; each has a note.
+    func seed() throws {
+        try a.store.write(actor: Actor.user) { w in
+            let p = try w.createBoard(title: "P").board
+            _ = try w.addNote(to: p.id, text: "en P")
+            let c = try w.createBoard(title: "C", parentId: p.id).board
+            _ = try w.addNote(to: c.id, text: "en C")
+            let r = try w.createBoard(title: "R").board
+            _ = try w.addNote(to: r.id, text: "en R")
+        }
+    }
+
+    func deleteOnA(_ title: String) throws {
+        let id = try XCTUnwrap(try a.store.boards().first { $0.title == title }?.id)
+        try a.store.write(actor: Actor.user) { _ = try $0.deleteBoard(id) }
+    }
+
+    func checkDeletes(firstRoundDone: Bool = true) async throws {
+        // A child board, then a root board.
+        try deleteOnA("C")
+        let (s1, r1) = await run(a, b)
+        XCTAssertEqual(s1.end, .done); XCTAssertEqual(r1.end, .done)
+        XCTAssertEqual(try live(b), ["P", "R"])
+        XCTAssertEqual(try b.store.items(in: try XCTUnwrap(b.local(logical(a, "P")))).filter { $0.kind == .board }.count, 0)
+        await assertClean("after child delete")
+        try deleteOnA("R")
+        let (s2, r2) = await run(a, b)
+        XCTAssertEqual(s2.end, .done); XCTAssertEqual(r2.end, .done)
+        XCTAssertEqual(try live(b), ["P"])
+        await assertClean("after root delete")
+        // Later edits still travel.
+        _ = try a.store.write(actor: Actor.user) { try $0.addNote(to: try XCTUnwrap(self.a.local(self.logical(self.a, "P"))), text: "después") }
+        _ = await run(a, b)
+        XCTAssertTrue(try b.store.items(in: try XCTUnwrap(b.local(logical(a, "P")))).contains { $0.content.text == "después" })
+    }
+
+    func testDeletesUnderALibraryGrantReachThePeerAndStayClean() async throws {
+        try seed()
+        try a.service.propose(peer: b.pin, roots: [SyncMessage.SubscribeRoot(id: LienzoSyncAdapter.libraryID, recursive: true)])
+        _ = await run(a, b)
+        XCTAssertEqual(try live(b), ["P", "C", "R"])
+        try await checkDeletes()
+    }
+
+    func testDeleteUnderARecursiveBoardGrantReachesThePeerAndStaysClean() async throws {
+        try seed()
+        try a.service.propose(peer: b.pin, roots: [SyncMessage.SubscribeRoot(id: try logical(a, "P"), recursive: true)])
+        _ = await run(a, b)
+        XCTAssertEqual(try live(b), ["P", "C"])
+        try deleteOnA("C")
+        let (s, r) = await run(a, b)
+        XCTAssertEqual(s.end, .done); XCTAssertEqual(r.end, .done)
+        XCTAssertEqual(try live(b), ["P"])
+        await assertClean("after child delete")
+        // The selected root itself.
+        try deleteOnA("P")
+        let (s2, r2) = await run(a, b)
+        XCTAssertEqual(s2.end, .done); XCTAssertEqual(r2.end, .done)
+        XCTAssertEqual(try live(b), [])
+        await assertClean("after root delete")
+    }
+
+    /// RFC «Lienzo moves across grants», row «Both»: P/C and Q are shared; one side moves C under Q. Every board commits
+    /// in the next round, the pair stays clean and later edits of C still travel (no permanent conflict).
+    func checkMoveBetweenVisibleParents(mover x: SyncDevice, other y: SyncDevice) async throws {
+        try a.store.write(actor: Actor.user) { w in _ = try w.createBoard(title: "Q") }
+        try a.service.propose(peer: b.pin, roots: [SyncMessage.SubscribeRoot(id: LienzoSyncAdapter.libraryID, recursive: true)])
+        _ = await run(a, b)
+        XCTAssertEqual(try live(b), ["P", "C", "R", "Q"])
+        await assertClean("first sync")
+        let c = try XCTUnwrap(x.local(logical(x, "C"))), q = try XCTUnwrap(x.local(logical(x, "Q")))
+        try x.store.write(actor: Actor.user) { _ = try $0.moveBoard(c, toParent: q) }
+        let (sx, sy) = await run(x, y)
+        XCTAssertEqual(sx.end, .done); XCTAssertEqual(sy.end, .done)
+        XCTAssertEqual(x.hooks.planErrors + y.hooks.planErrors, [])
+        XCTAssertFalse(sx.sent.values.contains { $0 != .committed }, "\(sx.sent)")
+        for d in [x, y] {
+            let cy = try XCTUnwrap(d.local(logical(x, "C"))), qy = try XCTUnwrap(d.local(logical(x, "Q")))
+            let py = try XCTUnwrap(d.local(logical(x, "P")))
+            XCTAssertEqual(try d.store.board(cy)?.parentId, qy, d.name)
+            XCTAssertEqual(try d.store.items(in: qy).filter { $0.kind == .board }.map(\.content.linkedBoardId), [cy], d.name)
+            XCTAssertEqual(try d.store.items(in: py).filter { $0.kind == .board }.count, 0, d.name)
+            XCTAssertEqual(try d.store.integrityCheck(), "ok")
+        }
+        await assertClean("after move")
+        for d in [x, y] { XCTAssertEqual(try d.digest(logical(x, "C")), try x.digest(logical(x, "C"))) }
+        // C keeps syncing both ways.
+        for (from, to) in [(y, x), (x, y)] {
+            let cl = try XCTUnwrap(from.local(logical(x, "C")))
+            _ = try from.store.write(actor: Actor.user) { try $0.addNote(to: cl, text: "de \(from.name)") }
+            let (s1, s2) = await run(from, to)
+            XCTAssertEqual(s1.sent.values.filter { $0 == .committed }.count, 1, "\(s1.sent)")
+            XCTAssertEqual(s2.end, .done)
+            XCTAssertTrue(try to.store.items(in: try XCTUnwrap(to.local(logical(x, "C")))).contains { $0.content.text == "de \(from.name)" })
+        }
+        await assertClean("after edits")
+    }
+
+    func testMoveBetweenVisibleParentsOnTheSenderCommits() async throws {
+        try seed()
+        try await checkMoveBetweenVisibleParents(mover: a, other: b)
+    }
+
+    func testMoveBetweenVisibleParentsOnTheReceiverCommits() async throws {
+        try seed()
+        try await checkMoveBetweenVisibleParents(mover: b, other: a)
+    }
+
+    /// Row «Both» for a deletion of a whole subtree: P (owning C) goes to the trash on one side; both arrive deleted.
+    func testDeletedSubtreeArrivesDeletedAndStaysClean() async throws {
+        try seed()
+        try a.service.propose(peer: b.pin, roots: [SyncMessage.SubscribeRoot(id: LienzoSyncAdapter.libraryID, recursive: true)])
+        _ = await run(a, b)
+        try deleteOnA("P")
+        let (s, r) = await run(a, b)
+        XCTAssertEqual(s.end, .done); XCTAssertEqual(r.end, .done)
+        XCTAssertEqual(a.hooks.planErrors + b.hooks.planErrors, [])
+        XCTAssertEqual(try live(b), ["R"])
+        await assertClean("after subtree delete")
+    }
+
+    /// Row «Source only»: P is shared (recursive), H is not; A moves C from P to H. B keeps C, detached to its root (never
+    /// deleted, no hidden parent), P loses its card, and C's later edits stay on A.
+    func testMoveOutOfTheSharedSubtreeDetachesTheChildOnThePeer() async throws {
+        // WIRE.md «Board moves» known failure: the receiver still holds C in its recursive scope and plans it back; the
+        // source answers UNAUTHORIZED. Needs the engine to send `exit` for an acknowledged document that left the scope.
+        try XCTSkipIf(ProcessInfo.processInfo.environment["LIENZO_SYNC_SOURCE_ONLY_MOVE"] != "1",
+                      "source-only board move: engine exit projection not implemented (WIRE.md «Board moves»)")
+        try seed()
+        try a.store.write(actor: Actor.user) { w in _ = try w.createBoard(title: "H") }
+        try a.service.propose(peer: b.pin, roots: [SyncMessage.SubscribeRoot(id: try logical(a, "P"), recursive: true)])
+        _ = await run(a, b)
+        XCTAssertEqual(try live(b), ["P", "C"])
+        let c = try XCTUnwrap(a.local(logical(a, "C"))), h = try XCTUnwrap(a.local(logical(a, "H")))
+        try a.store.write(actor: Actor.user) { _ = try $0.moveBoard(c, toParent: h) }
+        let (s, r) = await run(a, b)
+        XCTAssertEqual(s.end, .done); XCTAssertEqual(r.end, .done)
+        XCTAssertEqual(a.hooks.planErrors + b.hooks.planErrors, [])
+        XCTAssertEqual(try live(b), ["P", "C"])
+        let cb = try XCTUnwrap(b.local(logical(a, "C")))
+        XCTAssertNil(try b.store.board(cb)?.parentId)
+        XCTAssertEqual(try b.store.items(in: try XCTUnwrap(b.local(logical(a, "P")))).filter { $0.kind == .board }.count, 0)
+        XCTAssertFalse(try b.store.boards().contains { $0.title == "H" })
+        await assertClean("after move out")
+        _ = try a.store.write(actor: Actor.user) { try $0.addNote(to: c, text: "ya no compartido") }
+        _ = await run(a, b)
+        XCTAssertFalse(try b.store.items(in: cb).contains { $0.content.text == "ya no compartido" })
+        XCTAssertEqual(try b.store.integrityCheck(), "ok")
+    }
+
+    /// Row «Destination only»: Q is shared (recursive), H is not; A moves C (with its note) from H into Q. B receives C
+    /// under Q with Q's ownership card and nothing of H.
+    func testMoveIntoTheSharedSubtreeInstallsTheChildOnThePeer() async throws {
+        try a.store.write(actor: Actor.user) { w in
+            let h = try w.createBoard(title: "H").board
+            let c = try w.createBoard(title: "C", parentId: h.id).board
+            _ = try w.addNote(to: c.id, text: "en C")
+            _ = try w.createBoard(title: "Q")
+        }
+        try a.service.propose(peer: b.pin, roots: [SyncMessage.SubscribeRoot(id: try logical(a, "Q"), recursive: true)])
+        _ = await run(a, b)
+        XCTAssertEqual(try live(b), ["Q"])
+        let c = try XCTUnwrap(a.local(logical(a, "C"))), q = try XCTUnwrap(a.local(logical(a, "Q")))
+        try a.store.write(actor: Actor.user) { _ = try $0.moveBoard(c, toParent: q) }
+        let (s, r) = await run(a, b)
+        XCTAssertEqual(s.end, .done); XCTAssertEqual(r.end, .done)
+        XCTAssertEqual(a.hooks.planErrors + b.hooks.planErrors, [])
+        XCTAssertEqual(try live(b), ["Q", "C"])
+        let cb = try XCTUnwrap(b.local(logical(a, "C"))), qb = try XCTUnwrap(b.local(logical(a, "Q")))
+        XCTAssertEqual(try b.store.board(cb)?.parentId, qb)
+        XCTAssertEqual(try b.store.items(in: qb).filter { $0.kind == .board }.map(\.content.linkedBoardId), [cb])
+        XCTAssertTrue(try b.store.items(in: cb).contains { $0.content.text == "en C" })
+        await assertClean("after move in")
+    }
+}

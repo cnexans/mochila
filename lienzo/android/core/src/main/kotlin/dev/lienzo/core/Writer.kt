@@ -26,6 +26,12 @@ class Writer internal constructor(val store: LienzoStore, val actor: String, var
      * tracking is on. Column-child x/y ([layoutColumn]) and the derived indexes never add to it.
      */
     internal val syncDirtyBoards = java.util.TreeSet<String>()
+    /**
+     * False for a sync apply (`dev.lienzo.sync`): what it writes is the received revision or implied by it (a child
+     * adopted or released by ownership cards, the parent card a received deletion removes), never a local edit, so no
+     * board is marked dirty. Marks already present stay (twin of Writer.swift).
+     */
+    var tracksSyncChanges = true
     /** Entities this write soft-deleted, in order: `finish` groups them into trash entries (`recordTrash`). */
     internal val deletedInWrite = ArrayList<Pair<EntityType, String>>()
     private var pendingByPermission = false
@@ -333,6 +339,7 @@ class Writer internal constructor(val store: LienzoStore, val actor: String, var
     private fun recordSyncDirty() {
         if (syncDirtyBoards.isEmpty()) return
         try {
+            if (!tracksSyncChanges) return
             if (db.scalarInt("SELECT enabled FROM sync_tracking WHERE id = 1") == 0) return
             db.run("UPDATE sync_generation SET generation = generation + 1 WHERE id = 1")
             val generation = db.queryOne("SELECT generation FROM sync_generation WHERE id = 1")?.long("generation") ?: 0L

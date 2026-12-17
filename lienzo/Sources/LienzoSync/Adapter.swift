@@ -33,6 +33,12 @@ public final class LienzoSyncAdapter: SyncAdapter {
         try ids.enable()
         try reviews.enable()
         try store.setSyncTracking(true)
+        // Generation 0 means «never captured»: `changes(since: 0)` lists every board. Starting at 1 lets the engine's
+        // cursor move past 0 at its first capture even when no tracked write follows (a library enabled and synced
+        // without edits), or every board would count as waiting forever and «Al día» would never show.
+        try store.syncTransaction {
+            try store.syncExecute("UPDATE sync_generation SET generation = 1 WHERE id = 1 AND generation = 0")
+        }
     }
 
     public var app: String { Self.appID }
@@ -86,7 +92,7 @@ public final class LienzoSyncAdapter: SyncAdapter {
         var out = Set<WireUUID>()
         for root in roots {
             if root.id == Self.libraryID {
-                for b in try store.boards() { out.insert(try ids.logicalOrCreate(.board, b.id)) }
+                out.formUnion(try libraryDocuments())
                 continue
             }
             guard let local = try ids.local(.board, root.id) else {
@@ -94,7 +100,7 @@ public final class LienzoSyncAdapter: SyncAdapter {
                 continue
             }
             if local == Self.libraryLocalID {
-                for b in try store.boards() { out.insert(try ids.logicalOrCreate(.board, b.id)) }
+                out.formUnion(try libraryDocuments())
                 continue
             }
             // A selected board counts even before it arrives (or after it went to the trash): children that came
@@ -105,6 +111,49 @@ public final class LienzoSyncAdapter: SyncAdapter {
             }
         }
         return out.sorted()
+    }
+
+    /// Every live board plus every trashed board that was synced (has a logical ID): a deletion stays in the library
+    /// scope, or the peer that still advertises the board would find it outside this device's scope (UNAUTHORIZED).
+    func libraryDocuments() throws -> Set<WireUUID> {
+        var out = Set<WireUUID>()
+        for b in try store.boards() { out.insert(try ids.logicalOrCreate(.board, b.id)) }
+        for b in try ids.trashedMappedChildren(of: nil) { if let l = try ids.logical(.board, b) { out.insert(l) } }
+        return out
+    }
+
+    /// Trashed boards whose parent is live come first (the receiver deletes them where they are, so the parent's update
+    /// that drops their ownership card never releases a board about to be deleted to the root, out of a recursive
+    /// scope); then live boards, parents before children (a parent's ownership card meets its child already placed);
+    /// boards not held here next; other trashed boards last, deepest first (a deleted subtree's children arrive as
+    /// their own deletes before their parent's, and a child moved out of a deleted parent is placed before the delete).
+    public func planOrder(_ docs: [WireUUID]) throws -> [WireUUID] {
+        var parentOf: [String: String] = [:]
+        var deleted: Set<String> = []
+        var live: Set<String> = []
+        for b in try store.boards(includeDeleted: true) {
+            if let p = b.parentId { parentOf[b.id] = p }
+            if b.deleted { deleted.insert(b.id) } else { live.insert(b.id) }
+        }
+        func depth(_ id: String) -> Int {
+            var d = 0, current: String? = id
+            while let c = current, d < 64 { d += 1; current = parentOf[c] }
+            return d
+        }
+        var keyed: [(group: Int, depth: Int, index: Int, doc: WireUUID)] = []
+        for (i, doc) in docs.enumerated() {
+            guard let local = try ids.local(.board, doc), try store.board(local, includeDeleted: true) != nil else {
+                keyed.append((2, 0, i, doc)); continue
+            }
+            if !deleted.contains(local) {
+                keyed.append((1, depth(local), i, doc))
+            } else if let p = parentOf[local], live.contains(p) {
+                keyed.append((0, -depth(local), i, doc))
+            } else {
+                keyed.append((3, -depth(local), i, doc))
+            }
+        }
+        return keyed.sorted { ($0.group, $0.depth, $0.index) < ($1.group, $1.depth, $1.index) }.map(\.doc)
     }
 
     /// Boards named by the board and ref cards of the boards in `scope` that are outside it (live here; a redacted
@@ -122,29 +171,6 @@ public final class LienzoSyncAdapter: SyncAdapter {
         return out
     }
 
-    /// Deleted boards first, then live boards, each deepest first: a child's plan applies before its (old) parent's,
-    /// so the parent dropping the ownership card never detaches the child here as a side effect, which would become a
-    /// local revision and make the child's own plan (its deletion or its move) stale (WIRE «Lienzo records»).
-    public func planOrder(_ docs: [WireUUID]) throws -> [WireUUID] {
-        var parent: [String: String] = [:]
-        var deleted = Set<String>()
-        for b in try store.boards(includeDeleted: true) {
-            if let p = b.parentId { parent[b.id] = p }
-            if b.deleted { deleted.insert(b.id) }
-        }
-        func depth(_ id: String) -> Int {
-            var d = 0, current: String? = id
-            while let c = current, d < 64 { d += 1; current = parent[c] }
-            return d
-        }
-        var keyed: [(group: Int, depth: Int, index: Int, doc: WireUUID)] = []
-        for (i, doc) in docs.enumerated() {
-            guard let local = try ids.local(.board, doc) else { keyed.append((1, 0, i, doc)); continue }
-            keyed.append((deleted.contains(local) ? 0 : 1, -depth(local), i, doc))
-        }
-        return keyed.sorted { ($0.group, $0.depth, $0.index) < ($1.group, $1.depth, $1.index) }.map(\.doc)
-    }
-
     public func title(doc: WireUUID) throws -> String? {
         guard let local = try ids.local(.board, doc) else { return nil }
         return try store.board(local, includeDeleted: true)?.title
@@ -158,9 +184,11 @@ public final class LienzoSyncAdapter: SyncAdapter {
     public func generation() throws -> Int64 { try store.syncGeneration() + 1 }
 
     /// Boards changed after `generation` (all boards from 0), minus boards a pending agent batch touches: those stay
-    /// local until the user accepts or discards the batch, which marks them dirty again.
+    /// local until the user accepts or discards the batch, which marks them dirty again. A board with a card whose
+    /// asset file is missing here is deferred too (exporting it without the image would make the peer drop its copy):
+    /// the returned generation stays below its mark, so the next capture looks at it again.
     public func changes(since generation: Int64) throws -> SyncChangeFeed {
-        let current = try self.generation()
+        var current = try self.generation()
         var locals = Set(try store.syncDirtyBoards(since: max(0, generation - 1)))
         if generation == 0 { locals.formUnion(try store.boards().map(\.id)) }
         let scope = try self.scope?() ?? grantScope()
@@ -169,8 +197,24 @@ public final class LienzoSyncAdapter: SyncAdapter {
         }
         capturedScope = scope
         locals.subtract(try store.syncPendingBoards())
+        for board in locals.sorted() where try missesAsset(board) {
+            locals.remove(board)
+            let mark: Int64 = try store.syncQuery("SELECT generation FROM sync_dirty WHERE board_id = ?", [.text(board)])
+                .first.flatMap { row -> Int64? in if case .int(let g)? = row.values.first { return g } else { return nil } } ?? 0
+            current = max(generation, min(current, mark)) // cursor = store generation + 1
+        }
         let docs = try locals.map { try ids.logicalOrCreate(.board, $0) }.sorted()
         return SyncChangeFeed(generation: current, documents: docs)
+    }
+
+    /// True when a live card of `board` names an asset whose row or file is missing here.
+    func missesAsset(_ board: String) throws -> Bool {
+        for item in try store.items(in: board) {
+            for a in item.content.assetIds where SHA256Hex(a) != nil {
+                if try store.asset(a) == nil || !FileManager.default.fileExists(atPath: store.assetURL(a).path) { return true }
+            }
+        }
+        return false
     }
 
     // MARK: Export
@@ -201,17 +245,24 @@ public final class LienzoSyncAdapter: SyncAdapter {
         return out
     }
 
+    /// Record payloads come from the small objects table; assets are read only in the requested range (the engine asks
+    /// once per frame, so loading the whole file each time made a large image cost quadratic I/O).
     public func readObject(_ hash: SHA256Hex, offset: Int, length: Int) throws -> Data {
-        let data: Data
+        guard offset >= 0, length >= 0 else { throw SyncAdapterError(.protocolViolation, "offset") }
         if let record = try ids.object(hash) {
-            data = record
-        } else if try store.asset(hash.string) != nil {
-            data = try store.assetData(hash.string)
-        } else {
-            throw SyncAdapterError(.unauthorized, "object")
+            guard offset <= record.count else { throw SyncAdapterError(.protocolViolation, "offset") }
+            return record.subdata(in: offset..<min(record.count, offset + length))
         }
-        guard offset >= 0, length >= 0, offset <= data.count else { throw SyncAdapterError(.protocolViolation, "offset") }
-        return data.subdata(in: offset..<min(data.count, offset + length))
+        guard try store.asset(hash.string) != nil else { throw SyncAdapterError(.unauthorized, "object") }
+        let handle: FileHandle
+        do { handle = try FileHandle(forReadingFrom: store.assetURL(hash.string)) } catch {
+            throw SyncAdapterError(.invalidObject, "object")
+        }
+        defer { try? handle.close() }
+        let size = try handle.seekToEnd()
+        guard UInt64(offset) <= size else { throw SyncAdapterError(.protocolViolation, "offset") }
+        try handle.seek(toOffset: UInt64(offset))
+        return try handle.read(upToCount: min(length, Int(size) - offset)) ?? Data()
     }
 
     public func holds(_ hash: SHA256Hex) throws -> Bool {

@@ -16,6 +16,7 @@ fun LienzoStore.syncTrackingEnabled(): Boolean = db.scalarInt("SELECT enabled FR
 
 /** Turns change capture on or off (idempotent). */
 fun LienzoStore.setSyncTracking(enabled: Boolean) {
+    if (enabled) db.requireFullSync()
     db.writeTransaction { db.run("UPDATE sync_tracking SET enabled = ? WHERE id = 1", enabled) }
 }
 
@@ -46,8 +47,14 @@ fun LienzoStore.syncQuery(sql: String, args: List<Any?> = emptyList()): List<Lie
         )
     }
 
-/** Runs [body] atomically on the library connection: a savepoint inside an open transaction, else BEGIN IMMEDIATE. */
-fun <T> LienzoStore.syncTransaction(body: () -> T): T = db.writeTransaction(body)
+/**
+ * Runs [body] atomically on the library connection: a savepoint inside an open transaction, else BEGIN IMMEDIATE. The
+ * connection moves to `synchronous=FULL` first, so the engine replies COMMITTED/STORED only after a durable commit.
+ */
+fun <T> LienzoStore.syncTransaction(body: () -> T): T {
+    db.requireFullSync()
+    return db.writeTransaction(body)
+}
 
 /** A board's approved state for sync export: what it would be without any `pending` agent batch (twin of Swift). */
 data class SyncBoardState(

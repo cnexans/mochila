@@ -80,7 +80,14 @@ class ExportTest {
         val image = r.manifest.records.first { it.type == "lienzo.image.v1" }
         val asset = image.assets.single()
         assertEquals("image/png", asset.mime)
-        assertEquals(asset.hash, Sha256Hex.digest(adapter.readObject(asset.hash, 0, asset.bytes.toInt())))
+        val bytes = adapter.readObject(asset.hash, 0, asset.bytes.toInt())
+        assertEquals(asset.hash, Sha256Hex.digest(bytes))
+        // Ranged reads (one per frame) return exactly that range; past the end is a protocol violation.
+        val chunks = java.io.ByteArrayOutputStream()
+        for (offset in 0 until asset.bytes step 7) chunks.write(adapter.readObject(asset.hash, offset, 7))
+        assertTrue(bytes.contentEquals(chunks.toByteArray()))
+        assertEquals(0, adapter.readObject(asset.hash, asset.bytes, 7).size)
+        assertTrue(runCatching { adapter.readObject(asset.hash, asset.bytes + 1, 1) }.isFailure)
     }
 
     @Test

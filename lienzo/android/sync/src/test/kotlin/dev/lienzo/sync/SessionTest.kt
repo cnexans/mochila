@@ -7,6 +7,7 @@ import dev.lienzo.core.NewItem
 import dev.lienzo.core.addItem
 import dev.lienzo.core.createBoard
 import dev.lienzo.core.deleteBoard
+import dev.lienzo.core.syncExecute
 import dev.lienzo.core.syncGeneration
 import dev.lienzo.core.syncQuery
 import dev.mochila.sync.Sha256Hex
@@ -223,6 +224,8 @@ class SessionTest {
         try {
             store.write(Actor.USER) { it.createBoard("Antes") }
             val service = LienzoSyncService(store).also { it.enable() }
+            // `enable` now raises generation 0 to 1 (fix-lienzo); reset it to cover a library enabled by an older build.
+            store.syncExecute("UPDATE sync_generation SET generation = 0 WHERE id = 1")
             assertEquals(0L, store.syncGeneration())
             val first = service.adapter.changes(0)
             assertEquals("cursor 0 captures every board", 1, first.documents.size)
@@ -251,5 +254,58 @@ class SessionTest {
         assertTrue(b.hooks.outcomes(SyncPlanDirection.INCOMING).isEmpty())
         assertFalse("solo aquí" in texts(b))
         assertFalse(b.service.engine.grants(a.pin).any { it.state == SyncGrantState.ACTIVE })
+    }
+
+    /** SyncController.pendingDocuments: changed since the engine's cursor, or head not acknowledged by the peer. */
+    private fun pending(d: SyncDevice, peer: Sha256Hex, docs: List<WireUuid>): Int {
+        val engine = d.service.engine
+        val waiting = d.service.adapter.changes(engine.generationCursor()).documents.filter { it in docs }.toMutableSet()
+        for (doc in docs) {
+            if (doc in waiting) continue
+            val head = engine.heads(doc).firstOrNull()?.rev ?: continue
+            if (engine.acknowledgedHead(peer, doc) != head) waiting += doc
+        }
+        return waiting.size
+    }
+
+    /** Twin of testFirstSyncWithoutEditsIsUpToDate: «Al día» after one clean round with no edit since enabling. */
+    @Test
+    fun firstSyncWithoutEditsIsUpToDate() {
+        assertEquals(2, pending(a, b.pin, listOf(doc, child)))
+        offer(a, b)
+        val (sa, sb) = run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, sa.end)
+        assertEquals(SyncSessionSummary.End.Done, sb.end)
+        assertEquals(0, pending(a, b.pin, listOf(doc, child)))
+        assertEquals(0, pending(b, a.pin, listOf(doc, child)))
+        assertTrue(a.service.engine.generationCursor() > 0)
+    }
+
+    /** Twin of testBoardWithAMissingAssetFileWaitsInsteadOfDroppingTheImage. */
+    @Test
+    fun boardWithAMissingAssetFileWaitsInsteadOfDroppingTheImage() {
+        offer(a, b)
+        run(a, b)
+        fun image(d: SyncDevice) = d.store.items(d.local(doc)!!).firstOrNull { it.kind == ItemKind.IMAGE }
+        val asset = image(a)!!.content.assetId!!
+        val file = a.store.assetFile(asset)
+        val aside = File(file.path + ".aside")
+        assertTrue(file.renameTo(aside))
+        note(a, "sin archivo")
+        assertTrue(runCatching { a.service.adapter.export(doc, REV, emptyList(), AUTHOR, SyncVisibility(setOf(doc))) }.isFailure)
+        val (sa, sb) = run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, sa.end)
+        assertEquals(SyncSessionSummary.End.Done, sb.end)
+        assertFalse("sin archivo" in texts(b))
+        assertEquals(asset, image(b)?.content?.assetId)
+        assertFalse(doc in a.service.adapter.changes(a.service.engine.generationCursor()).documents)
+        assertTrue(aside.renameTo(file))
+        val (ra, rb) = run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, ra.end)
+        assertEquals(SyncSessionSummary.End.Done, rb.end)
+        assertTrue("sin archivo" in texts(b))
+        assertEquals(asset, image(b)?.content?.assetId)
+        assertEquals(a.digest(doc), b.digest(doc))
+        assertEquals(0, pending(a, b.pin, listOf(doc, child)))
     }
 }

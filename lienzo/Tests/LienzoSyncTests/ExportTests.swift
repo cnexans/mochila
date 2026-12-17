@@ -33,6 +33,12 @@ final class ExportTests: LienzoSyncTestCase {
         XCTAssertEqual(asset.mime, "image/png")
         let bytes = try adapter.readObject(asset.hash, offset: 0, length: asset.bytes)
         XCTAssertEqual(SHA256Hex.digest(of: bytes), asset.hash)
+        // Ranged reads (one per frame) return exactly that range; past the end is a protocol violation.
+        var chunks = Data()
+        for offset in stride(from: 0, to: asset.bytes, by: 7) { chunks += try adapter.readObject(asset.hash, offset: offset, length: 7) }
+        XCTAssertEqual(chunks, bytes)
+        XCTAssertEqual(try adapter.readObject(asset.hash, offset: asset.bytes, length: 7), Data())
+        XCTAssertThrowsError(try adapter.readObject(asset.hash, offset: asset.bytes + 1, length: 1))
     }
 
     func testNoHiddenTargetLeaks() throws {

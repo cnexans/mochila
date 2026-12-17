@@ -13,7 +13,9 @@ import dev.lienzo.core.setSyncTracking
 import dev.lienzo.core.syncDirtyBoards
 import dev.lienzo.core.syncGeneration
 import dev.lienzo.core.syncPendingBoards
+import dev.lienzo.core.syncExecute
 import dev.lienzo.core.syncQuery
+import dev.lienzo.core.syncTransaction
 import dev.lienzo.core.syncTypeID
 import dev.mochila.sync.Sha256Hex
 import dev.mochila.sync.SqlSyncStore
@@ -64,6 +66,9 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
         ids.enable()
         reviews.enable()
         store.setSyncTracking(true)
+        // Generation 0 means «never captured» (changes(0) lists every board): start at 1 so the engine's cursor moves
+        // past 0 at its first capture even without a tracked write, or «Al día» never shows (twin of Adapter.swift).
+        store.syncTransaction { store.syncExecute("UPDATE sync_generation SET generation = 1 WHERE id = 1 AND generation = 0") }
     }
 
     override val app: String get() = APP_ID
@@ -103,7 +108,7 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
         val out = java.util.TreeSet<WireUuid>()
         for (root in roots) {
             if (root.id == LIBRARY_ID) {
-                for (b in store.boards()) out.add(ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, b.id))
+                out += libraryDocuments()
                 continue
             }
             val local = ids.local(LienzoSyncIds.Kind.BOARD, root.id)
@@ -112,7 +117,7 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
                 continue
             }
             if (local == LIBRARY_LOCAL_ID) {
-                for (b in store.boards()) out.add(ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, b.id))
+                out += libraryDocuments()
                 continue
             }
             // A selected board counts even before it arrives (or after it went to the trash): children that came first
@@ -121,6 +126,51 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
             if (root.recursive) for (d in ids.scopeDescendants(local)) out.add(ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, d))
         }
         return out.toList()
+    }
+
+    /**
+     * Every live board plus every trashed board that was synced (has a logical ID): a deletion stays in the library
+     * scope, or the peer that still advertises the board finds it outside this device's scope (UNAUTHORIZED).
+     */
+    internal fun libraryDocuments(): Set<WireUuid> {
+        val out = HashSet<WireUuid>()
+        for (b in store.boards()) out += ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, b.id)
+        for (b in ids.trashedMappedChildren(null)) ids.logical(LienzoSyncIds.Kind.BOARD, b)?.let { out += it }
+        return out
+    }
+
+    /**
+     * Trashed boards whose parent is live first, then live boards parents before children, boards not held here next,
+     * other trashed boards last, deepest first (twin of Adapter.swift, which explains why).
+     */
+    override fun planOrder(docs: List<WireUuid>): List<WireUuid> {
+        val parentOf = HashMap<String, String>()
+        val deleted = HashSet<String>()
+        val live = HashSet<String>()
+        for (b in store.boards(includeDeleted = true)) {
+            b.parentId?.let { parentOf[b.id] = it }
+            if (b.deleted) deleted += b.id else live += b.id
+        }
+        fun depth(id: String): Int {
+            var d = 0
+            var current: String? = id
+            while (current != null && d < 64) {
+                d += 1
+                current = parentOf[current]
+            }
+            return d
+        }
+        data class Key(val group: Int, val depth: Int, val index: Int, val doc: WireUuid)
+        val keyed = docs.mapIndexed { i, doc ->
+            val local = ids.local(LienzoSyncIds.Kind.BOARD, doc)?.takeIf { it in live || it in deleted }
+            when {
+                local == null -> Key(2, 0, i, doc)
+                local !in deleted -> Key(1, depth(local), i, doc)
+                parentOf[local]?.let { it in live } == true -> Key(0, -depth(local), i, doc)
+                else -> Key(3, -depth(local), i, doc)
+            }
+        }
+        return keyed.sortedWith(compareBy({ it.group }, { it.depth }, { it.index })).map { it.doc }
     }
 
     /** Boards named by the board and ref cards of the boards in [scope] that are outside it (twin of Adapter.swift). */
@@ -138,38 +188,19 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
         return out
     }
 
-    /**
-     * Deleted boards first, then live boards, each deepest first: a child's plan applies before its (old) parent's, so
-     * the parent dropping the ownership card never detaches the child here as a side effect, which would become a local
-     * revision and make the child's own plan (its deletion or its move) stale (WIRE «Lienzo records»).
-     */
-    override fun planOrder(docs: List<WireUuid>): List<WireUuid> {
-        val all = store.boards(includeDeleted = true)
-        val parent = all.mapNotNull { b -> b.parentId?.let { b.id to it } }.toMap()
-        val deleted = all.filter { it.deleted }.map { it.id }.toSet()
-        fun depth(id: String): Int {
-            var d = 0
-            var current: String? = id
-            while (current != null && d < 64) { d++; current = parent[current] }
-            return d
-        }
-        data class Key(val group: Int, val depth: Int, val index: Int, val doc: WireUuid)
-        val keyed = docs.mapIndexed { i, doc ->
-            val local = ids.local(LienzoSyncIds.Kind.BOARD, doc)
-            if (local == null) Key(1, 0, i, doc) else Key(if (local in deleted) 0 else 1, -depth(local), i, doc)
-        }
-        return keyed.sortedWith(compareBy<Key>({ it.group }, { it.depth }, { it.index })).map { it.doc }
-    }
-
     override fun title(doc: WireUuid): String? =
         ids.local(LienzoSyncIds.Kind.BOARD, doc)?.let { store.board(it, includeDeleted = true)?.title }
 
     /** Store generation plus one: cursor 0 means «never captured» (Swift twin documents why). */
     override fun generation(): Long = store.syncGeneration() + 1
 
+    /**
+     * Boards changed after [since] (all from 0) minus pending agent batches' boards; a board with a card whose asset
+     * file is missing is deferred too, and the returned generation stays below its mark (twin of Adapter.swift).
+     */
     override fun changes(since: Long): SyncChangeFeed {
-        val current = generation()
-        val locals = HashSet(store.syncDirtyBoards(maxOf(0L, since - 1)))
+        var current = generation()
+        val locals = java.util.TreeSet(store.syncDirtyBoards(maxOf(0L, since - 1)))
         if (since == 0L) locals.addAll(store.boards().map { it.id })
         val scope = this.scope?.invoke() ?: grantScope()
         val last = capturedScope
@@ -178,8 +209,21 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
         }
         capturedScope = scope
         locals.removeAll(store.syncPendingBoards())
+        for (board in locals.toList()) {
+            if (!missesAsset(board)) continue
+            locals.remove(board)
+            val mark = store.syncQuery("SELECT generation FROM sync_dirty WHERE board_id = ?", listOf(board))
+                .firstOrNull()?.values?.firstOrNull() as? Long ?: 0L
+            current = maxOf(since, minOf(current, mark)) // cursor = store generation + 1
+        }
         return SyncChangeFeed(current, locals.map { ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, it) }.sorted())
     }
+
+    /** True when a live card of [board] names an asset whose row or file is missing here. */
+    internal fun missesAsset(board: String): Boolean =
+        store.items(board).any { item ->
+            item.content.assetIds.any { a -> Sha256Hex.parse(a) != null && (store.asset(a) == null || !store.assetFile(a).isFile) }
+        }
 
     override fun export(doc: WireUuid, rev: WireUuid, parents: List<WireUuid>, author: WireUuid, visibility: SyncVisibility): SyncExportedRevision {
         val visible = SyncVisibility(visibility.documents + (scope?.invoke() ?: grantScope()))
@@ -205,12 +249,24 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
         return out
     }
 
+    /** Record payloads from the objects table; assets read only in the requested range (twin of Adapter.swift). */
     override fun readObject(hash: Sha256Hex, offset: Long, length: Int): ByteArray {
-        val data = ids.obj(hash) ?: if (store.asset(hash.value) != null) store.assetData(hash.value) else null
-            ?: throw SyncAdapterException(SyncErrorCode.UNAUTHORIZED, "object")
-        if (offset < 0 || length < 0 || offset > data.size) throw SyncAdapterException(SyncErrorCode.PROTOCOL, "offset")
-        val end = minOf(data.size.toLong(), offset + length).toInt()
-        return data.copyOfRange(offset.toInt(), end)
+        if (offset < 0 || length < 0) throw SyncAdapterException(SyncErrorCode.PROTOCOL, "offset")
+        ids.obj(hash)?.let { data ->
+            if (offset > data.size) throw SyncAdapterException(SyncErrorCode.PROTOCOL, "offset")
+            return data.copyOfRange(offset.toInt(), minOf(data.size.toLong(), offset + length).toInt())
+        }
+        if (store.asset(hash.value) == null) throw SyncAdapterException(SyncErrorCode.UNAUTHORIZED, "object")
+        val file = store.assetFile(hash.value)
+        if (!file.isFile) throw SyncAdapterException(SyncErrorCode.INVALID_OBJECT, "object")
+        java.io.RandomAccessFile(file, "r").use { raf ->
+            val size = raf.length()
+            if (offset > size) throw SyncAdapterException(SyncErrorCode.PROTOCOL, "offset")
+            val out = ByteArray(minOf(length.toLong(), size - offset).toInt())
+            raf.seek(offset)
+            raf.readFully(out)
+            return out
+        }
     }
 
     override fun holds(hash: Sha256Hex): Boolean {

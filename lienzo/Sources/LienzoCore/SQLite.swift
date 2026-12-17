@@ -235,6 +235,18 @@ final class SQLiteDatabase: @unchecked Sendable {
         return transactionDepth > 0
     }
 
+    /// Whether commits on this connection are fsynced (`PRAGMA synchronous=FULL`), not only crash-safe (NORMAL).
+    private(set) var fullSync = false
+
+    /// Switches this connection to `synchronous=FULL` (idempotent; applied outside a transaction, so the next commit
+    /// is the first durable one). Sync needs it: COMMITTED/STORED may be sent only once the apply survives power loss.
+    func requireFullSync() throws {
+        lock.lock(); defer { lock.unlock() }
+        guard !fullSync, transactionDepth == 0 else { return }
+        try exec("PRAGMA synchronous=FULL")
+        fullSync = true
+    }
+
     /// Runs `body` inside a write transaction. The outermost call uses `BEGIN IMMEDIATE` so
     /// that concurrent writers (other processes) wait on the busy timeout up front instead of
     /// failing mid-transaction; nested calls use savepoints.
