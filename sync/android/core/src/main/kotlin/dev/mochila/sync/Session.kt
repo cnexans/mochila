@@ -815,7 +815,7 @@ internal class SessionRunner(
                 send(SyncMessage.History(m.doc, r.rev, r.parents, r.digest))
             }
             is SyncMessage.Plan -> {
-                if (openPlan != null || m.epoch != epoch || m.mode != SyncPlanMode.APPLY || peerPlans.any { it.plan.id == m.id } || peerPlanned ||
+                if (openPlan != null || m.epoch != epoch || (m.mode != SyncPlanMode.APPLY && m.base == null) || peerPlans.any { it.plan.id == m.id } || peerPlanned ||
                     peerPlans.size >= config.maxPeerPlans) bad()
                 if (m.doc !in scopeDocs && (store.heads(m.doc).isNotEmpty() || !couldAdmitNew(m.doc))) {
                     throw SessionStop.Send(SyncErrorCode.UNAUTHORIZED)
