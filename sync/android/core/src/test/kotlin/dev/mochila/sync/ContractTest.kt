@@ -80,7 +80,7 @@ class ContractTest {
         val swift = listOf(
             "off", "permissionDenied", "noDevices", "pairingQR", "pairingCode", "proposalEmpty", "proposalNoSpace",
             "proposalReady", "syncing", "upToDate", "paused", "unreachable", "reviewWaiting", "reviewReady", "trash",
-            "unsupportedType",
+            "unsupportedType", "outOfSelection",
         )
         val snake = swift.map { it.replace(Regex("([a-z])([A-Z])"), "$1_$2").uppercase() }
         assertEquals(snake, FakeSyncService.Scenario.entries.map { it.name })
@@ -120,5 +120,27 @@ class ContractTest {
         fake.perform(SyncServiceAction.ConfirmCode(true))
         assertEquals(listOf("iPad"), fake.state.value.devices.map { it.name })
         assertEquals(emptyList<SyncSelectionItem>(), fake.state.value.proposals.first().incoming.filter { it.selected })
+    }
+
+    @Test
+    fun fakeEditsCancelsAndExtendsTheSelection() = runBlocking {
+        val ipad = FakeSyncService.IPAD
+        val fake = FakeSyncService(FakeSyncService.Scenario.OUT_OF_SELECTION, "lienzo")
+        assertEquals(mapOf(FakeSyncService.uuid(12) to ipad), fake.state.value.outOfSelection)
+        fake.perform(SyncServiceAction.EditSelection(ipad))
+        assertEquals(listOf(FakeSyncService.uuid(11)), fake.state.value.proposals.first().incoming.filter { it.selected }.map { it.id })
+        fake.perform(SyncServiceAction.ToggleSelection(ipad, FakeSyncService.uuid(12), incoming = true))
+        fake.perform(SyncServiceAction.ApproveSelection(ipad))
+        assertEquals(emptyMap<WireUuid, Sha256Hex>(), fake.state.value.outOfSelection)
+        assertEquals(2, fake.state.value.devices.first().documents)
+        fake.perform(SyncServiceAction.EditSelection(ipad))
+        assertEquals(
+            listOf(FakeSyncService.uuid(11), FakeSyncService.uuid(12)),
+            fake.state.value.proposals.first().incoming.filter { it.selected }.map { it.id },
+        )
+
+        val syncing = FakeSyncService(FakeSyncService.Scenario.SYNCING)
+        syncing.perform(SyncServiceAction.CancelSync(ipad))
+        assertEquals(SyncDeviceSummary.Status.Pending(3), syncing.state.value.devices.first().status)
     }
 }

@@ -102,3 +102,7 @@ tests); it never imports another track's unfinished code.
 
 - 2026-12-16: interfaces frozen; `MochilaSyncNet`, `mochila-sync-peer`, `:net` and `:peer` skeletons added;
   kotlinx-coroutines-core 1.9.0 (same as the app cores) is an `api` dependency of `:core`.
+- 2026-12-16 (apple-ui, M16/M22): additive. `SyncServiceState.outOfSelection` (doc → offering peer, default empty)
+  for «Fuera de la selección»; `SyncServiceAction.editSelection(peer:)` («Editar», «Ampliar selección») and
+  `.cancelSync(peer:)` («Cancelar» while «Sincronizando…»); fake scenario `outOfSelection` / `OUT_OF_SELECTION`.
+  Consumers that switch exhaustively over `SyncServiceAction` must add the two cases.

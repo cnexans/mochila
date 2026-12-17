@@ -111,4 +111,25 @@ final class ContractTests: XCTestCase {
         XCTAssertEqual(fake.state.devices.map(\.name), ["iPad"])
         XCTAssertEqual(fake.state.proposals.first?.incoming.filter(\.selected), [])
     }
+
+    @MainActor
+    func testFakeEditsCancelsAndExtendsTheSelection() async {
+        let ipad = FakeSyncService.ipad
+        let fake = FakeSyncService(scenario: .outOfSelection, app: "lienzo")
+        XCTAssertEqual(fake.state.outOfSelection, [FakeSyncService.uuid(12): ipad])
+        await fake.perform(.editSelection(peer: ipad))
+        XCTAssertEqual(fake.state.proposals.first?.incoming.filter(\.selected).map(\.id), [FakeSyncService.uuid(11)])
+        await fake.perform(.toggleSelection(peer: ipad, item: FakeSyncService.uuid(12), incoming: true))
+        await fake.perform(.approveSelection(peer: ipad))
+        XCTAssertEqual(fake.state.outOfSelection, [:])
+        XCTAssertEqual(fake.state.devices.first?.documents, 2)
+        // «Editar» starts from the approved selection.
+        await fake.perform(.editSelection(peer: ipad))
+        XCTAssertEqual(fake.state.proposals.first?.incoming.filter(\.selected).map(\.id),
+                       [FakeSyncService.uuid(11), FakeSyncService.uuid(12)])
+
+        let syncing = FakeSyncService(scenario: .syncing)
+        await syncing.perform(.cancelSync(peer: ipad))
+        XCTAssertEqual(syncing.state.devices.first?.status, .pending(documents: 3))
+    }
 }

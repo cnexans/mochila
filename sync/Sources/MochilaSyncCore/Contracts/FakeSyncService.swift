@@ -21,6 +21,8 @@ public enum SyncFakeScenario: String, CaseIterable, Sendable {
     case reviewReady
     case trash
     case unsupportedType
+    /// Up to date, with item 12 (a child document or board) outside this device's selection.
+    case outOfSelection
 }
 
 /// A scripted `SyncService` for UI work, previews and tests. Deterministic: fixed IDs, names, sizes and clock.
@@ -30,6 +32,8 @@ public enum SyncFakeScenario: String, CaseIterable, Sendable {
 public final class FakeSyncService: SyncService {
     public private(set) var state: SyncServiceState
     public private(set) var actions: [SyncServiceAction] = []
+    /// The last approved selection per pair, so «Editar» starts from it.
+    private var approved: [SHA256Hex: SyncProposalState] = [:]
     public let scenario: SyncFakeScenario
     public let app: String
 
@@ -144,6 +148,9 @@ public final class FakeSyncService: SyncService {
                                      expiresAt: now.addingTimeInterval(29 * 86400), affected: 1)]
         case .unsupportedType:
             s.devices = [device(.error(SyncUserError(id: uuid(92), code: .unsupportedType, peer: ipad)))]
+        case .outOfSelection:
+            s.devices = [device(.upToDate, documents: 1)]
+            s.outOfSelection = [uuid(12): ipad]
         }
         return s
     }
@@ -197,7 +204,9 @@ public final class FakeSyncService: SyncService {
             if let p = s.proposals.firstIndex(where: { $0.peer == peer }), s.proposals[p].canApprove {
                 let count = (s.proposals[p].incoming + s.proposals[p].outgoing)
                     .filter { $0.selected && $0.kind == .document }.count
-                s.proposals.remove(at: p)
+                let granted = s.proposals.remove(at: p)
+                approved[peer] = granted
+                for item in granted.incoming where item.selected { s.outOfSelection[item.id] = nil }
                 for i in s.devices.indices where s.devices[i].pin == peer {
                     s.devices[i].status = .upToDate
                     s.devices[i].documents = count
@@ -212,6 +221,7 @@ public final class FakeSyncService: SyncService {
                 s.devices[i].documents = 0
             }
         case .forget(let peer):
+            approved[peer] = nil
             s.devices.removeAll { $0.pin == peer }
             s.proposals.removeAll { $0.peer == peer }
         case .resolveReview(let id, _):
@@ -220,6 +230,23 @@ public final class FakeSyncService: SyncService {
             s.trash.removeAll { $0.doc == doc }
         case .dismissError(let id):
             s.errors.removeAll { $0.id == id }
+        case .editSelection(let peer):
+            if !s.proposals.contains(where: { $0.peer == peer }), let d = s.devices.first(where: { $0.pin == peer }) {
+                var p = approved[peer] ?? Self.proposal(app: app, selected: false, freeMB: 5000)
+                p.peerName = d.name
+                if approved[peer] == nil, s.outOfSelection.values.contains(peer) {
+                    // The outOfSelection scenario keeps only item 11.
+                    p.incoming[1].selected = true
+                    Self.recompute(&p, freeMB: 5000)
+                }
+                s.proposals.append(p)
+            }
+        case .cancelSync(let peer):
+            for i in s.devices.indices where s.devices[i].pin == peer {
+                if case .syncing = s.devices[i].status {
+                    s.devices[i].status = .pending(documents: max(1, s.devices[i].documents))
+                }
+            }
         }
         state = s
     }

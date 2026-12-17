@@ -246,10 +246,15 @@ public struct SyncServiceState: Equatable, Sendable {
     public var reviews: [SyncReviewItem]
     public var trash: [SyncTrashItem]
     public var errors: [SyncUserError]
+    /// Documents referenced by local documents (a board card pointing at a child board) that this device does not
+    /// keep because they are outside its selection, mapped to the paired device that offers them. The UI shows
+    /// «Fuera de la selección» with «Ampliar selección» and never fetches them silently (PRD «First use»).
+    public var outOfSelection: [WireUUID: SHA256Hex]
 
     public init(consent: SyncConsentState = .off, paused: Bool = false, devices: [SyncDeviceSummary] = [],
                 pairing: SyncPairingState = .idle, proposals: [SyncProposalState] = [],
-                reviews: [SyncReviewItem] = [], trash: [SyncTrashItem] = [], errors: [SyncUserError] = []) {
+                reviews: [SyncReviewItem] = [], trash: [SyncTrashItem] = [], errors: [SyncUserError] = [],
+                outOfSelection: [WireUUID: SHA256Hex] = [:]) {
         self.consent = consent
         self.paused = paused
         self.devices = devices
@@ -258,6 +263,7 @@ public struct SyncServiceState: Equatable, Sendable {
         self.reviews = reviews
         self.trash = trash
         self.errors = errors
+        self.outOfSelection = outOfSelection
     }
 }
 
@@ -281,6 +287,11 @@ public enum SyncServiceAction: Equatable, Sendable {
     case resolveReview(id: WireUUID, SyncReviewChoice)
     case restore(doc: WireUUID)
     case dismissError(id: WireUUID)
+    /// «Editar» / «Ampliar selección»: open a draft for the pair prefilled with its current selection. Approving a
+    /// draft that only narrows takes effect without remote approval; expanding needs both approvals again.
+    case editSelection(peer: SHA256Hex)
+    /// «Cancelar» during «Sincronizando…»: stop the running round; unsent changes stay pending.
+    case cancelSync(peer: SHA256Hex)
 }
 
 /// The facade. Implementations are observable on the main actor; `perform` returns after the state reflects the

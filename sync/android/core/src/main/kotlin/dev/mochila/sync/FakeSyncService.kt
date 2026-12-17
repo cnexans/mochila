@@ -14,12 +14,16 @@ class FakeSyncService(val scenario: Scenario, val app: String = "libreta") : Syn
         /** The PRD storage case: 60 MB free, 50 MB download, 70 MB peak. */
         PROPOSAL_NO_SPACE,
         PROPOSAL_READY, SYNCING, UP_TO_DATE, PAUSED, UNREACHABLE, REVIEW_WAITING, REVIEW_READY, TRASH, UNSUPPORTED_TYPE,
+        /** Up to date, with item 12 (a child document or board) outside this device's selection. */
+        OUT_OF_SELECTION,
     }
 
     private val flow = MutableStateFlow(state(scenario, app))
     override val state: StateFlow<SyncServiceState> = flow.asStateFlow()
     private val recorded = mutableListOf<SyncServiceAction>()
     val actions: List<SyncServiceAction> get() = recorded.toList()
+    /** The last approved selection per pair, so «Editar» starts from it. */
+    private val approved = mutableMapOf<Sha256Hex, SyncProposalState>()
 
     override suspend fun perform(action: SyncServiceAction) {
         recorded += action
@@ -56,7 +60,10 @@ class FakeSyncService(val scenario: Scenario, val app: String = "libreta") : Syn
                 val p = s.proposals.firstOrNull { it.peer == action.peer }
                 if (p == null || !p.canApprove) s else {
                     val count = (p.incoming + p.outgoing).count { it.selected && it.kind == SyncRootKind.DOCUMENT }
+                    approved[action.peer] = p
+                    val granted = p.incoming.filter { it.selected }.map { it.id }.toSet()
                     s.copy(
+                        outOfSelection = s.outOfSelection.filterKeys { it !in granted },
                         proposals = s.proposals - p,
                         devices = s.devices.map {
                             if (it.pin == action.peer) it.copy(status = SyncDeviceSummary.Status.UpToDate, documents = count, lastContactMillis = NOW) else it
@@ -68,13 +75,29 @@ class FakeSyncService(val scenario: Scenario, val app: String = "libreta") : Syn
             is SyncServiceAction.RevokeAll -> s.copy(devices = s.devices.map {
                 if (it.pin == action.peer) it.copy(status = SyncDeviceSummary.Status.NoSelection, documents = 0) else it
             })
-            is SyncServiceAction.Forget -> s.copy(
+            is SyncServiceAction.Forget -> s.also { approved.remove(action.peer) }.copy(
                 devices = s.devices.filter { it.pin != action.peer },
                 proposals = s.proposals.filter { it.peer != action.peer },
             )
             is SyncServiceAction.ResolveReview -> s.copy(reviews = s.reviews.filterNot { it.id == action.id && !it.waiting })
             is SyncServiceAction.Restore -> s.copy(trash = s.trash.filter { it.doc != action.doc })
             is SyncServiceAction.DismissError -> s.copy(errors = s.errors.filter { it.id != action.id })
+            is SyncServiceAction.EditSelection -> {
+                val d = s.devices.firstOrNull { it.pin == action.peer }
+                if (d == null || s.proposals.any { it.peer == action.peer }) s else {
+                    var p = (approved[action.peer] ?: proposal(app, false, 5000)).copy(peerName = d.name)
+                    if (approved[action.peer] == null && action.peer in s.outOfSelection.values) {
+                        // The OUT_OF_SELECTION scenario keeps only item 11.
+                        p = recompute(p.copy(incoming = p.incoming.mapIndexed { i, it -> if (i == 1) it.copy(selected = true) else it }), 5000)
+                    }
+                    s.copy(proposals = s.proposals + p)
+                }
+            }
+            is SyncServiceAction.CancelSync -> s.copy(devices = s.devices.map {
+                if (it.pin == action.peer && it.status is SyncDeviceSummary.Status.Syncing) {
+                    it.copy(status = SyncDeviceSummary.Status.Pending(maxOf(1, it.documents)))
+                } else it
+            })
         }
         flow.value = s
     }
@@ -167,6 +190,10 @@ class FakeSyncService(val scenario: Scenario, val app: String = "libreta") : Syn
                 )
                 Scenario.UNSUPPORTED_TYPE -> s.copy(
                     devices = listOf(device(SyncDeviceSummary.Status.Error(SyncUserError(uuid(92), SyncUserError.Code.UNSUPPORTED_TYPE, IPAD)))),
+                )
+                Scenario.OUT_OF_SELECTION -> s.copy(
+                    devices = listOf(device(SyncDeviceSummary.Status.UpToDate, 1)),
+                    outOfSelection = mapOf(uuid(12) to IPAD),
                 )
             }
         }
