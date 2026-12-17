@@ -17,6 +17,8 @@ graphicsCore = "1.0.3"
 motionprediction = "1.0.0-beta05"
 concurrentFutures = "1.2.0"
 mlkitDigitalInk = "19.0.0"
+zxing = "3.5.3"
+camerax = "1.4.1"
 
 [libraries]
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -50,6 +52,11 @@ androidx-input-motionprediction = { module = "androidx.input:input-motionpredict
 androidx-concurrent-futures = { module = "androidx.concurrent:concurrent-futures-ktx", version.ref = "concurrentFutures" }
 mlkit-digital-ink = { module = "com.google.mlkit:digital-ink-recognition", version.ref = "mlkitDigitalInk" }
 androidx-compose-material3-adaptive = { module = "androidx.compose.material3:material3-window-size-class" }
+# «Mis dispositivos»: the pairing QR is drawn with ZXing core and scanned with CameraX plus ZXing (THIRD_PARTY_NOTICES.md).
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
+androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
+androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
+androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

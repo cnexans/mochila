@@ -139,6 +139,14 @@ dependencies {
     // (the app's only network access). ML Kit's usage logging is cut off: the manifest unregisters the transport
     // backend (CCT), so its events have nowhere to go and are dropped (NoNetworkTest checks it).
     implementation(libs.mlkit.digital.ink)
+    // Sync between personal devices (docs/2026/12-15-sincronizacion-local, sync/CONTRACTS.md): the engine contracts and
+    // FakeSyncService from sync/android (composite build). The UI lives in the app's `sync` package.
+    implementation("dev.mochila:sync-core")
+    // Pairing QR: drawn with ZXing core, scanned with CameraX and decoded with ZXing (THIRD_PARTY_NOTICES.md).
+    implementation(libs.zxing.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 

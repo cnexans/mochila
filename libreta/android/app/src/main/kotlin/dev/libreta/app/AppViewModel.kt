@@ -72,6 +72,15 @@ sealed class LibraryFilter {
     object Recent : LibraryFilter()
     data class InFolder(val folderId: String) : LibraryFilter()
     object Trash : LibraryFilter()
+    /** «Mis dispositivos» (sync between the user's devices, package `sync`). */
+    object Devices : LibraryFilter()
+    /** One paired device, by its pin (hex). */
+    data class Device(val pin: String) : LibraryFilter()
+    /** «Vincular dispositivo». */
+    object Pair : LibraryFilter()
+
+    /** The sync screens: no notebooks, no «Nueva». */
+    val isSync: Boolean get() = this == Devices || this == Pair || this is Device
 }
 
 data class FolderEntry(val folder: Folder, val notebookCount: Int, val childCount: Int) {
@@ -98,6 +107,8 @@ data class LibraryState(
             LibraryFilter.Favorites -> "Favoritas"
             LibraryFilter.Recent -> "Recientes"
             LibraryFilter.Trash -> "Papelera"
+            LibraryFilter.Devices, is LibraryFilter.Device -> "Mis dispositivos"
+            LibraryFilter.Pair -> "Vincular dispositivo"
             is LibraryFilter.InFolder -> folders.firstOrNull { it.id == f.folderId }?.title ?: "Carpeta"
         }
 }
@@ -116,6 +127,8 @@ data class PendingShare(val images: List<Uri>)
  */
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     val store: LibretaStore = Libraries.store(app)
+    /** Sync between the user's devices («Mis dispositivos»); off until the user turns it on. */
+    val sync: dev.mochila.sync.SyncService get() = dev.libreta.app.sync.SyncServices.service()
     val render = RenderService(store)
 
     private val _library = MutableStateFlow(LibraryState())
@@ -206,6 +219,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         }
                         LibraryFilter.Trash -> s.copy(
                             folders = live, folderTiles = emptyList(), notebooks = emptyList(), trash = trash, trashCount = trashCount, loaded = true,
+                        )
+                        LibraryFilter.Devices, LibraryFilter.Pair, is LibraryFilter.Device -> s.copy(
+                            folders = live, folderTiles = emptyList(), notebooks = emptyList(), trash = null, trashCount = trashCount, loaded = true,
                         )
                     }
                 }.getOrNull()

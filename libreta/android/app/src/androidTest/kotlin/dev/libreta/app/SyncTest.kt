@@ -1,0 +1,187 @@
+package dev.libreta.app
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.libreta.app.sync.SyncContent
+import dev.libreta.app.sync.SyncRoute
+import dev.mochila.sync.FakeSyncService
+import dev.mochila.sync.FakeSyncService.Scenario
+import dev.mochila.sync.SyncConsentState
+import dev.mochila.sync.SyncPairingMethod
+import dev.mochila.sync.SyncServiceAction
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * «Mis dispositivos» against FakeSyncService (M17, UI part): consent, pairing by code, the selection with space per
+ * device (the PRD 60/50/70 MB case), pause, a manual round, reviews, synced deletions and forget. The real controller
+ * (keystore, NSD, lifecycle) arrives in wave 2 and runs the same screens.
+ */
+@RunWith(AndroidJUnit4::class)
+class SyncTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private fun show(scenario: Scenario, start: SyncRoute = SyncRoute.Devices): FakeSyncService {
+        val fake = FakeSyncService(scenario, "libreta")
+        compose.setContent {
+            var route by remember { mutableStateOf(start) }
+            MaterialTheme { SyncContent(fake, route, { route = it }, nowMillis = { FakeSyncService.NOW }) }
+        }
+        return fake
+    }
+
+    private fun click(tag: String) = compose.onNodeWithTag(tag).performScrollTo().performClick()
+
+    @Test
+    fun nothingHappensUntilConsent() {
+        val fake = show(Scenario.OFF)
+        compose.onNodeWithTag("sync.enable").assertIsDisplayed()
+        compose.onNodeWithTag("sync.pair").assertDoesNotExist()
+        assertTrue(fake.actions.isEmpty())
+        click("sync.enable")
+        compose.waitForIdle()
+        assertEquals(SyncConsentState.ON, fake.state.value.consent)
+        compose.onNodeWithTag("sync.pair").assertIsDisplayed()
+    }
+
+    @Test
+    fun permissionDeniedIsExplained() {
+        show(Scenario.PERMISSION_DENIED)
+        compose.onNodeWithTag("sync.permissionDenied").assertIsDisplayed()
+    }
+
+    @Test
+    fun pairingByCodeOpensAnEmptySelection() {
+        val fake = show(Scenario.NO_DEVICES)
+        click("sync.pair")
+        click("sync.pair.code")
+        compose.onNodeWithTag("sync.sas").assertTextContains("482 913")
+        click("sync.sas.reject")
+        compose.onNodeWithTag("sync.pair.failed").assertIsDisplayed()
+        click("sync.pair.restart")
+        click("sync.pair.code")
+        click("sync.sas.accept")
+        compose.onNodeWithTag("sync.paired").assertIsDisplayed()
+        click("sync.chooseContent")
+        compose.onNodeWithText("Qué sincronizar").assertIsDisplayed()
+        compose.onNodeWithTag("sync.approve").assertTextContains("Guardar sin sincronizar")
+        assertTrue(fake.actions.contains(SyncServiceAction.ConfirmCode(true)))
+    }
+
+    @Test
+    fun showQrDrawsTheCode() {
+        show(Scenario.NO_DEVICES, SyncRoute.Pair)
+        click("sync.pair.showQr")
+        compose.onNodeWithTag("sync.qr").assertIsDisplayed()
+        click("sync.pair.cancel")
+        compose.onNodeWithTag("sync.pair.showQr").assertIsDisplayed()
+    }
+
+    @Test
+    fun theSelectionWaitsForSpace() {
+        val fake = show(Scenario.PROPOSAL_NO_SPACE, SyncRoute.Device(FakeSyncService.IPAD))
+        compose.onNodeWithTag("sync.deficit").performScrollTo().assertTextContains("Faltan 10 MB", substring = true)
+        compose.onNodeWithTag("sync.approve").assertIsNotEnabled()
+        click("sync.item.in.Álgebra")
+        click("sync.item.in.Diario")
+        compose.onNodeWithTag("sync.deficit").assertDoesNotExist()
+        compose.onNodeWithTag("sync.approve").assertIsEnabled()
+        click("sync.approve")
+        compose.waitForIdle()
+        assertTrue(fake.state.value.proposals.isEmpty())
+        compose.onNodeWithText("Al día con iPad").assertIsDisplayed()
+    }
+
+    @Test
+    fun pauseAndAManualRound() {
+        val fake = show(Scenario.PAUSED, SyncRoute.Device(FakeSyncService.IPAD))
+        compose.onNodeWithText("Sincronización en pausa").assertIsDisplayed()
+        click("sync.now")
+        compose.waitForIdle()
+        // The manual round leaves pause on.
+        assertTrue(fake.state.value.paused)
+        click("sync.pause")
+        compose.waitForIdle()
+        assertEquals(false, fake.state.value.paused)
+        compose.onNodeWithText("Al día con iPad").assertIsDisplayed()
+    }
+
+    @Test
+    fun forgetAsksFirst() {
+        val fake = show(Scenario.UP_TO_DATE, SyncRoute.Device(FakeSyncService.IPAD))
+        click("sync.forget")
+        compose.onNodeWithTag("sync.cancelDialog").performClick()
+        assertEquals(1, fake.state.value.devices.size)
+        click("sync.forget")
+        compose.onNodeWithTag("sync.confirm").performClick()
+        compose.waitForIdle()
+        assertTrue(fake.state.value.devices.isEmpty())
+        compose.onNodeWithTag("sync.pair").assertTextContains("Vincular dispositivo")
+    }
+
+    @Test
+    fun reviewsWaitForTheOtherVersion() {
+        show(Scenario.REVIEW_WAITING, SyncRoute.Device(FakeSyncService.IPAD))
+        compose.onNodeWithTag("sync.review.waiting").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("sync.review.apply").assertIsNotEnabled()
+    }
+
+    @Test
+    fun aReadyReviewKeepsBoth() {
+        val fake = show(Scenario.REVIEW_READY, SyncRoute.Device(FakeSyncService.IPAD))
+        click("sync.review.apply")
+        compose.waitForIdle()
+        assertTrue(fake.state.value.reviews.isEmpty())
+    }
+
+    @Test
+    fun syncedDeletionsRestore() {
+        val fake = show(Scenario.TRASH, SyncRoute.Device(FakeSyncService.IPAD))
+        compose.onNodeWithText("Eliminado en iPad · Quedan 29 días").performScrollTo().assertIsDisplayed()
+        click("sync.restore")
+        compose.waitForIdle()
+        assertTrue(fake.state.value.trash.isEmpty())
+    }
+
+    @Test
+    fun unreachableAndUnsupportedAreExplained() {
+        show(Scenario.UNREACHABLE, SyncRoute.Device(FakeSyncService.IPAD))
+        compose.onNodeWithTag("sync.error.NETWORK_ISOLATED").assertIsDisplayed()
+        compose.onNodeWithText("iPad está sin conexión").assertIsDisplayed()
+    }
+
+    @Test
+    fun aScannedQrStartsPairing() {
+        val fake = FakeSyncService(Scenario.NO_DEVICES, "libreta")
+        compose.setContent {
+            var route by remember { mutableStateOf<SyncRoute>(SyncRoute.Pair) }
+            MaterialTheme {
+                SyncContent(
+                    fake, route, { route = it },
+                    scanner = { onText, _ -> androidx.compose.runtime.LaunchedEffect(Unit) { onText("mochila-sync:test") } },
+                    decodeQr = { if (it == "mochila-sync:test") SyncPairingMethod.Code else null },
+                )
+            }
+        }
+        click("sync.pair.scan")
+        compose.waitForIdle()
+        compose.onNodeWithTag("sync.sas").assertIsDisplayed()
+    }
+}

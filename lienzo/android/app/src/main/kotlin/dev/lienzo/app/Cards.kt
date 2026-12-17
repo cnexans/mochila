@@ -1,5 +1,6 @@
 package dev.lienzo.app
 
+import dev.lienzo.app.sync.SyncText
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -378,7 +379,11 @@ fun ImageCardContent(item: Item, file: File?, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun BoardCardContent(info: BoardCardInfo?, title: String, modifier: Modifier = Modifier) {
+/**
+ * A sub-board card. [outOfSelection]: sync left the sub-board out of this device's selection (PRD «First use»): the
+ * card says so and how to extend the selection; the board is never fetched silently.
+ */
+fun BoardCardContent(info: BoardCardInfo?, title: String, modifier: Modifier = Modifier, outOfSelection: Boolean = false) {
     val colors = LocalLienzoColors.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -404,22 +409,35 @@ fun BoardCardContent(info: BoardCardInfo?, title: String, modifier: Modifier = M
         }
         Text(info?.title ?: title, style = CardText, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(
-            if (info?.exists == false) "Tablero eliminado" else "Sub-tablero · " + Formatting.plural(info?.itemCount ?: 0, "tarjeta", "tarjetas"),
+            when {
+                outOfSelection -> SyncText.OUT_OF_SELECTION
+                info?.exists == false -> "Tablero eliminado"
+                else -> "Sub-tablero · " + Formatting.plural(info?.itemCount ?: 0, "tarjeta", "tarjetas")
+            },
             style = CardText.copy(fontSize = 12.sp), color = muted,
+            modifier = if (outOfSelection) Modifier.testTag("card.outOfSelection") else Modifier,
         )
+        if (outOfSelection) Text(SyncText.EXTEND_SELECTION, style = CardText.copy(fontSize = 11.sp), color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-fun RefCardContent(info: RefInfo?, title: String, modifier: Modifier = Modifier) {
+/** A reference card. [outOfSelection] as in [BoardCardContent]: the target is outside this device's selection. */
+fun RefCardContent(info: RefInfo?, title: String, modifier: Modifier = Modifier, outOfSelection: Boolean = false) {
     val colors = LocalLienzoColors.current
     Column(modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("↗ REFERENCIA", style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp), color = colors.reference)
         Text(info?.title ?: title, style = CardText, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(
-            if (info?.exists == false) "Destino no encontrado" else info?.path ?: "",
+            when {
+                outOfSelection -> SyncText.OUT_OF_SELECTION
+                info?.exists == false -> "Destino no encontrado"
+                else -> info?.path ?: ""
+            },
             style = CardText.copy(fontSize = 12.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = if (outOfSelection) Modifier.testTag("card.outOfSelection") else Modifier,
         )
+        if (outOfSelection) Text(SyncText.EXTEND_SELECTION, style = CardText.copy(fontSize = 11.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
     }
 }
 

@@ -53,6 +53,25 @@ object LibraryConfig {
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("lienzo", Context.MODE_PRIVATE)
 
+    /**
+     * Sync between the user's devices («Dispositivos»): the user's consent and pause, per library. Separate from
+     * [networkEnabled] and link previews: turning previews off never turns sync on, and sync stays off until the user
+     * turns it on (RFC «Consent and lifecycle»). Wave 2's SyncController reads them before browsing or listening.
+     */
+    fun syncConsent(context: Context, location: LibraryLocation): Boolean =
+        prefs(context).getBoolean("syncConsent:" + location.path, false)
+
+    fun setSyncConsent(context: Context, location: LibraryLocation, granted: Boolean) {
+        prefs(context).edit().putBoolean("syncConsent:" + location.path, granted).apply()
+    }
+
+    fun syncPaused(context: Context, location: LibraryLocation): Boolean =
+        prefs(context).getBoolean("syncPaused:" + location.path, false)
+
+    fun setSyncPaused(context: Context, location: LibraryLocation, paused: Boolean) {
+        prefs(context).edit().putBoolean("syncPaused:" + location.path, paused).apply()
+    }
+
     /** Last board opened in this library (the share sheet preselects it). */
     fun lastBoard(context: Context, location: LibraryLocation): String? =
         prefs(context).getString("lastBoard:" + location.path, null)

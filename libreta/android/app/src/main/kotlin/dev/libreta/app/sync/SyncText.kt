@@ -1,0 +1,145 @@
+package dev.libreta.app.sync
+
+import dev.mochila.sync.SyncCapacitySummary
+import dev.mochila.sync.SyncConsentState
+import dev.mochila.sync.SyncDeviceSummary
+import dev.mochila.sync.SyncPlatform
+import dev.mochila.sync.SyncProposalState
+import dev.mochila.sync.SyncRootKind
+import dev.mochila.sync.SyncSelectionItem
+import dev.mochila.sync.SyncServiceState
+import kotlin.math.ceil
+
+/**
+ * What «Mis dispositivos» says, as pure functions over the SyncService state (no Compose), so JVM tests pin the
+ * wording. Spanish with vos, as the prototypes (docs/2026/12-15-sincronizacion-local/ui) and the rest of the app.
+ */
+object SyncText {
+    /** Nouns that differ between Libreta and Lienzo. */
+    const val DOCUMENTS = "libretas"
+    const val FOLDER_DETAIL = "Carpeta y subcarpetas"
+    const val APP = "Libreta"
+
+    const val TITLE = "Mis dispositivos"
+    const val PAIR = "Vincular dispositivo"
+    const val ENABLE = "Activar sincronización"
+    const val DISABLE = "Desactivar sincronización"
+    const val CONSENT_BODY =
+        "Sincronizá tus $DOCUMENTS entre tus propios dispositivos en la misma red local o el punto de acceso de tu teléfono. " +
+            "No hay servidor ni cuenta: los dispositivos se conectan entre sí. Hasta que la actives, $APP no usa la red local."
+    const val PAIR_BODY = "Abrí $TITLE → $PAIR en $APP en el otro dispositivo. Vincular no comparte archivos: elegí el contenido en el siguiente paso."
+    const val NO_DEVICES = "Todavía no vinculaste ningún dispositivo."
+
+    fun platform(p: SyncPlatform) = when (p) {
+        SyncPlatform.MAC -> "Mac"
+        SyncPlatform.IPAD -> "iPad"
+        SyncPlatform.IPHONE -> "iPhone"
+        SyncPlatform.ANDROID -> "Android"
+        SyncPlatform.OTHER -> "Otro dispositivo"
+    }
+
+    /** «hace un momento», «hace 5 min», «hace 3 h», «hace 2 días», or «Nunca». */
+    fun ago(atMillis: Long?, nowMillis: Long): String {
+        if (atMillis == null) return "Sin encuentros todavía"
+        val minutes = (nowMillis - atMillis).coerceAtLeast(0) / 60_000
+        return when {
+            minutes < 1 -> "hace un momento"
+            minutes < 60 -> "hace $minutes min"
+            minutes < 24 * 60 -> "hace ${minutes / 60} h"
+            minutes < 48 * 60 -> "hace 1 día"
+            else -> "hace ${minutes / (24 * 60)} días"
+        }
+    }
+
+    /** The one-line status under a device's name. */
+    fun status(d: SyncDeviceSummary, paused: Boolean): String = when (val s = d.status) {
+        SyncDeviceSummary.Status.UpToDate -> if (paused) "En pausa · al día" else "Al día"
+        is SyncDeviceSummary.Status.Syncing -> "Sincronizando · ${percent(s.bytes, s.of)} %"
+        is SyncDeviceSummary.Status.Pending -> (if (paused) "En pausa · " else "") + documents(s.documents) + " con cambios pendientes"
+        SyncDeviceSummary.Status.Unreachable -> "Sin conexión"
+        SyncDeviceSummary.Status.AwaitingApproval -> "Esperando aprobación"
+        SyncDeviceSummary.Status.NoSelection -> "Sin contenido elegido"
+        is SyncDeviceSummary.Status.Error -> s.error.message
+    }
+
+    /** The heading of a device's page (prototype «overview»). */
+    fun headline(d: SyncDeviceSummary, paused: Boolean): String = when (d.status) {
+        SyncDeviceSummary.Status.UpToDate -> if (paused) "Sincronización en pausa" else "Al día con ${d.name}"
+        is SyncDeviceSummary.Status.Syncing -> "Sincronizando…"
+        is SyncDeviceSummary.Status.Pending -> if (paused) "Sincronización en pausa" else "Cambios pendientes"
+        SyncDeviceSummary.Status.Unreachable -> "${d.name} está sin conexión"
+        SyncDeviceSummary.Status.AwaitingApproval -> "Esperando aprobación"
+        SyncDeviceSummary.Status.NoSelection -> "${d.name} vinculado"
+        is SyncDeviceSummary.Status.Error -> "Actualización necesaria"
+    }
+
+    fun percent(bytes: Long, of: Long): Int = if (of <= 0) 0 else ((bytes * 100) / of).toInt().coerceIn(0, 100)
+
+    fun documents(n: Int) = if (n == 1) "1 documento" else "$n documentos"
+
+    /** «Último encuentro · hace 1 h»: never claims every device is current. */
+    fun lastContact(d: SyncDeviceSummary, nowMillis: Long) = "Último encuentro · " + ago(d.lastContactMillis, nowMillis)
+
+    /** The drawer footer that replaces «Sin sincronización». */
+    fun footer(s: SyncServiceState): String = when {
+        s.consent == SyncConsentState.OFF -> "Biblioteca local de este dispositivo\nSincronización desactivada · se comparte con .libreta"
+        s.consent == SyncConsentState.PERMISSION_DENIED -> "Biblioteca local de este dispositivo\nSin acceso a la red local"
+        s.paused -> "Sincronización en pausa"
+        s.devices.isEmpty() -> "Sincronización activada · ningún dispositivo vinculado"
+        s.devices.size == 1 -> "Sincroniza con ${s.devices[0].name} en la red local"
+        else -> "Sincroniza con ${s.devices.size} dispositivos en la red local"
+    }
+
+    /**
+     * One device's space line (PRD «Before the first transfer»). «A descargar» rather than the prototype's «Descarga»,
+     * which reads as a tú imperative (WordingTest).
+     */
+    fun capacity(c: SyncCapacitySummary): String =
+        "${c.deviceName} · A descargar ${c.downloadMB} MB · Necesita ${c.peakMB} MB · Libres ${c.freeMB} MB"
+
+    fun deficit(c: SyncCapacitySummary): String? =
+        if (c.deficitMB > 0) "Faltan ${c.deficitMB} MB. Reducí la selección o liberá espacio." else null
+
+    const val TEMPORARY = "El espacio necesario incluye archivos temporales."
+
+    /** The approve button: disabled «Sin espacio», «Guardar sin sincronizar» for an empty selection, else «Revisar acceso». */
+    fun approveLabel(p: SyncProposalState): String = when {
+        (p.local?.deficitMB ?: 0) > 0 || (p.remote?.deficitMB ?: 0) > 0 -> "Sin espacio"
+        p.local == null || p.remote == null -> "Calculando espacio…"
+        selectedCount(p) == 0 -> "Guardar sin sincronizar"
+        else -> "Aprobar selección"
+    }
+
+    fun selectedCount(p: SyncProposalState) = (p.incoming + p.outgoing).count { it.selected }
+
+    fun waitingRemote(p: SyncProposalState) = p.approvedLocally && !p.approvedRemotely
+
+    fun itemDetail(i: SyncSelectionItem): String = when (i.kind) {
+        SyncRootKind.LIBRARY -> "Incluye contenido nuevo"
+        SyncRootKind.FOLDER -> FOLDER_DETAIL
+        SyncRootKind.DOCUMENT -> megabytes(i.bytes)
+    }
+
+    /** Sizes as disclosed: decimal MB, rounded up. */
+    fun megabytes(bytes: Long) = "${if (bytes <= 0) 0 else (bytes - 1) / 1_000_000 + 1} MB"
+
+    /** Depth of each item under its parents in the list, for indentation. */
+    fun depths(items: List<SyncSelectionItem>): Map<Any, Int> {
+        val byId = items.associateBy { it.id }
+        return items.associate { item ->
+            var depth = 0
+            var parent = item.parent
+            while (parent != null && depth < 32) {
+                depth++
+                parent = byId[parent]?.parent
+            }
+            item.id to depth
+        }
+    }
+
+    /** «Quedan 26 días» in the sync trash. */
+    fun remaining(expiresAtMillis: Long, nowMillis: Long): String {
+        val days = ceil((expiresAtMillis - nowMillis).coerceAtLeast(0) / 86_400_000.0).toInt()
+        return if (days == 1) "Queda 1 día" else "Quedan $days días"
+    }
+}
