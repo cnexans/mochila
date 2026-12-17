@@ -593,6 +593,28 @@ class SessionTest {
         assertConverged(b, c)
     }
 
+    /** F-032: a review-mode plan keeps the remote ancestry it fetched with WANT_HISTORY (relay duty). */
+    @Test
+    fun aReviewKeepsTheRemoteAncestryItFetched() = runBlocking {
+        val c = TestPeer("c", root)
+        Sessions.grantAll(a, b, SyncIds.label("epoch:ab"), listOf(c.library))
+        Sessions.grantAll(a, c, SyncIds.label("epoch:ac"), listOf(b.library))
+        val doc = a.doc("x")
+        a.adapter.createDoc(doc, "X")
+        a.adapter.setNote(doc, SyncIds.label("n"), "1")
+        Sessions.run(a, b)
+        a.adapter.setNote(doc, SyncIds.label("n"), "2")
+        Sessions.run(a, c)
+        a.adapter.setNote(doc, SyncIds.label("n"), "3")
+        Sessions.run(a, c)
+        b.adapter.setNote(doc, SyncIds.label("n"), "b")
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, r.b.end)
+        assertEquals(listOf(SyncReceiptOutcome.Stored), r.a.sent.values.toList())
+        val remote = a.store.heads(doc).first().rev
+        assertEquals("the stored remote revision keeps its fetched ancestry", 3, b.store.ancestry(doc, remote, 10).size)
+    }
+
     @Test
     fun anAncestorTheRelayDoesNotHoldIsAnUnknownBaseNotAProtocolError() = runBlocking {
         val c = TestPeer("c", root)

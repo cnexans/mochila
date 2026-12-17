@@ -1110,7 +1110,7 @@ internal class SessionRunner(
      */
     private suspend fun storeReview(p: SyncMessage.Plan, staged: SyncStagedRevision, closure: Collection<Sha256Hex>) {
         val receipt = try {
-            synchronized(CAPTURE_LOCK) { SyncReviewLedger(store, adapter, session.clock::nowMillis).storeRemoteInput(p, staged) }
+            synchronized(CAPTURE_LOCK) { SyncReviewLedger(store, adapter, session.clock::nowMillis).storeRemoteInput(p, staged, learned[p.doc].orEmpty()) }
         } catch (e: SyncAdapterException) {
             throw PlanFailure(e.code)
         } catch (e: SyncReconcileException) {

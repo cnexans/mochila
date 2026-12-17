@@ -1257,7 +1257,8 @@ final class SessionRunner {
         let receipt: SyncStoredReceipt
         do {
             receipt = try Self.captureLock.withLock {
-                try SyncReviewLedger(store: store, adapter: adapter, now: session.clock.now).storeRemoteInput(plan: p, revision: staged)
+                try SyncReviewLedger(store: store, adapter: adapter, now: session.clock.now)
+                    .storeRemoteInput(plan: p, revision: staged, history: learned[p.doc] ?? [])
             }
         } catch let e as SyncAdapterError {
             throw PlanFailure(code: e.code)

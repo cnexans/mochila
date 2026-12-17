@@ -639,6 +639,30 @@ final class SessionTests: XCTestCase {
         XCTAssertTrue(bc.a.received.values.contains(.stored), "the unverifiable base is reviewed, not applied: \(bc.a.received)")
     }
 
+    /// F-032: a review-mode plan keeps the remote ancestry it fetched with WANT_HISTORY, as an apply does, so this
+    /// device can later serve the stored remote revision's parents to a third device (relay duty).
+    func testAReviewKeepsTheRemoteAncestryItFetched() async throws {
+        let c = try TestPeer("c", root: root)
+        try Sessions.grantAll(a, b, epoch: SyncIDs.label("epoch:ab"), also: [c.library])
+        try Sessions.grantAll(a, c, epoch: SyncIDs.label("epoch:ac"), also: [b.library])
+        let doc = a.doc("x")
+        try a.adapter.createDoc(doc, title: "X")
+        try a.adapter.setNote(doc, note: SyncIDs.label("n"), text: "1")
+        _ = await Sessions.run(a, b)
+        // Two more revisions on A that B never sees (each round with C captures one).
+        try a.adapter.setNote(doc, note: SyncIDs.label("n"), text: "2")
+        _ = await Sessions.run(a, c)
+        try a.adapter.setNote(doc, note: SyncIDs.label("n"), text: "3")
+        _ = await Sessions.run(a, c)
+        try b.adapter.setNote(doc, note: SyncIDs.label("n"), text: "b")
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.b.end, .done)
+        XCTAssertEqual(Array(r.a.sent.values), [.stored], "divergent: the remote input is stored for review")
+        let remote = try XCTUnwrap(try a.store.heads(doc: doc).first?.rev)
+        XCTAssertEqual(try b.store.ancestry(doc: doc, from: remote, budget: 10).count, 3,
+                       "the stored remote revision keeps its fetched ancestry")
+    }
+
     /// Rounds with two peers start together after one edit: the edit becomes one revision, never two siblings.
     func testConcurrentRoundsWithTwoPeersCaptureOneRevisionPerEdit() async throws {
         let c = try TestPeer("c", root: root)
