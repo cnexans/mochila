@@ -706,6 +706,25 @@ class FakeScenarioTests(unittest.TestCase):
         self.assertIn("bytes for one stroke on a 1000000-byte PDF", check["detail"])
         shutil.rmtree(art)
 
+    def test_without_the_peer_endpoint_hint_the_qr_side_cannot_reach_an_emulator(self):
+        """No discovery crosses the emulator NAT: the side that showed the QR reaches the scanner only through the
+        Debug peer endpoint the runner passes (`peerEndpoint`)."""
+        original = o.FakeSide.start
+
+        def start(self, config):
+            config = dict(config)
+            config.pop("peerEndpoint", None)
+            original(self, config)
+
+        o.FakeSide.start = start
+        try:
+            code, out, art = run("--app", "libreta", "--pairs", "android-android", "--directions", "ab")
+        finally:
+            o.FakeSide.start = original
+        self.assertEqual(code, 1, out)
+        self.assertIn("the paired device is unreachable", next(art.glob("*/libreta/android-android/ab/failure.txt")).read_text())
+        shutil.rmtree(art)
+
     def test_list_and_clean(self):
         art = Path(tempfile.mkdtemp(prefix="e2e-selftest-"))
         (art / "20260101-000000" / "libreta").mkdir(parents=True)

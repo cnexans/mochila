@@ -58,7 +58,8 @@ final class SyncE2ESession {
         var env = environment
         env[homeKey] = setting("home")
         env["MOCHILA_SYNC_E2E"] = "1"
-        let hooks = ["port": "MOCHILA_SYNC_PORT", "endpoint": "MOCHILA_SYNC_ENDPOINT", "freeMB": "MOCHILA_SYNC_FREE_MB",
+        let hooks = ["port": "MOCHILA_SYNC_PORT", "endpoint": "MOCHILA_SYNC_ENDPOINT", "peerEndpoint": "MOCHILA_SYNC_PEER_ENDPOINT",
+                     "freeMB": "MOCHILA_SYNC_FREE_MB",
                      "diagnostics": "MOCHILA_SYNC_DIAGNOSTICS"]
         for (key, name) in hooks { if let v = setting(key) { env[name] = v } }
         return env

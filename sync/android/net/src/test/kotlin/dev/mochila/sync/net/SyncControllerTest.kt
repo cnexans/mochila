@@ -33,13 +33,18 @@ class SyncControllerTest {
     private val lan = MemoryNetwork()
     private val dns = SyncMemoryDiscoveryNetwork()
 
-    private inner class Side(consent: Boolean = false, val name: String = "Pixel") {
+    private inner class Side(
+        consent: Boolean = false,
+        val name: String = "Pixel",
+        dnsNetwork: SyncMemoryDiscoveryNetwork = dns,
+        peerEndpoint: () -> SyncEndpoint? = { null },
+    ) {
         val settings = CountingSettings(consent)
         val store = TestStore()
         val adapter = TestAdapter()
         val identity: SyncLocalIdentity = SyncCertificate.selfSigned(SyncCertificate.generate())
         val connector = lan.connector(identity.pin)
-        val discovery = SyncMemoryDiscovery(dns)
+        val discovery = SyncMemoryDiscovery(dnsNetwork)
         val created = AtomicInteger()
         val free = FixedFreeSpace(10_000_000_000)
         val staging: File = Files.createTempDirectory("sync-staging").toFile()
@@ -60,6 +65,7 @@ class SyncControllerTest {
                 localEndpoints = { port -> listOf(SyncEndpoint("127.0.0.1", port)) },
                 changePollMillis = 50,
                 diagnostics = diagnostics,
+                peerEndpoint = peerEndpoint,
             ),
         )
     }
@@ -316,5 +322,37 @@ class SyncControllerTest {
         waitUntil("session diagnostics", timeoutMillis = 10_000) { phone.diagnostics.recent.any { it.startsWith("sync session ") } }
         val line = phone.diagnostics.recent.last { it.startsWith("sync session ") }
         assertTrue(line, Regex("""^sync session peer=peer-[0-9a-f]+ end=\S+ sent=\d+ received=\d+ bytesIn=\d+ bytesOut=\d+$""").matches(line))
+    }
+
+    /**
+     * e2e harness substitute: with no discovery between the two (each on its own mDNS network, like emulators behind
+     * NAT), the side that showed the QR reaches the scanner only through the Debug peer endpoint hint.
+     */
+    @Test
+    fun theQrSideDialsTheScannerThroughThePeerEndpointHintWithoutDiscovery() = runBlocking {
+        lateinit var phone: Side
+        val mac = Side(name = "Mac", dnsNetwork = SyncMemoryDiscoveryNetwork()) {
+            phone.connector.port?.let { SyncEndpoint("127.0.0.1", it) }
+        }
+        phone = Side(name = "Pixel", dnsNetwork = SyncMemoryDiscoveryNetwork())
+        showAndScan(mac, phone)
+        approveBoth(mac, phone)
+        waitUntil("paired") { mac.controller.state.value.pairing is SyncPairingState.Paired }
+        val before = mac.connector.connects.get()
+        mac.adapter.generationValue += 1
+        waitUntil("a round from the QR side", timeoutMillis = 6_000) { mac.connector.connects.get() > before }
+        waitUntil("session diagnostics", timeoutMillis = 10_000) { mac.diagnostics.recent.any { it.startsWith("sync session ") } }
+    }
+
+    @Test
+    fun withoutTheHintTheQrSideCannotReachTheScanner() = runBlocking {
+        val mac = Side(name = "Mac", dnsNetwork = SyncMemoryDiscoveryNetwork())
+        val phone = Side(name = "Pixel", dnsNetwork = SyncMemoryDiscoveryNetwork())
+        showAndScan(mac, phone)
+        approveBoth(mac, phone)
+        waitUntil("paired") { mac.controller.state.value.pairing is SyncPairingState.Paired }
+        mac.adapter.generationValue += 1
+        Thread.sleep(3_500)
+        assertTrue("no session without an endpoint", mac.diagnostics.recent.none { it.startsWith("sync session ") })
     }
 }

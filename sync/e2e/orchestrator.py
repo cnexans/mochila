@@ -1258,6 +1258,7 @@ class FakeDevice:
         self.edited: dict[str, str] = {}  # title -> stamp of the last local or received change
         self.sent: dict[str, set[str]] = {}  # peer pin -> documents in the peer's scope
         self.assets: set[str] = set()  # content-addressed blobs held (PDF backgrounds travel once)
+        self.dialable: set[str] = set()  # peer pins this device can dial (the QR it scanned, or the e2e peer hint)
         world.devices[role] = self
 
     def db(self) -> sqlite3.Connection:
@@ -1572,6 +1573,7 @@ class FakeSide(Side):
         with self.world.cond:
             self.dev.pairing = {"with": target.pin}
             target.pairing = {"with": self.dev.pin}
+            self.dev.dialable.add(target.pin)  # the scanner remembers the endpoint it dialed
             self.world.cond.notify_all()
 
     def world_net(self, role):
@@ -1596,7 +1598,15 @@ class FakeSide(Side):
         with self.world.cond:
             if not self.world.cond.wait_for(lambda: self.dev.pairing and "with" in self.dev.pairing, t):
                 raise HarnessError("pairing did not reach the confirmation")
-            self.dev.peers[self.dev.pairing["with"]] = "paired"
+            peer_pin = self.dev.pairing["with"]
+            self.dev.peers[peer_pin] = "paired"
+            # Like SyncController: the Debug peer hint is remembered for the new peer. Without it, a peer behind the
+            # emulator NAT (no discovery) can only be reached by the side that scanned its QR.
+            peer = next(d for d in self._others() if d.pin == peer_pin)
+            needed = endpoint_for(self.net, self.world_net(peer.role))
+            hint = (self.config or {}).get("peerEndpoint")
+            if needed is None or (hint and parse_endpoint(hint) == needed):
+                self.dev.dialable.add(peer_pin)
             self.world.cond.notify_all()
             return {}
 
@@ -1639,6 +1649,9 @@ class FakeSide(Side):
         return {"capacity": capacity}
 
     def _round(self, peer: FakeDevice) -> int:
+        if peer.pin not in self.dev.dialable:
+            self.dev.diag.append("sync round dir=out outcome=failure")
+            raise HarnessError("the paired device is unreachable (no discovery across the emulator NAT and no peer endpoint)")
         moved = 0
         for src, dst in ((self.dev, peer), (peer, self.dev)):
             if not (src.approved.get(dst.pin) and dst.approved.get(src.pin)):
@@ -1985,6 +1998,9 @@ class Runner:
                     ep = advertised_endpoint(side.net, other.net)
                     if ep:
                         env["endpoint"] = format_endpoint(*ep)
+                    dial = endpoint_for(side.net, other.net)
+                    if dial:  # discovery cannot see an emulator: where the paired device listens
+                        env["peerEndpoint"] = format_endpoint(*dial)
                 if self.args.free_mb:
                     env["freeMB"] = self.args.free_mb
                 started.append(side)  # before start: an interrupt during start still kills its driver

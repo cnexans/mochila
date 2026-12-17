@@ -41,7 +41,7 @@ import java.io.File
  *
  * Test-environment substitutes (debuggable builds only, never product behavior): the QR text is read from the service
  * state and a scanned payload is handed to the service instead of the camera; the controller reads the system
- * properties `mochila.sync.e2e`, `mochila.sync.port`, `mochila.sync.endpoint`, `mochila.sync.freeMB` and
+ * properties `mochila.sync.e2e`, `mochila.sync.port`, `mochila.sync.endpoint`, `mochila.sync.peerEndpoint`, `mochila.sync.freeMB` and
  * `mochila.sync.diagnostics` (set here before the activity starts).
  */
 abstract class SyncE2EDriver {
@@ -118,7 +118,8 @@ abstract class SyncE2EDriver {
 
     private fun applyHooks() {
         System.setProperty("mochila.sync.e2e", "1")
-        val hooks = mapOf("port" to "mochila.sync.port", "endpoint" to "mochila.sync.endpoint", "freeMB" to "mochila.sync.freeMB")
+        val hooks = mapOf("port" to "mochila.sync.port", "endpoint" to "mochila.sync.endpoint",
+            "peerEndpoint" to "mochila.sync.peerEndpoint", "freeMB" to "mochila.sync.freeMB")
         for ((key, property) in hooks) if (config.has(key) && !config.isNull(key)) System.setProperty(property, config.get(key).toString())
         // Relative to the app's data directory (files/mochila-e2e/diagnostics.log).
         config.optString("diagnostics").takeIf { it.isNotEmpty() }?.let {

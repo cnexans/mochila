@@ -34,6 +34,10 @@ public struct SyncControllerDependencies {
     /// The endpoint the QR advertises for a bound listener port (default: the first local IPv4 address). The e2e
     /// harness overrides it for emulator NAT (Debug only).
     public var qrEndpoint: (UInt16) -> SyncEndpoint?
+    /// Test-environment substitute (Debug, e2e harness only; nil in the product): where the paired device listens when
+    /// discovery cannot see it (an emulator behind NAT). Remembered for every trusted peer, so the side that showed
+    /// the QR can dial the scanner too.
+    public var peerEndpoint: SyncEndpoint? = nil
     /// False forces sync off whatever the stored consent says (Lienzo under LIENZO_NO_NETWORK=1).
     public var networkAllowed: Bool
     /// HELLO features this build implements.
@@ -266,6 +270,9 @@ public final class SyncController: SyncService {
         self.identity = identity
         self.connector = connector
         self.engine = engine
+        if let hint = dependencies.peerEndpoint {
+            for pin in pins.all { engine.remember(endpoint: hint, for: pin) }
+        }
         if active { engine.handle(.foreground) }
     }
 
@@ -508,6 +515,7 @@ public final class SyncController: SyncService {
             guard dependencies.now() < run.expires else { throw SyncPairingError.expired }
             try store.trust(peer)
             pins.set(try store.peers().map(\.pin))
+            if let hint = dependencies.peerEndpoint { engine?.remember(endpoint: hint, for: peer.pin) }
             dependencies.diagnostics.record("pairing", [("paired", .peer(peer.pin))])
             refresh()
             let summary = device(peer, store: store)

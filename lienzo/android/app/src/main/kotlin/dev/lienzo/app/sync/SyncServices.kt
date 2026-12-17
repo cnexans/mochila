@@ -89,6 +89,8 @@ object SyncServices {
         @Volatile var active = false
         @Volatile var listenPort = 0
         @Volatile var endpoint: SyncEndpoint? = null
+        /** Where the paired device listens when discovery cannot see it (emulators behind NAT). */
+        @Volatile var peerEndpoint: SyncEndpoint? = null
         /** File the redacted diagnostics lines are appended to (harness `mochila.sync.diagnostics`). */
         @Volatile var diagnostics: String? = null
     }
@@ -137,6 +139,7 @@ object SyncServices {
             deviceName = { deviceName(app) },
             localEndpoints = { port -> E2e.endpoint?.let { listOf(it) } ?: localEndpoints(port) },
             listenPort = { E2e.listenPort },
+            peerEndpoint = { E2e.peerEndpoint },
             diagnostics = SyncDiagnostics(sink = { line ->
                 E2e.diagnostics?.let { path -> runCatching { File(path).appendText(line + "\n") } }
             }),
@@ -195,13 +198,15 @@ object SyncServices {
     /**
      * The sync/e2e Android driver sets these system properties in the app process before it starts the activity
      * (sync/e2e/README.md «Test-environment substitutes»): `mochila.sync.e2e=1`, `mochila.sync.port`,
-     * `mochila.sync.endpoint`, `mochila.sync.freeMB` and `mochila.sync.diagnostics`. Debuggable builds only.
+     * `mochila.sync.endpoint` (this device's advertised endpoint), `mochila.sync.peerEndpoint` (where the paired device
+     * listens), `mochila.sync.freeMB` and `mochila.sync.diagnostics`. Debuggable builds only.
      */
     private fun applyE2eProperties() {
         if (System.getProperty("mochila.sync.e2e") != "1") return
         E2e.active = true
         System.getProperty("mochila.sync.port")?.toIntOrNull()?.takeIf { it in 1..65535 }?.let { E2e.listenPort = it }
         System.getProperty("mochila.sync.endpoint")?.let { parseEndpoint(it) }?.let { E2e.endpoint = it }
+        System.getProperty("mochila.sync.peerEndpoint")?.let { parseEndpoint(it) }?.let { E2e.peerEndpoint = it }
         System.getProperty("mochila.sync.freeMB")?.toLongOrNull()?.let { freeSpace?.override = it * 1_000_000 }
         System.getProperty("mochila.sync.diagnostics")?.takeIf { it.isNotEmpty() }?.let { E2e.diagnostics = it }
     }
