@@ -117,6 +117,9 @@ property `mochila.sync.e2e`, set by the step test before the activity starts).
   at `127.0.0.1:<host port>` from the Mac and simulators and at `10.0.2.2:<host port>` from the other emulator. Real
   mDNS between emulators and the host is not exercised.
 - **Free space**: `--free-mb N` sets `MOCHILA_SYNC_FREE_MB` / `mochila.sync.freeMB`.
+- **Identity across a restart** (Apple sides): `MOCHILA_SYNC_KEY_DIR` names a folder next to the throwaway library
+  where the app keeps its sync key, so the offline-conflict restart keeps the pairing (a UI-test launch otherwise
+  keeps the key in memory and comes back as a device with a changed key).
 - **Diagnostics**: `MOCHILA_SYNC_DIAGNOSTICS` / `mochila.sync.diagnostics` names a file where the controller appends its
   redacted diagnostics lines (SyncDiagnostics). The zero-bytes check reads `bytesIn=` and `bytesOut=` from the last
   `sync session …` line (the SyncSessionSummary counters); without such a line the check is **blocked**, not passed.

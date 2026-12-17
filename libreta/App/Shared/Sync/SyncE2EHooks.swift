@@ -11,7 +11,10 @@ import MochilaSyncNet
 ///   emulator behind NAT), remembered for every trusted peer;
 /// - `MOCHILA_SYNC_PORT=<n>`: a fixed listener port, so the harness can forward it;
 /// - `MOCHILA_SYNC_FREE_MB=<n>`: the free space this device reports (the screens read the same variable);
-/// - `MOCHILA_SYNC_DIAGNOSTICS=<file>`: append the redacted diagnostics lines to this file.
+/// - `MOCHILA_SYNC_DIAGNOSTICS=<file>`: append the redacted diagnostics lines to this file;
+/// - `MOCHILA_SYNC_KEY_DIR=<dir>`: keep the device identity in this folder instead of memory, so the app restarted by
+///   the harness (the offline-conflict restart) keeps its pairing; without it a UI-test launch gets a new key and the
+///   peer sees a changed key.
 /// These are the names sync/e2e sets (sync/e2e/README.md); the `MOCHILA_SYNC_E2E_*` spellings stay accepted as aliases.
 /// Reading the displayed QR and injecting a scanned one are hooks of the shared screens (SyncAccessibilityID.pairQR
 /// value and e2eQRInput).
@@ -32,6 +35,11 @@ enum SyncE2EHooks {
         }
         if let mb = env["MOCHILA_SYNC_FREE_MB"].flatMap(Int.init) {
             deps.freeSpace = SyncFreeSpaceOverride(base: deps.freeSpace, override: mb * 1_000_000)
+        }
+        if let dir = env["MOCHILA_SYNC_KEY_DIR"], !dir.isEmpty {
+            let url = URL(fileURLWithPath: dir, isDirectory: true)
+            try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            deps.identity = SyncKeyStorageIdentityProvider(storage: SyncFileKeyStorage(directory: url))
         }
         if let path = env["MOCHILA_SYNC_DIAGNOSTICS"] ?? env["MOCHILA_SYNC_E2E_DIAGNOSTICS"] {
             let url = URL(fileURLWithPath: path)
