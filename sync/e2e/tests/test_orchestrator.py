@@ -104,6 +104,38 @@ class BridgeTests(unittest.TestCase):
             o.AdbSide("android", o.APPS["libreta"], net, Path(d), "A=android", "adb", [])
 
 
+class AdbTimeoutTests(unittest.TestCase):
+    """A wedged emulator (adb never answers) fails the direction quickly instead of hanging the run with its locks."""
+
+    def setUp(self):
+        self.saved = o.ADB_TIMEOUT
+        o.ADB_TIMEOUT = 0.5
+
+    def tearDown(self):
+        o.ADB_TIMEOUT = self.saved
+
+    def side(self, d: Path) -> "o.AdbSide":
+        adb = d / "adb"
+        adb.write_text("#!/bin/bash\nexec sleep 30\n")
+        adb.chmod(0o755)
+        return o.AdbSide("android", o.APPS["libreta"], o.SideNet("android", 1, 2, "emulator-5598"), d, "A=android",
+                         str(adb), [])
+
+    def test_run_as_exec_out_and_forward_are_bounded(self):
+        import time
+        with tempfile.TemporaryDirectory() as d:
+            side = self.side(Path(d))
+            for call in (lambda: side._run_as("true"), lambda: side._get("files/x"),
+                         lambda: side._adb("forward", "tcp:1", "tcp:2")):
+                started = time.monotonic()
+                with self.assertRaises(o.HarnessError) as e:
+                    call()
+                self.assertLess(time.monotonic() - started, 10)
+                self.assertIn("did not answer", str(e.exception))
+            # Best-effort cleanup calls (check=False) do not raise, so teardown proceeds.
+            self.assertEqual(side._adb("forward", "--remove", "tcp:1", check=False), b"")
+
+
 class RedactionAndCountersTests(unittest.TestCase):
     def test_redact(self):
         text = ("pin 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08 doc "

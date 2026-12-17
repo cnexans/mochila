@@ -49,6 +49,7 @@ GUI_LOCK = Path("/private/tmp/lienzo-ui.lock")
 # The sandboxed macOS UI test runner may only touch /private/tmp: exchange directories and libraries live there.
 EXCHANGE_ROOT = Path("/private/tmp")
 FORBIDDEN_SERIALS = {"emulator-5554"}  # the user's emulator (lecturas_e2e); never touched.
+ADB_TIMEOUT = 90.0  # seconds for one adb call (run-as, exec-out, forward); a silent emulator fails the direction
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Apps, pairs, platforms
@@ -612,8 +613,23 @@ class AdbSide(Side):
         self.driver = driver
         self.proc: subprocess.Popen | None = None
 
+    def _call(self, argv: list[str], input: bytes | None = None) -> subprocess.CompletedProcess:
+        """Every adb call is bounded: an emulator that stops answering (full disk, wedged adbd) fails the direction
+        instead of hanging the run while it holds the GUI and emulator locks."""
+        try:
+            return subprocess.run([self.adb, "-s", self.net.serial, *argv], input=input, capture_output=True,
+                                  timeout=ADB_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            raise HarnessError(f"adb {' '.join(argv[:3])} did not answer within {ADB_TIMEOUT:g} s "
+                               f"({self.net.serial} is not responding)", self.label) from None
+
     def _adb(self, *args, input: bytes | None = None, check=True) -> bytes:
-        r = subprocess.run([self.adb, "-s", self.net.serial, *args], input=input, capture_output=True)
+        try:
+            r = self._call(list(args), input=input)
+        except HarnessError:
+            if check:
+                raise
+            return b""  # best-effort cleanup (forward --remove, force-stop): teardown goes on
         if check and r.returncode != 0:
             raise HarnessError(f"adb {' '.join(args[:3])} failed: {r.stderr.decode(errors='replace')[:200]}", self.label)
         return r.stdout
@@ -626,8 +642,7 @@ class AdbSide(Side):
         self._run_as(f"mkdir -p {self.DIR} && echo {b64} | base64 -d > {self.DIR}/{name}.tmp && mv {self.DIR}/{name}.tmp {self.DIR}/{name}")
 
     def _get(self, path: str) -> bytes | None:
-        r = subprocess.run([self.adb, "-s", self.net.serial, "exec-out", "run-as", self.app.android_package, "cat", path],
-                           capture_output=True)
+        r = self._call(["exec-out", "run-as", self.app.android_package, "cat", path])
         return r.stdout if r.returncode == 0 and not r.stdout.startswith(b"cat:") else None
 
     def start(self, config):
