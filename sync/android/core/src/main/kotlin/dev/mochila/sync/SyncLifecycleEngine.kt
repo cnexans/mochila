@@ -64,6 +64,11 @@ data class SyncLifecycleConfiguration(
     /** 0 picks a free port; the e2e harness fixes it for emulator NAT forwarding (Debug only). */
     val listenPort: Int = 0,
     val manualTimeoutMillis: Long = 60_000,
+    /**
+     * A discovery event does not start a round with a peer reached successfully this recently: NSD reports the same
+     * service again and again on a stable LAN, and local edits and incoming rounds have their own triggers.
+     */
+    val discoveryQuietMillis: Long = 60_000,
 )
 
 class SyncLifecycleEngine(
@@ -99,6 +104,10 @@ class SyncLifecycleEngine(
         var retry: SyncCancellable? = null
         /** Whether the last round with this peer (either direction) ran; null before the first attempt. */
         var reached: Boolean? = null
+        /** When the last successful round with this peer ended (engine clock). */
+        var lastSuccess: Long? = null
+        /** A known endpoint of this peer failed key verification and nothing succeeded since (Swift twin). */
+        var keyChanged = false
     }
 
     private enum class Outcome { SUCCESS, FAILURE, NOT_FOUND }
@@ -140,6 +149,9 @@ class SyncLifecycleEngine(
      * succeeded since: the UI shows «Sin conexión» with the last contact instead of claiming it is current.
      */
     fun isUnreachable(peer: Sha256Hex): Boolean = lock.withLock { peers[peer]?.reached == false }
+
+    /** True when an endpoint known to belong to this peer failed key verification and nothing has succeeded since. */
+    fun hasKeyChanged(peer: Sha256Hex): Boolean = lock.withLock { peers[peer]?.keyChanged ?: false }
 
     override fun handle(event: SyncLifecycleEvent) {
         lock.withLock {
@@ -430,6 +442,11 @@ class SyncLifecycleEngine(
         if (st.paused && !inManualEncounter(pin)) return
         val trigger = if (inManualEncounter(pin)) SyncRoundTrigger.MANUAL else requested
         val p = peers.getOrPut(pin) { Peer() }
+        val quiet = p.lastSuccess?.let { clock.nowMillis - it < configuration.discoveryQuietMillis } ?: false
+        if (requested == SyncRoundTrigger.DISCOVERY && quiet && !inManualEncounter(pin)) {
+            log("skipped", "peer" to SyncDiagnosticValue.Peer(pin), "trigger" to code(requested.wire))
+            return
+        }
         if (p.connection != null) {
             if (p.pending == null || trigger == SyncRoundTrigger.MANUAL) p.pending = trigger
             return
@@ -444,6 +461,9 @@ class SyncLifecycleEngine(
         }
         val candidates = candidates(pin)
         if (candidates.isEmpty()) return
+        val known = candidates.indices.filter { i ->
+            candidates[i].first?.let { aliasPins[it] == pin } ?: false || candidates[i].second == endpoints[pin]
+        }.toSet()
         p.retry?.cancel()
         p.retry = null
         p.pending = null
@@ -458,14 +478,16 @@ class SyncLifecycleEngine(
             var transport: SyncTransport? = null
             var via: Pair<String?, SyncEndpoint>? = null
             var reached = false
-            for (candidate in candidates) {
+            var keyChanged = false
+            for ((i, candidate) in candidates.withIndex()) {
                 if (connection.cancelled) break
                 try {
                     transport = connector.connect(candidate.second, pin)
                     via = candidate
                     break
                 } catch (e: SyncTransportException.UntrustedPeer) {
-                    // Another device's service: not a failure of this peer.
+                    // Another device's service is not a failure of this peer; this peer's own endpoint is.
+                    if (i in known) keyChanged = true
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -473,7 +495,8 @@ class SyncLifecycleEngine(
                 }
             }
             if (transport == null || via == null) {
-                finished(connection, pin, if (reached) Outcome.FAILURE else Outcome.NOT_FOUND)
+                if (keyChanged) markKeyChanged(pin)
+                finished(connection, pin, if (reached || keyChanged) Outcome.FAILURE else Outcome.NOT_FOUND)
                 return@launch
             }
             if (!attach(transport, connection, pin, via.first, via.second)) {
@@ -510,6 +533,16 @@ class SyncLifecycleEngine(
             true
         }
 
+    private fun markKeyChanged(pin: Sha256Hex) {
+        lock.withLock {
+            val p = peers[pin] ?: return
+            if (p.keyChanged) return
+            p.keyChanged = true
+            log("key", "peer" to SyncDiagnosticValue.Peer(pin), "changed" to SyncDiagnosticValue.Flag(true))
+            notifyChange()
+        }
+    }
+
     private fun finished(connection: Connection, pin: Sha256Hex, outcome: Outcome) {
         lock.withLock {
             val p = peers[pin] ?: return
@@ -521,6 +554,8 @@ class SyncLifecycleEngine(
                 Outcome.SUCCESS -> {
                     p.failures = 0
                     p.notBefore = 0
+                    p.lastSuccess = clock.nowMillis
+                    p.keyChanged = false
                 }
                 Outcome.FAILURE -> {
                     p.failures += 1

@@ -15,6 +15,10 @@ public final class SyncFakeAdapter: SyncAdapter {
     public var supportedTypes: [String]
     /// Throws from inside `apply`, as a crash before commit would.
     public var failApply = false
+    /// Tests: other documents a deletion of the key also affects (a container's subtree).
+    public var deleteAffects: [WireUUID: [WireUUID]] = [:]
+    /// Tests: leave deleted documents out of `documents(in:)`, as an adapter that lists only live documents does.
+    public var hideDeleted = false
 
     public init(sql: SyncSQL, library: WireUUID, supportedTypes: [String] = SyncFakeAdapter.allTypes) throws {
         self.sql = sql
@@ -124,7 +128,8 @@ public final class SyncFakeAdapter: SyncAdapter {
     public func documents(in roots: [SyncMessage.SubscribeRoot]) throws -> [WireUUID] {
         let ids = Set(roots.map(\.id))
         let recursive = Set(roots.filter(\.recursive).map(\.id))
-        return try sql.query("SELECT doc, library FROM fake_docs ORDER BY doc").compactMap { row in
+        let filter = hideDeleted ? " WHERE deleted = 0" : ""
+        return try sql.query("SELECT doc, library FROM fake_docs\(filter) ORDER BY doc").compactMap { row in
             guard let doc = row.text("doc").flatMap(WireUUID.init), let lib = row.text("library").flatMap(WireUUID.init) else {
                 return nil
             }
@@ -161,7 +166,8 @@ public final class SyncFakeAdapter: SyncAdapter {
         var payloads: [SHA256Hex: Data] = [:]
         if row.int("deleted") == 1 {
             manifest = SyncManifest(adapter: adapterVersion, app: app, doc: doc, rev: rev, author: author, parents: parents,
-                                    kind: .delete, root: nil, records: [], affected: [doc], group: nil)
+                                    kind: .delete, root: nil, records: [], affected: Array(Set([doc] + (deleteAffects[doc] ?? []))).sorted(),
+                                    group: nil)
         } else {
             var records: [SyncRecordDescriptor] = []
             for r in try sql.query("SELECT id, type, hash, payload, asset FROM fake_records WHERE doc = ? ORDER BY id",
@@ -265,9 +271,8 @@ public final class SyncFakeAdapter: SyncAdapter {
 
     // MARK: Review and trash (M25 and later)
 
-    public func storeReviewInput(_ revision: SyncStagedRevision, review: SyncReviewRecord) throws {
-        throw SyncNotImplemented("fake review")
-    }
+    /// The fake keeps no review payloads: the ledger's manifest and revision are its whole review input.
+    public func storeReviewInput(_ revision: SyncStagedRevision, review: SyncReviewRecord) throws {}
 
     public func reviewPreview(_ review: SyncReviewRecord) throws -> SyncReviewPreview {
         SyncReviewPreview(title: try title(doc: review.doc) ?? "", localSummary: "", remoteSummary: "")

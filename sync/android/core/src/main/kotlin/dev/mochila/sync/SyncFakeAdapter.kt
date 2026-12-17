@@ -22,6 +22,12 @@ class SyncFakeAdapter(val sql: SyncSql, val library: WireUuid, override var supp
     /** Throws from inside [apply], as a crash before commit would. */
     var failApply = false
 
+    /** Tests: other documents a deletion of the key also affects (a container's subtree). */
+    var deleteAffects: Map<WireUuid, List<WireUuid>> = emptyMap()
+
+    /** Tests: leave deleted documents out of [documents], as an adapter that lists only live documents does. */
+    var hideDeleted = false
+
     init {
         sql.execute("CREATE TABLE IF NOT EXISTS fake_docs (doc TEXT PRIMARY KEY, library TEXT NOT NULL, title TEXT NOT NULL, deleted INTEGER NOT NULL, dirty INTEGER NOT NULL, exported INTEGER NOT NULL)")
         sql.execute("CREATE TABLE IF NOT EXISTS fake_records (doc TEXT NOT NULL, id TEXT NOT NULL, type TEXT NOT NULL, hash TEXT NOT NULL, payload BLOB NOT NULL, asset TEXT, PRIMARY KEY (doc, id))")
@@ -101,7 +107,8 @@ class SyncFakeAdapter(val sql: SyncSql, val library: WireUuid, override var supp
     override fun documents(roots: List<SyncMessage.SubscribeRoot>): List<WireUuid> {
         val ids = roots.map { it.id }.toSet()
         val recursive = roots.filter { it.recursive }.map { it.id }.toSet()
-        return sql.query("SELECT doc, library FROM fake_docs ORDER BY doc").mapNotNull { row ->
+        val filter = if (hideDeleted) " WHERE deleted = 0" else ""
+        return sql.query("SELECT doc, library FROM fake_docs$filter ORDER BY doc").mapNotNull { row ->
             val doc = row.text("doc")?.let(WireUuid::parse) ?: return@mapNotNull null
             val lib = row.text("library")?.let(WireUuid::parse) ?: return@mapNotNull null
             if (doc in ids || lib in recursive) doc else null
@@ -129,7 +136,8 @@ class SyncFakeAdapter(val sql: SyncSql, val library: WireUuid, override var supp
         val payloads = HashMap<Sha256Hex, ByteArray>()
         val manifest = if (row.long("deleted") == 1L) {
             SyncManifest(adapter = adapterVersion, app = app, doc = doc, rev = rev, author = author, parents = parents,
-                kind = SyncHeadKind.DELETE, root = null, records = emptyList(), affected = listOf(doc), group = null)
+                kind = SyncHeadKind.DELETE, root = null, records = emptyList(),
+                affected = (listOf(doc) + deleteAffects[doc].orEmpty()).toSet().sorted(), group = null)
         } else {
             val records = sql.query("SELECT id, type, hash, payload, asset FROM fake_records WHERE doc = ? ORDER BY id", listOf(t(doc))).mapNotNull { r ->
                 val id = r.text("id")?.let(WireUuid::parse) ?: return@mapNotNull null
@@ -218,7 +226,8 @@ class SyncFakeAdapter(val sql: SyncSql, val library: WireUuid, override var supp
 
     // Review and trash (M25 and later)
 
-    override fun storeReviewInput(revision: SyncStagedRevision, review: SyncReviewRecord) = throw SyncNotImplemented("fake review")
+    /** The fake keeps no review payloads: the ledger's manifest and revision are its whole review input. */
+    override fun storeReviewInput(revision: SyncStagedRevision, review: SyncReviewRecord) {}
     override fun reviewPreview(review: SyncReviewRecord) = SyncReviewPreview(title(review.doc) ?: "", "", "")
     /** Keeps the local document as it is (the fake stores no review inputs). */
     override fun resolve(review: SyncReviewRecord, choice: SyncReviewChoice, fork: WireUuid?) = Unit

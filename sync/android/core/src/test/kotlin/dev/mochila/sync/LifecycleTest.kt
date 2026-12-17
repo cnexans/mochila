@@ -64,6 +64,51 @@ class LifecycleTest {
             get() = listOf(discovery.count("browse"), discovery.count("advertise"), connector.listenCalls, connector.connectCalls, runner.total)
     }
 
+    /** RFC «Never accept a changed key silently»: this peer's own endpoint presenting another key is surfaced. */
+    @Test
+    fun aKnownEndpointPresentingAnotherKeyIsReportedAsAKeyChange() {
+        val h = Harness()
+        h.engine.setConsent(true)
+        h.engine.handle(SyncLifecycleEvent.Foreground)
+        eventually { h.discovery.count("advertise") == 1 }
+        h.peerAppears(PEER_A)
+        eventually { h.runner.total == 1 }
+        h.peerAppears(PEER_B, 7000)
+        settle()
+        assertFalse("another device's service is not a key change", h.engine.hasKeyChanged(PEER_A))
+        h.connector.reachable[SyncEndpoint(h.network.host, 7001)] = STRANGER
+        h.engine.handle(SyncLifecycleEvent.ManualSync(PEER_A))
+        eventually { h.engine.hasKeyChanged(PEER_A) }
+        assertEquals(1, h.runner.total)
+        assertTrue(h.lines.any { it.contains("key") })
+        h.connector.reachable[SyncEndpoint(h.network.host, 7001)] = PEER_A
+        h.engine.handle(SyncLifecycleEvent.ManualSync(PEER_A))
+        eventually { h.runner.total == 2 }
+        eventually { !h.engine.hasKeyChanged(PEER_A) }
+    }
+
+    /** Lienzo ipad-android: NSD «found» repeats on a stable LAN; each started a full empty round. */
+    @Test
+    fun repeatedDiscoveryOfARecentlyReachedPeerStartsNoNewRound() {
+        val h = Harness()
+        h.engine.setConsent(true)
+        h.engine.handle(SyncLifecycleEvent.Foreground)
+        eventually { h.discovery.count("advertise") == 1 }
+        h.peerAppears(PEER_A)
+        eventually { h.runner.total == 1 }
+        settle()
+        h.peerAppears(PEER_A, 7002)
+        h.peerAppears(PEER_A, 7003)
+        settle()
+        assertEquals("discovery right after a successful round is quiet", 1, h.runner.total)
+        h.engine.handle(SyncLifecycleEvent.DurableWrite)
+        h.clock.advance(2_000)
+        eventually { h.runner.total == 2 }
+        h.clock.advance(60_000)
+        h.peerAppears(PEER_A, 7004)
+        eventually { h.runner.total == 3 }
+    }
+
     @Test
     fun zeroNetworkActivityBeforeConsent() {
         val h = Harness()

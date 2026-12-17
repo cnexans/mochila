@@ -148,6 +148,15 @@ internal class SessionRunner(
     private var bytesOut = 0L
     private lateinit var staging: SyncFileStaging
 
+    /** Documents an apply of this round changed as a side effect, with the generation right after that apply. */
+    private val sideEffects = HashMap<WireUuid, Long>()
+
+    /** True when every change to [doc] since the capture cursor came from applies of this round. */
+    private fun onlySideEffects(doc: WireUuid): Boolean {
+        val g = sideEffects[doc] ?: return false
+        return doc !in adapter.changes(g).documents
+    }
+
     private fun event(e: SyncSessionEvent) = ctx.hooks.event(e)
 
     private fun summary(end: SyncSessionSummary.End) = SyncSessionSummary(end, sent.toMap(), received.toMap(), bytesIn, bytesOut)
@@ -287,18 +296,27 @@ internal class SessionRunner(
         send(SyncMessage.Planned(epoch))
         while (!peerPlanned) handlePlanning(message(SyncSessionState.PLANS))
         event(SyncSessionEvent.Phase(SyncSessionPhase.CAPACITY))
-        if (capacity()) {
-            event(SyncSessionEvent.Phase(SyncSessionPhase.TRANSFER))
-            val queue: List<Pair<WireUuid, Boolean>> = if (transport.role == SyncRole.INITIATOR) {
-                mine.map { it.plan.id to true } + peerPlans.map { it.plan.id to false }
-            } else {
-                peerPlans.map { it.plan.id to false } + mine.map { it.plan.id to true }
-            }
-            for ((id, outgoing) in queue) {
-                if (outgoing) serve(mine.first { it.plan.id == id }) else fetch(peerPlans.first { it.plan.id == id })
-            }
-            dropStalePending()
+        capacity()
+        // WIRE «Capacity estimate» 4: plans this device cannot fit are answered ERROR(NO_SPACE, plan) in queue order.
+        event(SyncSessionEvent.Phase(SyncSessionPhase.TRANSFER))
+        val queue: List<Pair<WireUuid, Boolean>> = if (transport.role == SyncRole.INITIATOR) {
+            mine.map { it.plan.id to true } + peerPlans.map { it.plan.id to false }
+        } else {
+            peerPlans.map { it.plan.id to false } + mine.map { it.plan.id to true }
         }
+        for ((id, outgoing) in queue) {
+            if (outgoing) {
+                serve(mine.first { it.plan.id == id })
+            } else if (id in deferred) {
+                val p = peerPlans.first { it.plan.id == id }.plan
+                send(SyncMessage.ErrorReport(SyncErrorCode.NO_SPACE, id))
+                event(SyncSessionEvent.Error(SyncErrorCode.NO_SPACE, id))
+                outcome(p, SyncPlanDirection.INCOMING, SyncReceiptOutcome.Rejected(SyncErrorCode.NO_SPACE))
+            } else {
+                fetch(peerPlans.first { it.plan.id == id })
+            }
+        }
+        dropStalePending()
         finish(epoch)
     }
 
@@ -338,10 +356,15 @@ internal class SessionRunner(
     }
 
     /** Exports [doc] as a new head unless its content equals the current head. True when it saved one. */
-    private fun capture(doc: WireUuid, author: WireUuid): Boolean {
+    private fun capture(doc: WireUuid, author: WireUuid, converged: SyncManifest? = null): Boolean {
         val head = store.heads(doc).firstOrNull()
         val exported = adapter.export(doc, session.ids(), listOfNotNull(head?.rev), author, SyncVisibility(setOf(doc)))
         val m = exported.manifest
+        // A local change whose content already equals the incoming revision (a side effect of applying another document
+        // of this round) is not a concurrent edit: nothing is captured and the incoming revision applies.
+        if (converged != null && converged.kind == m.kind && converged.root == m.root && converged.records == m.records &&
+            converged.affected == m.affected && converged.group == m.group
+        ) return false
         if (head != null) {
             val old = store.manifest(head.digest)?.let { runCatching { SyncManifestCodec.decode(it, null) }.getOrNull() }
             if (old != null && old.kind == m.kind && old.root == m.root && old.records == m.records && old.affected == m.affected &&
@@ -379,7 +402,23 @@ internal class SessionRunner(
 
     companion object {
         const val PAGE = 200
+
+        /** Most entries one list may accumulate from the peer (Swift twin documents it). */
+        const val MAX_LIST_ENTRIES = 100_000
+
+        /** Each root is named in [other], recursive there whenever it is recursive here (never widened). */
+        fun coveredByName(list: List<SyncMessage.SubscribeRoot>, other: List<SyncMessage.SubscribeRoot>): Boolean {
+            val recursive = HashMap<WireUuid, Boolean>()
+            for (o in other) recursive[o.id] = (recursive[o.id] ?: false) || o.recursive
+            return list.all { r -> recursive[r.id]?.let { it || !r.recursive } ?: false }
+        }
+
+        /** Most WANT_HISTORY requests outstanding at once. */
+        const val HISTORY_WINDOW = 64
         private val CAPTURE_LOCK = Any()
+
+        /** Saturating sum of announced object lengths: a hostile total never wraps. */
+        fun total(objects: List<SyncMessage.ObjectEntry>): Long = objects.fold(0L) { a, o -> SyncDefaultCapacityEstimator.add(a, o.bytes) }
         private val BINARY_INTERRUPTS = setOf(SyncMessageType.END, SyncMessageType.ERROR, SyncMessageType.CANCEL, SyncMessageType.SCOPE)
 
         fun effective(g: SyncGrant): List<SyncMessage.SubscribeRoot> {
@@ -402,6 +441,7 @@ internal class SessionRunner(
             val list = entries(p.outgoing)
             val ids = list.map { it.id }.toSet()
             val roots = p.outgoing.filter { it.id in ids }
+            proposedRoots[p.epoch] = roots
             pages(list).let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Roots(page, i == ps.size - 1)) } }
             pages(roots).let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Subscribe(p.epoch, page, i == ps.size - 1)) } }
             send(SyncMessage.Scope(p.epoch, SyncScopeState.PROPOSE))
@@ -426,11 +466,13 @@ internal class SessionRunner(
             when (val m = message(SyncSessionState.STATEMENT)) {
                 is SyncMessage.Roots -> {
                     if (rootsDone || sub != null || st.proposal != null || st.active != null) bad()
+                    if (rootEntries.size + m.entries.size > MAX_LIST_ENTRIES) bad()
                     rootEntries += m.entries
                     rootsDone = m.last
                 }
                 is SyncMessage.Subscribe -> {
                     if (subDone || (sub != null && sub.first != m.epoch)) bad()
+                    if ((sub?.second?.size ?: 0) + m.roots.size > MAX_LIST_ENTRIES) bad()
                     val roots = (sub?.second ?: emptyList()) + m.roots
                     sub = m.epoch to roots
                     subDone = m.last
@@ -492,11 +534,17 @@ internal class SessionRunner(
         save(g.copy(state = SyncGrantState.REVOKED, updatedAtMillis = session.clock.nowMillis()))
     }
 
-    private fun covered(list: List<SyncMessage.SubscribeRoot>, other: List<SyncMessage.SubscribeRoot>): Boolean {
-        val ids = other.map { it.id }.toSet()
-        val docs = adapter.documents(other).toSet()
-        return list.all { it.id in ids || it.id in docs }
-    }
+    /**
+     * Documents whose local head is a deletion and that this peer already acknowledged a revision of. An adapter may stop
+     * listing a deleted document under its roots; the deletion must still be compared and sent (and the peer's revisions
+     * for it compared, not refused as outside the scope), on both sides of the pair.
+     */
+    internal fun deletedShared(): Set<WireUuid> = store.sql.query(
+        "SELECT a.doc AS doc FROM mochila_sync_acks a JOIN mochila_sync_heads h ON h.doc = a.doc " +
+            "JOIN mochila_sync_revisions r ON r.doc = h.doc AND r.rev = h.rev WHERE a.peer = ? AND r.kind = 'delete'",
+        listOf(SyncSqlValue.Text(peer.value)),
+    ).mapNotNull { it.text("doc")?.let(WireUuid::parse) }.toSet()
+
 
     private suspend fun select(): Boolean {
         val grants = store.grants(peer)
@@ -525,6 +573,11 @@ internal class SessionRunner(
                 a0 != null && (theirs.approved == a0.epoch || theirs.proposal?.first == a0.epoch) -> proceed = true
                 a0 != null -> {
                     val mine = effective(a0)
+                    fun covered(list: List<SyncMessage.SubscribeRoot>, other: List<SyncMessage.SubscribeRoot>): Boolean {
+                        if (coveredByName(list, other)) return true
+                        val docs = adapter.documents(other).toSet()
+                        return list.all { coveredByName(listOf(it), other) || (!it.recursive && it.id in docs) }
+                    }
                     val mineCovered = covered(mine, t.second)
                     val theirsCovered = covered(t.second, mine)
                     if (mineCovered && (!theirsCovered || a0.epoch < t.first)) {
@@ -571,7 +624,7 @@ internal class SessionRunner(
                     send(SyncMessage.Scope(mine.epoch, SyncScopeState.ACTIVE))
                     val a = message(SyncSessionState.APPROVAL) as? SyncMessage.Scope ?: bad()
                     if (a.epoch != mine.epoch || a.state != SyncScopeState.ACTIVE) bad()
-                    adopt(SyncGrant(peer, mine.epoch, mine.outgoing, active?.incoming ?: mine.incoming, SyncGrantState.ACTIVE, now))
+                    adopt(SyncGrant(peer, mine.epoch, proposedRoots[mine.epoch] ?: mine.outgoing, active?.incoming ?: mine.incoming, SyncGrantState.ACTIVE, now))
                     proceed = true
                 }
                 SyncScopeState.REVOKE -> {
@@ -615,7 +668,7 @@ internal class SessionRunner(
         epoch = agreed?.epoch
         if (proceed && agreed != null) {
             scopeRoots = effective(agreed)
-            scopeDocs = adapter.documents(scopeRoots).toSet()
+            scopeDocs = adapter.documents(scopeRoots).toSet() + deletedShared()
         }
         return proceed && agreed != null
     }
@@ -643,6 +696,7 @@ internal class SessionRunner(
         var done = false
         while (!done) {
             val h = message(SyncSessionState.HEADS) as? SyncMessage.Heads ?: throw SessionStop.Send(SyncErrorCode.PROTOCOL)
+            if (theirHeads.size + h.entries.size > MAX_LIST_ENTRIES) throw SessionStop.Send(SyncErrorCode.PROTOCOL)
             for (e in h.entries) {
                 if (theirHeads.containsKey(e.doc)) continue
                 if (e.doc !in scopeDocs && store.heads(e.doc).isNotEmpty()) continue
@@ -688,6 +742,8 @@ internal class SessionRunner(
 
     private suspend fun askHistory(requests: List<SyncMessage.WantHistory>) {
         for (r in requests) {
+            // At most HISTORY_WINDOW requests outstanding: replies are drained between windows (Swift twin).
+            while (outstanding.size >= HISTORY_WINDOW) handlePlanning(message(SyncSessionState.HISTORY))
             outstanding[r.rev] = r.doc
             send(r)
         }
@@ -745,7 +801,9 @@ internal class SessionRunner(
                 send(SyncMessage.History(m.doc, r.rev, r.parents, r.digest))
             }
             is SyncMessage.Plan -> {
-                if (openPlan != null || m.epoch != epoch || m.mode != SyncPlanMode.APPLY || peerPlans.any { it.plan.id == m.id } || peerPlanned) bad()
+                if (openPlan != null || m.epoch != epoch || (m.mode != SyncPlanMode.APPLY && m.base == null) || peerPlans.any { it.plan.id == m.id } || peerPlanned ||
+                    peerPlans.size >= MAX_LIST_ENTRIES
+                ) bad()
                 if (m.doc !in scopeDocs && (store.heads(m.doc).isNotEmpty() || !couldAdmitNew(m.doc))) {
                     throw SessionStop.Send(SyncErrorCode.UNAUTHORIZED)
                 }
@@ -753,14 +811,14 @@ internal class SessionRunner(
             }
             is SyncMessage.Objects -> {
                 val open = openPlan ?: bad()
-                if (open.plan.id != m.id) bad()
+                if (open.plan.id != m.id || open.objects.size + m.entries.size > MAX_LIST_ENTRIES) bad()
                 open.objects += m.entries
                 if (open.objects.map { it.hash }.toSet().size != open.objects.size) bad()
                 if (m.last) {
                     peerPlans += open
                     openPlan = null
                     event(SyncSessionEvent.Planned(open.plan.id, open.plan.doc, SyncPlanDirection.INCOMING, open.plan.mode,
-                        open.objects.sumOf { it.bytes }))
+                        total(open.objects)))
                 }
             }
             is SyncMessage.Planned -> {
@@ -802,8 +860,15 @@ internal class SessionRunner(
             sizes.remove(head.digest)
             val objects = listOf(SyncMessage.ObjectEntry(head.digest, bytes.size.toLong())) +
                 sizes.keys.sorted().map { SyncMessage.ObjectEntry(it, sizes[it]!!) }
-            val plan = SyncMessage.Plan(SyncIds.plan(author, d, base, head.rev, SyncPlanMode.APPLY), d, base, head.rev, epoch, head.digest,
-                bytes.size.toLong(), manifest.requiredTypes, SyncPlanMode.APPLY)
+            // Divergence or an unverifiable base goes to review on both sides (Swift twin documents it).
+            val r = relation[d]
+            val mode = if (base != null && (r is SyncRevisionRelation.Divergent || r is SyncRevisionRelation.UnknownBase)) {
+                SyncPlanMode.REVIEW
+            } else {
+                SyncPlanMode.APPLY
+            }
+            val plan = SyncMessage.Plan(SyncIds.plan(author, d, base, head.rev, mode), d, base, head.rev, epoch, head.digest,
+                bytes.size.toLong(), manifest.requiredTypes, mode)
             if (objects.any { it.bytes > peerMaxBytes }) {
                 // The peer announced a smaller object limit: never offer it; report it locally instead.
                 outcome(plan, SyncPlanDirection.OUTGOING, SyncReceiptOutcome.Rejected(SyncErrorCode.INVALID_OBJECT))
@@ -815,7 +880,7 @@ internal class SessionRunner(
             send(p.plan)
             pages(p.objects).let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Objects(p.plan.id, page, i == ps.size - 1)) } }
             (store as? SqlSyncStore)?.savePlan(SyncStoredPlan(p.plan, peer, SyncPlanDirection.OUTGOING, "queued"))
-            event(SyncSessionEvent.Planned(p.plan.id, p.plan.doc, SyncPlanDirection.OUTGOING, SyncPlanMode.APPLY, p.objects.sumOf { it.bytes }))
+            event(SyncSessionEvent.Planned(p.plan.id, p.plan.doc, SyncPlanDirection.OUTGOING, p.plan.mode, total(p.objects)))
         }
         return out
     }
@@ -826,17 +891,26 @@ internal class SessionRunner(
         return if (staging.stagedLength(hash) >= t.received) t.received else 0
     }
 
-    private suspend fun capacity(): Boolean {
-        val epoch = this.epoch ?: return false
-        val costs = peerPlans.map { p -> SyncPlanCost(p.plan.id, p.objects, SyncApplyCost(0, 0, p.objects.sumOf { it.bytes })) }
+    /** Incoming plans this device cannot fit now (offer order, WIRE «Capacity estimate» 4). */
+    private var deferred: Set<WireUuid> = emptySet()
+
+    /** The roots each proposal of this round actually sent; on approval the proposer adopts exactly these. */
+    private val proposedRoots = HashMap<WireUuid, List<SyncMessage.SubscribeRoot>>()
+
+    /** Sends the whole batch's estimate (the UI's «Sin espacio» reads it) and decides which incoming plans fit. */
+    private suspend fun capacity() {
+        val epoch = this.epoch ?: return
+        val costs = peerPlans.map { p -> SyncPlanCost(p.plan.id, p.objects, SyncApplyCost(0, 0, total(p.objects))) }
         val sizes = HashMap<Sha256Hex, Long>()
         peerPlans.forEach { p -> p.objects.forEach { sizes[it.hash] = it.bytes } }
-        val local = ctx.estimator.estimate(costs, { heldBytes(it, sizes[it] ?: 0) }, ctx.freeSpace.freeBytes())
+        val free = ctx.freeSpace.freeBytes()
+        val held = { h: Sha256Hex -> heldBytes(h, sizes[h] ?: 0) }
+        val local = ctx.estimator.estimate(costs, held, free)
+        deferred = if (local.ready) emptySet() else SyncCapacityFit.fit(costs, ctx.estimator, held, free).deferred.toSet()
         send(local.capacity(epoch))
         val remote = message(SyncSessionState.CAPACITY) as? SyncMessage.Capacity ?: throw SessionStop.Send(SyncErrorCode.PROTOCOL)
         if (remote.epoch != epoch) throw SessionStop.Send(SyncErrorCode.PROTOCOL)
         event(SyncSessionEvent.Capacity(local, remote))
-        return local.ready && remote.ready
     }
 
     // Transfer as sender
@@ -934,11 +1008,35 @@ internal class SessionRunner(
             SyncPlanDirection.INCOMING, r.outcome)
     }
 
+    /**
+     * A review-mode plan, checked as an apply plan: the ledger stores the remote input, manifest, revision, the review
+     * (ready) and the STORED receipt in one transaction; heads and the acknowledged cursor do not move.
+     */
+    private suspend fun storeReview(p: SyncMessage.Plan, staged: SyncStagedRevision, closure: Collection<Sha256Hex>) {
+        val receipt = try {
+            synchronized(CAPTURE_LOCK) { SyncReviewLedger(store, adapter, session.clock::nowMillis).storeRemoteInput(p, staged) }
+        } catch (e: SyncAdapterException) {
+            throw PlanFailure(e.code)
+        } catch (e: SyncReconcileException) {
+            throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
+        }
+        val done = closure.toSet() + p.manifestHash
+        store.pendingTransfers(peer).filter { it.plan == p.id || it.hash in done }.forEach { store.removePendingTransfer(it.plan, it.hash) }
+        for (hash in done) staging.remove(hash)
+        store.reviews().firstOrNull { it.doc == p.doc && it.peer == peer && it.remoteHead == p.head }?.let {
+            event(SyncSessionEvent.ReviewOpened(it.id, p.doc))
+        }
+        inFlight = null
+        reply(receipt)
+    }
+
     private suspend fun receivePlan(ip: IncomingPlan) {
         val p = ip.plan
         store.receipt(p.id)?.let { r ->
             if (r.peer != peer || r.doc != p.doc || r.head != p.head || r.manifestHash != p.manifestHash) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
-            if (r.outcome !is SyncReceiptOutcome.Rejected) return reply(r)
+            // Committed and stored replay; a conflict or a rejection is decided again against this round's heads
+            // (RFC «Compare current heads again after replay») and the new outcome replaces the receipt.
+            if (r.outcome == SyncReceiptOutcome.Committed || r.outcome == SyncReceiptOutcome.Stored) return reply(r)
         }
         val admission = this.admission ?: throw SessionStop.Send(SyncErrorCode.PROTOCOL)
         if (admission.checkPlan(p.requiredTypes, SyncPlanDirection.INCOMING) != null) throw PlanFailure(SyncErrorCode.UNSUPPORTED_TYPE)
@@ -947,7 +1045,8 @@ internal class SessionRunner(
         if (advertised == null || advertised.rev != p.head || advertised.digest != p.manifestHash) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
         val head = store.heads(p.doc).firstOrNull()
         if (head?.rev != p.base) throw PlanFailure(SyncErrorCode.STALE_BASE)
-        if (head != null && relation[p.doc] != SyncRevisionRelation.Ancestor) {
+        val review = p.mode == SyncPlanMode.REVIEW
+        if (head != null && !review && relation[p.doc] != SyncRevisionRelation.Ancestor) {
             val r = SyncStoredReceipt(peer = peer, plan = p.id, doc = p.doc, head = p.head, manifestHash = p.manifestHash,
                 outcome = SyncReceiptOutcome.Conflict(listOf(head.rev, p.head)), atMillis = session.clock.nowMillis())
             store.saveReceipt(r)
@@ -967,7 +1066,7 @@ internal class SessionRunner(
             if (it.parents != manifest.parents || it.digest != p.manifestHash) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
         }
         if (head == null && p.doc !in scopeDocs && !adapter.admitsNew(manifest, scopeRoots)) throw SessionStop.Send(SyncErrorCode.UNAUTHORIZED)
-        if (head != null && manifest.kind == SyncHeadKind.DELETE && !subtreeMayBeTrashed(manifest)) {
+        if (head != null && !review && manifest.kind == SyncHeadKind.DELETE && !subtreeMayBeTrashed(manifest)) {
             // Concurrent work below the deleted root: hold the whole deletion; apply nothing.
             val r = SyncStoredReceipt(peer = peer, plan = p.id, doc = p.doc, head = p.head, manifestHash = p.manifestHash,
                 outcome = SyncReceiptOutcome.Conflict(listOf(head.rev, p.head)), atMillis = session.clock.nowMillis())
@@ -994,6 +1093,7 @@ internal class SessionRunner(
         val check = ctx.estimator.estimate(listOf(SyncPlanCost(p.id, emptyList(), cost)), { 0 }, ctx.freeSpace.freeBytes())
         if (!check.ready) throw PlanFailure(SyncErrorCode.NO_SPACE)
         if (!epochStillActive()) stopForLocalScopeChange()
+        if (review) return storeReview(p, staged, closure.keys)
         val receipt = SyncStoredReceipt(p.id, peer, p.doc, p.head, p.manifestHash, SyncReceiptOutcome.Committed, session.clock.nowMillis())
         val author = store.installation()
         // RFC «Recheck authorization at commit» (Swift twin documents it): a document new to this device must lie in
@@ -1004,11 +1104,17 @@ internal class SessionRunner(
                 store.transaction {
                     if (store.heads(p.doc).firstOrNull()?.rev != p.base) return@transaction SyncApplyOutcome.STALE_BASE
                     // Recheck the destination generation under the write lock: a local edit since capture wins.
-                    if (p.doc in adapter.changes(store.generationCursor()).documents && capture(p.doc, author)) {
+                    // Changes that only applies of this round made (side effects) are not local edits.
+                    if (p.doc in adapter.changes(store.generationCursor()).documents && !onlySideEffects(p.doc) &&
+                        capture(p.doc, author, manifest)
+                    ) {
                         return@transaction SyncApplyOutcome.STALE_BASE
                     }
+                    val before = adapter.generation()
                     val o = adapter.apply(staged, p.base)
                     if (o != SyncApplyOutcome.APPLIED) return@transaction o
+                    val after = adapter.generation()
+                    for (d in adapter.changes(before).documents) if (d != p.doc) sideEffects[d] = after
                     if (manifest.root != null && p.doc !in adapter.documents(roots)) throw OutOfScope()
                     learned[p.doc]?.let { store.saveHistory(p.doc, it) }
                     store.saveRevision(SyncStoredRevision(p.doc, p.head, manifest.parents, p.manifestHash, manifest.kind, manifest.author))
@@ -1066,6 +1172,8 @@ internal class SessionRunner(
         if (prior != null && prior.bytes == size && staging.stagedLength(hash) >= prior.received) offset = prior.received
         for (attempt in 0 until 2) {
             if (!epochStillActive()) stopForLocalScopeChange()
+            // Recheck before writing (RFC «Space reservation»): the volume may have filled since CAPACITY.
+            if (ctx.freeSpace.freeBytes() < size - offset) throw PlanFailure(SyncErrorCode.NO_SPACE)
             val file = staging.open(hash, offset)
             try {
                 send(SyncMessage.Want(hash, offset))
@@ -1079,6 +1187,8 @@ internal class SessionRunner(
                     when (val item = receive(SyncSessionState.FETCHING, binary = true)) {
                         is Incoming.Binary -> {
                             if (got + item.data.size > first.length) bad()
+                            // A local revocation stops the object mid-stream here too: SCOPE(revoke), then CANCEL.
+                            if (got > 0 && !epochStillActive()) stopForLocalScopeChange()
                             file.write(item.data)
                             got += item.data.size
                             store.savePendingTransfer(SyncPendingTransfer(p.id, peer, hash, size, minOf(size, offset + got)))

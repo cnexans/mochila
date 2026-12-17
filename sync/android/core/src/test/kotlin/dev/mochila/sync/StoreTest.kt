@@ -78,10 +78,15 @@ class StoreTest {
     fun receiptReplayAndReusedIdWithChangedFields() {
         val s = store()
         val r = SyncStoredReceipt(uuid("plan:1"), hash("peer"), uuid("doc:1"), uuid("rev:2"), hash("m2"),
-            SyncReceiptOutcome.Conflict(listOf(uuid("rev:1"), uuid("rev:2"))), 5000)
+            SyncReceiptOutcome.Committed, 5000)
         s.saveReceipt(r)
-        s.saveReceipt(r.copy(outcome = SyncReceiptOutcome.Committed))
+        s.saveReceipt(r.copy(outcome = SyncReceiptOutcome.Conflict(listOf(uuid("rev:1"), uuid("rev:2")))))
         assertEquals("a final outcome is kept on replay", r, s.receipt(r.plan))
+        // A conflict is not final (RFC «Compare current heads again after replay»): the next decision replaces it.
+        val held = r.copy(plan = uuid("plan:3"), outcome = SyncReceiptOutcome.Conflict(listOf(uuid("rev:1"), uuid("rev:2"))))
+        s.saveReceipt(held)
+        s.saveReceipt(held.copy(outcome = SyncReceiptOutcome.Committed))
+        assertEquals("a held plan may apply later", SyncReceiptOutcome.Committed, s.receipt(held.plan)?.outcome)
         val e = assertThrows(SyncStoreException::class.java) { s.saveReceipt(r.copy(manifestHash = hash("other"))) }
         assertEquals(SyncStoreException.Code.RECEIPT_MISMATCH, e.code)
         val rejected = r.copy(plan = uuid("plan:2"), outcome = SyncReceiptOutcome.Rejected(SyncErrorCode.UNSUPPORTED_TYPE))

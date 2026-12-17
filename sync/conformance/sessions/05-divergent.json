@@ -1,54 +1,16 @@
 {
- "name": "05-divergent",
- "description": "Concurrent edits: the receiver answers CONFLICT and keeps its head.",
- "setup": [
-  {
-   "epoch": "epoch:1",
-   "op": "grant"
-  },
-  {
-   "doc": "a1",
-   "op": "create",
-   "peer": "a",
-   "title": "Doc a1"
-  },
-  {
-   "doc": "a1",
-   "note": "note:a1",
-   "op": "note",
-   "peer": "a",
-   "text": "hola"
-  },
-  {
-   "op": "sync"
-  },
-  {
-   "doc": "a1",
-   "note": "note:a1",
-   "op": "note",
-   "peer": "a",
-   "text": "desde A"
-  },
-  {
-   "doc": "a1",
-   "note": "note:a1",
-   "op": "note",
-   "peer": "b",
-   "text": "desde B"
-  }
- ],
  "a": {
   "end": "done",
-  "outcomes": {
-   "received": [
-    "109a8758-40fb-e7dd-c9fe-33449018a07f conflict"
-   ],
-   "sent": [
-    "a1b09f07-10f3-c19c-f542-0f89f3d612c9 conflict"
-   ]
-  },
   "heads": {
    "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68": "84f1eaf0-d42b-bfe9-77d9-74159efa1dcb"
+  },
+  "outcomes": {
+   "received": [
+    "d601c86e-f3ad-0eeb-db28-32eb093725c7 stored"
+   ],
+   "sent": [
+    "7ed6bd73-dd8e-8d2c-331e-faba1117a369 stored"
+   ]
   },
   "sent": [
    {
@@ -129,9 +91,9 @@
      "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
      "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
      "head": "84f1eaf0-d42b-bfe9-77d9-74159efa1dcb",
-     "id": "a1b09f07-10f3-c19c-f542-0f89f3d612c9",
+     "id": "7ed6bd73-dd8e-8d2c-331e-faba1117a369",
      "manifestHash": "566db55413f6baee62062cd1bb9797da84f22391dcbfccb6f9573c3e2345c0e7",
-     "mode": "apply",
+     "mode": "review",
      "requiredTypes": [
       "fake.note.v1",
       "fake.root.v1"
@@ -155,7 +117,7 @@
        "hash": "924ef90e6ce8323eda00197e9734bcdd4edc621abfab1b4a84909451de803ce5"
       }
      ],
-     "id": "a1b09f07-10f3-c19c-f542-0f89f3d612c9",
+     "id": "7ed6bd73-dd8e-8d2c-331e-faba1117a369",
      "last": true,
      "type": "OBJECTS"
     }
@@ -178,12 +140,59 @@
    },
    {
     "json": {
-     "heads": [
-      "84f1eaf0-d42b-bfe9-77d9-74159efa1dcb",
-      "d04f5c05-2704-9839-ccb9-f751b18b4c9e"
-     ],
-     "id": "109a8758-40fb-e7dd-c9fe-33449018a07f",
-     "type": "CONFLICT"
+     "hash": "566db55413f6baee62062cd1bb9797da84f22391dcbfccb6f9573c3e2345c0e7",
+     "length": 673,
+     "offset": 0,
+     "type": "DATA"
+    }
+   },
+   {
+    "binary": "eyJhZGFwdGVyIjoxLCJhZmZlY3RlZCI6W10sImFwcCI6ImZha2UiLCJhdXRob3IiOiI2NDVmNmI3NS02MDY2LTU0MWYtZDQ2NC0yMzJiMGRjNjBjYjMiLCJkb2MiOiIwNTM3MmI5Yi00YmIzLTdiMTktMWYyYy1lODRkZDQ0YmJmNjgiLCJncm91cCI6bnVsbCwia2luZCI6InVwZGF0ZSIsInBhcmVudHMiOlsiM2EwZDY1MGItYjQ5My1jMmE4LWU1YjYtMWY1NzcwNGMwOTQ0Il0sInJlY29yZHMiOlt7ImFzc2V0cyI6W10sImJ5dGVzIjoxMTEsImhhc2giOiI2Nzc0YmFlMGYyNGQ4ZmVhNGNkNWIxMDY5MThiYTVhOTMzOTNhNjI1YjA4M2ViMjI3YzA2NWFlMWVlOWM5ZDkzIiwiaWQiOiIwNTM3MmI5Yi00YmIzLTdiMTktMWYyYy1lODRkZDQ0YmJmNjgiLCJyZWZzIjpbXSwidHlwZSI6ImZha2Uucm9vdC52MSJ9LHsiYXNzZXRzIjpbXSwiYnl0ZXMiOjYyLCJoYXNoIjoiOTI0ZWY5MGU2Y2U4MzIzZWRhMDAxOTdlOTczNGJjZGQ0ZWRjNjIxYWJmYWIxYjRhODQ5MDk0NTFkZTgwM2NlNSIsImlkIjoiNjliYmVhYTktNGQyZi0wOTFlLWZhMTEtZjYzNGE2NTIzN2Y4IiwicmVmcyI6W10sInR5cGUiOiJmYWtlLm5vdGUudjEifV0sInJldiI6Ijg0ZjFlYWYwLWQ0MmItYmZlOS03N2Q5LTc0MTU5ZWZhMWRjYiIsInJvb3QiOiIwNTM3MmI5Yi00YmIzLTdiMTktMWYyYy1lODRkZDQ0YmJmNjgiLCJ2IjoxfQ=="
+   },
+   {
+    "json": {
+     "hash": "566db55413f6baee62062cd1bb9797da84f22391dcbfccb6f9573c3e2345c0e7",
+     "type": "END"
+    }
+   },
+   {
+    "json": {
+     "hash": "924ef90e6ce8323eda00197e9734bcdd4edc621abfab1b4a84909451de803ce5",
+     "length": 62,
+     "offset": 0,
+     "type": "DATA"
+    }
+   },
+   {
+    "binary": "eyJpZCI6IjY5YmJlYWE5LTRkMmYtMDkxZS1mYTExLWY2MzRhNjUyMzdmOCIsInRleHQiOiJkZXNkZSBBIn0="
+   },
+   {
+    "json": {
+     "hash": "924ef90e6ce8323eda00197e9734bcdd4edc621abfab1b4a84909451de803ce5",
+     "type": "END"
+    }
+   },
+   {
+    "json": {
+     "hash": "db1194bea1f7be87e79d958ba5f4c0a7f678f2ff518f9975e4a907f2bdee7a27",
+     "offset": 0,
+     "type": "WANT"
+    }
+   },
+   {
+    "json": {
+     "hash": "b159918addce4d45ec21753230a776c343dff27130b02b13ad4c271ed35ecb13",
+     "offset": 0,
+     "type": "WANT"
+    }
+   },
+   {
+    "json": {
+     "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
+     "head": "d04f5c05-2704-9839-ccb9-f751b18b4c9e",
+     "id": "d601c86e-f3ad-0eeb-db28-32eb093725c7",
+     "manifestHash": "db1194bea1f7be87e79d958ba5f4c0a7f678f2ff518f9975e4a907f2bdee7a27",
+     "type": "STORED"
     }
    },
    {
@@ -196,16 +205,16 @@
  },
  "b": {
   "end": "done",
-  "outcomes": {
-   "received": [
-    "a1b09f07-10f3-c19c-f542-0f89f3d612c9 conflict"
-   ],
-   "sent": [
-    "109a8758-40fb-e7dd-c9fe-33449018a07f conflict"
-   ]
-  },
   "heads": {
    "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68": "d04f5c05-2704-9839-ccb9-f751b18b4c9e"
+  },
+  "outcomes": {
+   "received": [
+    "7ed6bd73-dd8e-8d2c-331e-faba1117a369 stored"
+   ],
+   "sent": [
+    "d601c86e-f3ad-0eeb-db28-32eb093725c7 stored"
+   ]
   },
   "sent": [
    {
@@ -286,9 +295,9 @@
      "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
      "epoch": "adde917b-aaf5-bf9f-2790-3190c0c63433",
      "head": "d04f5c05-2704-9839-ccb9-f751b18b4c9e",
-     "id": "109a8758-40fb-e7dd-c9fe-33449018a07f",
+     "id": "d601c86e-f3ad-0eeb-db28-32eb093725c7",
      "manifestHash": "db1194bea1f7be87e79d958ba5f4c0a7f678f2ff518f9975e4a907f2bdee7a27",
-     "mode": "apply",
+     "mode": "review",
      "requiredTypes": [
       "fake.note.v1",
       "fake.root.v1"
@@ -312,7 +321,7 @@
        "hash": "b159918addce4d45ec21753230a776c343dff27130b02b13ad4c271ed35ecb13"
       }
      ],
-     "id": "109a8758-40fb-e7dd-c9fe-33449018a07f",
+     "id": "d601c86e-f3ad-0eeb-db28-32eb093725c7",
      "last": true,
      "type": "OBJECTS"
     }
@@ -335,12 +344,59 @@
    },
    {
     "json": {
-     "heads": [
-      "d04f5c05-2704-9839-ccb9-f751b18b4c9e",
-      "84f1eaf0-d42b-bfe9-77d9-74159efa1dcb"
-     ],
-     "id": "a1b09f07-10f3-c19c-f542-0f89f3d612c9",
-     "type": "CONFLICT"
+     "hash": "566db55413f6baee62062cd1bb9797da84f22391dcbfccb6f9573c3e2345c0e7",
+     "offset": 0,
+     "type": "WANT"
+    }
+   },
+   {
+    "json": {
+     "hash": "924ef90e6ce8323eda00197e9734bcdd4edc621abfab1b4a84909451de803ce5",
+     "offset": 0,
+     "type": "WANT"
+    }
+   },
+   {
+    "json": {
+     "doc": "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68",
+     "head": "84f1eaf0-d42b-bfe9-77d9-74159efa1dcb",
+     "id": "7ed6bd73-dd8e-8d2c-331e-faba1117a369",
+     "manifestHash": "566db55413f6baee62062cd1bb9797da84f22391dcbfccb6f9573c3e2345c0e7",
+     "type": "STORED"
+    }
+   },
+   {
+    "json": {
+     "hash": "db1194bea1f7be87e79d958ba5f4c0a7f678f2ff518f9975e4a907f2bdee7a27",
+     "length": 673,
+     "offset": 0,
+     "type": "DATA"
+    }
+   },
+   {
+    "binary": "eyJhZGFwdGVyIjoxLCJhZmZlY3RlZCI6W10sImFwcCI6ImZha2UiLCJhdXRob3IiOiJjMTZkNzhjNi00YjNlLWE2ZWQtZWEwNS0yZDU3YWI4N2NiNWEiLCJkb2MiOiIwNTM3MmI5Yi00YmIzLTdiMTktMWYyYy1lODRkZDQ0YmJmNjgiLCJncm91cCI6bnVsbCwia2luZCI6InVwZGF0ZSIsInBhcmVudHMiOlsiM2EwZDY1MGItYjQ5My1jMmE4LWU1YjYtMWY1NzcwNGMwOTQ0Il0sInJlY29yZHMiOlt7ImFzc2V0cyI6W10sImJ5dGVzIjoxMTEsImhhc2giOiI2Nzc0YmFlMGYyNGQ4ZmVhNGNkNWIxMDY5MThiYTVhOTMzOTNhNjI1YjA4M2ViMjI3YzA2NWFlMWVlOWM5ZDkzIiwiaWQiOiIwNTM3MmI5Yi00YmIzLTdiMTktMWYyYy1lODRkZDQ0YmJmNjgiLCJyZWZzIjpbXSwidHlwZSI6ImZha2Uucm9vdC52MSJ9LHsiYXNzZXRzIjpbXSwiYnl0ZXMiOjYyLCJoYXNoIjoiYjE1OTkxOGFkZGNlNGQ0NWVjMjE3NTMyMzBhNzc2YzM0M2RmZjI3MTMwYjAyYjEzYWQ0YzI3MWVkMzVlY2IxMyIsImlkIjoiNjliYmVhYTktNGQyZi0wOTFlLWZhMTEtZjYzNGE2NTIzN2Y4IiwicmVmcyI6W10sInR5cGUiOiJmYWtlLm5vdGUudjEifV0sInJldiI6ImQwNGY1YzA1LTI3MDQtOTgzOS1jY2I5LWY3NTFiMThiNGM5ZSIsInJvb3QiOiIwNTM3MmI5Yi00YmIzLTdiMTktMWYyYy1lODRkZDQ0YmJmNjgiLCJ2IjoxfQ=="
+   },
+   {
+    "json": {
+     "hash": "db1194bea1f7be87e79d958ba5f4c0a7f678f2ff518f9975e4a907f2bdee7a27",
+     "type": "END"
+    }
+   },
+   {
+    "json": {
+     "hash": "b159918addce4d45ec21753230a776c343dff27130b02b13ad4c271ed35ecb13",
+     "length": 62,
+     "offset": 0,
+     "type": "DATA"
+    }
+   },
+   {
+    "binary": "eyJpZCI6IjY5YmJlYWE5LTRkMmYtMDkxZS1mYTExLWY2MzRhNjUyMzdmOCIsInRleHQiOiJkZXNkZSBCIn0="
+   },
+   {
+    "json": {
+     "hash": "b159918addce4d45ec21753230a776c343dff27130b02b13ad4c271ed35ecb13",
+     "type": "END"
     }
    },
    {
@@ -350,5 +406,43 @@
     }
    }
   ]
- }
+ },
+ "description": "Concurrent edits: each side offers its branch as a review-mode plan; the peer stores it as the review input (STORED) and keeps its head.",
+ "name": "05-divergent",
+ "setup": [
+  {
+   "epoch": "epoch:1",
+   "op": "grant"
+  },
+  {
+   "doc": "a1",
+   "op": "create",
+   "peer": "a",
+   "title": "Doc a1"
+  },
+  {
+   "doc": "a1",
+   "note": "note:a1",
+   "op": "note",
+   "peer": "a",
+   "text": "hola"
+  },
+  {
+   "op": "sync"
+  },
+  {
+   "doc": "a1",
+   "note": "note:a1",
+   "op": "note",
+   "peer": "a",
+   "text": "desde A"
+  },
+  {
+   "doc": "a1",
+   "note": "note:a1",
+   "op": "note",
+   "peer": "b",
+   "text": "desde B"
+  }
+ ]
 }

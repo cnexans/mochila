@@ -116,6 +116,11 @@ class LienzoSyncIds(val store: LienzoStore) {
 
 /** [SyncSql] over the library connection, so engine rows commit with the board rows the adapter writes. */
 class LienzoSyncSql(val store: LienzoStore) : SyncSql {
+    init {
+        // Acknowledged sync commits must survive power loss: synchronous=FULL on this connection (Swift twin documents it).
+        runCatching { store.syncExecute("PRAGMA synchronous=FULL") }
+    }
+
     override fun execute(sql: String, args: List<SyncSqlValue>): Int = store.syncExecute(sql, args.map(::lienzo))
 
     override fun query(sql: String, args: List<SyncSqlValue>): List<SyncSqlRow> =

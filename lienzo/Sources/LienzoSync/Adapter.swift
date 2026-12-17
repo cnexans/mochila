@@ -118,6 +118,29 @@ public final class LienzoSyncAdapter: SyncAdapter {
         return out
     }
 
+    /// Deleted boards first, then live boards, each deepest first: a child's plan applies before its (old) parent's,
+    /// so the parent dropping the ownership card never detaches the child here as a side effect, which would become a
+    /// local revision and make the child's own plan (its deletion or its move) stale (WIRE «Lienzo records»).
+    public func planOrder(_ docs: [WireUUID]) throws -> [WireUUID] {
+        var parent: [String: String] = [:]
+        var deleted = Set<String>()
+        for b in try store.boards(includeDeleted: true) {
+            if let p = b.parentId { parent[b.id] = p }
+            if b.deleted { deleted.insert(b.id) }
+        }
+        func depth(_ id: String) -> Int {
+            var d = 0, current: String? = id
+            while let c = current, d < 64 { d += 1; current = parent[c] }
+            return d
+        }
+        var keyed: [(group: Int, depth: Int, index: Int, doc: WireUUID)] = []
+        for (i, doc) in docs.enumerated() {
+            guard let local = try ids.local(.board, doc) else { keyed.append((1, 0, i, doc)); continue }
+            keyed.append((deleted.contains(local) ? 0 : 1, -depth(local), i, doc))
+        }
+        return keyed.sorted { ($0.group, $0.depth, $0.index) < ($1.group, $1.depth, $1.index) }.map(\.doc)
+    }
+
     public func title(doc: WireUUID) throws -> String? {
         guard let local = try ids.local(.board, doc) else { return nil }
         return try store.board(local, includeDeleted: true)?.title
@@ -125,13 +148,16 @@ public final class LienzoSyncAdapter: SyncAdapter {
 
     // MARK: Change feed
 
-    public func generation() throws -> Int64 { try store.syncGeneration() }
+    /// The store generation plus one: cursor 0 means «never captured» (every board), and a library whose store
+    /// generation is still 0 must not report every board as changed after its first capture (the controller showed
+    /// «Cambios pendientes» forever).
+    public func generation() throws -> Int64 { try store.syncGeneration() + 1 }
 
     /// Boards changed after `generation` (all boards from 0), minus boards a pending agent batch touches: those stay
     /// local until the user accepts or discards the batch, which marks them dirty again.
     public func changes(since generation: Int64) throws -> SyncChangeFeed {
-        let current = try store.syncGeneration()
-        var locals = Set(try store.syncDirtyBoards(since: generation))
+        let current = try self.generation()
+        var locals = Set(try store.syncDirtyBoards(since: max(0, generation - 1)))
         if generation == 0 { locals.formUnion(try store.boards().map(\.id)) }
         locals.subtract(try store.syncPendingBoards())
         let docs = try locals.map { try ids.logicalOrCreate(.board, $0) }.sorted()

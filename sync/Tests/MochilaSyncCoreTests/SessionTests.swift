@@ -510,7 +510,9 @@ final class SessionTests: XCTestCase {
         try assertConverged(a, b)
     }
 
-    func testDivergentEditsAreReportedAsConflictsAndKeepBothHeads() async throws {
+    /// Divergence becomes a durable review on both sides in the same round (review-mode plans, STORED), heads stay;
+    /// a later round replays the receipts and moves nothing until the user resolves.
+    func testDivergentEditsOpenAReadyReviewOnBothSidesAndKeepBothHeads() async throws {
         try Sessions.grantAll(a, b)
         try seed(a, "a1")
         _ = await Sessions.run(a, b)
@@ -519,10 +521,21 @@ final class SessionTests: XCTestCase {
         try b.adapter.setNote(d, note: SyncIDs.label("note:a1"), text: "desde B")
         let r = await Sessions.run(a, b)
         XCTAssertEqual(r.a.end, .done)
-        guard case .conflict(let heads)? = r.a.sent.values.first else { return XCTFail("no conflict") }
-        XCTAssertEqual(heads.count, 2)
+        XCTAssertEqual(Array(r.a.sent.values), [.stored])
+        XCTAssertEqual(Array(r.a.received.values), [.stored])
+        XCTAssertTrue(r.all.contains { if case .plan(let p) = $0 { p.mode == .review } else { false } })
         XCTAssertNotEqual(try a.store.heads(doc: d).first?.rev, try b.store.heads(doc: d).first?.rev)
         XCTAssertEqual(try b.adapter.snapshot(d)?.last?.contains("desde B"), true)
+        for (x, y) in [(a!, b!), (b!, a!)] {
+            let reviews = try SyncReviewLedger(store: x.store, adapter: x.adapter).pending()
+            XCTAssertEqual(reviews.map(\.state), [.ready], x.name)
+            XCTAssertEqual(reviews.first?.remoteHead, try y.store.heads(doc: d).first?.rev)
+        }
+        XCTAssertTrue(a.hooks.events.contains { if case .reviewOpened(_, d) = $0 { true } else { false } })
+        let again = await Sessions.run(a, b)
+        XCTAssertEqual(again.a.end, .done)
+        XCTAssertEqual([again.a.bytesIn, again.b.bytesIn], [0, 0], "a replayed review moves nothing")
+        XCTAssertEqual(Array(again.a.sent.values), [.stored])
     }
 
     func testThreeDevicesConvergeWithoutEchoes() async throws {
@@ -601,9 +614,8 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(bc.b.end, .done)
         XCTAssertTrue(bc.bMessages.contains { if case .error(let e) = $0 { return e.code == .invalidObject && e.id != nil } else { return false } })
         XCTAssertNotNil(try b.adapter.snapshot(c.doc("other")), "an independent document still syncs")
-        guard case .conflict? = bc.a.received.values.first(where: { if case .conflict = $0 { return true } else { return false } }) else {
-            return XCTFail("the unverifiable base is reported, not applied: \(bc.a.received)")
-        }
+        // The unverifiable base goes to review (a stored review input), never applied.
+        XCTAssertTrue(bc.a.received.values.contains(.stored), "the unverifiable base is reviewed, not applied: \(bc.a.received)")
     }
 
     /// Rounds with two peers start together after one edit: the edit becomes one revision, never two siblings.
@@ -707,7 +719,7 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(try b.adapter.snapshot(d)?.contains { $0.contains("trazo nuevo") }, true)
         b.hooks.onEvent = nil
         let next = await Sessions.run(a, b)
-        guard case .conflict? = next.a.sent.values.first else { return XCTFail("divergence is reported: \(next.a.sent)") }
+        XCTAssertEqual(Array(next.a.sent.values), [.stored], "divergence goes to review")
     }
 
     /// DATA announcing more than the remaining object bytes is a protocol error before anything is staged (H3).
@@ -724,12 +736,14 @@ final class SessionTests: XCTestCase {
 
     /// A CONFLICT that does not name the planned head is a protocol error.
     func testAConflictThatDoesNotNameThePlannedHeadIsAProtocolError() async throws {
+        // A deletion held for concurrent work below it is answered with CONFLICT.
         try Sessions.grantAll(a, b)
         try seed(a, "a1")
+        try seed(a, "child")
         _ = await Sessions.run(a, b)
-        let d = a.doc("a1")
-        try a.adapter.setNote(d, note: SyncIDs.label("note:a1"), text: "desde A")
-        try b.adapter.setNote(d, note: SyncIDs.label("note:a1"), text: "desde B")
+        a.adapter.deleteAffects = [a.doc("a1"): [a.doc("child")]]
+        try a.adapter.deleteDoc(a.doc("a1"))
+        try b.adapter.setNote(a.doc("child"), note: SyncIDs.label("note:child"), text: "desde B")
         let r = await Sessions.run(a, b, faultsB: .init(rewrite: { m in
             if case .conflict(var c) = m { c.heads = [SyncIDs.label("x"), SyncIDs.label("y")]; return .conflict(c) }
             return m

@@ -185,6 +185,31 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual([ra.bytesIn, ra.bytesOut, rb.bytesIn, rb.bytesOut], [0, 0, 0, 0])
     }
 
+    /// Review round 2: a library whose store generation is still 0 (boards created before sync was enabled) reported
+    /// every board as changed after the first capture, so the device stayed «Cambios pendientes» forever.
+    func testALibraryAtGenerationZeroHasNoPendingChangesAfterItsFirstCapture() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("lienzo-gen0-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let store = try LienzoStore(home: home)
+        store.postsNotifications = false
+        _ = try store.write(actor: Actor.user) { try $0.createBoard(title: "Antes") }
+        let service = LienzoSyncService(store: store)
+        try service.enable()
+        XCTAssertEqual(try store.syncGeneration(), 0)
+        let first = try service.adapter.changes(since: 0)
+        XCTAssertEqual(first.documents.count, 1, "cursor 0 captures every board")
+        XCTAssertEqual(try service.adapter.changes(since: first.generation).documents, [], "nothing pending after capture")
+        _ = try store.write(actor: Actor.user) { try $0.createBoard(title: "Después") }
+        XCTAssertEqual(try service.adapter.changes(since: first.generation).documents.count, 1, "a later edit is pending")
+    }
+
+    /// Review round 2: COMMITTED/STORED are acknowledged after COMMIT, so the connection must be synchronous=FULL.
+    func testTheSyncConnectionIsDurableBeforeAcknowledging() throws {
+        let rows = try a.store.syncQuery("PRAGMA synchronous")
+        guard case .int(let level)? = rows.first?.values.first else { return XCTFail("\(rows)") }
+        XCTAssertEqual(level, 2, "synchronous=FULL")
+    }
+
     func testInterruptedTransferPublishesNothingThenResumes() async throws {
         try offer(a, b)
         let asset = try XCTUnwrap(a.service.adapter.export(doc: doc, rev: Self.rev, parents: [], author: Self.author,

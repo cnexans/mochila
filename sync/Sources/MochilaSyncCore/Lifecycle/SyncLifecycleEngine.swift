@@ -68,6 +68,9 @@ public struct SyncLifecycleConfiguration: Sendable {
     public var listenPort: UInt16
     /// How long a manual encounter while paused waits for its peer before giving up.
     public var manualTimeout: TimeInterval
+    /// A discovery event does not start a round with a peer reached successfully this recently (repeated «found» on a
+    /// stable LAN); local edits and incoming rounds have their own triggers.
+    public var discoveryQuiet: TimeInterval = 60
 
     public init(app: String, debounce: TimeInterval = 2, backoff: SyncBackoff = SyncBackoff(), listenPort: UInt16 = 0,
                 manualTimeout: TimeInterval = 60) {
@@ -110,6 +113,11 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
         var retry: SyncCancellable?
         /// Whether the last round with this peer (either direction) ran; nil before the first attempt.
         var reached: Bool?
+        /// When the last successful round with this peer ended (engine clock).
+        var lastSuccess: TimeInterval?
+        /// An endpoint known to be this peer (its advertised alias or remembered endpoint) presented another key or
+        /// refused ours, and no round has succeeded since (RFC «Never accept a changed key silently»).
+        var keyChanged = false
     }
 
     public let configuration: SyncLifecycleConfiguration
@@ -195,6 +203,12 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
     /// succeeded since: the UI shows «Sin conexión» with the last contact instead of claiming it is current.
     public func isUnreachable(peer: SHA256Hex) -> Bool {
         lock.withLock { peers[peer]?.reached == false }
+    }
+
+    /// True when an endpoint known to belong to this peer failed key verification and nothing has succeeded since:
+    /// the UI shows «La identidad del dispositivo cambió» instead of retrying silently.
+    public func hasKeyChanged(peer: SHA256Hex) -> Bool {
+        lock.withLock { peers[peer]?.keyChanged ?? false }
     }
 
     public func handle(_ event: SyncLifecycleEvent) {
@@ -474,6 +488,10 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
         // Inside a manual encounter every round with the named peer is the manual one (it bypasses backoff).
         let trigger: SyncRoundTrigger = st.manualEncounter && pin == manualPeer ? .manual : requested
         var p = peers[pin] ?? Peer()
+        if requested == .discovery, trigger != .manual, let last = p.lastSuccess, clock.now - last < configuration.discoveryQuiet {
+            diagnostics.record("skipped", [("peer", .peer(pin)), ("trigger", .code(requested.rawValue))])
+            return
+        }
         if p.connection != nil {
             if p.pending == nil || trigger == .manual { p.pending = trigger }
             peers[pin] = p
@@ -494,6 +512,9 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
         }
         let candidates = candidates(for: pin)
         guard !candidates.isEmpty else { return }  // a later discovery or remembered endpoint triggers it
+        let known = Set(candidates.indices.filter { i in
+            candidates[i].0.map { aliasPins[$0] == pin } ?? false || candidates[i].1 == endpoints[pin]
+        })
         p.retry?.cancel()
         p.retry = nil
         p.pending = nil
@@ -506,22 +527,25 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
         connection.task = Task { [weak self, connector, runner] in
             var transport: SyncTransport?
             var via: (String?, SyncEndpoint)?
-            var reached = false
-            for (alias, endpoint) in candidates {
+            var reached = false, keyChanged = false
+            for (i, (alias, endpoint)) in candidates.enumerated() {
                 if connection.cancelled || Task.isCancelled { break }
                 do {
                     transport = try await connector.connect(to: endpoint, pin: pin)
                     via = (alias, endpoint)
                     break
                 } catch SyncTransportError.untrustedPeer {
-                    continue  // another device's service: not a failure of this peer
+                    // Another device's service is not a failure of this peer; this peer's own endpoint is.
+                    if known.contains(i) { keyChanged = true }
+                    continue
                 } catch {
                     reached = true
                 }
             }
             guard let self else { transport?.close(); return }
             guard let transport, let via else {
-                return self.finished(connection, pin: pin, outcome: reached ? .failure : .notFound)
+                if keyChanged { self.markKeyChanged(pin) }
+                return self.finished(connection, pin: pin, outcome: reached || keyChanged ? .failure : .notFound)
             }
             guard self.attach(transport, to: connection, pin: pin, alias: via.0, endpoint: via.1) else {
                 return transport.close()
@@ -564,6 +588,15 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
         case notFound
     }
 
+    private func markKeyChanged(_ pin: SHA256Hex) {
+        lock.withLock {
+            guard peers[pin]?.keyChanged == false else { return }
+            peers[pin]?.keyChanged = true
+            diagnostics.record("key", [("peer", .peer(pin)), ("changed", .flag(true))])
+            notify()
+        }
+    }
+
     private func finished(_ connection: Connection, pin: SHA256Hex, outcome: Outcome) {
         lock.withLock {
             guard var p = peers[pin], p.connection === connection else { return }  // superseded or stopped
@@ -574,6 +607,8 @@ public final class SyncLifecycleEngine: SyncLifecycleController, @unchecked Send
             case .success:
                 p.failures = 0
                 p.notBefore = 0
+                p.lastSuccess = clock.now
+                p.keyChanged = false
             case .failure:
                 p.failures += 1
                 let delay = configuration.backoff.delay(attempt: p.failures, unit: random.unit())

@@ -330,7 +330,8 @@ class SqlSyncStore(override val sql: SyncSql) : SyncStore {
                 if (old.peer != receipt.peer || old.doc != receipt.doc || old.head != receipt.head || old.manifestHash != receipt.manifestHash) {
                     throw SyncStoreException(SyncStoreException.Code.RECEIPT_MISMATCH, "mochila_sync_receipts")
                 }
-                if (old.outcome !is SyncReceiptOutcome.Rejected) return@transaction
+                // Committed and stored are final; a conflict or a rejection is replaced by the next decision.
+                if (old.outcome == SyncReceiptOutcome.Committed || old.outcome == SyncReceiptOutcome.Stored) return@transaction
             }
             val (kind, detail) = when (val o = receipt.outcome) {
                 SyncReceiptOutcome.Committed -> "committed" to ""

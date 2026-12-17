@@ -340,6 +340,44 @@ final class LifecycleTests: XCTestCase {
         XCTAssertEqual(h.runner.total, 2, "the queued triggers become exactly one follow-up round")
     }
 
+    /// RFC «Never accept a changed key silently»: this peer's own endpoint presenting another key is surfaced (Kotlin twin).
+    func testAKnownEndpointPresentingAnotherKeyIsReportedAsAKeyChange() async throws {
+        let h = try Harness(consent: true, debounce: 2)
+        h.engine.handle(.foreground)
+        try h.peerAppears(Self.peerA)
+        await eventually { h.runner.total == 1 }
+        try h.peerAppears(Self.peerB, port: 7000)
+        await settle()
+        XCTAssertFalse(h.engine.hasKeyChanged(peer: Self.peerA), "another device's service is not a key change")
+        h.connector.reachable[SyncEndpoint(host: h.network.host, port: 7001)] = Self.stranger
+        h.engine.handle(.manualSync(peer: Self.peerA))
+        await eventually { h.engine.hasKeyChanged(peer: Self.peerA) }
+        XCTAssertEqual(h.runner.total, 1)
+        h.connector.reachable[SyncEndpoint(host: h.network.host, port: 7001)] = Self.peerA
+        h.engine.handle(.manualSync(peer: Self.peerA))
+        await eventually { h.runner.total == 2 }
+        await eventually { !h.engine.hasKeyChanged(peer: Self.peerA) }
+    }
+
+    /// Lienzo ipad-android: NSD «found» repeats on a stable LAN; each started a full empty round (Kotlin twin).
+    func testRepeatedDiscoveryOfARecentlyReachedPeerStartsNoNewRound() async throws {
+        let h = try Harness(consent: true, debounce: 2)
+        h.engine.handle(.foreground)
+        try h.peerAppears(Self.peerA)
+        await eventually { h.runner.total == 1 }
+        await settle()
+        try h.peerAppears(Self.peerA, port: 7002)
+        try h.peerAppears(Self.peerA, port: 7003)
+        await settle()
+        XCTAssertEqual(h.runner.total, 1, "discovery right after a successful round is quiet")
+        h.engine.handle(.durableWrite)
+        h.clock.advance(by: 2)
+        await eventually { h.runner.total == 2 }
+        h.clock.advance(by: 60)
+        try h.peerAppears(Self.peerA, port: 7004)
+        await eventually { h.runner.total == 3 }
+    }
+
     func testDebounceCoalescesWritesIntoOneRound() async throws {
         let h = try Harness(consent: true, debounce: 2)
         h.engine.handle(.foreground)

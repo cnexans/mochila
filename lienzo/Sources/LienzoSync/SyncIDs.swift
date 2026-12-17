@@ -7,7 +7,13 @@ import MochilaSyncCore
 public final class LienzoSyncSQL: SyncSQL {
     public let store: LienzoStore
 
-    public init(store: LienzoStore) { self.store = store }
+    /// Every engine path (CLI, service, app controller) goes through this bridge. Lienzo opens its connection with
+    /// WAL and synchronous=NORMAL; a sync commit is acknowledged to the peer (COMMITTED/STORED) and must survive power
+    /// loss, so the connection switches to synchronous=FULL here (RFC «No acknowledgment before durability»).
+    public init(store: LienzoStore) {
+        self.store = store
+        _ = try? store.syncExecute("PRAGMA synchronous=FULL")
+    }
 
     @discardableResult
     public func execute(_ sql: String, _ args: [SyncSQLValue]) throws -> Int {

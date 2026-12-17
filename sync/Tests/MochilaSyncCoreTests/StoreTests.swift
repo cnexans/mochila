@@ -77,13 +77,20 @@ final class StoreTests: XCTestCase {
         let s = try store()
         let r = SyncStoredReceipt(plan: Self.uuid("plan:1"), peer: Self.hash("peer"), doc: Self.uuid("doc:1"),
                                   head: Self.uuid("rev:2"), manifestHash: Self.hash("m2"),
-                                  outcome: .conflict(heads: [Self.uuid("rev:1"), Self.uuid("rev:2")]),
-                                  at: Date(timeIntervalSince1970: 5))
+                                  outcome: .committed, at: Date(timeIntervalSince1970: 5))
         try s.saveReceipt(r)
         var replay = r
-        replay.outcome = .committed
+        replay.outcome = .conflict(heads: [Self.uuid("rev:1"), Self.uuid("rev:2")])
         try s.saveReceipt(replay)
         XCTAssertEqual(try s.receipt(plan: r.plan), r, "a final outcome is kept on replay")
+        // A conflict is not final (RFC «Compare current heads again after replay»): the next decision replaces it.
+        var held = r
+        held.plan = Self.uuid("plan:3")
+        held.outcome = .conflict(heads: [Self.uuid("rev:1"), Self.uuid("rev:2")])
+        try s.saveReceipt(held)
+        held.outcome = .committed
+        try s.saveReceipt(held)
+        XCTAssertEqual(try s.receipt(plan: held.plan)?.outcome, .committed, "a held plan may apply later")
         var changed = r
         changed.manifestHash = Self.hash("other")
         XCTAssertThrowsError(try s.saveReceipt(changed)) {
