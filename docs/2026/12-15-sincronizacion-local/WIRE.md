@@ -7,7 +7,7 @@ Companion to the [RFC](RFC.md#session-protocol-v1). The RFC frame limits apply. 
 Use the message signatures in the RFC with the following types. Each list message ROOTS, HEADS, OBJECTS and SUBSCRIBE also carries boolean `last`. Accumulate pages in order until true. Never activate a partial list. Only one scope proposal and one active object stream at a time. Multiple plans may queue.
 
 - HELLO uses integer `v=1`, string `app` (libreta or lienzo), integer `adapter=1`, arrays of strings `features` and `types`, and integer `maxBytes` per object. A wrong app, protocol or adapter ends negotiation with INCOMPATIBLE before metadata. Unknown features are ignored. Required type IDs outside the intersection block only the affected plan.
-- ROOTS entries contain `id` (UUID), `kind` (library, folder or document) and `title` (string). SUBSCRIBE carries an epoch UUID and roots of the form `{id,recursive}` with boolean recursion. Library and folder require recursion. Library includes both approved library roots. Effective scope is the deduplicated union. The proposed list is immutable within its epoch.
+- ROOTS entries contain `id` (UUID), `kind` (library, folder or document) and `title` (string), plus an optional `bytes` count: the exact bytes the sender would transfer for that root (a folder or library counts everything under it once). Senders omit it when unknown or zero, and receivers treat a missing value as zero. The approving device adds the sizes of the roots it would receive to estimate its peak before approving, and shows «Sin espacio» with approval disabled when that peak exceeds its free space (PRD «Before the first transfer»). CAPACITY inside the round remains the binding check. Decided 2026-12-17. SUBSCRIBE carries an epoch UUID and roots of the form `{id,recursive}` with boolean recursion. Library and folder require recursion. Library includes both approved library roots. Effective scope is the deduplicated union. The proposed list is immutable within its epoch.
 - SCOPE states are propose, approve, active and revoke. The coordinator sends propose after the full SUBSCRIBE. Both send approve for that epoch before either sends active. Both must see active before inventory. Resume by exchanging active for the persisted epoch. A mismatch requires renegotiation. Revoke interrupts any phase.
 - HEADS entries carry doc and rev UUIDs, kind (update, delete, restore, move or exit) and digest of the manifest. HISTORY uses the same identifiers with zero to two parent revision UUIDs and manifest digest. WANT_HISTORY identifies doc and rev. Reject history outside scope.
 
@@ -53,7 +53,7 @@ A JSON body must be valid UTF-8 without overlong forms or encoded surrogates. Nu
 | Message | Fields after `type`, in encoding order |
 | --- | --- |
 | HELLO | `v`, `app`, `adapter`, `features`, `types`, `maxBytes` |
-| ROOTS | `entries` of `{id,kind,title}`, `last` |
+| ROOTS | `entries` of `{id,kind,title[,bytes]}`, `last` |
 | SUBSCRIBE | `epoch`, `roots` of `{id,recursive}`, `last` |
 | SCOPE | `epoch`, `state` |
 | HEADS | `entries` of `{doc,rev,kind,digest}`, `last` |

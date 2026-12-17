@@ -402,9 +402,9 @@ public final class SyncController: SyncService {
         return waiting.count
     }
 
-    private func report(_ code: SyncUserError.Code, peer: SHA256Hex? = nil) {
+    private func report(_ code: SyncUserError.Code, peer: SHA256Hex? = nil, message: String? = nil) {
         state.errors.removeAll { $0.code == code && $0.peer == peer }
-        state.errors.append(SyncUserError(code: code, peer: peer))
+        state.errors.append(SyncUserError(code: code, peer: peer, message: message))
     }
 
     // MARK: Pairing
@@ -593,10 +593,19 @@ public final class SyncController: SyncService {
         }
     }
 
+    /// Bytes a selection covers: each granted root with everything under it, once. A peer's offer has no tree; its
+    /// items carry the sizes ROOTS disclosed.
+    static func selectionBytes(_ items: [SyncSelectionItem]) -> Int {
+        let sizes = SyncRoot.subtreeBytes(items.map {
+            SyncRoot(id: $0.id, kind: $0.kind, title: $0.title, parent: $0.parent, bytes: $0.bytes)
+        })
+        return grantedRoots(items).reduce(0) { $0 + (sizes[$1.id] ?? $1.bytes) }
+    }
+
     private func capacity(_ p: SyncProposalState) -> (SyncCapacitySummary, SyncCapacitySummary) {
         let up = { (bytes: Int) in SyncCapacityEstimate.megabytesUp(bytes) }
-        let down = Self.grantedRoots(p.incoming).reduce(0) { $0 + $1.bytes }
-        let sent = Self.grantedRoots(p.outgoing).reduce(0) { $0 + $1.bytes }
+        let down = Self.selectionBytes(p.incoming)
+        let sent = Self.selectionBytes(p.outgoing)
         // Peak: the staged download plus its final copy plus the safety reserve (the session refines it per plan).
         let reserve = SyncDefaultCapacityEstimator.defaultSafetyReserveBytes
         let free = (try? dependencies.freeSpace.freeBytes()) ?? 0
@@ -776,8 +785,16 @@ public final class SyncController: SyncService {
         case .transferred(_, let bytes, let of):
             progress[peer] = (bytes, of)
             refresh()
-        case .capacity(_, let remote):
+        case .capacity(let local, let remote):
             remoteFree[peer] = remote.freeMB
+            // A round that cannot transfer for lack of space says so on both devices instead of staying «pendiente».
+            if !local.ready {
+                report(.noSpace, peer: peer)
+            } else if !remote.ready {
+                let name = ((try? store?.peer(pin: peer)) ?? nil)?.name ?? "el otro dispositivo"
+                report(.noSpace, peer: peer, message: "Sin espacio en \(name). Reducí la selección o liberá espacio en \(name).")
+            }
+            refresh()
         case .outcome(_, let doc, .incoming, .committed):
             onCommitted?([doc])
             // A scope exit: the document left the pair's selection on the other device; the copy here stays, detached.
@@ -810,7 +827,9 @@ public final class SyncController: SyncService {
         guard let store, let peer = try? store.peer(pin: proposal.peer) else { return false }
         decisions.removeValue(forKey: proposal.peer)?.resume(returning: false)
         let item = { (e: SyncMessage.RootEntry) in
-            SyncSelectionItem(id: e.id, kind: e.kind, title: e.title, parent: nil, bytes: 0, selected: true)
+            // ROOTS discloses each root's size, so this device checks its own space before approving (PRD «Before the
+            // first transfer»): a download that does not fit keeps «Sin espacio» and cannot be approved.
+            SyncSelectionItem(id: e.id, kind: e.kind, title: e.title, parent: nil, bytes: e.bytes ?? 0, selected: true)
         }
         setProposal(SyncProposalState(peer: proposal.peer, peerName: peer.name, outgoing: proposal.outgoing.map(item),
                                       incoming: proposal.incoming.map(item), local: nil, remote: nil,

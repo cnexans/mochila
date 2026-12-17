@@ -92,10 +92,13 @@ class SyncFakeAdapter(val sql: SyncSql, val library: WireUuid, override var supp
 
     // Selection
 
+    /** Sizes the selection reports per document (tests of the space check before approval); 0 when absent. */
+    val rootBytes = HashMap<WireUuid, Long>()
+
     override fun roots(): List<SyncRoot> =
         listOf(SyncRoot(library, SyncRootKind.LIBRARY, "Biblioteca", null, 0)) +
             sql.query("SELECT doc, title FROM fake_docs WHERE deleted = 0 ORDER BY doc").mapNotNull { row ->
-                row.text("doc")?.let(WireUuid::parse)?.let { SyncRoot(it, SyncRootKind.DOCUMENT, row.text("title") ?: "", library, 0) }
+                row.text("doc")?.let(WireUuid::parse)?.let { SyncRoot(it, SyncRootKind.DOCUMENT, row.text("title") ?: "", library, rootBytes[it] ?: 0) }
             }
 
     override fun documents(roots: List<SyncMessage.SubscribeRoot>): List<WireUuid> {

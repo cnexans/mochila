@@ -13,6 +13,7 @@ import dev.mochila.sync.SyncPairingMethod
 import dev.mochila.sync.SyncPairingState
 import dev.mochila.sync.SyncPairingUri
 import dev.mochila.sync.SyncServiceAction
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -316,5 +317,48 @@ class SyncControllerTest {
         waitUntil("session diagnostics", timeoutMillis = 10_000) { phone.diagnostics.recent.any { it.startsWith("sync session ") } }
         val line = phone.diagnostics.recent.last { it.startsWith("sync session ") }
         assertTrue(line, Regex("""^sync session peer=peer-[0-9a-f]+ end=\S+ sent=\d+ received=\d+ bytesIn=\d+ bytesOut=\d+$""").matches(line))
+    }
+
+    /**
+     * PRD «Temporary storage» (60 MB free, a 50 MB download): ROOTS discloses each root's size, so the approving device
+     * shows «Sin espacio» and cannot approve; reducing the selection unblocks it.
+     */
+    @Test
+    fun aDownloadThatDoesNotFitCannotBeApprovedUntilTheSelectionShrinks() = runBlocking {
+        val mac = Side(name = "Mac")
+        val phone = Side(name = "Pixel")
+        showAndScan(mac, phone)
+        approveBoth(mac, phone)
+        waitUntil("paired") { phone.controller.state.value.pairing is SyncPairingState.Paired }
+        val peer = mac.identity.pin
+        phone.controller.perform(SyncServiceAction.CancelSelection(peer))
+        phone.free.bytes = 60_000_000
+        val big = dev.mochila.sync.WireUuid.random()
+        val small = dev.mochila.sync.WireUuid.random()
+        val proposal = dev.mochila.sync.SyncScopeProposal(
+            peer, dev.mochila.sync.WireUuid.random(),
+            listOf(
+                dev.mochila.sync.SyncMessage.RootEntry(big, dev.mochila.sync.SyncRootKind.DOCUMENT, "Física", 50_000_000),
+                dev.mochila.sync.SyncMessage.RootEntry(small, dev.mochila.sync.SyncRootKind.DOCUMENT, "Notas", 1_000_000),
+            ),
+            emptyList(), mapOf(big to false, small to false),
+        )
+        val answer = async(kotlinx.coroutines.Dispatchers.Default) { phone.controller.hooks(peer).decide(proposal) }
+        waitUntil("offer") { phone.controller.state.value.proposals.any { it.peer == peer && it.incoming.isNotEmpty() } }
+        val offer = phone.controller.state.value.proposals.first { it.peer == peer }
+        assertEquals(listOf(50_000_000L, 1_000_000L), offer.incoming.map { it.bytes })
+        assertEquals(51L, offer.local!!.downloadMB)
+        assertFalse(offer.local!!.ready)
+        assertFalse("«Sin espacio» blocks the approval", offer.canApprove)
+        phone.controller.perform(SyncServiceAction.ApproveSelection(peer))
+        Thread.sleep(100)
+        assertFalse("approving is refused, the offer stays", answer.isCompleted)
+
+        phone.controller.perform(SyncServiceAction.ToggleSelection(peer, big, incoming = true))
+        val reduced = phone.controller.state.value.proposals.first { it.peer == peer }
+        assertEquals(1L, reduced.local!!.downloadMB)
+        assertTrue("the reduced selection fits", reduced.canApprove)
+        phone.controller.perform(SyncServiceAction.ApproveSelection(peer))
+        assertFalse("narrowed: the offer is declined and the subset proposed back", answer.await())
     }
 }

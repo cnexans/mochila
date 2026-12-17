@@ -49,6 +49,7 @@ final class Device {
     let adapter: SyncFakeAdapter
     let discovery: SyncMemoryDiscovery
     let identity = CountingIdentity()
+    let free = SyncFixedFreeSpace(bytes: 10_000_000_000)
     var connectors: [RecordingConnector] = []
     let controller: SyncController
     var committed: [WireUUID] = []
@@ -70,7 +71,7 @@ final class Device {
                 connectors.append(c)
                 return c
             },
-            freeSpace: SyncFixedFreeSpace(bytes: 10_000_000_000), estimator: SyncDefaultCapacityEstimator(safetyReserveBytes: 0),
+            freeSpace: free, estimator: SyncDefaultCapacityEstimator(safetyReserveBytes: 0),
             stagingDirectory: directory.appendingPathComponent("staging"),
             lifecycle: SyncLifecycleConfiguration(app: "fake", debounce: 0.05),
             qrEndpoint: { SyncEndpoint(host: "127.0.0.1", port: $0) }, changePollInterval: 0.1)
@@ -438,5 +439,77 @@ final class SyncControllerTests: XCTestCase {
         await mac.controller.perform(.editSelection(peer: padPin))
         let edit = try XCTUnwrap(mac.controller.state.proposals.first)
         XCTAssertTrue(edit.outgoing.allSatisfy(\.selected))
+    }
+
+    /// PRD «Temporary storage» (60 MB free, a 50 MB download): ROOTS discloses each root's size, so the approving
+    /// device shows «Sin espacio» and cannot approve; declining and offering less lets the smaller selection through.
+    func testADownloadThatDoesNotFitCannotBeApprovedUntilTheSelectionShrinks() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let mac = try device("Mac", network), pad = try device("iPad", network)
+        let big = WireUUID.random(), small = WireUUID.random()
+        try mac.adapter.createDoc(big, title: "Física")
+        try mac.adapter.createDoc(small, title: "Notas")
+        mac.adapter.rootBytes = [big: 50_000_000, small: 1_000_000]
+        pad.free.value = 60_000_000
+        for d in [mac, pad] {
+            d.controller.setActive(true)
+            await d.controller.perform(.setEnabled(true))
+        }
+        await mac.controller.perform(.startPairing(.showQR))
+        try await eventually("QR") { if case .showingQR = mac.controller.state.pairing { true } else { false } }
+        guard case .showingQR(let text, _) = mac.controller.state.pairing else { return XCTFail() }
+        await pad.controller.perform(.startPairing(.scannedQR(try SyncPairingURI.decode(text, app: "fake"))))
+        try await approveBoth(mac, pad)
+        try await eventually("paired") {
+            if case .paired = mac.controller.state.pairing, case .paired = pad.controller.state.pairing { true } else { false }
+        }
+        let padPin = mac.controller.state.devices[0].pin, macPin = pad.controller.state.devices[0].pin
+        await pad.controller.perform(.cancelSelection(peer: macPin))
+
+        await mac.controller.perform(.toggleSelection(peer: padPin, item: big, incoming: false))
+        XCTAssertEqual(mac.controller.state.proposals.first?.remote?.downloadMB, 50, "the peer's download")
+        await mac.controller.perform(.approveSelection(peer: padPin))
+        try await eventually("incoming proposal") { pad.controller.state.proposals.contains { $0.peer == macPin && !$0.incoming.isEmpty } }
+        let offer = try XCTUnwrap(pad.controller.state.proposals.first { $0.peer == macPin })
+        XCTAssertEqual(offer.incoming.map(\.bytes), [50_000_000])
+        XCTAssertEqual(offer.local?.downloadMB, 50)
+        XCTAssertEqual(offer.local?.ready, false)
+        XCTAssertGreaterThan(offer.local?.deficitMB ?? 0, 0)
+        XCTAssertFalse(offer.canApprove, "«Sin espacio» blocks the approval")
+        await pad.controller.perform(.approveSelection(peer: macPin))
+        XCTAssertTrue(pad.controller.state.proposals.contains { $0.peer == macPin }, "approving is refused, the offer stays")
+        XCTAssertNil(try SQLSyncStore(sql: pad.sql).grants(peer: macPin).first { $0.state == .active })
+
+        // Reduce the selection and retry: the iPad declines, the Mac offers less, and that fits.
+        await pad.controller.perform(.cancelSelection(peer: macPin))
+        try await eventually("the Mac's proposal is declined", timeout: 20) {
+            (try? SQLSyncStore(sql: mac.sql).grants(peer: padPin).contains { $0.state == .proposed }) == false
+        }
+        await mac.controller.perform(.editSelection(peer: padPin))
+        if mac.controller.state.proposals.first?.outgoing.first(where: { $0.id == big })?.selected == true {
+            await mac.controller.perform(.toggleSelection(peer: padPin, item: big, incoming: false))
+        }
+        await mac.controller.perform(.toggleSelection(peer: padPin, item: small, incoming: false))
+        await mac.controller.perform(.approveSelection(peer: padPin))
+        try await eventually("smaller proposal", timeout: 20) {
+            pad.controller.state.proposals.contains { $0.peer == macPin && $0.incoming.map(\.id) == [small] }
+        }
+        XCTAssertTrue(try XCTUnwrap(pad.controller.state.proposals.first { $0.peer == macPin }).canApprove)
+        await pad.controller.perform(.approveSelection(peer: macPin))
+        try await eventually("document received", timeout: 20) { (try? pad.adapter.allDocs()) == [small] }
+
+        // Space that runs out after approval: the round's CAPACITY blocks the transfer and both devices say why
+        // instead of staying «Cambios pendientes».
+        pad.free.value = 0
+        try mac.adapter.setNote(small, note: .random(), text: "no entra")
+        await mac.controller.perform(.syncNow(peer: padPin))
+        try await eventually("no space on both", timeout: 20) {
+            pad.controller.state.errors.contains { $0.code == .noSpace && $0.peer == macPin }
+                && mac.controller.state.errors.contains { $0.code == .noSpace && $0.peer == padPin }
+        }
+        XCTAssertEqual(mac.controller.state.errors.first { $0.code == .noSpace }?.message,
+                       "Sin espacio en iPad. Reducí la selección o liberá espacio en iPad.")
+        guard case .error(let e) = mac.controller.state.devices.first?.status else { return XCTFail("status") }
+        XCTAssertEqual(e.code, .noSpace)
     }
 }

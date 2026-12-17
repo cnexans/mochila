@@ -112,11 +112,15 @@ public final class SyncFakeAdapter: SyncAdapter {
 
     // MARK: Selection
 
+    /// Sizes the selection reports per document (tests of the space check before approval); 0 when absent.
+    public var rootBytes: [WireUUID: Int] = [:]
+
     public func roots() throws -> [SyncRoot] {
         var out = [SyncRoot(id: library, kind: .library, title: "Biblioteca", parent: nil, bytes: 0)]
         for row in try sql.query("SELECT doc, title FROM fake_docs WHERE deleted = 0 ORDER BY doc") {
             guard let id = row.text("doc").flatMap(WireUUID.init) else { continue }
-            out.append(SyncRoot(id: id, kind: .document, title: row.text("title") ?? "", parent: library, bytes: 0))
+            out.append(SyncRoot(id: id, kind: .document, title: row.text("title") ?? "", parent: library,
+                                bytes: rootBytes[id] ?? 0))
         }
         return out
     }

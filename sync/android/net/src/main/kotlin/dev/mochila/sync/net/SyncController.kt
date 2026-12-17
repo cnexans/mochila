@@ -407,7 +407,7 @@ class SyncController(
         SyncErrorCode.STALE_BASE, SyncErrorCode.INVALID_OBJECT, SyncErrorCode.PROTOCOL -> SyncUserError.Code.TRANSFER_FAILED
     }
 
-    private fun hooks(peer: Sha256Hex) = object : SyncSessionHooks {
+    internal fun hooks(peer: Sha256Hex) = object : SyncSessionHooks {
         override suspend fun decide(proposal: SyncScopeProposal): Boolean {
             val answer = CompletableDeferred<Boolean>()
             synchronized(lock) {
@@ -425,8 +425,21 @@ class SyncController(
             when (event) {
                 is SyncSessionEvent.Transferred -> synchronized(lock) { progress[peer] = SyncDeviceSummary.Status.Syncing(event.bytes, event.of) }
                 is SyncSessionEvent.Capacity -> {
-                    synchronized(lock) { remoteFree[peer] = event.remote.freeMB }
-                    return
+                    // A round that cannot transfer for lack of space says so on both devices instead of staying pending.
+                    val name = running?.let { r -> runCatching { r.store.peer(peer)?.name }.getOrNull() } ?: "el otro dispositivo"
+                    val e = when {
+                        !event.local.ready -> SyncUserError(code = SyncUserError.Code.NO_SPACE, peer = peer)
+                        !event.remote.ready -> SyncUserError(
+                            code = SyncUserError.Code.NO_SPACE, peer = peer,
+                            message = "Sin espacio en $name. Reducí la selección o liberá espacio en $name.",
+                        )
+                        else -> null
+                    }
+                    synchronized(lock) {
+                        remoteFree[peer] = event.remote.freeMB
+                        if (e != null) deviceErrors[peer] = e
+                    }
+                    if (e == null) return
                 }
                 is SyncSessionEvent.Error -> {
                     val e = SyncUserError(code = errorCode(event.code), peer = peer)
@@ -698,8 +711,10 @@ class SyncController(
     private fun proposalFor(p: SyncScopeProposal): SyncProposalState? {
         val r = running ?: return null
         val name = r.store.peer(p.peer)?.name ?: return null
-        val outgoing = p.outgoing.map { SyncSelectionItem(it.id, it.kind, it.title, null, 0, true) }
-        val incoming = p.incoming.map { SyncSelectionItem(it.id, it.kind, it.title, null, 0, true) }
+        val outgoing = p.outgoing.map { SyncSelectionItem(it.id, it.kind, it.title, null, it.bytes ?: 0, true) }
+        // ROOTS discloses each root's size, so this device checks its own space before approving (PRD «Before the
+        // first transfer»): a download that does not fit keeps «Sin espacio» and cannot be approved.
+        val incoming = p.incoming.map { SyncSelectionItem(it.id, it.kind, it.title, null, it.bytes ?: 0, true) }
         return withCapacity(SyncProposalState(p.peer, name, outgoing, incoming, null, null, approvedLocally = false, approvedRemotely = true))
     }
 
@@ -736,7 +751,14 @@ class SyncController(
      */
     private suspend fun approve(peer: Sha256Hex) {
         val r = running ?: return
-        val (decision, edited) = synchronized(lock) { decisions.remove(peer) to drafts[peer] }
+        val (decision, edited) = synchronized(lock) {
+            val d = decisions[peer]
+            val shown = drafts[peer] ?: d?.let { proposalFor(it.first) }
+            // «Sin espacio»: a download that does not fit here cannot be approved; the offer stays for the user to
+            // reduce or decline.
+            if (d != null && shown != null && (shown.incoming + shown.outgoing).any { it.selected } && !shown.canApprove) return
+            decisions.remove(peer) to drafts[peer]
+        }
         if (decision != null) {
             val narrowed = edited != null && (edited.incoming + edited.outgoing).any { !it.selected }
             synchronized(lock) { drafts.remove(peer) }
@@ -879,13 +901,13 @@ class SyncController(
             }
         }
 
-        /** Bytes of the documents a selection covers (a selected library or folder covers its documents once). */
+        /**
+         * Bytes a selection covers: each granted root with everything under it, once. A peer's offer has no tree; its
+         * items carry the sizes ROOTS disclosed.
+         */
         fun coveredBytes(items: List<SyncSelectionItem>): Long {
-            val byId = items.associateBy { it.id }
-            fun covered(i: SyncSelectionItem) = i.selected || generateSequence(i.parent) { byId[it]?.parent }.take(64).any { byId[it]?.selected == true }
-            val docs = items.filter { it.kind == SyncRootKind.DOCUMENT && covered(it) }
-            // Items without a tree (a peer's offer) count their own sizes.
-            return if (docs.isEmpty()) grantedRoots(items).sumOf { it.bytes } else docs.sumOf { it.bytes }
+            val sizes = dev.mochila.sync.SyncRoot.subtreeBytes(items.map { dev.mochila.sync.SyncRoot(it.id, it.kind, it.title, it.parent, it.bytes) })
+            return grantedRoots(items).sumOf { sizes[it.id] ?: it.bytes }
         }
 
         /** Documents of the pair whose local head the peer has not acknowledged, plus local edits not exported yet. */
