@@ -118,7 +118,9 @@ public final class SyncReviewLedger {
             let installation = try store.installation()
             let revID = SyncDerivedID.resolution(installation: installation, review: id)
             if review.state == .resolved {
-                guard let revision = try store.revision(doc: review.doc, rev: revID) else {
+                // A superseded review maps to the head that already contained both inputs.
+                let resolved = try store.logicalID(kind: Self.resolutionMapping, local: id.string) ?? revID
+                guard let revision = try store.revision(doc: review.doc, rev: resolved) else {
                     throw SyncReconcileError.unknownReview(id)
                 }
                 var fork: SyncStoredRevision?
@@ -129,6 +131,19 @@ public final class SyncReviewLedger {
                 return SyncResolution(review: id, doc: review.doc, revision: revision, fork: fork)
             }
             guard review.state == .ready else { throw SyncReconcileError.waitingForOtherVersion(review: id) }
+            // The head may have moved since the review opened: a local edit captured later, or a fast-forward to a
+            // peer's resolution. The resolution never drops the current head from the ancestry.
+            var localParent = review.localHead
+            if let current = try store.heads(doc: review.doc).first, current.rev != review.localHead {
+                let ancestors = try self.ancestors(doc: review.doc, of: current.rev)
+                if ancestors.contains(review.remoteHead) && ancestors.contains(review.localHead) {
+                    try supersede(review, by: current.rev)
+                    return SyncResolution(review: id, doc: review.doc, revision: current, fork: nil)
+                }
+                // Moved sideways: the next round compares the new head and reopens the review against it.
+                guard ancestors.contains(review.localHead) else { throw SyncReconcileError.waitingForOtherVersion(review: id) }
+                localParent = current.rev
+            }
 
             var forkDoc: WireUUID?
             if choice == .keepBoth {
@@ -139,7 +154,8 @@ public final class SyncReviewLedger {
             }
             try adapter.resolve(review, choice: choice, fork: forkDoc)
 
-            let parents = [review.localHead, review.remoteHead].sorted()
+            review.localHead = localParent
+            let parents = [localParent, review.remoteHead].sorted()
             let revision = try commit(doc: review.doc, rev: revID, parents: parents, author: installation,
                                       visibility: visibility, kind: nil)
             try store.map(kind: Self.resolutionMapping, local: id.string, logical: revID)
@@ -154,6 +170,29 @@ public final class SyncReviewLedger {
             try store.saveReview(review)
             return SyncResolution(review: id, doc: review.doc, revision: revision, fork: fork)
         }
+    }
+
+    /// Closes every open review of `doc` whose two inputs are both ancestors of (or equal to) `head`: the document
+    /// already moved past the divergence (a peer's resolution applied as a fast-forward), so the review is obsolete.
+    /// It is marked resolved and maps to `head`. Runs in the apply transaction.
+    public func supersede(doc: WireUUID, head: WireUUID) throws {
+        let open = try pending().filter { $0.doc == doc }
+        guard !open.isEmpty else { return }
+        let ancestors = try self.ancestors(doc: doc, of: head)
+        for review in open where ancestors.contains(review.localHead) && ancestors.contains(review.remoteHead) {
+            try supersede(review, by: head)
+        }
+    }
+
+    private func supersede(_ review: SyncReviewRecord, by head: WireUUID) throws {
+        var r = review
+        r.state = .resolved
+        try store.saveReview(r)
+        try store.map(kind: Self.resolutionMapping, local: r.id.string, logical: head)
+    }
+
+    private func ancestors(doc: WireUUID, of rev: WireUUID) throws -> Set<WireUUID> {
+        Set(try store.ancestry(doc: doc, from: rev, budget: SyncRevisionGraph.maxRevisionsPerRound).map(\.rev)).union([rev])
     }
 
     /// Whether a document propagates to the peer: only under an active grant whose outgoing roots cover it (a fork

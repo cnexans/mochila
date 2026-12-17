@@ -75,9 +75,13 @@ class SyncSession(
                 inbox.send(e)
             }
         }
-        val runner = SessionRunner(this@SyncSession, transport, inbox, cancelSignal, this)
+        val outbox = SyncOutbox(transport, this)
+        val runner = SessionRunner(this@SyncSession, transport, inbox, outbox, cancelSignal, this)
         val summary = runner.run()
         trace = runner.trace.toList()
+        // The last frames (DONE, ERROR, CANCEL) reach the peer before the connection closes.
+        val flush = summary.end !is SyncSessionSummary.End.TimedOut && summary.end !is SyncSessionSummary.End.Transport
+        outbox.close(clock, context.configuration.idleTimeoutMillis, flush)
         transport.close()
         reader.cancel()
         summary
@@ -115,6 +119,7 @@ internal class SessionRunner(
     private val session: SyncSession,
     private val transport: SyncTransport,
     private val inbox: Channel<Any>,
+    private val outbox: SyncOutbox,
     private val cancelSignal: CompletableDeferred<Unit>,
     private val scope: CoroutineScope,
 ) {
@@ -195,24 +200,36 @@ internal class SessionRunner(
 
     // Frames
 
-    private suspend fun send(message: SyncMessage) {
+    /** Queues a control message without waiting for the write (Swift twin documents why). */
+    private fun send(message: SyncMessage) {
         val frame = try {
             SyncMessageCodec.frame(message)
         } catch (e: Exception) {
             throw SessionStop.Send(SyncErrorCode.PROTOCOL)
         }
         try {
-            transport.send(frame)
-        } catch (e: SyncTransportException) {
+            outbox.post(frame)
+        } catch (e: Exception) {
             throw SessionStop.Transport(e.message ?: "closed")
         }
     }
 
+    /** Binary frames wait for their write; a write stalled for the idle timeout ends the round. */
     private suspend fun sendBinary(data: ByteArray) {
+        val done = CompletableDeferred<Unit>()
         try {
-            transport.send(SyncFrame(SyncFrameKind.BINARY, data))
+            outbox.post(SyncFrame(SyncFrameKind.BINARY, data), done)
+            outbox.await(done, session.clock, config.idleTimeoutMillis)
+        } catch (e: SyncTransportException.TimedOut) {
+            throw SessionStop.TimedOut()
         } catch (e: SyncTransportException) {
             throw SessionStop.Transport(e.message ?: "closed")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: SessionStop) {
+            throw e
+        } catch (e: Exception) {
+            throw SessionStop.Transport("send")
         }
         bytesOut += data.size
     }
@@ -225,6 +242,16 @@ internal class SessionRunner(
     private object Timeout
 
     private suspend fun next(): Any {
+        while (true) {
+            // The idle timer only expires while nothing moves either way (Swift twin documents why).
+            val mark = outbox.progress
+            val item = nextOnce()
+            if (item === Timeout && outbox.backlogged && outbox.progress != mark) continue
+            return item
+        }
+    }
+
+    private suspend fun nextOnce(): Any {
         val timer = scope.async { session.clock.sleep(config.idleTimeoutMillis); Timeout }
         try {
             return select {
@@ -405,8 +432,43 @@ internal class SessionRunner(
 
     private fun <T> pages(list: List<T>): List<List<T>> = if (list.isEmpty()) listOf(emptyList()) else list.chunked(PAGE)
 
+    /** Pages that also fit the JSON frame limit (Swift twin `pages(_:as:)` documents it). */
+    private fun <T> pages(list: List<T>, make: (List<T>, Boolean) -> SyncMessage): List<List<T>> {
+        val out = ArrayList<List<T>>()
+        fun add(page: List<T>) {
+            if (page.size <= 1 || runCatching { SyncMessageCodec.frame(make(page, false)) }.isSuccess) {
+                out += page
+                return
+            }
+            val mid = page.size / 2
+            add(page.subList(0, mid))
+            add(page.subList(mid, page.size))
+        }
+        pages(list).forEach { add(it) }
+        return out
+    }
+
     companion object {
         const val PAGE = 200
+
+        /** ROOTS titles are display-only: at most this many UTF-8 bytes go on the wire (cut at a code point). */
+        const val MAX_TITLE_BYTES = 512
+
+        fun displayTitle(title: String): String {
+            if (title.toByteArray(Charsets.UTF_8).size <= MAX_TITLE_BYTES) return title
+            val out = StringBuilder()
+            var n = 0
+            var i = 0
+            while (i < title.length) {
+                val cp = title.codePointAt(i)
+                val chunk = String(Character.toChars(cp))
+                n += chunk.toByteArray(Charsets.UTF_8).size
+                if (n > MAX_TITLE_BYTES) break
+                out.append(chunk)
+                i += Character.charCount(cp)
+            }
+            return out.toString()
+        }
 
         /** Most entries one list may accumulate from the peer (Swift twin documents it). */
         const val MAX_LIST_ENTRIES = SyncSessionConfiguration.DEFAULT_MAX_PEER_ENTRIES
@@ -440,7 +502,7 @@ internal class SessionRunner(
     private fun entries(roots: List<SyncMessage.SubscribeRoot>): List<SyncMessage.RootEntry> {
         val all = adapter.roots()
         val sizes = SyncRoot.subtreeBytes(all)
-        return roots.mapNotNull { r -> all.firstOrNull { it.id == r.id }?.let { SyncMessage.RootEntry(it.id, it.kind, it.title, sizes[it.id]?.takeIf { b -> b > 0 }) } }
+        return roots.mapNotNull { r -> all.firstOrNull { it.id == r.id }?.let { SyncMessage.RootEntry(it.id, it.kind, displayTitle(it.title), sizes[it.id]?.takeIf { b -> b > 0 }) } }
     }
 
     private suspend fun sendStatement(grants: List<SyncGrant>) {
@@ -452,13 +514,13 @@ internal class SessionRunner(
             val ids = list.map { it.id }.toSet()
             val roots = p.outgoing.filter { it.id in ids }
             proposedRoots[p.epoch] = roots
-            pages(list).let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Roots(page, i == ps.size - 1)) } }
-            pages(roots).let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Subscribe(p.epoch, page, i == ps.size - 1)) } }
+            pages(list) { e, l -> SyncMessage.Roots(e, l) }.let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Roots(page, i == ps.size - 1)) } }
+            pages(roots) { e, l -> SyncMessage.Subscribe(p.epoch, e, l) }.let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Subscribe(p.epoch, page, i == ps.size - 1)) } }
             send(SyncMessage.Scope(p.epoch, SyncScopeState.PROPOSE))
         }
         val a = grants.firstOrNull { it.state == SyncGrantState.ACTIVE }
         if (a != null) {
-            pages(effective(a)).let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Subscribe(a.epoch, page, i == ps.size - 1)) } }
+            pages(effective(a)) { e, l -> SyncMessage.Subscribe(a.epoch, e, l) }.let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Subscribe(a.epoch, page, i == ps.size - 1)) } }
             send(SyncMessage.Scope(a.epoch, SyncScopeState.ACTIVE))
         } else {
             send(SyncMessage.Scope(grants.lastOrNull { it.state == SyncGrantState.REVOKED }?.epoch ?: SyncIds.NONE, SyncScopeState.REVOKE))
@@ -704,7 +766,7 @@ internal class SessionRunner(
     private suspend fun compare() {
         for (doc in scopeDocs) store.heads(doc).firstOrNull()?.let { myHeads[doc] = it }
         val list = myHeads.keys.sorted().map { d -> myHeads[d]!!.let { SyncMessage.HeadEntry(d, it.rev, it.kind, it.digest) } }
-        pages(list).let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Heads(page, i == ps.size - 1)) } }
+        pages(list) { e, l -> SyncMessage.Heads(e, l) }.let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Heads(page, i == ps.size - 1)) } }
         var done = false
         var count = 0
         while (!done) {
@@ -894,7 +956,7 @@ internal class SessionRunner(
         }
         for (p in out) {
             send(p.plan)
-            pages(p.objects).let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Objects(p.plan.id, page, i == ps.size - 1)) } }
+            pages(p.objects) { e, l -> SyncMessage.Objects(p.plan.id, e, l) }.let { ps -> ps.forEachIndexed { i, page -> send(SyncMessage.Objects(p.plan.id, page, i == ps.size - 1)) } }
             (store as? SqlSyncStore)?.savePlan(SyncStoredPlan(p.plan, peer, SyncPlanDirection.OUTGOING, "queued"))
             event(SyncSessionEvent.Planned(p.plan.id, p.plan.doc, SyncPlanDirection.OUTGOING, p.plan.mode, total(p.objects)))
         }
@@ -1122,28 +1184,32 @@ internal class SessionRunner(
         // RFC «Recheck authorization at commit» (Swift twin documents it): a document new to this device must lie in
         // the epoch's effective roots after the write, or nothing commits and the plan is rejected (plan-level code).
         val roots = store.grants(peer).firstOrNull { it.state == SyncGrantState.ACTIVE && it.epoch == epoch }?.let(::effective) ?: emptyList()
+        val effects = HashMap<WireUuid, Long>()
         val applied = try {
             synchronized(CAPTURE_LOCK) {
                 store.transaction {
                     if (store.heads(p.doc).firstOrNull()?.rev != p.base) return@transaction SyncApplyOutcome.STALE_BASE
                     // Recheck the destination generation under the write lock: a local edit since capture wins.
                     // Changes that only applies of this round made (side effects) are not local edits.
-                    if (p.doc in adapter.changes(store.generationCursor()).documents && !onlySideEffects(p.doc) &&
-                        capture(p.doc, author, manifest)
-                    ) {
+                    val dirty = adapter.changes(store.generationCursor()).documents
+                    if (p.doc in dirty && !onlySideEffects(p.doc) && capture(p.doc, author, manifest)) {
                         return@transaction SyncApplyOutcome.STALE_BASE
                     }
+                    // Documents a local edit already changed since the capture are never recorded as side effects.
+                    val edited = dirty.filter { !onlySideEffects(it) }.toSet()
                     val before = adapter.generation()
                     val o = adapter.apply(staged, p.base)
                     if (o != SyncApplyOutcome.APPLIED) return@transaction o
-                    val after = adapter.generation()
-                    for (d in adapter.changes(before).documents) if (d != p.doc) sideEffects[d] = after
                     if (manifest.root != null && p.doc !in adapter.documents(roots)) throw OutOfScope()
+                    val after = adapter.generation()
+                    for (d in adapter.changes(before).documents) if (d != p.doc && d !in edited) effects[d] = after
                     learned[p.doc]?.let { store.saveHistory(p.doc, it) }
                     store.saveRevision(SyncStoredRevision(p.doc, p.head, manifest.parents, p.manifestHash, manifest.kind, manifest.author))
                     store.saveManifest(manifestBytes, p.manifestHash)
                     store.setHead(p.doc, p.head)
                     store.setAcknowledgedHead(peer, p.doc, p.head)
+                    // A fast-forward past both inputs of an open review (the peer resolved it) closes that review here.
+                    SyncReviewLedger(store, adapter, session.clock::nowMillis).supersede(p.doc, p.head)
                     if (manifest.kind == SyncHeadKind.DELETE) {
                         // The 30-day retention counts from local receipt, by this device's clock.
                         SyncTrashLedger(store, adapter, session.clock::nowMillis).recordDeletion(p.doc, p.head, manifest.affected)
@@ -1161,6 +1227,8 @@ internal class SessionRunner(
             throw PlanFailure(e.code)
         }
         if (applied != SyncApplyOutcome.APPLIED) throw PlanFailure(SyncErrorCode.STALE_BASE)
+        // Recorded only after the commit: a rolled-back apply (and its generation numbers) leaves no trace.
+        sideEffects.putAll(effects)
         closure.keys.forEach { staging.remove(it) }
         staging.remove(p.manifestHash)
         if (manifest.kind == SyncHeadKind.DELETE) event(SyncSessionEvent.Trashed(p.doc))

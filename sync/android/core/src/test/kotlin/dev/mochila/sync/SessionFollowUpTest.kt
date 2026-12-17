@@ -173,4 +173,111 @@ class SessionFollowUpTest {
         assertTrue("CANCEL follows SCOPE(revoke): $tail", tail.last() is SyncMessage.Cancel)
         assertTrue(b.adapter.snapshot(a.doc("a1")) == null)
     }
+
+    /** Swift twin `testALocalEditUnderASideEffectIsNotOverwritten`. */
+    @Test
+    fun aLocalEditUnderASideEffectIsNotOverwritten() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "x")
+        seed(a, "y")
+        Sessions.run(a, b)
+        val x = a.doc("x")
+        val y = a.doc("y")
+        a.adapter.setNote(x, SyncIds.label("note:x"), "A x")
+        a.adapter.setNote(y, SyncIds.label("note:y"), "A y")
+        b.adapter.applyTouches = mapOf(x to listOf(y), y to listOf(x))
+        val docs = HashMap<WireUuid, WireUuid>()
+        var edited: WireUuid? = null
+        b.hooks.onEvent = { e ->
+            if (e is SyncSessionEvent.Planned && e.direction == SyncPlanDirection.INCOMING) docs[e.plan] = e.doc
+            if (e is SyncSessionEvent.Transferred && edited == null) {
+                val other = if (docs[e.plan] == x) y else x
+                edited = other
+                b.adapter.setNote(other, SyncIds.label("note:local"), "local B")
+            }
+        }
+        val r = Sessions.run(a, b)
+        b.hooks.onEvent = null
+        assertEquals(SyncSessionSummary.End.Done, r.b.end)
+        assertEquals(true, b.adapter.snapshot(edited!!)?.any { it.contains("local B") })
+        assertEquals(1, r.a.sent.values.count { it == SyncReceiptOutcome.Rejected(SyncErrorCode.STALE_BASE) })
+        assertEquals(1, r.a.sent.values.count { it == SyncReceiptOutcome.Committed })
+    }
+
+    private suspend fun diverge(d: WireUuid) {
+        Sessions.grantAll(a, b)
+        a.adapter.createDoc(d, "D")
+        Sessions.run(a, b)
+        a.adapter.setNote(d, SyncIds.label("note:d"), "desde A")
+        b.adapter.setNote(d, SyncIds.label("note:d"), "desde B")
+        Sessions.run(a, b)
+        assertEquals(1, SyncReviewLedger(a.store, a.adapter).pending().size)
+        assertEquals(1, SyncReviewLedger(b.store, b.adapter).pending().size)
+    }
+
+    private fun everything(p: TestPeer) = SyncVisibility(p.adapter.documents(listOf(SyncMessage.SubscribeRoot(p.library, true))).toSet())
+
+    /** Swift twin `testAFastForwardToThePeersResolutionClosesTheReview`. */
+    @Test
+    fun aFastForwardToThePeersResolutionClosesTheReview() = runBlocking {
+        val d = a.doc("d")
+        diverge(d)
+        val ledgerA = SyncReviewLedger(a.store, a.adapter)
+        val resA = ledgerA.resolve(ledgerA.pending()[0].id, SyncReviewChoice.KEEP_LOCAL, everything(a))
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, r.b.end)
+        assertEquals(resA.revision.rev, b.store.heads(d).first().rev)
+        val ledgerB = SyncReviewLedger(b.store, b.adapter)
+        assertEquals(emptyList<SyncReviewRecord>(), ledgerB.pending())
+        assertEquals(emptySet<WireUuid>(), ledgerB.pinnedDocuments())
+        val review = b.store.reviews().first { it.doc == d }
+        assertEquals(resA.revision.rev, ledgerB.resolve(review.id, SyncReviewChoice.KEEP_LOCAL, everything(b)).revision.rev)
+        assertEquals(resA.revision.rev, b.store.heads(d).first().rev)
+        val again = Sessions.run(a, b)
+        assertTrue("no new review ping-pong", again.a.sent.isEmpty() && again.a.received.isEmpty())
+    }
+
+    /** Swift twin `testResolvingAfterALocalEditKeepsTheCurrentHeadAsParent`. */
+    @Test
+    fun resolvingAfterALocalEditKeepsTheCurrentHeadAsParent() = runBlocking {
+        val d = a.doc("d")
+        diverge(d)
+        b.adapter.setNote(d, SyncIds.label("note:later"), "después")
+        Sessions.run(a, b)
+        val edited = b.store.heads(d).first().rev
+        val ledgerB = SyncReviewLedger(b.store, b.adapter)
+        val review = ledgerB.pending().first()
+        val res = ledgerB.resolve(review.id, SyncReviewChoice.KEEP_LOCAL, everything(b))
+        assertTrue(edited in res.revision.parents)
+        assertTrue(review.remoteHead in res.revision.parents)
+        val r = Sessions.run(a, b)
+        assertEquals(res.revision.rev, a.store.heads(d).first().rev)
+        assertEquals(listOf<SyncReceiptOutcome>(SyncReceiptOutcome.Committed), r.a.received.values.toList())
+        assertEquals(emptyList<SyncReviewRecord>(), SyncReviewLedger(a.store, a.adapter).pending())
+    }
+
+    /** Swift twin `testAProposalWithLongTitlesIsPagedBySize`. */
+    @Test
+    fun aProposalWithLongTitlesIsPagedBySize() = runBlocking {
+        a.trust(b)
+        b.trust(a)
+        val docs = ArrayList<WireUuid>()
+        for (i in 0 until 150) {
+            val d = a.doc("t$i")
+            a.adapter.createDoc(d, "ñ".repeat(300) + i)
+            docs += d
+        }
+        val huge = a.doc("huge")
+        a.adapter.createDoc(huge, "x".repeat(70_000))
+        docs += huge
+        a.store.saveGrant(SyncGrant(b.pin, SyncIds.label("epoch:titles"), docs.map { SyncMessage.SubscribeRoot(it, false) }, emptyList(), SyncGrantState.PROPOSED, 0))
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, r.a.end)
+        assertEquals(SyncSessionSummary.End.Done, r.b.end)
+        val proposal = b.hooks.proposals.first()
+        assertEquals(docs.toSet(), proposal.incoming.map { it.id }.toSet())
+        assertEquals(512, proposal.incoming.first { it.id == huge }.title.toByteArray().size)
+        assertTrue(r.aMessages.count { it is SyncMessage.Roots } > 1)
+        assertEquals(SyncIds.label("epoch:titles"), b.activeGrant(a)?.epoch)
+    }
 }

@@ -44,7 +44,8 @@ public final class SyncSession: SyncSessionEngine {
     }
 
     public func run(over transport: SyncTransport) async -> SyncSessionSummary {
-        let runner = SessionRunner(session: self, transport: transport, mailbox: mailbox)
+        let outbox = SyncOutbox(transport: transport)
+        let runner = SessionRunner(session: self, transport: transport, mailbox: mailbox, outbox: outbox)
         let reader = Task { [mailbox] in
             do {
                 while let frame = try await transport.receive() { await mailbox.push(.frame(frame)) }
@@ -55,6 +56,12 @@ public final class SyncSession: SyncSessionEngine {
         }
         let summary = await runner.run()
         trace = runner.trace
+        switch summary.end {
+        case .timedOut, .transport: break
+        default:
+            // The last frames (DONE, ERROR, CANCEL) reach the peer before the connection closes.
+            try? await outbox.flush(clock: clock, timeout: context.configuration.idleTimeout)
+        }
         transport.close()
         mailbox.cancel()
         reader.cancel()
@@ -95,6 +102,7 @@ final class SessionRunner {
     let session: SyncSession
     let transport: SyncTransport
     let mailbox: SyncMailbox
+    let outbox: SyncOutbox
     var trace: [SyncSessionState] = []
 
     var ctx: SyncSessionContext { session.context }
@@ -133,10 +141,11 @@ final class SessionRunner {
     /// with the generation right after that apply. A later plan for such a document is not stale because of it.
     var sideEffects: [WireUUID: Int64] = [:]
 
-    init(session: SyncSession, transport: SyncTransport, mailbox: SyncMailbox) {
+    init(session: SyncSession, transport: SyncTransport, mailbox: SyncMailbox, outbox: SyncOutbox) {
         self.session = session
         self.transport = transport
         self.mailbox = mailbox
+        self.outbox = outbox
     }
 
     func event(_ e: SyncSessionEvent) { ctx.hooks.event(e) }
@@ -175,14 +184,23 @@ final class SessionRunner {
 
     // MARK: Frames
 
+    /// Queues a control message without waiting for the write (`SyncOutbox`): the engine goes on reading, so two
+    /// peers that both send long lists never block each other.
     func send(_ message: SyncMessage) async throws {
         let frame: SyncFrame
         do { frame = try SyncMessageCodec.frame(message) } catch { throw SessionStop.send(.protocolViolation) }
-        do { try await transport.send(frame) } catch let e as SyncTransportError { throw SessionStop.transport(e) }
+        do { try outbox.post(frame) } catch let e as SyncTransportError { throw SessionStop.transport(e) }
     }
 
+    /// Binary frames wait for their write (and everything queued before them): an object streams from disk only as
+    /// fast as the peer reads it. A write stalled for the idle timeout ends the round.
     func sendBinary(_ data: Data) async throws {
-        do { try await transport.send(try SyncFrame(kind: .binary, body: data)) } catch let e as SyncTransportError {
+        do {
+            let seq = try outbox.post(try SyncFrame(kind: .binary, body: data))
+            try await outbox.flush(through: seq, clock: session.clock, timeout: config.idleTimeout)
+        } catch SyncTransportError.timedOut {
+            throw SessionStop.timedOut
+        } catch let e as SyncTransportError {
             throw SessionStop.transport(e)
         }
         bytesOut += data.count
@@ -190,7 +208,16 @@ final class SessionRunner {
 
     private func receive(_ state: SyncSessionState, binary: Bool = false) async throws -> Incoming {
         trace.append(state)
-        switch await mailbox.next(clock: session.clock, timeout: config.idleTimeout) {
+        var item: SyncMailbox.Item
+        repeat {
+            // The idle timer only expires while nothing moves either way: a long list of this side's own frames
+            // still being written (the peer is reading them) is not idleness.
+            let mark = outbox.progress
+            item = await mailbox.next(clock: session.clock, timeout: config.idleTimeout)
+            if case .timeout = item, outbox.backlogged, outbox.progress != mark { continue }
+            break
+        } while true
+        switch item {
         case .frame(let frame):
             if frame.kind == .binary {
                 guard binary else { throw SessionStop.send(.protocolViolation) }
@@ -383,6 +410,35 @@ final class SessionRunner {
         return stride(from: 0, to: list.count, by: Self.pageSize).map { Array(list[$0..<min(list.count, $0 + Self.pageSize)]) }
     }
 
+    /// Pages of at most `pageSize` entries whose message also fits the JSON frame limit: a page that does not fit is
+    /// split in halves (a single entry keeps its own page). Long titles or many entries never make a list unsendable.
+    private func pages<T>(_ list: [T], as make: ([T], Bool) -> SyncMessage) -> [[T]] {
+        var out: [[T]] = []
+        func add(_ page: [T]) {
+            if page.count <= 1 || (try? SyncMessageCodec.frame(make(page, false))) != nil { return out.append(page) }
+            let mid = page.count / 2
+            add(Array(page[..<mid]))
+            add(Array(page[mid...]))
+        }
+        pages(list).forEach(add)
+        return out
+    }
+
+    /// ROOTS titles are display-only: at most this many UTF-8 bytes go on the wire (cut at a scalar boundary).
+    static let maxTitleBytes = 512
+
+    static func displayTitle(_ title: String) -> String {
+        guard title.utf8.count > maxTitleBytes else { return title }
+        var out = String.UnicodeScalarView()
+        var n = 0
+        for scalar in title.unicodeScalars {
+            n += String(scalar).utf8.count
+            if n > maxTitleBytes { break }
+            out.append(scalar)
+        }
+        return String(out)
+    }
+
     static func effective(_ g: SyncGrant) -> [SyncMessage.SubscribeRoot] {
         var byID: [WireUUID: Bool] = [:]
         for r in g.outgoing + g.incoming { byID[r.id] = (byID[r.id] ?? false) || r.recursive }
@@ -393,7 +449,7 @@ final class SessionRunner {
         let all = try adapter.roots()
         let sizes = SyncRoot.subtreeBytes(all)
         return roots.compactMap { r in
-            all.first { $0.id == r.id }.map { SyncMessage.RootEntry(id: $0.id, kind: $0.kind, title: $0.title,
+            all.first { $0.id == r.id }.map { SyncMessage.RootEntry(id: $0.id, kind: $0.kind, title: Self.displayTitle($0.title),
                                                        bytes: sizes[$0.id].flatMap { $0 > 0 ? $0 : nil }) }
         }
     }
@@ -407,18 +463,21 @@ final class SessionRunner {
             let ids = Set(list.map(\.id))
             let roots = p.outgoing.filter { ids.contains($0.id) }
             proposedRoots[p.epoch] = roots
-            for (i, page) in pages(list).enumerated() {
-                try await send(.roots(SyncMessage.Roots(entries: page, last: i == pages(list).count - 1)))
+            let rootPages = pages(list) { .roots(SyncMessage.Roots(entries: $0, last: $1)) }
+            for (i, page) in rootPages.enumerated() {
+                try await send(.roots(SyncMessage.Roots(entries: page, last: i == rootPages.count - 1)))
             }
-            for (i, page) in pages(roots).enumerated() {
-                try await send(.subscribe(SyncMessage.Subscribe(epoch: p.epoch, roots: page, last: i == pages(roots).count - 1)))
+            let subPages = pages(roots) { .subscribe(SyncMessage.Subscribe(epoch: p.epoch, roots: $0, last: $1)) }
+            for (i, page) in subPages.enumerated() {
+                try await send(.subscribe(SyncMessage.Subscribe(epoch: p.epoch, roots: page, last: i == subPages.count - 1)))
             }
             try await send(.scope(SyncMessage.Scope(epoch: p.epoch, state: .propose)))
         }
         if let a = grants.first(where: { $0.state == .active }) {
             let roots = Self.effective(a)
-            for (i, page) in pages(roots).enumerated() {
-                try await send(.subscribe(SyncMessage.Subscribe(epoch: a.epoch, roots: page, last: i == pages(roots).count - 1)))
+            let subPages = pages(roots) { .subscribe(SyncMessage.Subscribe(epoch: a.epoch, roots: $0, last: $1)) }
+            for (i, page) in subPages.enumerated() {
+                try await send(.subscribe(SyncMessage.Subscribe(epoch: a.epoch, roots: page, last: i == subPages.count - 1)))
             }
             try await send(.scope(SyncMessage.Scope(epoch: a.epoch, state: .active)))
         } else {
@@ -675,8 +734,9 @@ final class SessionRunner {
             let h = myHeads[d]!
             return SyncMessage.HeadEntry(doc: d, rev: h.rev, kind: h.kind, digest: h.digest)
         }
-        for (i, page) in pages(list).enumerated() {
-            try await send(.heads(SyncMessage.Heads(entries: page, last: i == pages(list).count - 1)))
+        let headPages = pages(list) { .heads(SyncMessage.Heads(entries: $0, last: $1)) }
+        for (i, page) in headPages.enumerated() {
+            try await send(.heads(SyncMessage.Heads(entries: page, last: i == headPages.count - 1)))
         }
         var done = false
         var count = 0
@@ -874,8 +934,9 @@ final class SessionRunner {
         }
         for p in out {
             try await send(.plan(p.plan))
-            for (i, page) in pages(p.objects).enumerated() {
-                try await send(.objects(SyncMessage.Objects(id: p.plan.id, entries: page, last: i == pages(p.objects).count - 1)))
+            let objectPages = pages(p.objects) { .objects(SyncMessage.Objects(id: p.plan.id, entries: $0, last: $1)) }
+            for (i, page) in objectPages.enumerated() {
+                try await send(.objects(SyncMessage.Objects(id: p.plan.id, entries: page, last: i == objectPages.count - 1)))
             }
             try (store as? SQLSyncStore)?.savePlan(SyncStoredPlan(plan: p.plan, peer: peer, direction: .outgoing, state: "queued"))
             event(.planned(plan: p.plan.id, doc: p.plan.doc, direction: .outgoing, mode: p.plan.mode,
@@ -1125,21 +1186,27 @@ final class SessionRunner {
         // placed under one); otherwise nothing commits and the plan is rejected. Delete and exit carry no content.
         let roots = try store.grants(peer: peer).first { $0.state == .active && $0.epoch == epoch }.map(Self.effective) ?? []
         let applied: SyncApplyOutcome
+        var effects: [WireUUID: Int64] = [:]
         do {
             applied = try Self.captureLock.withLock { try store.transaction {
                 guard try store.heads(doc: p.doc).first?.rev == p.base else { return .staleBase }
                 // RFC «Incremental transfer»: recheck the destination generation under the write lock. A local edit
                 // committed since this round's capture becomes a local revision first, and the plan is stale.
-                if try adapter.changes(since: try store.generationCursor()).documents.contains(p.doc),
-                   try !onlySideEffects(p.doc),
+                let dirty = try adapter.changes(since: try store.generationCursor()).documents
+                if dirty.contains(p.doc), try !onlySideEffects(p.doc),
                    try capture(p.doc, author: author, converged: manifest) {
                     return .staleBase
                 }
+                // Documents a local edit already changed since the capture: an apply that touches them as well must
+                // not hide that edit, so they are never recorded as side effects.
+                let edited = try Set(dirty.filter { try !onlySideEffects($0) })
                 let before = try adapter.generation()
                 let o = try applyLocked(p, staged, manifest, manifestBytes, receipt, roots: roots)
                 if o == .applied {
                     let after = try adapter.generation()
-                    for d in try adapter.changes(since: before).documents where d != p.doc { sideEffects[d] = after }
+                    for d in try adapter.changes(since: before).documents where d != p.doc && !edited.contains(d) {
+                        effects[d] = after
+                    }
                 }
                 return o
             } }
@@ -1152,6 +1219,8 @@ final class SessionRunner {
             throw PlanFailure(code: e.code)
         }
         guard applied == .applied else { throw PlanFailure(code: .staleBase) }
+        // Recorded only after the commit: a rolled-back apply (and its generation numbers) leaves no trace here.
+        sideEffects.merge(effects) { _, new in new }
 
         for hash in closure.keys { staging.remove(hash) }
         staging.remove(p.manifestHash)
@@ -1221,6 +1290,8 @@ final class SessionRunner {
         try store.saveManifest(manifestBytes, digest: p.manifestHash)
         try store.setHead(doc: p.doc, rev: p.head)
         try store.setAcknowledgedHead(peer: peer, doc: p.doc, rev: p.head)
+        // A fast-forward past both inputs of an open review (the peer resolved it) closes that review here.
+        try SyncReviewLedger(store: store, adapter: adapter, now: session.clock.now).supersede(doc: p.doc, head: p.head)
         if manifest.kind == .delete {
             // The 30-day retention counts from local receipt, by this device's clock.
             try SyncTrashLedger(store: store, adapter: adapter, now: session.clock.now)

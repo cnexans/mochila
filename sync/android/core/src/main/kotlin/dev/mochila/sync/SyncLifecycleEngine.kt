@@ -612,11 +612,13 @@ class SyncLifecycleEngine(
             if (st.paused && !inManualEncounter(pin)) return transport.close()
             val p = peers.getOrPut(pin) { Peer() }
             p.connection?.let { existing ->
-                if (!existing.outgoing || keepsOutgoing(localPin, pin)) {
-                    log("duplicate", "peer" to SyncDiagnosticValue.Peer(pin), "kept" to code(if (existing.outgoing) "out" else "in"))
+                // Outgoing against incoming: the lower pin's connection wins. Two incoming: the newer one replaces the
+                // older (Swift twin documents why).
+                if (existing.outgoing && keepsOutgoing(localPin, pin)) {
+                    log("duplicate", "peer" to SyncDiagnosticValue.Peer(pin), "kept" to code("out"))
                     return transport.close()
                 }
-                log("duplicate", "peer" to SyncDiagnosticValue.Peer(pin), "kept" to code("in"))
+                log("duplicate", "peer" to SyncDiagnosticValue.Peer(pin), "kept" to code(if (existing.outgoing) "in" else "newer"))
                 existing.cancel()
             }
             p.retry?.cancel()

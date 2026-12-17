@@ -44,7 +44,8 @@ object SyncLifecyclePolicy {
         if (!s.paused) return ALL
         // A pairing window only lets the new device reach this one; it never lifts the pause for exchange.
         val a = if (s.manualEncounter) mutableSetOf(SyncActivity.BROWSE, SyncActivity.LISTEN, SyncActivity.EXCHANGE) else mutableSetOf()
-        if (s.pairing) a += setOf(SyncActivity.ADVERTISE, SyncActivity.LISTEN)
+        // Browsing too: in code pairing the lower pin dials a discovered service (Swift twin documents it).
+        if (s.pairing) a += setOf(SyncActivity.BROWSE, SyncActivity.ADVERTISE, SyncActivity.LISTEN)
         return a
     }
 }

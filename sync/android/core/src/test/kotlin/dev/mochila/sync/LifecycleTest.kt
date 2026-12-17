@@ -353,6 +353,40 @@ class LifecycleTest {
         assertEquals(0, failures)
     }
 
+    /** Swift twin `testANewerIncomingConnectionReplacesAStaleOne`. */
+    @Test
+    fun aNewerIncomingConnectionReplacesAStaleOne() {
+        val h = Harness(consent = true, trusted = listOf(PEER_A))
+        h.runner.hold = true
+        h.engine.handle(SyncLifecycleEvent.Foreground)
+        eventually { h.connector.listening }
+        val first = h.connector.deliverIncoming(PEER_A)
+        eventually { h.runner.started == 1 }
+        val second = h.connector.deliverIncoming(PEER_A)
+        assertFalse("the newer connection runs", second!!.closed)
+        eventually { h.runner.started == 2 }
+        assertTrue("the stale one is closed", first!!.closed)
+        h.runner.release()
+        eventually { h.engine.connectedPeers.isEmpty() }
+        assertEquals("the replaced round is not a failure", 0, h.engine.backoff(PEER_A).first)
+
+        val paused = Harness(consent = true, paused = true, trusted = listOf(PEER_A))
+        paused.runner.hold = true
+        paused.engine.handle(SyncLifecycleEvent.Foreground)
+        paused.engine.handle(SyncLifecycleEvent.ManualSync(PEER_A))
+        eventually { paused.connector.listening }
+        val stale = paused.connector.deliverIncoming(PEER_A)
+        eventually { paused.runner.started == 1 }
+        val redial = paused.connector.deliverIncoming(PEER_A)
+        assertFalse(redial!!.closed)
+        eventually { paused.runner.started == 2 }
+        assertTrue(stale!!.closed)
+        assertTrue("the replaced connection does not use up the encounter", paused.engine.state.manualEncounter)
+        paused.runner.release()
+        eventually { !paused.engine.state.manualEncounter }
+        assertTrue(paused.engine.state.paused)
+    }
+
     @Test
     fun duplicateConnectionKeepsTheOneInitiatedByTheLowerPin() {
         val low = Harness(localPin = LOW, consent = true)
@@ -429,6 +463,8 @@ class LifecycleTest {
         h.engine.handle(SyncLifecycleEvent.Foreground)
         h.engine.setPairing(true)
         eventually { h.connector.listening }
+        // Code pairing: the lower pin must find the other device's service to dial it, even while paused.
+        assertTrue(h.discovery.isBrowsing)
         h.peerAppears(PEER_A)
         h.engine.handle(SyncLifecycleEvent.DurableWrite)
         h.clock.advance(10_000)
@@ -452,7 +488,7 @@ class LifecycleTest {
         }
         h.engine.handle(SyncLifecycleEvent.Foreground)
         h.engine.setPairing(true)
-        assertEquals("pairing advertises and listens even while paused, never exchanges", setOf(SyncActivity.ADVERTISE, SyncActivity.LISTEN), h.engine.activity)
+        assertEquals("pairing advertises, browses and listens even while paused, never exchanges", setOf(SyncActivity.BROWSE, SyncActivity.ADVERTISE, SyncActivity.LISTEN), h.engine.activity)
         eventually { h.connector.listening }
         h.connector.deliverIncoming(STRANGER)
         assertEquals(1, handed)

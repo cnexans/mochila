@@ -93,13 +93,27 @@ class SyncReviewLedger(
         val installation = store.installation()
         val revId = SyncDerivedId.resolution(installation, id)
         if (review.state == SyncReviewRecord.State.RESOLVED) {
-            val revision = store.revision(review.doc, revId) ?: throw SyncReconcileException.UnknownReview(id)
+            // A superseded review maps to the head that already contained both inputs.
+            val resolved = store.logicalId(RESOLUTION_MAPPING, id.value) ?: revId
+            val revision = store.revision(review.doc, resolved) ?: throw SyncReconcileException.UnknownReview(id)
             val fork = store.logicalId(FORK_MAPPING, id.value)?.let {
                 store.revision(it, SyncDerivedId.forkRevision(installation, id))
             }
             return@transaction SyncResolution(id, review.doc, revision, fork)
         }
         if (review.state != SyncReviewRecord.State.READY) throw SyncReconcileException.WaitingForOtherVersion(id)
+        // The head may have moved since the review opened (Swift twin documents it): never drop it from the ancestry.
+        var localParent = review.localHead
+        val current = store.heads(review.doc).firstOrNull()
+        if (current != null && current.rev != review.localHead) {
+            val ancestors = ancestors(review.doc, current.rev)
+            if (review.remoteHead in ancestors && review.localHead in ancestors) {
+                supersede(review, current.rev)
+                return@transaction SyncResolution(id, review.doc, current, null)
+            }
+            if (review.localHead !in ancestors) throw SyncReconcileException.WaitingForOtherVersion(id)
+            localParent = current.rev
+        }
 
         val forkDoc = if (choice == SyncReviewChoice.KEEP_BOTH) {
             val doc = store.logicalId(FORK_MAPPING, id.value) ?: SyncDerivedId.fork(installation, id)
@@ -110,7 +124,7 @@ class SyncReviewLedger(
         }
         adapter.resolve(review, choice, forkDoc)
 
-        val parents = listOf(review.localHead, review.remoteHead).sorted()
+        val parents = listOf(localParent, review.remoteHead).sorted()
         val revision = commit(review.doc, revId, parents, installation, visibility, null)
         store.map(RESOLUTION_MAPPING, id.value, revId)
         val fork = forkDoc?.let {
@@ -119,9 +133,25 @@ class SyncReviewLedger(
                 SyncVisibility(visibility.documents + it), null,
             )
         }
-        store.saveReview(review.copy(state = SyncReviewRecord.State.RESOLVED))
+        store.saveReview(review.copy(localHead = localParent, state = SyncReviewRecord.State.RESOLVED))
         SyncResolution(id, review.doc, revision, fork)
     }
+
+    /** Closes every open review of [doc] whose two inputs are ancestors of [head] (Swift twin documents it). */
+    fun supersede(doc: WireUuid, head: WireUuid) {
+        val open = pending().filter { it.doc == doc }
+        if (open.isEmpty()) return
+        val ancestors = ancestors(doc, head)
+        for (review in open) if (review.localHead in ancestors && review.remoteHead in ancestors) supersede(review, head)
+    }
+
+    private fun supersede(review: SyncReviewRecord, head: WireUuid) {
+        store.saveReview(review.copy(state = SyncReviewRecord.State.RESOLVED))
+        store.map(RESOLUTION_MAPPING, review.id.value, head)
+    }
+
+    private fun ancestors(doc: WireUuid, rev: WireUuid): Set<WireUuid> =
+        store.ancestry(doc, rev, SyncRevisionGraph.MAX_REVISIONS_PER_ROUND).map { it.rev }.toSet() + rev
 
     /**
      * Whether a document propagates to the peer: only under an active grant whose outgoing roots cover it (a fork

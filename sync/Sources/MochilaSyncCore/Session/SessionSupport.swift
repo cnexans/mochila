@@ -267,3 +267,104 @@ public final class SyncFaultTransport: SyncTransport, @unchecked Sendable {
     public func receive() async throws -> SyncFrame? { try await inner.receive() }
     public func close() { inner.close() }
 }
+
+/// Frames on their way to the peer, written in order by one writer task, so the engine never blocks in `send` while
+/// the peer is blocked sending to it: both sides post their bulk lists (ROOTS, SUBSCRIBE, HEADS, PLAN and OBJECTS) and
+/// go on reading, which drains the other side's writer. Only binary frames wait for their write (backpressure while
+/// streaming an object from disk); that wait ends the round when the writer makes no progress for the idle timeout.
+final class SyncOutbox: @unchecked Sendable {
+    private let transport: SyncTransport
+    private let lock = NSLock()
+    private var queue: [SyncFrame] = []
+    private var posted = 0
+    private var written = 0
+    private var writing = false
+    private var failure: Error?
+    private var waiters: [Int: CheckedContinuation<Bool, Never>] = [:]
+    private var nextWaiter = 0
+    private var expired: Set<Int> = []
+
+    init(transport: SyncTransport) { self.transport = transport }
+
+    /// Frames written so far.
+    var progress: Int { lock.withLock { written } }
+    /// True while frames wait to be written and the writer has not failed.
+    var backlogged: Bool { lock.withLock { failure == nil && written < posted } }
+
+    /// Queues a frame and returns its sequence number. Throws the writer's failure once the transport failed.
+    @discardableResult
+    func post(_ frame: SyncFrame) throws -> Int {
+        let (seq, start): (Int, Bool) = try lock.withLock {
+            if let failure { throw failure }
+            queue.append(frame)
+            posted += 1
+            defer { writing = true }
+            return (posted, !writing)
+        }
+        if start { Task { await self.drainLoop() } }
+        return seq
+    }
+
+    private func drainLoop() async {
+        while true {
+            let next: SyncFrame? = lock.withLock {
+                if queue.isEmpty || failure != nil { writing = false; return nil }
+                return queue.removeFirst()
+            }
+            guard let next else { return }
+            do {
+                try await transport.send(next)
+                lock.withLock { written += 1 }
+            } catch {
+                lock.withLock { failure = error; queue = [] }
+            }
+            wakeAll()
+        }
+    }
+
+    private func wakeAll() {
+        let all: [CheckedContinuation<Bool, Never>] = lock.withLock {
+            defer { waiters = [:] }
+            return Array(waiters.values)
+        }
+        all.forEach { $0.resume(returning: false) }
+    }
+
+    private func expire(_ id: Int) {
+        let c: CheckedContinuation<Bool, Never>? = lock.withLock {
+            if let c = waiters.removeValue(forKey: id) { return c }
+            expired.insert(id)
+            return nil
+        }
+        c?.resume(returning: true)
+    }
+
+    /// Waits until frame `seq` (default: everything posted) is written. Throws the writer's failure, or
+    /// `SyncTransportError.timedOut` once no frame was written for `timeout` seconds.
+    func flush(through seq: Int? = nil, clock: SyncClock, timeout: TimeInterval) async throws {
+        while true {
+            let (target, mark): (Int, Int) = try lock.withLock {
+                if let failure { throw failure }
+                return (seq ?? posted, written)
+            }
+            if mark >= target { return }
+            let id: Int = lock.withLock { nextWaiter += 1; return nextWaiter }
+            let timer = Task { [weak self] in
+                do { try await clock.sleep(seconds: timeout) } catch { return }
+                self?.expire(id)
+            }
+            let timedOut = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
+                let ready: Bool? = lock.withLock {
+                    if expired.remove(id) != nil { return true }
+                    if written != mark || failure != nil { return false }
+                    waiters[id] = c
+                    return nil
+                }
+                if let ready { c.resume(returning: ready) }
+            }
+            timer.cancel()
+            lock.withLock { _ = expired.remove(id) }
+            if timedOut, lock.withLock({ written == mark && failure == nil }) { throw SyncTransportError.timedOut }
+        }
+    }
+}

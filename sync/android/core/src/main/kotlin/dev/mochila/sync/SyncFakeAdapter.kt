@@ -28,6 +28,9 @@ class SyncFakeAdapter(val sql: SyncSql, val library: WireUuid, override var supp
     /** Tests: leave deleted documents out of [documents], as an adapter that lists only live documents does. */
     var hideDeleted = false
 
+    /** Tests: applying the key also changes these documents as a side effect (Swift twin documents it). */
+    var applyTouches: Map<WireUuid, List<WireUuid>> = emptyMap()
+
     init {
         sql.execute("CREATE TABLE IF NOT EXISTS fake_docs (doc TEXT PRIMARY KEY, library TEXT NOT NULL, title TEXT NOT NULL, deleted INTEGER NOT NULL, dirty INTEGER NOT NULL, exported INTEGER NOT NULL)")
         sql.execute("CREATE TABLE IF NOT EXISTS fake_records (doc TEXT NOT NULL, id TEXT NOT NULL, type TEXT NOT NULL, hash TEXT NOT NULL, payload BLOB NOT NULL, asset TEXT, PRIMARY KEY (doc, id))")
@@ -238,6 +241,10 @@ class SyncFakeAdapter(val sql: SyncSql, val library: WireUuid, override var supp
                 listOf(T(title), T(lib), I(g), I(g), d))
         }
         sql.execute("INSERT INTO fake_applied (doc, rev, n) VALUES (?, ?, 1) ON CONFLICT (doc, rev) DO UPDATE SET n = n + 1", listOf(d, t(m.rev)))
+        for (other in applyTouches[m.doc].orEmpty()) {
+            val o = bump()
+            sql.execute("UPDATE fake_docs SET dirty = ?, exported = ? WHERE doc = ?", listOf(I(o), I(o), t(other)))
+        }
         return SyncApplyOutcome.APPLIED
     }
 

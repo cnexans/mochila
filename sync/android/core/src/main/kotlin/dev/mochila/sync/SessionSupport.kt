@@ -1,7 +1,16 @@
 package dev.mochila.sync
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Time for the session engine (display stamps and the idle timer). Swift twin: `SyncClock`. */
@@ -121,4 +130,89 @@ class SyncFaultTransport(val inner: SyncTransport, var faults: Faults = Faults()
 
     override suspend fun receive() = inner.receive()
     override fun close() = inner.close()
+}
+
+/**
+ * Frames on their way to the peer, written in order by one writer coroutine, so the engine never blocks in send while
+ * the peer is blocked sending to it. Swift twin: `SyncOutbox`, which documents the rules.
+ */
+internal class SyncOutbox(private val transport: SyncTransport, private val scope: CoroutineScope) {
+    private val queue = Channel<Pair<SyncFrame?, CompletableDeferred<Unit>?>>(Channel.UNLIMITED)
+    private val written = MutableStateFlow(0L)
+
+    @Volatile private var failure: Exception? = null
+
+    private val posted = java.util.concurrent.atomic.AtomicLong(0)
+
+    /** Frames written so far. */
+    val progress: Long get() = written.value
+
+    /** True while frames wait to be written and the writer has not failed. */
+    val backlogged: Boolean get() = failure == null && written.value < posted.get()
+
+    // Unconfined: an idle writer writes a posted frame right away, on the poster's thread, until the transport
+    // suspends (a full socket buffer); the poster never waits for that.
+    private val writer: Job = scope.launch(Dispatchers.Unconfined) {
+        for ((frame, done) in queue) {
+            if (failure == null) {
+                if (frame == null) {
+                    done?.complete(Unit)
+                    continue
+                }
+                try {
+                    transport.send(frame)
+                    written.value = written.value + 1
+                    done?.complete(Unit)
+                    continue
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failure = e
+                }
+            }
+            done?.completeExceptionally(failure!!)
+        }
+    }
+
+    /** Queues a frame; [done] completes once it is written. Throws the writer's failure once the transport failed. */
+    fun post(frame: SyncFrame, done: CompletableDeferred<Unit>? = null) {
+        failure?.let { throw it }
+        posted.incrementAndGet()
+        queue.trySend(frame to done)
+    }
+
+    /**
+     * Waits until [done] completes. Throws the writer's failure, or [SyncTransportException.TimedOut] once no frame
+     * was written for [timeoutMillis].
+     */
+    suspend fun await(done: CompletableDeferred<Unit>, clock: SyncClock, timeoutMillis: Long) {
+        while (true) {
+            if (done.isCompleted) return done.await()
+            val mark = written.value
+            val timer = scope.async { clock.sleep(timeoutMillis) }
+            val moved = scope.async { written.first { it != mark } }
+            try {
+                val finished = select<Boolean> {
+                    done.onAwait { true }
+                    moved.onAwait { false }
+                    timer.onAwait { if (written.value == mark) throw SyncTransportException.TimedOut() else false }
+                }
+                if (finished) return
+            } finally {
+                timer.cancel()
+                moved.cancel()
+            }
+        }
+    }
+
+    /** Waits for everything posted so far (or the timeout), then stops the writer. */
+    suspend fun close(clock: SyncClock, timeoutMillis: Long, flush: Boolean) {
+        if (flush && failure == null) {
+            val done = CompletableDeferred<Unit>()
+            queue.trySend(null to done)
+            runCatching { await(done, clock, timeoutMillis) }
+        }
+        queue.close()
+        writer.cancel()
+    }
 }
