@@ -45,6 +45,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -368,6 +369,17 @@ private fun SelectionItems(p: SyncProposalState, items: List<SyncSelectionItem>,
 
 // MARK: Pairing
 
+/** Shows «Sin cámara: comparar un código numérico». Off in the product until the SAS review is signed off. */
+val LocalSyncCodePairing = staticCompositionLocalOf { false }
+
+private fun platformName(p: SyncPlatform) = when (p) {
+    SyncPlatform.MAC -> "Mac"
+    SyncPlatform.IPAD -> "iPad"
+    SyncPlatform.IPHONE -> "iPhone"
+    SyncPlatform.ANDROID -> "Android"
+    SyncPlatform.OTHER -> "otro dispositivo"
+}
+
 @Composable
 private fun Pairing(
     state: SyncServiceState,
@@ -392,8 +404,12 @@ private fun Pairing(
             Body(SyncText.PAIR_BODY)
             Button({ perform(SyncServiceAction.StartPairing(SyncPairingMethod.ShowQr)) }, Modifier.fillMaxWidth().testTag("sync.pair.showQr")) { Text("Mostrar código QR") }
             OutlinedButton({ scanning = true }, Modifier.fillMaxWidth().testTag("sync.pair.scan")) { Text("Escanear código") }
-            TextButton({ perform(SyncServiceAction.StartPairing(SyncPairingMethod.Code)) }, Modifier.fillMaxWidth().testTag("sync.pair.code")) {
-                Text("Sin cámara: comparar un código numérico")
+            // Code (SAS) pairing stays hidden until its security review is signed off (REVIEW.md «Code pairing
+            // gate»), as on Apple. UI tests of the comparison screen turn it on through LocalSyncCodePairing.
+            if (LocalSyncCodePairing.current) {
+                TextButton({ perform(SyncServiceAction.StartPairing(SyncPairingMethod.Code)) }, Modifier.fillMaxWidth().testTag("sync.pair.code")) {
+                    Text("Sin cámara: comparar un código numérico")
+                }
             }
         }
         is SyncPairingState.ShowingQr -> {
@@ -420,6 +436,15 @@ private fun Pairing(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton({ perform(SyncServiceAction.ConfirmCode(false)) }, Modifier.testTag("sync.sas.reject")) { Text("No coinciden") }
                 Button({ perform(SyncServiceAction.ConfirmCode(true)) }, Modifier.testTag("sync.sas.accept")) { Text("Los códigos coinciden") }
+            }
+        }
+        is SyncPairingState.ApprovingPeer -> {
+            // Each screen approves the other device before it is trusted (RFC «Connection lifecycle» 3).
+            Body("${p.peerName} (${platformName(p.platform)}) quiere vincularse con este dispositivo. Aprobalo solo si es tuyo y lo tenés delante.", Modifier.testTag("sync.approvingPeer"))
+            Body("Vincular no comparte archivos. Elegí el contenido en el siguiente paso.")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton({ perform(SyncServiceAction.ConfirmCode(false)) }, Modifier.testTag("sync.pair.reject")) { Text("Rechazar") }
+                Button({ perform(SyncServiceAction.ConfirmCode(true)) }, Modifier.testTag("sync.pair.accept")) { Text("Vincular") }
             }
         }
         is SyncPairingState.AwaitingPeer -> {
