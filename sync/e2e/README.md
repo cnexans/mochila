@@ -17,7 +17,8 @@ without active-interception tests; REVIEW.md «Code pairing gate»). `--pairing 
 manual check.
 
 Each direction (`ab`, then `ba` with the roles swapped) runs the same scenario: seed both libraries (different
-content), turn sync on, pair, offer one document from A and approve it on B, wait for «Al día», verify, edit on A and
+content), turn sync on, pair, check that exactly one side proposes (A, which showed the QR) while B waits, offer one
+document from A and approve it on B, wait for «Al día», verify, edit on A and
 sync, verify, edit on B and sync, verify, sync again and expect zero document bytes, (Libreta, A on the Mac or a
 simulator) import a generated PDF of `--big-pdf-mb` (default 20) on A, offer and approve it, then add one stroke and
 expect that round to move less than a tenth of the PDF's bytes, pause A and edit on it (B unchanged and no session for
@@ -78,8 +79,9 @@ says the app is up. The exchange directory is `/private/tmp/mochila-e2e-<run>-<r
 | `startCode` | | `code` (six digits shown) |
 | `confirm` | `accept` | `code`; fails with the reason shown when pairing fails |
 | `peers` | | `pins` of the paired devices |
-| `offer` | `peer`, `title` | `capacity` (the lines shown before approval), `blocked` when «Sin espacio» (not approved) |
-| `accept` | `peer`, `title` | (open «Elegir contenido», keep the offered item ticked, «Revisar acceso» → «Aprobar») |
+| `awaiting` | `peer` | `waiting`: this side shows «Esperando a que … elija qué sincronizar» (one proposer per new pair: the QR side proposes, the scanner waits; screenshot `-awaiting`) |
+| `offer` | `peer`, `title` | `capacity` (the lines shown before approval), `blocked` when «Sin espacio» (not approved); on a waiting side it taps «Elegir desde este dispositivo» first |
+| `accept` | `peer`, `title` | (wait for the peer's proposal, check the offered item on the read-only «… propone sincronizar» screen, «Aprobar»; no second sheet) |
 | `syncNow` | `peer`, `optional` | `skipped` when `optional` and there is no «Sincronizar ahora» (nothing shared) |
 | `pause` | `peer`, `paused` | («Pausar» / «Reanudar») |
 | `waitUpToDate` | `peer`, `allowPending` | `title` |

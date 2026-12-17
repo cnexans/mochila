@@ -796,6 +796,8 @@ class Ctx:
     checkpoint_n: int = 0
     peer_of: dict = dataclasses.field(default_factory=dict)
     soft_failures: list = dataclasses.field(default_factory=list)
+    # The side that proposes the first selection after pairing (the other waits for it).
+    proposer: Side | None = None
 
     @property
     def name(self) -> str:
@@ -912,8 +914,7 @@ def sync_round(ctx: Ctx, initiator: Side, label: str) -> int | None:
 def pair(ctx: Ctx):
     a, b = ctx.a, ctx.b
     both(lambda: a.send("enable"), lambda: b.send("enable"))
-    # QR for every pair: code (SAS) pairing stays off in the apps until its protocol review (pair.sas.v1 is gated;
-    # the Apple controller answers «Usá el código QR…»). `--pairing code` keeps the path for when it is enabled.
+    # QR by default; `--pairing code` compares codes (on in the apps since 2026-12-17) where discovery reaches both.
     code_pairing = (ctx.pairing == "code" and endpoint_for(ctx.nets[b.role], ctx.nets[a.role]) is None
                     and ctx.inject != "wrong-pin")
     if code_pairing:
@@ -937,6 +938,17 @@ def pair(ctx: Ctx):
     # emulator clones that kept one AndroidKeyStore key); nothing can sync then, so stop here with that reason.
     ctx.check("paired: the two sides have different sync identities", ctx.peer_of[a.role] != ctx.peer_of[b.role],
               "both sides present the same pin (a cloned identity: reinstall the app, do not `install -r`)", b.label, "peers")
+    # One proposer per new pair (WIRE.md «Session engine» 3): the side that showed the QR, or the code screen the lower
+    # pin dialed, chooses; the other shows «Esperando a que … elija qué sincronizar». Never both, never neither.
+    wa, wb = both(lambda: a.send("awaiting", {"peer": ctx.peer_of[a.role]}),
+                  lambda: b.send("awaiting", {"peer": ctx.peer_of[b.role]}))
+    waiting = (bool(wa.get("waiting")), bool(wb.get("waiting")))
+    ctx.check("paired: exactly one side chooses what to sync, the other waits", waiting.count(True) == 1,
+              f"A waits={waiting[0]}, B waits={waiting[1]}", b.label, "awaiting")
+    if not code_pairing:
+        ctx.check("paired: the device that showed the QR proposes, the scanner waits", waiting == (False, True),
+                  f"A waits={waiting[0]}, B waits={waiting[1]}", b.label, "awaiting")
+    ctx.proposer = a if not waiting[0] else b
 
 
 # Starting content. Titles carry the side so «Different libraries» is visible in the databases.
@@ -1358,6 +1370,9 @@ class FakeDevice:
         self.assets: set[str] = set()  # content-addressed blobs held (PDF backgrounds travel once)
         self.dialable: set[str] = set()  # peer pins this device can dial (the QR it scanned, or the e2e peer hint)
         self.base: dict[tuple[str, str], str] = {}  # (peer pin, title) -> the stamp both sides last agreed on
+        # Peers whose first proposal this device waits for: like SyncController, the pairing initiator (the scanner,
+        # or the lower pin in code pairing) waits and the other side proposes.
+        self.awaiting: set[str] = set()
         world.devices[role] = self
 
     def db(self) -> sqlite3.Connection:
@@ -1695,6 +1710,7 @@ class FakeSide(Side):
             self.dev.pairing = {"with": target.pin}
             target.pairing = {"with": self.dev.pin}
             self.dev.dialable.add(target.pin)  # the scanner remembers the endpoint it dialed
+            self.dev.awaiting.add(target.pin)  # the scanner waits for the QR side's proposal
             self.world.cond.notify_all()
 
     def world_net(self, role):
@@ -1711,6 +1727,8 @@ class FakeSide(Side):
             if not self.world.cond.wait_for(lambda: (other.pairing or {}).get("code") or (other.pairing or {}).get("with"), t):
                 raise HarnessError("the other device never started code pairing")
             self.dev.pairing = {"with": other.pin}
+            if self.dev.pin < other.pin:
+                self.dev.awaiting.add(other.pin)  # the lower pin dials, so it waits for the other side's proposal
             self.world.cond.notify_all()
             pins = sorted([self.dev.pin, other.pin])
             return {"code": f"{int(hashlib.sha256(''.join(pins).encode()).hexdigest()[:8], 16) % 10**6:06d}"}
@@ -1734,6 +1752,9 @@ class FakeSide(Side):
     def _step_peers(self, a, t):
         return {"pins": sorted(self.dev.peers)}
 
+    def _step_awaiting(self, a, t):
+        return {"waiting": a["peer"] in self.dev.awaiting}
+
     def _peer(self, pin) -> FakeDevice:
         if pin not in self.dev.peers:
             raise HarnessError(f"unknown peer {pin[:8]}")
@@ -1746,6 +1767,7 @@ class FakeSide(Side):
 
     def _step_offer(self, a, t):
         peer = self._peer(a["peer"])
+        self.dev.awaiting.discard(a["peer"])  # «Elegir desde este dispositivo» on the waiting side
         self.dev.grants.setdefault(a["peer"], set()).add(a["title"])
         capacity, free = self._capacity(peer)
         if free < 2:
