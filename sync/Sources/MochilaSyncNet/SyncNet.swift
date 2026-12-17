@@ -24,23 +24,3 @@ public final class SyncBonjourDiscovery: SyncDiscovery {
 
     public func stopBrowsing() {}
 }
-
-/// TLS 1.3 mutual-auth NWConnection/NWListener transport with SPKI pinning (owner: T4). Compile-only stub.
-public final class SyncNWConnector: SyncConnector {
-    public let identity: SyncLocalIdentity
-
-    public init(identity: SyncLocalIdentity) {
-        self.identity = identity
-    }
-
-    public func connect(to endpoint: SyncEndpoint, pin: SHA256Hex) async throws -> SyncTransport {
-        throw SyncNotImplemented("SyncNWConnector.connect (T4)")
-    }
-
-    public func listen(port: UInt16, isAcceptable: @escaping @Sendable (SHA256Hex) -> Bool,
-                       accept: @escaping @Sendable (SyncTransport) -> Void) async throws -> UInt16 {
-        throw SyncNotImplemented("SyncNWConnector.listen (T4)")
-    }
-
-    public func stopListening() {}
-}

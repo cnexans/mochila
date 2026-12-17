@@ -1,0 +1,307 @@
+import CryptoKit
+import Foundation
+import MochilaSyncCore
+import Network
+import Security
+
+// TLS 1.3 mutual authentication with SPKI pinning over Network.framework (RFC «Connection lifecycle» 2, WIRE.md
+// «Identity and TLS»). Twin: SyncTlsConnector in :net (JSSE).
+
+@_silgen_name("SecIdentityCreate")
+private func SecIdentityCreateFromParts(_ allocator: CFAllocator?, _ certificate: SecCertificate,
+                                        _ privateKey: SecKey) -> Unmanaged<SecIdentity>?
+
+enum SyncTLS {
+    /// A SecIdentity built in memory from the certificate and key: no keychain item is created.
+    static func secIdentity(_ identity: SyncLocalIdentity) throws -> sec_identity_t {
+        guard let certificate = SecCertificateCreateWithData(nil, identity.certificateDER as CFData) else {
+            throw SyncTransportError.failed(reason: "invalid local certificate")
+        }
+        let attributes: [CFString: Any] = [
+            kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
+            kSecAttrKeyClass: kSecAttrKeyClassPrivate,
+            kSecAttrKeySizeInBits: 256,
+        ]
+        guard let key = SecKeyCreateWithData(identity.privateKey.x963Representation as CFData, attributes as CFDictionary, nil),
+              let secIdentity = SecIdentityCreateFromParts(nil, certificate, key)?.takeRetainedValue(),
+              let result = sec_identity_create(secIdentity)
+        else { throw SyncTransportError.failed(reason: "cannot build the TLS identity") }
+        return result
+    }
+
+    /// TLS 1.3 only, no tickets, no resumption (so no early data), the peer must present a certificate and `verify`
+    /// decides from its SPKI pin alone. `versions` is overridable only so tests can prove TLS 1.2 is refused.
+    static func options(identity: sec_identity_t, queue: DispatchQueue,
+                        versions: ClosedRange<UInt16> = tls_protocol_version_t.TLSv13.rawValue...tls_protocol_version_t.TLSv13.rawValue,
+                        verify: @escaping @Sendable (SHA256Hex?) -> Bool) -> NWProtocolTLS.Options {
+        let options = NWProtocolTLS.Options()
+        let sec = options.securityProtocolOptions
+        sec_protocol_options_set_min_tls_protocol_version(sec, tls_protocol_version_t(rawValue: versions.lowerBound)!)
+        sec_protocol_options_set_max_tls_protocol_version(sec, tls_protocol_version_t(rawValue: versions.upperBound)!)
+        sec_protocol_options_set_tls_tickets_enabled(sec, false)
+        sec_protocol_options_set_tls_resumption_enabled(sec, false)
+        sec_protocol_options_set_tls_false_start_enabled(sec, false)
+        sec_protocol_options_set_peer_authentication_required(sec, true)
+        sec_protocol_options_set_local_identity(sec, identity)
+        sec_protocol_options_set_verify_block(sec, { _, trust, complete in
+            let chain = SecTrustCopyCertificateChain(sec_trust_copy_ref(trust).takeRetainedValue()) as? [SecCertificate]
+            complete(verify(chain?.first.flatMap(SyncCertificate.pin(of:))))
+        }, queue)
+        return options
+    }
+
+    /// The pin of the certificate the peer presented, read after the handshake, and whether TLS 1.3 was negotiated.
+    static func peer(of connection: NWConnection) -> (pin: SHA256Hex?, tls13: Bool) {
+        guard let metadata = connection.metadata(definition: NWProtocolTLS.definition) as? NWProtocolTLS.Metadata else {
+            return (nil, false)
+        }
+        let sec = metadata.securityProtocolMetadata
+        var pin: SHA256Hex?
+        var first = true
+        sec_protocol_metadata_access_peer_certificate_chain(sec) { certificate in
+            if first { pin = SyncCertificate.pin(of: sec_certificate_copy_ref(certificate).takeRetainedValue()) }
+            first = false
+        }
+        return (pin, sec_protocol_metadata_get_negotiated_tls_protocol_version(sec) == .TLSv13)
+    }
+
+    static func map(_ error: NWError) -> SyncTransportError {
+        switch error {
+        case .tls: .untrustedPeer
+        case .posix(let code): .failed(reason: "posix \(code.rawValue)")
+        case .dns: .failed(reason: "dns")
+        default: .failed(reason: "network")
+        }
+    }
+}
+
+/// One verified TLS connection carrying frames. `isAuthenticated` turns true only when the first application frame
+/// arrives: a finished handshake alone proves nothing to a TLS 1.3 client, whose certificate the server checks after
+/// the client already reports ready.
+public final class SyncNWTransport: SyncTransport, @unchecked Sendable {
+    public let role: SyncRole
+    public let peerPin: SHA256Hex
+    let connection: NWConnection
+    private let lock = NSLock()
+    private var decoder = SyncFrameDecoder()
+    private var queued: [SyncFrame] = []
+    private var closed = false
+    private var authenticated = false
+    var onClose: (@Sendable () -> Void)?
+
+    init(role: SyncRole, peerPin: SHA256Hex, connection: NWConnection) {
+        self.role = role
+        self.peerPin = peerPin
+        self.connection = connection
+    }
+
+    public var isAuthenticated: Bool { lock.withLock { authenticated } }
+
+    public func send(_ frame: SyncFrame) async throws {
+        if lock.withLock({ closed }) { throw SyncTransportError.closed }
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            connection.send(content: frame.encoded(), completion: .contentProcessed { error in
+                if let error { continuation.resume(throwing: SyncTLS.map(error)) } else { continuation.resume() }
+            })
+        }
+    }
+
+    public func receive() async throws -> SyncFrame? {
+        while true {
+            let next: SyncFrame? = lock.withLock {
+                guard !queued.isEmpty else { return nil }
+                authenticated = true
+                return queued.removeFirst()
+            }
+            if let next { return next }
+            if lock.withLock({ closed }) { return nil }
+            let (data, complete, error) = await withCheckedContinuation { continuation in
+                connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { data, _, complete, error in
+                    continuation.resume(returning: (data, complete, error))
+                }
+            }
+            if let data, !data.isEmpty {
+                try lock.withLock { queued += try decoder.feed(data) }
+                continue
+            }
+            if lock.withLock({ closed }) { return nil }
+            if let error { throw SyncTLS.map(error) }
+            if complete {
+                try lock.withLock { try decoder.finish() }
+                return nil
+            }
+        }
+    }
+
+    public func close() {
+        let first: Bool = lock.withLock {
+            defer { closed = true }
+            return !closed
+        }
+        guard first else { return }
+        connection.cancel()
+        onClose?()
+    }
+}
+
+/// TLS 1.3 mutual-auth NWConnection/NWListener connector with SPKI pinning.
+public final class SyncNWConnector: SyncConnector, @unchecked Sendable {
+    public let identity: SyncLocalIdentity
+    /// Bind the listener to this address only (the interop peer uses 127.0.0.1); nil listens on every interface.
+    public let listenHost: String?
+    var tlsVersions = tls_protocol_version_t.TLSv13.rawValue...tls_protocol_version_t.TLSv13.rawValue
+    private let queue = DispatchQueue(label: "dev.mochila.sync.net")
+    private let lock = NSLock()
+    private var listener: NWListener?
+    private var live: [ObjectIdentifier: SyncNWTransport] = [:]
+
+    public init(identity: SyncLocalIdentity, listenHost: String? = nil) {
+        self.identity = identity
+        self.listenHost = listenHost
+    }
+
+    public func connect(to endpoint: SyncEndpoint, pin: SHA256Hex) async throws -> SyncTransport {
+        try await open(endpoint, expected: pin)
+    }
+
+    /// Code (SAS) pairing only: accepts whatever key the listener presents and reports it as `peerPin`; the SAS then
+    /// binds both pins. Never use the result for a session.
+    public func connectForCodePairing(to endpoint: SyncEndpoint) async throws -> SyncNWTransport {
+        try await open(endpoint, expected: nil)
+    }
+
+    private final class Once: @unchecked Sendable {
+        private let lock = NSLock()
+        private var done = false
+        var verifyRejected = false
+        func claim() -> Bool { lock.withLock { defer { done = true }; return !done } }
+    }
+
+    private func open(_ endpoint: SyncEndpoint, expected: SHA256Hex?) async throws -> SyncNWTransport {
+        guard let port = NWEndpoint.Port(rawValue: endpoint.port) else { throw SyncTransportError.failed(reason: "port") }
+        let once = Once()
+        let options = SyncTLS.options(identity: try SyncTLS.secIdentity(identity), queue: queue, versions: tlsVersions) { pin in
+            let ok = pin != nil && (expected == nil || pin == expected)
+            if !ok { once.verifyRejected = true }
+            return ok
+        }
+        let connection = NWConnection(host: NWEndpoint.Host(endpoint.host), port: port,
+                                      using: NWParameters(tls: options, tcp: NWProtocolTCP.Options()))
+        return try await withCheckedThrowingContinuation { continuation in
+            connection.stateUpdateHandler = { [weak self] state in
+                switch state {
+                case .ready:
+                    guard once.claim() else { return }
+                    let peer = SyncTLS.peer(of: connection)
+                    guard let pin = peer.pin, peer.tls13, expected == nil || pin == expected, let self else {
+                        connection.cancel()
+                        continuation.resume(throwing: SyncTransportError.untrustedPeer)
+                        return
+                    }
+                    continuation.resume(returning: self.register(SyncNWTransport(role: .initiator, peerPin: pin, connection: connection)))
+                case .failed(let error), .waiting(let error):
+                    guard once.claim() else { return }
+                    connection.cancel()
+                    continuation.resume(throwing: once.verifyRejected ? SyncTransportError.untrustedPeer : SyncTLS.map(error))
+                case .cancelled:
+                    if once.claim() { continuation.resume(throwing: SyncTransportError.closed) }
+                default:
+                    break
+                }
+            }
+            connection.start(queue: queue)
+        }
+    }
+
+    public func listen(port: UInt16, isAcceptable: @escaping @Sendable (SHA256Hex) -> Bool,
+                       accept: @escaping @Sendable (SyncTransport) -> Void) async throws -> UInt16 {
+        stopListening()
+        let options = SyncTLS.options(identity: try SyncTLS.secIdentity(identity), queue: queue, versions: tlsVersions) { pin in
+            pin.map(isAcceptable) ?? false
+        }
+        let parameters = NWParameters(tls: options, tcp: NWProtocolTCP.Options())
+        parameters.allowLocalEndpointReuse = true
+        let listener: NWListener
+        if let listenHost {
+            parameters.requiredLocalEndpoint = .hostPort(host: NWEndpoint.Host(listenHost), port: NWEndpoint.Port(rawValue: port) ?? .any)
+            listener = try NWListener(using: parameters)
+        } else {
+            listener = try NWListener(using: parameters, on: NWEndpoint.Port(rawValue: port) ?? .any)
+        }
+        listener.newConnectionHandler = { [weak self] connection in
+            guard let self else {
+                connection.cancel()
+                return
+            }
+            connection.stateUpdateHandler = { [weak self] state in
+                switch state {
+                case .ready:
+                    let peer = SyncTLS.peer(of: connection)
+                    // The verify block already ran; check again on the finished handshake.
+                    guard let pin = peer.pin, peer.tls13, isAcceptable(pin), let self else {
+                        connection.cancel()
+                        return
+                    }
+                    accept(self.register(SyncNWTransport(role: .responder, peerPin: pin, connection: connection)))
+                case .failed:
+                    connection.cancel()
+                default:
+                    break
+                }
+            }
+            connection.start(queue: self.queue)
+        }
+        lock.withLock { self.listener = listener }
+        let once = Once()
+        return try await withCheckedThrowingContinuation { continuation in
+            listener.stateUpdateHandler = { state in
+                switch state {
+                case .ready:
+                    if once.claim() { continuation.resume(returning: listener.port?.rawValue ?? 0) }
+                case .failed(let error), .waiting(let error):
+                    if once.claim() {
+                        listener.cancel()
+                        continuation.resume(throwing: SyncTLS.map(error))
+                    }
+                case .cancelled:
+                    if once.claim() { continuation.resume(throwing: SyncTransportError.closed) }
+                default:
+                    break
+                }
+            }
+            listener.start(queue: queue)
+        }
+    }
+
+    public func stopListening() {
+        let current = lock.withLock { defer { listener = nil }; return listener }
+        current?.cancel()
+    }
+
+    /// Closes every open connection with this peer («Olvidar dispositivo» closes sessions before dropping the pin).
+    public func disconnect(pin: SHA256Hex) {
+        let matching = lock.withLock { live.values.filter { $0.peerPin == pin } }
+        matching.forEach { $0.close() }
+    }
+
+    private func register(_ transport: SyncNWTransport) -> SyncNWTransport {
+        let key = ObjectIdentifier(transport)
+        lock.withLock { live[key] = transport }
+        transport.onClose = { [weak self] in
+            guard let self else { return }
+            _ = self.lock.withLock { self.live.removeValue(forKey: key) }
+        }
+        return transport
+    }
+}
+
+extension SyncTransportError {
+    /// How a transport failure surfaces in ERROR codes and diagnostics: a wrong, unknown or changed key is
+    /// UNAUTHORIZED, never silently retried with another key.
+    public var errorCode: SyncErrorCode {
+        switch self {
+        case .untrustedPeer: .unauthorized
+        case .closed, .timedOut, .failed: .protocolViolation
+        }
+    }
+}

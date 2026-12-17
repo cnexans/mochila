@@ -1,0 +1,194 @@
+import CryptoKit
+import MochilaSyncCore
+@testable import MochilaSyncNet
+import Network
+import XCTest
+
+final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = 0
+    func next() { lock.withLock { value += 1 } }
+    var count: Int { lock.withLock { value } }
+}
+
+final class Inbox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var items: [SyncTransport] = []
+    func add(_ t: SyncTransport) { lock.withLock { items.append(t) } }
+    var all: [SyncTransport] { lock.withLock { items } }
+
+    func first(timeout: TimeInterval = 5) async throws -> SyncTransport {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if let t = all.first { return t }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        throw SyncTransportError.timedOut
+    }
+}
+
+func newIdentity() throws -> SyncLocalIdentity { try SyncCertificate.selfSigned(privateKey: P256.Signing.PrivateKey()) }
+
+func binary(_ s: String) throws -> SyncFrame { try SyncFrame(kind: .binary, body: Data(s.utf8)) }
+
+final class TransportTests: XCTestCase {
+    var connectors: [SyncNWConnector] = []
+
+    override func tearDown() {
+        connectors.forEach { $0.stopListening() }
+        connectors = []
+    }
+
+    func server(_ identity: SyncLocalIdentity, acceptable: @escaping @Sendable (SHA256Hex) -> Bool,
+                inbox: Inbox, counter: Counter? = nil, port: UInt16 = 0) async throws -> (SyncNWConnector, UInt16) {
+        let connector = SyncNWConnector(identity: identity, listenHost: "127.0.0.1")
+        connectors.append(connector)
+        let bound = try await connector.listen(port: port, isAcceptable: { pin in
+            counter?.next()
+            return acceptable(pin)
+        }, accept: { inbox.add($0) })
+        return (connector, bound)
+    }
+
+    func testMutuallyPinnedFramesFlowAndAuthenticationWaitsForTheFirstFrame() async throws {
+        let (a, b) = (try newIdentity(), try newIdentity())
+        let inbox = Inbox()
+        let (_, port) = try await server(b, acceptable: { $0 == a.pin }, inbox: inbox)
+        let client = try await SyncNWConnector(identity: a).connect(to: SyncEndpoint(host: "127.0.0.1", port: port), pin: b.pin) as! SyncNWTransport
+        XCTAssertEqual(client.peerPin, b.pin)
+        XCTAssertEqual(client.role, .initiator)
+        XCTAssertFalse(client.isAuthenticated, "ready is not authentication")
+        try await client.send(binary("hello"))
+        let server = try await inbox.first() as! SyncNWTransport
+        XCTAssertEqual(server.peerPin, a.pin)
+        XCTAssertEqual(server.role, .responder)
+        XCTAssertFalse(server.isAuthenticated)
+        let got = try await server.receive()
+        XCTAssertEqual(got, try binary("hello"))
+        XCTAssertTrue(server.isAuthenticated)
+        let big = try SyncFrame(kind: .binary, body: Data(repeating: 7, count: SyncFrameLimits.maxBinaryBody))
+        try await server.send(big)
+        try await server.send(binary("tail"))
+        let first = try await client.receive()
+        let second = try await client.receive()
+        XCTAssertEqual(first, big)
+        XCTAssertEqual(second, try binary("tail"))
+        XCTAssertTrue(client.isAuthenticated)
+        server.close()
+        let end = try await client.receive()
+        XCTAssertNil(end)
+        client.close()
+        client.close()
+    }
+
+    func testWrongServerPinIsRefusedBeforeAnyFrame() async throws {
+        let (a, b, other) = (try newIdentity(), try newIdentity(), try newIdentity())
+        let inbox = Inbox()
+        let (_, port) = try await server(b, acceptable: { $0 == a.pin }, inbox: inbox)
+        do {
+            _ = try await SyncNWConnector(identity: a).connect(to: SyncEndpoint(host: "127.0.0.1", port: port), pin: other.pin)
+            XCTFail("connected to a key that is not the pin")
+        } catch let error as SyncTransportError {
+            XCTAssertEqual(error, .untrustedPeer)
+            XCTAssertEqual(error.errorCode, .unauthorized)
+        }
+        try await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertTrue(inbox.all.isEmpty)
+    }
+
+    func testRejectedClientReachesReadyButGetsNoFrameAndIsNeverAuthenticated() async throws {
+        let (a, b) = (try newIdentity(), try newIdentity())
+        let inbox = Inbox()
+        let (_, port) = try await server(b, acceptable: { _ in false }, inbox: inbox)
+        let client = try await SyncNWConnector(identity: a).connect(to: SyncEndpoint(host: "127.0.0.1", port: port), pin: b.pin) as! SyncNWTransport
+        try? await client.send(binary("HELLO"))
+        do {
+            let frame = try await client.receive()
+            XCTAssertNil(frame)
+        } catch let error as SyncTransportError {
+            XCTAssertEqual(error.errorCode, .unauthorized)
+        }
+        XCTAssertFalse(client.isAuthenticated)
+        XCTAssertTrue(inbox.all.isEmpty, "the server never hands a rejected client to the engine")
+        client.close()
+    }
+
+    func testChangedServerKeyForAKnownPeerIsRefused() async throws {
+        let (a, b, bNew) = (try newIdentity(), try newIdentity(), try newIdentity())
+        let inbox = Inbox()
+        let (first, port) = try await server(b, acceptable: { $0 == a.pin }, inbox: inbox)
+        let ok = try await SyncNWConnector(identity: a).connect(to: SyncEndpoint(host: "127.0.0.1", port: port), pin: b.pin)
+        ok.close()
+        first.stopListening()
+        try await Task.sleep(nanoseconds: 100_000_000)
+        let (_, samePort) = try await server(bNew, acceptable: { $0 == a.pin }, inbox: inbox, port: port)
+        XCTAssertEqual(samePort, port)
+        do {
+            _ = try await SyncNWConnector(identity: a).connect(to: SyncEndpoint(host: "127.0.0.1", port: port), pin: b.pin)
+            XCTFail("a changed key was accepted")
+        } catch let error as SyncTransportError {
+            XCTAssertEqual(error.errorCode, .unauthorized)
+        }
+    }
+
+    func testTLS12IsRefusedBothWays() async throws {
+        let (a, b) = (try newIdentity(), try newIdentity())
+        let inbox = Inbox()
+        let (_, port) = try await server(b, acceptable: { _ in true }, inbox: inbox)
+        let old = SyncNWConnector(identity: a)
+        old.tlsVersions = tls_protocol_version_t.TLSv12.rawValue...tls_protocol_version_t.TLSv12.rawValue
+        do {
+            _ = try await old.connect(to: SyncEndpoint(host: "127.0.0.1", port: port), pin: b.pin)
+            XCTFail("TLS 1.2 client accepted")
+        } catch is SyncTransportError {}
+        // Control: the same override with 1.3 in range connects, so the refusal above is about the version.
+        let wide = SyncNWConnector(identity: a)
+        wide.tlsVersions = tls_protocol_version_t.TLSv12.rawValue...tls_protocol_version_t.TLSv13.rawValue
+        try await wide.connect(to: SyncEndpoint(host: "127.0.0.1", port: port), pin: b.pin).close()
+        _ = try await inbox.first()
+        inbox.all.forEach { $0.close() }
+        let accepted = inbox.all.count
+
+        let oldServer = SyncNWConnector(identity: b, listenHost: "127.0.0.1")
+        oldServer.tlsVersions = tls_protocol_version_t.TLSv12.rawValue...tls_protocol_version_t.TLSv12.rawValue
+        connectors.append(oldServer)
+        let oldPort = try await oldServer.listen(port: 0, isAcceptable: { _ in true }, accept: { inbox.add($0) })
+        do {
+            _ = try await SyncNWConnector(identity: a).connect(to: SyncEndpoint(host: "127.0.0.1", port: oldPort), pin: b.pin)
+            XCTFail("TLS 1.2 server accepted")
+        } catch is SyncTransportError {}
+        XCTAssertEqual(inbox.all.count, accepted)
+    }
+
+    func testEveryConnectionRunsAFullHandshakeWithoutResumption() async throws {
+        let (a, b) = (try newIdentity(), try newIdentity())
+        let inbox = Inbox()
+        let checks = Counter()
+        let (_, port) = try await server(b, acceptable: { $0 == a.pin }, inbox: inbox, counter: checks)
+        let client = SyncNWConnector(identity: a)
+        var perConnection: [Int] = []
+        for _ in 0..<2 {
+            let before = checks.count
+            let t = try await client.connect(to: SyncEndpoint(host: "127.0.0.1", port: port), pin: b.pin)
+            try await t.send(binary("x"))
+            while inbox.all.count < perConnection.count + 1 { try await Task.sleep(nanoseconds: 10_000_000) }
+            perConnection.append(checks.count - before)
+            t.close()
+        }
+        // The verify block (certificate presented) and the ready check both ran on the second connection too.
+        XCTAssertEqual(perConnection, [2, 2])
+    }
+
+    func testDisconnectClosesLiveTransportsOfThatPeer() async throws {
+        let (a, b) = (try newIdentity(), try newIdentity())
+        let inbox = Inbox()
+        let (server, port) = try await server(b, acceptable: { $0 == a.pin }, inbox: inbox)
+        let client = try await SyncNWConnector(identity: a).connect(to: SyncEndpoint(host: "127.0.0.1", port: port), pin: b.pin)
+        try await client.send(binary("x"))
+        _ = try await inbox.first()
+        server.disconnect(pin: a.pin)
+        _ = try? await client.receive()
+        let after = try? await client.receive()
+        XCTAssertNil(after ?? nil)
+    }
+}
