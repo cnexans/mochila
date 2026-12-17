@@ -268,6 +268,15 @@ class PairingTest {
     }
 
     @Test
+    fun aWindowWithoutCodePairingRefusesIt() = runBlocking {
+        val window = SyncPairingWindow("libreta", allowsCode = false)
+        val (left, right) = run(Side(), Side(), SyncPairingMethod.Code, window)
+        assertEquals(SyncPairingException.Code.INCOMPATIBLE, left.pairingCode())
+        assertEquals(SyncPairingException.Code.INCOMPATIBLE, right.pairingCode())
+        assertEquals("pair.sas.v1", SyncPairingWindow.CODE_FEATURE)
+    }
+
+    @Test
     fun mismatchedCodesLockTheWindowAfterThreeAttempts() = runBlocking {
         val b = Side(screen = Screen(confirms = false))
         val window = window()

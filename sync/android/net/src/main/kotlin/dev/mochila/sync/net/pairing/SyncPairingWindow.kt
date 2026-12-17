@@ -13,6 +13,8 @@ import java.security.SecureRandom
 class SyncPairingWindow(
     val app: String,
     challenge: String? = null,
+    /** Whether this window also admits code (SAS) pairing; QR is always admitted. */
+    val allowsCode: Boolean = true,
     private val nowMillis: () -> Long = System::currentTimeMillis,
 ) {
     enum class Closure { EXPIRED, RATE_LIMITED, PAIRED, CANCELLED }
@@ -41,7 +43,7 @@ class SyncPairingWindow(
             null -> {}
             else -> return SyncPairMessage.Code.EXPIRED
         }
-        if (method != SyncPairMessage.Method.QR) return null
+        if (method != SyncPairMessage.Method.QR) return if (allowsCode) null else SyncPairMessage.Code.INCOMPATIBLE
         if (challengeSpent || challenge == null ||
             !MessageDigest.isEqual(challenge.toByteArray(), this.challenge.toByteArray())
         ) {
@@ -61,6 +63,9 @@ class SyncPairingWindow(
     companion object {
         const val DURATION_MILLIS = 120_000L
         const val MAX_FAILURES = 3
+
+        /** HELLO feature for builds that offer code (SAS) pairing; advertised only when the host enables it. */
+        const val CODE_FEATURE = "pair.sas.v1"
 
         /** Listener policy: trusted pins always; any other key only while the window is open. */
         fun admits(pin: Sha256Hex, trusted: (Sha256Hex) -> Boolean, window: SyncPairingWindow?) =

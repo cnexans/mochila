@@ -257,6 +257,14 @@ final class PairingTests: XCTestCase {
         XCTAssertEqual(window.closed, .paired)
     }
 
+    func testAWindowWithoutCodePairingRefusesIt() async throws {
+        let window = SyncPairingWindow(app: "libreta", allowsCode: false)
+        let (left, right) = await run(try Side(), try Side(), method: .code, window: window)
+        XCTAssertThrowsError(try left.get()) { XCTAssertEqual($0 as? SyncPairingError, .incompatible) }
+        XCTAssertThrowsError(try right.get()) { XCTAssertEqual($0 as? SyncPairingError, .incompatible) }
+        XCTAssertEqual(SyncPairingWindow.codeFeature, "pair.sas.v1")
+    }
+
     func testMismatchedCodesLockTheWindowAfterThreeAttempts() async throws {
         let b = try Side(Screen(confirms: false))
         let window = SyncPairingWindow(app: "libreta")

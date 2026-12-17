@@ -9,6 +9,9 @@ import MochilaSyncCore
 public final class SyncPairingWindow: @unchecked Sendable {
     public static let duration: TimeInterval = 120
     public static let maxFailures = 3
+    /// HELLO feature advertised by builds that offer code (SAS) pairing. The RFC gates code pairing on a reviewed
+    /// protocol; REVIEW.md records the review as pending, so hosts advertise it only when they enable it.
+    public static let codeFeature = "pair.sas.v1"
 
     public enum Closure: Equatable, Sendable {
         case expired, rateLimited, paired, cancelled
@@ -18,6 +21,8 @@ public final class SyncPairingWindow: @unchecked Sendable {
     /// 32 random bytes as 64 lowercase hex digits.
     public let challenge: String
     public let opened: Date
+    /// Whether this window also admits code (SAS) pairing; QR is always admitted.
+    public let allowsCode: Bool
     public var expires: Date { opened.addingTimeInterval(Self.duration) }
     private let now: @Sendable () -> Date
     private let lock = NSLock()
@@ -25,8 +30,10 @@ public final class SyncPairingWindow: @unchecked Sendable {
     private var failures = 0
     private var closure: Closure?
 
-    public init(app: String, challenge: String? = nil, now: @escaping @Sendable () -> Date = { Date() }) {
+    public init(app: String, challenge: String? = nil, allowsCode: Bool = true,
+                now: @escaping @Sendable () -> Date = { Date() }) {
         self.app = app
+        self.allowsCode = allowsCode
         self.challenge = challenge ?? SyncPairingRandom.hex32()
         self.now = now
         self.opened = now()
@@ -59,7 +66,7 @@ public final class SyncPairingWindow: @unchecked Sendable {
             case .some: return .expired
             case nil: break
             }
-            guard method == .qr else { return nil }
+            guard method == .qr else { return allowsCode ? nil : .incompatible }
             guard !challengeSpent, let challenge, constantTimeEqual(challenge, self.challenge) else {
                 failures += 1
                 return .challengeMismatch
