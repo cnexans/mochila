@@ -86,7 +86,7 @@ e2e: make-check e2e-noui $(E2E_EXTRA)
 
 SCRIPTS := scripts/durability.sh scripts/perf.sh scripts/netguard.sh scripts/seed-wst.sh scripts/seed-wst.py scripts/e2e-libreta.sh \
 	scripts/corpus/make-corpus.py scripts/corpus/make-reader-fixtures.py scripts/font-metrics.py scripts/html-entities.py \
-	scripts/epub-allowlist.py scripts/tests/seed-wst-test.sh \
+	scripts/epub-allowlist.py scripts/tests/seed-wst-test.sh scripts/review-step.sh scripts/tests/review-step-test.sh \
 	scripts/make-icons.sh android/app/scripts/*.sh App/Scripts/*.sh App/LecturasPadTests/Scripts/*.sh
 
 make-check:
@@ -106,6 +106,7 @@ make-check:
 	@python3 -I scripts/font-metrics.py --check > /dev/null || { echo "make-check: font metrics are stale (scripts/font-metrics.py)" >&2; exit 1; }
 	@python3 -I scripts/epub-allowlist.py --check > /dev/null || { echo "make-check: EPUB allowlist is stale (scripts/epub-allowlist.py)" >&2; exit 1; }
 	@scripts/tests/seed-wst-test.sh > /dev/null || { echo "make-check: seed-wst-test.sh failed" >&2; exit 1; }
+	@scripts/tests/review-step-test.sh > /dev/null || { echo "make-check: review-step-test.sh failed" >&2; exit 1; }
 	@android/app/scripts/test-emulator-lock.sh > /dev/null || { echo "make-check: test-emulator-lock.sh failed" >&2; exit 1; }
 	@scripts/netguard.sh selftest > /dev/null || { echo "make-check: netguard selftest failed" >&2; exit 1; }
 	@echo "make-check: OK (help, targets, scripts, script self-tests)"
