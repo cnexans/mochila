@@ -152,7 +152,12 @@ public final class SyncNWTransport: SyncTransport, @unchecked Sendable {
 }
 
 /// TLS 1.3 mutual-auth NWConnection/NWListener connector with SPKI pinning.
-public final class SyncNWConnector: SyncConnector, @unchecked Sendable {
+/// A connector that can also dial for code (SAS) pairing, accepting any key and reporting it as `peerPin`.
+public protocol SyncCodePairingConnector: SyncConnector {
+    func codePairingConnect(to endpoint: SyncEndpoint) async throws -> SyncTransport
+}
+
+public final class SyncNWConnector: SyncCodePairingConnector, @unchecked Sendable {
     public let identity: SyncLocalIdentity
     /// Bind the listener to this address only (the interop peer uses 127.0.0.1); nil listens on every interface.
     public let listenHost: String?
@@ -186,6 +191,10 @@ public final class SyncNWConnector: SyncConnector, @unchecked Sendable {
     /// binds both pins. Never use the result for a session.
     public func connectForCodePairing(to endpoint: SyncEndpoint) async throws -> SyncNWTransport {
         try await open(endpoint, expected: nil)
+    }
+
+    public func codePairingConnect(to endpoint: SyncEndpoint) async throws -> SyncTransport {
+        try await connectForCodePairing(to: endpoint)
     }
 
     private final class Once: @unchecked Sendable {

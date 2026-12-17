@@ -247,7 +247,7 @@ Code flow (feature `pair.sas.v1`). This is commit-reveal numeric comparison, the
 
 Rationale: the initiator commits to nA before it sees nB, and the responder fixes nB before it sees nA. A relay that re-terminates TLS with its own key changes fpI on one side and fpR on the other. It must also commit towards the responder before it learns nA. It cannot steer both codes, so each attempt succeeds with probability about 10^-6. Three failures close the window. The `len(app)` byte and the two domain labels are additions to the original sketch: they separate the inputs and the commitment from the code. The TLS exporter is not needed. Every other message out of order, replayed or malformed aborts with PROTOCOL.
 
-The QR method always works on an open window. A host advertises `pair.sas.v1` in HELLO and opens code-capable windows only if it enables code pairing. Its human security review is pending ([review](REVIEW.md#code-pairing-gate)).
+The QR method always works on an open window. A host opens code-capable windows only if it enables code pairing. Since 2026-12-17 both controllers enable it by default; it ships without active-interception tests, a residual risk Carlos accepted ([review](REVIEW.md#code-pairing-gate)). In code mode both screens open a window and listen; the lower pin dials each discovered service with no pin and pairs with the first higher, untrusted key, and the higher pin only answers.
 
 Security review round 2 (2026-12-17):
 

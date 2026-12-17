@@ -99,7 +99,6 @@ final class SyncAppHost {
         #if DEBUG
         if let raw = env["MOCHILA_SYNC_FAKE"], let scenario = SyncFakeScenario(rawValue: raw) {
             config.now = SyncUIConfig.clock(startingAt: FakeSyncService.now)
-            config.codePairing = true  // the fake implements code pairing; the real controller gates it
             let board = env["MOCHILA_SYNC_FAKE_BOARD"]
             return SyncAppHost(service: FakeSyncService(scenario: scenario, app: "lienzo"), config: config,
                                networkAllowed: networkAllowed,

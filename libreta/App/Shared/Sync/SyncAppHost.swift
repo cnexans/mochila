@@ -64,7 +64,6 @@ final class SyncAppHost {
         #if DEBUG
         if let raw = environment["MOCHILA_SYNC_FAKE"], let scenario = SyncFakeScenario(rawValue: raw) {
             config.now = SyncUIConfig.clock(startingAt: FakeSyncService.now)
-            config.codePairing = true  // the fake implements code pairing; the real controller gates it
             let folder = environment["MOCHILA_SYNC_FAKE_FOLDER"]
             return SyncAppHost(service: FakeSyncService(scenario: scenario, app: "libreta"), config: config,
                                wireID: { $0 == folder ? FakeSyncService.uuid(10) : WireUUID($0) })

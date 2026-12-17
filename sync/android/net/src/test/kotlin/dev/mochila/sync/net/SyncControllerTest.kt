@@ -38,6 +38,7 @@ class SyncControllerTest {
         consent: Boolean = false,
         val name: String = "Pixel",
         dnsNetwork: SyncMemoryDiscoveryNetwork = dns,
+        codePairing: Boolean = true,
         peerEndpoint: () -> SyncEndpoint? = { null },
     ) {
         val settings = CountingSettings(consent)
@@ -67,6 +68,8 @@ class SyncControllerTest {
                 changePollMillis = 50,
                 diagnostics = diagnostics,
                 peerEndpoint = peerEndpoint,
+                codeConnect = { c, e -> (c as MemoryConnector).connectAny(e) },
+                codePairing = codePairing,
             ),
         )
     }
@@ -114,15 +117,38 @@ class SyncControllerTest {
         assertTrue(phone.store.peers().isEmpty())
     }
 
-    /** Security review round 1: code (SAS) pairing stays off in the product until its review is signed off. */
+    /** A host that turns code (SAS) pairing off refuses it without opening a pairing window. */
     @Test
-    fun codePairingIsOffUntilItsReview() = runBlocking {
-        val a = Side()
+    fun codePairingCanStillBeTurnedOffByTheHost() = runBlocking {
+        val a = Side(codePairing = false)
         a.controller.lifecycle.handle(SyncLifecycleEvent.Foreground)
         a.controller.perform(SyncServiceAction.SetEnabled(true))
         a.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.Code))
         assertTrue(a.controller.state.value.pairing is SyncPairingState.Failed)
         assertFalse("no pairing window opens", a.controller.engine!!.state.pairing)
+    }
+
+    /** Carlos, 2026-12-17: code (SAS) pairing is on by default, on Android as on Apple. Same code on both screens. */
+    @Test
+    fun codePairingShowsTheSameCodeOnBothScreensAndPairs() = runBlocking {
+        val mac = Side(name = "Mac")
+        val phone = Side(name = "Pixel")
+        for (s in listOf(mac, phone)) {
+            s.controller.lifecycle.handle(SyncLifecycleEvent.Foreground)
+            s.controller.perform(SyncServiceAction.SetEnabled(true))
+        }
+        for (s in listOf(mac, phone)) s.controller.perform(SyncServiceAction.StartPairing(SyncPairingMethod.Code))
+        for (s in listOf(mac, phone)) waitUntil("code on ${s.name}", 10_000) { s.controller.state.value.pairing is SyncPairingState.ComparingCode }
+        val codes = listOf(mac, phone).map { (it.controller.state.value.pairing as SyncPairingState.ComparingCode).code }
+        assertEquals(codes[0], codes[1])
+        assertTrue("nothing trusted before both confirm", mac.store.peers().isEmpty() && phone.store.peers().isEmpty())
+        mac.controller.perform(SyncServiceAction.ConfirmCode(true))
+        phone.controller.perform(SyncServiceAction.ConfirmCode(true))
+        waitUntil("paired") {
+            mac.controller.state.value.pairing is SyncPairingState.Paired && phone.controller.state.value.pairing is SyncPairingState.Paired
+        }
+        assertEquals(listOf(phone.identity.pin), mac.store.peers().map { it.pin })
+        assertEquals(listOf(mac.identity.pin), phone.store.peers().map { it.pin })
     }
 
     /** Security review round 1: narrowing a selection takes effect at once with a new active epoch (RFC «Bilateral grants»). */
