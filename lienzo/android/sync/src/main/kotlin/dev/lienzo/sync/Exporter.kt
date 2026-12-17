@@ -44,13 +44,17 @@ class LienzoSyncExporter(val store: LienzoStore, val ids: LienzoSyncIds) {
                 records.add(SyncRecordDescriptor(id, type, hash, payload.size.toLong(), refs.toSortedSet().toList(), assets.distinctBy { it.hash }.sortedBy { it.hash }))
             }
 
+            // A target received from a peer but not here yet keeps its mapped logical ID (forwarding never cuts a link).
             fun boardTarget(local: String): WireUuid {
-                if (store.board(local, includeDeleted = true) == null) return LienzoSyncCodec.UNAVAILABLE
-                val logical = ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, local)
+                val mapped = ids.logical(LienzoSyncIds.Kind.BOARD, local)
+                if (mapped == null && store.board(local, includeDeleted = true) == null) return LienzoSyncCodec.UNAVAILABLE
+                val logical = mapped ?: ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, local)
                 return if (logical == doc || logical in visibility) logical else LienzoSyncCodec.UNAVAILABLE
             }
             fun itemTarget(local: String, board: WireUuid): WireUuid? {
-                if (board == LienzoSyncCodec.UNAVAILABLE || store.item(local, includeDeleted = true) == null) return null
+                if (board == LienzoSyncCodec.UNAVAILABLE) return null
+                ids.logical(LienzoSyncIds.Kind.ITEM, local)?.let { return it }
+                if (store.item(local, includeDeleted = true) == null) return null
                 return ids.logicalOrCreate(LienzoSyncIds.Kind.ITEM, local)
             }
 

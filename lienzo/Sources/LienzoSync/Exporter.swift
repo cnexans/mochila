@@ -38,13 +38,22 @@ public struct LienzoSyncExporter {
             }
 
             /// Logical ID of a board target, or the unavailable target when the receiver may not see it.
+            /// A target received from a peer but not here yet keeps its mapped logical ID, so forwarding a board never
+            /// cuts a link this device merely has not received.
             func boardTarget(_ local: String) throws -> WireUUID {
-                guard try store.board(local, includeDeleted: true) != nil else { return LienzoSyncCodec.unavailable }
-                let logical = try ids.logicalOrCreate(.board, local)
+                let logical: WireUUID
+                if let mapped = try ids.logical(.board, local) {
+                    logical = mapped
+                } else {
+                    guard try store.board(local, includeDeleted: true) != nil else { return LienzoSyncCodec.unavailable }
+                    logical = try ids.logicalOrCreate(.board, local)
+                }
                 return logical == doc || visibility.contains(logical) ? logical : LienzoSyncCodec.unavailable
             }
             func itemTarget(_ local: String, board: WireUUID) throws -> WireUUID? {
-                guard board != LienzoSyncCodec.unavailable, try store.item(local, includeDeleted: true) != nil else { return nil }
+                guard board != LienzoSyncCodec.unavailable else { return nil }
+                if let mapped = try ids.logical(.item, local) { return mapped }
+                guard try store.item(local, includeDeleted: true) != nil else { return nil }
                 return try ids.logicalOrCreate(.item, local)
             }
 
