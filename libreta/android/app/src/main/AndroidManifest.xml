@@ -2,9 +2,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Stage 1 is local only (docs/SPEC.md CA15). INTERNET (merged from ML Kit) serves one thing: the consented
-         one-time download of the handwriting model for «Escritura a texto». Nothing else uses the network
-         (NoNetworkTest, NetworkSourceTest). -->
+    <!-- The network serves two consented things and nothing else (docs/SPEC.md CA15, NoNetworkTest,
+         NetworkSourceTest): the one-time download of the handwriting model for «Escritura a texto», and sync between
+         the user's own devices on the local network («Mis dispositivos», docs/2026/12-15-sincronizacion-local), which
+         stays off until the user turns it on. There is no server: sync is device to device (TLS, pinned keys), and
+         only the `sync` package opens sockets. INTERNET is declared here rather than merged from ML Kit; network
+         state tells sync whether a local network is up. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- «Escanear código» while pairing reads the other device's QR with the camera. Asked only then. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <!-- The camera app that takes a photo for «Cámara» (ACTION_IMAGE_CAPTURE); Libreta itself never opens the camera. -->
     <queries>

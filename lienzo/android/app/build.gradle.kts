@@ -68,6 +68,14 @@ dependencies {
     implementation(libs.coil.compose)
     // SVG image cards (the cores accept SVG; the Mac stores .svg files as they are). TIFF has its own decoder (Tiff.kt).
     implementation(libs.coil.svg)
+    // Sync between personal devices (docs/2026/12-15-sincronizacion-local, sync/CONTRACTS.md): the engine contracts and
+    // FakeSyncService from sync/android (composite build). The UI lives in the app's `sync` package.
+    implementation("dev.mochila:sync-core")
+    // Pairing QR: drawn with ZXing core, scanned with CameraX and decoded with ZXing (THIRD_PARTY_NOTICES.md).
+    implementation(libs.zxing.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 

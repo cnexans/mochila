@@ -138,6 +138,22 @@ license as `shared/fonts/OFL-<Family>.txt`.
   it is not open source. OkHttp and Okio: Apache License 2.0, Copyright Square, Inc. WorkManager, Firebase components
   and data transport: Apache License 2.0.
 
+## ZXing core (`com.google.zxing:core`)
+
+- Used by: the Android app's pairing for sync between the user's devices («Mis dispositivos»): draws the pairing QR code
+  and decodes it from camera frames, on the device. Decision (docs/2026/12-15-sincronizacion-local): ZXing core is a
+  small pure-Java library with no network access and no Google Play services dependency, unlike ML Kit barcode
+  scanning; it is used both to draw and to read, so one library covers both sides.
+- Source: https://github.com/zxing/zxing
+- License: Apache License 2.0, Copyright ZXing authors.
+
+## AndroidX CameraX (`androidx.camera:camera-camera2`, `camera-lifecycle`, `camera-view`)
+
+- Used by: «Escanear código» while pairing (camera preview and frames for ZXing). The camera opens only on that
+  screen, after the user grants the camera permission.
+- Source: https://android.googlesource.com/platform/frameworks/support
+- License: Apache License 2.0, Copyright The Android Open Source Project.
+
 ## kotlinx.coroutines
 
 - Used by: the Android app (background store work and rendering).
