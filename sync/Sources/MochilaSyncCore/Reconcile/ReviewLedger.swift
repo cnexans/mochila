@@ -115,7 +115,13 @@ public final class SyncReviewLedger {
 
     /// Resolves a ready review offline. Choosing one side produces a revision with both parents; «Conservar ambas»
     /// also forks the remote branch under a fresh document ID. Retrying returns the same resolution.
+    /// Serialized with session capture and apply (review round 3): a capture between reading the head and saving its
+    /// child would otherwise overwrite the two-parent resolution head with a sibling, orphaning the resolution.
     public func resolve(id: WireUUID, choice: SyncReviewChoice, visibility: SyncVisibility) throws -> SyncResolution {
+        try SessionRunner.captureLock.withLock { try resolveLocked(id: id, choice: choice, visibility: visibility) }
+    }
+
+    private func resolveLocked(id: WireUUID, choice: SyncReviewChoice, visibility: SyncVisibility) throws -> SyncResolution {
         try store.transaction {
             guard var review = try store.review(id: id) else { throw SyncReconcileError.unknownReview(id) }
             let installation = try store.installation()

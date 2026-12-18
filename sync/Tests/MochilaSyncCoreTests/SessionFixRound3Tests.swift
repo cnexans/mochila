@@ -120,4 +120,35 @@ final class SessionFixRound3Tests: XCTestCase {
                        "A's document is not trashed")
         XCTAssertTrue(r.b.received.values.contains(.rejected(.invalidObject)) || r.a.received.values.contains(.rejected(.invalidObject)))
     }
+
+    // MARK: Resolve and restore wait for a round's capture
+
+    /// Review resolution and trash restore move the head; a round's capture between reading the head and saving its
+    /// child must never interleave with them, so both take the process-wide capture lock.
+    func testResolveAndRestoreWaitForTheCaptureLock() throws {
+        let reviews = SyncReviewLedger(store: a.store, adapter: a.adapter, now: { Date() })
+        let trash = SyncTrashLedger(store: a.store, adapter: a.adapter, now: { Date() })
+        for (name, call) in [("resolve", { _ = try? reviews.resolve(id: .random(), choice: .keepLocal, visibility: SyncVisibility(documents: [])) }),
+                             ("restore", { _ = try? trash.restore(doc: .random(), visibility: SyncVisibility(documents: [])) })] {
+            let finished = expectation(description: name)
+            SessionRunner.captureLock.lock()
+            let flag = SyncFlag()
+            DispatchQueue.global().async {
+                call()
+                flag.set()
+                finished.fulfill()
+            }
+            Thread.sleep(forTimeInterval: 0.2)
+            XCTAssertFalse(flag.value, "\(name) ran while a capture held the lock")
+            SessionRunner.captureLock.unlock()
+            wait(for: [finished], timeout: 5)
+        }
+    }
+}
+
+private final class SyncFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var fired = false
+    func set() { lock.withLock { fired = true } }
+    var value: Bool { lock.withLock { fired } }
 }

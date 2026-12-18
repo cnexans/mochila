@@ -58,7 +58,13 @@ public final class SyncTrashLedger {
 
     /// Restores a trashed document: the adapter brings it back and the engine records a `restore` revision whose
     /// parent is the deletion. A retry returns the same revision.
+    /// Serialized with session capture and apply (review round 3): a round's capture reads the head, exports and saves
+    /// a child of it; a restore committed in between would be overwritten by a sibling of the restore revision.
     public func restore(doc: WireUUID, visibility: SyncVisibility) throws -> SyncStoredRevision {
+        try SessionRunner.captureLock.withLock { try restoreLocked(doc: doc, visibility: visibility) }
+    }
+
+    private func restoreLocked(doc: WireUUID, visibility: SyncVisibility) throws -> SyncStoredRevision {
         try store.transaction {
             let installation = try store.installation()
             if let head = try store.heads(doc: doc).first, head.kind == .restore,

@@ -44,7 +44,11 @@ class SyncTrashLedger(
      * Restores a trashed document: the adapter brings it back and the engine records a `restore` revision whose
      * parent is the deletion. A retry returns the same revision.
      */
-    fun restore(doc: WireUuid, visibility: SyncVisibility): SyncStoredRevision = store.transaction {
+    fun restore(doc: WireUuid, visibility: SyncVisibility): SyncStoredRevision =
+        // Serialized with session capture and apply (review round 3; twin of TrashLedger.swift).
+        synchronized(SessionRunner.CAPTURE_LOCK) { restoreLocked(doc, visibility) }
+
+    private fun restoreLocked(doc: WireUuid, visibility: SyncVisibility): SyncStoredRevision = store.transaction {
         val installation = store.installation()
         val head = store.heads(doc).firstOrNull()
         if (head != null && head.kind == SyncHeadKind.RESTORE && head.parents.size == 1 &&

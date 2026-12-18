@@ -94,7 +94,12 @@ class SyncReviewLedger(
      * Resolves a ready review offline. Choosing one side produces a revision with both parents; «Conservar ambas»
      * also forks the remote branch under a fresh document ID. Retrying returns the same resolution.
      */
-    fun resolve(id: WireUuid, choice: SyncReviewChoice, visibility: SyncVisibility): SyncResolution = store.transaction {
+    fun resolve(id: WireUuid, choice: SyncReviewChoice, visibility: SyncVisibility): SyncResolution =
+        // Serialized with session capture and apply (review round 3; twin of ReviewLedger.swift): a capture between
+        // reading the head and saving its child would overwrite the resolution head with a sibling.
+        synchronized(SessionRunner.CAPTURE_LOCK) { resolveLocked(id, choice, visibility) }
+
+    private fun resolveLocked(id: WireUuid, choice: SyncReviewChoice, visibility: SyncVisibility): SyncResolution = store.transaction {
         val review = store.review(id) ?: throw SyncReconcileException.UnknownReview(id)
         val installation = store.installation()
         val revId = SyncDerivedId.resolution(installation, id)

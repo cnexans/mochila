@@ -120,4 +120,34 @@ class SessionFixRound3Test {
         assertEquals("A's document is not trashed", 0L, deletedFlag(a, x))
         assertTrue((r.a.sent.values + r.b.received.values).contains(SyncReceiptOutcome.Rejected(SyncErrorCode.INVALID_OBJECT)))
     }
+
+    @Test
+    fun resolveAndRestoreWaitForTheCaptureLock() {
+        val reviews = SyncReviewLedger(a.store, a.adapter, System::currentTimeMillis)
+        val trash = SyncTrashLedger(a.store, a.adapter, System::currentTimeMillis)
+        val calls = listOf<Pair<String, () -> Unit>>(
+            "resolve" to { runCatching { reviews.resolve(WireUuid.random(), SyncReviewChoice.KEEP_LOCAL, SyncVisibility(emptySet())) } },
+            "restore" to { runCatching { trash.restore(WireUuid.random(), SyncVisibility(emptySet())) } },
+        )
+        for ((name, call) in calls) {
+            val done = java.util.concurrent.CountDownLatch(1)
+            val holding = java.util.concurrent.CountDownLatch(1)
+            val release = java.util.concurrent.CountDownLatch(1)
+            val holder = Thread {
+                synchronized(SessionRunner.CAPTURE_LOCK) {
+                    holding.countDown()
+                    release.await()
+                }
+            }.apply { start() }
+            holding.await()
+            Thread {
+                call()
+                done.countDown()
+            }.start()
+            assertTrue("$name ran while a capture held the lock", !done.await(200, java.util.concurrent.TimeUnit.MILLISECONDS))
+            release.countDown()
+            assertTrue(done.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            holder.join()
+        }
+    }
 }
