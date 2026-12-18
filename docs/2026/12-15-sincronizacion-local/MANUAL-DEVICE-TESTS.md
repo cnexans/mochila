@@ -140,7 +140,7 @@ Moves travel without move groups (accepted exception pending sign-off, REVIEW.md
 
 1. Pair Libreta on two devices, then open Lienzo on one of them. Check: Lienzo does not trust the Libreta pairing without its own consent.
 2. With a narrow selection, search the receiver's logs and UI for any title or file name outside the selection. None may appear.
-3. Lienzo: with two peers that have different selections, one peer may learn the logical ID of a board selected for the other peer, but never its title or content. This is documented in «Known gaps». Record whether any title leaks.
+3. Lienzo: with two peers that have different selections, one peer may learn the logical ID of a board selected for the other peer, but never its title or content. This is the accepted exception in REVIEW.md «Cross-peer logical IDs in shared revisions», listed under «Known gaps». Record whether any title leaks, and whether a board selected only for the other peer ever appears on this peer.
 
 ### 15. Forget and revoke without contact
 
@@ -152,6 +152,7 @@ Moves travel without move groups (accepted exception pending sign-off, REVIEW.md
 Fixed in fix-1 and no longer expected to fail: moving a notebook to the library root propagates; the Lienzo whole-library selection survives later rounds; Android shows Unreachable and Pending device states; unticking part of a peer's proposal narrows it; the real controllers fill «Fuera de la selección» (Lienzo cards that reference boards outside the selection). File any of these as a new bug.
 
 - Since fix-2, divergence opens «Revisar versiones» in the same round (WIRE «Session engine» 10). The duplicates preview is listed with a peer's proposal; «Vincular» keeps both histories, and the round after the approval opens «Revisar versiones» for the linked document on both devices (SyncControllerTests, Swift controller).
+- Lienzo: a link target selected only for another peer stays visible to this peer by logical ID (never its title or content), as accepted in REVIEW.md «Cross-peer logical IDs in shared revisions». Since fix2-lienzo a peer cannot use such an ID to pull that board into its own selection.
 - Lienzo has no per-peer projection, and moves have no move group: the parts of a move commit separately. Since fix round 1 (2026-12-17), a source-only move sends an `exit`: the peer keeps the child detached at its root with a notice.
 - Code (SAS) pairing is on on Apple and Android since 2026-12-17, released without active-interception tests (accepted risk, REVIEW.md «Code pairing gate»). It has only in-process tests: comparing codes between two physical devices, especially Mac ↔ Mac, is still to be tried here. While sync is paused a device does not browse, so its code screen can only be dialed.
 - On the receiver, each staged object is read whole into memory after verification.
