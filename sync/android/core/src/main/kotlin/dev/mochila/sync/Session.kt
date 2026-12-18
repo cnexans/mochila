@@ -147,6 +147,8 @@ internal class SessionRunner(
     private val unavailable = HashSet<WireUuid>()
     private val peerPlans = ArrayList<IncomingPlan>()
     private var openPlan: IncomingPlan? = null
+    /** Peer plans for documents held here outside this peer's scope: refused per plan, left out of capacity. */
+    private val outOfScope = HashSet<WireUuid>()
     private var peerPlanned = false
     /** True once select() activated a grant in this round. */
     private var activated = false
@@ -170,7 +172,28 @@ internal class SessionRunner(
 
     private fun summary(end: SyncSessionSummary.End) = SyncSessionSummary(end, sent.toMap(), received.toMap(), bytesIn, bytesOut)
 
-    suspend fun run(): SyncSessionSummary = try {
+    suspend fun run(): SyncSessionSummary {
+        val s = runBody()
+        discardIfNoGrant()
+        return s
+    }
+
+    /**
+     * Once this peer has no active grant, its pending transfer rows and staged files hold bytes of a selection that is
+     * no longer authorized: dropped at the end of every round with that peer, however it ended (Swift twin).
+     */
+    private fun discardIfNoGrant() {
+        if (!::staging.isInitialized) return
+        val grants = runCatching { store.grants(peer) }.getOrNull() ?: return
+        if (grants.any { it.state == SyncGrantState.ACTIVE }) return
+        for (t in runCatching { store.pendingTransfers(peer) }.getOrDefault(emptyList())) {
+            runCatching { store.removePendingTransfer(t.plan, t.hash) }
+            staging.remove(t.hash)
+        }
+        staging.removeOrphans(emptySet())
+    }
+
+    private suspend fun runBody(): SyncSessionSummary = try {
         body()
         summary(SyncSessionSummary.End.Done)
     } catch (stop: SessionStop) {
@@ -487,7 +510,8 @@ internal class SessionRunner(
 
         /** The ancestry walk of new documents asks for at most historyBudget times this many revisions per round. */
         const val NEW_ANCESTRY_FACTOR = 4
-        private val CAPTURE_LOCK = Any()
+        /** Serializes capture, apply and trash maintenance in this process. */
+        internal val CAPTURE_LOCK = Any()
 
         /** Saturating sum of announced object lengths: a hostile total never wraps. */
         fun total(objects: List<SyncMessage.ObjectEntry>): Long = objects.fold(0L) { a, o -> SyncDefaultCapacityEstimator.add(a, o.bytes) }
@@ -659,11 +683,8 @@ internal class SessionRunner(
                 a0 != null && (theirs.approved == a0.epoch || theirs.proposal?.first == a0.epoch) -> proceed = true
                 a0 != null -> {
                     val mine = effective(a0)
-                    fun covered(list: List<SyncMessage.SubscribeRoot>, other: List<SyncMessage.SubscribeRoot>): Boolean {
-                        if (coveredByName(list, other)) return true
-                        val docs = adapter.documents(other).toSet()
-                        return list.all { coveredByName(listOf(it), other) || (!it.recursive && it.id in docs) }
-                    }
+                    fun covered(list: List<SyncMessage.SubscribeRoot>, other: List<SyncMessage.SubscribeRoot>): Boolean =
+                        SyncScopeCoverage.covered(list, other, adapter)
                     val mineCovered = covered(mine, t.second)
                     val theirsCovered = covered(t.second, mine)
                     if (mineCovered && (!theirsCovered || a0.epoch < t.first)) {
@@ -897,8 +918,11 @@ internal class SessionRunner(
             is SyncMessage.Plan -> {
                 if (openPlan != null || m.epoch != epoch || (m.mode != SyncPlanMode.APPLY && m.base == null) || peerPlans.any { it.plan.id == m.id } || peerPlanned ||
                     peerPlans.size >= config.maxPeerPlans) bad()
-                if (m.doc !in scopeDocs && (store.heads(m.doc).isNotEmpty() || !couldAdmitNew(m.doc))) {
-                    throw SessionStop.Send(SyncErrorCode.UNAUTHORIZED)
+                if (m.doc !in scopeDocs) {
+                    // Held here outside this peer's scope (the sender sees it inside): refused per plan, never by
+                    // closing the round (Swift twin). A new document no agreed root could contain is UNAUTHORIZED.
+                    if (store.heads(m.doc).isNotEmpty()) outOfScope += m.id
+                    else if (!couldAdmitNew(m.doc)) throw SessionStop.Send(SyncErrorCode.UNAUTHORIZED)
                 }
                 openPlan = IncomingPlan(m, ArrayList())
             }
@@ -996,7 +1020,7 @@ internal class SessionRunner(
     /** Sends the whole batch's estimate (the UI's «Sin espacio» reads it) and decides which incoming plans fit. */
     private suspend fun capacity() {
         val epoch = this.epoch ?: return
-        val costs = peerPlans.map { p -> SyncPlanCost(p.plan.id, p.objects, SyncApplyCost(0, 0, total(p.objects))) }
+        val costs = peerPlans.filter { it.plan.id !in outOfScope }.map { p -> SyncPlanCost(p.plan.id, p.objects, SyncApplyCost(0, 0, total(p.objects))) }
         val sizes = HashMap<Sha256Hex, Long>()
         peerPlans.forEach { p -> p.objects.forEach { sizes[it.hash] = it.bytes } }
         val free = ctx.freeSpace.freeBytes()
@@ -1136,6 +1160,7 @@ internal class SessionRunner(
 
     private suspend fun receivePlan(ip: IncomingPlan) {
         val p = ip.plan
+        if (p.id in outOfScope) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
         store.receipt(p.id)?.let { r ->
             if (r.peer != peer || r.doc != p.doc || r.head != p.head || r.manifestHash != p.manifestHash) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
             // Committed and stored replay; a conflict or a rejection is decided again against this round's heads
@@ -1149,8 +1174,13 @@ internal class SessionRunner(
         if (advertised == null || advertised.rev != p.head || advertised.digest != p.manifestHash) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
         val head = store.heads(p.doc).firstOrNull()
         if (head?.rev != p.base) throw PlanFailure(SyncErrorCode.STALE_BASE)
-        val review = p.mode == SyncPlanMode.REVIEW
-        if (head != null && !review && relation[p.doc] != SyncRevisionRelation.Ancestor) {
+        // A review plan is checked against this side's own relation too (Swift twin): a fast-forward here applies as
+        // one; anything but divergence or an unknown base answers CONFLICT.
+        val rel = relation[p.doc]
+        val review = p.mode == SyncPlanMode.REVIEW && !(head != null && rel == SyncRevisionRelation.Ancestor)
+        val accepted = if (review) rel is SyncRevisionRelation.Divergent || rel is SyncRevisionRelation.UnknownBase
+            else rel == SyncRevisionRelation.Ancestor
+        if (head != null && !accepted) {
             val r = SyncStoredReceipt(peer = peer, plan = p.id, doc = p.doc, head = p.head, manifestHash = p.manifestHash,
                 outcome = SyncReceiptOutcome.Conflict(listOf(head.rev, p.head)), atMillis = session.clock.nowMillis())
             store.saveReceipt(r)
@@ -1168,6 +1198,26 @@ internal class SessionRunner(
         if (admission.checkManifest(p.requiredTypes, manifest, SyncPlanDirection.INCOMING) != null) throw PlanFailure(SyncErrorCode.UNSUPPORTED_TYPE)
         (learned[p.doc]?.firstOrNull { it.rev == p.head } ?: store.ancestry(p.doc, p.head, 1).firstOrNull())?.let {
             if (it.parents != manifest.parents || it.digest != p.manifestHash) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
+        }
+        if (head == null && !review && (manifest.kind == SyncHeadKind.DELETE || manifest.kind == SyncHeadKind.EXIT)) {
+            // WIRE «Reconciliation» 1: a deletion (or scope exit) of a document never held changes nothing. The head is
+            // recorded so both sides compare equal; the adapter is not called and no trash marker is written (Swift twin).
+            val r = SyncStoredReceipt(peer = peer, plan = p.id, doc = p.doc, head = p.head, manifestHash = p.manifestHash,
+                outcome = SyncReceiptOutcome.Committed, atMillis = session.clock.nowMillis())
+            synchronized(CAPTURE_LOCK) {
+                store.transaction {
+                    learned[p.doc]?.let { store.saveHistory(p.doc, it) }
+                    store.saveRevision(SyncStoredRevision(p.doc, p.head, manifest.parents, p.manifestHash, manifest.kind, manifest.author))
+                    store.saveManifest(manifestBytes, p.manifestHash)
+                    store.setHead(p.doc, p.head)
+                    store.setAcknowledgedHead(peer, p.doc, p.head)
+                    store.saveReceipt(r)
+                    store.removePendingTransfers(peer, p.id, setOf(p.manifestHash))
+                }
+            }
+            staging.remove(p.manifestHash)
+            inFlight = null
+            return reply(r)
         }
         if (head == null && p.doc !in scopeDocs && !adapter.admitsNew(manifest, scopeRoots)) throw SessionStop.Send(SyncErrorCode.UNAUTHORIZED)
         if (head != null && !review && manifest.kind == SyncHeadKind.DELETE && !subtreeMayBeTrashed(manifest)) {
@@ -1333,4 +1383,24 @@ internal class SessionRunner(
         }
         throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
     }
+}
+
+/**
+ * The engine's narrowing rule, shared with the hosts so a selection change the UI applies at once as a narrowing is
+ * exactly one the peer's engine accepts as one (Swift twin `SyncScopeCoverage`).
+ */
+object SyncScopeCoverage {
+    /**
+     * Each root of [list] is named in [other], recursive there whenever it is recursive here, or is a non-recursive
+     * document inside [other]'s expansion on this device (a shared folder narrowed to some of its documents).
+     */
+    fun covered(list: List<SyncMessage.SubscribeRoot>, other: List<SyncMessage.SubscribeRoot>, adapter: SyncAdapter): Boolean {
+        if (SessionRunner.coveredByName(list, other)) return true
+        val docs = adapter.documents(other).toSet()
+        return list.all { SessionRunner.coveredByName(listOf(it), other) || (!it.recursive && it.id in docs) }
+    }
+
+    /** True when the new selection only narrows [grant] (both directions), so it applies at once without approval. */
+    fun narrows(outgoing: List<SyncMessage.SubscribeRoot>, incoming: List<SyncMessage.SubscribeRoot>, grant: SyncGrant, adapter: SyncAdapter): Boolean =
+        covered(outgoing, grant.outgoing, adapter) && covered(incoming, grant.incoming, adapter)
 }

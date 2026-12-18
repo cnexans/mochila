@@ -128,6 +128,9 @@ final class SessionRunner {
     var unavailable: Set<WireUUID> = []
     private var peerPlans: [IncomingPlan] = []
     private var openPlan: IncomingPlan?
+    /// Peer plans for documents held here outside this peer's scope: answered ERROR(INVALID_OBJECT, plan) without
+    /// fetching anything, and left out of the capacity estimate.
+    private var outOfScope: Set<WireUUID> = []
     var peerPlanned = false
     /// True once select() activated a grant in this round.
     var activated = false
@@ -155,6 +158,27 @@ final class SessionRunner {
     }
 
     func run() async -> SyncSessionSummary {
+        let s = await runBody()
+        discardIfNoGrant()
+        return s
+    }
+
+    /// RFC «CANCEL(id) discards uncommitted work»: once this peer has no active grant (revoked here, by the peer's
+    /// SCOPE(revoke) or by the host between rounds), its pending transfer rows and staged files hold bytes of a
+    /// selection that is no longer authorized. They are dropped at the end of every round with that peer, whatever
+    /// way the round ended (a revoke mid-transfer stops it before the transfer phase's own sweep).
+    private func discardIfNoGrant() {
+        guard let staging, let grants = try? store.grants(peer: peer), !grants.contains(where: { $0.state == .active }) else {
+            return
+        }
+        for t in (try? store.pendingTransfers(peer: peer)) ?? [] {
+            try? store.removePendingTransfer(plan: t.plan, hash: t.hash)
+            staging.remove(t.hash)
+        }
+        staging.removeOrphans(keeping: [])
+    }
+
+    private func runBody() async -> SyncSessionSummary {
         do {
             try await body()
             return summary(.done)
@@ -702,9 +726,7 @@ final class SessionRunner {
     /// a root to recursive through a narrowing), or is a non-recursive document inside `other`'s expansion here.
     /// A recursive root is never judged through this device's own documents.
     func covered(_ list: [SyncMessage.SubscribeRoot], by other: [SyncMessage.SubscribeRoot]) throws -> Bool {
-        if Self.coveredByName(list, by: other) { return true }
-        let docs = Set(try adapter.documents(in: other))
-        return list.allSatisfy { Self.coveredByName([$0], by: other) || (!$0.recursive && docs.contains($0.id)) }
+        try SyncScopeCoverage.covered(list, by: other, adapter: adapter)
     }
 
     static func coveredByName(_ list: [SyncMessage.SubscribeRoot], by other: [SyncMessage.SubscribeRoot]) -> Bool {
@@ -872,8 +894,15 @@ final class SessionRunner {
                   !peerPlans.contains(where: { $0.plan.id == p.id }), !peerPlanned,
                   peerPlans.count < config.maxPeerPlans else { throw bad }
             if !scopeDocs.contains(p.doc) {
-                // Outside this device's agreed scope: a held document, or a new one no agreed root could contain.
-                if try !store.heads(doc: p.doc).isEmpty || !couldAdmitNew(p.doc) { throw SessionStop.send(.unauthorized) }
+                if try !store.heads(doc: p.doc).isEmpty {
+                    // A document held here outside this peer's scope: the sender sees it inside (a move one side has
+                    // not received yet, often through a third device). Refused per plan in the transfer phase, never
+                    // by closing the round, which would block the rest of the shared selection on every later round.
+                    outOfScope.insert(p.id)
+                } else if try !couldAdmitNew(p.doc) {
+                    // A new document no agreed root could contain.
+                    throw SessionStop.send(.unauthorized)
+                }
             }
             openPlan = IncomingPlan(plan: p, objects: [])
         case .objects(let o):
@@ -988,7 +1017,7 @@ final class SessionRunner {
     /// Sends the whole batch's estimate (the UI's «Sin espacio» reads it) and decides which incoming plans fit.
     private func capacity() async throws {
         guard let epoch else { return }
-        let costs = peerPlans.map { p in
+        let costs = peerPlans.filter { !outOfScope.contains($0.plan.id) }.map { p in
             SyncPlanCost(plan: p.plan.id, objects: p.objects,
                          apply: SyncApplyCost(scratchBytes: 0, finalCopyBytes: 0, journalBytes: Self.total(p.objects)))
         }
@@ -1117,6 +1146,7 @@ final class SessionRunner {
 
     private func receivePlan(_ ip: IncomingPlan) async throws {
         let p = ip.plan
+        if outOfScope.contains(p.id) { throw PlanFailure(code: .invalidObject) }
         if let r = try store.receipt(plan: p.id) {
             guard r.peer == peer, r.doc == p.doc, r.head == p.head, r.manifestHash == p.manifestHash else {
                 throw PlanFailure(code: .invalidObject)
@@ -1141,10 +1171,16 @@ final class SessionRunner {
         }
         let head = try store.heads(doc: p.doc).first
         guard head?.rev == p.base else { throw PlanFailure(code: .staleBase) }
-        let review = p.mode == .review
-        if let head, !review {
+        var review = p.mode == .review
+        // A review plan is checked against this side's own relation too: the sender may lack part of the ancestry
+        // (unknown base at a relay) while this side finds a fast-forward, which then applies as one instead of
+        // storing a durable review between a revision and its own ancestor. Any other relation than divergence or an
+        // unknown base answers CONFLICT, like an apply plan that is not a fast-forward here.
+        if review, head != nil, case .ancestor? = relation[p.doc] { review = false }
+        if let head {
             switch relation[p.doc] {
-            case .ancestor?: break
+            case .ancestor? where !review: break
+            case .divergent? where review, .unknownBase? where review: break
             default:
                 let r = SyncStoredReceipt(plan: p.id, peer: peer, doc: p.doc, head: p.head, manifestHash: p.manifestHash,
                                           outcome: .conflict(heads: [head.rev, p.head]), at: session.clock.now())
@@ -1168,6 +1204,26 @@ final class SessionRunner {
         let known = try learned[p.doc]?.first(where: { $0.rev == p.head }) ?? store.ancestry(doc: p.doc, from: p.head, budget: 1).first
         if let h = known, h.parents != manifest.parents || h.digest != p.manifestHash {
             throw PlanFailure(code: .invalidObject)
+        }
+        if head == nil, !review, manifest.kind == .delete || manifest.kind == .exit {
+            // WIRE «Reconciliation» 1: a deletion (or scope exit) of a document this device never held changes
+            // nothing. The revision is recorded as the head (so both sides compare equal and a later restore is a
+            // fast-forward), but the adapter is not called and no trash marker is written.
+            let r = SyncStoredReceipt(plan: p.id, peer: peer, doc: p.doc, head: p.head, manifestHash: p.manifestHash,
+                                      outcome: .committed, at: session.clock.now())
+            try Self.captureLock.withLock { try store.transaction {
+                if let l = learned[p.doc] { try store.saveHistory(doc: p.doc, records: l) }
+                try store.saveRevision(SyncStoredRevision(doc: p.doc, rev: p.head, parents: manifest.parents,
+                                                          digest: p.manifestHash, kind: manifest.kind, author: manifest.author))
+                try store.saveManifest(manifestBytes, digest: p.manifestHash)
+                try store.setHead(doc: p.doc, rev: p.head)
+                try store.setAcknowledgedHead(peer: peer, doc: p.doc, rev: p.head)
+                try store.saveReceipt(r)
+                try store.removePendingTransfers(peer: peer, plan: p.id, hashes: [p.manifestHash])
+            } }
+            staging.remove(p.manifestHash)
+            inFlight = nil
+            return try await reply(r)
         }
         if head == nil, !scopeDocs.contains(p.doc), try !adapter.admitsNew(manifest, in: scopeRoots) {
             throw SessionStop.send(.unauthorized)
@@ -1385,5 +1441,25 @@ final class SessionRunner {
             }
         }
         throw PlanFailure(code: .invalidObject)
+    }
+}
+
+/// The engine's narrowing rule, shared with the hosts so a selection change the UI applies at once as a narrowing is
+/// exactly one the peer's engine accepts as one (Kotlin twin: `SyncScopeCoverage`).
+public enum SyncScopeCoverage {
+    /// Each root of `list` is named in `other`, recursive there whenever it is recursive here (a root can never widen
+    /// to recursive through a narrowing), or is a non-recursive document inside `other`'s expansion on this device
+    /// (a shared folder narrowed to some of its documents). A recursive root is never judged through local documents.
+    public static func covered(_ list: [SyncMessage.SubscribeRoot], by other: [SyncMessage.SubscribeRoot],
+                               adapter: SyncAdapter) throws -> Bool {
+        if SessionRunner.coveredByName(list, by: other) { return true }
+        let docs = Set(try adapter.documents(in: other))
+        return list.allSatisfy { SessionRunner.coveredByName([$0], by: other) || (!$0.recursive && docs.contains($0.id)) }
+    }
+
+    /// True when the new selection only narrows `grant` (both directions), so it applies at once without approval.
+    public static func narrows(outgoing: [SyncMessage.SubscribeRoot], incoming: [SyncMessage.SubscribeRoot],
+                               from grant: SyncGrant, adapter: SyncAdapter) throws -> Bool {
+        try covered(outgoing, by: grant.outgoing, adapter: adapter) && covered(incoming, by: grant.incoming, adapter: adapter)
     }
 }

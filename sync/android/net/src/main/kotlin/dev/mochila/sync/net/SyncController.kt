@@ -39,6 +39,7 @@ import dev.mochila.sync.SyncPlatform
 import dev.mochila.sync.SyncProposalState
 import dev.mochila.sync.SyncReviewItem
 import dev.mochila.sync.SyncReviewLedger
+import dev.mochila.sync.SyncScopeCoverage
 import dev.mochila.sync.SyncReviewRecord
 import dev.mochila.sync.SyncRoot
 import dev.mochila.sync.SyncRootKind
@@ -378,8 +379,30 @@ class SyncController(
             networkAvailable?.let { engine.handle(SyncLifecycleEvent.NetworkChanged(it)) }
             if (foreground) engine.handle(SyncLifecycleEvent.Foreground)
             if (env.changePollMillis > 0) scope.launch { watchGeneration(r) }
+            scope.launch {
+                while (true) {
+                    maintainTrash(r)
+                    delay(24L * 60 * 60 * 1000)
+                }
+            }
             return r
         }
+    }
+
+    /**
+     * PRD/RFC 30-day retention: purges the payloads of synchronized deletions whose retention ended (never while a review
+     * pins the document; markers stay, no longer restorable). Runs on the IO scope at start and daily (Swift twin).
+     */
+    internal fun maintainTrash() {
+        running?.let { maintainTrash(it) }
+    }
+
+    private fun maintainTrash(r: Running) {
+        runCatching {
+            val pinned = SyncReviewLedger(r.store, r.adapter, env.nowMillis).pinnedDocuments()
+            SyncTrashLedger(r.store, r.adapter, env.nowMillis).maintenance(pinned)
+        }
+        refresh()
     }
 
     /** Turns local writes into DurableWrite while exchange is allowed; one cheap query per tick. */
@@ -973,8 +996,10 @@ class SyncController(
     private fun save(r: Running, peer: Sha256Hex, outgoing: List<SyncMessage.SubscribeRoot>, incoming: List<SyncMessage.SubscribeRoot>) {
         val now = env.nowMillis()
         val current = r.store.grants(peer).firstOrNull { it.state == SyncGrantState.ACTIVE }
-        val narrows = current != null &&
-            current.outgoing.map { it.id }.containsAll(outgoing.map { it.id }) && current.incoming.map { it.id }.containsAll(incoming.map { it.id })
+        // By coverage, as the peer's engine judges it: a folder narrowed to some of its documents is a narrowing too
+        // (F-148), not an expansion that waits for approval while the peer keeps the whole folder (Swift twin).
+        val narrows = current != null && (runCatching { SyncScopeCoverage.narrows(outgoing, incoming, current, r.adapter) }.getOrNull()
+            ?: (current.outgoing.map { it.id }.containsAll(outgoing.map { it.id }) && current.incoming.map { it.id }.containsAll(incoming.map { it.id })))
         r.store.transaction {
             val open = r.store.grants(peer).filter {
                 it.state == SyncGrantState.PROPOSED || it.state == SyncGrantState.APPROVED_LOCALLY ||
@@ -1097,7 +1122,9 @@ class SyncController(
                 peer = v.peer,
             )
         }
-        val trash = SyncTrashLedger(r.store, r.adapter, env.nowMillis).trashed().filter { it.restorable }.map { m ->
+        // Expired payloads are not restorable even before the maintenance pass marks them (never listed at 0 days).
+        val now = env.nowMillis()
+        val trash = SyncTrashLedger(r.store, r.adapter, env.nowMillis).trashed().filter { it.restorable && now < it.expiresAtMillis }.map { m ->
             // The deletion revision's author: a paired device's installation, or this one (null).
             val author = runCatching { r.store.revision(m.doc, m.deletion)?.author }.getOrNull()
             SyncTrashItem(m.doc, r.adapter.title(m.doc) ?: "Documento", author?.let { authors[it] }, m.receivedAtMillis, m.expiresAtMillis, m.affected.size)

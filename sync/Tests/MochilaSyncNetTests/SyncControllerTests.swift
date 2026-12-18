@@ -772,6 +772,77 @@ final class SyncControllerTests: XCTestCase {
         return (padPin, macPin)
     }
 
+    /// F-148 (fix round 2): narrowing a shared library or folder to one of its documents takes effect at once, as a
+    /// narrowing (no proposal waiting for the peer while it keeps the whole folder), and the peer adopts it.
+    func testNarrowingAFolderToOneOfItsDocumentsTakesEffectImmediately() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let mac = try device("Mac", network), pad = try device("iPad", network)
+        let kept = WireUUID.random(), dropped = WireUUID.random()
+        try mac.adapter.createDoc(kept, title: "Queda")
+        try mac.adapter.createDoc(dropped, title: "Sale")
+        for d in [mac, pad] {
+            d.controller.setActive(true)
+            await d.controller.perform(.setEnabled(true))
+        }
+        await mac.controller.perform(.startPairing(.showQR))
+        try await eventually("QR") { if case .showingQR = mac.controller.state.pairing { true } else { false } }
+        guard case .showingQR(let text, _) = mac.controller.state.pairing else { return XCTFail() }
+        await pad.controller.perform(.startPairing(.scannedQR(try SyncPairingURI.decode(text, app: "fake"))))
+        try await approveBoth(mac, pad)
+        try await eventually("paired") {
+            if case .paired = mac.controller.state.pairing, case .paired = pad.controller.state.pairing { true } else { false }
+        }
+        let padPin = mac.controller.state.devices[0].pin, macPin = pad.controller.state.devices[0].pin
+        let library = try XCTUnwrap(mac.controller.state.proposals.first?.outgoing.first { $0.kind == .library })
+        await mac.controller.perform(.toggleSelection(peer: padPin, item: library.id, incoming: false))
+        await mac.controller.perform(.approveSelection(peer: padPin))
+        try await eventually("incoming proposal") { pad.controller.state.proposals.contains { $0.peer == macPin && !$0.incoming.isEmpty } }
+        await pad.controller.perform(.approveSelection(peer: macPin))
+        try await eventually("documents received", timeout: 20) { (try? pad.adapter.allDocs()) == [kept, dropped].sorted() }
+
+        await mac.controller.perform(.editSelection(peer: padPin))
+        // «Editar» ticks the library and its documents: untick the library and «Sale», keep «Queda».
+        await mac.controller.perform(.toggleSelection(peer: padPin, item: library.id, incoming: false))
+        await mac.controller.perform(.toggleSelection(peer: padPin, item: dropped, incoming: false))
+        XCTAssertEqual(mac.controller.state.proposals.first?.outgoing.filter(\.selected).map(\.id), [kept])
+        await mac.controller.perform(.approveSelection(peer: padPin))
+        let macStore = SQLSyncStore(sql: mac.sql), padStore = SQLSyncStore(sql: pad.sql)
+        let active = try XCTUnwrap(macStore.grants(peer: padPin).first { $0.state == .active })
+        XCTAssertEqual(active.outgoing, [SyncMessage.SubscribeRoot(id: kept, recursive: false)], "in effect at once")
+        XCTAssertFalse(try macStore.grants(peer: padPin).contains { $0.state == .proposed }, "no approval is awaited")
+        try await eventually("the peer adopts the narrowing", timeout: 20) {
+            (try? padStore.grants(peer: macPin).first { $0.state == .active }?.epoch) == active.epoch
+        }
+        XCTAssertTrue(mac.controller.state.errors.isEmpty)
+    }
+
+    /// Fix round 2: the 30-day retention runs from the controller. An expired synchronized deletion leaves the
+    /// Papelera at once (never listed at 0 days) and the maintenance pass purges it; a fresh one stays restorable.
+    func testExpiredTrashIsPurgedByTheControllerAndLeavesThePapelera() async throws {
+        let d = try device("Mac", SyncMemoryDiscoveryNetwork())
+        await d.controller.perform(.setEnabled(true))
+        let store = SQLSyncStore(sql: d.sql)
+        let old = WireUUID.random(), fresh = WireUUID.random()
+        try d.adapter.createDoc(old, title: "Vieja")
+        try d.adapter.createDoc(fresh, title: "Nueva")
+        let day: TimeInterval = 86_400
+        for (doc, age) in [(old, 31.0), (fresh, 1.0)] {
+            let deletion = WireUUID.random()
+            try store.saveRevision(SyncStoredRevision(doc: doc, rev: deletion, parents: [], digest: SHA256Hex.digest(of: Data(doc.string.utf8)),
+                                                      kind: .delete, author: .random()))
+            try store.setHead(doc: doc, rev: deletion)
+            try store.saveTrashMarker(SyncTrashMarker(doc: doc, deletion: deletion, affected: [doc],
+                                                      receivedAt: Date().addingTimeInterval(-age * day), restorable: true))
+        }
+        d.controller.refresh()
+        XCTAssertEqual(d.controller.state.trash.map(\.doc), [fresh], "an expired payload is never offered for «Restaurar»")
+        await d.controller.maintainTrash()
+        XCTAssertEqual(try store.trashMarkers().first { $0.doc == old }?.restorable, false, "purged, the marker stays")
+        XCTAssertEqual(try store.trashMarkers().first { $0.doc == fresh }?.restorable, true)
+        XCTAssertEqual(d.controller.state.trash.map(\.doc), [fresh])
+        XCTAssertTrue(d.controller.state.errors.isEmpty)
+    }
+
     /// The real controller (not FakeSyncService) fills «Papelera», «Revisar versiones» and the synced set, and
     /// «Restaurar» and «Aplicar decisión» act on the engine ledgers.
     func testTrashReviewsAndSyncedComeFromTheLedgers() async throws {

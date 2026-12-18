@@ -133,6 +133,8 @@ public final class SyncController: SyncService {
     @ObservationIgnored private var poll: Task<Void, Never>?
     @ObservationIgnored private var lastGeneration: Int64?
     @ObservationIgnored private var remoteFree: [SHA256Hex: Int] = [:]
+    /// Daily trash retention (`maintainTrash`), started with the engine.
+    @ObservationIgnored private var trashMaintenance: Task<Void, Never>?
 
     private final class Pairing {
         let id = UUID()
@@ -312,6 +314,29 @@ public final class SyncController: SyncService {
             for pin in pins.all { engine.remember(endpoint: hint, for: pin) }
         }
         if active { engine.handle(.foreground) }
+        trashMaintenance?.cancel()
+        trashMaintenance = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                await self.maintainTrash()
+                try? await Task.sleep(nanoseconds: 86_400 * 1_000_000_000)
+            }
+        }
+    }
+
+    /// PRD/RFC 30-day retention: purges the payloads of synchronized deletions whose retention ended (never while a
+    /// review pins the document; the markers stay, no longer restorable). Runs off the main thread at engine start and
+    /// daily after. Kotlin twin: SyncController.maintainTrash().
+    func maintainTrash() async {
+        guard let store, let adapter else { return }
+        let now = dependencies.now
+        let box = SyncUncheckedBox((store, adapter))
+        await Task.detached(priority: .utility) {
+            let (store, adapter) = box.value
+            let pinned = (try? SyncReviewLedger(store: store, adapter: adapter, now: now).pinnedDocuments()) ?? []
+            _ = try? SyncTrashLedger(store: store, adapter: adapter, now: now).maintenance(pinned: pinned)
+        }.value
+        refresh()
     }
 
     // MARK: State
@@ -419,7 +444,9 @@ public final class SyncController: SyncService {
                                   peer: v.peer)
         }
         let ledger = SyncTrashLedger(store: store, adapter: adapter, now: dependencies.now)
-        let trash = ((try? ledger.trashed()) ?? []).filter(\.restorable).map { m in
+        // Expired payloads are not restorable even before the maintenance pass marks them (never listed at 0 days).
+        let now = dependencies.now()
+        let trash = ((try? ledger.trashed()) ?? []).filter { $0.restorable && now < $0.expiresAt }.map { m in
             // The deletion revision's author: a paired device's installation, or this one (nil).
             let author = (try? store.revision(doc: m.doc, rev: m.deletion))??.author
             return SyncTrashItem(doc: m.doc, title: title(m.doc), deletedBy: author.flatMap { authors[$0] },
@@ -920,8 +947,13 @@ public final class SyncController: SyncService {
         }
         let outgoing = roots(p.outgoing), incoming = roots(p.incoming)
         let current = (try? store.grants(peer: peer))?.first { $0.state == .active }
-        let narrows = current.map { Set(outgoing.map(\.id)).isSubset(of: Set($0.outgoing.map(\.id)))
-            && Set(incoming.map(\.id)).isSubset(of: Set($0.incoming.map(\.id))) } ?? false
+        // By coverage, as the peer's engine judges it: a folder narrowed to some of its documents is a narrowing too
+        // (F-148), not an expansion that waits for approval while the peer keeps the whole folder.
+        let narrows = current.map { cur in
+            adapter.flatMap { try? SyncScopeCoverage.narrows(outgoing: outgoing, incoming: incoming, from: cur, adapter: $0) }
+                ?? (Set(outgoing.map(\.id)).isSubset(of: Set(cur.outgoing.map(\.id)))
+                    && Set(incoming.map(\.id)).isSubset(of: Set(cur.incoming.map(\.id))))
+        } ?? false
         do {
             if outgoing.isEmpty && incoming.isEmpty {
                 revoke(peer: peer)
@@ -1252,4 +1284,11 @@ final class SyncControllerHooks: SyncSessionHooks, @unchecked Sendable {
         let peer = self.peer
         Task { @MainActor [weak controller] in controller?.sessionEvent(peer: peer, event) }
     }
+}
+
+/// Carries the host's store and adapter into a detached task (they are already used from round tasks off the main
+/// thread; the engine's capture lock serializes the writes).
+private struct SyncUncheckedBox<T>: @unchecked Sendable {
+    let value: T
+    init(_ value: T) { self.value = value }
 }

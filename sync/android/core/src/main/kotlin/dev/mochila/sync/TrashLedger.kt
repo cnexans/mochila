@@ -72,9 +72,12 @@ class SyncTrashLedger(
         val purged = ArrayList<WireUuid>()
         for (marker in trashed()) {
             if (!marker.restorable || t < marker.expiresAtMillis || marker.doc in pinned) continue
-            store.transaction {
-                adapter.purge(marker.doc)
-                store.saveTrashMarker(marker.copy(restorable = false))
+            // Serialized with session capture and apply (the host runs it beside rounds, off the main thread).
+            synchronized(SessionRunner.CAPTURE_LOCK) {
+                store.transaction {
+                    adapter.purge(marker.doc)
+                    store.saveTrashMarker(marker.copy(restorable = false))
+                }
             }
             purged += marker.doc
         }
