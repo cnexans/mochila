@@ -1,0 +1,436 @@
+{
+ "description": "Type admission (RFC «Mandatory type allowlist»). Each session is built from both HELLO type lists; 'error' is the negotiation failure (INCOMPATIBLE) or null and 'common' the ascending intersection. Each plan is checked in its direction from 'requiredTypes' alone, then, when 'manifest' names a file in manifests/valid, against the records of that manifest decoded for the session app. 'expect' is null when admitted, otherwise the first rejection (always reported as UNSUPPORTED_TYPE); a rejected plan never affects the others.",
+ "sessions": [
+  {
+   "name": "libreta-mixed-capabilities",
+   "app": "libreta",
+   "local": [
+    "libreta.folder.v1",
+    "libreta.notebook.v1",
+    "libreta.page.v1",
+    "libreta.pdf.v1",
+    "libreta.image.v1",
+    "libreta.stroke.v1",
+    "libreta.text.v1"
+   ],
+   "remote": [
+    "libreta.text.v1",
+    "libreta.stroke.v1",
+    "libreta.page.v2",
+    "libreta.page.v1",
+    "libreta.pdf.v1",
+    "libreta.notebook.v1",
+    "libreta.folder.v1"
+   ],
+   "error": null,
+   "common": [
+    "libreta.folder.v1",
+    "libreta.notebook.v1",
+    "libreta.page.v1",
+    "libreta.pdf.v1",
+    "libreta.stroke.v1",
+    "libreta.text.v1"
+   ],
+   "plans": [
+    {
+     "name": "folder-admitted",
+     "direction": "incoming",
+     "requiredTypes": [
+      "libreta.folder.v1"
+     ],
+     "manifest": "libreta-folder-new.json",
+     "expect": null
+    },
+    {
+     "name": "image-record-false-claim-by-peer",
+     "direction": "incoming",
+     "requiredTypes": [
+      "libreta.image.v1",
+      "libreta.notebook.v1",
+      "libreta.page.v1",
+      "libreta.pdf.v1",
+      "libreta.stroke.v1",
+      "libreta.text.v1"
+     ],
+     "manifest": "libreta-notebook-update.json",
+     "expect": {
+      "reason": "unadvertised",
+      "type": "libreta.image.v1"
+     }
+    },
+    {
+     "name": "merge-admitted-after-blocked-plan",
+     "direction": "incoming",
+     "requiredTypes": [
+      "libreta.notebook.v1",
+      "libreta.page.v1"
+     ],
+     "manifest": "libreta-merge-two-parents.json",
+     "expect": null
+    },
+    {
+     "name": "image-record-unsupported-by-peer",
+     "direction": "outgoing",
+     "requiredTypes": [
+      "libreta.image.v1",
+      "libreta.notebook.v1",
+      "libreta.page.v1",
+      "libreta.pdf.v1",
+      "libreta.stroke.v1",
+      "libreta.text.v1"
+     ],
+     "manifest": "libreta-notebook-update.json",
+     "expect": {
+      "reason": "unsupported",
+      "type": "libreta.image.v1"
+     }
+    },
+    {
+     "name": "future-page-version-unsupported-here",
+     "direction": "incoming",
+     "requiredTypes": [
+      "libreta.notebook.v1",
+      "libreta.page.v2"
+     ],
+     "manifest": "libreta-future-type.json",
+     "expect": {
+      "reason": "unsupported",
+      "type": "libreta.page.v2"
+     }
+    },
+    {
+     "name": "future-page-version-never-offered",
+     "direction": "outgoing",
+     "requiredTypes": [
+      "libreta.notebook.v1",
+      "libreta.page.v2"
+     ],
+     "manifest": "libreta-future-type.json",
+     "expect": {
+      "reason": "unadvertised",
+      "type": "libreta.page.v2"
+     }
+    },
+    {
+     "name": "deletion-needs-no-types",
+     "direction": "incoming",
+     "requiredTypes": [],
+     "manifest": "libreta-delete.json",
+     "expect": null
+    },
+    {
+     "name": "cross-app-record-declared",
+     "direction": "incoming",
+     "requiredTypes": [
+      "libreta.notebook.v1",
+      "lienzo.note.v1"
+     ],
+     "manifest": "libreta-cross-app-record.json",
+     "expect": {
+      "reason": "cross_app",
+      "type": "lienzo.note.v1"
+     }
+    },
+    {
+     "name": "cross-app-record-undeclared",
+     "direction": "incoming",
+     "requiredTypes": [
+      "libreta.notebook.v1"
+     ],
+     "manifest": "libreta-cross-app-record.json",
+     "expect": {
+      "reason": "undeclared",
+      "type": "lienzo.note.v1"
+     }
+    },
+    {
+     "name": "misdeclared-missing-type",
+     "direction": "incoming",
+     "requiredTypes": [
+      "libreta.notebook.v1"
+     ],
+     "manifest": "libreta-merge-two-parents.json",
+     "expect": {
+      "reason": "undeclared",
+      "type": "libreta.page.v1"
+     }
+    },
+    {
+     "name": "misdeclared-extra-type",
+     "direction": "incoming",
+     "requiredTypes": [
+      "libreta.folder.v1",
+      "libreta.page.v1"
+     ],
+     "manifest": "libreta-folder-new.json",
+     "expect": {
+      "reason": "overdeclared",
+      "type": "libreta.page.v1"
+     }
+    },
+    {
+     "name": "deletion-declaring-a-type",
+     "direction": "outgoing",
+     "requiredTypes": [
+      "libreta.page.v1"
+     ],
+     "manifest": "libreta-delete.json",
+     "expect": {
+      "reason": "overdeclared",
+      "type": "libreta.page.v1"
+     }
+    },
+    {
+     "name": "plan-only-admitted",
+     "direction": "incoming",
+     "requiredTypes": [
+      "libreta.stroke.v1",
+      "libreta.text.v1"
+     ],
+     "manifest": null,
+     "expect": null
+    },
+    {
+     "name": "plan-only-unknown-type",
+     "direction": "incoming",
+     "requiredTypes": [
+      "libreta.video.v1"
+     ],
+     "manifest": null,
+     "expect": {
+      "reason": "unadvertised",
+      "type": "libreta.video.v1"
+     }
+    },
+    {
+     "name": "plan-only-first-failure-in-order",
+     "direction": "outgoing",
+     "requiredTypes": [
+      "libreta.image.v1",
+      "libreta.page.v2"
+     ],
+     "manifest": null,
+     "expect": {
+      "reason": "unsupported",
+      "type": "libreta.image.v1"
+     }
+    }
+   ]
+  },
+  {
+   "name": "libreta-after-upgrade",
+   "app": "libreta",
+   "local": [
+    "libreta.folder.v1",
+    "libreta.notebook.v1",
+    "libreta.page.v1",
+    "libreta.pdf.v1",
+    "libreta.image.v1",
+    "libreta.stroke.v1",
+    "libreta.text.v1",
+    "libreta.page.v2"
+   ],
+   "remote": [
+    "libreta.text.v1",
+    "libreta.stroke.v1",
+    "libreta.page.v2",
+    "libreta.page.v1",
+    "libreta.pdf.v1",
+    "libreta.notebook.v1",
+    "libreta.folder.v1",
+    "libreta.image.v1"
+   ],
+   "error": null,
+   "common": [
+    "libreta.folder.v1",
+    "libreta.image.v1",
+    "libreta.notebook.v1",
+    "libreta.page.v1",
+    "libreta.page.v2",
+    "libreta.pdf.v1",
+    "libreta.stroke.v1",
+    "libreta.text.v1"
+   ],
+   "plans": [
+    {
+     "name": "future-page-version-admitted-after-upgrade",
+     "direction": "incoming",
+     "requiredTypes": [
+      "libreta.notebook.v1",
+      "libreta.page.v2"
+     ],
+     "manifest": "libreta-future-type.json",
+     "expect": null
+    },
+    {
+     "name": "image-record-admitted-after-upgrade",
+     "direction": "incoming",
+     "requiredTypes": [
+      "libreta.image.v1",
+      "libreta.notebook.v1",
+      "libreta.page.v1",
+      "libreta.pdf.v1",
+      "libreta.stroke.v1",
+      "libreta.text.v1"
+     ],
+     "manifest": "libreta-notebook-update.json",
+     "expect": null
+    },
+    {
+     "name": "cross-app-still-rejected",
+     "direction": "incoming",
+     "requiredTypes": [
+      "libreta.notebook.v1",
+      "lienzo.note.v1"
+     ],
+     "manifest": "libreta-cross-app-record.json",
+     "expect": {
+      "reason": "cross_app",
+      "type": "lienzo.note.v1"
+     }
+    }
+   ]
+  },
+  {
+   "name": "lienzo-full",
+   "app": "lienzo",
+   "local": [
+    "lienzo.root.v1",
+    "lienzo.connection.v1",
+    "lienzo.board.v1",
+    "lienzo.column.v1",
+    "lienzo.image.v1",
+    "lienzo.link.v1",
+    "lienzo.note.v1",
+    "lienzo.ref.v1",
+    "lienzo.video.v1"
+   ],
+   "remote": [
+    "lienzo.video.v1",
+    "lienzo.ref.v1",
+    "lienzo.note.v1",
+    "lienzo.link.v1",
+    "lienzo.image.v1",
+    "lienzo.column.v1",
+    "lienzo.board.v1",
+    "lienzo.connection.v1",
+    "lienzo.root.v1"
+   ],
+   "error": null,
+   "common": [
+    "lienzo.board.v1",
+    "lienzo.column.v1",
+    "lienzo.connection.v1",
+    "lienzo.image.v1",
+    "lienzo.link.v1",
+    "lienzo.note.v1",
+    "lienzo.ref.v1",
+    "lienzo.root.v1",
+    "lienzo.video.v1"
+   ],
+   "plans": [
+    {
+     "name": "board-admitted",
+     "direction": "incoming",
+     "requiredTypes": [
+      "lienzo.board.v1",
+      "lienzo.column.v1",
+      "lienzo.connection.v1",
+      "lienzo.image.v1",
+      "lienzo.note.v1",
+      "lienzo.root.v1"
+     ],
+     "manifest": "lienzo-board.json",
+     "expect": null
+    },
+    {
+     "name": "move-admitted",
+     "direction": "outgoing",
+     "requiredTypes": [
+      "lienzo.root.v1"
+     ],
+     "manifest": "lienzo-move.json",
+     "expect": null
+    },
+    {
+     "name": "exit-admitted",
+     "direction": "incoming",
+     "requiredTypes": [],
+     "manifest": "lienzo-exit-in-group.json",
+     "expect": null
+    },
+    {
+     "name": "libreta-type-in-lienzo-session",
+     "direction": "incoming",
+     "requiredTypes": [
+      "libreta.page.v1"
+     ],
+     "manifest": null,
+     "expect": {
+      "reason": "cross_app",
+      "type": "libreta.page.v1"
+     }
+    },
+    {
+     "name": "namespace-prefix-is-not-enough",
+     "direction": "incoming",
+     "requiredTypes": [
+      "lienzox.note.v1"
+     ],
+     "manifest": null,
+     "expect": {
+      "reason": "cross_app",
+      "type": "lienzox.note.v1"
+     }
+    }
+   ]
+  },
+  {
+   "name": "peer-advertises-other-app",
+   "app": "libreta",
+   "local": [
+    "libreta.folder.v1",
+    "libreta.notebook.v1",
+    "libreta.page.v1",
+    "libreta.pdf.v1",
+    "libreta.image.v1",
+    "libreta.stroke.v1",
+    "libreta.text.v1"
+   ],
+   "remote": [
+    "libreta.page.v1",
+    "lienzo.note.v1"
+   ],
+   "error": {
+    "code": "cross_app",
+    "path": "remote[1]"
+   },
+   "common": null,
+   "plans": []
+  },
+  {
+   "name": "local-advertises-other-app",
+   "app": "lienzo",
+   "local": [
+    "libreta.page.v1"
+   ],
+   "remote": [
+    "lienzo.root.v1",
+    "lienzo.connection.v1",
+    "lienzo.board.v1",
+    "lienzo.column.v1",
+    "lienzo.image.v1",
+    "lienzo.link.v1",
+    "lienzo.note.v1",
+    "lienzo.ref.v1",
+    "lienzo.video.v1"
+   ],
+   "error": {
+    "code": "cross_app",
+    "path": "local[0]"
+   },
+   "common": null,
+   "plans": []
+  }
+ ]
+}

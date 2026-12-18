@@ -1,11 +1,14 @@
 import Foundation
 import LibretaCore
+import MochilaSyncUI
 import Observation
 
 /// What the library shows (sidebar selection).
 enum LibrarySection: Hashable {
     case all, favorites, recents, trash
     case folder(String)
+    /// «Mis dispositivos» and its screens (pairing, «Qué sincronizar», a device's status).
+    case sync(SyncRoute)
 
     var title: String {
         switch self {
@@ -14,6 +17,7 @@ enum LibrarySection: Hashable {
         case .recents: return "Recientes"
         case .trash: return "Papelera"
         case .folder: return "Carpeta"
+        case .sync: return "Mis dispositivos"
         }
     }
 }
@@ -32,11 +36,30 @@ struct TrashListing: Hashable {
 
     func hash(into h: inout Hasher) { h.combine(folders); h.combine(notebooks); h.combine(pages) }
 
+    /// The listing without the trashed notebooks and folders in `ids`: the synchronized deletions the Papelera already
+    /// shows once in its sync section, with the retention and «Restaurar» of the sync trash (review fix 3).
+    func hiding(_ ids: Set<String>) -> TrashListing {
+        guard !ids.isEmpty else { return self }
+        var t = self
+        t.folders.removeAll { ids.contains($0.id) }
+        t.notebooks.removeAll { ids.contains($0.id) }
+        return t
+    }
+
+    var count: Int { folders.count + notebooks.count + pages.count }
+
     /// «Página n de «título»» (or «Página de «título»» when the notebook is gone).
     func pageName(_ p: Page) -> String {
         guard let info = pageInfo[p.id] else { return "Página de «»" }
         return info.number > 0 ? "Página \(info.number) de «\(info.title)»" : "Página de «\(info.title)»"
     }
+}
+
+/// The subtree explanation shown before a synchronized folder goes to the Papelera.
+struct SyncFolderTrash: Identifiable, Equatable {
+    var id: String
+    var title: String
+    var message: String
 }
 
 /// A folder with its children (sidebar tree).
@@ -140,7 +163,7 @@ final class LibraryModel {
             case .all: notebooks = try store.notebooks(.all, sort: sort.coreSort)
             case .favorites: notebooks = try store.notebooks(.favorites, sort: sort.coreSort)
             case .recents: notebooks = try store.notebooks(.recent(limit: 30), sort: sort.coreSort)
-            case .trash: notebooks = []
+            case .trash, .sync: notebooks = []
             case .folder(let id):
                 if allFolders.contains(where: { $0.id == id }) {
                     notebooks = try store.notebooks(.folder(id), sort: sort.coreSort)
@@ -275,6 +298,25 @@ final class LibraryModel {
         run("No se pudo mover a la Papelera") { try store.trashNotebook(id) }
     }
 
+    /// A synchronized folder waiting for the subtree explanation before it goes to the Papelera.
+    var folderPendingTrash: SyncFolderTrash?
+
+    /// «Mover a la Papelera» on a folder: synchronized folders explain the subtree first.
+    func requestTrashFolder(_ id: String, sync: SyncAppHost?) {
+        guard let sync, sync.isSynced(folderId: id), let folder = allFolders.first(where: { $0.id == id }) else {
+            return trashFolder(id)
+        }
+        let text = SyncStateText.subtreeDeletion(app: "libreta", title: folder.title,
+                                                 documents: subtreeNotebookCount(folderId: id))
+        folderPendingTrash = SyncFolderTrash(id: id, title: text.title, message: text.message)
+    }
+
+    /// Notebooks in the folder and its subfolders.
+    func subtreeNotebookCount(folderId: String) -> Int {
+        notebookCount(folderId: folderId)
+            + allFolders.filter { $0.parentId == folderId }.reduce(0) { $0 + subtreeNotebookCount(folderId: $1.id) }
+    }
+
     func trashFolder(_ id: String) {
         run("No se pudo mover a la Papelera") { try store.trashFolder(id) }
         if case .folder(let f) = section, !allFolders.contains(where: { $0.id == f }) { section = .all }
@@ -287,13 +329,14 @@ final class LibraryModel {
     func deleteFolderForever(_ id: String) { run("No se pudo eliminar") { try store.deleteFolderForever(id) } }
     func deletePagesForever(_ ids: [String]) { run("No se pudo eliminar") { try store.deletePagesForever(ids) } }
 
-    /// «Vaciar Papelera».
-    func emptyTrash() {
+    /// «Vaciar Papelera». `keeping`: synchronized deletions, listed in the sync section, which keep their 30-day
+    /// retention and stay restorable from there (review fix 3).
+    func emptyTrash(keeping: Set<String> = []) {
         run("No se pudo vaciar la Papelera") {
             let t = try store.trash()
             if !t.pages.isEmpty { try store.deletePagesForever(t.pages.map(\.id)) }
-            for n in t.notebooks { try store.deleteNotebookForever(n.id) }
-            for f in t.folders { try store.deleteFolderForever(f.id) }
+            for n in t.notebooks where !keeping.contains(n.id) { try store.deleteNotebookForever(n.id) }
+            for f in t.folders where !keeping.contains(f.id) { try store.deleteFolderForever(f.id) }
         }
     }
 

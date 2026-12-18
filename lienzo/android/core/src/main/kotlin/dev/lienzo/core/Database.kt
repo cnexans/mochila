@@ -39,6 +39,9 @@ internal sealed class SqlValue {
 internal class SqlRow(private val columns: Map<String, Int>, val values: List<SqlValue>) {
     operator fun get(name: String): SqlValue = columns[name]?.let { values[it] } ?: SqlValue.Null
 
+    /** Column names in query order. */
+    val columnNames: List<String> get() = columns.entries.sortedBy { it.value }.map { it.key }
+
     fun string(name: String): String? = when (val v = this[name]) {
         is SqlValue.TextV -> v.v
         is SqlValue.IntV -> v.v.toString()
@@ -229,6 +232,20 @@ internal class SqliteDatabase(val path: String, busyTimeoutMs: Int = 5000) : Aut
     val isInTransaction: Boolean get() = lock.withLock { transactionDepth > 0 }
 
     /** Write transaction (BEGIN IMMEDIATE); nested calls use savepoints and roll back only their part. */
+    /** Whether commits on this connection are fsynced (`synchronous=FULL`), not only crash-safe (NORMAL). */
+    var fullSync = false
+        private set
+
+    /**
+     * Switches this connection to `synchronous=FULL` (idempotent; applied outside a transaction). Sync needs it:
+     * COMMITTED/STORED may be sent only once the apply survives power loss (twin of SQLite.swift).
+     */
+    fun requireFullSync() = lock.withLock {
+        if (fullSync || transactionDepth > 0) return@withLock
+        exec("PRAGMA synchronous=FULL")
+        fullSync = true
+    }
+
     fun <T> writeTransaction(body: () -> T): T = lock.withLock {
         if (transactionDepth > 0) {
             val name = "sp$transactionDepth"

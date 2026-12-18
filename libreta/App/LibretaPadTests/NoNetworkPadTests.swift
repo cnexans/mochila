@@ -1,12 +1,16 @@
 import Foundation
 import XCTest
 
-/// Stage 1 makes no network requests (docs/SPEC.md CA15) — iPad side: no networking API in the iPad and shared
-/// sources, no App Transport Security keys, no network entitlements.
+/// docs/SPEC.md CA15 as amended by «Network policy for personal sync» — iPad side: no internet API anywhere, local
+/// network APIs only in Shared/Sync, no App Transport Security keys, no network entitlements, and only the
+/// local-network usage text and the single `_mochila._tcp` Bonjour service in Info.plist.
 final class NoNetworkPadTests: XCTestCase {
-    func testNoNetworkingAPIsInTheIPadSources() throws {
-        let forbidden = ["URLSession", "NWConnection", "NWPathMonitor", "WKWebView", "CFSocket", "URLRequest(",
-                         "NSURLConnection", "SFSafariViewController", "openURL", "UIApplication.shared.open("]
+    static let forbiddenEverywhere = ["URLSession", "URLRequest(", "NSURLConnection", "WKWebView", "SFSafariViewController",
+                                      "openURL", "UIApplication.shared.open("]
+    static let localNetworkOnlyInSync = ["NWConnection", "NWListener", "NWBrowser", "NWPathMonitor", "CFSocket", "NetService",
+                                         "import Network", "import MochilaSyncNet", "getifaddrs"]
+
+    func testNoNetworkingAPIsOutsideTheSyncDirectory() throws {
         var offenders: [String] = []
         for dir in ["Shared", "LibretaPad"] {
             let base = PadTestFiles.appRoot.appendingPathComponent(dir)
@@ -15,16 +19,23 @@ final class NoNetworkPadTests: XCTestCase {
             XCTAssertFalse(files.isEmpty, "found the \(dir) sources")
             for f in files {
                 let text = try String(contentsOf: f, encoding: .utf8)
-                for word in forbidden where text.contains(word) { offenders.append("\(f.lastPathComponent): \(word)") }
+                let inSync = f.path.contains("/Shared/Sync/")
+                for word in Self.forbiddenEverywhere where text.contains(word) { offenders.append("\(f.lastPathComponent): \(word)") }
+                for word in Self.localNetworkOnlyInSync where !inSync && text.contains(word) {
+                    offenders.append("\(f.lastPathComponent): \(word)")
+                }
             }
         }
         XCTAssertEqual(offenders, [], "networking APIs in the iPad app")
     }
 
-    func testInfoPlistAndProjectDeclareNoNetworkAccess() throws {
-        let plist = try String(contentsOf: PadTestFiles.appRoot.appendingPathComponent("LibretaPad/Info.plist"), encoding: .utf8)
-        XCTAssertFalse(plist.contains("NSAppTransportSecurity"))
-        XCTAssertFalse(plist.contains("NSLocalNetworkUsageDescription"))
+    func testInfoPlistAndProjectDeclareOnlyTheLocalNetwork() throws {
+        let url = PadTestFiles.appRoot.appendingPathComponent("LibretaPad/Info.plist")
+        let plist = try XCTUnwrap(NSDictionary(contentsOf: url))
+        XCTAssertNil(plist["NSAppTransportSecurity"])
+        XCTAssertTrue((plist["NSLocalNetworkUsageDescription"] as? String)?.contains("red local") == true)
+        XCTAssertEqual(plist["NSBonjourServices"] as? [String], ["_mochila._tcp"])
+        XCTAssertTrue((plist["NSCameraUsageDescription"] as? String)?.contains("código QR") == true)
         let yml = try String(contentsOf: PadTestFiles.appRoot.appendingPathComponent("project.yml"), encoding: .utf8)
         XCTAssertFalse(yml.contains("NSAppTransportSecurity"))
         XCTAssertFalse(yml.contains("network.client"))

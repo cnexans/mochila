@@ -80,7 +80,8 @@ class ConformanceTest {
 
     @Test
     fun everyCorpusDirectoryIsRun() {
-        val known = setOf("pure", "ink", "handwriting", "scenarios", "archives", "assets") + RenderConformance.directories
+        // `sync` is run by dev.libreta:sync (LibretaSyncExportTest, LibretaSyncApplyTest), which this module cannot see.
+        val known = setOf("pure", "ink", "handwriting", "scenarios", "archives", "assets", "sync") + RenderConformance.directories
         val dirs = root.listFiles()!!.filter { it.isDirectory }.map { it.name }.toSet()
         assertEquals("conformance directories without a Kotlin runner", emptySet<String>(), dirs - known)
     }

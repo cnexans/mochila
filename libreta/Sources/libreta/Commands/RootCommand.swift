@@ -16,7 +16,7 @@ struct LibretaCommand: ParsableCommand {
         subcommands: [
             ListCommand.self, ShowCommand.self, NewCommand.self, ImportCommand.self, ExportCommand.self,
             RenderCommand.self, SearchCommand.self, UndoLogCommand.self, UndoCommand.self, RedoCommand.self,
-            CheckCommand.self, VersionCommand.self,
+            CheckCommand.self, VersionCommand.self, SyncCommand.self, MoveCommand.self, RemoveCommand.self, RestoreCommand.self,
         ])
 }
 

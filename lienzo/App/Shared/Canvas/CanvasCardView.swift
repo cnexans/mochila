@@ -101,6 +101,10 @@ struct CanvasCardView: View, Equatable {
             && a.isPlayingVideo == b.isPlayingVideo && a.isLoadingPreview == b.isLoadingPreview && a.isHidden == b.isHidden
     }
 
+    private var syncContext: SyncCardContext? {
+        app.sync.map { host in SyncCardContext(host: host) { [app] in app.extendSelection(boardId: $0) } }
+    }
+
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: item.kind == .column ? 12 : Theme.cardRadius, style: .continuous)
     }
@@ -158,9 +162,9 @@ struct CanvasCardView: View, Equatable {
                 app.toggleChecklist(itemId: item.id, line: line)
             }
         case .board:
-            BoardCardView(info: detail.boardInfo)
+            BoardCardView(info: detail.boardInfo, sync: syncContext)
         case .ref:
-            RefCardView(info: detail.refInfo)
+            RefCardView(info: detail.refInfo, sync: syncContext)
         case .column:
             ColumnCardView(title: item.content.title ?? "", childCount: detail.columnChildCount, dropLineY: detail.columnDropLineY)
         case .link:

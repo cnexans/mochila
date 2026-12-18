@@ -1,0 +1,263 @@
+{
+ "description": "Control message fixtures (WIRE.md). Each file is the exact body of one kind-1 frame. 'valid' maps a file to its message type; when 'exact' is true the compact encoder must reproduce the file byte for byte. 'invalid' maps a file to the rejection code; each has a single defect.",
+ "valid": {
+  "hello-minimal.json": {
+   "type": "HELLO",
+   "exact": true
+  },
+  "hello-lienzo.json": {
+   "type": "HELLO",
+   "exact": true
+  },
+  "hello-future-version.json": {
+   "type": "HELLO",
+   "exact": true
+  },
+  "hello-reordered-whitespace.json": {
+   "type": "HELLO",
+   "exact": false
+  },
+  "roots.json": {
+   "type": "ROOTS",
+   "exact": true
+  },
+  "roots-empty-last.json": {
+   "type": "ROOTS",
+   "exact": true
+  },
+  "roots-bytes.json": {
+   "type": "ROOTS",
+   "exact": true
+  },
+  "subscribe.json": {
+   "type": "SUBSCRIBE",
+   "exact": true
+  },
+  "scope-propose.json": {
+   "type": "SCOPE",
+   "exact": true
+  },
+  "scope-approve.json": {
+   "type": "SCOPE",
+   "exact": true
+  },
+  "scope-active.json": {
+   "type": "SCOPE",
+   "exact": true
+  },
+  "scope-revoke.json": {
+   "type": "SCOPE",
+   "exact": true
+  },
+  "heads-rfc-example.json": {
+   "type": "HEADS",
+   "exact": true
+  },
+  "heads-kinds.json": {
+   "type": "HEADS",
+   "exact": true
+  },
+  "heads-divergent-same-doc.json": {
+   "type": "HEADS",
+   "exact": true
+  },
+  "history-root.json": {
+   "type": "HISTORY",
+   "exact": true
+  },
+  "history-merge.json": {
+   "type": "HISTORY",
+   "exact": true
+  },
+  "want-history.json": {
+   "type": "WANT_HISTORY",
+   "exact": true
+  },
+  "plan-new-content.json": {
+   "type": "PLAN",
+   "exact": true
+  },
+  "plan-review.json": {
+   "type": "PLAN",
+   "exact": true
+  },
+  "objects.json": {
+   "type": "OBJECTS",
+   "exact": true
+  },
+  "objects-empty-last.json": {
+   "type": "OBJECTS",
+   "exact": true
+  },
+  "planned.json": {
+   "type": "PLANNED",
+   "exact": true
+  },
+  "capacity-ready.json": {
+   "type": "CAPACITY",
+   "exact": true
+  },
+  "capacity-blocked.json": {
+   "type": "CAPACITY",
+   "exact": true
+  },
+  "want.json": {
+   "type": "WANT",
+   "exact": true
+  },
+  "want-resume.json": {
+   "type": "WANT",
+   "exact": true
+  },
+  "data.json": {
+   "type": "DATA",
+   "exact": true
+  },
+  "end.json": {
+   "type": "END",
+   "exact": true
+  },
+  "committed.json": {
+   "type": "COMMITTED",
+   "exact": true
+  },
+  "conflict.json": {
+   "type": "CONFLICT",
+   "exact": true
+  },
+  "want-branch.json": {
+   "type": "WANT_BRANCH",
+   "exact": true
+  },
+  "stored.json": {
+   "type": "STORED",
+   "exact": true
+  },
+  "error-session.json": {
+   "type": "ERROR",
+   "exact": true
+  },
+  "error-unauthorized.json": {
+   "type": "ERROR",
+   "exact": true
+  },
+  "error-unsupported-type.json": {
+   "type": "ERROR",
+   "exact": true
+  },
+  "error-no-space.json": {
+   "type": "ERROR",
+   "exact": true
+  },
+  "error-stale-base.json": {
+   "type": "ERROR",
+   "exact": true
+  },
+  "error-invalid-object.json": {
+   "type": "ERROR",
+   "exact": true
+  },
+  "error-protocol.json": {
+   "type": "ERROR",
+   "exact": true
+  },
+  "cancel.json": {
+   "type": "CANCEL",
+   "exact": true
+  },
+  "done.json": {
+   "type": "DONE",
+   "exact": true
+  }
+ },
+ "invalid": {
+  "invalid-utf8.json": "invalid_utf8",
+  "invalid-utf8-overlong.json": "invalid_utf8",
+  "invalid-utf8-encoded-surrogate.json": "invalid_utf8",
+  "json-trailing-data.json": "invalid_json",
+  "json-truncated.json": "invalid_json",
+  "json-fraction.json": "invalid_json",
+  "json-exponent.json": "invalid_json",
+  "json-negative-zero.json": "invalid_json",
+  "json-above-int64.json": "invalid_json",
+  "json-lone-surrogate-escape.json": "invalid_json",
+  "json-too-deep.json": "invalid_json",
+  "not-object.json": "not_object",
+  "not-object-string.json": "not_object",
+  "duplicate-key.json": "duplicate_key",
+  "duplicate-key-escaped.json": "duplicate_key",
+  "duplicate-key-nested.json": "duplicate_key",
+  "missing-type.json": "missing_type",
+  "type-not-string.json": "wrong_type",
+  "type-null.json": "wrong_type",
+  "unknown-type.json": "unknown_type",
+  "unknown-type-lowercase.json": "unknown_type",
+  "unknown-type-padded.json": "unknown_type",
+  "hello-unexpected-field.json": "unexpected_field",
+  "hello-unexpected-case-variant.json": "unexpected_field",
+  "heads-entry-unexpected-field.json": "unexpected_field",
+  "plan-unexpected-field.json": "unexpected_field",
+  "hello-missing-max-bytes.json": "missing_field",
+  "roots-missing-last.json": "missing_field",
+  "subscribe-missing-last.json": "missing_field",
+  "heads-missing-last.json": "missing_field",
+  "objects-missing-last.json": "missing_field",
+  "plan-missing-nullable-base.json": "missing_field",
+  "error-missing-nullable-id.json": "missing_field",
+  "roots-entry-missing-title.json": "missing_field",
+  "roots-bytes-negative.json": "invalid_value",
+  "roots-bytes-not-integer.json": "wrong_type",
+  "last-not-boolean.json": "wrong_type",
+  "last-null.json": "wrong_type",
+  "count-string.json": "wrong_type",
+  "count-boolean.json": "wrong_type",
+  "null-non-nullable-head.json": "wrong_type",
+  "uuid-number.json": "wrong_type",
+  "entries-not-array.json": "wrong_type",
+  "entries-item-not-object.json": "wrong_type",
+  "capacity-ready-not-boolean.json": "wrong_type",
+  "title-not-string.json": "wrong_type",
+  "types-item-not-string.json": "wrong_type",
+  "uuid-uppercase.json": "invalid_value",
+  "uuid-no-hyphens.json": "invalid_value",
+  "uuid-braces.json": "invalid_value",
+  "uuid-short.json": "invalid_value",
+  "uuid-in-list-uppercase.json": "invalid_value",
+  "sha256-non-hex.json": "invalid_value",
+  "sha256-short.json": "invalid_value",
+  "sha256-long.json": "invalid_value",
+  "sha256-uppercase.json": "invalid_value",
+  "count-above-2-53.json": "invalid_value",
+  "count-negative.json": "invalid_value",
+  "capacity-negative.json": "invalid_value",
+  "hello-v-zero.json": "invalid_value",
+  "hello-adapter-zero.json": "invalid_value",
+  "hello-max-bytes-zero.json": "invalid_value",
+  "hello-app-uppercase.json": "invalid_value",
+  "hello-app-empty.json": "invalid_value",
+  "hello-type-id-uppercase.json": "invalid_value",
+  "hello-type-id-unversioned.json": "invalid_value",
+  "hello-type-id-version-zero.json": "invalid_value",
+  "hello-feature-empty.json": "invalid_value",
+  "roots-kind-unknown.json": "invalid_value",
+  "scope-state-unknown.json": "invalid_value",
+  "heads-kind-unknown.json": "invalid_value",
+  "plan-mode-unknown.json": "invalid_value",
+  "plan-required-type-invalid.json": "invalid_value",
+  "error-code-unknown.json": "invalid_value",
+  "error-code-lowercase.json": "invalid_value",
+  "history-three-parents.json": "invalid_value",
+  "conflict-one-head.json": "invalid_value",
+  "conflict-three-heads.json": "invalid_value",
+  "hello-duplicate-types.json": "duplicate_id",
+  "hello-duplicate-features.json": "duplicate_id",
+  "roots-duplicate-id.json": "duplicate_id",
+  "subscribe-duplicate-root.json": "duplicate_id",
+  "heads-duplicate-entry.json": "duplicate_id",
+  "history-duplicate-parent.json": "duplicate_id",
+  "objects-duplicate-hash.json": "duplicate_id",
+  "conflict-same-heads.json": "duplicate_id",
+  "plan-required-types-duplicate.json": "duplicate_id",
+  "plan-required-types-unsorted.json": "unsorted"
+ }
+}

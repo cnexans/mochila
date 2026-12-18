@@ -457,7 +457,7 @@ public final class FixtureTransport: HTTPTransport, @unchecked Sendable {
 
     struct File: Codable {
         var description: String?
-        /// What host names resolve to (`resolveHost`): `{"nas.example.com": ["192.168.1.10"]}`; IPv4 or IPv6 text.
+        /// What host names resolve to (`resolveHost`): `{"nas.example.com": ["10.0.0.20"]}`; IPv4 or IPv6 text.
         var hosts: [String: [String]]?
         var exchanges: [Exchange]
     }

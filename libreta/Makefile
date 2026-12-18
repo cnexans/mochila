@@ -73,11 +73,18 @@ e2e: make-check e2e-noui $(E2E_EXTRA)
 
 make-check:
 	@$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) help > /dev/null
-	@for t in build test conformance e2e-noui install clean app app-test ui-build e2e-ui perf-ui ipad e2e-ipad android e2e-android; do \
+	@for t in build test conformance e2e-noui install clean app app-test ui-build e2e-ui perf-ui ipad e2e-ipad android e2e-android sync-test sync-interop sync-perf sync-layers; do \
 		$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) -n "$$t" > /dev/null 2>&1 || \
 			{ echo "make-check: target '$$t' is missing or broken" >&2; exit 1; }; \
 	done
-	@for s in scripts/durability.sh scripts/perf.sh App/Scripts/*.sh App/Scripts/tests/*.sh; do \
+	@out="$$($(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) -n conformance 2>&1)"; \
+		case "$$out" in *SyncInteropTest*SyncTrackingTests*) ;; \
+		*) echo "make-check: 'conformance' must run sync-interop before sync-conformance" >&2; exit 1 ;; esac
+	@$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) -n sync-interop 2>&1 | grep -q 'cp "$$report" .*/sync-interop/' \
+		|| { echo "make-check: sync-interop must keep its checked report out of build/test-results (sync-conformance clears it)" >&2; exit 1; }
+	@grep -q 'excludeTestsMatching("dev.libreta.sync.SyncInteropTest")' android/sync/build.gradle.kts \
+		|| { echo "make-check: CLI-less :sync:test runs must leave SyncInteropTest out (android/sync/build.gradle.kts)" >&2; exit 1; }
+	@for s in scripts/durability.sh scripts/perf.sh scripts/sync-perf.sh App/Scripts/*.sh App/Scripts/tests/*.sh; do \
 		[ -x "$$s" ] || { echo "make-check: $$s is not executable" >&2; exit 1; }; \
 		bash -n "$$s" || { echo "make-check: $$s has a syntax error" >&2; exit 1; }; \
 	done

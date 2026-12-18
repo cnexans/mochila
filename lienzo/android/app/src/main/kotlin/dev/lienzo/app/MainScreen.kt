@@ -1,5 +1,11 @@
 package dev.lienzo.app
 
+import androidx.compose.material.icons.outlined.Devices
+import dev.lienzo.app.sync.QrScanner
+import dev.lienzo.app.sync.SyncContent
+import dev.lienzo.app.sync.SyncRoute
+import dev.lienzo.app.sync.SyncServices
+import dev.lienzo.app.sync.SyncText
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -83,6 +89,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -109,8 +116,11 @@ import dev.lienzo.core.URLTools
 import dev.lienzo.core.WikiLinkResolution
 import kotlinx.coroutines.launch
 
-/** Bottom navigation / rail destinations (mockup: Lienzo · Tableros · Actividad). */
-enum class Tab { CANVAS, BOARDS, ACTIVITY }
+/**
+ * Bottom navigation / rail destinations (mockup: Lienzo · Tableros · Actividad), plus «Dispositivos»: sync between the
+ * user's own devices (package `sync`, docs/2026/12-15-sincronizacion-local).
+ */
+enum class Tab { CANVAS, BOARDS, ACTIVITY, DEVICES }
 
 /** What the screen needs from the activity (pickers, intents, clipboard). */
 class AppHost(
@@ -152,6 +162,12 @@ fun LienzoApp(state: LibraryState, vm: LibraryViewModel, host: AppHost) {
     val controllers = remember { HashMap<String, CanvasController>() }
     val view = state.board
     val controller = view?.let { v -> controllers.getOrPut(v.board.id) { CanvasController(v.board.id) } }
+    // Sync defers applying a received board while one of its cards is being edited here.
+    DisposableEffect(controllers) {
+        val probe = { boardId: String -> controllers[boardId]?.editingId != null }
+        SyncServices.editingProbe = probe
+        onDispose { if (SyncServices.editingProbe === probe) SyncServices.editingProbe = null }
+    }
     val snackbar = remember { SnackbarHostState() }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -299,7 +315,10 @@ fun LienzoApp(state: LibraryState, vm: LibraryViewModel, host: AppHost) {
             vm.renameBoard(o.entry.board.id, it)
         }
         is Overlay.DeleteBoard -> ConfirmDialog(
-            "¿Eliminar «${o.title}»?", "Se eliminan el tablero, sus tarjetas y sus sub-tableros. Puedes deshacerlo desde Actividad.", "Eliminar",
+            "¿Eliminar «${o.title}»?",
+            "Se eliminan el tablero, sus tarjetas y sus sub-tableros. Puedes deshacerlo desde Actividad." +
+                if (dev.lienzo.app.sync.SyncServices.isSynced(o.boardId)) "\n\n" + dev.lienzo.app.sync.SyncStateText.subtreeSyncNote() else "",
+            "Eliminar",
             onDismiss = { overlay = null },
         ) {
             overlay = null
@@ -378,9 +397,9 @@ private fun Rail(tab: Tab, onTab: (Tab) -> Unit) {
     }
 }
 
-private val Tab.label get() = when (this) { Tab.CANVAS -> "Lienzo"; Tab.BOARDS -> "Tableros"; Tab.ACTIVITY -> "Actividad" }
-private val Tab.tag get() = when (this) { Tab.CANVAS -> "canvas"; Tab.BOARDS -> "boards"; Tab.ACTIVITY -> "activity" }
-private val Tab.icon: ImageVector get() = when (this) { Tab.CANVAS -> Icons.AutoMirrored.Outlined.ViewQuilt; Tab.BOARDS -> Icons.Outlined.AccountTree; Tab.ACTIVITY -> Icons.Outlined.History }
+private val Tab.label get() = when (this) { Tab.CANVAS -> "Lienzo"; Tab.BOARDS -> "Tableros"; Tab.ACTIVITY -> "Actividad"; Tab.DEVICES -> "Dispositivos" }
+private val Tab.tag get() = when (this) { Tab.CANVAS -> "canvas"; Tab.BOARDS -> "boards"; Tab.ACTIVITY -> "activity"; Tab.DEVICES -> "devices" }
+private val Tab.icon: ImageVector get() = when (this) { Tab.CANVAS -> Icons.AutoMirrored.Outlined.ViewQuilt; Tab.BOARDS -> Icons.Outlined.AccountTree; Tab.ACTIVITY -> Icons.Outlined.History; Tab.DEVICES -> Icons.Outlined.Devices }
 
 @Composable
 private fun TreePanel(state: LibraryState, actions: BoardTreeActions, host: AppHost, onNewRoot: () -> Unit) {
@@ -416,6 +435,9 @@ private fun MainScaffold(
 ) {
     val view = state.board
     var boardFilter by rememberSaveable { mutableStateOf("") }
+    var syncRoute by remember { mutableStateOf<SyncRoute>(SyncRoute.Devices) }
+    BackHandler(enabled = tab == Tab.DEVICES && syncRoute != SyncRoute.Devices) { syncRoute = SyncRoute.Devices }
+    val syncScope = rememberCoroutineScope()
     Scaffold(
         topBar = {
             TopAppBar(
@@ -442,6 +464,7 @@ private fun MainScaffold(
                         } else Text("Lienzo")
                         Tab.BOARDS -> Text("Tableros")
                         Tab.ACTIVITY -> Text("Actividad")
+                        Tab.DEVICES -> Text(SyncText.TITLE)
                     }
                 },
                 actions = {
@@ -451,7 +474,7 @@ private fun MainScaffold(
                         Tab.BOARDS -> IconButton(onClick = { onOverlay(Overlay.NewRootBoard) }, modifier = Modifier.testTag("boards.newBoard")) {
                             Icon(Icons.Outlined.LibraryAdd, "Nuevo tablero")
                         }
-                        Tab.ACTIVITY -> Unit
+                        Tab.ACTIVITY, Tab.DEVICES -> Unit
                     }
                 },
             )
@@ -489,11 +512,22 @@ private fun MainScaffold(
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             when {
                 state.loading -> Unit
+                tab == Tab.DEVICES -> SyncContent(
+                    SyncServices.service(), syncRoute, { syncRoute = it },
+                    scanner = { onText, onCancel -> QrScanner(onText, onCancel) }, decodeQr = SyncServices::decodeQr,
+                )
                 state.boards.isEmpty() && tab != Tab.ACTIVITY -> EmptyLibrary(onNewBoard = { onOverlay(Overlay.NewRootBoard) }, onImport = host.importArchive)
                 tab == Tab.CANVAS && view != null && controller != null -> {
                     BoardCanvas(
                         view = view, controller = controller, boards = state.boards, vm = vm, focus = state.focus,
                         ui = canvasUi, modifier = Modifier.fillMaxSize().imePadding(), loadingPreviews = state.loadingPreviews,
+                        // «Ampliar selección» (Apple AppModel.extendSelection): «Dispositivos» on that pair, its selection
+                        // open as a draft. Approval by both devices still applies.
+                        onExtendSelection = { peer ->
+                            syncRoute = SyncRoute.Device(peer)
+                            onTab(Tab.DEVICES)
+                            syncScope.launch { SyncServices.service().perform(dev.mochila.sync.SyncServiceAction.EditSelection(peer)) }
+                        },
                     )
                     // Banners sit at the bottom (the FAB hides while connecting) so they never cover the cards to tap.
                     Column(

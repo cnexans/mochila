@@ -24,9 +24,10 @@ struct ActivityEntry: Identifiable, Hashable {
     var id: String { batch.id }
     var isAgent: Bool { Actor.isAgent(batch.actor) }
 
-    /// "Claude", "cli", or "Tú" for the user.
+    /// "Claude", "cli", "Otro dispositivo" for a synced change, or "Tú" for the user.
     var actorName: String {
-        isAgent ? AgentEdit(actor: batch.actor, at: batch.createdAt).displayName : "Tú"
+        if Actor.isSync(batch.actor) { return "Otro dispositivo" }
+        return isAgent ? AgentEdit(actor: batch.actor, at: batch.createdAt).displayName : "Tú"
     }
 }
 

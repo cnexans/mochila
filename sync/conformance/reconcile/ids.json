@@ -1,0 +1,45 @@
+{
+  "description": "Derived IDs (WIRE.md «Derived IDs»): first 16 bytes of SHA-256(label), version nibble 8, RFC 4122 variant.",
+  "uuid": [
+    {
+      "label": "",
+      "uuid": "e3b0c442-98fc-8c14-9afb-f4c8996fb924"
+    },
+    {
+      "label": "review:x",
+      "uuid": "f24c4b01-454f-8f37-b72c-da84dc801449"
+    },
+    {
+      "label": "mochila",
+      "uuid": "a4f6433a-1b18-8ba0-b74b-86095184ba1d"
+    }
+  ],
+  "review": [
+    {
+      "doc": "eb580940-752d-bb4b-00b4-c79eff774267",
+      "a": "2455856a-092d-81af-c518-34648aa4cc28",
+      "b": "c322e372-f09b-7131-6f3a-d7a2faf3d1cb",
+      "id": "47197b23-895c-8aa6-928e-cf03a0195ecb"
+    },
+    {
+      "doc": "eb580940-752d-bb4b-00b4-c79eff774267",
+      "a": "c322e372-f09b-7131-6f3a-d7a2faf3d1cb",
+      "b": "2455856a-092d-81af-c518-34648aa4cc28",
+      "id": "47197b23-895c-8aa6-928e-cf03a0195ecb"
+    }
+  ],
+  "installation": "f229bf6e-4a0b-9af7-de93-54ea55623c47",
+  "resolution": {
+    "review": "47197b23-895c-8aa6-928e-cf03a0195ecb",
+    "rev": "ef504b75-88ff-8ea6-bc6e-c15a3d507b40"
+  },
+  "fork": {
+    "review": "47197b23-895c-8aa6-928e-cf03a0195ecb",
+    "doc": "137abf18-b930-85fb-9f05-8042d7f1d915",
+    "rev": "74465278-b6cd-82a8-8695-735c6c1528c0"
+  },
+  "restore": {
+    "deletion": "2455856a-092d-81af-c518-34648aa4cc28",
+    "rev": "502aa421-f25e-845e-959b-cb20bc9a86b9"
+  }
+}

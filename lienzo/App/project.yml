@@ -28,6 +28,10 @@ settings:
 packages:
   LienzoPackage:
     path: ..
+  # Personal-device sync (docs/2026/12-15-sincronizacion-local): the shared engine and its SwiftUI screens. Only the
+  # Lienzo and LienzoPad targets (and their tests) link it, never LienzoShare.
+  MochilaSync:
+    path: ../../sync
 
 targets:
   Lienzo:
@@ -42,18 +46,31 @@ targets:
     dependencies:
       - package: LienzoPackage
         product: LienzoCore
+      - package: MochilaSync
+        product: MochilaSyncCore
+      - package: MochilaSync
+        product: MochilaSyncUI
+      - package: MochilaSync
+        product: MochilaSyncNet
+      - package: LienzoPackage
+        product: LienzoSync
     info:
       path: Lienzo/Info.plist
       properties:
         CFBundleDisplayName: Lienzo
         CFBundleName: Lienzo
-        CFBundleShortVersionString: "0.1.0"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: "0.2.0"
+        CFBundleVersion: "2"
         CFBundleDevelopmentRegion: es
         LSApplicationCategoryType: public.app-category.productivity
         LSMinimumSystemVersion: "14.0"
         NSHumanReadableCopyright: "Lienzo"
         NSPrincipalClass: NSApplication
+        # Personal-device sync, off until the user enables it in «Mis dispositivos» (PRD «First use»): only the
+        # _mochila._tcp Bonjour service on the local network.
+        NSLocalNetworkUsageDescription: "Lienzo usa la red local para encontrar tus dispositivos vinculados y sincronizar los tableros que elijas. Nada sale de tu red."
+        NSBonjourServices:
+          - _mochila._tcp
         # Link previews read whatever URL the user pastes, http:// included (an old blog, a NAS on the LAN):
         # without this App Transport Security fails every plain-http request (docs/CORE_API.md § 15).
         NSAppTransportSecurity:
@@ -114,6 +131,14 @@ targets:
     dependencies:
       - package: LienzoPackage
         product: LienzoCore
+      - package: MochilaSync
+        product: MochilaSyncCore
+      - package: MochilaSync
+        product: MochilaSyncUI
+      - package: MochilaSync
+        product: MochilaSyncNet
+      - package: LienzoPackage
+        product: LienzoSync
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.lienzo.LienzoTests
@@ -135,6 +160,8 @@ targets:
           - "*.entitlements"
       # Single source of truth for the identifiers the tests query.
       - path: Shared/Support/AccessibilityID.swift
+      - path: ../../sync/Sources/MochilaSyncUI/SyncAccessibilityID.swift
+      - path: ../../sync/e2e/apple/SyncE2ESession.swift
       # Reader of the app's idle probe file (AppIdleUITests).
       - path: Shared/Support/IdleProbeLog.swift
     dependencies:
@@ -164,6 +191,14 @@ targets:
     dependencies:
       - package: LienzoPackage
         product: LienzoCore
+      - package: MochilaSync
+        product: MochilaSyncCore
+      - package: MochilaSync
+        product: MochilaSyncUI
+      - package: MochilaSync
+        product: MochilaSyncNet
+      - package: LienzoPackage
+        product: LienzoSync
       - target: LienzoShare
         embed: true
     info:
@@ -171,11 +206,18 @@ targets:
       properties:
         CFBundleDisplayName: Lienzo
         CFBundleName: Lienzo
-        CFBundleShortVersionString: "0.1.0"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: "0.2.0"
+        CFBundleVersion: "2"
         CFBundleDevelopmentRegion: es
         LSApplicationCategoryType: public.app-category.productivity
         UILaunchScreen: {}
+        # Personal-device sync, off until the user enables it in «Mis dispositivos» (PRD «First use»): only the
+        # _mochila._tcp Bonjour service on the local network.
+        NSLocalNetworkUsageDescription: "Lienzo usa la red local para encontrar tus dispositivos vinculados y sincronizar los tableros que elijas. Nada sale de tu red."
+        NSBonjourServices:
+          - _mochila._tcp
+        # Scanning the QR of «Vincular dispositivo».
+        NSCameraUsageDescription: "Lienzo usa la cámara solo para escanear el código QR al vincular tus dispositivos."
         # Link previews read whatever URL the user pastes, http:// included (an old blog, a NAS on the LAN):
         # without this App Transport Security fails every plain-http request (docs/CORE_API.md § 15).
         NSAppTransportSecurity:
@@ -254,8 +296,8 @@ targets:
       path: LienzoShare/Info.plist
       properties:
         CFBundleDisplayName: Guardar en Lienzo
-        CFBundleShortVersionString: "0.1.0"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: "0.2.0"
+        CFBundleVersion: "2"
         CFBundleDevelopmentRegion: es
         # Link previews read whatever URL the user pastes, http:// included (an old blog, a NAS on the LAN):
         # without this App Transport Security fails every plain-http request (docs/CORE_API.md § 15).
@@ -306,6 +348,14 @@ targets:
     dependencies:
       - package: LienzoPackage
         product: LienzoCore
+      - package: MochilaSync
+        product: MochilaSyncCore
+      - package: MochilaSync
+        product: MochilaSyncUI
+      - package: MochilaSync
+        product: MochilaSyncNet
+      - package: LienzoPackage
+        product: LienzoSync
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.lienzo.LienzoPadTests
@@ -324,6 +374,8 @@ targets:
     sources:
       - path: LienzoPadUITests
       - path: Shared/Support/AccessibilityID.swift
+      - path: ../../sync/Sources/MochilaSyncUI/SyncAccessibilityID.swift
+      - path: ../../sync/e2e/apple/SyncE2ESession.swift
       - path: Shared/Support/IdleProbeLog.swift
       - path: LienzoPad/Support/PadAccessibilityID.swift
       - path: LienzoShare/ShareAccessibilityID.swift

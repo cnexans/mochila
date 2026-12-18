@@ -43,7 +43,7 @@ const val MILLISECONDS_PER_DAY: Long = 86_400_000
 
 /** Versions reported by the core (LibretaCore `LibretaVersion`). */
 object LibretaVersion {
-    const val CURRENT = "0.1.0"
+    const val CURRENT = "0.2.0"
     val schema: Int get() = Schema.migrations.size
     const val EXCHANGE = 1
 }

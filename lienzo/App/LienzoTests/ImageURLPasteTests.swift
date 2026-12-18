@@ -69,7 +69,7 @@ final class ImageURLPasteTests: XCTestCase {
         await harness.waitForPreviews()
     }
 
-    /// Three image URLs on a host that cannot be reached: it is asked once in all (by the first download; the
+    /// Three image URLs on a host that cannot be reached: it is asked once in all (by the first download to start, whichever URL it is; the
     /// other downloads and the three link previews do not ask it again), and the cards arrive at once.
     func test_unreachableHostIsAskedOnceForTheWholePaste() async throws {
         let transport = ScriptedTransport { request in
@@ -85,7 +85,9 @@ final class ImageURLPasteTests: XCTestCase {
         XCTAssertEqual(created.map(\.kind), [.link, .link, .link])
         XCTAssertLessThan(elapsed, 0.9, "the dead host was waited for once per URL (\(elapsed) s)")
         await harness.waitForPreviews()
-        XCTAssertEqual(transport.requests.map(\.url), ["https://muerto.example.com/a.png"], "the dead host was asked again")
+        // Once in all, by whichever download starts first (the downloads run concurrently, so not always a.png).
+        XCTAssertEqual(transport.requests.count, 1, "the dead host was asked again: \(transport.requests.map(\.url))")
+        XCTAssertTrue(transport.requests.allSatisfy { urls.contains($0.url) }, "\(transport.requests.map(\.url))")
         for (card, url) in zip(created, urls) {
             XCTAssertEqual(harness.item(card.id)?.content.title, URLTools.readableTitle(url))
         }

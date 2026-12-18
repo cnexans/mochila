@@ -7,3 +7,6 @@ store/node_modules/
 .ipad-team
 
 store/templates/.cache/
+
+# Same-network e2e screenshots copied next to the docs (sync/e2e-artifacts holds the runs): never committed
+docs/2026/12-15-sincronizacion-local/e2e/

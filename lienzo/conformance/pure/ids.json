@@ -34,6 +34,7 @@
     {"fn": "actor.isAgent", "in": "agent:cli"},
     {"fn": "actor.isAgent", "in": "users"},
     {"fn": "actor.isAgent", "in": ""},
+    {"fn": "actor.isAgent", "in": "sync:0123456789ab"},
     {"fn": "actor.displayName", "in": "agent:claude-code"},
     {"fn": "actor.displayName", "in": "user:carla"},
     {"fn": "actor.displayName", "in": "user"},

@@ -1,0 +1,87 @@
+{
+ "name": "12-incompatible",
+ "description": "Different adapter versions: INCOMPATIBLE after HELLO on both sides.",
+ "setup": [
+  {
+   "epoch": "epoch:1",
+   "op": "grant"
+  },
+  {
+   "doc": "a1",
+   "op": "create",
+   "peer": "a",
+   "title": "Doc a1"
+  },
+  {
+   "op": "adapter",
+   "peer": "b",
+   "version": 2
+  }
+ ],
+ "a": {
+  "end": "error:INCOMPATIBLE",
+  "outcomes": {
+   "received": [],
+   "sent": []
+  },
+  "heads": {
+   "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68": "3a0d650b-b493-c2a8-e5b6-1f57704c0944"
+  },
+  "sent": [
+   {
+    "json": {
+     "adapter": 1,
+     "app": "fake",
+     "features": [],
+     "maxBytes": 2147483648,
+     "type": "HELLO",
+     "types": [
+      "fake.image.v1",
+      "fake.note.v1",
+      "fake.root.v1"
+     ],
+     "v": 1
+    }
+   },
+   {
+    "json": {
+     "code": "INCOMPATIBLE",
+     "id": null,
+     "type": "ERROR"
+    }
+   }
+  ]
+ },
+ "b": {
+  "end": "error:INCOMPATIBLE",
+  "outcomes": {
+   "received": [],
+   "sent": []
+  },
+  "heads": {},
+  "sent": [
+   {
+    "json": {
+     "adapter": 2,
+     "app": "fake",
+     "features": [],
+     "maxBytes": 2147483648,
+     "type": "HELLO",
+     "types": [
+      "fake.image.v1",
+      "fake.note.v1",
+      "fake.root.v1"
+     ],
+     "v": 1
+    }
+   },
+   {
+    "json": {
+     "code": "INCOMPATIBLE",
+     "id": null,
+     "type": "ERROR"
+    }
+   }
+  ]
+ }
+}

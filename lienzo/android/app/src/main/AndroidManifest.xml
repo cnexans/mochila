@@ -1,8 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Link previews (Open Graph), YouTube thumbnails and the inline player. Nothing syncs: there is no server. -->
+    <!-- Link previews (Open Graph), YouTube thumbnails and the inline player; and sync between the user's own devices
+         on the local network («Dispositivos», docs/2026/12-15-sincronizacion-local), off until the user turns it on.
+         There is no server: sync is device to device (TLS, pinned keys). Network state tells sync whether a local
+         network is up. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- «Escanear código» while pairing reads the other device's QR with the camera. Asked only then. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <!-- "Abrir en YouTube" asks whether the YouTube app is installed. -->
     <queries>

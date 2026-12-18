@@ -1,0 +1,82 @@
+{
+ "name": "11-unpaired",
+ "description": "The responder does not trust the initiator: UNAUTHORIZED right after HELLO, before any metadata.",
+ "setup": [
+  {
+   "op": "trust",
+   "peer": "a"
+  },
+  {
+   "doc": "a1",
+   "op": "create",
+   "peer": "a",
+   "title": "Doc a1"
+  }
+ ],
+ "a": {
+  "end": "error:UNAUTHORIZED",
+  "outcomes": {
+   "received": [],
+   "sent": []
+  },
+  "heads": {
+   "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68": "3a0d650b-b493-c2a8-e5b6-1f57704c0944"
+  },
+  "sent": [
+   {
+    "json": {
+     "adapter": 1,
+     "app": "fake",
+     "features": [],
+     "maxBytes": 2147483648,
+     "type": "HELLO",
+     "types": [
+      "fake.image.v1",
+      "fake.note.v1",
+      "fake.root.v1"
+     ],
+     "v": 1
+    }
+   },
+   {
+    "json": {
+     "epoch": "00000000-0000-0000-0000-000000000000",
+     "state": "revoke",
+     "type": "SCOPE"
+    }
+   }
+  ]
+ },
+ "b": {
+  "end": "error:UNAUTHORIZED",
+  "outcomes": {
+   "received": [],
+   "sent": []
+  },
+  "heads": {},
+  "sent": [
+   {
+    "json": {
+     "adapter": 1,
+     "app": "fake",
+     "features": [],
+     "maxBytes": 2147483648,
+     "type": "HELLO",
+     "types": [
+      "fake.image.v1",
+      "fake.note.v1",
+      "fake.root.v1"
+     ],
+     "v": 1
+    }
+   },
+   {
+    "json": {
+     "code": "UNAUTHORIZED",
+     "id": null,
+     "type": "ERROR"
+    }
+   }
+  ]
+ }
+}

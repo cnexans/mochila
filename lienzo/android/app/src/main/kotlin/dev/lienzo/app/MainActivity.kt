@@ -62,6 +62,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Debug builds: start «Dispositivos» on a FakeSyncService scenario (UI tests, screenshots), or the e2e hooks.
+        dev.lienzo.app.sync.SyncServices.applyDebugExtras(this, intent)
         savedInstanceState?.let { state ->
             exportBoardId = state.getString(STATE_EXPORT_BOARD)
             state.getDoubleArray(STATE_IMAGE_TARGET)?.takeIf { it.size == 2 }?.let { imageTarget = it[0] to it[1] }
@@ -101,6 +103,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // Debug e2e hooks also arrive on a running activity (`am start` with extras, singleTop).
+        dev.lienzo.app.sync.SyncServices.applyDebugExtras(this, intent)
         handle(intent)
     }
 

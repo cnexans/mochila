@@ -22,18 +22,23 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     SWIFT_STRICT_CONCURRENCY: minimal
     DEAD_CODE_STRIPPING: YES
-    MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "2"
 
 packages:
   LibretaPackage:
     path: ..
+  # Personal-device sync (docs/2026/12-15-sincronizacion-local): the shared engine, its network layer (TLS, Bonjour)
+  # and its SwiftUI screens. Only the Libreta and LibretaPad targets (and their tests) link it; Lecturas never does.
+  MochilaSync:
+    path: ../../sync
 
 targets:
   # ---------------------------------------------------------------------------------------------
   # macOS app (SwiftUI + AppKit). No sandbox (the library is shared with the `libreta` CLI in
   # ~/Library/Application Support/Libreta), no entitlements at all and no App Transport Security
-  # exceptions: stage 1 makes no network requests (docs/SPEC.md CA15; LibretaTests/NoNetworkTests).
+  # exceptions: no internet requests; the local network only for personal sync after consent (docs/SPEC.md CA15 and
+  # «Network policy for personal sync»; LibretaTests/NoNetworkTests).
   Libreta:
     type: application
     platform: macOS
@@ -52,6 +57,14 @@ targets:
     dependencies:
       - package: LibretaPackage
         product: LibretaCore
+      - package: MochilaSync
+        product: MochilaSyncCore
+      - package: MochilaSync
+        product: MochilaSyncUI
+      - package: MochilaSync
+        product: MochilaSyncNet
+      - package: LibretaPackage
+        product: LibretaSync
     info:
       path: Libreta/Info.plist
       properties:
@@ -64,6 +77,11 @@ targets:
         LSMinimumSystemVersion: "14.0"
         NSHumanReadableCopyright: "© 2026 Carlos Nexans · MIT"
         NSPrincipalClass: NSApplication
+        # Personal-device sync, off until the user enables it in «Mis dispositivos» (PRD «First use»): only the
+        # _mochila._tcp Bonjour service on the local network. No App Transport Security keys.
+        NSLocalNetworkUsageDescription: "Libreta usa la red local para encontrar tus dispositivos vinculados y sincronizar las libretas que elijas. Nada sale de tu red."
+        NSBonjourServices:
+          - _mochila._tcp
         # `.libreta` notebooks (Archivo ▸ Exportar libreta). Same type on iPad (dev.libreta.notebook) and
         # Android (MIME application/vnd.libreta+json). Opening one from Finder imports a copy; opening a PDF
         # (Abrir con ▸ Libreta) imports it as a new notebook.
@@ -127,6 +145,14 @@ targets:
     dependencies:
       - package: LibretaPackage
         product: LibretaCore
+      - package: MochilaSync
+        product: MochilaSyncCore
+      - package: MochilaSync
+        product: MochilaSyncUI
+      - package: MochilaSync
+        product: MochilaSyncNet
+      - package: LibretaPackage
+        product: LibretaSync
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.libreta.LibretaTests
@@ -146,6 +172,8 @@ targets:
           - "*.entitlements"
       # Single source of truth for the identifiers the tests query.
       - path: Shared/Support/AccessibilityID.swift
+      - path: ../../sync/Sources/MochilaSyncUI/SyncAccessibilityID.swift
+      - path: ../../sync/e2e/apple/SyncE2ESession.swift
       - path: Shared/Support/PerfLog.swift
     dependencies:
       - target: Libreta
@@ -179,6 +207,14 @@ targets:
     dependencies:
       - package: LibretaPackage
         product: LibretaCore
+      - package: MochilaSync
+        product: MochilaSyncCore
+      - package: MochilaSync
+        product: MochilaSyncUI
+      - package: MochilaSync
+        product: MochilaSyncNet
+      - package: LibretaPackage
+        product: LibretaSync
     info:
       path: LibretaPad/Info.plist
       properties:
@@ -199,7 +235,11 @@ targets:
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         # «Imagen ▸ Cámara». Photos uses the system picker (no permission needed).
-        NSCameraUsageDescription: "Libreta usa la cámara para insertar fotos en tus páginas. Las fotos se guardan solo en este iPad."
+        NSCameraUsageDescription: "Libreta usa la cámara para insertar fotos en tus páginas y para escanear el código QR al vincular tus dispositivos. Las fotos se guardan solo en este iPad."
+        # Personal-device sync, off until the user enables it in «Mis dispositivos» (PRD «First use»).
+        NSLocalNetworkUsageDescription: "Libreta usa la red local para encontrar tus dispositivos vinculados y sincronizar las libretas que elijas. Nada sale de tu red."
+        NSBonjourServices:
+          - _mochila._tcp
         ITSAppUsesNonExemptEncryption: false
         # `.libreta` notebooks: same type as macOS (dev.libreta.notebook) and Android (application/vnd.libreta+json).
         # Opening one (Files, AirDrop, share sheet) imports a copy; opening a PDF imports it as a new notebook.
@@ -278,6 +318,14 @@ targets:
     dependencies:
       - package: LibretaPackage
         product: LibretaCore
+      - package: MochilaSync
+        product: MochilaSyncCore
+      - package: MochilaSync
+        product: MochilaSyncUI
+      - package: MochilaSync
+        product: MochilaSyncNet
+      - package: LibretaPackage
+        product: LibretaSync
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.libreta.LibretaPadTests
@@ -296,6 +344,8 @@ targets:
     sources:
       - path: LibretaPadUITests
       - path: Shared/Support/AccessibilityID.swift
+      - path: ../../sync/Sources/MochilaSyncUI/SyncAccessibilityID.swift
+      - path: ../../sync/e2e/apple/SyncE2ESession.swift
       - path: Shared/Support/PerfLog.swift
       - path: LibretaPad/Support/PadAccessibilityID.swift
       - path: LibretaPadTests/Support/ArchiveCanonical.swift

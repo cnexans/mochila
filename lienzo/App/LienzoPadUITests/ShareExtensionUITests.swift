@@ -22,10 +22,12 @@ final class ShareExtensionUITests: PadUITestCase {
         let other = try makeBoard("Otro tablero")
         launch()
         openBoard(board)
-        // The sidebar says the library is local to this iPad (no sync in stage 1).
+        // The sidebar says the library is local to this iPad and that sync is off until enabled in
+        // «Mis dispositivos».
         let footer = element(AccessibilityID.padSidebarLibraryFooter)
         XCTAssertTrue(footer.waitForExistence(timeout: uiTimeout), "sidebar footer missing")
-        XCTAssertTrue(footer.label.contains("Sin sync hasta la etapa 2"), footer.label)
+        XCTAssertTrue(footer.label.contains("Biblioteca local de este iPad"), footer.label)
+        XCTAssertTrue(footer.label.contains("Sincronización desactivada"), footer.label)
 
         let offline = LinkPreviewer(timeout: 1, isEnabled: false)
         // Share 1, from Safari: the page URL plus its title as text.

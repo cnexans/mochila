@@ -593,7 +593,103 @@
       "sql": "CREATE VIRTUAL TABLE search_fts USING fts5(\n    body, content = 'search_docs', content_rowid = 'id',\n    tokenize = 'unicode61 remove_diacritics 2'\n)",
       "table": "search_fts",
       "type": "table"
+    },
+    {
+      "name": "sync_dirty",
+      "sql": "CREATE TABLE sync_dirty (\n    doc_kind TEXT NOT NULL CHECK (doc_kind IN ('folder', 'notebook')),\n    native_id TEXT NOT NULL,\n    generation INTEGER NOT NULL,\n    born INTEGER NOT NULL DEFAULT 0,\n    PRIMARY KEY (doc_kind, native_id)\n)",
+      "table": "sync_dirty",
+      "type": "table"
+    },
+    {
+      "name": "sync_dirty_generation",
+      "sql": "CREATE INDEX sync_dirty_generation ON sync_dirty(generation)",
+      "table": "sync_dirty",
+      "type": "index"
+    },
+    {
+      "name": "sync_elements_ad",
+      "sql": "CREATE TRIGGER sync_elements_ad AFTER DELETE ON elements WHEN (SELECT enabled FROM sync_tracking) BEGIN\n    INSERT INTO sync_dirty (doc_kind, native_id, generation)\n    SELECT 'notebook', notebook_id, (SELECT value FROM sync_generation) + 1 FROM pages WHERE id = OLD.page_id\n    ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation;\nEND",
+      "table": "elements",
+      "type": "trigger"
+    },
+    {
+      "name": "sync_elements_ai",
+      "sql": "CREATE TRIGGER sync_elements_ai AFTER INSERT ON elements WHEN (SELECT enabled FROM sync_tracking) BEGIN\n    INSERT INTO sync_dirty (doc_kind, native_id, generation)\n    SELECT 'notebook', notebook_id, (SELECT value FROM sync_generation) + 1 FROM pages WHERE id = NEW.page_id\n    ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation;\nEND",
+      "table": "elements",
+      "type": "trigger"
+    },
+    {
+      "name": "sync_elements_au",
+      "sql": "CREATE TRIGGER sync_elements_au AFTER UPDATE OF page_id, kind, z_key, data_json, stroke_blob, created_at, updated_at ON elements\nWHEN (SELECT enabled FROM sync_tracking) BEGIN\n    INSERT INTO sync_dirty (doc_kind, native_id, generation)\n    SELECT 'notebook', notebook_id, (SELECT value FROM sync_generation) + 1 FROM pages WHERE id IN (OLD.page_id, NEW.page_id)\n    ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation;\nEND",
+      "table": "elements",
+      "type": "trigger"
+    },
+    {
+      "name": "sync_folders_ad",
+      "sql": "CREATE TRIGGER sync_folders_ad AFTER DELETE ON folders WHEN (SELECT enabled FROM sync_tracking) BEGIN\n    INSERT INTO sync_dirty (doc_kind, native_id, generation)\n    SELECT 'folder', OLD.id, (SELECT value FROM sync_generation) + 1\n    WHERE NOT EXISTS (SELECT 1 FROM sync_dirty WHERE doc_kind = 'folder' AND native_id = OLD.id AND born = 1)\n    ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation;\n    DELETE FROM sync_dirty WHERE doc_kind = 'folder' AND native_id = OLD.id AND born = 1;\nEND",
+      "table": "folders",
+      "type": "trigger"
+    },
+    {
+      "name": "sync_folders_ai",
+      "sql": "CREATE TRIGGER sync_folders_ai AFTER INSERT ON folders WHEN (SELECT enabled FROM sync_tracking) BEGIN\n    INSERT INTO sync_dirty (doc_kind, native_id, generation, born) VALUES ('folder', NEW.id, (SELECT value FROM sync_generation) + 1, 1)\n    ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation;\nEND",
+      "table": "folders",
+      "type": "trigger"
+    },
+    {
+      "name": "sync_folders_au",
+      "sql": "CREATE TRIGGER sync_folders_au AFTER UPDATE OF parent_id, title, deleted_at ON folders\nWHEN (SELECT enabled FROM sync_tracking) BEGIN\n    INSERT INTO sync_dirty (doc_kind, native_id, generation) VALUES ('folder', NEW.id, (SELECT value FROM sync_generation) + 1)\n    ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation;\nEND",
+      "table": "folders",
+      "type": "trigger"
+    },
+    {
+      "name": "sync_generation",
+      "sql": "CREATE TABLE sync_generation (\n    value INTEGER NOT NULL\n)",
+      "table": "sync_generation",
+      "type": "table"
+    },
+    {
+      "name": "sync_notebooks_ad",
+      "sql": "CREATE TRIGGER sync_notebooks_ad AFTER DELETE ON notebooks WHEN (SELECT enabled FROM sync_tracking) BEGIN\n    INSERT INTO sync_dirty (doc_kind, native_id, generation)\n    SELECT 'notebook', OLD.id, (SELECT value FROM sync_generation) + 1\n    WHERE NOT EXISTS (SELECT 1 FROM sync_dirty WHERE doc_kind = 'notebook' AND native_id = OLD.id AND born = 1)\n    ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation;\n    DELETE FROM sync_dirty WHERE doc_kind = 'notebook' AND native_id = OLD.id AND born = 1;\nEND",
+      "table": "notebooks",
+      "type": "trigger"
+    },
+    {
+      "name": "sync_notebooks_ai",
+      "sql": "CREATE TRIGGER sync_notebooks_ai AFTER INSERT ON notebooks WHEN (SELECT enabled FROM sync_tracking) BEGIN\n    INSERT INTO sync_dirty (doc_kind, native_id, generation, born) VALUES ('notebook', NEW.id, (SELECT value FROM sync_generation) + 1, 1)\n    ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation;\nEND",
+      "table": "notebooks",
+      "type": "trigger"
+    },
+    {
+      "name": "sync_notebooks_au",
+      "sql": "CREATE TRIGGER sync_notebooks_au AFTER UPDATE OF folder_id, title, cover_json, default_paper_json, favorite, sort_key, created_at, updated_at, deleted_at ON notebooks\nWHEN (SELECT enabled FROM sync_tracking) BEGIN\n    INSERT INTO sync_dirty (doc_kind, native_id, generation) VALUES ('notebook', NEW.id, (SELECT value FROM sync_generation) + 1)\n    ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation;\nEND",
+      "table": "notebooks",
+      "type": "trigger"
+    },
+    {
+      "name": "sync_pages_ad",
+      "sql": "CREATE TRIGGER sync_pages_ad AFTER DELETE ON pages WHEN (SELECT enabled FROM sync_tracking) BEGIN\n    INSERT INTO sync_dirty (doc_kind, native_id, generation)\n    SELECT 'notebook', id, (SELECT value FROM sync_generation) + 1 FROM notebooks WHERE id = OLD.notebook_id\n    ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation;\nEND",
+      "table": "pages",
+      "type": "trigger"
+    },
+    {
+      "name": "sync_pages_ai",
+      "sql": "CREATE TRIGGER sync_pages_ai AFTER INSERT ON pages WHEN (SELECT enabled FROM sync_tracking) BEGIN\n    INSERT INTO sync_dirty (doc_kind, native_id, generation)\n    SELECT 'notebook', id, (SELECT value FROM sync_generation) + 1 FROM notebooks WHERE id = NEW.notebook_id\n    ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation;\nEND",
+      "table": "pages",
+      "type": "trigger"
+    },
+    {
+      "name": "sync_pages_au",
+      "sql": "CREATE TRIGGER sync_pages_au AFTER UPDATE OF notebook_id, sort_key, paper_json, background_json, bookmarked, created_at, updated_at, deleted_at ON pages\nWHEN (SELECT enabled FROM sync_tracking) BEGIN\n    INSERT INTO sync_dirty (doc_kind, native_id, generation)\n    SELECT 'notebook', id, (SELECT value FROM sync_generation) + 1 FROM notebooks WHERE id IN (OLD.notebook_id, NEW.notebook_id)\n    ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation;\nEND",
+      "table": "pages",
+      "type": "trigger"
+    },
+    {
+      "name": "sync_tracking",
+      "sql": "CREATE TABLE sync_tracking (\n    enabled INTEGER NOT NULL DEFAULT 0\n)",
+      "table": "sync_tracking",
+      "type": "table"
     }
   ],
-  "userVersion": 2
+  "userVersion": 3
 }

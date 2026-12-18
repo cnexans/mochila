@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 /// Libreta for iPad (docs/APP_NOTES.md "iPad"): the shared library and new-notebook sheet, and the Pencil-first
-/// editor (`PadEditorScreen`). Local only: no network, no accounts. Opening `.libreta` / PDF files from Files,
+/// editor (`PadEditorScreen`). No accounts and no internet; the local network only for personal sync, after consent. Opening `.libreta` / PDF files from Files,
 /// AirDrop or «Abrir en…» imports them (`AppModel.open(urls:)`).
 @main
 struct LibretaPadApp: App {
@@ -39,6 +39,8 @@ struct LibretaPadApp: App {
                 PerfLog.flush()
             }
         }
+        // Personal sync runs only in the foreground (RFC «Consent and lifecycle»); stops on inactive or background.
+        .onChange(of: scenePhase, initial: true) { _, phase in app.sync?.setActive(phase == .active) }
     }
 }
 
@@ -90,7 +92,7 @@ struct PadLibraryScreen: View {
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
-            LibrarySidebar(library: library, onPrompt: { prompt = $0 }, onMove: { move = $0 })
+            LibrarySidebar(library: library, sync: app.sync, onPrompt: { prompt = $0 }, onMove: { move = $0 })
                 .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 320)
                 // The header's «Ocultar / Mostrar barra lateral» is the only toggle (round 4: the system's own showed
                 // next to it, two controls doing the same for VoiceOver too).

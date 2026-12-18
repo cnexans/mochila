@@ -2,7 +2,8 @@ import AppKit
 import LibretaCore
 import SwiftUI
 
-/// Libreta for macOS: one window showing the library or the open notebook. Local only: no network, no accounts.
+/// Libreta for macOS: one window showing the library or the open notebook. No accounts and no internet; the local
+/// network only for personal sync, after consent (docs/SPEC.md «Network policy for personal sync»).
 @main
 struct LibretaApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
@@ -70,13 +71,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Release builds never talk to the network; nothing to set up here beyond the window.
+        // The network is used only by personal sync, after consent and while active (docs/SPEC.md «Network policy for
+        // personal sync»): see the two hooks below.
         if AppModel.isUITesting { NSApp.activate(ignoringOtherApps: true) }
         DebugSnapshot.scheduleIfRequested()
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
         MainActor.assumeIsolated { AppDelegate.shared.open(urls: urls) }
+    }
+
+    /// Personal sync browses, advertises, listens and exchanges only while the app is active (RFC «Consent and
+    /// lifecycle»).
+    func applicationDidBecomeActive(_ notification: Notification) {
+        MainActor.assumeIsolated { AppDelegate.shared.sync?.setActive(true) }
+    }
+
+    func applicationWillResignActive(_ notification: Notification) {
+        MainActor.assumeIsolated { AppDelegate.shared.sync?.setActive(false) }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

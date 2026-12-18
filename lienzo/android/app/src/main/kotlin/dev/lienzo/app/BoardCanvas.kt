@@ -47,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
@@ -102,6 +103,7 @@ import dev.lienzo.core.ItemColor
 import dev.lienzo.core.ItemKind
 import dev.lienzo.core.Placement
 import dev.lienzo.core.Rect
+import dev.mochila.sync.Sha256Hex
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.max
@@ -180,6 +182,8 @@ fun BoardCanvas(
     focus: FocusRequest?,
     ui: CanvasUi,
     modifier: Modifier = Modifier,
+    /** «Ampliar selección» on an out-of-selection board or ref card: the pair that offers its target. */
+    onExtendSelection: (Sha256Hex) -> Unit = {},
     /** Link/video cards whose preview is being fetched. */
     loadingPreviews: Set<String> = emptySet(),
 ) {
@@ -194,6 +198,12 @@ fun BoardCanvas(
     val resizes = remember(boardId) { mutableStateMapOf<String, ResizeState>() }
     var menu by remember(boardId) { mutableStateOf<CardMenuState?>(null) }
     val currentView by rememberUpdatedState(view)
+    // Sync: a board card or ref whose target is outside a pair's selection shows «Fuera de la selección» (PRD «First use»).
+    val syncState by remember { dev.lienzo.app.sync.SyncServices.service().state }.collectAsState()
+    /** The paired device that offers [target] when it is outside the selection (null: inside or not synced). */
+    fun outOfSelectionPeer(target: String?): Sha256Hex? =
+        if (target == null || syncState.outOfSelection.isEmpty()) null
+        else dev.lienzo.app.sync.SyncServices.wireId(target)?.let { syncState.outOfSelection[it] }
 
     // MARK: geometry (world units = dp)
 
@@ -525,9 +535,13 @@ fun BoardCanvas(
                         ItemKind.LINK -> LinkCardContent(item, title, view.assetFiles::get, item.id in loadingPreviews)
                         ItemKind.VIDEO -> VideoCardContent(item, title, callbacks, view.assetFiles::get, item.id in loadingPreviews)
                         ItemKind.IMAGE -> ImageCardContent(item, item.content.assetId?.let { view.assetFiles[it] })
-                        ItemKind.BOARD -> BoardCardContent(view.boardCards[item.id], title)
+                        ItemKind.BOARD -> {
+                            val peer = outOfSelectionPeer(view.boardCards[item.id]?.boardId)
+                            BoardCardContent(view.boardCards[item.id], title, outOfSelection = peer != null, onExtendSelection = peer?.let { p -> { onExtendSelection(p) } })
+                        }
                         ItemKind.REF -> Box {
-                            RefCardContent(view.refs[item.id], title)
+                            val peer = outOfSelectionPeer(view.refs[item.id]?.boardId)
+                            RefCardContent(view.refs[item.id], title, outOfSelection = peer != null, onExtendSelection = peer?.let { p -> { onExtendSelection(p) } })
                         }
                         ItemKind.COLUMN -> {
                             val children = view.columnChildren[item.id].orEmpty()

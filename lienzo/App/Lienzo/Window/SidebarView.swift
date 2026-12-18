@@ -1,4 +1,5 @@
 import LienzoCore
+import MochilaSyncUI
 import SwiftUI
 
 /// Sidebar: board hierarchy with disclosure, selection = current board, inline rename
@@ -16,6 +17,9 @@ struct SidebarView: View {
                 ForEach(tree) { node in
                     SidebarNode(node: node, expanded: $expanded)
                 }
+            }
+            if let host = app.sync {
+                SyncSidebarSection(host: host)
             }
         }
         .listStyle(.sidebar)
@@ -45,13 +49,7 @@ struct SidebarView: View {
     }
 
     private var selection: Binding<String?> {
-        Binding(
-            get: { app.navigation.currentBoardId },
-            set: { id in
-                guard let id, id != app.navigation.currentBoardId else { return }
-                app.navigate(to: id)
-            }
-        )
+        Binding(get: { app.sidebarSelection }, set: { app.sidebarSelection = $0 })
     }
 
     /// Expands the ancestors of the current board (and the roots on first appearance).
@@ -137,7 +135,9 @@ private struct SidebarRow: View {
         // that are DisclosureGroup labels and carry `.draggable` (macOS 26), so boards with sub-boards
         // could not be opened with a click. Double-click renames.
         .simultaneousGesture(TapGesture(count: 1).onEnded {
-            guard !isRenaming, board.id != app.navigation.currentBoardId else { return }
+            guard !isRenaming else { return }
+            app.syncDestination = nil
+            guard board.id != app.navigation.currentBoardId else { return }
             app.navigate(to: board.id)
         })
         .simultaneousGesture(TapGesture(count: 2).onEnded { app.sidebarRenamingId = board.id })

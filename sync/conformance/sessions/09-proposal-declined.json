@@ -1,0 +1,148 @@
+{
+ "name": "09-proposal-declined",
+ "description": "A declined proposal: the peer revokes it and nothing is inventoried.",
+ "setup": [
+  {
+   "op": "trust",
+   "peer": "a"
+  },
+  {
+   "op": "trust",
+   "peer": "b"
+  },
+  {
+   "doc": "a1",
+   "op": "create",
+   "peer": "a",
+   "title": "Doc a1"
+  },
+  {
+   "epoch": "epoch:p",
+   "op": "propose",
+   "peer": "a"
+  },
+  {
+   "op": "approve",
+   "peer": "b",
+   "value": false
+  }
+ ],
+ "a": {
+  "end": "done",
+  "outcomes": {
+   "received": [],
+   "sent": []
+  },
+  "heads": {
+   "05372b9b-4bb3-7b19-1f2c-e84dd44bbf68": "3a0d650b-b493-c2a8-e5b6-1f57704c0944"
+  },
+  "sent": [
+   {
+    "json": {
+     "adapter": 1,
+     "app": "fake",
+     "features": [],
+     "maxBytes": 2147483648,
+     "type": "HELLO",
+     "types": [
+      "fake.image.v1",
+      "fake.note.v1",
+      "fake.root.v1"
+     ],
+     "v": 1
+    }
+   },
+   {
+    "json": {
+     "entries": [
+      {
+       "id": "90c9dbbb-54a3-7438-b293-4ab761e3fe30",
+       "kind": "library",
+       "title": "Biblioteca"
+      }
+     ],
+     "last": true,
+     "type": "ROOTS"
+    }
+   },
+   {
+    "json": {
+     "epoch": "7e79de4e-e5cd-d5c4-25e2-d98cfd354bee",
+     "last": true,
+     "roots": [
+      {
+       "id": "90c9dbbb-54a3-7438-b293-4ab761e3fe30",
+       "recursive": true
+      }
+     ],
+     "type": "SUBSCRIBE"
+    }
+   },
+   {
+    "json": {
+     "epoch": "7e79de4e-e5cd-d5c4-25e2-d98cfd354bee",
+     "state": "propose",
+     "type": "SCOPE"
+    }
+   },
+   {
+    "json": {
+     "epoch": "00000000-0000-0000-0000-000000000000",
+     "state": "revoke",
+     "type": "SCOPE"
+    }
+   },
+   {
+    "json": {
+     "epoch": "00000000-0000-0000-0000-000000000000",
+     "type": "DONE"
+    }
+   }
+  ]
+ },
+ "b": {
+  "end": "done",
+  "outcomes": {
+   "received": [],
+   "sent": []
+  },
+  "heads": {},
+  "sent": [
+   {
+    "json": {
+     "adapter": 1,
+     "app": "fake",
+     "features": [],
+     "maxBytes": 2147483648,
+     "type": "HELLO",
+     "types": [
+      "fake.image.v1",
+      "fake.note.v1",
+      "fake.root.v1"
+     ],
+     "v": 1
+    }
+   },
+   {
+    "json": {
+     "epoch": "00000000-0000-0000-0000-000000000000",
+     "state": "revoke",
+     "type": "SCOPE"
+    }
+   },
+   {
+    "json": {
+     "epoch": "7e79de4e-e5cd-d5c4-25e2-d98cfd354bee",
+     "state": "revoke",
+     "type": "SCOPE"
+    }
+   },
+   {
+    "json": {
+     "epoch": "00000000-0000-0000-0000-000000000000",
+     "type": "DONE"
+    }
+   }
+  ]
+ }
+}

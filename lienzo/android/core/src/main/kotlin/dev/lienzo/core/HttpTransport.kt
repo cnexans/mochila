@@ -128,7 +128,7 @@ fun interface HttpTransport {
     fun resolveHost(host: String, timeout: Double): List<ByteArray>? = null
 }
 
-/** Bytes of a dotted-quad IPv4 (`192.168.1.10`, decimal parts only) or an IPv6 literal; null otherwise. */
+/** Bytes of a dotted-quad IPv4 (`10.0.0.20`, decimal parts only) or an IPv6 literal; null otherwise. */
 internal fun addressBytes(text: String): ByteArray? {
     var t = text
     if (t.startsWith("[") && t.endsWith("]")) t = t.substring(1, t.length - 1)
@@ -363,7 +363,7 @@ class FixtureTransport(val directory: File) : HttpTransport {
     )
 
     val exchanges: List<Exchange>
-    /** What host names resolve to (`"hosts": {"nas.example.com": ["192.168.1.10"]}`, names lowercased). */
+    /** What host names resolve to (`"hosts": {"nas.example.com": ["10.0.0.20"]}`, names lowercased). */
     val hosts: Map<String, List<String>>
     private val log = ArrayList<HttpRequest>()
 

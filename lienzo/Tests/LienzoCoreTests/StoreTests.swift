@@ -38,6 +38,7 @@ final class StoreTests: LienzoTestCase {
         XCTAssertFalse(Actor.isAgent("user"))
         XCTAssertFalse(Actor.isAgent("user:carla"))
         XCTAssertTrue(Actor.isAgent("agent:cli"))
+        XCTAssertFalse(Actor.isAgent("sync:0123456789ab"), "synced edits are not agent presence")
         XCTAssertEqual(Actor.normalize("claude"), "agent:claude")
         XCTAssertEqual(Actor.normalize(nil), "agent:cli")
         XCTAssertEqual(Actor.normalize("user"), "user")

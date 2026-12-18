@@ -1,0 +1,4 @@
+{ "maxBytes" : 1048576 ,
+  "types" : [ "libreta.page.v1" ],
+  "features" : [ ],
+  "adapter" : 1, "app" : "libreta", "v" : 1, "type" : "HELLO" }

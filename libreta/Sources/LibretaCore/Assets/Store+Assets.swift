@@ -221,6 +221,8 @@ extension LibretaStore {
         for r in try db.query("SELECT cover_json FROM notebooks") {
             if let s = r.string("cover_json"), let a = try? JSONValue.parse(s)["imageAssetId"]?.stringValue { ids.insert(a) }
         }
+        // Personal-device sync: staged transfers, review inputs and retained deletion payloads (schema-free when off).
+        ids.formUnion(try syncPinnedAssetIds())
         return ids
     }
 

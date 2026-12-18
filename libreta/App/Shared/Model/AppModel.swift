@@ -15,6 +15,8 @@ final class AppModel {
     var message: UserMessage?
     /// The PDF export running in the background (progress banner with «Cancelar»; one at a time).
     var exportActivity: ExportActivity?
+    /// «Mis dispositivos»: the sync facade over this library (see SyncAppHost; nil when the library failed to open).
+    @ObservationIgnored private(set) var sync: SyncAppHost?
     /// A file to import that arrived before the library was ready (Finder «Abrir con»).
     @ObservationIgnored var pendingOpenURLs: [URL] = []
     /// File panels and pasteboard of the platform (set by the app at launch).
@@ -38,6 +40,7 @@ final class AppModel {
             render = RenderService(store: store)
             thumbnails = RenderService(store: store, label: "dev.libreta.thumbnails", qos: .utility)
             library = LibraryModel(store: store)
+            sync = SyncAppHost.make(store: store)
             #if os(iOS)
             // Files iOS copied into Documents/Inbox for us (LibraryModel.inboxDirectory): deleted once imported;
             // what an earlier run left behind goes now.
@@ -56,6 +59,15 @@ final class AppModel {
         } catch {
             loadError = (error as? LibretaError)?.message ?? error.localizedDescription
         }
+        sync?.controller?.onCommitted = { [weak self] _ in self?.syncCommitted() }
+    }
+
+    /// A sync round committed received documents. They were written on this process's connection, so PRAGMA
+    /// data_version does not move: reload what is on screen explicitly (an editor with unsaved state was never
+    /// written under — the adapter deferred — and keeps its state).
+    func syncCommitted() {
+        library?.reload()
+        editor?.reloadIfChangedExternally(force: true)
     }
 
     // MARK: Navigation
@@ -67,6 +79,9 @@ final class AppModel {
         do {
             let model = try EditorModel(store: store, notebookId: id, tools: tools, render: render, sessionId: sessionId)
             if let pageId, let i = model.pageIndex(pageId) { model.currentPageIndex = i }
+            if let probe = sync?.probe {
+                model.onUnsavedStateChange = { [weak model] dirty in probe.set(notebookId: model?.notebook.id, dirty: dirty) }
+            }
             editor = model
         } catch {
             message = .error(error, context: "No se pudo abrir la libreta")
@@ -76,6 +91,7 @@ final class AppModel {
     func closeEditor() {
         closeAndSurface(editor)
         editor = nil
+        sync?.probe.set(notebookId: nil, dirty: false)
         library?.reload()
     }
 

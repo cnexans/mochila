@@ -254,7 +254,7 @@ lienzo tree                           # comprobación rápida: el árbol de tabl
   Si la página no se puede leer (sin red, bloqueo anti-bots) la tarjeta queda con un título sacado de la URL;
   `lienzo refresh <tarjeta>` (o `refresh_link`) vuelve a pedirla. `--no-fetch` no usa la red.
   También se leen páginas `http://`. Una página de internet no puede hacer que Lienzo pida direcciones de tu red
-  local o de tu Mac (solo se piden si el enlace que pegas apunta ahí, como `http://192.168.1.20` o un nombre de
+  local o de tu Mac (solo se piden si el enlace que pegas apunta ahí, como `http://10.0.0.20` o un nombre de
   tu intranet o de Tailscale que resuelve a una dirección privada), y cada vista previa tarda como mucho unos
   20 s (un servidor que no responde se abandona a la primera). Un PDF hecho para inflarse a gigabytes (bomba de
   descompresión) se lee en milisegundos sin dibujar su página. Al pegar varios enlaces, cada tarjeta se completa

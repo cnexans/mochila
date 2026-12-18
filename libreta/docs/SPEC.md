@@ -9,7 +9,9 @@ Libreta is an open-source (MIT, © 2026 Carlos Nexans) GoodNotes-style notebook 
 Android 14+ (primary devices: the user's iPad with Apple Pencil and a Samsung Galaxy S26 Ultra with S Pen). Handwriting
 with pressure/tilt, typed text with Markdown and LaTeX, images, annotatable PDFs. UI language: Spanish.
 
-Stage 1: local only. **No sync, no accounts, no network, no AI features** (no MCP/agents/skill, no generative features).
+Historical stage 1 baseline: local only. **No sync, no accounts, no network, no AI features** (no MCP/agents/skill, no generative features).
+Version 0.2.0 adds personal-device sync over the local network, off until the user allows it; it is the only network
+use of the Apple apps and is bounded by «Network policy for personal sync» at the end of this document.
 The one exception, requested by the user on 2026-12-08: **"Escritura a texto"** (handwriting → typed text, like Apple Notes),
 done with on-device platform recognizers only — see its section. Out of scope: iPhone, collaboration, audio recording,
 hyperlinked planners, sticker store, infinite canvas, search inside handwriting that was not converted.
@@ -31,7 +33,7 @@ Kotlin port of the core, a shared conformance corpus run by both, Makefile with 
   Lienzo), `:app` (Compose Material 3). Intent filters: open/share `.libreta`, PDF, images.
 - `conformance/`: JSON fixtures (input → expected output) run by Swift `ConformanceTests` and Kotlin `:core:test` (+ an
   on-device run). Every behavior that both cores implement is pinned here first.
-- CLI `libreta` (macOS only, not for agents): `libreta list|show|new|import|export|render|undo-log --json`, used by tests and
+- CLI `libreta` (macOS only, not for agents): `libreta list|show|new|mv|rm|restore|import|export|render|undo-log --json`, used by tests and
   power users. Exit codes like Lienzo's (0 ok, 2 usage, 3 not found, 4 invalid input, 5 io).
 - Library location: macOS/iPad `Application Support/Libreta`, Android `filesDir/libreta`; `LIBRETA_HOME` overrides (tests always
   use a temp dir). SQLite WAL, `PRAGMA foreign_keys=ON`, migrations versioned, `integrity_check` in tests.
@@ -146,9 +148,7 @@ Recognition engines (on-device only, never a cloud API):
 - **Android:** ML Kit **Digital Ink Recognition** (stroke-based, uses the raw points + timestamps; model "es" plus "en"),
   far better than OCR for handwriting. Its model (~20 MB) is downloaded ONCE after explicit consent: the first use shows
   "Para convertir escritura en texto, Libreta necesita descargar el modelo de escritura en español (20 MB). Después
-  funciona sin conexión." [Descargar] [Ahora no]. This is the ONLY network access in the whole app (INTERNET permission is
-  therefore present; nothing else may use the network; the model download is the only network code path and is covered
-  by a test). Without the model, the tool explains how to get it; Samsung's S Pen to text in text fields keeps working.
+  funciona sin conexión." [Descargar] [Ahora no]. This download requires separate consent and a dedicated network test. Without the model, the tool explains how to get it; Samsung's S Pen to text in text fields keeps working.
 - The core provides the shared pieces (so behavior matches): grouping of strokes into lines, ordering, the "replace ink
   with text" operation (one OperationLog step), font-size/baseline/position mapping, scratch-out detection over typed text.
   Conformance covers grouping and placement; recognition itself is platform-specific.
@@ -278,9 +278,9 @@ rejects malformed input with Spanish errors; size caps like Lienzo's archive imp
     next frame (informational probe in `make perf-ui`).
 13. Library: folders, move, rename, duplicate, favorites, trash with restore, search over titles, text and PDF text.
 14. Durability: kill -9 while inking never corrupts the DB (`integrity_check` ok) and keeps every committed stroke.
-15. Airplane mode: everything works and the app makes zero network requests (Apple: no network entitlements/ATS exceptions;
-    Android: the only network code path is the consented one-time ML Kit handwriting model download; tests assert nothing
-    else touches the network).
+15. With radios disabled, local editing works without requests. Without sync consent the apps open no socket, listener
+    or Bonjour browser and the library gets no `mochila_sync_*` tables (LibretaTests/NoNetworkTests, SyncConsentTests,
+    LibretaPadTests/NoNetworkPadTests). The exceptions are listed in «Network policy for personal sync» and tested there.
 
 ## Tests and Make targets
 
@@ -314,7 +314,7 @@ own Google Drive, so a new phone or a reinstall can get them back. This is backu
 - **Restore**: offered on first launch when a backup exists for the signed-in account, and in Settings → «Restaurar
   desde Google Drive»: lists backups by device and date, restores all or chosen notebooks through the normal `.libreta`
   import (same ids → existing notebooks are replaced only after confirmation).
-- **Privacy**: the app gains the INTERNET permission only for this; nothing else uses the network. «Desactivar respaldo»
+- **Privacy**: Drive consent authorizes backup alone. «Desactivar respaldo»
   signs out and offers to delete the Drive copy. Optional later: password-encrypted backups (as WhatsApp's).
 - **Apple (Mac, iPad)**: not in this stage (user decision). iCloud needs a paid Apple Developer account; until then
   Apple devices keep using manual `.libreta` export/import.
@@ -724,6 +724,7 @@ comments in `Sources/LibretaCore/{Render,Paper,Covers,Math,PDF}/` and docs/CORE_
   read identically in the other.
 - **macOS app** (2026-12-09, docs/APP_NOTES.md): one window that shows the library or one open notebook. Not
   sandboxed and without entitlements, so the app and the `libreta` CLI share `~/Library/Application Support/Libreta`.
+  Personal sync (0.2.0) adds only the local-network keys of «Network policy for personal sync», no entitlement.
   Every gesture is one operation of the undo log in session `mac` (stable across relaunches); writes are immediate
   (autosave = the database); changes from other processes are reloaded every 2 s (SQLite `data_version`). The first
   zoom fits the page width, capped at 150 %. The canvas virtualizes pages (views only near the visible area) and draws
@@ -734,9 +735,9 @@ comments in `Sources/LibretaCore/{Render,Paper,Covers,Math,PDF}/` and docs/CORE_
   Fonts: Source Serif 4, JetBrains Mono and Caveat (OFL) are bundled and registered per process.
 - **Android app** (2026-12-09, docs/ANDROID_NOTES.md "App"): one activity (Compose Material 3, edge-to-edge) that
   shows the library or one open notebook; the library lives in `filesDir/libreta` (tests point it at a temporary
-  directory). INTERNET is held only for the consented one-time download of the Spanish ML Kit Digital Ink model
+  directory). The handwriting feature uses INTERNET for the consented one-time download of the Spanish ML Kit Digital Ink model
   («Escritura a texto»; English is not downloaded, to keep the consent at one 20 MB model); ML Kit's usage logging
-  transport is unregistered in the manifest, and tests assert nothing else reaches the network. The mode recognizes
+  transport is unregistered in the manifest, and tests isolate model traffic from other authorized features. The mode recognizes
   each line with its strokes in reading order (left to right), places the text with the same geometry as the Apple
   apps (`HandwritingLayout` ported to the app), and the 0.8 s pause runs between strokes, never while the pen writes.
   Every gesture is one operation of the undo log in
@@ -1374,3 +1375,109 @@ pins them.
 - **Undo after `purgePages`**: an operation of a session whose page was purged is refused on undo with `conflict`
   «Otro cambio impide deshacer» (the operation log keeps it; `purgeNotebook` removes the notebook's log). Pinned by
   `purge.json`.
+
+## Network policy for personal sync (0.2.0)
+
+This policy amends CA15 and supersedes the earlier network exclusivity. Offline editing remains the default. Allowed
+network uses, each with its own consent: the individually authorized handwriting model download (Android), Drive backup
+where enabled (Android, stage 2) and foreground personal sync on local interfaces
+([PRD](../../docs/2026/12-15-sincronizacion-local/PRD.md), [RFC](../../docs/2026/12-15-sincronizacion-local/RFC.md)).
+No authorization implies another. No sync analytics, no external endpoints, no internet relay, no background discovery,
+no App Transport Security exception and no network entitlement.
+
+What personal sync may do (Libreta and LibretaPad on Apple; the Android app likewise; never Lecturas, which links only
+`LibretaCore`):
+
+- **Consent first.** Nothing runs until the user taps «Activar sincronización local» in «Mis dispositivos».
+  Before that the app creates no identity, adds no `mochila_sync_*` table to the library, and opens no listener,
+  connection or Bonjour browser. Consent is stored in the library and can be withdrawn («Desactivar sincronización»).
+- **Foreground only.** Browsing, advertising, listening and rounds run only while the app is active (macOS
+  `applicationDidBecomeActive` / `applicationWillResignActive`, iPad `scenePhase == .active`) and all stop together on
+  resign-active or background, on pause and when the OS denies local-network access.
+- **Pause.** While paused nothing runs; «Sincronizar ahora» runs exactly one foreground encounter with the named device
+  and pause stays on.
+- **Protocol surface.** Bonjour `_mochila._tcp` with a rotating random alias and TXT `v` and `app` only; a TLS 1.3
+  listener on local interfaces with mutual authentication and pinned P-256 keys (SPKI SHA-256); unknown keys reach it
+  only during the two-minute pairing window opened by «Mostrar código QR» or «Comparar código de verificación». Code
+  (SAS) pairing is on since 2026-12-17, released without active-interception tests (accepted risk, REVIEW.md «Code
+  pairing gate»): both screens open a code window, the lower key fingerprint dials and both users confirm the code.
+- **Identity.** A per-app P-256 key created at first consent in the Keychain, this device only, never synchronized
+  (in memory under `LIBRETA_UI_TESTING=1`).
+- **Declared keys.** Info.plist carries only `NSLocalNetworkUsageDescription` («Libreta usa la red local para encontrar
+  tus dispositivos vinculados y sincronizar las libretas que elijas. Nada sale de tu red.») and `NSBonjourServices`
+  equal to exactly `[_mochila._tcp]`; the iPad camera text also names QR pairing.
+- **Where the code lives.** Network APIs (`MochilaSyncNet`, Network.framework, interface addresses) appear only in
+  `App/Shared/Sync`; no app source uses `URLSession`, web views or URL opening.
+- **Test-environment substitutes.** Debug builds under `MOCHILA_SYNC_E2E=1` accept a typed QR payload instead of the
+  camera, expose the displayed QR as an accessibility value, and take `MOCHILA_SYNC_ENDPOINT`,
+  `MOCHILA_SYNC_PORT`, `MOCHILA_SYNC_FREE_MB` and `MOCHILA_SYNC_DIAGNOSTICS` for the simulator harness (`sync/e2e`;
+  the older `MOCHILA_SYNC_E2E_*` spellings are accepted as aliases). Under `MOCHILA_SYNC_E2E=1` the Debug identity
+  lives in the throwaway library (`sync-e2e-identity/<app>.p256`) instead of the login keychain, or in
+  `MOCHILA_SYNC_KEY_DIR` when set (kept across the harness' restarts). Android debuggable builds read the same hooks as
+  the system properties `mochila.sync.e2e`, `.port`, `.endpoint`, `.freeMB` and `.diagnostics`, set by the step test. They are compiled out of Release (`App/Shared/Sync/SyncReleaseGuard.swift` fails the Release build if
+  they leak) and are never product behavior.
+
+Tests: LibretaTests/NoNetworkTests and LibretaPadTests/NoNetworkPadTests (APIs only in `Shared/Sync`, exact Info.plist
+keys, no entitlements, Lecturas declares none, e2e hooks Debug-only); LibretaTests/SyncConsentTests (no listener or
+browser before consent, everything stops on resign-active, one manual encounter while paused);
+sync/Tests/MochilaSyncNetTests/SyncControllerTests (pairing, selection, a round, pause and forget over localhost TLS).
+On devices (Carlos, manual): zero sync packets and listeners before opt-in, after denial, in background and during
+pause, with backup and handwriting enabled to check separate consent and traffic attribution.
+
+## Personal sync: what 0.2.0 delivers (status 2026-12-17)
+
+The rules above bound the network. This section records what the sync code does today, so tests and manual checks
+target real behavior ([CHANGES](../../docs/2026/12-15-sincronizacion-local/CHANGES.md),
+[WIRE](../../docs/2026/12-15-sincronizacion-local/WIRE.md) «Libreta documents»,
+[manual device guide](../../docs/2026/12-15-sincronizacion-local/MANUAL-DEVICE-TESTS.md)).
+
+- **Documents.** Each folder and each notebook is one sync document. A notebook carries its pages, elements, PDF
+  backgrounds and assets. A page removed on another device goes to the Papelera here.
+- **Placement.** A folder shared with its subtree arrives with its subfolders and notebooks in place. A parent
+  outside every grant travels as null and keeps the receiver's placement. In a library grant, a move to the root
+  propagates. A notebook whose folder has not arrived waits where it is, with no placeholder folder, and moves under
+  the folder when it arrives. A received document whose folder is in this device's Papelera goes to the root, like a
+  local restore, and waits for that folder (the Papelera's purge never deletes it). A folder deleted on another device goes to the Papelera alone. Its notebooks and
+  subfolders follow only through their own deletions, so one with local edits is kept for review.
+- **Received placements stay inside the pair.** A received `parentId` or `folderId` that names a folder outside the
+  sender's pair scope (the documents of its active grants here) is ignored like a redacted parent: the local
+  placement stays, so a peer can never move a shared document into a folder it was not given.
+- **Scope exits.** A folder or notebook that leaves every active grant while still live here (moved out of a shared
+  folder, a deselected root) is recorded in `libreta_sync_exits` and exports as an `exit` (no records, no
+  destination) until it is back in scope. The receiver never trashes on `exit`: when the document's parent is still
+  shared with the sender it is detached to the library root and «salió de la selección» says so; otherwise it keeps
+  its place. Edits made after the exit on either side stay local: since review fix 3 they are recorded as a local
+  content revision (`libreta_sync_detached`), so a peer that moves the document back into the selection never
+  fast-forwards over them. A side with no detached edits is placed back by the peer's update; a side with detached
+  edits keeps its copy until it is moved back there too, and then «Revisar versiones» opens. One revision serves
+  every peer, so a document that leaves the scope of one pair but stays in another pair's scope sends no exit to the
+  first peer (known limit, WIRE «Libreta documents»).
+- **Lecturas handoffs.** A receive from Lecturas is one write, so sync sees the whole «Notas — <Título>» notebook or
+  nothing. The link from the book to that notebook (`notebook_links`, `received_items`) stays on the device that
+  received it. A later Lecturas send for the same book on another device creates its own «Notas — <Título>» there,
+  and both notebooks sync as separate documents.
+- **Adapter.** `LibretaSyncAdapter` (SwiftPM target `LibretaSync`, Gradle `dev.libreta:sync`) is the same in both
+  languages. The apps (macOS, iPad, Android) and the `libreta sync` CLI use it. It creates `libreta_sync_objects`,
+  `libreta_sync_approvals`, `libreta_sync_scope`, `libreta_sync_exits`, `libreta_sync_detached`,
+  `libreta_sync_reviews`, `libreta_sync_review_objects` and `libreta_sync_pins` (assets a review keeps) on enable
+  (`libreta_sync_pending_parents` also on first apply), never in a migration, so Lecturas stores never get them.
+- **Reviews, trash and duplicates.** Divergent edits can be kept as a review input. They resolve as keep local,
+  keep remote or keep both. Keep both is refused when the received side is a deletion. Deletions restore from the
+  synchronized Papelera and are purged after the retention. The Papelera lists each synchronized deletion once, in
+  its sync section (the local row is hidden), and «Vaciar Papelera» keeps it until that retention ends; a restore of a
+  document already gone here drops its row and says so. «Revisar versiones» cards read «N páginas, M elementos ·
+  «excerpt of the latest edited text»». A suspected duplicate can be relinked to the remote
+  document. Since fix-2 a divergence or an unknown base found in a round opens «Revisar versiones» in that same
+  round (review plans with a `base`, stored through the review ledger), as do the ledger APIs and the CLI.
+- **Pages.** Received page sort keys may tie (a key freed by a purge on one device is reused while another still
+  has the page in its Papelera): ties are accepted and ordered by page id, and restoring a page whose key a live page
+  now holds re-keys it right after that page.
+- **Known limits.** `libreta_sync_objects` is collected on enable and after each purge (fix-2): payloads no
+  current head, plan or open review references are deleted. A receiver holds only manifests in memory: the engine hashes
+  staged assets in 1 MiB chunks, the apply checks each asset through a memory map (no heap copy) and links it into
+  the library (the peak for a 200 MB PDF is to be measured on devices,
+  MANUAL-DEVICE-TESTS §11). Code (SAS) pairing has only in-process tests; comparing codes between two physical devices
+  is a manual check.
+- **CLI.** `libreta sync enable|identity|pair|grant|approve|serve|connect|status|revoke|forget`. The CLI keeps its own
+  key in a 0600 file. `make sync-test`, `make sync-interop` (Swift CLI with Kotlin over 127.0.0.1 TLS) and the opt-in
+  `make sync-perf` cover it. `make sync-e2e` runs the same-network simulator harness by hand.

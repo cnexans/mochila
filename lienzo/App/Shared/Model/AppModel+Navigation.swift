@@ -15,6 +15,7 @@ extension AppModel {
             show("El tablero ya no existe", style: .error)
             return
         }
+        syncDestination = nil
         commitEditing()
         commitLabelEditing()
         if navigation.currentBoardId == boardId, document.boardId == boardId {

@@ -33,7 +33,7 @@ enum AccessibilityID {
     static let sidebarFavorites = "sidebar.favorites"
     static let sidebarRecents = "sidebar.recents"
     static let sidebarTrash = "sidebar.trash"
-    /// «Biblioteca local de este dispositivo · Sin sincronización» under the sidebar.
+    /// «Biblioteca local de este dispositivo · Sincronización desactivada…» (or the sync state) under the sidebar.
     static let sidebarFooter = "sidebar.footer"
     /// The «Portada» tile above the page thumbnails (opens «Cambiar portada»).
     static let thumbnailCover = "thumbnails.cover"

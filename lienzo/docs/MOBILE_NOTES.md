@@ -98,7 +98,15 @@ the extension writes into the test library. The extension preselects the board i
 (`lastShareBoard`), else the board open in the app (`lastBoard`, written to the group defaults on every
 navigation through `AppModel.onRememberCurrentBoard`), else the first board
 (`PadLibrary.preferredShareBoard`).
-No sync, pairing or networking for sync: content moves between devices only as `.lienzo` files.
+Device sync (0.2.0, docs/2026/12-15-sincronizacion-local) lives in the app, not the extension: «Mis dispositivos» in
+`PadSidebarView` (with the synchronized «Papelera» placeholder), the shared MochilaSyncUI screens in `PadBoardDetailView`
+(`AppModel.syncDestination`), the facade in `App/Shared/Sync/SyncAppHost.swift`: the real `SyncController`
+(MochilaSyncNet) over the library, off until consent, active only while `scenePhase == .active`, with the P-256 identity
+in the Keychain; `MOCHILA_SYNC_FAKE=<scenario>` swaps in FakeSyncService for UI tests, `LIENZO_NO_NETWORK=1` forces sync
+off unless `MOCHILA_SYNC_E2E=1`, and Debug-only e2e hooks (`SyncE2EHooks.swift`, compiled out of Release by
+`SyncReleaseGuard.swift`) fix the listener port, the QR endpoint and the free space for the simulator harness. Applying
+received boards defers while the open board has unsaved interaction state (`SyncAppHost.probe`). The sidebar footer
+names the sync state; `.lienzo` files still work.
 
 ### Input model
 
@@ -146,8 +154,8 @@ No sync, pairing or networking for sync: content moves between devices only as `
   inspector ("Este tablero" / "Actividad") and the command palette are the shared views. Actividad shows
   the pending-batch badge and count (`ActivityToolbarLabel`, shared with the Mac) and pins pending batches at
   the top of the panel.
-- Sidebar: board tree, "Mapa de tableros" and the footer "Biblioteca local de este iPad · Sin sync hasta
-  la etapa 2 · se comparte con .lienzo" (the in-app hint that iPad content does not sync).
+- Sidebar: board tree, "Mapa de tableros", «Mis dispositivos» and a footer that names the sync state (stage 1 said
+  "Sin sync hasta la etapa 2"; 0.2.0 replaced it, see «Device sync» above).
 - Paste (⌘V, "Pegar aquí") reads `UIPasteboard` with the macOS rules (image unless there is real text,
   text / URLs / deep links, files). Drag & drop from Files, Photos and Safari (Split View, Slide Over)
   lands at the drop point; `.lienzo` files dropped or opened are imported.
@@ -461,8 +469,9 @@ make e2e-android      # android-fixture-check, unit tests, :app:connectedCheck o
   - Tests point both activities at a temp dir with `LibraryConfig.overrideRoot` and turn link previews off
     with `LibraryConfig.networkEnabled = false` (which also stops cards loading remote images,
     `LibraryConfig.remoteImages`), or replay recorded HTTP with `LibraryConfig.previewerOverride`.
-  - Stage 1 has no networking for sync, no CLI/MCP and no pairing on the device. Content arrives through
-    "Guardar en Lienzo" and `.lienzo` import, and leaves through `.lienzo` export.
+  - No CLI/MCP on the device. Content arrives through "Guardar en Lienzo" and `.lienzo` import, and leaves through
+    `.lienzo` export; from 0.2.0 it also syncs with paired devices on the local network after consent
+    (docs/2026/12-15-sincronizacion-local; the Android `sync` package of `:app`).
 - **`LibraryViewModel`:**
   - It owns the `LienzoStore`; every user action is one `store.write(Actor.USER, intent)` batch on a
     single-threaded IO dispatcher.

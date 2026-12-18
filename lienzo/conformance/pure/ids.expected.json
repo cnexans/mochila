@@ -136,6 +136,10 @@
       "out" : true
     },
     {
+      "fn" : "actor.isAgent",
+      "out" : false
+    },
+    {
       "fn" : "actor.displayName",
       "out" : "claude-code"
     },
@@ -153,7 +157,7 @@
     },
     {
       "fn" : "version.schema",
-      "out" : 1
+      "out" : 2
     }
   ]
 }

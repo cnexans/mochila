@@ -41,11 +41,13 @@ Base spec: docs/SPEC.md (data model, kinds, addressing, `.lienzo` format, accept
 - Tests: JVM unit tests for `:core` (+ conformance corpus), Compose UI tests + instrumented e2e on an emulator (Pixel/Galaxy-like AVD,
   API 35+) via `./gradlew connectedCheck`; headless emulator in `make e2e-android`.
 
-## No device sync in stage 1 (decided)
-There is NO sync between devices in stage 1: each device has its own independent local library. Content moves between Mac, iPad and
-Android only by exporting/importing `.lienzo` files (share sheet, Files, AirDrop, Quick Share). Stage 2 adds a serverless Google Drive
-backup on Android (below); device sync comes later, using the per-element version model already in the schema. Do not build any sync endpoint, pairing or
-networking for sync in stage 1.
+## Device sync: local network only, after consent (amended 2026-12-16)
+Stage 1 shipped with no sync: each device had its own independent library and content moved only as `.lienzo` files (share sheet,
+Files, AirDrop, Quick Share), which remains available. Version 0.2.0 adds serverless personal-device sync
+([docs/2026/12-15-sincronizacion-local](../../docs/2026/12-15-sincronizacion-local/PRD.md)): «Mis dispositivos» in the sidebar,
+pairing by QR (verification-code pairing waits for its protocol review), a per-device selection of boards with capacity, both devices approving, over the local network
+only (Bonjour `_mochila._tcp`, TLS with pinned keys). It is off until the user enables it; nothing is browsed, advertised or listened
+on before consent, in the background or while paused. No accounts, servers or cloud. The Share Extension never links sync code.
 
 ## Stage 2 (tentative idea — do NOT build now): Google Drive backup on Android
 Decided by the user on 2026-12-10. WhatsApp-style, serverless backup: boards (with their sub-boards, images and files) are saved as `.lienzo` archives in the user's

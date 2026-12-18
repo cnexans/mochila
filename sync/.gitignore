@@ -1,0 +1,11 @@
+.build/
+.swiftpm/
+e2e-artifacts/
+# Android (Gradle)
+android/.gradle/
+android/.kotlin/
+android/build/
+android/*/build/
+android/local.properties
+android/.idea/
+__pycache__/

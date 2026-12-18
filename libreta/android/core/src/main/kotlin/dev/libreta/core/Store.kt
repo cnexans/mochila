@@ -114,7 +114,10 @@ class LibretaStore(val location: LibraryLocation, val clock: LibretaClock = Libr
         try {
             db.writeTransaction {
                 val v = body()
-                if (outer) flushTouches()
+                if (outer) {
+                    flushTouches()
+                    flushSyncGeneration()
+                }
                 v
             }
         } catch (t: Throwable) {
@@ -157,6 +160,8 @@ class LibretaStore(val location: LibraryLocation, val clock: LibretaClock = Libr
     internal fun untouch(notebookId: String) {
         pendingTouches.remove(notebookId)
     }
+
+    private fun flushSyncGeneration() = flushSyncGenerationImpl(db)
 
     private fun flushTouches() {
         if (pendingTouches.isEmpty()) return

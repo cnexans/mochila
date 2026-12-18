@@ -53,8 +53,14 @@
 	<string>public.app-category.productivity</string>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<false/>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_mochila._tcp</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Libreta usa la cámara para insertar fotos en tus páginas. Las fotos se guardan solo en este iPad.</string>
+	<string>Libreta usa la cámara para insertar fotos en tus páginas y para escanear el código QR al vincular tus dispositivos. Las fotos se guardan solo en este iPad.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Libreta usa la red local para encontrar tus dispositivos vinculados y sincronizar las libretas que elijas. Nada sale de tu red.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

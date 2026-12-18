@@ -72,6 +72,15 @@ sealed class LibraryFilter {
     object Recent : LibraryFilter()
     data class InFolder(val folderId: String) : LibraryFilter()
     object Trash : LibraryFilter()
+    /** «Mis dispositivos» (sync between the user's devices, package `sync`). */
+    object Devices : LibraryFilter()
+    /** One paired device, by its pin (hex). */
+    data class Device(val pin: String) : LibraryFilter()
+    /** «Vincular dispositivo». */
+    object Pair : LibraryFilter()
+
+    /** The sync screens: no notebooks, no «Nueva». */
+    val isSync: Boolean get() = this == Devices || this == Pair || this is Device
 }
 
 data class FolderEntry(val folder: Folder, val notebookCount: Int, val childCount: Int) {
@@ -98,6 +107,8 @@ data class LibraryState(
             LibraryFilter.Favorites -> "Favoritas"
             LibraryFilter.Recent -> "Recientes"
             LibraryFilter.Trash -> "Papelera"
+            // «Vincular dispositivo» is the pairing page's own heading: the bar names the destination, as in Lienzo.
+            LibraryFilter.Devices, is LibraryFilter.Device, LibraryFilter.Pair -> "Mis dispositivos"
             is LibraryFilter.InFolder -> folders.firstOrNull { it.id == f.folderId }?.title ?: "Carpeta"
         }
 }
@@ -116,6 +127,8 @@ data class PendingShare(val images: List<Uri>)
  */
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     val store: LibretaStore = Libraries.store(app)
+    /** Sync between the user's devices («Mis dispositivos»); off until the user turns it on. */
+    val sync: dev.mochila.sync.SyncService get() = dev.libreta.app.sync.SyncServices.service()
     val render = RenderService(store)
 
     private val _library = MutableStateFlow(LibraryState())
@@ -134,6 +147,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private var searchJob: Job? = null
 
+    private val syncProbe = dev.libreta.sync.LibretaDirtyEditorProbe { id ->
+        _editor.value?.let { it.notebookId == id && it.state.value.text != null } == true
+    }
+
     init {
         Tools.load(app)
         viewModelScope.launch {
@@ -143,6 +160,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             refresh()
         }
+        // Sync: apply defers a notebook with a text session open in the editor, and received revisions reload the
+        // library and the open notebook (the store's data_version does not move for writes on the same connection).
+        dev.libreta.app.sync.SyncServices.editorProbe = syncProbe
+        viewModelScope.launch {
+            dev.libreta.app.sync.SyncServices.changes.collect { change ->
+                refresh()
+                val e = _editor.value
+                if (e != null && e.notebookId in change.notebooks && e.state.value.text == null) {
+                    openNotebook(e.notebookId, e.state.value.currentPage?.id)
+                }
+            }
+        }
+    }
+
+    override fun onCleared() {
+        if (dev.libreta.app.sync.SyncServices.editorProbe === syncProbe) dev.libreta.app.sync.SyncServices.editorProbe = null
+        super.onCleared()
     }
 
     private val context: Context get() = getApplication()
@@ -207,6 +241,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         LibraryFilter.Trash -> s.copy(
                             folders = live, folderTiles = emptyList(), notebooks = emptyList(), trash = trash, trashCount = trashCount, loaded = true,
                         )
+                        LibraryFilter.Devices, LibraryFilter.Pair, is LibraryFilter.Device -> s.copy(
+                            folders = live, folderTiles = emptyList(), notebooks = emptyList(), trash = null, trashCount = trashCount, loaded = true,
+                        )
                     }
                 }.getOrNull()
             } ?: return@launch
@@ -261,12 +298,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteFolderForever(id: String) = act("No se pudo eliminar", { store.deleteFolderForever(id) })
     fun deletePageForever(id: String) = act("No se pudo eliminar", { store.deletePagesForever(listOf(id)) })
 
-    fun emptyTrash() = act("No se pudo vaciar la Papelera", {
-        val t = store.trash()
-        if (t.pages.isNotEmpty()) store.deletePagesForever(t.pages.map { it.id })
-        t.notebooks.forEach { store.deleteNotebookForever(it.id) }
-        t.folders.forEach { store.deleteFolderForever(it.id) }
-    })
+    /** «Vaciar Papelera». `keep`: synchronized deletions, restorable from the sync section until their retention ends. */
+    fun emptyTrash(keep: Set<String> = emptySet()) = act("No se pudo vaciar la Papelera", { TrashPages.empty(store, keep) })
 
     /** Photo cover from an image («Foto propia…»): imports the image and returns its asset id. */
     fun importCoverImage(uri: Uri, done: (String) -> Unit) {

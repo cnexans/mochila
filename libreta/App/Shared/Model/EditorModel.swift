@@ -102,7 +102,7 @@ final class EditorModel {
     private(set) var undoLabel = "Deshacer"
     private(set) var redoLabel = "Rehacer"
     private(set) var selection: Selection?
-    var textSession: TextEditSession?
+    var textSession: TextEditSession? { didSet { unsavedStateChanged() } }
     var message: UserMessage?
     /// Sheets the canvas opens.
     var conversion: InkConversion?
@@ -116,7 +116,12 @@ final class EditorModel {
     var thumbnailsVisible = true
     var selectedPageIds: Set<String> = []
     /// While a pointer gesture runs (canvas) — selection menus hide.
-    var gestureActive = false
+    var gestureActive = false { didSet { unsavedStateChanged() } }
+    /// Told whether the editor holds state not yet in the store (a text session or a running gesture), so personal
+    /// sync defers applying received changes to this notebook (SyncAppHost.probe).
+    @ObservationIgnored var onUnsavedStateChange: ((Bool) -> Void)?
+    var hasUnsavedState: Bool { textSession != nil || gestureActive }
+    private func unsavedStateChanged() { onUnsavedStateChange?(hasUnsavedState) }
     /// Where each page thumbnail is on screen (window points, y down), and the visible part of the thumbnails
     /// column, reported by the sidebar (Mac) / rail (iPad): a selection dragged over a thumbnail drops onto that page.
     @ObservationIgnored var thumbnailFrames: [String: CGRect] = [:]
@@ -997,9 +1002,10 @@ final class EditorModel {
     // MARK: External changes
 
     /// Reloads when another process (the CLI) changed the library. Returns true when something was reloaded.
+    /// `force` reloads after writes on this connection that data_version does not see (personal sync).
     @discardableResult
-    func reloadIfChangedExternally() -> Bool {
-        guard textSession == nil, !gestureActive, let v = try? store.dataVersion(), v != lastDataVersion else { return false }
+    func reloadIfChangedExternally(force: Bool = false) -> Bool {
+        guard textSession == nil, !gestureActive, let v = try? store.dataVersion(), force || v != lastDataVersion else { return false }
         lastDataVersion = v
         guard let nb = try? store.notebook(notebook.id), nb.deletedAt == nil else { return false }
         notebook = nb

@@ -149,9 +149,22 @@ fun LibretaStore.restorePages(ids: List<String>) {
         for (id in ids) {
             val before = requirePage(id)
             if (before.deletedAt == null) continue
-            updatePageRow(before.copy(deletedAt = null, updatedAt = t), before)
+            updatePageRow(before.copy(deletedAt = null, updatedAt = t, sortKey = restoredKey(before)), before)
         }
     }
+}
+
+/**
+ * The key a restored page keeps, unless a live page of its notebook holds the same key now (a sync peer purged this
+ * page and reused its key at the end): then a key right after that run, so order never becomes ambiguous.
+ */
+private fun LibretaStore.restoredKey(p: Page): String {
+    db.queryOne(
+        "SELECT 1 AS x FROM pages WHERE notebook_id = ? AND sort_key = ? AND id <> ? AND deleted_at IS NULL",
+        p.notebookId, p.sortKey, p.id,
+    ) ?: return p.sortKey
+    val next = db.queryOne("SELECT MIN(sort_key) AS k FROM pages WHERE notebook_id = ? AND sort_key > ?", p.notebookId, p.sortKey)?.string("k")
+    return SortKey.between(p.sortKey, next)
 }
 
 fun LibretaStore.movePages(ids: List<String>, position: PagePosition) {

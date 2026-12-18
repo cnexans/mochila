@@ -1,13 +1,18 @@
 #!/bin/bash
-# Usage: scripts/review-step.sh [quick|core|full]
+# Usage: scripts/review-step.sh [quick|core|full|check]   (check: only the working-tree check below)
 set -eu
 cd "$(dirname "$0")/.."
 mode=${1:-quick}
-case "$mode" in quick|core|full) ;; *) echo "Expected quick, core or full" >&2; exit 2;; esac
-if [[ -n $(git status --porcelain) ]]; then
+case "$mode" in quick|core|full|check) ;; *) echo "Expected quick, core, full or check" >&2; exit 2;; esac
+# Only the trees this review builds count: lecturas, libreta (consumed by path) and sync (the libreta Android build
+# includes it). Untracked files there (a stray test file would be compiled) block the review; files elsewhere in the
+# repository (docs, screenshots) do not.
+dirty() { git status --porcelain -- . ../libreta ../sync; }
+if [[ -n $(dirty) ]]; then
     echo "Uncommitted changes. Review the working tree before testing a commit." >&2
     exit 1
 fi
+if [[ $mode == check ]]; then echo "Working tree clean (lecturas, libreta, sync)"; exit 0; fi
 head=$(git rev-parse HEAD)
 dir="e2e-artifacts/reviews/$head"
 mkdir -p "$dir"
@@ -60,7 +65,7 @@ case "$mode" in
             run "libreta-$target" make -C ../libreta "$target"
         done ;;
 esac
-if [[ $(git rev-parse HEAD) != "$head" || -n $(git status --porcelain) ]]; then
+if [[ $(git rev-parse HEAD) != "$head" || -n $(dirty) ]]; then
     echo "Working tree changed during review" | tee -a "$out/summary"
     exit 1
 fi

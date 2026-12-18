@@ -1,4 +1,6 @@
 import LibretaCore
+import MochilaSyncCore
+import MochilaSyncUI
 import SwiftUI
 
 /// Modal prompts of the library.
@@ -51,6 +53,8 @@ struct MoveRequest: Identifiable {
 /// The library's sidebar (docs/mockups/Library: Biblioteca, Carpetas, Papelera).
 struct LibrarySidebar: View {
     @Bindable var library: LibraryModel
+    /// «Mis dispositivos» (hidden when the build has no sync service).
+    var sync: SyncAppHost? = nil
     var onPrompt: (LibraryPrompt) -> Void
     var onMove: (MoveRequest) -> Void
 
@@ -86,6 +90,9 @@ struct LibrarySidebar: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Nueva carpeta")
             }
+            if let sync {
+                devicesSection(sync)
+            }
             Section {
                 row(library.trashCount > 0 ? "Papelera · \(library.trashCount)" : "Papelera", systemImage: "trash",
                     id: AccessibilityID.sidebarTrash)
@@ -102,8 +109,26 @@ struct LibrarySidebar: View {
         .accessibilityLabel("Biblioteca")
     }
 
+    /// «Mis dispositivos» between Carpetas and Papelera (docs/2026/12-15-sincronizacion-local/ui/Libreta.html):
+    /// this device with its free space, each paired device with where it is, and «Vincular dispositivo / otro».
+    @ViewBuilder private func devicesSection(_ sync: SyncAppHost) -> some View {
+        let state = sync.service.state
+        Section("Mis dispositivos") {
+            SyncSidebarThisDevice(config: sync.config).tag(LibrarySection.sync(.devices))
+            // Without the OS permission paired devices stay reachable, as on the main screen; only «off» hides them.
+            if SyncRoute.listsDevices(state.consent) {
+                ForEach(state.devices) { d in
+                    SyncSidebarDeviceRow(device: d, paused: state.paused, now: sync.config.now())
+                        .tag(LibrarySection.sync(.status(d.pin.string)))
+                }
+                SyncSidebarPairRow(hasDevices: !state.devices.isEmpty).tag(LibrarySection.sync(.pairing))
+            }
+        }
+    }
+
     private var footer: some View {
-        Text("Biblioteca local de este dispositivo\nSin sincronización · se comparte con .libreta")
+        let state = sync?.service.state
+        return Text(SyncFooter.text(consent: state?.consent, devices: state?.devices.count ?? 0, exportExtension: ".libreta"))
             .scaledFont(11.5, relativeTo: .caption)
             .foregroundStyle(Theme.secondaryText)
             .lineLimit(4)
@@ -137,7 +162,7 @@ struct LibrarySidebar: View {
                 Button("Nueva subcarpeta…") { onPrompt(.newFolder(parentId: node.id)) }
                 Button("Mover a…") { onMove(MoveRequest(item: .folder(node.id))) }
                 Divider()
-                Button("Mover a la Papelera", role: .destructive) { library.trashFolder(node.id) }
+                Button("Mover a la Papelera", role: .destructive) { library.requestTrashFolder(node.id, sync: sync) }
             }
     }
 }
@@ -163,6 +188,35 @@ struct LibraryContentView: View {
     var sidebar: SidebarToggle? = nil
 
     var body: some View {
+        Group {
+            if case .sync(let route) = library.section, let sync = app.sync {
+                syncScreens(sync, route: route)
+            } else {
+                libraryBody
+            }
+        }
+        .sheet(item: $library.folderPendingTrash) { pending in
+            SyncSubtreeSheet(pending: pending, onCancel: { library.folderPendingTrash = nil }) {
+                library.folderPendingTrash = nil
+                library.trashFolder(pending.id)
+            }
+        }
+    }
+
+    /// «Mis dispositivos», pairing, «Qué sincronizar» and a device's status (MochilaSyncUI) in the main area.
+    private func syncScreens(_ sync: SyncAppHost, route: SyncRoute) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if sidebar != nil {
+                HStack { sidebarButton; Spacer() }.padding(.horizontal, 24).padding(.top, 8)
+            }
+            SyncScreen(service: sync.service, config: sync.config,
+                       route: Binding(get: { route }, set: { library.section = .sync($0) }))
+        }
+        .background(Theme.libraryBackground)
+        .tint(Theme.accent)
+    }
+
+    private var libraryBody: some View {
         VStack(spacing: 0) {
             header
             Divider().overlay(Theme.border)
@@ -319,7 +373,9 @@ struct LibraryContentView: View {
                         Button("Renombrar…") { onPrompt(.renameFolder(id: item.folder.id, title: item.folder.title)) }
                         Button("Mover a…") { onMove(MoveRequest(item: .folder(item.folder.id))) }
                         Divider()
-                        Button("Mover a la Papelera", role: .destructive) { library.trashFolder(item.folder.id) }
+                        Button("Mover a la Papelera", role: .destructive) {
+                            library.requestTrashFolder(item.folder.id, sync: app.sync)
+                        }
                     }
                 }
                 Button(action: onImportPDF) {
@@ -546,9 +602,12 @@ struct TrashView: View {
             }
     }
 
+    /// Synchronized deletions: listed once, in the sync section (review fix 3).
+    private var syncTrashed: Set<String> { app.sync?.syncTrashed(in: library.trash) ?? [] }
+
     private func perform(_ c: TrashConfirmation) {
         switch c.action {
-        case .empty: library.emptyTrash()
+        case .empty: library.emptyTrash(keeping: syncTrashed)
         case .notebook(let id): library.deleteNotebookForever(id)
         case .folder(let id): library.deleteFolderForever(id)
         case .page(let id): library.deletePagesForever([id])
@@ -557,23 +616,27 @@ struct TrashView: View {
     }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        let trash = library.trash.hiding(syncTrashed)
+        return VStack(alignment: .leading, spacing: 18) {
             HStack {
                 Text("Lo que está en la Papelera se elimina definitivamente a los 30 días.")
                     .scaledFont(12.5, relativeTo: .subheadline).foregroundStyle(Theme.secondaryText)
                 Spacer()
-                if library.trashCount > 0 {
-                    Button("Vaciar Papelera", role: .destructive) { confirming = .emptyTrash(count: library.trashCount) }
+                if trash.count > 0 {
+                    Button("Vaciar Papelera", role: .destructive) { confirming = .emptyTrash(count: trash.count) }
                         .accessibilityIdentifier(AccessibilityID.trashEmpty)
                 }
             }
-            if library.trashCount == 0 {
+            if let sync = app.sync, sync.service.state.consent == .on {
+                SyncTrashSection(service: sync.service, config: sync.config)
+            }
+            if trash.count == 0 && (app.sync?.service.state.trash.isEmpty ?? true) {
                 Text("La Papelera está vacía").foregroundStyle(Theme.secondaryText).padding(.top, 40)
             }
-            if !library.trash.notebooks.isEmpty {
+            if !trash.notebooks.isEmpty {
                 Text("Libretas").font(.headline)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 140, maximum: 180), spacing: 20, alignment: .top)], alignment: .leading, spacing: 22) {
-                    ForEach(library.trash.notebooks) { nb in
+                    ForEach(trash.notebooks) { nb in
                         VStack(alignment: .leading, spacing: 6) {
                             NotebookCoverView(notebook: nb, firstPage: nil, width: 140, service: app.thumbnails).opacity(0.8)
                             Text(nb.title).scaledFont(13, weight: .medium, relativeTo: .subheadline).lineLimit(2)
@@ -595,9 +658,9 @@ struct TrashView: View {
                     }
                 }
             }
-            if !library.trash.folders.isEmpty {
+            if !trash.folders.isEmpty {
                 Text("Carpetas").font(.headline)
-                ForEach(library.trash.folders) { f in
+                ForEach(trash.folders) { f in
                     HStack {
                         Label(f.title, systemImage: "folder")
                         if let purge = LibraryFormat.purge(deletedAt: f.deletedAt) {
@@ -642,6 +705,33 @@ struct TrashView: View {
                 }
             }
         }
+    }
+}
+
+/// The subtree explanation before a synchronized folder goes to the Papelera (a sheet so the buttons carry
+/// identifiers on macOS).
+struct SyncSubtreeSheet: View {
+    let pending: SyncFolderTrash
+    let onCancel: () -> Void
+    let onConfirm: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(pending.title).font(.title3.bold()).accessibilityAddTraits(.isHeader)
+            Text(pending.message).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button("Cancelar", action: onCancel)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier(SyncAccessibilityID.subtreeCancel)
+                Button("Mover a la Papelera", role: .destructive, action: onConfirm)
+                    .buttonStyle(.borderedProminent)
+                    .tint(.red)
+                    .accessibilityIdentifier(SyncAccessibilityID.subtreeConfirm)
+            }
+        }
+        .padding(24)
+        .frame(minWidth: 320, idealWidth: 440)
     }
 }
 

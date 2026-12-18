@@ -1,0 +1,103 @@
+{
+  "about": "Receiver space estimates (RFC «Space reservation», WIRE «Planning and receipts» 1). Labels: an object hash is SHA-256('object:'+label), a plan UUID is the first 32 hex digits of SHA-256('plan:'+label) formatted 8-4-4-4-12. apply is [scratchBytes, finalCopyBytes, journalBytes] with null for an unknown bound. capacity is [downloadMB, peakMB, freeMB, ready]. MB = 10^6 bytes; costs round up, free space rounds down; ready uses exact bytes.",
+  "safetyReserveBytes": 5000000,
+  "rounding": [
+    [0, 0, 0],
+    [1, 1, 0],
+    [999999, 1, 0],
+    [1000000, 1, 1],
+    [1000001, 2, 1],
+    [50000001, 51, 50],
+    [-5, 0, 0],
+    [9007199254740991, 9007199255, 9007199254]
+  ],
+  "selectionPeakAbout": "The selection screen before any plan: rows are [selectedDownloadBytes, peakBytes]. Nothing selected needs nothing; otherwise twice the download (staged copy plus final copy) plus the safety reserve. Both languages use SyncCapacityEstimate.selectionPeak.",
+  "selectionPeak": [
+    [0, 0],
+    [1, 5000002],
+    [25000000, 55000000],
+    [1000000000, 2005000000]
+  ],
+  "scenarios": [
+    {
+      "name": "prd-60-free-50-download-70-peak",
+      "freeBytes": 60000000,
+      "held": {},
+      "plans": [
+        {"plan": "a", "objects": [["a-pdf", 25000000], ["a-manifest", 5000000]], "apply": [10000000, 0, 3000000]},
+        {"plan": "b", "objects": [["b-pdf", 20000000]], "apply": [4000000, 0, 2000000]}
+      ],
+      "expect": {"downloadBytes": 50000000, "peakBytes": 70000000, "measured": true, "ready": false, "deficitBytes": 10000000, "capacity": [50, 70, 60, false]},
+      "fit": {"admitted": ["a"], "deferred": ["b"]}
+    },
+    {
+      "name": "prd-after-dropping-one-document",
+      "freeBytes": 60000000,
+      "held": {},
+      "plans": [
+        {"plan": "a", "objects": [["a-pdf", 25000000], ["a-manifest", 5000000]], "apply": [10000000, 0, 3000000]}
+      ],
+      "expect": {"downloadBytes": 30000000, "peakBytes": 48000000, "measured": true, "ready": true, "deficitBytes": 0, "capacity": [30, 48, 60, true]},
+      "fit": {"admitted": ["a"], "deferred": []}
+    },
+    {
+      "name": "dedup-across-plans-and-verified-prefix",
+      "freeBytes": 35000000,
+      "held": {"shared-pdf": 15000000, "b-record": 1000},
+      "plans": [
+        {"plan": "a", "objects": [["shared-pdf", 40000000], ["a-record", 1000001]], "apply": [0, 0, 0]},
+        {"plan": "b", "objects": [["shared-pdf", 40000000], ["b-record", 1000]], "apply": [2000000, 1500000, 500000]}
+      ],
+      "expect": {"downloadBytes": 26000001, "peakBytes": 35000001, "measured": true, "ready": false, "deficitBytes": 1, "capacity": [27, 36, 35, false]},
+      "fit": {"admitted": ["a"], "deferred": ["b"]}
+    },
+    {
+      "name": "unknown-bound-blocks",
+      "freeBytes": 1000000000,
+      "held": {},
+      "plans": [
+        {"plan": "a", "objects": [["a-pdf", 1000]], "apply": [null, 0, 0]}
+      ],
+      "expect": {"downloadBytes": 1000, "peakBytes": 5001000, "measured": false, "ready": false, "deficitBytes": 0, "capacity": [1, 6, 1000, false]},
+      "fit": {"admitted": [], "deferred": ["a"]}
+    },
+    {
+      "name": "everything-held",
+      "freeBytes": 6000000,
+      "held": {"a-pdf": 2000000},
+      "plans": [
+        {"plan": "a", "objects": [["a-pdf", 2000000]], "apply": [0, 0, 0]}
+      ],
+      "expect": {"downloadBytes": 0, "peakBytes": 5000000, "measured": true, "ready": true, "deficitBytes": 0, "capacity": [0, 5, 6, true]},
+      "fit": {"admitted": ["a"], "deferred": []}
+    },
+    {
+      "name": "empty-batch",
+      "freeBytes": 0,
+      "held": {},
+      "plans": [],
+      "expect": {"downloadBytes": 0, "peakBytes": 0, "measured": true, "ready": true, "deficitBytes": 0, "capacity": [0, 0, 0, true]},
+      "fit": {"admitted": [], "deferred": []}
+    },
+    {
+      "name": "ready-from-exact-bytes-not-rounded-mb",
+      "freeBytes": 69600000,
+      "held": {},
+      "plans": [
+        {"plan": "a", "objects": [["x", 64500000]], "apply": [0, 0, 0]}
+      ],
+      "expect": {"downloadBytes": 64500000, "peakBytes": 69500000, "measured": true, "ready": true, "deficitBytes": 0, "capacity": [65, 70, 69, true]},
+      "fit": {"admitted": ["a"], "deferred": []}
+    },
+    {
+      "name": "one-byte-short",
+      "freeBytes": 69499999,
+      "held": {},
+      "plans": [
+        {"plan": "a", "objects": [["x", 64500000]], "apply": [0, 0, 0]}
+      ],
+      "expect": {"downloadBytes": 64500000, "peakBytes": 69500000, "measured": true, "ready": false, "deficitBytes": 1, "capacity": [65, 70, 69, false]},
+      "fit": {"admitted": [], "deferred": ["a"]}
+    }
+  ]
+}

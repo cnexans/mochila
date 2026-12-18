@@ -27,6 +27,13 @@ import java.nio.channels.FileChannel
  * decoder ([TiffImageDecoder]) and an SVG one ([SvgImageDecoderFactory]) to the platform's.
  */
 class LienzoApplication : Application(), ImageLoaderFactory {
+    override fun onCreate() {
+        super.onCreate()
+        // Sync between the user's devices: builds the controller and its lifecycle hooks for every entry point (the
+        // share sheet included); nothing runs until consent.
+        dev.lienzo.app.sync.SyncServices.start(this)
+    }
+
     override fun newImageLoader(): ImageLoader = ImageDecoders.imageLoader(this)
 }
 

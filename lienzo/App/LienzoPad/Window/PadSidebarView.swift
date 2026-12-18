@@ -1,13 +1,18 @@
 import LienzoCore
+import MochilaSyncUI
 import SwiftUI
 
 /// Sidebar: board tree with disclosure (ancestors of the current board expand), selection = current
 /// board, "Nuevo tablero", per-board menu (open, new sub-board, rename, copy link, export, delete)
-/// and the "Mapa de tableros", with the footer that says the library is local to this iPad (no sync
-/// in stage 1: content moves as `.lienzo` files). Boards can be dragged onto the canvas (reference card).
+/// and the "Mapa de tableros", with the footer that says the library is local to this iPad and how it syncs
+/// («Mis dispositivos»; `.lienzo` files otherwise). Boards can be dragged onto the canvas (reference card).
 struct PadSidebarView: View {
-    /// Footer under the board map (iPad mockup).
-    static let libraryFooter = "Biblioteca local de este iPad · Sin sync hasta la etapa 2 · se comparte con .lienzo"
+    /// Footer under the board map (iPad mockup), by sync state.
+    static func libraryFooter(_ host: SyncAppHost?) -> String {
+        let state = host?.service.state
+        return SyncFooter.text(consent: state?.consent, devices: state?.devices.count ?? 0, exportExtension: ".lienzo")
+            .replacingOccurrences(of: "este dispositivo\n", with: "este iPad · ")
+    }
 
     @Environment(AppModel.self) private var app
     @State private var expanded: Set<String> = []
@@ -20,6 +25,9 @@ struct PadSidebarView: View {
                 ForEach(tree) { node in
                     PadSidebarNode(node: node, expanded: $expanded)
                 }
+            }
+            if let host = app.sync {
+                SyncSidebarSection(host: host)
             }
         }
         .listStyle(.sidebar)
@@ -41,7 +49,7 @@ struct PadSidebarView: View {
             VStack(alignment: .leading, spacing: 6) {
                 BoardMapView()
                 Label {
-                    Text(Self.libraryFooter)
+                    Text(Self.libraryFooter(app.sync))
                 } icon: {
                     Image(systemName: "ipad.landscape")
                 }
@@ -53,19 +61,19 @@ struct PadSidebarView: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
+            // Opaque: once the board list outgrows the column («Papelera» scrolled under the inset), its rows showed
+            // through the transparent inset over the «Mapa de tableros» header.
+            .background(.bar)
         }
+        // The software keyboard (the pairing screen's QR field, a board title) must not squeeze the sidebar column:
+        // with it the board map and footer inset rode up over «Mis dispositivos» and «Papelera».
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .onAppear { expandForCurrentBoard(initial: true) }
         .onChange(of: app.navigation.currentBoardId) { _, _ in expandForCurrentBoard(initial: false) }
     }
 
     private var selection: Binding<String?> {
-        Binding(
-            get: { app.navigation.currentBoardId },
-            set: { id in
-                guard let id, id != app.navigation.currentBoardId else { return }
-                app.navigate(to: id)
-            }
-        )
+        Binding(get: { app.sidebarSelection }, set: { app.sidebarSelection = $0 })
     }
 
     private func expandForCurrentBoard(initial: Bool) {

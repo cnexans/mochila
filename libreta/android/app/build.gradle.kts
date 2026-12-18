@@ -1,5 +1,6 @@
-// :app — Libreta for Android (Compose, Material 3). Stage 1: local only — the one network access is the consented
-// one-time download of the handwriting model (docs/SPEC.md "Escritura a texto").
+// :app — Libreta for Android (Compose, Material 3). The network serves two consented things only: the one-time download
+// of the handwriting model (docs/SPEC.md "Escritura a texto") and sync between the user's own devices on the local
+// network («Mis dispositivos», package `sync`), off until the user turns it on.
 // The library lives in the app's private storage (filesDir/libreta); notebooks travel as .libreta files, PDFs and
 // images through the system pickers and the share sheet. See docs/SPEC.md and docs/ANDROID_NOTES.md ("App").
 import com.android.build.api.variant.AndroidComponentsExtension
@@ -19,8 +20,8 @@ android {
         // Android 14+ (docs/SPEC.md); the Kotlin core needs API 26+ (docs/ANDROID_NOTES.md).
         minSdk = 34
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -48,6 +49,8 @@ android {
     // Swift CLI for the cross-platform round trip (`make e2e-android` writes it into build/cli-fixture) ships with the
     // instrumented tests.
     sourceSets["androidTest"].assets.srcDir(rootProject.projectDir.resolve("../conformance"))
+    // The device side of the sync e2e harness (sync/e2e/android, `make -C sync e2e`), shared by Libreta and Lienzo.
+    sourceSets["androidTest"].java.srcDir(rootProject.projectDir.resolve("../../sync/e2e/android"))
     sourceSets["androidTest"].assets.srcDir(layout.buildDirectory.dir("cli-fixture"))
     // The list of corpus directories, so ConformanceOnDeviceTest notices one it does not run.
     sourceSets["androidTest"].assets.srcDir(layout.buildDirectory.dir("conformance-index"))
@@ -139,10 +142,25 @@ dependencies {
     // (the app's only network access). ML Kit's usage logging is cut off: the manifest unregisters the transport
     // backend (CCT), so its events have nowhere to go and are dropped (NoNetworkTest checks it).
     implementation(libs.mlkit.digital.ink)
+    // Sync between personal devices (docs/2026/12-15-sincronizacion-local, sync/CONTRACTS.md): the engine contracts and
+    // FakeSyncService from sync/android (composite build). The UI lives in the app's `sync` package.
+    implementation("dev.mochila:sync-core")
+    // The real SyncController (dev.mochila:sync-net, shared with the other app): the Libreta adapter (:sync), JSSE TLS and pairing (sync-net), and NSD,
+    // AndroidKeyStore, StatFs and ProcessLifecycleOwner (sync-android). Only the `sync` package uses them
+    // (NetworkSourceTest); nothing runs before the user turns sync on.
+    implementation(project(":sync"))
+    implementation("dev.mochila:sync-net")
+    implementation("dev.mochila:sync-android")
+    // Pairing QR: drawn with ZXing core, scanned with CameraX and decoded with ZXing (THIRD_PARTY_NOTICES.md).
+    implementation(libs.zxing.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 
     androidTestImplementation(testFixtures(project(":core")))
     androidTestImplementation(libs.androidx.test.runner)

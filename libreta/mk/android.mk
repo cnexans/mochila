@@ -13,6 +13,10 @@
 # Gradle runs with Android Studio's JDK and the user's SDK (override JAVA_HOME / ANDROID_HOME); every test library
 # is temporary (LIBRETA_HOME = mktemp -d, and the tests make their own).
 
+# Gradle runs one at a time per checkout (sync/android is an included build of every Android build here):
+# scripts/gradle-lock.sh, a mkdir lock like the GUI lock. Override with GRADLE_LOCK= to run unlocked.
+GRADLE_LOCK ?= $(abspath $(CURDIR)/../scripts/gradle-lock.sh)
+
 .PHONY: android e2e-android e2e-android-only android-real-pdf perf-android android-core conformance-kotlin
 
 E2E_EXTRA += e2e-android
@@ -25,7 +29,7 @@ ANDROID_ENV        = JAVA_HOME="$${JAVA_HOME:-$(ANDROID_JAVA_HOME)}" ANDROID_HOM
 android-core:
 	@home="$$(mktemp -d -t libreta-android-core)"; \
 	trap 'rm -rf "$$home"' EXIT; \
-	cd android && LIBRETA_HOME="$$home" LIBRETA_CLI= $(ANDROID_ENV) ./gradlew --console=plain -q :core:build :core:test --rerun && \
+	cd android && LIBRETA_HOME="$$home" LIBRETA_CLI= $(ANDROID_ENV) $(GRADLE_LOCK) ./gradlew --console=plain -q :core:build :core:test --rerun && \
 	echo "android-core: OK (:core compiled and tested)"
 
 # The Swift CLI (debug build) is what the Kotlin cross-checks talk to; LIBRETA_CLI hands it to :core:test.
@@ -34,7 +38,7 @@ conformance-kotlin:
 	@home="$$(mktemp -d -t libreta-conformance-kotlin)"; \
 	trap 'rm -rf "$$home"' EXIT; \
 	cli="$$($(SWIFT) build --show-bin-path)/libreta"; \
-	test -x "$$cli" && cd android && LIBRETA_HOME="$$home" LIBRETA_CLI="$$cli" $(ANDROID_ENV) ./gradlew --console=plain -q :core:test --rerun && \
+	test -x "$$cli" && cd android && LIBRETA_HOME="$$home" LIBRETA_CLI="$$cli" $(ANDROID_ENV) $(GRADLE_LOCK) ./gradlew --console=plain -q :core:test --rerun && \
 	echo "conformance-kotlin: OK (Kotlin runner + Swift CLI cross-checks)"
 
 # e2e-android, step by step:
@@ -68,7 +72,7 @@ ANDROID_WITH_EMULATOR = "$(ANDROID_DIR)/app/scripts/with-emulator.sh" $(ANDROID_
 	"$(ANDROID_AVD)" $(ANDROID_EMU_PORT) "$(ANDROID_DIR)" "$(ARTIFACTS)"
 
 android:
-	cd android && $(ANDROID_ENV) ./gradlew --console=plain :app:assembleDebug :app:testDebugUnitTest
+	cd android && $(ANDROID_ENV) $(GRADLE_LOCK) ./gradlew --console=plain :app:assembleDebug :app:testDebugUnitTest
 	@"$(ANDROID_DIR)/app/scripts/test-emulator-lock.sh" >/dev/null || "$(ANDROID_DIR)/app/scripts/test-emulator-lock.sh"
 	@echo "android: OK (APK: android/app/build/outputs/apk/debug/app-debug.apk)"
 
@@ -80,11 +84,11 @@ e2e-android:
 	echo "CLI fixture: $(ANDROID_FIXTURE)"
 	@home="$$(mktemp -d -t libreta-android)"; \
 	trap 'rm -rf "$$home"' EXIT; \
-	cd android && LIBRETA_HOME="$$home" LIBRETA_CLI= $(ANDROID_ENV) ./gradlew --console=plain \
+	cd android && LIBRETA_HOME="$$home" LIBRETA_CLI= $(ANDROID_ENV) $(GRADLE_LOCK) ./gradlew --console=plain \
 		:core:test :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
 	@# A stale export from an earlier run must not pass the round-trip checks below.
 	@if [ -d "$(ANDROID_TEST_OUTPUT)" ]; then find "$(ANDROID_TEST_OUTPUT)" -name 'android-*' -type f -delete; fi
-	@cd "$(ANDROID_DIR)" && $(ANDROID_ENV) $(ANDROID_WITH_EMULATOR) -- ./gradlew --console=plain :app:connectedCheck
+	@cd "$(ANDROID_DIR)" && $(ANDROID_ENV) $(ANDROID_WITH_EMULATOR) -- $(GRADLE_LOCK) ./gradlew --console=plain :app:connectedCheck
 	@cli="$$($(SWIFT) build --show-bin-path)/libreta"; \
 	export="$$(find "$(ANDROID_TEST_OUTPUT)" -name android-export.libreta -type f | head -1)"; \
 	roundtrip="$$(find "$(ANDROID_TEST_OUTPUT)" -name android-roundtrip.libreta -type f | head -1)"; \
@@ -103,8 +107,8 @@ ANDROID_TEST_CLASS ?=
 e2e-android-only:
 	@test -x $(ANDROID_EMULATOR) || { echo "Android emulator not found (ANDROID_HOME / $(ANDROID_SDK))"; exit 1; }
 	@test -n "$(ANDROID_TEST_CLASS)" || { echo "usage: make e2e-android-only ANDROID_TEST_CLASS=dev.libreta.app.TextTest"; exit 2; }
-	cd android && $(ANDROID_ENV) ./gradlew --console=plain -q :app:assembleDebug :app:assembleDebugAndroidTest
-	@cd "$(ANDROID_DIR)" && $(ANDROID_ENV) $(ANDROID_WITH_EMULATOR) -- ./gradlew --console=plain :app:connectedDebugAndroidTest \
+	cd android && $(ANDROID_ENV) $(GRADLE_LOCK) ./gradlew --console=plain -q :app:assembleDebug :app:assembleDebugAndroidTest
+	@cd "$(ANDROID_DIR)" && $(ANDROID_ENV) $(ANDROID_WITH_EMULATOR) -- $(GRADLE_LOCK) ./gradlew --console=plain :app:connectedDebugAndroidTest \
 		-Pandroid.testInstrumentationRunnerArguments.class="$(ANDROID_TEST_CLASS)"
 
 # A real PDF (never in the repository) imported through the app on the same AVD (RealPdfOnDeviceTest): pushed to
@@ -116,10 +120,10 @@ REAL_PDF_BUDGET ?= 60
 android-real-pdf:
 	@test -x $(ANDROID_EMULATOR) || { echo "Android emulator not found (ANDROID_HOME / $(ANDROID_SDK))"; exit 1; }
 	@test -f "$(REAL_PDF)" || { echo "usage: make android-real-pdf REAL_PDF=/path/book.pdf REAL_PDF_WORDS=\"palabra,otra\""; exit 2; }
-	cd android && $(ANDROID_ENV) ./gradlew --console=plain -q :app:assembleDebug :app:assembleDebugAndroidTest
+	cd android && $(ANDROID_ENV) $(GRADLE_LOCK) ./gradlew --console=plain -q :app:assembleDebug :app:assembleDebugAndroidTest
 	@cd "$(ANDROID_DIR)" && $(ANDROID_ENV) $(ANDROID_WITH_EMULATOR) -- sh -c '\
 		$(ANDROID_ADB) -s "$$ANDROID_SERIAL" push "$$1" /data/local/tmp/libreta-real.pdf >/dev/null || exit 1; \
-		./gradlew --console=plain :app:connectedDebugAndroidTest \
+		$(GRADLE_LOCK) ./gradlew --console=plain :app:connectedDebugAndroidTest \
 			-Pandroid.testInstrumentationRunnerArguments.class=dev.libreta.app.RealPdfOnDeviceTest \
 			-Pandroid.testInstrumentationRunnerArguments.libreta.realPdf=/data/local/tmp/libreta-real.pdf \
 			"-Pandroid.testInstrumentationRunnerArguments.libreta.realPdfWords=$$2" \
@@ -137,9 +141,9 @@ ANDROID_PERF_GPU ?= host
 
 perf-android:
 	@test -x $(ANDROID_EMULATOR) || { echo "Android emulator not found (ANDROID_HOME / $(ANDROID_SDK))"; exit 1; }
-	cd android && $(ANDROID_ENV) ./gradlew --console=plain -q :app:assembleDebug :app:assembleDebugAndroidTest
+	cd android && $(ANDROID_ENV) $(GRADLE_LOCK) ./gradlew --console=plain -q :app:assembleDebug :app:assembleDebugAndroidTest
 	@if [ -d "$(ANDROID_TEST_OUTPUT)" ]; then find "$(ANDROID_TEST_OUTPUT)" -name 'perf-android.json' -type f -delete; fi
-	@cd "$(ANDROID_DIR)" && $(ANDROID_ENV) ANDROID_EMU_GPU="$(ANDROID_PERF_GPU)" $(ANDROID_WITH_EMULATOR) -- ./gradlew --console=plain :app:connectedDebugAndroidTest \
+	@cd "$(ANDROID_DIR)" && $(ANDROID_ENV) ANDROID_EMU_GPU="$(ANDROID_PERF_GPU)" $(ANDROID_WITH_EMULATOR) -- $(GRADLE_LOCK) ./gradlew --console=plain :app:connectedDebugAndroidTest \
 		-Pandroid.testInstrumentationRunnerArguments.class=dev.libreta.app.PerfTest \
 		-Pandroid.testInstrumentationRunnerArguments.libreta.perf=1 \
 		-Pandroid.testInstrumentationRunnerArguments.libreta.gpu="$(ANDROID_PERF_GPU)"

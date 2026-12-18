@@ -7,6 +7,10 @@ import androidx.compose.foundation.clickable
 import dev.libreta.core.notebook
 import dev.libreta.core.page
 import dev.libreta.core.pages
+import dev.libreta.core.deleteFolderForever
+import dev.libreta.core.deleteNotebookForever
+import dev.libreta.core.deletePagesForever
+import dev.libreta.core.trash
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,6 +55,15 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.QrCode2
+import dev.libreta.app.sync.QrScanner
+import dev.libreta.app.sync.SyncContent
+import dev.libreta.app.sync.SyncRoute
+import dev.libreta.app.sync.SyncServices
+import dev.libreta.app.sync.SyncText
+import dev.mochila.sync.Sha256Hex
+import dev.mochila.sync.SyncConsentState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -108,7 +121,8 @@ private sealed class LibraryDialog {
     data class MoveFolder(val folder: Folder) : LibraryDialog()
     data class Cover(val notebook: Notebook) : LibraryDialog()
     data class Export(val notebook: Notebook) : LibraryDialog()
-    data class EmptyTrash(val count: Int) : LibraryDialog()
+    /** `keep`: synchronized deletions, listed in the sync section, which keep their retention (review fix 3). */
+    data class EmptyTrash(val count: Int, val keep: Set<String> = emptySet()) : LibraryDialog()
     /** «Eliminar» on a Papelera row: a permanent deletion, confirmed first (as on Mac and iPad). */
     data class DeleteForever(val confirmation: TrashConfirmation, val delete: () -> Unit) : LibraryDialog()
 }
@@ -187,6 +201,8 @@ fun LibraryScreen(vm: AppViewModel, host: AppHost, snackbar: SnackbarHostState) 
                         if (!wide) IconButton({ scope.launch { drawer.open() } }) { Icon(Icons.Outlined.Menu, "Menú de la biblioteca") }
                     },
                     actions = {
+                        // «Mis dispositivos» has nothing to search or sort.
+                        if (state.filter.isSync) return@TopAppBar
                         if (searching) {
                             IconButton({ searchOpen = false; vm.search("") }, Modifier.testTag("library.closeSearch")) { Icon(Icons.Outlined.Close, "Cerrar búsqueda") }
                         } else {
@@ -197,7 +213,7 @@ fun LibraryScreen(vm: AppViewModel, host: AppHost, snackbar: SnackbarHostState) 
                 )
             },
             floatingActionButton = {
-                if (state.filter != LibraryFilter.Trash) NewMenu(
+                if (state.filter != LibraryFilter.Trash && !state.filter.isSync) NewMenu(
                     onNotebook = { dialog = LibraryDialog.NewNotebook },
                     onFolder = { dialog = LibraryDialog.NewFolder },
                     onPdf = host.importPdf,
@@ -215,6 +231,10 @@ fun LibraryScreen(vm: AppViewModel, host: AppHost, snackbar: SnackbarHostState) 
                 when {
                     state.query.isNotBlank() -> SearchResults(vm, state.hits)
                     state.filter == LibraryFilter.Trash -> TrashView(vm, state) { dialog = it }
+                    state.filter.isSync -> SyncContent(
+                        vm.sync, syncRoute(state.filter), onNavigate = { vm.show(syncFilter(it)) },
+                        scanner = { onText, onCancel -> QrScanner(onText, onCancel) }, decodeQr = SyncServices::decodeQr,
+                    )
                     else -> NotebookGrid(vm, state, host, onDialog = { dialog = it })
                 }
             }
@@ -271,7 +291,7 @@ fun LibraryScreen(vm: AppViewModel, host: AppHost, snackbar: SnackbarHostState) 
         }
         is LibraryDialog.Export -> ExportNotebookDialog(vm, host, d.notebook) { dialog = null }
         is LibraryDialog.EmptyTrash -> TrashConfirmation.emptyTrash(d.count).let { c ->
-            ConfirmDialog(c.title, c.message, c.button, onDismiss = { dialog = null }, destructive = true) { dialog = null; vm.emptyTrash() }
+            ConfirmDialog(c.title, c.message, c.button, onDismiss = { dialog = null }, destructive = true) { dialog = null; vm.emptyTrash(d.keep) }
         }
         is LibraryDialog.DeleteForever -> ConfirmDialog(
             d.confirmation.title, d.confirmation.message, d.confirmation.button, onDismiss = { dialog = null }, destructive = true,
@@ -282,13 +302,27 @@ fun LibraryScreen(vm: AppViewModel, host: AppHost, snackbar: SnackbarHostState) 
 
 /** Where Back goes from the library's current filter: a folder's parent folder, else «Todas las libretas». */
 internal fun parentFilter(state: LibraryState): LibraryFilter {
+    if (state.filter == LibraryFilter.Pair || state.filter is LibraryFilter.Device) return LibraryFilter.Devices
     val folderId = (state.filter as? LibraryFilter.InFolder)?.folderId ?: return LibraryFilter.All
     val parent = state.folders.firstOrNull { it.id == folderId }?.parentId ?: return LibraryFilter.All
     return if (state.folders.any { it.id == parent }) LibraryFilter.InFolder(parent) else LibraryFilter.All
 }
 
+internal fun syncRoute(filter: LibraryFilter): SyncRoute = when (filter) {
+    LibraryFilter.Pair -> SyncRoute.Pair
+    is LibraryFilter.Device -> SyncRoute.Device(Sha256Hex(filter.pin))
+    else -> SyncRoute.Devices
+}
+
+internal fun syncFilter(route: SyncRoute): LibraryFilter = when (route) {
+    SyncRoute.Pair -> LibraryFilter.Pair
+    is SyncRoute.Device -> LibraryFilter.Device(route.pin.value)
+    SyncRoute.Devices -> LibraryFilter.Devices
+}
+
 @Composable
 private fun LibraryDrawer(state: LibraryState, vm: AppViewModel, onPick: (LibraryFilter) -> Unit) {
+    val sync by vm.sync.state.collectAsState()
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp).testTag("library.drawer")) {
         item {
             Text("Biblioteca", Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium)
@@ -321,6 +355,49 @@ private fun LibraryDrawer(state: LibraryState, vm: AppViewModel, onPick: (Librar
             )
         }
         item {
+            // «Mis dispositivos» between Carpetas and Papelera, as in the prototype and the Apple sidebar: this device
+            // with its free space, each paired device with its status, and «Vincular dispositivo / otro».
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            NavigationDrawerItem(
+                label = { Text(SyncText.TITLE) },
+                selected = state.filter == LibraryFilter.Devices,
+                onClick = { onPick(LibraryFilter.Devices) },
+                icon = { Icon(Icons.Outlined.Devices, null) },
+                modifier = Modifier.testTag("drawer.devices"),
+            )
+            NavigationDrawerItem(
+                label = {
+                    Column {
+                        Text(SyncText.THIS_DEVICE)
+                        Text(SyncText.freeSpace(remember { vm.store.location.root.usableSpace }), style = MaterialTheme.typography.bodySmall)
+                    }
+                },
+                selected = false,
+                onClick = { onPick(LibraryFilter.Devices) },
+                modifier = Modifier.padding(start = 16.dp).testTag("drawer.thisDevice"),
+            )
+            if (sync.consent == SyncConsentState.ON) {
+                for (d in sync.devices) {
+                    NavigationDrawerItem(
+                        label = {
+                            Column {
+                                Text(d.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(SyncText.sidebarDetail(d, sync.paused, System.currentTimeMillis()), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        },
+                        selected = (state.filter as? LibraryFilter.Device)?.pin == d.pin.value,
+                        onClick = { onPick(LibraryFilter.Device(d.pin.value)) },
+                        modifier = Modifier.padding(start = 16.dp).testTag("drawer.device.${d.pin.value}"),
+                    )
+                }
+            }
+            NavigationDrawerItem(
+                label = { Text(if (sync.devices.isEmpty()) SyncText.PAIR else SyncText.PAIR_ANOTHER) },
+                selected = state.filter == LibraryFilter.Pair,
+                onClick = { onPick(if (sync.consent == SyncConsentState.ON) LibraryFilter.Pair else LibraryFilter.Devices) },
+                icon = { Icon(Icons.Outlined.QrCode2, null) },
+                modifier = Modifier.testTag("drawer.pair"),
+            )
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             NavigationDrawerItem(
                 label = { Text(if (state.trashCount > 0) "Papelera · ${state.trashCount}" else "Papelera") },
@@ -329,8 +406,8 @@ private fun LibraryDrawer(state: LibraryState, vm: AppViewModel, onPick: (Librar
                 modifier = Modifier.testTag("drawer.trash"),
             )
             Text(
-                "Biblioteca local de este dispositivo\nSin sincronización · se comparte con .libreta",
-                Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                SyncText.footer(sync),
+                Modifier.padding(16.dp).testTag("drawer.syncFooter"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -432,7 +509,15 @@ private fun FolderTile(vm: AppViewModel, entry: FolderEntry, onDialog: (LibraryD
         DropdownMenu(menu, { menu = false }) {
             DropdownMenuItem({ Text("Renombrar") }, { menu = false; onDialog(LibraryDialog.RenameFolder(entry.folder)) })
             DropdownMenuItem({ Text("Mover a…") }, { menu = false; onDialog(LibraryDialog.MoveFolder(entry.folder)) })
-            DropdownMenuItem({ Text("Mover a la Papelera") }, { menu = false; vm.trashFolder(entry.folder.id) })
+            DropdownMenuItem({ Text("Mover a la Papelera") }, {
+                menu = false
+                if (dev.libreta.app.sync.SyncServices.isSynced(entry.folder.id, vm.sync)) {
+                    val (title, message) = dev.libreta.app.sync.SyncStateText.subtreeDeletion(entry.folder.title, entry.notebookCount)
+                    onDialog(LibraryDialog.DeleteForever(TrashConfirmation(title, message, "Mover a la Papelera")) { vm.trashFolder(entry.folder.id) })
+                } else {
+                    vm.trashFolder(entry.folder.id)
+                }
+            })
         }
     }
 }
@@ -514,9 +599,17 @@ private fun SearchResults(vm: AppViewModel, hits: List<SearchHit>) {
  */
 @Composable
 private fun TrashView(vm: AppViewModel, state: LibraryState, onDialog: (LibraryDialog) -> Unit) {
-    val trash = state.trash
+    val synced by vm.sync.state.collectAsState()
+    // Synchronized deletions are listed once, in the sync section (review fix 3).
+    val keep = remember(state.trash, synced) { state.trash?.let { dev.libreta.app.sync.SyncServices.syncTrashed(it, synced) } ?: emptySet() }
+    val trash = state.trash?.let { TrashPages.hiding(it, keep) }
     if (trash == null || trash.folders.isEmpty() && trash.notebooks.isEmpty() && trash.pages.isEmpty()) {
-        Text("La Papelera está vacía", Modifier.padding(24.dp).testTag("trash.empty"), style = MaterialTheme.typography.bodyLarge)
+        Column(Modifier.padding(16.dp)) {
+            if (synced.consent == dev.mochila.sync.SyncConsentState.ON) dev.libreta.app.sync.SyncTrashSection(vm.sync)
+            if (synced.trash.isEmpty()) {
+                Text("La Papelera está vacía", Modifier.padding(8.dp, 24.dp).testTag("trash.empty"), style = MaterialTheme.typography.bodyLarge)
+            }
+        }
         return
     }
     val count = trash.folders.size + trash.notebooks.size + trash.pages.size
@@ -540,10 +633,14 @@ private fun TrashView(vm: AppViewModel, state: LibraryState, onDialog: (LibraryD
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Lo que está en la Papelera se elimina definitivamente a los 30 días.", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                 TextButton(
-                    { onDialog(LibraryDialog.EmptyTrash(count)) }, Modifier.testTag("trash.emptyAll"),
+                    { onDialog(LibraryDialog.EmptyTrash(count, keep)) }, Modifier.testTag("trash.emptyAll"),
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) { Text("Vaciar Papelera") }
             }
+        }
+        if (synced.consent == dev.mochila.sync.SyncConsentState.ON && synced.trash.isNotEmpty()) {
+            item { TrashSection(dev.libreta.app.sync.SyncStateText.SYNCED_TRASH_HEADER) }
+            item { dev.libreta.app.sync.SyncTrashSection(vm.sync) }
         }
         if (trash.notebooks.isNotEmpty()) item { TrashSection("Libretas") }
         items(trash.notebooks, key = { "n:" + it.id }) { n ->
@@ -580,6 +677,19 @@ private fun TrashView(vm: AppViewModel, state: LibraryState, onDialog: (LibraryD
 
 /** Former positions of trashed pages. */
 internal object TrashPages {
+    /** The trash without the notebooks and folders in `ids` (the sync section lists them; review fix 3). */
+    fun hiding(trash: dev.libreta.core.TrashContents, ids: Set<String>): dev.libreta.core.TrashContents =
+        if (ids.isEmpty()) trash
+        else trash.copy(folders = trash.folders.filter { it.id !in ids }, notebooks = trash.notebooks.filter { it.id !in ids })
+
+    /** «Vaciar Papelera» without the notebooks and folders in `keep` (synchronized deletions keep their retention). */
+    fun empty(store: dev.libreta.core.LibretaStore, keep: Set<String>) {
+        val t = store.trash()
+        if (t.pages.isNotEmpty()) store.deletePagesForever(t.pages.map { it.id })
+        t.notebooks.filter { it.id !in keep }.forEach { store.deleteNotebookForever(it.id) }
+        t.folders.filter { it.id !in keep }.forEach { store.deleteFolderForever(it.id) }
+    }
+
     /**
      * The number the page had in its notebook: 1 + the live and trashed pages (of `trashed`, the same notebook's) that
      * sort before it. Sort keys order pages (fractional indexing; plain string order).
