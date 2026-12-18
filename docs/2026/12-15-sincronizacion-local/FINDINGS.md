@@ -6,6 +6,8 @@ About 350 raw reports were deduplicated across rounds and agents. Pure noise was
 
 The verification round R6 on `7bb29e7` was still running when this register was written. Its findings are Open unless a commit already resolves them.
 
+Refreshed on 2026-12-17 (fix round 2) with the merges listed in CHANGES.md «Wave fix-1 (findings register) integration» (`1d88217` engine, `a5149ed` Lienzo, `32da870` UI, `aeaeaa3` harness) and the harness fixes of fix round 2. The summary counts and «Open items» were recomputed from the rows.
+
 Carlos's binding decisions of 2026-12-17 apply throughout. Code (SAS) pairing ships on Apple and Android without active-interception tests. The channel is TLS 1.3 with mutual authentication and SPKI pinning, and the residual risk is accepted (REVIEW.md «Code pairing gate»). Making sync work end to end comes before cosmetic polish.
 
 ## Legend
@@ -31,6 +33,7 @@ The reviewers are `eng` (engine), `sec` (security), `adp` (adapters), `ui` (UI),
 - **Resolved**: a commit fixes it. Regression tests are named when the commit adds or changes them.
 - **Accepted**: a documented decision or accepted exception.
 - **Rejected**: the finding was shown to be wrong.
+- **Mitigated**: no longer fails in the checks that reported it, but the root cause is not fixed.
 - **Open**: still pending. The text says what remains.
 - **Blocked**: needs physical devices or an environment change.
 
@@ -38,10 +41,11 @@ The reviewers are `eng` (engine), `sec` (security), `adp` (adapters), `ui` (UI),
 
 | Status | Blocker | Major | Minor | Total |
 | --- | --- | --- | --- | --- |
-| Resolved | 10 | 61 | 51 | 122 |
+| Resolved | 10 | 64 | 65 | 139 |
+| Mitigated | 0 | 1 | 0 | 1 |
 | Accepted | 0 | 3 | 0 | 3 |
 | Rejected | 0 | 0 | 1 | 1 |
-| Open | 0 | 13 | 60 | 73 |
+| Open | 0 | 9 | 46 | 55 |
 | Blocked | 1 | 3 | 4 | 8 |
 | **Total** | 11 | 80 | 116 | **207** |
 
@@ -80,18 +84,18 @@ The 207 entries come from about 350 raw reports. Blocked entries wait for physic
 | F-027 | minor | The capacity peak differed by platform (Swift down × 2, Kotlin down). | R1 ui | `75c7a94`; `testSelectionPeakVectors` | Resolved |
 | F-028 | minor | The Android lifecycle started a full session on every NSD «found» event. | R2 sim | `2ee4232`; `testRepeatedDiscoveryOfARecentlyReachedPeerStartsNoNewRound` | Resolved |
 | F-029 | minor | The RFC regression list items «clock skew» and «overlapping roots» had no tests. | R1 acc, R2 acc | `f854719`, `a894c68`; `testOverlappingRootsSendEachDocumentOnce` | Resolved |
-| F-030 | minor | A replacing duplicate connection starts a second round while the old one may still be applying. Both share the per-peer staging directory, so a verified object can be truncated. | R6 eng | — | Open |
-| F-031 | minor | A local scope change detected at a WANT, before DATA, sends neither SCOPE(revoke) nor CANCEL (WIRE «Session engine» 6). | R6 eng | — | Open |
-| F-032 | minor | A review-mode plan drops the ancestry fetched with WANT_HISTORY, so the device cannot serve it later as a relay. | R6 eng | — | Open |
-| F-033 | minor | Latent: if an adapter writes and then returns a non-applied outcome, its writes are committed. | R6 eng | — | Open |
-| F-034 | minor | History learned in one round is not capped. It can reach historyBudget revisions for every unheld document a peer advertises. | R3 eng, R6 eng | — | Open |
+| F-030 | minor | A replacing duplicate connection starts a second round while the old one may still be applying. Both share the per-peer staging directory, so a verified object can be truncated. | R6 eng | `bab9b0e` (merged at `1d88217`): the replacing connection's round starts only after the replaced one ends | Resolved |
+| F-031 | minor | A local scope change detected at a WANT, before DATA, sends neither SCOPE(revoke) nor CANCEL (WIRE «Session engine» 6). | R6 eng | `c34539f` (merged at `1d88217`): a scope change seen at a WANT sends SCOPE(revoke) and then CANCEL. After a narrowing while another epoch stays active no SCOPE(revoke) is sent, as WIRE «Session engine» 6 requires | Resolved |
+| F-032 | minor | A review-mode plan drops the ancestry fetched with WANT_HISTORY, so the device cannot serve it later as a relay. | R6 eng | `0c335ce` (merged at `1d88217`): `SyncReviewLedger.storeRemoteInput` keeps the fetched ancestry (trailing `history` parameter) | Resolved |
+| F-033 | minor | Latent: if an adapter writes and then returns a non-applied outcome, its writes are committed. | R6 eng | `a5e182c` (merged at `1d88217`): writes before a declined apply are rolled back; `SyncFakeAdapter.declineAfterWriting` | Resolved |
+| F-034 | minor | History learned in one round is not capped. It can reach historyBudget revisions for every unheld document a peer advertises. | R3 eng, R6 eng | `3948630` (merged at `1d88217`): the ancestry walk of new documents is bounded per round (`newAncestryFactor = 4`) | Resolved |
 | F-035 | minor | Performance: a fast-forward costs one round trip per missing revision, each with a full reclassification. The pending row is upserted with fsync after every 256 KiB frame. | R3 eng, R6 eng | — | Open |
 | F-036 | minor | There is no wire code for a deferred apply, which is sent as STALE_BASE, and `keep_deleted` for expired markers is not offered back. | notes (fix-1, round 3) | Documented in WIRE «Session engine» | Open |
 | F-037 | minor | Layer (b) interop (`make -C sync interop`) runs a hand-written fake exchange, not the session engines. Engine-over-TLS interop comes only from the app `sync-interop` suites. | notes (wave 1), R6 suites | — | Open |
 | F-038 | minor | Codec edge cases: the Swift frame reader traps on an oversized chunk (`precondition`). Empty non-final pages are accepted with no page limit. ERROR accepts any combination of code and ID. The Kotlin writer throws `CharacterCodingException` on a lone surrogate. | M01 review | — | Open |
 | F-039 | minor | The revision graph misses a cycle that runs through the target head. | M02 test | — | Open |
 | F-040 | minor | Manifest decoding had no size or count cap. | M02 review | `047c801`; `testAManifestOverTheManifestCapIsRejectedWithoutFetching` | Resolved |
-| F-041 | minor | The `SQLSyncStore.saveReceipt` doc comment says a conflict outcome is kept, but the code replaces it, as WIRE requires. | R6 eng | — | Open |
+| F-041 | minor | The `SQLSyncStore.saveReceipt` doc comment says a conflict outcome is kept, but the code replaces it, as WIRE requires. | R6 eng | `78d504b` (merged at `1d88217`) | Resolved |
 
 ## Security and pairing
 
@@ -189,7 +193,7 @@ The 207 entries come from about 350 raw reports. Blocked entries wait for physic
 | F-121 | major | Moving a child into an unselected parent produced no `exit` manifest and no «salió de la selección» notice. | R5 sim | `a5e0a28`; `testMoveBackIntoTheSharedSubtreeAfterAScopeExit`, plus the harness scope-exit check | Resolved |
 | F-122 | major | A remote board delete trashed every local descendant, including concurrent work. | R1 adp, R3 adp | `c476d34`; `testRemoteParentDeleteSparesAChildWithConcurrentWork` | Resolved |
 | F-123 | major | Link and video cards were missing from the shared sync fixture. | R5 acc | `e02c8fe` | Resolved |
-| F-124 | major | In a child-only grant, the peer's redacted null parent detaches the board on the device that owns it, while the old parent keeps its ownership card. | R6 adp | — (reproduced by a reviewer probe) | Open |
+| F-124 | major | In a child-only grant, the peer's redacted null parent detaches the board on the device that owns it, while the old parent keeps its ownership card. | R6 adp | `98cf3d5` (merged at `a5149ed`): the owner keeps its placement when a peer sends a redacted null parent | Resolved |
 | F-125 | minor | An acknowledgment could precede a durable commit (`synchronous=NORMAL`). | R2 eng | `d0af392`, `b5496e8`; `testSyncMakesCommitsDurable`, `testTheSyncConnectionIsDurableBeforeAcknowledging` | Resolved |
 | F-126 | minor | `readObject` loaded the whole asset for every 256 KiB chunk. | R2 adp | `d74cbba` | Resolved |
 | F-127 | minor | `lienzo_sync_objects` is never collected. | notes (fix-2) | — | Open |
@@ -197,12 +201,12 @@ The 207 entries come from about 350 raw reports. Blocked entries wait for physic
 | F-129 | minor | A board deferred for a missing asset is left out of `changes()`, so the status can read «Al día». | notes (fix-2, fixA) | Needs a `SyncChangeFeed` contract change. | Open |
 | F-130 | minor | Unapproved agent renames reached the peer in ROOTS titles. | R5 adp | `49363ce`; `testRootsNeverDiscloseAPendingAgentBatch` | Resolved |
 | F-131 | minor | Kotlin twins were missing for the source-only move, the restart activation, the harness move-out and the agent-write tests. | R3 suites, R5 acc | `66973b0`, `a5e0a28`, `e02c8fe` | Resolved |
-| F-132 | minor | The «Neither» visibility row of a board move is untested. | R6 acc | — | Open |
+| F-132 | minor | The «Neither» visibility row of a board move is untested. | R6 acc | `b6d8ba0` (merged at `a5149ed`) | Resolved |
 | F-133 | minor | Resolving a review with «keep remote» does not check for a pending agent batch. | notes (fix-1) | — | Open |
 | F-134 | minor | On Android, «Fuera de la selección» was never filled. | R1 ui, R1 acc | `06cc4ea`; `testReferencedBoardOutsideTheSelectionIsOutOfSelection` | Resolved |
-| F-135 | minor | The Android «Fuera de la selección» card has no «Ampliar selección» action. | R3 ui, R6 ui | — | Open |
+| F-135 | minor | The Android «Fuera de la selección» card has no «Ampliar selección» action. | R3 ui, R6 ui | `41a20ab` (merged at `a5149ed`): «Ampliar selección» on out-of-selection board and ref cards | Resolved |
 | F-136 | minor | Lienzo Android counted «documentos» instead of «tableros». | R3 ui, R5 ui | `264c12b` | Resolved |
-| F-137 | minor | Lienzo Android: the tab says «Dispositivos» where every other surface says «Mis dispositivos». There is no «Este dispositivo» row with free space, and the `SyncServices` KDoc is stale. | R1 ui, R3 ui, R6 ui | — | Open |
+| F-137 | minor | Lienzo Android: the tab says «Dispositivos» where every other surface says «Mis dispositivos». There is no «Este dispositivo» row with free space, and the `SyncServices` KDoc is stale. | R1 ui, R3 ui, R6 ui | `4271530` (merged at `a5149ed`) fixed the stale `SyncServices` KDoc. The tab label and the «Este dispositivo» row remain. | Open |
 | F-138 | minor | The iPad sidebar overlapped with the keyboard up or a long board list. | R2 sim, R5 sim | `fa91b2a`. Not checked visually. | Resolved |
 
 ## UI
@@ -220,7 +224,7 @@ The 207 entries come from about 350 raw reports. Blocked entries wait for physic
 | F-147 | major | Approving a peer's expanded proposal on an already synced pair did not open the confirmation, and the proposal stayed. | R3 sim, R3 acc | Superseded by the read-only approval (`e86fd32`, `1bff8ab`). `test_waitForThePeerThenApproveItsProposalAsAWhole` compiles but has not run. | Resolved (not rerun on simulators) |
 | F-148 | major | Narrowing a folder grant to some of its documents shows «Guardar» with no confirmation. The controllers decide narrowing by root-ID subset, so it does not take effect at once. | R3 ui | — | Open |
 | F-149 | major | Android «Qué sincronizar» does not apply the tree rules. Rows are drawn in list order, so children can appear under the wrong parent, and a toggle flips only one item. | R3 sim, R4 ui | — | Open |
-| F-150 | major | Unsupported-type and per-plan NO_SPACE rejections never reach the UI, so a device can show «Al día» while a document is blocked. | R3 acc, R6 acc | — | Open |
+| F-150 | major | Unsupported-type and per-plan NO_SPACE rejections never reach the UI, so a device can show «Al día» while a document is blocked. | R3 acc, R6 acc | `a9d5d3c` (merged at `32da870`): a document rejected per plan is named on both sides instead of «Al día» | Resolved |
 | F-151 | minor | A denied permission hid the device list and «Desactivar sincronización», on the main screen and in the sidebars. | R1 ui, R2 ui | `853ae24`, `fe0ef20`; `testPermissionDeniedKeepsTheScreensAndCodePairingIsOffForRealControllers`. For the Android drawer see F-108. | Resolved |
 | F-152 | minor | The Android QR analyzer stopped after a foreign QR. A device without a camera showed a blank preview, and «Restaurar» announced success before the restore. | R1 ui, R2 ui | `fee8bd7`, `ecd7968` | Resolved |
 | F-153 | minor | The status page named no scope and listed no documents. After an offer the sender read «Sin acceso a documentos», and the review baseline came from the draft, not the grant. | R2 ui, R2 sim | `fe0ef20`, `860a732`; `testStatusNamesTheScopeAndTheCompletion`, `testStatusShowsTheOfferTheScopeAndARemoteRevocation`, `testAPeerProposalAndADraftBeyondTheGrantAreReviewed` | Resolved |
@@ -228,15 +232,15 @@ The 207 entries come from about 350 raw reports. Blocked entries wait for physic
 | F-155 | minor | The iPad advertises the fixed name «iPad», so two iPads cannot be told apart. | R1 sim, R2 ui, R6 ui | `860a732` matches reviews by pin and numbers repeated names (`testRepeatedNamesAreNumberedInPairingOrder`). The fixed name remains. | Open |
 | F-156 | minor | «Revisar versiones» shows «Hora desconocida», and Android trash items never name the device that deleted them. | R1 ui, R5 sim | Needs time fields in `SyncReviewPreview`, a contract change. | Open |
 | F-157 | minor | «Reintentar» reads the status before the retry round runs, on Apple and Android. | R4 ui | — | Open |
-| F-158 | minor | Apple and Android word the same states differently (pending detail, selection headers, consent and pairing labels, the deficit line, the footer), against ui/README «Textos comunes». | R1 ui, R2 ui, R3 ui, R4 ui, R5 ui, R6 ui | `4d3c8d6`, `fee8bd7` aligned part of it. | Open |
-| F-159 | minor | Accessibility: TalkBack reads the Android SAS code as numbers, and headings and button roles are missing. The Apple SAS font does not scale. | R1 ui, R2 ui, R4 ui, R6 ui | `853ae24`, `fee8bd7` fixed part of it. | Open |
-| F-160 | minor | Apple «Revisar versiones» keeps the previous review's choice when another review opens. | R6 ui | — | Open |
-| F-161 | minor | Android «Olvidar dispositivo» returns to the device list, where Apple and ui/README return to pairing. | R6 ui | `45f1678` kept the Android behaviour on purpose, so this needs a decision. | Open |
+| F-158 | minor | Apple and Android word the same states differently (pending detail, selection headers, consent and pairing labels, the deficit line, the footer), against ui/README «Textos comunes». | R1 ui, R2 ui, R3 ui, R4 ui, R5 ui, R6 ui | `4d3c8d6`, `fee8bd7`, then `eefc58b`, `b67bd7d`, `6a0f305` (merged at `32da870`): Android uses Apple's words for the status detail, sidebar, pairing, consent, selection and the deficit line, pinned in `SyncTextTest` | Resolved |
+| F-159 | minor | Accessibility: TalkBack reads the Android SAS code as numbers, and headings and button roles are missing. The Apple SAS font does not scale. | R1 ui, R2 ui, R4 ui, R6 ui | `853ae24`, `fee8bd7`, then `e84367e` (merged at `32da870`): the Apple SAS code scales with Dynamic Type, TalkBack reads it digit by digit (`SyncText.spokenCode`), «Papelera» is a heading and device rows have `Role.Button` | Resolved |
+| F-160 | minor | Apple «Revisar versiones» keeps the previous review's choice when another review opens. | R6 ui | `a479d20` (merged at `32da870`): each review starts at «Conservar ambas» | Resolved |
+| F-161 | minor | Android «Olvidar dispositivo» returns to the device list, where Apple and ui/README return to pairing. | R6 ui | `3368cbc` (merged at `32da870`): Android returns to pairing after «Olvidar dispositivo», like Apple and ui/README | Resolved |
 | F-162 | minor | The Android status action row overflows on phones, and the library top bar stays on the sync screens. | R3 sim, R5 sim | — | Open |
 | F-163 | minor | The Lienzo status page hides a board that has child boards. | R3 sim | — | Open |
 | F-164 | minor | In «Editar», «Recibir de» items show 0 bytes. A device short of space can only reject a read-only proposal. | R5 sim | — | Open |
 | F-165 | minor | Linking a previewed duplicate does not open «Revisar versiones» on the next round. | notes (fix-2), R3 acc, R5 acc | — | Open |
-| F-166 | minor | An already paired peer that cannot be reached always reads «notFound». No text explains network isolation or says that pending changes are kept (PRD «Phone hotspot»). | R1 acc, R5 acc, R6 acc | — | Open |
+| F-166 | minor | An already paired peer that cannot be reached always reads «notFound». No text explains network isolation or says that pending changes are kept (PRD «Phone hotspot»). | R1 acc, R5 acc, R6 acc | `ee81737` (merged at `32da870`) says that pending changes are kept when a paired device is not found. No text explains network isolation yet. | Open |
 | F-167 | minor | The waiting side's 5 s rounds have no time limit, and a decline carries no wire NO_SPACE reason. | notes (fixA, fix-2) | — | Open |
 | F-168 | minor | The iPad scanner does not ask for camera access before first use, and it starts scanning before the view is in a window. | R1 ui, R3 ui, R5 ui | Needs a physical iPad. | Blocked |
 | F-169 | minor | `SyncController.kt` was duplicated in both Android apps. | R1 acc | `e0c3ae9` | Resolved |
@@ -253,8 +257,8 @@ The 207 entries come from about 350 raw reports. Blocked entries wait for physic
 | F-175 | major | The macOS QR side exposed no payload to the harness. | R1 sim | `672538f` (Debug-only payload element). No Mac pair has passed since. | Resolved |
 | F-176 | major | The zero-document-bytes check was always blocked: no session logged its byte counts. | R1 sim, R1 acc | `9223ca4` | Resolved |
 | F-177 | major | The harness drove Android through `SyncService`, never through the Compose screens. | R1 sim, R2 sim | `7d3c46a` | Resolved |
-| F-178 | major | The harness lacks PRD scenarios. | R1 sim, R2 sim, R3 sim, R3 acc, R5 sim, R6 acc | `7627d5d` (pause, capacity, low space), `c51c9b0` (revoke from A, one stroke on a big PDF), `8177c48` (offline conflict across a relaunch). Still missing: A → B → C then C → A, Papelera → restore, choosing a version, and an Android restart. | Open |
-| F-179 | major | There is no complete simulator and emulator run at the current code, and no Mac pair has ever passed. | R2 acc, R3 acc, R5 acc, R6 acc | A rerun at `7bb29e7` is pending. A run was in progress during R6. | Open |
+| F-178 | major | The harness lacks PRD scenarios. | R1 sim, R2 sim, R3 sim, R3 acc, R5 sim, R6 acc | `7627d5d`, `c51c9b0`, `8177c48`, then fix round 2 (harness): `189d6ff` chooses a version in «Revisar versiones» and checks both libraries and a restart, `c139477` drives Libreta folders, placement and delete → Papelera → restore, `31467a2` restarts Android sides from the orchestrator, `b2cfc59` adds the opt-in chain `chain-ipad-ipad-mac` (A → B → C then C → A). Covered by the fake-world selftest; not yet run on simulators (F-179) | Resolved |
+| F-179 | major | There is no complete simulator and emulator run at the current code, and no Mac pair has ever passed. | R2 acc, R3 acc, R5 acc, R6 acc | A rerun at `7bb29e7` is pending. On 2026-12-17 (fix round 2) the Debug Libreta Mac app's Local Network decision still read «denied» (`make -C sync e2e-local-network`), so Libreta mac-ipad and mac-android stay blocked until Carlos allows it. | Open |
 | F-180 | major | Cloned emulators shared one sync identity. | R2 sim | `12f825a`; `test_install_uninstalls_first_so_clones_get_their_own_identity` | Resolved |
 | F-181 | major | The Apple accept step reported success when approval was blocked or produced an empty grant. Autocorrection could mangle the injected QR. | R2 sim | `b658838`; `test_a_blocked_approval_on_b_is_reported_not_passed`, `test_qr_hook_field_has_no_autocorrection_or_smart_punctuation` | Resolved |
 | F-182 | major | The Apple driver did not scroll to off-screen controls (iPad revoke). It did not read Mac read-only approval rows as selected, and it misread capacity readiness. | R5 sim | `de07e4b`; `testCapacityLineReadinessIsReadFromItsText`. Not rerun. | Resolved |
@@ -264,7 +268,7 @@ The 207 entries come from about 350 raw reports. Blocked entries wait for physic
 | F-186 | minor | The Apple driver's `saveSelection` waits 10 s for a missing confirmation sheet and then continues silently. | R3 sim | — | Open |
 | F-187 | minor | Orphaned `xctest` processes kept running, because `swift test` had no deadline. | R5 suites | `1e49f5b`; `test_a_hung_command_and_its_children_end_at_the_deadline` | Resolved |
 | F-188 | minor | Untracked e2e screenshots blocked `review-step.sh`, and the Libreta conformance order hid the interop layer. | R2 acc, R2 suites | `cdcfd1a`, `2d975c1`, `de2227e` | Resolved |
-| F-189 | minor | In Libreta `sync-layers`, the second `:sync:test` run overwrites the interop report with skipped tests. | R3 suites | — | Open |
+| F-189 | minor | In Libreta `sync-layers`, the second `:sync:test` run overwrites the interop report with skipped tests. | R3 suites | `0ffd6bf` (fix round 2, harness): CLI-less `:sync:test` runs leave `SyncInteropTest` out, and `sync-interop` keeps its checked report in `android/sync/build/sync-interop`; `make-check` guards both | Resolved |
 | F-190 | minor | XCUITests, iPad UI tests and Android instrumentation compile but did not run in the review rounds, because the GUI lock and the emulators were taken. | R2 ui, R3 acc, R6 ui | — | Blocked |
 | F-191 | minor | Host resources: an out-of-memory dialog covered Mac screenshots, and each emulator pair needs about 6.5 GB free. | R5 sim, notes (fixA) | `28b510e` adds a free-space preflight. | Blocked |
 
@@ -275,7 +279,7 @@ The 207 entries come from about 350 raw reports. Blocked entries wait for physic
 | F-192 | major | No automated test runs a real app adapter through concurrent edits, a durable review, a restart and a resolution. | R3 acc | Partly covered by `LibretaSyncReviewTests.testOfflineReviewAcrossRestartAndKeepBoth`, Lienzo `testOfflineReviewSurvivesRestartAndKeepBothGivesValidSeparateBoards` and the e2e step in `8177c48` (Apple). Choosing a version end to end and an Android restart are missing. | Open |
 | F-193 | minor | The WIRE pre-release cross-language round trips are incomplete. | R1 acc, R3 acc, R5 acc, R6 acc | `0a50528` (Lienzo unsupported type, hidden parent, scope exit), `8a2d9b7` (Libreta unsupported type). Still missing: a Libreta hidden parent and an interrupted move, Swift ↔ Kotlin. | Open |
 | F-194 | minor | The two accepted exceptions in REVIEW.md still await Carlos's sign-off. | R6 acc | — | Open |
-| F-195 | minor | Docs went stale after the fix rounds (SPECs, manual guide, docs/README.md, e2e README). | R1 acc, R2 acc, R3 acc, R5 acc, R6 acc | `0514d4b`, `8516241`, `1e81164`, `179f4b6`, `6d32d3f`. In MANUAL-DEVICE-TESTS.md, step 3 of scenario 9 still says the duplicates preview is not wired. «Known gaps» still says staged objects are read whole, although only manifests are since `6032968`. | Open |
+| F-195 | minor | Docs went stale after the fix rounds (SPECs, manual guide, docs/README.md, e2e README). | R1 acc, R2 acc, R3 acc, R5 acc, R6 acc | `0514d4b`, `8516241`, `1e81164`, `179f4b6`, `6d32d3f`; `aabe6cc` (merged at `32da870`) fixed scenario 9 of MANUAL-DEVICE-TESTS.md. «Known gaps» still says staged objects are read whole, although only manifests are since `6032968`. | Open |
 | F-196 | major | Physical-device checks: phone hotspot, a network without internet, real low disk, camera QR, mDNS and NSD between devices, client-isolating networks, the local-network prompt, and code comparison between two devices, especially Mac ↔ Mac. | notes (every wave), R6 acc | [MANUAL-DEVICE-TESTS.md](MANUAL-DEVICE-TESTS.md) | Blocked |
 
 ## Test flakiness
@@ -283,8 +287,8 @@ The 207 entries come from about 350 raw reports. Blocked entries wait for physic
 | ID | Sev. | Finding | Found in | Resolution | Status |
 | --- | --- | --- | --- | --- | --- |
 | F-197 | major | Under load, `SyncControllerTests.testPairSelectSyncPauseAndForget` times out, or fails on the last session line, which is a later zero-byte round. | R1 eng, R1 acc, notes (fix-2, fix1), R6 adp | `5a2cf45` removed one deadlock (`testMemoryDiscoveryNeverDeliversOnTheCallersStack`). It still fails under load. | Open |
-| F-198 | major | `OutboxTests.testBothSidesWithLongPlanListsStillConverge` runs about 56 s against a 60 s watchdog, so `make -C sync test` fails. Moving 4,800 small objects through the Swift engine takes about a minute. | R6 eng, R6 sec | — | Open |
-| F-199 | minor | Kotlin `SyncControllerTest.codePairingShowsTheSameCodeAndPairsOnlyWhenBothConfirm` times out under load: `Thread.sleep` blocks inside `runBlocking`. | R6 eng | — | Open |
+| F-198 | major | `OutboxTests.testBothSidesWithLongPlanListsStillConverge` runs about 56 s against a 60 s watchdog, so `make -C sync test` fails. Moving 4,800 small objects through the Swift engine takes about a minute. | R6 eng, R6 sec | No code change. In the fix-1 verification at `aeaeaa3` the test took about 22 s under load against its 60 s watchdog, and `make -C sync swift-test` passed. The Swift engine is still slow on 4,800 small objects | Mitigated |
+| F-199 | minor | Kotlin `SyncControllerTest.codePairingShowsTheSameCodeAndPairsOnlyWhenBothConfirm` times out under load: `Thread.sleep` blocks inside `runBlocking`. | R6 eng | `1932e25` (merged at `1d88217`): the Kotlin test waits up to 20 s like its Swift twin. The root cause was not reproduced | Resolved |
 | F-200 | minor | Kotlin `SyncControllerTest.qrPairingTrustsBothPinsAndOffersAnEmptySelection` and `LifecycleTest.manualSyncWhilePausedRunsExactlyOneRoundWithTheNamedPeerAndStaysPaused` failed under load. | notes (fix-2), R3 eng | — | Open |
 | F-201 | minor | `SyncControllerTests.testStatusShowsTheOfferTheScopeAndARemoteRevocation` and `testADivergentRoundOpensReviewsOnBothDevices` timed out under load. | notes (fix-2), R5 acc | `bb258b3` (QR window race), `6b8ab61` (duplicate connection) | Resolved |
 | F-202 | minor | Kotlin `PairingTest.pairOverTlsThenSessionWithoutPromptsAndForgetRequiresNewPairing` was flaky. | R1 sec | `4a0939b` accepts either form of the refusal after forget. | Resolved |
@@ -304,27 +308,23 @@ Major:
 - F-055: Kotlin code pairing does not serialize the initiator and responder sessions.
 - F-095: Libreta concurrent folder moves that form a cycle fail every round and open no review.
 - F-096: Libreta Android photo capture fails because CAMERA is declared but never requested.
-- F-124: Lienzo child-only grant: the peer's redacted parent detaches the board on its owner.
 - F-148: narrowing a folder grant to some of its documents is neither confirmed nor immediate.
 - F-149: Android «Qué sincronizar» does not apply the tree rules.
-- F-150: unsupported-type and NO_SPACE plan rejections never reach the UI.
-- F-178: the harness lacks A → B → C, Papelera → restore, choosing a version and the Android restart.
 - F-179: no complete e2e run at the current code, and no Mac pair has ever passed.
 - F-192: no real-adapter test runs a review across a restart through to its resolution.
 - F-197: `testPairSelectSyncPauseAndForget` is still flaky under load.
-- F-198: `OutboxTests.testBothSidesWithLongPlanListsStillConverge` runs into its 60 s watchdog because the Swift engine is slow.
 
-Minor, engine and protocol: F-024 (the resume path adopts the stored roots), F-030 (overlapping rounds after a connection is replaced), F-031 (no revoke or cancel at a WANT), F-032 (review plans drop the fetched ancestry), F-033 (writes before a non-applied outcome are committed), F-034 (learned history is uncapped), F-035 (round trips and fsync per frame), F-036 (deferred-apply code and `keep_deleted`), F-037 (interop peers run a fake exchange), F-038 (codec edge cases), F-039 (a cycle through the target head is missed), F-041 (stale `saveReceipt` comment).
+Minor, engine and protocol: F-024 (the resume path adopts the stored roots), F-035 (round trips and fsync per frame), F-036 (deferred-apply code and `keep_deleted`), F-037 (interop peers run a fake exchange), F-038 (codec edge cases), F-039 (a cycle through the target head is missed).
 
 Minor, security and pairing: F-058 (Kotlin handshake deadline and the global lockout), F-059 (responder slot held by a stalled connection), F-060 (Kotlin blocking reads ignore pairing deadlines), F-061 (SAS code depends on the locale), F-062 (SPKI pin disclosed to probers), F-069 (QR endpoint not filtered to local addresses), F-075 (ad-hoc signed Mac apps and keychain prompts), F-077 (a dial completes after pause), F-078 (a private-range address remains in `lienzo/README.md`), F-080 (a pin mismatch reads as «not found»), F-081 (`SyncFileKeyStorage` read errors), F-082 (stale `codeFeature` comment).
 
 Minor, Libreta: F-102 (`exit` handled as delete), F-103 (review inputs kept), F-104 (expensive `roots()`), F-105 (a third peer's library grant moves a notebook to the root), F-106 (`markScopeChange` generation), F-108 (Android drawer devices and free space), F-109 (Papelera heading), F-110 (blank Apple Papelera), F-111 (stale `project.yml` comment).
 
-Minor, Lienzo: F-127 (`lienzo_sync_objects` never collected), F-129 (a deferred board missing from `changes()`), F-132 (the «Neither» move row is untested), F-133 (keep remote ignores pending agent batches), F-135 (no «Ampliar selección» on Android), F-137 (Android tab label, «Este dispositivo» row, KDoc).
+Minor, Lienzo: F-127 (`lienzo_sync_objects` never collected), F-129 (a deferred board missing from `changes()`), F-133 (keep remote ignores pending agent batches), F-137 (Android tab label, «Este dispositivo» row, KDoc).
 
-Minor, UI: F-155 (fixed iPad name), F-156 (review edit times), F-157 («Reintentar» checks too early), F-158 (Apple and Android wording), F-159 (accessibility), F-160 (review choice kept across reviews), F-161 (destination after «Olvidar», needs a decision), F-162 (Android action row and top bar), F-163 (Lienzo status hides boards with children), F-164 (zero sizes in «Editar», reject-only when short of space), F-165 (linking a duplicate opens no review), F-166 (no network-isolation explanation for paired peers), F-167 (no limit on waiting rounds, no NO_SPACE reason).
+Minor, UI: F-155 (fixed iPad name), F-156 (review edit times), F-157 («Reintentar» checks too early), F-162 (Android action row and top bar), F-163 (Lienzo status hides boards with children), F-164 (zero sizes in «Editar», reject-only when short of space), F-165 (linking a duplicate opens no review), F-166 (no network-isolation explanation for paired peers), F-167 (no limit on waiting rounds, no NO_SPACE reason).
 
-Minor, harness, acceptance and tests: F-186 (`saveSelection` ignores a missing sheet), F-189 (overwritten interop report), F-193 (Libreta hidden-parent and interrupted-move round trips), F-194 (sign-off on the accepted exceptions), F-195 (stale MANUAL-DEVICE-TESTS lines), F-199 and F-200 (Kotlin tests flaky under load), F-204 (`InkPerformanceTests` thresholds).
+Minor, harness, acceptance and tests: F-186 (`saveSelection` ignores a missing sheet), F-193 (Libreta hidden-parent and interrupted-move round trips), F-194 (sign-off on the accepted exceptions), F-195 (stale MANUAL-DEVICE-TESTS lines), F-200 (Kotlin tests flaky under load), F-204 (`InkPerformanceTests` thresholds).
 
 ## Physical-device checks for Carlos
 
