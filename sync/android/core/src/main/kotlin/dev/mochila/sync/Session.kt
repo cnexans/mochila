@@ -1176,8 +1176,13 @@ internal class SessionRunner(
         if (advertised == null || advertised.rev != p.head || advertised.digest != p.manifestHash) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
         val head = store.heads(p.doc).firstOrNull()
         if (head?.rev != p.base) throw PlanFailure(SyncErrorCode.STALE_BASE)
-        val review = p.mode == SyncPlanMode.REVIEW
-        if (head != null && !review && relation[p.doc] != SyncRevisionRelation.Ancestor) {
+        // A review plan is checked against this side's own relation too (Swift twin): a fast-forward here applies as
+        // one; anything but divergence or an unknown base answers CONFLICT.
+        val rel = relation[p.doc]
+        val review = p.mode == SyncPlanMode.REVIEW && !(head != null && rel == SyncRevisionRelation.Ancestor)
+        val accepted = if (review) rel is SyncRevisionRelation.Divergent || rel is SyncRevisionRelation.UnknownBase
+            else rel == SyncRevisionRelation.Ancestor
+        if (head != null && !accepted) {
             val r = SyncStoredReceipt(peer = peer, plan = p.id, doc = p.doc, head = p.head, manifestHash = p.manifestHash,
                 outcome = SyncReceiptOutcome.Conflict(listOf(head.rev, p.head)), atMillis = session.clock.nowMillis())
             store.saveReceipt(r)

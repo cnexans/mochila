@@ -144,4 +144,19 @@ class SessionFixRound2Test {
         assertEquals("committed stays final", SyncReceiptOutcome.Committed, a.store.receipt(done)?.outcome)
         a.store.saveReceipt(SyncStoredReceipt(held, newPin, doc, head, hash, SyncReceiptOutcome.Committed, 0))
     }
+
+    @Test
+    fun aReviewPlanThatIsAFastForwardHereAppliesWithoutAReview() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1")
+        Sessions.run(a, b)
+        a.adapter.setNote(a.doc("a1"), SyncIds.label("note:a1"), "editado en A")
+        val asReview = { m: SyncMessage -> if (m is SyncMessage.Plan && m.base != null) m.copy(mode = SyncPlanMode.REVIEW) else m }
+        val r = Sessions.run(a, b, faultsA = SyncFaultTransport.Faults(rewrite = asReview))
+        assertEquals(SyncSessionSummary.End.Done, r.a.end)
+        assertEquals(listOf<SyncReceiptOutcome>(SyncReceiptOutcome.Committed), r.a.sent.values.toList())
+        assertEquals(emptyList<SyncReviewRecord>(), b.store.reviews())
+        assertEquals(a.store.heads(a.doc("a1")), b.store.heads(a.doc("a1")))
+        assertEquals(a.adapter.snapshot(a.doc("a1")), b.adapter.snapshot(a.doc("a1")))
+    }
 }

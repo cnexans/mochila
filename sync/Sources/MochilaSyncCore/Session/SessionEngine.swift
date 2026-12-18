@@ -1173,10 +1173,16 @@ final class SessionRunner {
         }
         let head = try store.heads(doc: p.doc).first
         guard head?.rev == p.base else { throw PlanFailure(code: .staleBase) }
-        let review = p.mode == .review
-        if let head, !review {
+        var review = p.mode == .review
+        // A review plan is checked against this side's own relation too: the sender may lack part of the ancestry
+        // (unknown base at a relay) while this side finds a fast-forward, which then applies as one instead of
+        // storing a durable review between a revision and its own ancestor. Any other relation than divergence or an
+        // unknown base answers CONFLICT, like an apply plan that is not a fast-forward here.
+        if review, head != nil, case .ancestor? = relation[p.doc] { review = false }
+        if let head {
             switch relation[p.doc] {
-            case .ancestor?: break
+            case .ancestor? where !review: break
+            case .divergent? where review, .unknownBase? where review: break
             default:
                 let r = SyncStoredReceipt(plan: p.id, peer: peer, doc: p.doc, head: p.head, manifestHash: p.manifestHash,
                                           outcome: .conflict(heads: [head.rev, p.head]), at: session.clock.now())

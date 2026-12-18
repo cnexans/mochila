@@ -156,3 +156,27 @@ extension SessionFixRound2Tests {
                                                                    outcome: .committed, at: Date())))
     }
 }
+
+extension SessionFixRound2Tests {
+    // MARK: A review plan is checked against the receiver's own relation
+
+    /// The sender offers a review (it could not verify the base, as at a relay with partial ancestry) while the
+    /// receiver finds a fast-forward: it applies as one instead of storing a review against its own ancestor.
+    func testAReviewPlanThatIsAFastForwardHereAppliesWithoutAReview() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1")
+        _ = await Sessions.run(a, b)
+        try a.adapter.setNote(a.doc("a1"), note: SyncIDs.label("note:a1"), text: "editado en A")
+        let asReview: @Sendable (SyncMessage) -> SyncMessage = { m in
+            guard case .plan(var p) = m, p.base != nil else { return m }
+            p.mode = .review
+            return .plan(p)
+        }
+        let r = await Sessions.run(a, b, faultsA: .init(rewrite: asReview))
+        XCTAssertEqual(r.a.end, .done)
+        XCTAssertEqual(Array(r.a.sent.values), [.committed])
+        XCTAssertEqual(try b.store.reviews(), [])
+        XCTAssertEqual(try b.store.heads(doc: a.doc("a1")), try a.store.heads(doc: a.doc("a1")))
+        XCTAssertEqual(try b.adapter.snapshot(a.doc("a1")), try a.adapter.snapshot(a.doc("a1")))
+    }
+}
