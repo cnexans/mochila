@@ -1,6 +1,15 @@
 package dev.libreta.sync
 
 import dev.libreta.core.JsonValue
+import org.junit.Assert.assertNull
+import dev.mochila.sync.SyncMessageCodec
+import dev.mochila.sync.SyncMessage
+import dev.mochila.sync.SyncFrameKind
+import dev.mochila.sync.SyncFrame
+import dev.mochila.sync.SyncTransport
+import dev.libreta.core.allFolders
+import dev.libreta.core.moveNotebook
+import dev.libreta.core.createFolder
 import dev.libreta.core.Notebook
 import dev.libreta.core.createNotebook
 import dev.libreta.core.notebook
@@ -131,6 +140,26 @@ class SyncInteropTest {
             notebooks(title).single { it !in before }
         }
 
+        private fun listed(key: String): List<JsonValue> =
+            JsonValue.parse(runText("list", "--json", "--home", home))[key]?.arrayValue.orEmpty()
+
+        /** The folder id of the live notebook [id] (null at the library root). */
+        fun folderOf(id: String): String? = listed("notebooks").single { it["id"]?.stringValue == id }["folderId"]?.stringValue
+
+        fun folders(): List<JsonValue> = listed("folders")
+
+        fun folderId(title: String): String = folders().single { it["title"]?.stringValue == title }["id"]!!.stringValue!!
+
+        fun newFolder(title: String): String {
+            run("new", "folder", title, "--home", home)
+            return folderId(title)
+        }
+
+        fun newNotebook(title: String, folder: String): String = notebooks(title).let { before ->
+            run("new", "notebook", title, "--folder", folder, "--home", home)
+            notebooks(title).single { it !in before }
+        }
+
         fun grantState(peer: Sha256Hex): String? =
             JsonValue.parse(runText("sync", "status", "--json", "--home", home))["peers"]?.arrayValue.orEmpty()
                 .firstOrNull { it["pin"]?.stringValue == peer.value }?.get("grants")?.arrayValue?.lastOrNull()?.get("state")?.stringValue
@@ -192,10 +221,14 @@ class SyncInteropTest {
     data class Session(val kotlin: SyncSessionSummary, val swift: Map<String, String>)
 
     /** Swift listens (`sync serve`), Kotlin initiates. */
-    private fun kotlinConnects(k: KotlinLib, s: SwiftLib, vararg extra: String): Session = runBlocking {
+    private fun kotlinConnects(k: KotlinLib, s: SwiftLib, vararg extra: String): Session = kotlinConnects(k, s, null, *extra)
+
+    /** As above; [cutAfterCommits] drops the TLS connection once Kotlin received that many COMMITTED receipts. */
+    private fun kotlinConnects(k: KotlinLib, s: SwiftLib, cutAfterCommits: Int?, vararg extra: String): Session = runBlocking {
         val serve = Background(listOf("sync", "serve", "--home", s.home, "--timeout", "60") + extra)
         val ep = serve.value("endpoint")
-        val t = SyncTlsConnector(k.identity).connect(SyncEndpoint("127.0.0.1", ep.substringAfterLast(':').toInt()), s.pin)
+        val tls = SyncTlsConnector(k.identity).connect(SyncEndpoint("127.0.0.1", ep.substringAfterLast(':').toInt()), s.pin)
+        val t = cutAfterCommits?.let { CutAfterReceipts(tls, it) } ?: tls
         val summary = k.service.round(t, k.pin)
         serve.exit()
         Session(summary, values(serve.output))
@@ -225,6 +258,21 @@ class SyncInteropTest {
     }
 
     private fun Session.bytes() = kotlin.bytesIn + kotlin.bytesOut
+
+    /** Drops the connection right after the peer's [limit]-th COMMITTED receipt arrives (a mid-session network loss). */
+    private class CutAfterReceipts(private val inner: SyncTransport, private val limit: Int) : SyncTransport by inner {
+        private var commits = 0
+
+        override suspend fun receive(): SyncFrame? {
+            val frame = inner.receive() ?: return null
+            if (frame.kind == SyncFrameKind.JSON && runCatching { SyncMessageCodec.decode(frame.body) }.getOrNull() is SyncMessage.Committed &&
+                ++commits >= limit
+            ) {
+                inner.close()
+            }
+            return frame
+        }
+    }
 
     // MARK: Scenarios
 
@@ -357,6 +405,99 @@ class SyncInteropTest {
         val upgraded = kotlinConnects(k, s)
         assertEquals(listOf<SyncReceiptOutcome>(SyncReceiptOutcome.Committed), upgraded.kotlin.sent.values.toList())
         assertEquals(2, s.elements(s.notebooks("Mixta").single()))
+    }
+
+    /**
+     * WIRE «Byte vectors» pre-release round trip with a hidden parent, Swift → Kotlin: a notebook shared alone from an
+     * unshared folder arrives with `folderId` redacted (null), at Kotlin's root without a placeholder folder; an edit on
+     * Kotlin comes back and Swift keeps its placement.
+     */
+    @Test fun hiddenParentSwiftToKotlin() {
+        requireCli()
+        val s = SwiftLib("swift")
+        val k = KotlinLib("kotlin")
+        kotlinScans(k, s)
+        val privado = s.newFolder("Privado")
+        val x = s.newNotebook("Oculta", privado)
+        s.stroke(x)
+        run("sync", "grant", "--home", s.home, "--peer", k.pin.value, "--notebook", x)
+        k.service.approve(s.pin)
+        assertEquals(SyncSessionSummary.End.Done, kotlinConnects(k, s).kotlin.end)
+        val copy = k.lib.notebooks("Oculta").single()
+        assertNull("the hidden parent is redacted: root", copy.folderId)
+        assertTrue("no placeholder folder", k.lib.store.allFolders().isEmpty())
+
+        k.lib.addStroke(copy, x = 60.0)
+        assertEquals("done", swiftConnects(k, s).swift["end"])
+        assertEquals(2, s.elements(x))
+        assertEquals("Swift keeps its placement", privado, s.folderOf(x))
+        assertEquals(0L, kotlinConnects(k, s).bytes())
+    }
+
+    /** The hidden-parent round trip, Kotlin → Swift. */
+    @Test fun hiddenParentKotlinToSwift() {
+        requireCli()
+        val s = SwiftLib("swift")
+        val k = KotlinLib("kotlin")
+        swiftScans(k, s)
+        val privado = k.lib.store.createFolder("Privado")
+        val x = k.lib.store.createNotebook(title = "Oculta", folderId = privado.id)
+        k.lib.addStroke(x)
+        k.service.propose(s.pin, listOf(k.service.rootOfNotebook(x.id)))
+        run("sync", "approve", "--home", s.home, "--peer", k.pin.value)
+        assertEquals("done", swiftConnects(k, s).swift["end"])
+        val copy = s.notebooks("Oculta").single()
+        assertNull("the hidden parent is redacted: root", s.folderOf(copy))
+        assertTrue("no placeholder folder", s.folders().isEmpty())
+
+        s.stroke(copy, 60)
+        assertEquals(SyncSessionSummary.End.Done, kotlinConnects(k, s).kotlin.end)
+        assertEquals(2, k.lib.elementCount(x))
+        assertEquals("Kotlin keeps its placement", privado.id, k.lib.store.notebook(x.id)?.folderId)
+        assertEquals(0L, swiftConnects(k, s).bytes())
+    }
+
+    /**
+     * WIRE «Byte vectors» pre-release round trip with an interrupted move, Kotlin → Swift: Kotlin moves a notebook
+     * between two shared folders and edits another one; the connection drops after Swift committed the first of the two.
+     * The reconnection brings the rest: Swift ends with one copy of the moved notebook, in the destination folder, both
+     * edits, no review, and a clean round after it.
+     */
+    @Test fun interruptedMoveKotlinToSwiftConvergesOnReconnect() {
+        requireCli()
+        val s = SwiftLib("swift")
+        val k = KotlinLib("kotlin")
+        swiftScans(k, s)
+        val origen = k.lib.store.createFolder("Origen")
+        val destino = k.lib.store.createFolder("Destino")
+        val moved = k.lib.store.createNotebook(title = "Movida", folderId = origen.id)
+        val other = k.lib.store.createNotebook(title = "Otra", folderId = origen.id)
+        k.lib.addStroke(moved)
+        k.lib.addStroke(other)
+        k.service.propose(s.pin, listOf(k.service.rootOfFolder(origen.id), k.service.rootOfFolder(destino.id)))
+        run("sync", "approve", "--home", s.home, "--peer", k.pin.value)
+        assertEquals("done", swiftConnects(k, s).swift["end"])
+        val movedS = s.notebooks("Movida").single()
+        val otherS = s.notebooks("Otra").single()
+        assertEquals(s.folderId("Origen"), s.folderOf(movedS))
+
+        k.lib.store.moveNotebook(moved.id, destino.id)
+        k.lib.addStroke(moved, x = 60.0)
+        k.lib.addStroke(other, x = 60.0)
+        val cut = kotlinConnects(k, s, 1)
+        assertNotEquals(SyncSessionSummary.End.Done, cut.kotlin.end)
+        assertEquals("one part before the cut", 1, cut.kotlin.sent.values.count { it == SyncReceiptOutcome.Committed })
+        assertEquals(1, s.notebooks("Movida").size)
+
+        assertEquals(SyncSessionSummary.End.Done, kotlinConnects(k, s).kotlin.end)
+        assertEquals(listOf(movedS), s.notebooks("Movida"))
+        assertEquals("single placement, in the destination", s.folderId("Destino"), s.folderOf(movedS))
+        assertEquals(s.folderId("Origen"), s.folderOf(otherS))
+        assertEquals(2, s.elements(movedS))
+        assertEquals(2, s.elements(otherS))
+        assertTrue(k.service.engine.reviews().isEmpty())
+        assertEquals(0L, kotlinConnects(k, s).bytes())
+        assertEquals(0L, swiftConnects(k, s).bytes())
     }
 
     /** The Swift sender cuts the connection mid-DATA; the Kotlin receiver resumes from its verified prefix. */
