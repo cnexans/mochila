@@ -218,13 +218,71 @@ abstract class SyncE2EDriver {
         val tag = "sync.item.${if (incoming) "in" else "out"}.$title"
         val row = node(tag)
         runCatching { row.performScrollTo() }
-        if (runCatching { row.assertIsOn() }.isFailure) {
+        if (!isOn(tag)) {
             row.performClick()
             compose.waitForIdle()
         }
-        if (runCatching { node(tag, 5_000).assertIsOn() }.isFailure) {
-            throw StepFailure("«$title» did not stay selected in «Qué sincronizar»")
+        // Polls like the Apple driver's ensureSelected: the toggle reaches the row through the controller's state, so
+        // one check right after waitForIdle can still read the old value (fix-3: android-android/ba was ticked 2 s late).
+        if (!waitOn(tag, true, 5_000)) throw StepFailure("«$title» did not stay selected in «Qué sincronizar»")
+    }
+
+    private fun isOn(tag: String): Boolean = runCatching { compose.onAllNodes(hasTestTag(tag))[0].assertIsOn() }.isSuccess
+
+    /** Polls the row's toggle state until it reads [on] or [timeoutMs] pass. */
+    private fun waitOn(tag: String, on: Boolean, timeoutMs: Long): Boolean {
+        val end = SystemClock.uptimeMillis() + timeoutMs
+        while (true) {
+            runCatching { compose.waitForIdle() }
+            if (exists(tag) && isOn(tag) == on) return true
+            if (SystemClock.uptimeMillis() > end) return false
+            SystemClock.sleep(100)
         }
+    }
+
+    /**
+     * Ticks [title] in the open draft, reads the capacity lines and approves. With a device short of space («Sin
+     * espacio») it answers `blocked` without approving; with `reduce` it first unticks the document again (PRD «reduce
+     * the selection and retry») and answers in `reduced` whether approval came back. A blocked or failed offer presses
+     * «Cancelar» (sync.selection.cancel) so the draft does not stay open: an open draft does not list items created
+     * after it opened, and the next offer (the conflict) would not find its document (fix-3). Like the Apple driver.
+     */
+    private fun offer(p: Sha256Hex, title: String, reduce: Boolean): JSONObject {
+        try {
+            proposal(p, 30_000).outgoing.firstOrNull { it.title == title }
+                ?: throw StepFailure("«$title» is not offered in «Qué sincronizar»")
+            tick(incoming = false, title)
+            val ready = withCapacity(p)
+            snap("selection")
+            if (ready.canApprove || ready.local == null) {
+                approveOnScreen()
+                return JSONObject().put("capacity", capacityOf(ready))
+            }
+            val out = JSONObject().put("capacity", capacityOf(ready)).put("blocked", true) // «Sin espacio»: nothing approved
+            if (reduce) {
+                val tag = "sync.item.out.$title"
+                if (isOn(tag)) {
+                    runCatching { compose.onAllNodes(hasTestTag(tag))[0].performScrollTo() }
+                    compose.onAllNodes(hasTestTag(tag))[0].performClick()
+                }
+                waitOn(tag, false, 5_000)
+                val after = runCatching {
+                    await(10_000, "approval after reducing") { s -> s.proposals.firstOrNull { it.peer == p }?.takeIf { it.canApprove } }
+                }.getOrNull() ?: proposal(p, 1_000)
+                snap("reduced")
+                out.put("reduced", JSONObject().put("capacity", capacityOf(after)).put("blocked", !after.canApprove))
+            }
+            cancelSelection()
+            return out
+        } catch (e: Exception) {
+            cancelSelection()
+            throw e
+        }
+    }
+
+    /** «Cancelar» on an open draft, if it is still on screen (never fails the step by itself). */
+    private fun cancelSelection() {
+        runCatching { if (exists("sync.selection.cancel")) press("sync.selection.cancel", 2_000) }
     }
 
     /** «Revisar acceso» → «Aprobar» (an empty selection saves directly, without the dialog). */
@@ -330,18 +388,7 @@ abstract class SyncE2EDriver {
                 // The waiting side ends the wait with its own draft («Elegir desde este dispositivo»).
                 press(listOf("sync.awaiting.choose", "sync.choose").firstOrNull { exists(it) } ?: "sync.edit")
             }
-            val title = a.optString("title")
-            proposal(p, 30_000).outgoing.firstOrNull { it.title == title }
-                ?: throw StepFailure("«$title» is not offered in «Qué sincronizar»")
-            tick(incoming = false, title)
-            val ready = withCapacity(p)
-            snap("selection")
-            if (!ready.canApprove && ready.local != null) {
-                JSONObject().put("capacity", capacityOf(ready)).put("blocked", true) // «Sin espacio»: nothing is approved
-            } else {
-                approveOnScreen()
-                JSONObject().put("capacity", capacityOf(ready))
-            }
+            offer(p, a.optString("title"), a.optBoolean("reduce", false))
         }
         "pause" -> {
             val want = a.optBoolean("paused", true)

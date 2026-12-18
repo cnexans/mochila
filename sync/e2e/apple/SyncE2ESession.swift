@@ -434,6 +434,18 @@ final class SyncE2ESession {
     /// again (PRD «reduce the selection and retry») and answers in `reduced` whether approval came back.
     private func offer(_ pin: String, title: String, reduce: Bool) throws -> [String: Any] {
         try openSelection(pin)
+        do {
+            return try offerOnOpenSelection(title: title, reduce: reduce)
+        } catch {
+            // A failed offer must not leave the draft open: an open draft does not list items created after it opened,
+            // so the next offer (the conflict) would not find its document (fix-3, ipad-ipad/ab).
+            let cancel = element(SyncAccessibilityID.selectionCancel)
+            if cancel.exists { click(cancel) }
+            throw error
+        }
+    }
+
+    private func offerOnOpenSelection(title: String, reduce: Bool) throws -> [String: Any] {
         let item = try selectionItem(title)
         try ensureSelected(item, title)
         let (capacity, blocked) = selectionCapacity()

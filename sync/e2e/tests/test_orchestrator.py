@@ -502,6 +502,21 @@ class DiskTests(unittest.TestCase):
         finally:
             o.preflight, o.MIN_FREE_GB = saved
 
+    def test_drivers_cancel_a_failed_offer_and_poll_the_ticked_row(self):
+        """Fix-3: a failed folder offer left «Qué sincronizar» open, so the conflict's offer could not find its new
+        document; and the Android tick read the row once right after the click. Both drivers cancel the draft on any
+        failure inside the offer and poll the row until it reads selected."""
+        kotlin = (o.E2E_DIR / "android" / "SyncE2EDriver.kt").read_text()
+        offer = kotlin[kotlin.index("private fun offer("):kotlin.index("private fun cancelSelection(")]
+        self.assertRegex(offer, r"catch \(e: Exception\) \{\s*cancelSelection\(\)\s*throw e")
+        self.assertIn('"sync.selection.cancel"', kotlin)
+        self.assertIn('a.optBoolean("reduce", false)', kotlin, "the Android driver implements reduce")
+        tick = kotlin[kotlin.index("private fun tick("):kotlin.index("private fun isOn(")]
+        self.assertIn("waitOn(tag, true, 5_000)", tick)
+        swift = (o.E2E_DIR / "apple" / "SyncE2ESession.swift").read_text()
+        offer = swift[swift.index("private func offer("):swift.index("private func offerOnOpenSelection(")]
+        self.assertRegex(offer, r"catch \{(?s:.)*?selectionCancel(?s:.)*?throw error")
+
     def test_side_stop_gzips_the_device_log_at_info_level(self):
         for script in ("ios_sim.sh", "macos.sh"):
             text = (o.E2E_DIR / script).read_text()
