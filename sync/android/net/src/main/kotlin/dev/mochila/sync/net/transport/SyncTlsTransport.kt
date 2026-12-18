@@ -95,10 +95,30 @@ internal object SyncTls {
         }
     }
 
-    fun map(e: IOException): SyncTransportException = when (e) {
-        is SSLException -> SyncTransportException.UntrustedPeer()
-        is SocketException -> SyncTransportException.Failed("connection reset")
+    /**
+     * A TLS error alone is not a changed key: a listener that closes mid-handshake (an app shutting down, a busy port,
+     * an adb forward with nothing behind it) also ends in an SSLException. Only a presented certificate whose pin this
+     * side rejected is UntrustedPeer (review round 3).
+     */
+    fun map(e: IOException): SyncTransportException = when {
+        refusedOurKey(e) -> SyncTransportException.UntrustedPeer()
+        e is SSLException -> SyncTransportException.Failed("tls")
+        e is SocketException -> SyncTransportException.Failed("connection reset")
         else -> SyncTransportException.Failed("io")
+    }
+
+    private val certificateAlerts = listOf("bad_certificate", "certificate_unknown", "unsupported_certificate",
+        "unknown_ca", "access_denied", "certificate_required", "certificate_revoked", "certificate_expired")
+
+    /** The peer answered with a certificate alert: it refused this device's key (it forgot or never paired it). */
+    fun refusedOurKey(e: Throwable): Boolean {
+        var t: Throwable? = e
+        while (t != null) {
+            val m = t.message.orEmpty()
+            if (m.contains("fatal alert") && certificateAlerts.any { m.contains(it) }) return true
+            t = t.cause
+        }
+        return false
     }
 }
 
@@ -228,13 +248,18 @@ class SyncTlsConnector(val identity: SyncLocalIdentity, val listenHost: String? 
             socket.startHandshake()
             socket.soTimeout = 0
         } catch (e: IOException) {
-            // Our pin check failed, or the listener refused this key or version (an alert, or a reset when its
-            // refusal overtakes our Finished): either way the peer is not authenticated.
+            // Only our own pin check failing means the listener presented another key (a changed identity). A listener
+            // that closed or reset mid-handshake is an ordinary failure, retried with backoff (review round 3).
             socket.close()
-            throw SyncTransportException.UntrustedPeer()
+            throw if (trust.rejected || SyncTls.refusedOurKey(e)) SyncTransportException.UntrustedPeer()
+            else SyncTransportException.Failed("tls handshake")
         }
         val pin = SyncTls.peerPin(socket)
-        if (pin == null || (expected != null && pin != expected)) {
+        if (pin == null) {
+            socket.close()
+            throw SyncTransportException.Failed("tls")
+        }
+        if (expected != null && pin != expected) {
             socket.close()
             throw SyncTransportException.UntrustedPeer()
         }

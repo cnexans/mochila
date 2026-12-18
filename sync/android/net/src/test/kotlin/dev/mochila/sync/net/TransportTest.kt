@@ -129,6 +129,24 @@ class TransportTest {
         assertTrue(inbox.all.isEmpty())
     }
 
+    /** Review round 3: a listener that closes during the handshake is an ordinary failure, never a changed key. */
+    @Test
+    fun aListenerThatClosesDuringTheHandshakeIsNotAChangedKey() = runBlocking {
+        val listener = java.net.ServerSocket(0, 4, java.net.InetAddress.getByName("127.0.0.1"))
+        val t = kotlin.concurrent.thread(isDaemon = true) {
+            runCatching { listener.accept().use { it.getInputStream().read(ByteArray(4096)) } }
+        }
+        try {
+            SyncTlsConnector(newIdentity()).connect(local(listener.localPort), newIdentity().pin)
+            fail("connected to a listener that closed")
+        } catch (e: SyncTransportException) {
+            assertTrue("$e", e !is SyncTransportException.UntrustedPeer)
+        } finally {
+            listener.close()
+            t.join(1_000)
+        }
+    }
+
     @Test
     fun rejectedClientReachesReadyButGetsNoFrameAndIsNeverAuthenticated() = runBlocking {
         val a = newIdentity()
@@ -136,12 +154,14 @@ class TransportTest {
         val inbox = Inbox()
         val (_, port) = server(b, inbox) { false }
         // Usually the client reaches ready and learns of the refusal on its first read; when the refusal overtakes
-        // its Finished, connect itself fails. Either way: no frame, never authenticated, UNAUTHORIZED.
+        // its Finished, connect itself fails. Either way: no frame, never authenticated. A connect that fails reports
+        // UNAUTHORIZED when the listener's certificate alert arrived, or an ordinary failure when the listener's close
+        // won the race (a broken pipe proves no key change, review round 3); never a transport.
         repeat(20) {
             val client = try {
                 SyncTlsConnector(a).connect(local(port), b.pin) as SyncTlsTransport
             } catch (e: SyncTransportException) {
-                assertEquals(SyncErrorCode.UNAUTHORIZED, e.errorCode)
+                assertTrue("$e", e is SyncTransportException.UntrustedPeer || e is SyncTransportException.Failed)
                 return@repeat
             }
             try {

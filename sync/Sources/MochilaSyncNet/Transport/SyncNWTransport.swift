@@ -65,9 +65,18 @@ enum SyncTLS {
         return (pin, sec_protocol_metadata_get_negotiated_tls_protocol_version(sec) == .TLSv13)
     }
 
+    /// Certificate alerts from the peer: it refused this device's key (it forgot or never paired it).
+    static let refusedOurKey: Set<OSStatus> = [errSSLPeerBadCert, errSSLPeerUnsupportedCert, errSSLPeerCertRevoked,
+                                               errSSLPeerCertExpired, errSSLPeerCertUnknown, errSSLPeerUnknownCA,
+                                               errSSLPeerAccessDenied]
+
+    /// A TLS error alone is not a changed key: a listener that closes mid-handshake (an app shutting down, a busy
+    /// port, an adb forward with nothing behind it) also ends in `.tls`. Only a presented certificate whose pin this
+    /// side rejected (`verifyRejected`, or a mismatch after the handshake) is `untrustedPeer` (review round 3).
     static func map(_ error: NWError) -> SyncTransportError {
         switch error {
-        case .tls: .untrustedPeer
+        case .tls(let status) where refusedOurKey.contains(status): .untrustedPeer
+        case .tls(let status): .failed(reason: "tls \(status)")
         case .posix(let code): .failed(reason: "posix \(code.rawValue)")
         case .dns: .failed(reason: "dns")
         default: .failed(reason: "network")
@@ -228,7 +237,12 @@ public final class SyncNWConnector: SyncConnector, SyncCodePairingConnector, Syn
                         continuation.resume(throwing: SyncTransportError.failed(reason: "not local"))
                         return
                     }
-                    guard let pin = peer.pin, peer.tls13, expected == nil || pin == expected, let self else {
+                    guard let pin = peer.pin, peer.tls13, let self else {
+                        connection.cancel()
+                        continuation.resume(throwing: SyncTransportError.failed(reason: "tls"))
+                        return
+                    }
+                    guard expected == nil || pin == expected else {
                         connection.cancel()
                         continuation.resume(throwing: SyncTransportError.untrustedPeer)
                         return

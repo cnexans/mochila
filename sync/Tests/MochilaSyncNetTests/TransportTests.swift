@@ -176,6 +176,30 @@ final class TransportTests: XCTestCase {
         }
     }
 
+    /// Review round 3: a listener that accepts TCP and closes during the handshake (an app restarting behind an adb
+    /// forward, a busy port) is an ordinary failure, never `untrustedPeer`, which the lifecycle reports as a changed key.
+    func testAListenerThatClosesDuringTheHandshakeIsNotAChangedKey() async throws {
+        let a = try newIdentity(), b = try newIdentity()
+        let listener = try NWListener(using: .tcp, on: .any)
+        listener.newConnectionHandler = { c in
+            // Read the ClientHello, then close: the client fails inside the handshake.
+            c.receive(minimumIncompleteLength: 1, maximumLength: 65536) { _, _, _, _ in c.cancel() }
+            c.start(queue: .global())
+        }
+        let ready = DispatchSemaphore(value: 0)
+        listener.stateUpdateHandler = { if case .ready = $0 { ready.signal() } }
+        listener.start(queue: .global())
+        defer { listener.cancel() }
+        XCTAssertEqual(ready.wait(timeout: .now() + 5), .success)
+        let port = try XCTUnwrap(listener.port?.rawValue)
+        do {
+            _ = try await SyncNWConnector(identity: a).connect(to: SyncEndpoint(host: "127.0.0.1", port: port), pin: b.pin)
+            XCTFail("connected to a listener that closed")
+        } catch let error as SyncTransportError {
+            XCTAssertNotEqual(error, .untrustedPeer, "\(error)")
+        }
+    }
+
     func testTLS12IsRefusedBothWays() async throws {
         let (a, b) = (try newIdentity(), try newIdentity())
         let inbox = Inbox()
