@@ -421,6 +421,7 @@ public final class SyncController: SyncService {
             return SyncReviewItem(id: v.id, doc: v.doc, title: preview.map(\.title).flatMap { $0.isEmpty ? nil : $0 } ?? title(v.doc),
                                   peerName: names[v.peer] ?? "Otro dispositivo", waiting: v.state == .waiting,
                                   localSummary: preview?.localSummary ?? "", remoteSummary: preview?.remoteSummary ?? "",
+                                  localEditedAt: preview?.localEditedAt, remoteEditedAt: preview?.remoteEditedAt,
                                   peer: v.peer)
         }
         let ledger = SyncTrashLedger(store: store, adapter: adapter, now: dependencies.now)

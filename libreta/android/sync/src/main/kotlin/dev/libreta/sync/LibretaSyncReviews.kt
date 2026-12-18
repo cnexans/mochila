@@ -101,8 +101,12 @@ class LibretaSyncReviews(val applier: LibretaSyncApplier) {
     fun preview(review: SyncReviewRecord): SyncReviewPreview {
         var title = title(review.doc)
         val native = exporter.native(review.doc)
+        var localEditedAt: Long? = null
+        var remoteEditedAt: Long? = null
         val localSummary = if (native != null && isLive(native)) {
-            summary(exporter.export(review.doc, review.localHead, emptyList(), review.localHead, null).manifest)
+            val local = exporter.export(review.doc, review.localHead, emptyList(), review.localHead, null)
+            localEditedAt = editedAt(local.manifest) { local.records[it] }
+            summary(local.manifest)
         } else {
             "Eliminado en este dispositivo"
         }
@@ -117,10 +121,22 @@ class LibretaSyncReviews(val applier: LibretaSyncApplier) {
                         title = runCatching { JsonValue.parse(input.staging.data(d.hash))["title"]?.stringValue }.getOrNull()
                     }
                 }
+                remoteEditedAt = editedAt(m) { runCatching { input.staging.data(it) }.getOrNull() }
                 summary(m)
             }
         }
-        return SyncReviewPreview(title ?: "Cuaderno", localSummary, remoteSummary)
+        return SyncReviewPreview(title ?: "Cuaderno", localSummary, remoteSummary, localEditedAt, remoteEditedAt)
+    }
+
+    /**
+     * The latest `updatedAt` (ms) of the version's notebook and page records: the edit time each preview card shows
+     * («Hoy, 14:32»), so the two versions can be told apart. Swift twin: `LibretaSyncReviews.editedAt`.
+     */
+    internal fun editedAt(m: SyncManifest, data: (dev.mochila.sync.Sha256Hex) -> ByteArray?): Long? {
+        val types = setOf(SyncStructure.NOTEBOOK.syncTypeID, SyncStructure.PAGE.syncTypeID)
+        return m.records.filter { it.type in types }.mapNotNull { d ->
+            data(d.hash)?.let { runCatching { JsonValue.parse(it)["updatedAt"]?.longValue }.getOrNull() }
+        }.maxOrNull()
     }
 
     private fun title(doc: WireUuid): String? {

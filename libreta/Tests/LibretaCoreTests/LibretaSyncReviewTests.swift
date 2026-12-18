@@ -171,6 +171,14 @@ final class LibretaSyncReviewTests: XCTestCase {
         XCTAssertEqual(preview.title, "Apuntes")
         XCTAssertEqual(preview.localSummary, "\(localPages) páginas")
         XCTAssertEqual(preview.remoteSummary, "\(remotePages) páginas")
+        // Fix round 2: each card shows when its version was edited (the latest notebook or page updatedAt).
+        func edited(_ d: LibretaReviewDevice) throws -> Date {
+            let n = try XCTUnwrap(d.notebook(doc))
+            let ms = try ([n.updatedAt] + d.store.pages(notebookId: n.id).map(\.updatedAt)).max()!
+            return Date(timeIntervalSince1970: Double(ms) / 1000)
+        }
+        XCTAssertEqual(preview.localEditedAt, try edited(a))
+        XCTAssertEqual(preview.remoteEditedAt, try edited(b))
         XCTAssertFalse(try a.store.syncPinnedAssetIds().isEmpty)
 
         let resolution = try a.ledger.resolve(id: review.id, choice: .keepBoth, visibility: a.all)

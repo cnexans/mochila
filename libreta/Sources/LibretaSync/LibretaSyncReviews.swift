@@ -103,9 +103,11 @@ public final class LibretaSyncReviews {
     public func preview(_ review: SyncReviewRecord) throws -> SyncReviewPreview {
         var title = try title(doc: review.doc)
         var localSummary = "Eliminado en este dispositivo"
+        var localEditedAt: Date?, remoteEditedAt: Date?
         if let native = try exporter.native(doc: review.doc), try isLive(native) {
             let local = try exporter.export(doc: review.doc, rev: review.localHead, parents: [], author: review.localHead, visibility: nil)
             localSummary = Self.summary(local.manifest)
+            localEditedAt = Self.editedAt(local.manifest) { local.records[$0] }
         }
         let remoteSummary: String
         if let input = try remoteInput(review: review.id) {
@@ -114,6 +116,7 @@ public final class LibretaSyncReviews {
                 remoteSummary = "Eliminado en el otro dispositivo"
             } else {
                 remoteSummary = Self.summary(m)
+                remoteEditedAt = Self.editedAt(m) { try? input.staging.data($0) }
                 if title == nil, let root = m.root, let d = m.records.first(where: { $0.id == root }),
                    let j = try? JSONValue.parse(try input.staging.data(d.hash)) {
                     title = j["title"]?.stringValue
@@ -122,7 +125,18 @@ public final class LibretaSyncReviews {
         } else {
             remoteSummary = "Esperando la otra versión"
         }
-        return SyncReviewPreview(title: title ?? "Cuaderno", localSummary: localSummary, remoteSummary: remoteSummary)
+        return SyncReviewPreview(title: title ?? "Cuaderno", localSummary: localSummary, remoteSummary: remoteSummary,
+                                 localEditedAt: localEditedAt, remoteEditedAt: remoteEditedAt)
+    }
+
+    /// The latest `updatedAt` (ms) of the version's folder, notebook and page records: the edit time each preview card
+    /// shows («Hoy, 14:32»), so the two versions can be told apart. Kotlin twin: `LibretaSyncReviews.editedAt`.
+    static func editedAt(_ m: SyncManifest, data: (SHA256Hex) -> Data?) -> Date? {
+        let types: Set<String> = [SyncStructure.notebook.syncTypeID, SyncStructure.page.syncTypeID]
+        let latest = m.records.filter { types.contains($0.type) }.compactMap { d -> Int64? in
+            data(d.hash).flatMap { try? JSONValue.parse($0) }?["updatedAt"]?.int64Value
+        }.max()
+        return latest.map { Date(timeIntervalSince1970: Double($0) / 1000) }
     }
 
     static func summary(_ m: SyncManifest) -> String {

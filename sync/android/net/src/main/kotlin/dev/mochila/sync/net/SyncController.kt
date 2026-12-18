@@ -1094,6 +1094,7 @@ class SyncController(
             SyncReviewItem(
                 v.id, v.doc, preview?.title ?: r.adapter.title(v.doc) ?: "Documento", names[v.peer] ?: "Otro dispositivo",
                 v.state == SyncReviewRecord.State.WAITING, preview?.localSummary ?: "", preview?.remoteSummary ?: "",
+                localEditedAtMillis = preview?.localEditedAtMillis, remoteEditedAtMillis = preview?.remoteEditedAtMillis,
                 peer = v.peer,
             )
         }
