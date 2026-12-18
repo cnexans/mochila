@@ -166,6 +166,19 @@ object SyncServices {
     }
 
     /**
+     * The library this process works on changed after [start] (LibraryConfig.overrideRoot, set by instrumentation
+     * after Application.onCreate already built the controller): consent and pause are stored per library, so the
+     * controller reads them again and starts the engine if that library has sync on. Without this an app restart under
+     * the e2e harness came back with sync off (fix-3 «Android restart»). The engine is only ever started here, never
+     * stopped: the default library is never synced by the harness.
+     */
+    fun libraryChanged() {
+        val c = controller ?: return
+        c.start()
+        c.refresh()
+    }
+
+    /**
      * Whether a launch intent's e2e extras (injected QR, endpoint, port, free space) are honored. MainActivity is
      * exported, so the extra alone would let any app on a device with a debug build start a pairing to an endpoint and
      * key it chooses: the extras also need the `mochila.sync.e2e=1` system property, which only code in this process
