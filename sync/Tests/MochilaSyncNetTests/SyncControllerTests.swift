@@ -876,6 +876,15 @@ final class SyncControllerTests: XCTestCase {
         }
         XCTAssertEqual(pad.controller.state.reviews.first?.peerName, "Mac")
         XCTAssertEqual(try pad.adapter.snapshot(doc)?.contains { $0.contains("desde el iPad") }, true, "heads stay")
+        // Fix round 2: the document waits on the user's decision, not on the next encounter.
+        let macPin = try XCTUnwrap(pad.controller.state.devices.first?.pin)
+        try await eventually("review line") {
+            pad.controller.state.devices.first?.synchronized.first { $0.id == doc }?.inReview == true
+        }
+        let line = try XCTUnwrap(pad.controller.state.devices.first?.synchronized.first { $0.id == doc })
+        XCTAssertFalse(line.pending)
+        XCTAssertFalse(SyncController.pendingSet([doc], peer: macPin, store: SQLSyncStore(sql: pad.sql),
+                                                 adapter: pad.adapter).contains(doc))
     }
 
     /// PRD «First use» 4: never claim a device is current. Up to date only after a completed round with nothing left;

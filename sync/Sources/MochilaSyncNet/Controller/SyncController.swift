@@ -358,7 +358,8 @@ public final class SyncController: SyncService {
             // Containers (folders, the library) are listed by the scope line, not as documents.
             if let r = roots.first(where: { $0.id == doc }), r.kind != .document { return nil }
             let title = roots.first { $0.id == doc }?.title ?? ((try? adapter?.title(doc: doc)) ?? nil) ?? "Documento"
-            return SyncDocumentLine(id: doc, title: title, pending: waitingDocs.contains(doc))
+            return SyncDocumentLine(id: doc, title: title, pending: waitingDocs.contains(doc),
+                                    inReview: Self.reviewed(peer: peer.pin, store: store).contains(doc))
         }
         let status: SyncDeviceSummary.Status
         if let p = progress[peer.pin] {
@@ -474,6 +475,7 @@ public final class SyncController: SyncService {
 
     static func pendingSet(_ docs: [WireUUID], peer: SHA256Hex, store: SyncStore, adapter: SyncAdapter?) -> Set<WireUUID> {
         guard !docs.isEmpty else { return [] }
+        let reviewed = reviewed(peer: peer, store: store)
         var waiting = Set<WireUUID>()
         if let adapter, let cursor = try? store.generationCursor(), let feed = try? adapter.changes(since: cursor) {
             waiting.formUnion(Set(feed.documents).intersection(docs))
@@ -482,7 +484,13 @@ public final class SyncController: SyncService {
             guard let head = (try? store.heads(doc: doc))?.first?.rev else { continue }
             if (try? store.acknowledgedHead(peer: peer, doc: doc)) ?? nil != head { waiting.insert(doc) }
         }
-        return waiting
+        // A document in an open review waits on the user, not on the next encounter (fix round 2).
+        return waiting.subtracting(reviewed)
+    }
+
+    /// Documents with an open «Revisar versiones» against `peer`.
+    static func reviewed(peer: SHA256Hex, store: SyncStore) -> Set<WireUUID> {
+        Set(((try? store.reviews()) ?? []).filter { $0.peer == peer && $0.state != .resolved }.map(\.doc))
     }
 
     private func report(_ code: SyncUserError.Code, peer: SHA256Hex? = nil, message: String? = nil,

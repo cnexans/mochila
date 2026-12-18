@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.automirrored.outlined.LibraryBooks
 import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.TabletMac
 import androidx.compose.material3.AlertDialog
@@ -292,11 +293,16 @@ private fun Device(
     } else {
         for (line in d.synchronized) {
             val waiting = line.pending || syncing
+            // A document in an open review waits on the user's decision, not on the next encounter (fix round 2).
             ListItem(
                 headlineContent = { Text(line.title) },
-                supportingContent = { Text(if (waiting) "Cambios pendientes" else "Al día") },
+                supportingContent = {
+                    Text(if (line.inReview) SyncStateText.REVIEW_TITLE else if (waiting) "Cambios pendientes" else "Al día")
+                },
                 leadingContent = { Icon(Icons.Outlined.Description, null) },
-                trailingContent = { Icon(if (waiting) Icons.Outlined.Sync else Icons.Outlined.CheckCircle, null) },
+                trailingContent = {
+                    Icon(if (line.inReview) Icons.Outlined.Info else if (waiting) Icons.Outlined.Sync else Icons.Outlined.CheckCircle, null)
+                },
                 modifier = Modifier.testTag("sync.document"),
             )
         }

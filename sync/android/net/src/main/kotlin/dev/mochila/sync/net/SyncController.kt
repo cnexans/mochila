@@ -1066,7 +1066,10 @@ class SyncController(
             val lines = docs.mapNotNull { doc ->
                 val root = roots.firstOrNull { it.id == doc }
                 if (root != null && root.kind != SyncRootKind.DOCUMENT) return@mapNotNull null
-                SyncDocumentLine(doc, root?.title ?: runCatching { r.adapter.title(doc) }.getOrNull() ?: "Documento", doc in waitingDocs)
+                SyncDocumentLine(
+                    doc, root?.title ?: runCatching { r.adapter.title(doc) }.getOrNull() ?: "Documento", doc in waitingDocs,
+                    inReview = doc in reviewed(p.pin, r.store),
+                )
             }
             val status = when {
                 grants.any { it.state == SyncGrantState.PROPOSED || it.state == SyncGrantState.APPROVED_LOCALLY } -> SyncDeviceSummary.Status.AwaitingApproval
@@ -1213,8 +1216,14 @@ class SyncController(
                 val head = runCatching { store.heads(doc).firstOrNull()?.rev }.getOrNull() ?: continue
                 if (runCatching { store.acknowledgedHead(peer, doc) }.getOrNull() != head) waiting += doc
             }
-            return waiting
+            // A document in an open review waits on the user, not on the next encounter (fix round 2).
+            return waiting - reviewed(peer, store)
         }
+
+        /** Documents with an open «Revisar versiones» against [peer]. */
+        fun reviewed(peer: Sha256Hex, store: SyncStore): Set<WireUuid> =
+            runCatching { store.reviews() }.getOrDefault(emptyList())
+                .filter { it.peer == peer && it.state != SyncReviewRecord.State.RESOLVED }.map { it.doc }.toSet()
 
         /** The union of both directions' roots: what a pair keeps in step (the engine's own rule). */
         fun effective(g: SyncGrant): List<SyncMessage.SubscribeRoot> {

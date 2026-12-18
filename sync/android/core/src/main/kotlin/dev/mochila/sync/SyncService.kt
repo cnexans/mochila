@@ -123,7 +123,11 @@ data class SyncProposalState(
 }
 
 /** One synchronized document on the pair's status page (ok, or [pending] changes not yet acknowledged by the peer). */
-data class SyncDocumentLine(val id: WireUuid, val title: String, val pending: Boolean)
+/**
+ * [inReview]: an open «Revisar versiones» for this document and peer; it waits on the user's decision, not on the next
+ * encounter, so it is not [pending] (fix round 2).
+ */
+data class SyncDocumentLine(val id: WireUuid, val title: String, val pending: Boolean, val inReview: Boolean = false)
 
 /** «Revisar versiones». [waiting] shows «Esperando la otra versión». */
 data class SyncReviewItem(

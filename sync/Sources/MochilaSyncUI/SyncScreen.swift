@@ -919,8 +919,10 @@ struct StatusView: View {
             } else {
                 ForEach(d.synchronized) { line in
                     InfoRow(symbol: "doc", title: line.title,
-                            detail: line.pending || syncing != nil ? "Cambios pendientes" : "Al día") {
-                        Image(systemName: line.pending || syncing != nil ? "arrow.triangle.2.circlepath" : "checkmark.circle")
+                            detail: line.inReview ? SyncStateText.reviewTitle
+                                : line.pending || syncing != nil ? "Cambios pendientes" : "Al día") {
+                        Image(systemName: line.inReview ? "rectangle.on.rectangle"
+                              : line.pending || syncing != nil ? "arrow.triangle.2.circlepath" : "checkmark.circle")
                             .foregroundStyle(.secondary)
                             .accessibilityHidden(true)
                     }
