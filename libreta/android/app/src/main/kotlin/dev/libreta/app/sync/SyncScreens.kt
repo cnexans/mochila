@@ -173,6 +173,7 @@ private fun platformIcon(p: SyncPlatform): ImageVector = when (p) {
 @Composable
 private fun Devices(service: SyncService, state: SyncServiceState, perform: (SyncServiceAction) -> Unit, onNavigate: (SyncRoute) -> Unit, nowMillis: () -> Long) {
     var resolvedNotice by remember { mutableStateOf<String?>(null) }
+    val reviewScope = rememberCoroutineScope()
     val now = nowMillis()
     Title(SyncText.TITLE)
     if (state.consent == SyncConsentState.PERMISSION_DENIED) {
@@ -180,7 +181,7 @@ private fun Devices(service: SyncService, state: SyncServiceState, perform: (Syn
         Notice(SyncUserError.Code.PERMISSION_DENIED.defaultMessage, Modifier.testTag("sync.permissionDenied"))
     }
     resolvedNotice?.let { Notice(it, Modifier.testTag("sync.resolved")) }
-    for (r in state.reviews) ReviewCard(r, now, perform) { resolvedNotice = it }
+    for (r in state.reviews) ReviewCard(r, now) { c -> reviewScope.launch { resolveReview(service, r, c)?.let { resolvedNotice = it } } }
     if (state.devices.isEmpty()) Body(SyncText.NO_DEVICES)
     for (d in state.devices) {
         ListItem(
@@ -309,7 +310,7 @@ private fun Device(
     }
     if (status !is SyncDeviceSummary.Status.Syncing) AutoSyncRow(state.paused, perform)
     // Matched by pin: two devices can share a name.
-    for (r in state.reviews.filter { r -> r.peer?.let { it == d.pin } ?: (r.peerName == d.name) }) ReviewCard(r, now, perform) { notice = it }
+    for (r in state.reviews.filter { r -> r.peer?.let { it == d.pin } ?: (r.peerName == d.name) }) ReviewCard(r, now) { c -> scope.launch { resolveReview(service, r, c)?.let { notice = it } } }
     SyncTrashSection(service, nowMillis)
     notice?.let { Notice(it, Modifier.testTag("sync.notice")) }
     val retry = status is SyncDeviceSummary.Status.Unreachable ||

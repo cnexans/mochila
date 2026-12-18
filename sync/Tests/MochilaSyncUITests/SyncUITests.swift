@@ -1,6 +1,7 @@
 import MochilaSyncCore
 @testable import MochilaSyncUI
 import SwiftUI
+import Observation
 import XCTest
 
 /// The strings and selection rules of the shared sync screens, plus a render of every fake scenario
@@ -298,6 +299,20 @@ final class SyncUITests: XCTestCase {
         XCTAssertEqual(SyncStateText.deferred, "Revisión pendiente. Los demás documentos siguen al día.")
     }
 
+    /// Fix round 3: «Aplicar decisión» confirms only a decision that took effect; a failed one leaves the review and
+    /// shows no success notice (the controller's error says what happened).
+    @MainActor
+    func testApplyingADecisionConfirmsOnlyWhenItTookEffect() async {
+        let ready = FakeSyncService(scenario: .reviewReady)
+        let review = ready.state.reviews[0]
+        let ok = await ReviewView.resolve(ready, review: review, choice: .keepBoth, thisDevice: "Mi Mac")
+        XCTAssertEqual(ok, "Se conservaron las dos versiones.")
+        let stuck = StuckService(state: FakeSyncService(scenario: .reviewReady).state)
+        let failed = await ReviewView.resolve(stuck, review: review, choice: .keepLocal, thisDevice: "Mi Mac")
+        XCTAssertNil(failed)
+        XCTAssertEqual(stuck.performed, 1)
+    }
+
     @MainActor
     func testKeepBothAndLaterReachTheFake() async {
         let ready = FakeSyncService(scenario: .reviewReady)
@@ -396,4 +411,13 @@ final class SyncUITests: XCTestCase {
             XCTAssertNotNil(ImageRenderer(content: view).cgImage)
         }
     }
+}
+
+/// A service whose actions change nothing (a resolve that failed).
+@Observable
+final class StuckService: SyncService {
+    var state: SyncServiceState
+    var performed = 0
+    init(state: SyncServiceState) { self.state = state }
+    func perform(_ action: SyncServiceAction) async { performed += 1 }
 }

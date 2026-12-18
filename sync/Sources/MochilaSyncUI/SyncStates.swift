@@ -187,6 +187,7 @@ struct ReviewRow: View {
 }
 
 struct ReviewView: View {
+    let service: any SyncService
     let review: SyncReviewItem
     let config: SyncUIConfig
     @Binding var notice: String?
@@ -222,14 +223,26 @@ struct ReviewView: View {
                     .accessibilityIdentifier(SyncAccessibilityID.reviewLater)
                 Spacer()
                 Button(SyncStateText.apply) {
-                    notice = SyncStateText.resolved(choice, thisDevice: config.thisDeviceName, peerName: r.peerName)
-                    perform(.resolveReview(id: r.id, choice))
+                    let picked = choice, thisDevice = config.thisDeviceName
+                    Task { @MainActor in
+                        notice = await Self.resolve(service, review: r, choice: picked, thisDevice: thisDevice)
+                    }
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(r.waiting)
                 .accessibilityIdentifier(SyncAccessibilityID.reviewApply)
             }
         }
+    }
+
+    /// «Aplicar decisión»: the notice to show, only once the decision took effect (the review left the state); a
+    /// failure shows as the controller's error instead, as «Restaurar» in the Papelera.
+    @MainActor
+    static func resolve(_ service: any SyncService, review r: SyncReviewItem, choice: SyncReviewChoice,
+                        thisDevice: String) async -> String? {
+        await service.perform(.resolveReview(id: r.id, choice))
+        guard !service.state.reviews.contains(where: { $0.id == r.id }) else { return nil }
+        return SyncStateText.resolved(choice, thisDevice: thisDevice, peerName: r.peerName)
     }
 
     private func preview(device: String, summary: String, at: Date?, pick: SyncReviewChoice, id: String) -> some View {

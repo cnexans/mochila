@@ -123,4 +123,19 @@ class SyncStateTextTest {
             SyncStateText.subtreeSyncNote(),
         )
     }
+
+    /** Fix round 3: «Aplicar decisión» confirms only a decision that took effect (Apple twin in SyncUITests). */
+    @Test
+    fun applyingADecisionConfirmsOnlyWhenItTookEffect() = runBlocking {
+        val ready = FakeSyncService(Scenario.REVIEW_READY, app)
+        val review = ready.state.value.reviews.single()
+        assertEquals("Se conservaron las dos versiones.", resolveReview(ready, review, SyncReviewChoice.KEEP_BOTH))
+        val stuckState = kotlinx.coroutines.flow.MutableStateFlow(FakeSyncService(Scenario.REVIEW_READY, app).state.value)
+        val stuck = object : dev.mochila.sync.SyncService {
+            override val state = stuckState
+            override suspend fun perform(action: SyncServiceAction) = Unit
+        }
+        assertEquals(null, resolveReview(stuck, review, SyncReviewChoice.KEEP_LOCAL))
+    }
 }
+
