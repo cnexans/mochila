@@ -37,7 +37,14 @@ with a notice; the destination's title appears neither in B's database nor in it
 → restore (PRD «Deletion and recovery»): A creates and then deletes the selected child board «E2E Borrador» (`board rm`);
 B must hold it in its `trash` table, not lose it; B restores it by its local ID (`trash restore`) and the next round
 must bring it back to A with its card. Android sides run those operations through `LienzoE2EOps` in the app process.
-The pending-batch check is skipped when A is an emulator (the agent CLI and MCP run on the Mac only).
+The pending-batch check is skipped when A is an emulator (the agent CLI and MCP run on the Mac only). Libreta adds
+folders, placement and the «Papelera» (RFC «Adapter obligations», WIRE «Placement», PRD «Deletion and recovery»): A
+creates «E2E Carpeta» ⊃ «E2E Subcarpeta» ⊃ «E2E Ubicado» (a notebook with a note) and offers the folder; after B
+approves, both libraries must place the folders and the notebook the same way (`libreta_placement`: each item's parent
+title). A moves the notebook up to «E2E Carpeta» (`mv`), the move must reach B; A deletes it (`rm`), B must hold it in
+its Papelera (`deleted_at` set, no live copy), B restores it (`restore`) and the next round must bring it back to A in
+the same folder. Every Libreta comparison also includes the notebook's folder title. Android sides run those operations
+through `LibretaE2EOps`.
 
 ```
 make -C sync e2e APP=libreta PAIRS=mac-ipad,ipad-ipad,mac-android,ipad-android,android-android
@@ -141,8 +148,7 @@ property `mochila.sync.e2e`, set by the step test before the activity starts).
 
 What this harness does not cover (Carlos tests it manually): physical Mac, iPad and Android devices on a real LAN and a
 phone hotspot, real mDNS for emulators, camera scanning, the local-network permission prompts themselves, «Conservar
-ambas» in «Revisar versiones» (the scenario applies «mi versión» or «la otra versión»), delete → Papelera → restore in Libreta (its CLI has no delete;
-Lienzo runs it, see above; MANUAL-DEVICE-TESTS 12), restoring from the «Papelera» screen itself (the Lienzo scenario
+ambas» in «Revisar versiones» (the scenario applies «mi versión» or «la otra versión»), restoring from the «Papelera» screen itself (the Lienzo scenario
 restores through the CLI or the core, which is what the screen calls),
 A → B → C then C → A (a third device per pair; MANUAL-DEVICE-TESTS 10), an Android restart in the offline conflict and
 the big PDF when A is an emulator. These stay covered at engine level (session transcripts and the apps' sync tests).
@@ -166,7 +172,7 @@ are in both Info.plists (checked by NoNetworkTests and SyncHostTests).
 
 After each sync both libraries are copied out (SQLite backup from the library directory on the Mac and simulators;
 `adb exec-out run-as … cat` of the database and its WAL on Android) into `db/<nn>-<checkpoint>/`, summarized
-(`<role>.summary.json`: notebook pages and element digests, or board cards, arrows, children and parent, without local
+(`<role>.summary.json`: notebook pages, element digests and folder title, or board cards, arrows, children and parent, without local
 IDs or timestamps) and compared. On the first sync `<app> export` runs on both copies, and `<app> sync status --json`
 when the CLI has it (otherwise that check is skipped).
 

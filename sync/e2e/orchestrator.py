@@ -273,11 +273,12 @@ def _digest(*parts) -> str:
 
 
 def libreta_summary(db_path: Path, title: str) -> dict | None:
-    """A notebook as content: live pages in order, and per page the sorted digests of its elements (kind, data,
-    stroke bytes). Local IDs and timestamps differ between libraries and are left out."""
+    """A notebook as content: live pages in order, per page the sorted digests of its elements (kind, data, stroke
+    bytes), and its placement (the title of its folder, None at the root). Local IDs and timestamps differ between
+    libraries and are left out."""
     db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     try:
-        row = db.execute("SELECT id FROM notebooks WHERE title = ? AND deleted_at IS NULL", (title,)).fetchone()
+        row = db.execute("SELECT id, folder_id FROM notebooks WHERE title = ? AND deleted_at IS NULL", (title,)).fetchone()
         if not row:
             return None
         pages = [r[0] for r in db.execute(
@@ -286,7 +287,41 @@ def libreta_summary(db_path: Path, title: str) -> dict | None:
         for page in pages:
             rows = db.execute("SELECT kind, data_json, stroke_blob FROM elements WHERE page_id = ?", (page,)).fetchall()
             elements.append(sorted(_digest(k, _strip_ids(d), b or b"") for k, d, b in rows))
-        return {"title": title, "pages": len(pages), "elements": elements}
+        return {"title": title, "pages": len(pages), "elements": elements, "folder": _folder_title(db, row[1])}
+    finally:
+        db.close()
+
+
+def _folder_title(db: sqlite3.Connection, folder_id: str | None) -> str | None:
+    if not folder_id:
+        return None
+    f = db.execute("SELECT title FROM folders WHERE id = ? AND deleted_at IS NULL", (folder_id,)).fetchone()
+    return f[0] if f else "<missing>"
+
+
+def libreta_placement(db_path: Path, titles: list[str]) -> dict[str, str | None]:
+    """RFC «Adapter obligations» / WIRE «Placement»: for each live folder or notebook named in `titles`, the title of
+    its parent folder (None at the library root, «<missing>» when the parent is not live, «<absent>» when the item is
+    not live)."""
+    db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    try:
+        out: dict[str, str | None] = {}
+        for t in titles:
+            row = (db.execute("SELECT folder_id FROM notebooks WHERE title = ? AND deleted_at IS NULL", (t,)).fetchone()
+                   or db.execute("SELECT parent_id FROM folders WHERE title = ? AND deleted_at IS NULL", (t,)).fetchone())
+            out[t] = _folder_title(db, row[0]) if row else "<absent>"
+        return out
+    finally:
+        db.close()
+
+
+def trashed_notebook(db_path: Path, title: str) -> bool:
+    """Whether the notebook `title` sits in Libreta's «Papelera» (a row with `deleted_at` set) and has no live copy."""
+    db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    try:
+        live = db.execute("SELECT 1 FROM notebooks WHERE title = ? AND deleted_at IS NULL", (title,)).fetchone()
+        gone = db.execute("SELECT 1 FROM notebooks WHERE title = ? AND deleted_at IS NOT NULL", (title,)).fetchone()
+        return live is None and gone is not None
     finally:
         db.close()
 
@@ -1119,6 +1154,8 @@ def scenario(ctx: Ctx):
     if app == "lienzo":
         lienzo_scenarios(ctx, titles)
         trash_scenario(ctx, titles)
+    else:
+        libreta_folder_scenario(ctx)
 
     conflict_scenario(ctx)
     revoke_scenario(ctx, shared)
@@ -1448,6 +1485,63 @@ def lienzo_scenarios(ctx: Ctx, titles: list[str]):
               f"children={tesis and tesis['children']}", b.label, "move-out")
 
 
+FOLDER, SUBFOLDER, PLACED = "E2E Carpeta", "E2E Subcarpeta", "E2E Ubicado"
+
+
+def libreta_folder_scenario(ctx: Ctx):
+    """RFC «Adapter obligations» (folders and placement), WIRE «Placement» and PRD «Deletion and recovery» for Libreta
+    (MANUAL-DEVICE-TESTS 12): A shares a folder with a subfolder and a notebook inside; both libraries must place them
+    the same way. A then moves the notebook up one level, the move must reach B; A deletes it, B must hold it in its
+    «Papelera» (not lose it); B restores it and the next round brings it back to A, in its folder, with its content.
+    Edits run on the host CLI (`new folder`, `mv`, `rm`, `restore`) or, on Android, through LibretaE2EOps."""
+    a, b = ctx.a, ctx.b
+    edit(ctx, a, [["new", "folder", FOLDER], ["new", "folder", SUBFOLDER, "--parent", FOLDER],
+                  ["new", "notebook", PLACED, "--folder", SUBFOLDER], ["new", "text", PLACED, "Nota en la carpeta"]],
+         "folder-seed")
+    offered = a.send("offer", {"peer": ctx.peer_of[a.role], "title": FOLDER})
+    if offered.get("blocked"):
+        ctx.check("folders: the folder is shared", False, f"approval blocked: {offered.get('capacity')}", a.label, "offer",
+                  soft=True)
+        return
+    b.send("accept", {"peer": ctx.peer_of[b.role], "title": FOLDER}, ctx.timeout)
+    both(lambda: a.send("waitUpToDate", {"peer": ctx.peer_of[a.role]}, ctx.timeout),
+         lambda: b.send("waitUpToDate", {"peer": ctx.peer_of[b.role]}, ctx.timeout))
+    names = [FOLDER, SUBFOLDER, PLACED]
+
+    def placement(label: str, want: dict) -> dict[str, Path]:
+        dbs = verify_same(ctx, label, [PLACED])
+        for side in (a, b):
+            got = libreta_placement(dbs[side.role], names)
+            ctx.check(f"{label}: folders and notebook placed as on A on {side.label[0]}", got == want, json.dumps(got, ensure_ascii=False),
+                      side.label, label, soft=True)
+        return dbs
+
+    placement("folder-shared", {FOLDER: None, SUBFOLDER: FOLDER, PLACED: SUBFOLDER})
+    edit(ctx, a, [["mv", PLACED, "--folder", FOLDER]], "folder-move")
+    sync_round(ctx, a, "folder-move")
+    placement("folder-move", {FOLDER: None, SUBFOLDER: FOLDER, PLACED: FOLDER})
+
+    edit(ctx, a, [["rm", PLACED]], "folder-delete")
+    sync_round(ctx, a, "folder-delete")
+    dbs = checkpoint(ctx, "folder-delete")
+    write_summaries(ctx, dbs, [PLACED])
+    ctx.check("deletion: the notebook left both libraries",
+              summarize(ctx.app.name, dbs[a.role], PLACED) is None and summarize(ctx.app.name, dbs[b.role], PLACED) is None,
+              f"A={_short(summarize(ctx.app.name, dbs[a.role], PLACED))} B={_short(summarize(ctx.app.name, dbs[b.role], PLACED))}",
+              b.label, "folder-delete", soft=True)
+    in_trash = trashed_notebook(dbs[b.role], PLACED)
+    ctx.check("deletion: B keeps the notebook in «Papelera»", in_trash, "no trashed notebook on B", b.label, "folder-delete",
+              soft=True)
+    if not in_trash:
+        return
+    edit(ctx, b, [["restore", PLACED]], "folder-restore")
+    sync_round(ctx, b, "folder-restore")
+    dbs = placement("folder-restore", {FOLDER: None, SUBFOLDER: FOLDER, PLACED: FOLDER})
+    texts = (summarize(ctx.app.name, dbs[a.role], PLACED) or {}).get("pages")
+    ctx.check("restore: the notebook is back on A", texts is not None, "no live notebook on A", a.label, "folder-restore",
+              soft=True)
+
+
 TRASH_TITLE = "E2E Borrador"
 
 
@@ -1498,8 +1592,8 @@ def trash_scenario(ctx: Ctx, titles: list[str]):
 
 FAKE_SCHEMA = {
     "libreta": """
-        CREATE TABLE folders (id TEXT PRIMARY KEY, title TEXT, deleted_at INTEGER);
-        CREATE TABLE notebooks (id TEXT PRIMARY KEY, title TEXT NOT NULL, deleted_at INTEGER);
+        CREATE TABLE folders (id TEXT PRIMARY KEY, title TEXT, deleted_at INTEGER, parent_id TEXT);
+        CREATE TABLE notebooks (id TEXT PRIMARY KEY, title TEXT NOT NULL, deleted_at INTEGER, folder_id TEXT);
         CREATE TABLE pages (id TEXT PRIMARY KEY, notebook_id TEXT, sort_key TEXT, deleted_at INTEGER);
         CREATE TABLE elements (id TEXT PRIMARY KEY, page_id TEXT, kind TEXT, data_json TEXT, stroke_blob BLOB);
         CREATE TABLE mochila_sync_reviews (id TEXT PRIMARY KEY, doc TEXT, state TEXT);
@@ -1587,7 +1681,8 @@ class FakeDevice:
             db.commit()
         finally:
             db.close()
-        if op[0] not in ("batches", "accept", "board") or op[:2] == ["board", "new"]:
+        # A deletion is not an edit of the document's content (`rm`, `board rm`): the round sends it as a removal.
+        if op[0] not in ("batches", "accept", "board", "rm") or op[:2] == ["board", "new"]:
             stamp = w.new_id()
             titles = [Path(op[1]).stem] if op[0] == "import" else [x.partition("#")[0] for x in op[1:] if x.startswith("E2E")]
             for title in titles:
@@ -1634,6 +1729,12 @@ class FakeDevice:
             raise HarnessError(f"no notebook {title}", self.role)
         return row[0]
 
+    def _folder(self, db, title):
+        row = db.execute("SELECT id FROM folders WHERE title = ? AND deleted_at IS NULL", (title,)).fetchone()
+        if not row:
+            raise HarnessError(f"no folder {title}", self.role)
+        return row[0]
+
     def _libreta(self, db, op):
         if op[0] == "import":  # `libreta import <pdf>`: a notebook titled after the file, the PDF as its background
             path = Path(op[1])
@@ -1641,14 +1742,31 @@ class FakeDevice:
             asset = hashlib.sha256(data).hexdigest()
             self.assets.add(asset)
             nb = self.world.new_id()
-            db.execute("INSERT INTO notebooks VALUES (?, ?, NULL)", (nb, path.stem))
+            db.execute("INSERT INTO notebooks VALUES (?, ?, NULL, NULL)", (nb, path.stem))
             page = self.world.new_id()
             db.execute("INSERT INTO pages VALUES (?, ?, 'a0', NULL)", (page, nb))
             db.execute("INSERT INTO elements VALUES (?, ?, 'pdf', ?, NULL)",
                        (self.world.new_id(), page, json.dumps({"asset": asset, "bytes": len(data)})))
+        elif op[:2] == ["new", "folder"]:
+            parent = self._folder(db, op[op.index("--parent") + 1]) if "--parent" in op else None
+            db.execute("INSERT INTO folders VALUES (?, ?, NULL, ?)", (self.world.new_id(), op[2], parent))
+        elif op[0] == "mv":
+            dest = None if "--root" in op else self._folder(db, op[op.index("--folder") + 1])
+            if db.execute("SELECT 1 FROM notebooks WHERE title = ? AND deleted_at IS NULL", (op[1],)).fetchone():
+                db.execute("UPDATE notebooks SET folder_id = ? WHERE title = ? AND deleted_at IS NULL", (dest, op[1]))
+            else:
+                db.execute("UPDATE folders SET parent_id = ? WHERE id = ?", (dest, self._folder(db, op[1])))
+        elif op[0] == "rm":
+            db.execute("UPDATE notebooks SET deleted_at = 1 WHERE id = ?", (self._nb(db, op[1]),))
+        elif op[0] == "restore":
+            row = db.execute("SELECT id FROM notebooks WHERE title = ? AND deleted_at IS NOT NULL", (op[1],)).fetchone()
+            if not row:
+                raise HarnessError(f"nothing named {op[1]} in the Papelera", self.role)
+            db.execute("UPDATE notebooks SET deleted_at = NULL WHERE id = ?", (row[0],))
         elif op[:2] == ["new", "notebook"]:
             nb = self.world.new_id()
-            db.execute("INSERT INTO notebooks VALUES (?, ?, NULL)", (nb, op[2]))
+            folder = self._folder(db, op[op.index("--folder") + 1]) if "--folder" in op else None
+            db.execute("INSERT INTO notebooks VALUES (?, ?, NULL, ?)", (nb, op[2], folder))
             db.execute("INSERT INTO pages VALUES (?, ?, 'a0', NULL)", (self.world.new_id(), nb))
         elif op[:2] == ["new", "page"]:
             nb = self._nb(db, op[2])
@@ -1723,6 +1841,8 @@ class FakeDevice:
 
     def deleted_here(self, title: str) -> bool:
         """The board was deleted on this device (no live row, a trashed one): a removal, not a scope exit."""
+        if self.world.app == "libreta":
+            return trashed_notebook(self.db_path, title)
         db = self.db()
         try:
             live = db.execute("SELECT 1 FROM boards WHERE title = ? AND deleted = 0", (title,)).fetchone()
@@ -1735,6 +1855,10 @@ class FakeDevice:
         """A remote deletion: the board goes to «Papelera» (recoverable), it is not dropped."""
         db = self.db()
         try:
+            if self.world.app == "libreta":
+                db.execute("UPDATE notebooks SET deleted_at = 1 WHERE title = ? AND deleted_at IS NULL", (title,))
+                db.commit()
+                return 1
             row = db.execute("SELECT id FROM boards WHERE title = ? AND deleted = 0", (title,)).fetchone()
             if row:
                 self._trash(db, row[0], title)
@@ -1758,14 +1882,15 @@ class FakeDevice:
         db = self.db()
         try:
             if self.world.app == "libreta":
-                row = db.execute("SELECT id FROM notebooks WHERE title = ? AND deleted_at IS NULL", (title,)).fetchone()
+                row = db.execute("SELECT id, folder_id FROM notebooks WHERE title = ? AND deleted_at IS NULL", (title,)).fetchone()
                 if not row:
-                    return None
+                    f = db.execute("SELECT parent_id FROM folders WHERE title = ? AND deleted_at IS NULL", (title,)).fetchone()
+                    return {"kind": "folder", "parent": _folder_title(db, f[0])} if f else None
                 pages = []
                 for (pid,) in db.execute("SELECT id FROM pages WHERE notebook_id = ? ORDER BY sort_key", (row[0],)).fetchall():
                     pages.append(sorted(db.execute("SELECT kind, data_json, stroke_blob FROM elements WHERE page_id = ?", (pid,)).fetchall(),
                                         key=repr))
-                return {"pages": pages}
+                return {"pages": pages, "parent": _folder_title(db, row[1])}
             row = db.execute("SELECT id, parent_id FROM boards WHERE title = ? AND deleted = 0", (title,)).fetchone()
             if not row:
                 return None
@@ -1780,18 +1905,30 @@ class FakeDevice:
         finally:
             db.close()
 
+    def _placed(self, db, parent: str | None, visible: set[str], current: str | None) -> str | None:
+        """WIRE «Placement» in the fake: a parent folder inside the shared documents is used; otherwise the received
+        parent is redacted and the local placement is kept (a new document lands at the root)."""
+        if parent is not None and parent in visible:
+            row = db.execute("SELECT id FROM folders WHERE title = ? AND deleted_at IS NULL", (parent,)).fetchone()
+            return row[0] if row else current
+        return current
+
     def documents(self, titles: set[str]) -> set[str]:
-        """The granted titles plus their child boards (lienzo subtrees), as long as they stay inside the selection."""
+        """The granted titles plus their children (lienzo board subtrees, libreta folder subtrees), as long as they stay
+        inside the selection."""
         if self.world.app == "libreta":
-            return set(titles)
+            children = ("SELECT c.title FROM folders c JOIN folders p ON c.parent_id = p.id WHERE p.title = ? AND "
+                        "c.deleted_at IS NULL AND p.deleted_at IS NULL UNION ALL SELECT n.title FROM notebooks n JOIN "
+                        "folders p ON n.folder_id = p.id WHERE p.title = ? AND n.deleted_at IS NULL AND p.deleted_at IS NULL")
+        else:
+            children = "SELECT c.title FROM boards c JOIN boards p ON c.parent_id = p.id WHERE p.title = ? AND c.deleted = 0"
         db = self.db()
         try:
             out = set(titles)
             frontier = list(titles)
             while frontier:
                 t = frontier.pop()
-                for (child,) in db.execute(
-                        "SELECT c.title FROM boards c JOIN boards p ON c.parent_id = p.id WHERE p.title = ? AND c.deleted = 0", (t,)):
+                for (child,) in db.execute(children, (t,) * children.count("?")):
                     if child not in out:
                         out.add(child)
                         frontier.append(child)
@@ -1806,11 +1943,26 @@ class FakeDevice:
             return 0
         db = self.db()
         try:
-            if self.world.app == "libreta":
-                row = db.execute("SELECT id FROM notebooks WHERE title = ? AND deleted_at IS NULL", (title,)).fetchone()
+            if self.world.app == "libreta" and doc.get("kind") == "folder":
+                row = db.execute("SELECT id, parent_id FROM folders WHERE title = ? AND deleted_at IS NULL", (title,)).fetchone()
+                parent = self._placed(db, doc["parent"], visible, row[1] if row else None)
+                if row:
+                    db.execute("UPDATE folders SET parent_id = ? WHERE id = ?", (parent, row[0]))
+                else:
+                    db.execute("INSERT INTO folders VALUES (?, ?, NULL, ?)", (self.world.new_id(), title, parent))
+            elif self.world.app == "libreta":
+                row = db.execute("SELECT id, folder_id FROM notebooks WHERE title = ? AND deleted_at IS NULL", (title,)).fetchone()
+                if not row:  # a restore revives the trashed copy (the same document)
+                    row = db.execute("SELECT id, folder_id FROM notebooks WHERE title = ? AND deleted_at IS NOT NULL",
+                                     (title,)).fetchone()
+                    if row:
+                        db.execute("UPDATE notebooks SET deleted_at = NULL WHERE id = ?", (row[0],))
                 nb = row[0] if row else self.world.new_id()
+                folder = self._placed(db, doc.get("parent"), visible, row[1] if row else None)
                 if not row:
-                    db.execute("INSERT INTO notebooks VALUES (?, ?, NULL)", (nb, title))
+                    db.execute("INSERT INTO notebooks VALUES (?, ?, NULL, ?)", (nb, title, folder))
+                else:
+                    db.execute("UPDATE notebooks SET folder_id = ? WHERE id = ?", (folder, nb))
                 db.execute("DELETE FROM elements WHERE page_id IN (SELECT id FROM pages WHERE notebook_id = ?)", (nb,))
                 db.execute("DELETE FROM pages WHERE notebook_id = ?", (nb,))
                 for i, elements in enumerate(doc["pages"]):

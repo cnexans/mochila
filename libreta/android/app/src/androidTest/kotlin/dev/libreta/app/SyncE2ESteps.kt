@@ -15,7 +15,16 @@ import dev.libreta.core.StrokeBlob
 import dev.libreta.core.StrokePoint
 import dev.libreta.core.StrokeStyle
 import dev.libreta.core.TextData
+import dev.libreta.core.allFolders
+import dev.libreta.core.createFolder
 import dev.libreta.core.createNotebook
+import dev.libreta.core.moveFolder
+import dev.libreta.core.moveNotebook
+import dev.libreta.core.restoreFolder
+import dev.libreta.core.restoreNotebook
+import dev.libreta.core.trash
+import dev.libreta.core.trashFolder
+import dev.libreta.core.trashNotebook
 import dev.libreta.core.notebooks
 import dev.libreta.core.pages
 import dev.mochila.sync.e2e.SyncE2EDriver
@@ -78,16 +87,39 @@ class SyncE2ESteps {
     fun session() = driver.run()
 }
 
-/** The `libreta new …` subset the e2e scenarios use (sync/e2e/orchestrator.py `seeds`/`edits`), on the Kotlin core. */
+/**
+ * The `libreta new|mv|rm|restore …` subset the e2e scenarios use (sync/e2e/orchestrator.py `seeds`, `edits` and
+ * `libreta_folder_scenario`), on the Kotlin core.
+ */
 object LibretaE2EOps {
     fun apply(store: LibretaStore, op: List<String>) {
         fun arg(name: String) = op.indexOf(name).takeIf { it >= 0 }?.let { op.getOrNull(it + 1) }
-        fun notebook(title: String) = store.notebooks().firstOrNull { it.notebook.title == title }?.notebook?.id
-            ?: throw SyncE2EDriver.StepFailure("no notebook «$title»")
+        fun notebookOrNull(title: String) = store.notebooks().firstOrNull { it.notebook.title == title }?.notebook?.id
+        fun notebook(title: String) = notebookOrNull(title) ?: throw SyncE2EDriver.StepFailure("no notebook «$title»")
+        fun folder(title: String) = store.allFolders().firstOrNull { it.title == title }?.id
+            ?: throw SyncE2EDriver.StepFailure("no folder «$title»")
+        when (op.getOrNull(0)) {
+            "mv" -> {
+                val dest = if ("--root" in op) null else folder(arg("--folder") ?: throw SyncE2EDriver.StepFailure("mv needs --folder or --root"))
+                notebookOrNull(op[1])?.let { store.moveNotebook(it, dest) } ?: store.moveFolder(folder(op[1]), dest)
+                return
+            }
+            "rm" -> {
+                notebookOrNull(op[1])?.let { store.trashNotebook(it) } ?: store.trashFolder(folder(op[1]))
+                return
+            }
+            "restore" -> {
+                val trash = store.trash()
+                trash.notebooks.firstOrNull { it.title == op[1] || it.id == op[1] }?.let { store.restoreNotebook(it.id); return }
+                trash.folders.firstOrNull { it.title == op[1] || it.id == op[1] }?.let { store.restoreFolder(it.id); return }
+                throw SyncE2EDriver.StepFailure("nothing named «${op[1]}» in the Papelera")
+            }
+        }
         require(op.size >= 3 && op[0] == "new") { "unsupported operation $op" }
         when (op[1]) {
+            "folder" -> store.createFolder(op[2], arg("--parent")?.let { folder(it) })
             "notebook" -> {
-                val id = store.createNotebook(op[2]).id
+                val id = store.createNotebook(op[2], arg("--folder")?.let { folder(it) }).id
                 val extra = (arg("--pages")?.toInt() ?: 1) - 1
                 if (extra > 0) OperationLog(store, id, "e2e").let { log -> repeat(extra) { log.addPage() } }
             }

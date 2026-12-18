@@ -696,6 +696,33 @@ class SummaryTests(unittest.TestCase):
                     self.assertEqual(o.lienzo_summary(db, t)["texts"], ["Nota para la papelera"])
                     self.assertIsNone(o.trashed_board(db, t))
 
+    def test_libreta_folder_scenario_operations_on_a_real_library(self):
+        """libreta_folder_scenario's seed, move, delete and restore are valid CLI commands, and the placement and
+        «Papelera» readers see their effect on a real library."""
+        cli = self.cli("libreta")
+        with tempfile.TemporaryDirectory() as home:
+            db = Path(home) / "libreta.sqlite"
+            names = [o.FOLDER, o.SUBFOLDER, o.PLACED]
+
+            def do(*op):
+                r = subprocess.run([str(cli), *op, "--home", home], capture_output=True, text=True)
+                self.assertEqual(r.returncode, 0, f"{op}: {r.stderr}")
+
+            for op in (["new", "folder", o.FOLDER], ["new", "folder", o.SUBFOLDER, "--parent", o.FOLDER],
+                       ["new", "notebook", o.PLACED, "--folder", o.SUBFOLDER], ["new", "text", o.PLACED, "Nota en la carpeta"]):
+                do(*op)
+            self.assertEqual(o.libreta_placement(db, names), {o.FOLDER: None, o.SUBFOLDER: o.FOLDER, o.PLACED: o.SUBFOLDER})
+            self.assertEqual(o.libreta_summary(db, o.PLACED)["folder"], o.SUBFOLDER)
+            do("mv", o.PLACED, "--folder", o.FOLDER)
+            self.assertEqual(o.libreta_placement(db, names)[o.PLACED], o.FOLDER)
+            do("rm", o.PLACED)
+            self.assertIsNone(o.summarize("libreta", db, o.PLACED))
+            self.assertTrue(o.trashed_notebook(db, o.PLACED))
+            self.assertEqual(o.libreta_placement(db, names)[o.PLACED], "<absent>")
+            do("restore", o.PLACED)
+            self.assertFalse(o.trashed_notebook(db, o.PLACED))
+            self.assertEqual(o.libreta_placement(db, names)[o.PLACED], o.FOLDER)
+
     def test_snapshot_reads_an_open_wal_database(self):
         with tempfile.TemporaryDirectory() as d:
             src = Path(d) / "a.sqlite"
@@ -818,6 +845,16 @@ class FakeScenarioTests(unittest.TestCase):
                 a_role = x if d == "ab" else y
                 want = "skipped" if o.platform_of(a_role) == "android" else "pass"
                 self.assertEqual(checks[f"{pair}/{d} big PDF: one stroke moves no PDF bytes"], want, f"{pair}/{d}")
+        for pair in o.PAIRS:
+            for d in o.DIRECTIONS:
+                for check in ("folder-shared: folders and notebook placed as on A on A",
+                              "folder-shared: folders and notebook placed as on A on B",
+                              "folder-move: folders and notebook placed as on A on B",
+                              f"folder-move: «{o.PLACED}» identical on both sides",
+                              "deletion: the notebook left both libraries", "deletion: B keeps the notebook in «Papelera»",
+                              "folder-restore: folders and notebook placed as on A on A",
+                              f"folder-restore: «{o.PLACED}» identical on both sides", "restore: the notebook is back on A"):
+                    self.assertEqual(checks[f"{pair}/{d} {check}"], "pass", f"{pair}/{d} {check}")
         shots = list(art.glob("*/libreta/mac-android/ba/steps/*-android-showQR.png"))
         self.assertTrue(shots, "a screenshot per step")
         self.assertTrue(list(art.glob("*/libreta/mac-android/ab/steps/*-android-accept-selection.png")),
@@ -1021,6 +1058,23 @@ class FakeScenarioTests(unittest.TestCase):
         self.assertEqual(checks["ipad-ipad/ab review: B holds «mi versión» chosen on A"], "fail")
         self.assertEqual(checks["ipad-ipad/ab revoked by B: B unchanged after A edits"], "pass")
         self.assertTrue(list(art.glob("*/libreta/ipad-ipad/ab/steps/*-ipad-resolve.png")), "the decision is captured")
+        shutil.rmtree(art)
+
+    def test_a_received_notebook_that_loses_its_folder_fails_placement(self):
+        """A receiver that drops a notebook's folder (lands it at the root although the folder is shared) passes the
+        content checks of older harness versions; the placement checks catch it."""
+        original = o.FakeDevice._placed
+        o.FakeDevice._placed = lambda self, db, parent, visible, current: current
+        try:
+            code, out, art = run("--app", "libreta", "--pairs", "ipad-ipad", "--directions", "ab")
+        finally:
+            o.FakeDevice._placed = original
+        self.assertEqual(code, 1, out)
+        checks = {c["name"]: c["status"] for c in self.summary(art, "libreta")["checks"]}
+        self.assertEqual(checks["ipad-ipad/ab folder-shared: folders and notebook placed as on A on A"], "pass")
+        self.assertEqual(checks["ipad-ipad/ab folder-shared: folders and notebook placed as on A on B"], "fail")
+        self.assertEqual(checks["ipad-ipad/ab folder-shared: «E2E Ubicado» identical on both sides"], "fail")
+        self.assertEqual(checks["ipad-ipad/ab revoked by B: B unchanged after A edits"], "pass")
         shutil.rmtree(art)
 
     def test_the_summary_is_written_after_every_pair_and_marks_an_aborted_run(self):
