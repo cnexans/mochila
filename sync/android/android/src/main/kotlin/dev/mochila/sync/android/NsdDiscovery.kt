@@ -22,6 +22,7 @@ class NsdDiscovery(context: Context, private val executor: Executor = Executors.
     private var registration: NsdManager.RegistrationListener? = null
     private var discovery: NsdManager.DiscoveryListener? = null
     private val resolving = HashMap<String, NsdManager.ServiceInfoCallback>()
+    private val queue = NsdResolveQueue<NsdServiceInfo>()
     private var generation = 0
 
     override fun advertise(alias: String, app: String, port: Int) {
@@ -58,8 +59,12 @@ class NsdDiscovery(context: Context, private val executor: Executor = Executors.
             override fun onDiscoveryStopped(serviceType: String) {}
             override fun onServiceFound(serviceInfo: NsdServiceInfo) = resolve(serviceInfo, app, current, emit)
             override fun onServiceLost(serviceInfo: NsdServiceInfo) {
-                val cb = synchronized(lock) { resolving.remove(serviceInfo.serviceName) }
+                val (cb, next) = synchronized(lock) {
+                    if (generation != current) return
+                    resolving.remove(serviceInfo.serviceName) to queue.lost(serviceInfo.serviceName).second
+                }
                 cb?.let { runCatching { nsd.unregisterServiceInfoCallback(it) } }
+                start(next, app, current, emit)
                 emit(SyncDiscoveryEvent.Lost(serviceInfo.serviceName))
             }
         }
@@ -74,6 +79,7 @@ class NsdDiscovery(context: Context, private val executor: Executor = Executors.
             discovery = null
             val c = resolving.values.toList()
             resolving.clear()
+            queue.clear()
             l to c
         }
         callbacks.forEach { runCatching { nsd.unregisterServiceInfoCallback(it) } }
@@ -81,29 +87,53 @@ class NsdDiscovery(context: Context, private val executor: Executor = Executors.
     }
 
     private fun resolve(found: NsdServiceInfo, app: String, current: Int, emit: (SyncDiscoveryEvent) -> Unit) {
-        val alias = found.serviceName
-        val callback = object : NsdManager.ServiceInfoCallback {
-            override fun onServiceInfoCallbackRegistrationFailed(errorCode: Int) {
-                synchronized(lock) { resolving.remove(alias) }
-            }
+        val next = synchronized(lock) { if (generation != current) return else queue.found(found.serviceName, found) }
+        start(next, app, current, emit)
+    }
 
-            override fun onServiceUpdated(serviceInfo: NsdServiceInfo) {
-                val addresses = serviceInfo.hostAddresses
-                val host = (addresses.firstOrNull { it is Inet4Address } ?: addresses.firstOrNull())?.hostAddress ?: return
-                val service = serviceFrom(alias, serviceInfo.attributes, host, serviceInfo.port, app) ?: return
-                emit(SyncDiscoveryEvent.Found(service))
-            }
+    /**
+     * One-shot resolutions (review round 3): each callback is unregistered after its first answer, so NsdManager's
+     * per-client request cap is never held by services already resolved, Libreta's and Lienzo's alike.
+     */
+    private fun start(items: List<Pair<String, NsdServiceInfo>>, app: String, current: Int, emit: (SyncDiscoveryEvent) -> Unit) {
+        for ((alias, found) in items) {
+            val callback = object : NsdManager.ServiceInfoCallback {
+                override fun onServiceInfoCallbackRegistrationFailed(errorCode: Int) {
+                    val next = synchronized(lock) {
+                        if (generation != current) return
+                        resolving.remove(alias)
+                        queue.failed(alias, found)
+                    }
+                    start(next, app, current, emit)
+                }
 
-            override fun onServiceLost() {}
-            override fun onServiceInfoCallbackUnregistered() {}
-        }
-        val fresh = synchronized(lock) {
-            if (generation != current || alias in resolving) false else {
-                resolving[alias] = callback
-                true
+                override fun onServiceUpdated(serviceInfo: NsdServiceInfo) {
+                    val addresses = serviceInfo.hostAddresses
+                    val host = (addresses.firstOrNull { it is Inet4Address } ?: addresses.firstOrNull())?.hostAddress ?: return
+                    val service = serviceFrom(alias, serviceInfo.attributes, host, serviceInfo.port, app)
+                    val otherApp = service == null && serviceInfo.attributes["app"]?.toString(Charsets.UTF_8) != app
+                    val (mine, next) = synchronized(lock) {
+                        if (generation != current) return
+                        resolving.remove(alias) to queue.resolved(alias, otherApp)
+                    }
+                    mine?.let { executor.execute { runCatching { nsd.unregisterServiceInfoCallback(it) } } }
+                    service?.let { emit(SyncDiscoveryEvent.Found(it)) }
+                    start(next, app, current, emit)
+                }
+
+                override fun onServiceLost() {}
+                override fun onServiceInfoCallbackUnregistered() {}
+            }
+            val ok = synchronized(lock) {
+                if (generation != current) false else {
+                    resolving[alias] = callback
+                    true
+                }
+            }
+            if (ok && runCatching { nsd.registerServiceInfoCallback(found, executor, callback) }.isFailure) {
+                callback.onServiceInfoCallbackRegistrationFailed(NsdManager.FAILURE_INTERNAL_ERROR)
             }
         }
-        if (fresh) runCatching { nsd.registerServiceInfoCallback(found, executor, callback) }
     }
 
     companion object {
