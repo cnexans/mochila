@@ -24,6 +24,7 @@ import dev.mochila.sync.SyncErrorCode
 import dev.mochila.sync.SyncExportedRevision
 import dev.mochila.sync.SyncGrant
 import dev.mochila.sync.SyncGrantState
+import dev.mochila.sync.SyncHeadKind
 import dev.mochila.sync.SyncManifest
 import dev.mochila.sync.SyncManifestCodec
 import dev.mochila.sync.SyncMessage
@@ -60,6 +61,10 @@ class LibretaSyncAdapter(
     /** Review inputs, resolution, trash and duplicate links (M26–M28). */
     val reviews = LibretaSyncReviews(applier)
 
+    init {
+        applier.scope = { peer -> pairScope(peer) }
+    }
+
     /**
      * Documents any peer of this device may see. Null (the apps, the service) means [grantScope]: the union of the active
      * grants read from this library, so every host widens the same way; tests may override it. The engine
@@ -77,6 +82,7 @@ class LibretaSyncAdapter(
         store.syncCreateAdapterTables()
         sql.execute(SCHEMA, emptyList())
         sql.execute(SCOPE_SCHEMA, emptyList())
+        sql.execute(EXITS_SCHEMA, emptyList())
         sql.execute(LibretaSyncExporter.PENDING_SCHEMA, emptyList())
         if (!store.isSyncTrackingEnabled) store.enableSyncTracking()
         reviews.enable()
@@ -167,6 +173,19 @@ class LibretaSyncAdapter(
         return out
     }
 
+    /**
+     * What [peer] may name as a placement: the documents of its active grants (plus the library ID when one covers the
+     * library). A sender without an active grant here (a stored review input carries no peer) gets [currentScope].
+     */
+    fun pairScope(peer: Sha256Hex): Set<WireUuid> {
+        if (sql.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'mochila_sync_grants'", emptyList()).isEmpty()) {
+            return currentScope()
+        }
+        val grants = SqlSyncStore(sql).grants(peer).filter { it.state == SyncGrantState.ACTIVE }
+        if (grants.isEmpty()) return currentScope()
+        return grants.flatMapTo(HashSet()) { grantDocuments(it) }
+    }
+
     /** The documents one grant covers, plus the library ID when it covers the whole library. */
     internal fun grantDocuments(g: SyncGrant): Set<WireUuid> {
         val roots = g.outgoing + g.incoming
@@ -194,9 +213,44 @@ class LibretaSyncAdapter(
                     listOf(SyncSqlValue.Text(kind.raw), SyncSqlValue.Text(local)),
                 )
             }
+            // Scope exits (RFC «Send a scope exit … when coverage ends»): a document that leaves every grant's scope while
+            // it is still live here exports as an `exit` until it is back in scope ([export]).
+            for (doc in stored - current) {
+                if (isLive(doc)) sql.execute("INSERT OR IGNORE INTO libreta_sync_exits (doc) VALUES (?)", listOf(SyncSqlValue.Text(doc.value)))
+            }
+            for (doc in current) sql.execute("DELETE FROM libreta_sync_exits WHERE doc = ?", listOf(SyncSqlValue.Text(doc.value)))
             sql.execute("DELETE FROM libreta_sync_scope", emptyList())
             for (doc in current) sql.execute("INSERT INTO libreta_sync_scope (doc) VALUES (?)", listOf(SyncSqlValue.Text(doc.value)))
         }
+    }
+
+    internal fun isLive(doc: WireUuid): Boolean {
+        val (kind, local) = exporter.native(doc) ?: return false
+        return when (kind) {
+            SyncDocumentKind.FOLDER -> store.folder(local)?.let { it.deletedAt == null } == true
+            SyncDocumentKind.NOTEBOOK -> store.notebook(local)?.let { it.deletedAt == null } == true
+        }
+    }
+
+    /** True when [doc] is live here and left every grant's scope since it was shared: it exports as a scope exit. */
+    internal fun exitsScope(doc: WireUuid, scope: Set<WireUuid>): Boolean =
+        doc !in scope && isLive(doc) &&
+            sql.query("SELECT doc FROM libreta_sync_exits WHERE doc = ?", listOf(SyncSqlValue.Text(doc.value))).isNotEmpty()
+
+    /**
+     * Records in the stored scope what an apply changed, so the next capture never takes it for a local scope change
+     * (Swift twin `absorbScopeChange` documents why). A received exit leaves its document in the stored scope.
+     */
+    internal fun absorbScopeChange(before: Set<WireUuid>, after: Set<WireUuid>, applied: SyncManifest) {
+        val joined = (after - before).toMutableSet()
+        val left = (before - after).toMutableSet()
+        left.remove(applied.doc)
+        if (applied.kind == SyncHeadKind.EXIT) joined.remove(applied.doc) else joined.add(applied.doc)
+        for (doc in joined) {
+            sql.execute("INSERT OR IGNORE INTO libreta_sync_scope (doc) VALUES (?)", listOf(SyncSqlValue.Text(doc.value)))
+            sql.execute("DELETE FROM libreta_sync_exits WHERE doc = ?", listOf(SyncSqlValue.Text(doc.value)))
+        }
+        for (doc in left) sql.execute("DELETE FROM libreta_sync_scope WHERE doc = ?", listOf(SyncSqlValue.Text(doc.value)))
     }
 
     internal fun keep(payloads: Map<Sha256Hex, ByteArray>) {
@@ -232,7 +286,16 @@ class LibretaSyncAdapter(
             .firstOrNull()?.blob("payload")
 
     override fun export(doc: WireUuid, rev: WireUuid, parents: List<WireUuid>, author: WireUuid, visibility: SyncVisibility): SyncExportedRevision {
-        val widened = SyncVisibility(visibility.documents + (capturedScope ?: currentScope()))
+        val shared = capturedScope ?: currentScope()
+        if (exitsScope(doc, shared)) {
+            // A scope exit without destination metadata (root null, no records, affected [doc]); the peer keeps its copy.
+            val manifest = SyncManifest(
+                adapter = 1, app = app, doc = doc, rev = rev, author = author, parents = parents,
+                kind = SyncHeadKind.EXIT, root = null, records = emptyList(), affected = listOf(doc), group = null,
+            )
+            return SyncExportedRevision(manifest, SyncManifestCodec.encode(manifest), emptyMap())
+        }
+        val widened = SyncVisibility(visibility.documents + shared)
         val r = exporter.export(doc, rev, parents, author, widened)
         keep(r.records)
         return r
@@ -269,8 +332,12 @@ class LibretaSyncAdapter(
 
     override fun apply(revision: SyncStagedRevision, expectedHead: WireUuid?): SyncApplyOutcome {
         val staged = withHeld(revision)
+        val before = currentScope()
         val outcome = applier.apply(staged)
-        if (outcome == SyncApplyOutcome.APPLIED) keep(revision.manifest.records.associate { it.hash to staged.staging.data(it.hash) })
+        if (outcome == SyncApplyOutcome.APPLIED) {
+            keep(revision.manifest.records.associate { it.hash to staged.staging.data(it.hash) })
+            absorbScopeChange(before, currentScope(), revision.manifest)
+        }
         return outcome
     }
 
@@ -305,6 +372,7 @@ class LibretaSyncAdapter(
                     ON r.doc = v.doc AND r.rev IN (v.local_head, v.remote_head) WHERE v.state <> 'resolved')
         """
         const val SCOPE_SCHEMA = "CREATE TABLE IF NOT EXISTS libreta_sync_scope (doc TEXT PRIMARY KEY NOT NULL)"
+        const val EXITS_SCHEMA = "CREATE TABLE IF NOT EXISTS libreta_sync_exits (doc TEXT PRIMARY KEY NOT NULL)"
 
         val SUPPORTED_TYPES: List<String> =
             (SyncStructure.entries.map { it.syncTypeID } + ElementKind.entries.map { it.syncTypeID })

@@ -109,7 +109,9 @@ class LibretaSyncReviews(val applier: LibretaSyncApplier) {
         val input = remoteInput(review.id)
         val remoteSummary = when {
             input == null -> "Esperando la otra versión"
-            input.manifest.kind == SyncHeadKind.DELETE || input.manifest.kind == SyncHeadKind.EXIT -> "Eliminado en el otro dispositivo"
+            // A scope exit keeps the document on both devices (RFC «Preserve detached local content»).
+            input.manifest.kind == SyncHeadKind.EXIT -> "Ya no se comparte desde el otro dispositivo"
+            input.manifest.kind == SyncHeadKind.DELETE -> "Eliminado en el otro dispositivo"
             else -> {
                 val m = input.manifest
                 if (title == null) {

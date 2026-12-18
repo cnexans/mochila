@@ -14,7 +14,15 @@ import dev.libreta.core.asset
 import dev.libreta.core.assetData
 import dev.libreta.core.collectGarbage
 import dev.libreta.core.createNotebook
+import dev.libreta.core.addElement
 import dev.libreta.core.deletePages
+import dev.libreta.core.elements
+import dev.libreta.core.moveNotebook
+import dev.libreta.core.page
+import dev.libreta.core.ElementKind
+import dev.libreta.core.SyncStructure
+import dev.libreta.core.fromSyncTypeID
+import dev.libreta.core.syncTypeID
 import dev.libreta.core.enableSyncTracking
 import dev.libreta.core.exportNotebook
 import dev.libreta.core.folder
@@ -36,6 +44,7 @@ import dev.mochila.sync.SyncApplyOutcome
 import dev.mochila.sync.SyncAssetRef
 import dev.mochila.sync.SyncExportedRevision
 import dev.mochila.sync.SyncHeadKind
+import dev.mochila.sync.SyncManifest
 import dev.mochila.sync.SyncManifestCodec
 import dev.mochila.sync.SyncSqlValue
 import dev.mochila.sync.SyncStagedRevision
@@ -373,6 +382,80 @@ class LibretaSyncApplyTest {
     }
 
     /** Twin of Swift `testReceivedDocumentsNeverLandInATrashedFolder`. */
+    /** Swift twin `testPagesAndElementsOfAnotherNotebookAreRefused`. */
+    @Test
+    fun pagesAndElementsOfAnotherNotebookAreRefused() {
+        val exported = fx.exportAll(source)
+        for ((_, r) in exported) assertEquals(SyncApplyOutcome.APPLIED, applier.apply(staged(r)))
+        val nb = exported.first { it.first == "nb" }.second
+        val ids = applier.exporter.ids
+        val priv = target.createNotebook(title = "Privada")
+        val page = target.pages(priv.id)[0]
+        val text = target.addElement(ElementContent.Text(TextData(Rect(10.0, 10.0, 100.0, 20.0), "privado")), page.id)
+        val pageRecord = nb.manifest.records.first { it.type == SyncStructure.PAGE.syncTypeID }
+        val elementRecord = nb.manifest.records.first { ElementKind.fromSyncTypeID(it.type) != null }
+        val ownPage = ids.localId(LibretaSyncKind.PAGE, pageRecord.id)!!
+        val ownElement = ids.localId(LibretaSyncKind.ELEMENT, elementRecord.id)!!
+
+        ids.map(LibretaSyncKind.PAGE, page.id, pageRecord.id)
+        assertRejected(nb)
+        ids.map(LibretaSyncKind.PAGE, ownPage, pageRecord.id)
+        ids.map(LibretaSyncKind.ELEMENT, text.id, elementRecord.id)
+        assertRejected(nb)
+        ids.map(LibretaSyncKind.ELEMENT, ownElement, elementRecord.id)
+        assertEquals(priv.id, target.page(page.id)?.notebookId)
+        assertEquals(listOf(text.id), target.elements(page.id).map { it.id })
+        assertEquals(SyncApplyOutcome.APPLIED, applier.apply(staged(nb)))
+    }
+
+    /** Swift twin `testReceivedParentOutsideThePairScopeKeepsThePlacement`. */
+    @Test
+    fun receivedParentOutsideThePairScopeKeepsThePlacement() {
+        val exported = fx.exportAll(source)
+        for ((_, r) in exported) assertEquals(SyncApplyOutcome.APPLIED, applier.apply(staged(r)))
+        fun doc(label: String) = exported.first { it.first == label }.second.manifest.doc
+        fun native(label: String) = applier.exporter.native(doc(label))!!.second
+        val fac = native("fac")
+        val alg = native("alg")
+        val nb = native("nb")
+        assertEquals(alg, target.notebook(nb)?.folderId)
+        target.moveNotebook(nb, fac)
+        applier.scope = { setOf(doc("fac"), doc("nb")) }
+        assertEquals(SyncApplyOutcome.APPLIED, applier.apply(staged(exported.first { it.first == "nb" }.second)))
+        assertEquals("alg is not shared with the sender", fac, target.notebook(nb)?.folderId)
+        applier.scope = { setOf(doc("fac"), doc("alg"), doc("nb")) }
+        assertEquals(SyncApplyOutcome.APPLIED, applier.apply(staged(exported.first { it.first == "nb" }.second)))
+        assertEquals(alg, target.notebook(nb)?.folderId)
+    }
+
+    /** Swift twin `testScopeExitDetachesAndNeverTrashes`. */
+    @Test
+    fun scopeExitDetachesAndNeverTrashes() {
+        val exported = fx.exportAll(source)
+        for ((_, r) in exported) assertEquals(SyncApplyOutcome.APPLIED, applier.apply(staged(r)))
+        fun doc(label: String) = exported.first { it.first == label }.second.manifest.doc
+        fun native(label: String) = applier.exporter.native(doc(label))!!.second
+        val alg = native("alg")
+        val nb = native("nb")
+        fun exit(label: String): SyncStagedRevision {
+            val m = SyncManifest(
+                app = "libreta", doc = doc(label), rev = LibretaSyncFixture.rev("exit-$label"), author = LibretaSyncFixture.AUTHOR,
+                parents = listOf(LibretaSyncFixture.rev(label)), kind = SyncHeadKind.EXIT, root = null, records = emptyList(),
+                affected = listOf(doc(label)), group = null,
+            )
+            return staged(SyncExportedRevision(m, SyncManifestCodec.encode(m), emptyMap()))
+        }
+        assertEquals(SyncApplyOutcome.APPLIED, applier.apply(exit("nb")))
+        assertNull("an exit is not a deletion", target.notebook(nb)?.deletedAt)
+        assertNull("detached to the root", target.notebook(nb)?.folderId)
+        target.moveNotebook(nb, alg)
+        assertEquals(SyncApplyOutcome.APPLIED, applier.apply(exit("alg")))
+        assertNull(target.folder(alg)?.deletedAt)
+        assertNull(target.folder(alg)?.parentId)
+        assertEquals("its contents stay in it", alg, target.notebook(nb)?.folderId)
+        assertNull(target.notebook(nb)?.deletedAt)
+    }
+
     @Test
     fun receivedDocumentsNeverLandInATrashedFolder() {
         val exported = fx.exportAll(source)

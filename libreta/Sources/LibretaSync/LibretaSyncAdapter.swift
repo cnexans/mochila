@@ -29,12 +29,14 @@ public final class LibretaSyncAdapter: SyncAdapter {
         exporter = LibretaSyncExporter(store: store, ids: ids, allocator: allocator)
         applier = LibretaSyncApplier(exporter: exporter, probe: probe)
         reviews = LibretaSyncReviews(applier: applier)
+        applier.scope = { [weak self] peer in try self?.pairScope(peer) ?? [] }
     }
 
     /// Adapter tables on enable (never at migration: Lecturas stores never get them).
     public static let schema = """
         CREATE TABLE IF NOT EXISTS libreta_sync_objects (hash TEXT PRIMARY KEY NOT NULL, payload BLOB NOT NULL);
-        CREATE TABLE IF NOT EXISTS libreta_sync_scope (doc TEXT PRIMARY KEY NOT NULL)
+        CREATE TABLE IF NOT EXISTS libreta_sync_scope (doc TEXT PRIMARY KEY NOT NULL);
+        CREATE TABLE IF NOT EXISTS libreta_sync_exits (doc TEXT PRIMARY KEY NOT NULL)
         """
 
     /// Creates the adapter tables and turns change capture on (idempotent).
@@ -131,6 +133,19 @@ public final class LibretaSyncAdapter: SyncAdapter {
         return out
     }
 
+    /// What `peer` may name as a placement: the documents of its active grants (plus the library ID when one covers
+    /// the library). A sender without an active grant here (a stored review input carries no peer) gets the union of
+    /// every active grant.
+    public func pairScope(_ peer: SHA256Hex) throws -> Set<WireUUID> {
+        guard try !sql.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'mochila_sync_grants'", []).isEmpty
+        else { return try currentScope() }
+        let grants = try SQLSyncStore(sql: sql).grants(peer: peer).filter { $0.state == .active }
+        guard !grants.isEmpty else { return try currentScope() }
+        var out = Set<WireUUID>()
+        for g in grants { out.formUnion(try Self.scope(of: g, documents: exporter.documents(in:))) }
+        return out
+    }
+
     /// The documents one grant covers, plus the library ID when it covers the whole library.
     static func scope(of g: SyncGrant, documents: ([SyncMessage.SubscribeRoot]) throws -> [WireUUID]) throws -> Set<WireUUID> {
         let roots = g.outgoing + g.incoming
@@ -153,9 +168,46 @@ public final class LibretaSyncAdapter: SyncAdapter {
                     ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation
                     """, [.text(kind.rawValue), .text(local)])
             }
+            // Scope exits (RFC «Send a scope exit … when coverage ends»): a document that leaves every grant's scope
+            // while it is still live here (a notebook moved out of a shared folder, a deselected root) exports as an
+            // `exit` until it is back in scope (`export`); one back in scope exports normally again.
+            for doc in stored.subtracting(current) where try isLive(doc) {
+                try sql.execute("INSERT OR IGNORE INTO libreta_sync_exits (doc) VALUES (?)", [.text(doc.string)])
+            }
+            for doc in current { try sql.execute("DELETE FROM libreta_sync_exits WHERE doc = ?", [.text(doc.string)]) }
             try sql.execute("DELETE FROM libreta_sync_scope", [])
             for doc in current { try sql.execute("INSERT INTO libreta_sync_scope (doc) VALUES (?)", [.text(doc.string)]) }
         }
+    }
+
+    func isLive(_ doc: WireUUID) throws -> Bool {
+        switch try exporter.native(doc: doc) {
+        case (.folder, let local)?: return try store.folder(local).map { $0.deletedAt == nil } ?? false
+        case (.notebook, let local)?: return try store.notebook(local).map { $0.deletedAt == nil } ?? false
+        case nil: return false
+        }
+    }
+
+    /// True when `doc` is live here and left every grant's scope since it was shared (`markScopeChange`): it exports
+    /// as a scope exit, never revealing where it went.
+    func exitsScope(_ doc: WireUUID, scope: Set<WireUUID>) throws -> Bool {
+        guard !scope.contains(doc), try isLive(doc) else { return false }
+        return try !sql.query("SELECT doc FROM libreta_sync_exits WHERE doc = ?", [.text(doc.string)]).isEmpty
+    }
+
+    /// Records in the stored scope what an apply changed, so the next capture never takes it for a local scope change
+    /// (Lienzo twin `absorbScopeChange`): the received document joins the scope as the peer exported it; other
+    /// documents the apply moved in or out (children detached from a deleted folder, a waiting notebook adopted)
+    /// follow the sender's revisions and never send an `exit` of their own. A received exit leaves its document in the
+    /// stored scope, so the next capture records the same exit here, equal to the received head (nothing is sent).
+    func absorbScopeChange(from before: Set<WireUUID>, to after: Set<WireUUID>, applied m: SyncManifest) throws {
+        var joined = after.subtracting(before), left = before.subtracting(after)
+        if m.kind == .exit { joined.remove(m.doc); left.remove(m.doc) } else { joined.insert(m.doc); left.remove(m.doc) }
+        for doc in joined {
+            try sql.execute("INSERT OR IGNORE INTO libreta_sync_scope (doc) VALUES (?)", [.text(doc.string)])
+            try sql.execute("DELETE FROM libreta_sync_exits WHERE doc = ?", [.text(doc.string)])
+        }
+        for doc in left { try sql.execute("DELETE FROM libreta_sync_scope WHERE doc = ?", [.text(doc.string)]) }
     }
 
     // MARK: Objects
@@ -202,8 +254,16 @@ public final class LibretaSyncAdapter: SyncAdapter {
 
     public func export(doc: WireUUID, rev: WireUUID, parents: [WireUUID], author: WireUUID,
                        visibility: SyncVisibility) throws -> SyncExportedRevision {
+        let shared = try capturedScope ?? currentScope()
+        if try exitsScope(doc, scope: shared) {
+            // A scope exit without destination metadata (root null, no records, affected [doc]); the peer keeps its
+            // copy, detached (WIRE.md «Libreta documents»).
+            let manifest = SyncManifest(app: app, doc: doc, rev: rev, author: author, parents: parents, kind: .exit, root: nil,
+                                        records: [], affected: [doc], group: nil)
+            return SyncExportedRevision(manifest: manifest, manifestBytes: try SyncManifestCodec.encode(manifest), records: [:])
+        }
         var visible = visibility
-        visible.documents.formUnion(try capturedScope ?? currentScope())
+        visible.documents.formUnion(shared)
         let r = try exporter.export(doc: doc, rev: rev, parents: parents, author: author, visibility: visible)
         try keep(r.records)
         return r
@@ -251,11 +311,13 @@ public final class LibretaSyncAdapter: SyncAdapter {
         // The engine checked `expectedHead` against its heads in this transaction; rows carry no revision.
         _ = expectedHead
         let staged = withHeld(revision)
+        let before = try currentScope()
         let outcome = try applier.apply(staged)
         if outcome == .applied {
             var payloads: [SHA256Hex: Data] = [:]
             for d in revision.manifest.records { payloads[d.hash] = try staged.staging.data(d.hash) }
             try keep(payloads)
+            try absorbScopeChange(from: before, to: try currentScope(), applied: revision.manifest)
         }
         return outcome
     }

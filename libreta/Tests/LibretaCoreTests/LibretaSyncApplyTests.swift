@@ -314,6 +314,75 @@ final class LibretaSyncApplyTests: XCTestCase {
         XCTAssertNil(try target.folder(fac)?.parentId)
     }
 
+    /// A received notebook can only write its own pages and elements: a page or element ID that maps to a row of
+    /// another notebook here (a peer replaying record IDs from an earlier, revoked share) is refused with nothing
+    /// written, and the other notebook keeps its page and strokes.
+    func testPagesAndElementsOfAnotherNotebookAreRefused() throws {
+        let exported = try applyAll()
+        let nb = exported.first { $0.0 == "nb" }!.1
+        let ids = applier.exporter.ids
+        let priv = try target.createNotebook(title: "Privada")
+        let page = try target.pages(notebookId: priv.id)[0]
+        let stroke = try target.addElement(try .stroke(StrokeStyle(tool: .ballpoint, color: "#1C1C1EFF", width: 1.4),
+                                                       points: (0..<4).map { StrokePoint(x: Double($0), y: 1, pressure: 0.5, tilt: 0, azimuth: 0, time: Double($0)) }),
+                                           pageId: page.id)
+        let pageRecord = try XCTUnwrap(nb.manifest.records.first { $0.type == SyncStructure.page.syncTypeID })
+        let elementRecord = try XCTUnwrap(nb.manifest.records.first { ElementKind.fromSyncTypeID($0.type) != nil })
+        let ownPage = try XCTUnwrap(ids.localID(kind: LibretaSyncKind.page, logical: pageRecord.id))
+        let ownElement = try XCTUnwrap(ids.localID(kind: LibretaSyncKind.element, logical: elementRecord.id))
+
+        try ids.map(kind: LibretaSyncKind.page, local: page.id, logical: pageRecord.id)
+        try assertRejected(nb)
+        try ids.map(kind: LibretaSyncKind.page, local: ownPage, logical: pageRecord.id)
+        try ids.map(kind: LibretaSyncKind.element, local: stroke.id, logical: elementRecord.id)
+        try assertRejected(nb)
+        try ids.map(kind: LibretaSyncKind.element, local: ownElement, logical: elementRecord.id)
+        XCTAssertEqual(try target.page(page.id)?.notebookId, priv.id)
+        XCTAssertEqual(try target.elements(pageId: page.id).map(\.id), [stroke.id])
+        XCTAssertEqual(try applier.apply(try staged(nb)), .applied, "the right mapping applies again")
+    }
+
+    /// A received placement names only folders shared with its sender: a folder outside that pair's scope is ignored
+    /// like a redacted parent (the local placement stays), so a peer cannot move a shared notebook into a private one.
+    func testReceivedParentOutsideThePairScopeKeepsThePlacement() throws {
+        let exported = try applyAll()
+        let doc = { (label: String) in exported.first { $0.0 == label }!.1.manifest.doc }
+        let native = { (label: String) throws -> String in try self.applier.exporter.native(doc: doc(label))!.1 }
+        let fac = try native("fac"), alg = try native("alg"), nb = try native("nb")
+        XCTAssertEqual(try target.notebook(nb)?.folderId, alg)
+        _ = try target.moveNotebook(nb, to: fac)
+        applier.scope = { _ in [doc("fac"), doc("nb")] }
+        XCTAssertEqual(try applier.apply(try staged(exported.first { $0.0 == "nb" }!.1)), .applied)
+        XCTAssertEqual(try target.notebook(nb)?.folderId, fac, "alg is not shared with the sender")
+        applier.scope = { _ in [doc("fac"), doc("alg"), doc("nb")] }
+        XCTAssertEqual(try applier.apply(try staged(exported.first { $0.0 == "nb" }!.1)), .applied)
+        XCTAssertEqual(try target.notebook(nb)?.folderId, alg)
+    }
+
+    /// A received scope exit keeps the document (RFC «Preserve detached local content»), never trashes it: a notebook
+    /// inside a shared folder is detached to the root, a folder with its contents.
+    func testScopeExitDetachesAndNeverTrashes() throws {
+        let exported = try applyAll()
+        let doc = { (label: String) in exported.first { $0.0 == label }!.1.manifest.doc }
+        let native = { (label: String) throws -> String in try self.applier.exporter.native(doc: doc(label))!.1 }
+        let alg = try native("alg"), nb = try native("nb")
+        func exit(_ label: String) throws -> SyncStagedRevision {
+            let m = SyncManifest(app: "libreta", doc: doc(label), rev: LibretaSyncFixture.rev("exit-" + label),
+                                 author: LibretaSyncFixture.author, parents: [LibretaSyncFixture.rev(label)], kind: .exit,
+                                 root: nil, records: [], affected: [doc(label)], group: nil)
+            return try staged(SyncExportedRevision(manifest: m, manifestBytes: try SyncManifestCodec.encode(m), records: [:]))
+        }
+        XCTAssertEqual(try applier.apply(try exit("nb")), .applied)
+        XCTAssertNil(try target.notebook(nb)?.deletedAt, "an exit is not a deletion")
+        XCTAssertNil(try target.notebook(nb)?.folderId, "detached to the root")
+        _ = try target.moveNotebook(nb, to: alg)
+        XCTAssertEqual(try applier.apply(try exit("alg")), .applied)
+        XCTAssertNil(try target.folder(alg)?.deletedAt)
+        XCTAssertNil(try target.folder(alg)?.parentId)
+        XCTAssertEqual(try target.notebook(nb)?.folderId, alg, "its contents stay in it")
+        XCTAssertNil(try target.notebook(nb)?.deletedAt)
+    }
+
     /// A received revision never leaves a live document inside a folder that is in the local trash (the trash purge
     /// would hard-delete it with the folder): it goes to the root, waits for that folder, and is adopted when a
     /// revision revives the folder. The store refuses a trashed parent outright.

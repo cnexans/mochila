@@ -110,7 +110,10 @@ public final class LibretaSyncReviews {
         let remoteSummary: String
         if let input = try remoteInput(review: review.id) {
             let m = input.manifest
-            if m.kind == .delete || m.kind == .exit {
+            if m.kind == .exit {
+                // A scope exit keeps the document on both devices (RFC «Preserve detached local content»).
+                remoteSummary = "Ya no se comparte desde el otro dispositivo"
+            } else if m.kind == .delete {
                 remoteSummary = "Eliminado en el otro dispositivo"
             } else {
                 remoteSummary = Self.summary(m)

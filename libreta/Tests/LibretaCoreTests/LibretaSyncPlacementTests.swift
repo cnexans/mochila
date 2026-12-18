@@ -180,6 +180,89 @@ final class LibretaSyncPlacementTests: XCTestCase {
         XCTAssertEqual(try b.notebooks(titled: "Óptica").first?.folderId, try folder(b, "Facultad")?.id)
     }
 
+    /// RFC «Send a scope exit … when coverage ends»: a notebook or subfolder moved out of a recursively shared folder
+    /// is sent as an `exit`; the peer keeps it, detached to its root (never trashed, and no longer shown inside the
+    /// folder), and later edits on either side stay local. Both directions.
+    func testMovingOutOfASharedFolderSendsAScopeExit() async throws {
+        let a = try SyncLibrary("a", root: root), b = try SyncLibrary("b", root: root)
+        try pair(a, b)
+        let f = try a.store.createFolder(title: "Compartida")
+        let g = try a.store.createFolder(title: "Sub", parentId: f.id)
+        let n = try a.store.createNotebook(title: "Sale", folderId: f.id)
+        let m = try a.store.createNotebook(title: "Dentro de Sub", folderId: g.id)
+        _ = try a.store.createNotebook(title: "Vuelve", folderId: f.id)
+        try a.addStroke(n)
+        try await share([try a.service.root(folder: f.id)], from: a, to: b)
+        let fb = try XCTUnwrap(folder(b, "Compartida"))
+        let gb = try XCTUnwrap(folder(b, "Sub"))
+        let nb = try XCTUnwrap(b.notebooks(titled: "Sale").first)
+        XCTAssertEqual(nb.folderId, fb.id)
+
+        try a.store.moveNotebook(n.id, to: nil)
+        _ = await run(a, b)
+        let doc = try a.service.adapter.exporter.logical(document: .notebook, n.id)
+        XCTAssertEqual(try a.service.engine.heads(doc: doc).first?.kind, .exit)
+        XCTAssertEqual(try b.service.engine.heads(doc: doc).first?.kind, .exit)
+        XCTAssertNil(try b.store.notebook(nb.id)?.deletedAt, "an exit never trashes")
+        XCTAssertNil(try b.store.notebook(nb.id)?.folderId, "no longer shown inside the shared folder")
+        XCTAssertEqual(try b.elementCount(nb), 1)
+
+        try a.addStroke(n, x: 60)
+        try b.addStroke(nb, x: 90)
+        for _ in 0..<2 {
+            let r = await run(a, b)
+            XCTAssertTrue(r.0.sent.isEmpty && r.1.sent.isEmpty, "edits after the exit stay local")
+        }
+        XCTAssertEqual(try a.elementCount(n), 2)
+        XCTAssertEqual(try b.elementCount(nb), 2)
+        XCTAssertNil(try a.store.notebook(n.id)?.folderId)
+
+        // A subfolder that leaves keeps its contents on the peer.
+        try a.store.moveFolder(g.id, to: nil)
+        _ = await run(a, b)
+        XCTAssertNil(try b.store.folder(gb.id)?.deletedAt)
+        XCTAssertNil(try b.store.folder(gb.id)?.parentId)
+        XCTAssertEqual(try b.notebooks(titled: "Dentro de Sub").first?.folderId, gb.id)
+        XCTAssertEqual(try a.store.notebook(m.id)?.folderId, g.id)
+
+        // The other direction: B moves a notebook out of the folder; A keeps it at its root.
+        let vb = try XCTUnwrap(b.notebooks(titled: "Vuelve").first)
+        try b.store.moveNotebook(vb.id, to: nil)
+        _ = await run(b, a)
+        let va = try XCTUnwrap(a.notebooks(titled: "Vuelve").first)
+        XCTAssertNil(va.deletedAt)
+        XCTAssertNil(va.folderId)
+        XCTAssertTrue(try b.service.engine.reviews().isEmpty && a.service.engine.reviews().isEmpty)
+        XCTAssertEqual(try a.store.integrityCheck(), "ok")
+        XCTAssertEqual(try b.store.integrityCheck(), "ok")
+    }
+
+    /// F-095: concurrent folder moves that would form a cycle (A moves X under Y, B moves Y under X, offline) are not
+    /// refused in every round: each side keeps the placement it has and re-exports it, so both converge on the
+    /// placements before the two moves, with every plan committed and no cycle on either side.
+    func testConcurrentCycleFormingFolderMovesConverge() async throws {
+        let a = try SyncLibrary("a", root: root), b = try SyncLibrary("b", root: root)
+        try pair(a, b)
+        let p = try a.store.createFolder(title: "Padre")
+        let x = try a.store.createFolder(title: "X", parentId: p.id)
+        let y = try a.store.createFolder(title: "Y", parentId: p.id)
+        try await share([try a.service.root(folder: p.id)], from: a, to: b)
+        let xb = try XCTUnwrap(folder(b, "X")), yb = try XCTUnwrap(folder(b, "Y")), pb = try XCTUnwrap(folder(b, "Padre"))
+
+        try a.store.moveFolder(x.id, to: y.id)
+        try b.store.moveFolder(yb.id, to: xb.id)
+        for _ in 0..<2 { _ = await run(a, b) }
+        let last = await run(a, b)
+        XCTAssertTrue(last.0.sent.isEmpty && last.1.sent.isEmpty, "converged")
+        XCTAssertEqual(try a.store.folder(x.id)?.parentId, p.id)
+        XCTAssertEqual(try a.store.folder(y.id)?.parentId, p.id)
+        XCTAssertEqual(try b.store.folder(xb.id)?.parentId, pb.id)
+        XCTAssertEqual(try b.store.folder(yb.id)?.parentId, pb.id)
+        XCTAssertTrue(try a.service.engine.reviews().isEmpty && b.service.engine.reviews().isEmpty)
+        XCTAssertEqual(try a.store.integrityCheck(), "ok")
+        XCTAssertEqual(try b.store.integrityCheck(), "ok")
+    }
+
     /// RFC «Deletion and restore»: a remote folder delete trashes that folder only. Notebooks the sender also deleted
     /// arrive as their own deletes; one with concurrent local edits is held (not trashed), and one the sender never
     /// had stays live, moved to the folder's parent.
