@@ -1,6 +1,8 @@
 package dev.libreta.sync
 
+import dev.libreta.core.ElementKind
 import dev.libreta.core.JsonValue
+import dev.libreta.core.fromSyncTypeID
 import dev.libreta.core.LibretaException
 import dev.libreta.core.LibretaStore
 import dev.libreta.core.SyncDocumentKind
@@ -106,7 +108,7 @@ class LibretaSyncReviews(val applier: LibretaSyncApplier) {
         val localSummary = if (native != null && isLive(native)) {
             val local = exporter.export(review.doc, review.localHead, emptyList(), review.localHead, null)
             localEditedAt = editedAt(local.manifest) { local.records[it] }
-            summary(local.manifest)
+            summary(local.manifest) { local.records[it] }
         } else {
             "Eliminado en este dispositivo"
         }
@@ -124,7 +126,7 @@ class LibretaSyncReviews(val applier: LibretaSyncApplier) {
                     }
                 }
                 remoteEditedAt = editedAt(m) { runCatching { input.staging.data(it) }.getOrNull() }
-                summary(m)
+                summary(m) { runCatching { input.staging.data(it) }.getOrNull() }
             }
         }
         return SyncReviewPreview(title ?: "Cuaderno", localSummary, remoteSummary, localEditedAt, remoteEditedAt)
@@ -278,10 +280,30 @@ class LibretaSyncReviews(val applier: LibretaSyncApplier) {
 
         private fun text(s: String) = SyncSqlValue.Text(s)
 
-        internal fun summary(m: SyncManifest): String {
+        /**
+         * «3 páginas, 7 elementos · «Teorema 1: ida y vuelta»»: counts plus an excerpt of the latest edited text, so two
+         * versions with the same page count can be told apart (review fix 3). Swift twin: `LibretaSyncReviews.summary`.
+         */
+        internal fun summary(m: SyncManifest, data: (Sha256Hex) -> ByteArray?): String {
             if (m.records.any { it.type == SyncStructure.FOLDER.syncTypeID }) return "Carpeta"
             val pages = m.records.count { it.type == SyncStructure.PAGE.syncTypeID }
-            return "$pages ${if (pages == 1) "página" else "páginas"}"
+            val elements = m.records.filter { ElementKind.fromSyncTypeID(it.type) != null }
+            var out = "$pages ${if (pages == 1) "página" else "páginas"}, ${elements.size} ${if (elements.size == 1) "elemento" else "elementos"}"
+            val latest = elements.filter { it.type == ElementKind.TEXT.syncTypeID }.mapNotNull { d ->
+                val j = data(d.hash)?.let { runCatching { JsonValue.parse(it) }.getOrNull() } ?: return@mapNotNull null
+                val md = j["data"]?.get("markdown")?.stringValue ?: return@mapNotNull null
+                Triple(j["updatedAt"]?.longValue ?: 0L, d.id.value, md)
+            }.maxWithOrNull(compareBy<Triple<Long, String, String>> { it.first }.thenBy { it.second })
+            latest?.let { excerpt(it.third) }?.let { out += " · «$it»" }
+            return out
+        }
+
+        /** One line of at most 40 characters, without Markdown marks; null when nothing is left. */
+        internal fun excerpt(markdown: String): String? {
+            val marks = setOf('*', '_', '#', '`', '>', '~', '[', ']')
+            val line = markdown.filterNot { it in marks }.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+            if (line.isEmpty()) return null
+            return if (line.length > 40) line.take(39) + "…" else line
         }
     }
 }
