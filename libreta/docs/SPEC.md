@@ -1439,18 +1439,34 @@ target real behavior ([CHANGES](../../docs/2026/12-15-sincronizacion-local/CHANG
   the folder when it arrives. A received document whose folder is in this device's Papelera goes to the root, like a
   local restore, and waits for that folder (the Papelera's purge never deletes it). A folder deleted on another device goes to the Papelera alone. Its notebooks and
   subfolders follow only through their own deletions, so one with local edits is kept for review.
+- **Received placements stay inside the pair.** A received `parentId` or `folderId` that names a folder outside the
+  sender's pair scope (the documents of its active grants here) is ignored like a redacted parent: the local
+  placement stays, so a peer can never move a shared document into a folder it was not given.
+- **Scope exits.** A folder or notebook that leaves every active grant while still live here (moved out of a shared
+  folder, a deselected root) is recorded in `libreta_sync_exits` and exports as an `exit` (no records, no
+  destination) until it is back in scope. The receiver never trashes on `exit`: when the document's parent is still
+  shared with the sender it is detached to the library root and «salió de la selección» says so; otherwise it keeps
+  its place. Edits made after the exit on either side stay local: since review fix 3 they are recorded as a local
+  content revision (`libreta_sync_detached`), so a peer that moves the document back into the selection never
+  fast-forwards over them. A side with no detached edits is placed back by the peer's update; a side with detached
+  edits keeps its copy until it is moved back there too, and then «Revisar versiones» opens. One revision serves
+  every peer, so a document that leaves the scope of one pair but stays in another pair's scope sends no exit to the
+  first peer (known limit, WIRE «Libreta documents»).
 - **Lecturas handoffs.** A receive from Lecturas is one write, so sync sees the whole «Notas — <Título>» notebook or
   nothing. The link from the book to that notebook (`notebook_links`, `received_items`) stays on the device that
   received it. A later Lecturas send for the same book on another device creates its own «Notas — <Título>» there,
   and both notebooks sync as separate documents.
 - **Adapter.** `LibretaSyncAdapter` (SwiftPM target `LibretaSync`, Gradle `dev.libreta:sync`) is the same in both
   languages. The apps (macOS, iPad, Android) and the `libreta sync` CLI use it. It creates `libreta_sync_objects`,
-  `libreta_sync_approvals`, `libreta_sync_scope`, `libreta_sync_reviews` and `libreta_sync_review_objects` on enable
-  (`libreta_sync_pending_parents` on first apply), never in a migration,
-  so Lecturas stores never get them.
+  `libreta_sync_approvals`, `libreta_sync_scope`, `libreta_sync_exits`, `libreta_sync_detached`,
+  `libreta_sync_reviews`, `libreta_sync_review_objects` and `libreta_sync_pins` (assets a review keeps) on enable
+  (`libreta_sync_pending_parents` also on first apply), never in a migration, so Lecturas stores never get them.
 - **Reviews, trash and duplicates.** Divergent edits can be kept as a review input. They resolve as keep local,
   keep remote or keep both. Keep both is refused when the received side is a deletion. Deletions restore from the
-  synchronized Papelera and are purged after the retention. A suspected duplicate can be relinked to the remote
+  synchronized Papelera and are purged after the retention. The Papelera lists each synchronized deletion once, in
+  its sync section (the local row is hidden), and «Vaciar Papelera» keeps it until that retention ends; a restore of a
+  document already gone here drops its row and says so. «Revisar versiones» cards read «N páginas, M elementos ·
+  «excerpt of the latest edited text»». A suspected duplicate can be relinked to the remote
   document. Since fix-2 a divergence or an unknown base found in a round opens «Revisar versiones» in that same
   round (review plans with a `base`, stored through the review ledger), as do the ledger APIs and the CLI.
 - **Pages.** Received page sort keys may tie (a key freed by a purge on one device is reused while another still
