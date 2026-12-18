@@ -66,3 +66,30 @@ final class SessionFixRound2Tests: XCTestCase {
         XCTAssertEqual(try b.store.heads(doc: a.doc("shared")), try a.store.heads(doc: a.doc("shared")))
     }
 }
+
+extension SessionFixRound2Tests {
+    // MARK: A deletion of a document never held (F-014)
+
+    func testADeletionOfADocumentNeverHeldChangesNothing() async throws {
+        let c = try TestPeer("c", root: root)
+        try seed(a, "gone")
+        let gone = a.doc("gone")
+        try Sessions.grantAll(a, c, epoch: SyncIDs.label("epoch:ac"))
+        _ = await Sessions.run(a, c)
+        try a.adapter.deleteDoc(gone)
+        try Sessions.grantAll(a, b)
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.a.end, .done)
+        XCTAssertEqual(Array(r.a.sent.values), [.committed])
+        XCTAssertNil(try b.adapter.snapshot(gone), "the adapter is never asked to write it")
+        XCTAssertEqual(try b.adapter.totalApplies(), 0)
+        let ledger = SyncTrashLedger(store: b.store, adapter: b.adapter, now: Date.init)
+        XCTAssertNil(try ledger.marker(doc: gone), "nothing in the Papelera")
+        XCTAssertTrue(try ledger.trashed().isEmpty)
+        XCTAssertFalse(b.hooks.events.contains { if case .trashed = $0 { true } else { false } })
+        XCTAssertEqual(try b.store.heads(doc: gone).map(\.rev), try a.store.heads(doc: gone).map(\.rev))
+        let again = await Sessions.run(b, a)
+        XCTAssertEqual(again.a.end, .done)
+        XCTAssertTrue(again.a.sent.isEmpty && again.b.sent.isEmpty, "both compare equal")
+    }
+}

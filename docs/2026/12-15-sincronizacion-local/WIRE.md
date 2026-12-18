@@ -295,7 +295,7 @@ Decided 2026-12-16. The [reconciliation corpus](../../../sync/conformance/reconc
    - `ancestor` pulls, or moves the document to trash when the remote head is a deletion.
    - `descendant` pushes. It keeps the deletion when the local head is a deletion.
    - `needs_history` asks for history and `abort` stops the document.
-   - With no local head, the device pulls new content. A deletion of a document it never held changes nothing.
+   - With no local head, the device pulls new content. A deletion of a document it never held changes nothing. The receiver answers COMMITTED and records the deletion (or exit) as its head, so both sides compare equal and a later restore is a fast-forward, but it never calls the adapter and writes no trash marker (fix round 2, F-014: `testADeletionOfADocumentNeverHeldChangesNothing`).
    - `divergent` and unknown bases go to review with the reason `divergent`, `unknown_base` or `edit_versus_delete`. A divergent case where exactly one side deleted is `edit_versus_delete`.
    - One exception for `divergent` and unknown bases: if the local head is a deletion whose payload has expired, the marker wins (`keep_deleted`). The long-offline peer still sees its own edit against the deletion and keeps it in its own review.
 2. **Derived IDs.** Some IDs must stay stable on retry without extra state. Each is built from the first 16 bytes of SHA-256(label), with the version nibble set to 8 and the RFC 4122 variant. The labels are:

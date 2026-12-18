@@ -1175,6 +1175,26 @@ internal class SessionRunner(
         (learned[p.doc]?.firstOrNull { it.rev == p.head } ?: store.ancestry(p.doc, p.head, 1).firstOrNull())?.let {
             if (it.parents != manifest.parents || it.digest != p.manifestHash) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
         }
+        if (head == null && !review && (manifest.kind == SyncHeadKind.DELETE || manifest.kind == SyncHeadKind.EXIT)) {
+            // WIRE «Reconciliation» 1: a deletion (or scope exit) of a document never held changes nothing. The head is
+            // recorded so both sides compare equal; the adapter is not called and no trash marker is written (Swift twin).
+            val r = SyncStoredReceipt(peer = peer, plan = p.id, doc = p.doc, head = p.head, manifestHash = p.manifestHash,
+                outcome = SyncReceiptOutcome.Committed, atMillis = session.clock.nowMillis())
+            synchronized(CAPTURE_LOCK) {
+                store.transaction {
+                    learned[p.doc]?.let { store.saveHistory(p.doc, it) }
+                    store.saveRevision(SyncStoredRevision(p.doc, p.head, manifest.parents, p.manifestHash, manifest.kind, manifest.author))
+                    store.saveManifest(manifestBytes, p.manifestHash)
+                    store.setHead(p.doc, p.head)
+                    store.setAcknowledgedHead(peer, p.doc, p.head)
+                    store.saveReceipt(r)
+                    store.removePendingTransfers(peer, p.id, setOf(p.manifestHash))
+                }
+            }
+            staging.remove(p.manifestHash)
+            inFlight = null
+            return reply(r)
+        }
         if (head == null && p.doc !in scopeDocs && !adapter.admitsNew(manifest, scopeRoots)) throw SessionStop.Send(SyncErrorCode.UNAUTHORIZED)
         if (head != null && !review && manifest.kind == SyncHeadKind.DELETE && !subtreeMayBeTrashed(manifest)) {
             // Concurrent work below the deleted root: hold the whole deletion; apply nothing.

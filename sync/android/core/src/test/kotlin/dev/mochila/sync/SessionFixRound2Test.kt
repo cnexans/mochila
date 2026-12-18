@@ -4,6 +4,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -67,5 +68,29 @@ class SessionFixRound2Test {
         }
         assertEquals("the shared document still syncs", a.adapter.snapshot(a.doc("shared")), b.adapter.snapshot(a.doc("shared")))
         assertEquals(a.store.heads(a.doc("shared")), b.store.heads(a.doc("shared")))
+    }
+
+    @Test
+    fun aDeletionOfADocumentNeverHeldChangesNothing() = runBlocking {
+        val c = TestPeer("c", root)
+        seed(a, "gone")
+        val gone = a.doc("gone")
+        Sessions.grantAll(a, c, SyncIds.label("epoch:ac"))
+        Sessions.run(a, c)
+        a.adapter.deleteDoc(gone)
+        Sessions.grantAll(a, b)
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, r.a.end)
+        assertEquals(listOf<SyncReceiptOutcome>(SyncReceiptOutcome.Committed), r.a.sent.values.toList())
+        assertNull("the adapter is never asked to write it", b.adapter.snapshot(gone))
+        assertEquals(0, b.adapter.totalApplies())
+        val ledger = SyncTrashLedger(b.store, b.adapter) { System.currentTimeMillis() }
+        assertNull("nothing in the Papelera", ledger.marker(gone))
+        assertTrue(ledger.trashed().isEmpty())
+        assertTrue(b.hooks.events.none { it is SyncSessionEvent.Trashed })
+        assertEquals(a.store.heads(gone).map { it.rev }, b.store.heads(gone).map { it.rev })
+        val again = Sessions.run(b, a)
+        assertEquals(SyncSessionSummary.End.Done, again.a.end)
+        assertTrue("both compare equal", again.a.sent.isEmpty() && again.b.sent.isEmpty())
     }
 }

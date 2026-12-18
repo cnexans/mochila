@@ -1180,6 +1180,26 @@ final class SessionRunner {
         if let h = known, h.parents != manifest.parents || h.digest != p.manifestHash {
             throw PlanFailure(code: .invalidObject)
         }
+        if head == nil, !review, manifest.kind == .delete || manifest.kind == .exit {
+            // WIRE «Reconciliation» 1: a deletion (or scope exit) of a document this device never held changes
+            // nothing. The revision is recorded as the head (so both sides compare equal and a later restore is a
+            // fast-forward), but the adapter is not called and no trash marker is written.
+            let r = SyncStoredReceipt(plan: p.id, peer: peer, doc: p.doc, head: p.head, manifestHash: p.manifestHash,
+                                      outcome: .committed, at: session.clock.now())
+            try Self.captureLock.withLock { try store.transaction {
+                if let l = learned[p.doc] { try store.saveHistory(doc: p.doc, records: l) }
+                try store.saveRevision(SyncStoredRevision(doc: p.doc, rev: p.head, parents: manifest.parents,
+                                                          digest: p.manifestHash, kind: manifest.kind, author: manifest.author))
+                try store.saveManifest(manifestBytes, digest: p.manifestHash)
+                try store.setHead(doc: p.doc, rev: p.head)
+                try store.setAcknowledgedHead(peer: peer, doc: p.doc, rev: p.head)
+                try store.saveReceipt(r)
+                try store.removePendingTransfers(peer: peer, plan: p.id, hashes: [p.manifestHash])
+            } }
+            staging.remove(p.manifestHash)
+            inFlight = nil
+            return try await reply(r)
+        }
         if head == nil, !scopeDocs.contains(p.doc), try !adapter.admitsNew(manifest, in: scopeRoots) {
             throw SessionStop.send(.unauthorized)
         }
