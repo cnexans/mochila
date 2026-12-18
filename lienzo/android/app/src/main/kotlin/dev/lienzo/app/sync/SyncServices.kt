@@ -52,7 +52,8 @@ object SyncServices {
     const val EXTRA_FAKE_SCENARIO = "mochila.sync.fake"
 
     // Debug e2e hooks (sync/e2e): test-environment substitutes, never product behavior. Active only in debuggable
-    // builds and only when the launch carries `--es MOCHILA_SYNC_E2E 1`.
+    // builds and only when the launch carries `--es MOCHILA_SYNC_E2E 1` inside a process where the e2e
+    // instrumentation set the `mochila.sync.e2e=1` system property ([e2eExtrasAllowed]).
     const val EXTRA_E2E = "MOCHILA_SYNC_E2E"
     /** A scanned QR payload to inject (emulators have no usable camera). */
     const val EXTRA_INJECT_QR = "mochila.sync.injectQr"
@@ -164,6 +165,14 @@ object SyncServices {
         }
     }
 
+    /**
+     * Whether a launch intent's e2e extras (injected QR, endpoint, port, free space) are honored. MainActivity is
+     * exported, so the extra alone would let any app on a device with a debug build start a pairing to an endpoint and
+     * key it chooses: the extras also need the `mochila.sync.e2e=1` system property, which only code in this process
+     * (the sync/e2e instrumentation driver) can set.
+     */
+    internal fun e2eExtrasAllowed(extra: String?, property: String?): Boolean = extra == "1" && property == "1"
+
     /** Applies the debug extras, if any (fake scenario, e2e hooks). Ignored in release builds. */
     fun applyDebugExtras(context: Context, intent: Intent?) {
         if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return
@@ -175,7 +184,7 @@ object SyncServices {
                 wireId = { if (it == board) FakeSyncService.uuid(10) else WireUuid.parse(it) }
             }
         }
-        if (intent.getStringExtra(EXTRA_E2E) != "1") return
+        if (!e2eExtrasAllowed(intent.getStringExtra(EXTRA_E2E), System.getProperty("mochila.sync.e2e"))) return
         E2e.active = true
         intent.getStringExtra(EXTRA_LISTEN_PORT)?.toIntOrNull()?.takeIf { it in 1..65535 }?.let { E2e.listenPort = it }
         intent.getStringExtra(EXTRA_ENDPOINT)?.let { parseEndpoint(it) }?.let { E2e.endpoint = it }
