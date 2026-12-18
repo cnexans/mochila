@@ -33,6 +33,7 @@ import dev.libreta.core.search
 import dev.libreta.core.storeAsset
 import dev.libreta.core.syncApplyFolder
 import dev.libreta.core.syncCleanStaging
+import dev.libreta.core.syncHasAsset
 import dev.libreta.core.syncPinAssets
 import dev.libreta.core.syncStagingDir
 import dev.libreta.core.syncUnpinAssets
@@ -406,6 +407,32 @@ class LibretaSyncApplyTest {
         assertEquals(priv.id, target.page(page.id)?.notebookId)
         assertEquals(listOf(text.id), target.elements(page.id).map { it.id })
         assertEquals(SyncApplyOutcome.APPLIED, applier.apply(staged(nb)))
+    }
+
+    /** Swift twin `testRefusedApplyLeavesStagedAssetsForARetry`. */
+    @Test
+    fun refusedApplyLeavesStagedAssetsForARetry() {
+        val nb = nbRevision()
+        val s = staged(nb)
+        val staging = s.staging as TestStaging
+        val incoming = nb.manifest.records.flatMap { it.assets }.map { it.hash }.toSet().filter { !target.syncHasAsset(it.value) }
+        assertTrue(incoming.isNotEmpty())
+        val priv = target.createNotebook(title = "Privada")
+        val pageRecord = nb.manifest.records.first { it.type == SyncStructure.PAGE.syncTypeID }
+        applier.exporter.ids.map(LibretaSyncKind.PAGE, target.pages(priv.id)[0].id, pageRecord.id)
+        try {
+            applier.apply(s)
+            fail("expected rejection")
+        } catch (_: SyncAdapterException) {
+        }
+        for (h in incoming) {
+            assertTrue("still staged", File(staging.dir, h.value).isFile)
+            assertFalse(target.syncHasAsset(h.value))
+        }
+        applier.exporter.ids.map(LibretaSyncKind.PAGE, dev.libreta.core.IdGenerator.make(), pageRecord.id)
+        assertEquals("the retry finds its staged assets", SyncApplyOutcome.APPLIED, applier.apply(s))
+        for (h in incoming) assertTrue(target.syncHasAsset(h.value))
+        assertEquals("ok", target.integrityCheck())
     }
 
     /** Swift twin `testReceivedParentOutsideThePairScopeKeepsThePlacement`. */

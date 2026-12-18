@@ -116,7 +116,21 @@ fun LibretaStore.syncStoreIncomingAssets(assets: List<SyncIncomingAsset>) {
                 }
                 else -> throw LibretaException.invalid("Un recurso recibido no es una imagen ni un PDF")
             }
-            storeAsset(a.file, a.id, a.mime, width, height, pageCount)
+            // The staged file stays for a retry if this write rolls back (a later refusal, or the engine's commit
+            // failing): a hard link to it (a copy where linking fails) moves into the library (Swift twin).
+            val link = File(a.file.parentFile, ".apply-" + IdGenerator.make())
+            try {
+                try {
+                    java.nio.file.Files.createLink(link.toPath(), a.file.toPath())
+                } catch (_: Exception) {
+                    a.file.copyTo(link, overwrite = true)
+                }
+                storeAsset(link, a.id, a.mime, width, height, pageCount)
+            } catch (e: java.io.IOException) {
+                throw LibretaException(LibretaErrorCode.IO, "No se puede guardar el recurso: ${e.message}")
+            } finally {
+                link.delete() // gone once moved; only a failed move leaves it
+            }
         }
     }
 }

@@ -84,7 +84,10 @@ extension LibretaStore {
     // MARK: Assets
 
     /// Stores incoming assets (hash and carried-image rules checked like `importNotebook`), inside the caller's
-    /// write. Files are moved, so a rollback leaves files without rows that `collectGarbage` removes later.
+    /// write. The staged file stays where it is: a hard link to it (a copy where linking fails) moves into the
+    /// library, so a later refusal in the same write (or the engine's commit failing) rolls back the rows and leaves
+    /// the staged file for a retry in the same session; the engine removes it after the commit. A rollback leaves an
+    /// asset file without a row, which `collectGarbage` removes later (or a retry adopts).
     @_spi(Sync) public func syncStoreIncomingAssets(_ assets: [SyncIncomingAsset]) throws {
         try write {
             for a in assets where try asset(a.id) == nil {
@@ -103,7 +106,15 @@ extension LibretaStore {
                 } else {
                     throw LibretaError(.invalid, "Un recurso recibido no es una imagen ni un PDF")
                 }
-                _ = try storeAsset(movingFile: a.file, id: a.id, mime: a.mime, width: width, height: height, pageCount: pageCount)
+                let fm = FileManager.default
+                let link = a.file.deletingLastPathComponent().appendingPathComponent(".apply-\(UUID().uuidString)")
+                defer { try? fm.removeItem(at: link) } // gone once moved; only a failed move leaves it
+                do {
+                    do { try fm.linkItem(at: a.file, to: link) } catch { try fm.copyItem(at: a.file, to: link) }
+                } catch {
+                    throw LibretaError(.io, "No se puede guardar el recurso: \(error.localizedDescription)")
+                }
+                _ = try storeAsset(movingFile: link, id: a.id, mime: a.mime, width: width, height: height, pageCount: pageCount)
             }
         }
     }

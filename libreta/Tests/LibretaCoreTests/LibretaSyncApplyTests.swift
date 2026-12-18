@@ -342,6 +342,29 @@ final class LibretaSyncApplyTests: XCTestCase {
         XCTAssertEqual(try applier.apply(try staged(nb)), .applied, "the right mapping applies again")
     }
 
+    /// A refusal after the incoming assets were stored (here: a page owned by another notebook) rolls back without
+    /// consuming the staged files, so a retry in the same session still finds them (it used to fail with «no coincide
+    /// con su sha256» because the file had been moved out of staging).
+    func testRefusedApplyLeavesStagedAssetsForARetry() throws {
+        let nb = try nbRevision()
+        let s = try staged(nb)
+        let staging = try XCTUnwrap(s.staging as? TestStaging)
+        let incoming = Set(nb.manifest.records.flatMap(\.assets).map(\.hash)).filter { !target.syncHasAsset($0.string) }
+        XCTAssertFalse(incoming.isEmpty)
+        let priv = try target.createNotebook(title: "Privada")
+        let pageRecord = try XCTUnwrap(nb.manifest.records.first { $0.type == SyncStructure.page.syncTypeID })
+        try applier.exporter.ids.map(kind: LibretaSyncKind.page, local: try target.pages(notebookId: priv.id)[0].id, logical: pageRecord.id)
+        XCTAssertThrowsError(try applier.apply(s))
+        for h in incoming {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: staging.dir.appendingPathComponent(h.string).path), "still staged")
+            XCTAssertFalse(target.syncHasAsset(h.string))
+        }
+        try applier.exporter.ids.map(kind: LibretaSyncKind.page, local: IDGenerator.make(), logical: pageRecord.id)
+        XCTAssertEqual(try applier.apply(s), .applied, "the retry finds its staged assets")
+        for h in incoming { XCTAssertTrue(target.syncHasAsset(h.string)) }
+        XCTAssertEqual(try target.integrityCheck(), "ok")
+    }
+
     /// A received placement names only folders shared with its sender: a folder outside that pair's scope is ignored
     /// like a redacted parent (the local placement stays), so a peer cannot move a shared notebook into a private one.
     func testReceivedParentOutsideThePairScopeKeepsThePlacement() throws {
