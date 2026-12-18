@@ -453,7 +453,11 @@ class SyncController(
         val failure = userError(summary.end, peer)
         synchronized(lock) { if (failure != null) deviceErrors[peer] = failure }
         refresh()
-        if (summary.end != SyncSessionSummary.End.Done) throw IllegalStateException("round ended: ${summary.end::class.simpleName}")
+        // A cancelled round (the user's «Cancelar», the peer's CANCEL or a revocation) is no failure to retry with
+        // backoff: its changes wait for the next trigger (review round 3).
+        if (summary.end != SyncSessionSummary.End.Done && summary.end != SyncSessionSummary.End.Cancelled) {
+            throw IllegalStateException("round ended: ${summary.end::class.simpleName}")
+        }
     }
 
 

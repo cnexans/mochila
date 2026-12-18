@@ -1289,7 +1289,9 @@ final class SyncControllerRunner: SyncRoundRunner, @unchecked Sendable {
         await controller.sessionStarted(peer: peer, session: session, transport: transport)
         let summary = await session.run(over: transport)
         await controller.sessionEnded(peer: peer, summary: summary)
-        if summary.end != .done { throw RoundFailed() }
+        // A cancelled round (the user's «Cancelar», the peer's CANCEL or a revocation) is no failure to retry with
+        // backoff: its changes wait for the next trigger (review round 3).
+        if summary.end != .done && summary.end != .cancelled { throw RoundFailed() }
     }
 }
 

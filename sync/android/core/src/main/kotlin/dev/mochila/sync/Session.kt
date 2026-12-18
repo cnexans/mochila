@@ -321,10 +321,13 @@ internal class SessionRunner(
             }
             SyncSession.End -> throw SessionStop.Transport("closed")
             is SyncFrameException -> throw bad
+            // A stop (the user's «Cancelar» through cancelSignal) before the generic Exception case: SessionStop is
+            // an Exception, so the cancel used to end the round as a transport failure, which the lifecycle retried
+            // at once (review round 3).
+            is SessionStop -> throw item
             is SyncTransportException -> throw SessionStop.Transport(item.message ?: "receive")
             is Exception -> throw SessionStop.Transport("receive")
             Timeout -> throw SessionStop.TimedOut()
-            is SessionStop -> throw item
             else -> throw bad
         }
     }
