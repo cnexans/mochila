@@ -14,6 +14,9 @@ import dev.mochila.sync.SyncRole
 import dev.mochila.sync.SyncTransport
 import dev.mochila.sync.SyncTransportException
 import dev.mochila.sync.WireUuid
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** A PAIR_* message out of order, replayed, malformed, or a connection closed mid-pairing. Always aborts. */
 class SyncPairingViolation(val reason: String) : Exception("pairing protocol violation: $reason")
@@ -29,6 +32,12 @@ class SyncPairingSession(
     val window: SyncPairingWindow? = null,
     private val nowMillis: () -> Long = System::currentTimeMillis,
     private val random: (Int) -> ByteArray = SyncPairingRandom::bytes,
+    /**
+     * Bound on each PAIR_* read that waits on the other device rather than its user (review round 3): a peer that
+     * stalls mid-exchange fails the attempt with [SyncTransportException.TimedOut] instead of leaving the screen on
+     * «Conectando…» until the window expires. A PAIR_CONFIRM read waits on the other user and is bounded by the window.
+     */
+    private val stepTimeoutMillis: Long = STEP_TIMEOUT_MILLIS,
 ) : SyncPairing {
     override suspend fun pair(
         transport: SyncTransport,
@@ -56,7 +65,7 @@ class SyncPairingSession(
         anonymous: SyncPairMessage.Peer,
         delegate: SyncPairingDelegate,
     ): SyncPeer {
-        val x = Exchange(transport)
+        val x = Exchange(transport, stepTimeoutMillis)
         // A device never pairs with its own key (a QR scanned on the device that shows it, or a loop back to itself).
         if (transport.peerPin == local.pin) throw SyncPairingException(SyncPairingException.Code.REJECTED)
         if (transport.role == SyncRole.RESPONDER) {
@@ -159,7 +168,7 @@ class SyncPairingSession(
     /** Both sides send their user's decision, then read the other's; success only if both approved. */
     private suspend fun finish(x: Exchange, approved: Boolean, failure: SyncPairingException.Code) {
         x.send(SyncPairMessage.Confirm(approved))
-        val other = x.expect<SyncPairMessage.Confirm>().accepted
+        val other = x.expect<SyncPairMessage.Confirm>(user = true).accepted
         if (!approved || !other) throw SyncPairingException(failure)
     }
 
@@ -167,6 +176,9 @@ class SyncPairingSession(
         SyncPeer(pin, peer.installation, peer.name, peer.platform, nowMillis())
 
     companion object {
+        /** Default bound on one machine-to-machine PAIR_* read. */
+        const val STEP_TIMEOUT_MILLIS = 15_000L
+
         /** The generic name a device shows before code pairing is confirmed. Swift twin: `SyncPairingSession.genericName`. */
         fun genericName(platform: SyncPlatform): String = when (platform) {
             SyncPlatform.MAC -> "Mac"
@@ -179,7 +191,7 @@ class SyncPairingSession(
 }
 
 /** Sends and receives PAIR_* frames, recording each frame's wire bytes until the reveal. */
-internal class Exchange(val transport: SyncTransport) {
+internal class Exchange(val transport: SyncTransport, private val stepTimeoutMillis: Long = SyncPairingSession.STEP_TIMEOUT_MILLIS) {
     val transcript = ArrayList<ByteArray>()
     var recording = true
 
@@ -193,8 +205,8 @@ internal class Exchange(val transport: SyncTransport) {
         transport.send(frame)
     }
 
-    suspend fun receive(): SyncPairMessage {
-        val frame = transport.receive() ?: throw SyncPairingViolation("connection closed")
+    suspend fun receive(user: Boolean = false): SyncPairMessage {
+        val frame = (if (user) transport.receive() else bounded()) ?: throw SyncPairingViolation("connection closed")
         received++
         val message = try {
             if (frame.kind != SyncFrameKind.JSON) null else SyncPairMessageCodec.decode(frame.body)
@@ -209,8 +221,30 @@ internal class Exchange(val transport: SyncTransport) {
         return message
     }
 
-    suspend inline fun <reified T : SyncPairMessage> expect(): T {
-        val message = receive()
+    /**
+     * One read bounded by [stepTimeoutMillis]. The transport's blocking read does not observe cancellation, so the
+     * watchdog closes the transport, which ends the read at once.
+     */
+    private suspend fun bounded(): dev.mochila.sync.SyncFrame? {
+        var timedOut = false
+        val frame = coroutineScope {
+            val watchdog = launch {
+                delay(stepTimeoutMillis)
+                timedOut = true
+                transport.close()
+            }
+            try {
+                runCatching { transport.receive() }.also { watchdog.cancel() }
+            } finally {
+                watchdog.cancel()
+            }
+        }
+        if (timedOut) throw SyncTransportException.TimedOut()
+        return frame.getOrThrow()
+    }
+
+    suspend inline fun <reified T : SyncPairMessage> expect(user: Boolean = false): T {
+        val message = receive(user)
         return message as? T ?: throw fail("${message.type} out of order")
     }
 

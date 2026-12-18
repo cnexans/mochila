@@ -238,6 +238,25 @@ class PairingTest {
         assertEquals(SyncPairingException.Code.EXPIRED, r2.pairingCode())
     }
 
+    /** Review round 3: a QR side that stalls after the scanner's HELLO fails the attempt quickly instead of hanging. */
+    @Test
+    fun aStalledExchangeFailsTheAttemptAfterTheStepTimeout() = runBlocking {
+        val a = Side()
+        val b = Side()
+        val window = window()
+        val (ti, tr) = SyncMemoryTransport.pair(a.identity.pin, b.identity.pin)
+        val started = System.nanoTime()
+        try {
+            SyncPairingSession("libreta", a.installation, stepTimeoutMillis = 300)
+                .pair(ti, qr(b, window), a.identity, "iPad", SyncPlatform.IPAD, a.screen)
+            fail("paired with a peer that never answered")
+        } catch (e: SyncTransportException) {
+            assertTrue("$e", e is SyncTransportException.TimedOut)
+        }
+        assertTrue("bounded by the step timeout", System.nanoTime() - started < 5_000_000_000L)
+        assertTrue("the HELLO left; the peer just never answered", tr.receive() != null)
+    }
+
     @Test
     fun scannerSendsNoChallengeToAKeyThatIsNotTheQrFingerprint() = runBlocking {
         val a = Side()
