@@ -76,7 +76,9 @@ Lienzo: the same steps with one board root, then once more with the whole librar
 4. Deny the local-network permission (iPad Settings → Privacy → Local Network). Check: the app explains it and sends no traffic.
 5. Withdraw consent with «Desactivar sincronización». Check: traffic stops.
 
-### 5. Board move (Lienzo)
+### 5. Board move (Lienzo) and notebook move (Libreta)
+
+Lienzo:
 
 Moves travel without move groups (accepted exception pending sign-off, REVIEW.md «Lienzo board moves without move groups»).
 
@@ -84,6 +86,12 @@ Moves travel without move groups (accepted exception pending sign-off, REVIEW.md
 2. Sync. Check: the peer keeps the board at its root and shows «… salió de la selección en …». It never shows the destination title.
 3. Edit the board on both devices and sync. Check: the edits stay on each device.
 4. Move the board back under the selected parent and sync. Check: the peer places it under that parent again, with the edits made on the sender.
+
+Libreta (scope exits since fix-2):
+
+5. Share a folder that holds a notebook. Move the notebook out of that folder into a folder the peer has not selected, or to the library root when the root is not shared.
+6. Sync. Check: the peer keeps the notebook detached at its root with «… salió de la selección en …». It never shows the destination folder's title.
+7. Move the notebook back into the shared folder and sync. Check: the peer places it in that folder again, with the edits made on the sender. Edits made on the peer while the notebook was detached are overwritten without a review (see «Known gaps»).
 
 ### 6. Temporary storage
 

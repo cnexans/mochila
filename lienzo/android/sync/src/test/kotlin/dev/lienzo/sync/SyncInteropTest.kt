@@ -1,6 +1,7 @@
 package dev.lienzo.sync
 
 import dev.lienzo.core.Actor
+import dev.lienzo.core.moveBoard
 import dev.lienzo.core.ItemContent
 import dev.lienzo.core.createBoard
 import dev.lienzo.core.ItemPatch
@@ -108,7 +109,11 @@ class SyncInteropTest {
      * As above; [interruptAfterCommits] cuts the TLS connection right after Kotlin sent that many COMMITTED receipts (a
      * dropped connection mid-session; the Swift serve process then ends its session). The Swift line is then not read.
      */
-    private fun kotlinConnects(interruptAfterCommits: Int?, vararg extra: String): Pair<SyncSessionSummary, JsonValue> {
+    private fun kotlinConnects(interruptAfterCommits: Int?, vararg extra: String): Pair<SyncSessionSummary, JsonValue> =
+        kotlinConnectsThrough(interruptAfterCommits?.let { n -> { tls: SyncTransport -> CuttingTransport(tls, n) } }, *extra)
+
+    /** As above through [wrap], a proxy that drops the connection (the Swift line is then not read). */
+    private fun kotlinConnectsThrough(wrap: ((SyncTransport) -> SyncTransport)?, vararg extra: String): Pair<SyncSessionSummary, JsonValue> {
         val p = ProcessBuilder(listOf(SyncFixtures.cli!!, "--home", swiftHome.path, "sync", "serve", "--count", "1") + extra)
             .apply { environment()["LIENZO_NO_NETWORK"] = "1"; environment()["LIENZO_NO_OPEN"] = "1" }
             .redirectError(ProcessBuilder.Redirect.DISCARD)
@@ -120,7 +125,7 @@ class SyncInteropTest {
             val summary = runBlocking {
                 withTimeout(60_000) {
                     val tls = SyncTlsConnector(identity).connect(SyncEndpoint("127.0.0.1", port), swiftPin)
-                    val transport = interruptAfterCommits?.let { CuttingTransport(tls, it) } ?: tls
+                    val transport = wrap?.invoke(tls) ?: tls
                     try {
                         kotlin.service.session(identity.pin, hooks, SyncFixedFreeSpace(1L shl 40)).run(transport)
                     } finally {
@@ -128,7 +133,7 @@ class SyncInteropTest {
                     }
                 }
             }
-            if (interruptAfterCommits != null) {
+            if (wrap != null) {
                 assertTrue(p.waitFor(30, TimeUnit.SECONDS))
                 return summary to JsonValue.Null
             }
@@ -282,6 +287,21 @@ class SyncInteropTest {
         }
     }
 
+    /** Closes the connection right after the [limit]-th COMMITTED receipt this side receives (Kotlin sends). */
+    private class CuttingOnReceiptTransport(private val inner: SyncTransport, private val limit: Int) : SyncTransport by inner {
+        private var commits = 0
+
+        override suspend fun receive(): SyncFrame? {
+            val frame = inner.receive() ?: return null
+            if (frame.kind == SyncFrameKind.JSON && runCatching { SyncMessageCodec.decode(frame.body) }.getOrNull() is SyncMessage.Committed &&
+                ++commits >= limit
+            ) {
+                inner.close()
+            }
+            return frame
+        }
+    }
+
     /** Live ownership cards on Kotlin as (owner board, target board). */
     private fun kotlinCards() = kotlin.store.boards().flatMap { b ->
         kotlin.store.items(b.id).filter { it.kind == ItemKind.BOARD }.mapNotNull { i -> i.content.linkedBoardId?.let { b.id to it } }
@@ -339,6 +359,46 @@ class SyncInteropTest {
             *parts.flatMap { listOf("--visible", it.value) }.toTypedArray()))
         val texts = (swiftProyecto["records"] as JsonValue.Arr).items.map { String(java.util.Base64.getDecoder().decode(it["data"]!!.stringValue!!)) }
         assertTrue("Swift keeps its deep link to Hijo: $texts", texts.any { it.contains("lienzo://b/${child.value}") })
+    }
+
+    /**
+     * The interrupted move, Kotlin → Swift (WIRE «Byte vectors» asks for both directions): Kotlin moves Hijo from
+     * Proyecto to Destino (both shared); the session drops right after Swift committed the first part. The reconnection
+     * brings the rest: Swift ends with Hijo under Destino, digests equal to Kotlin's, no review on Kotlin, and clean
+     * rounds after it.
+     */
+    @Test
+    fun interruptedMoveKotlinToSwiftConvergesOnReconnect() {
+        val boards0 = swiftBoards()
+        fun idOf(bs: List<JsonValue>, title: String) = bs.first { it["title"]?.stringValue == title }["id"]!!.stringValue!!
+        SyncFixtures.runCli(swiftHome, "board", "new", "Destino", "--parent", idOf(boards0, "Proyecto"))
+        cli("sync", "propose", "--peer", identity.pin.value, "--doc", doc.value)
+        val (first, _) = kotlinConnects()
+        assertEquals(SyncSessionSummary.End.Done, first.end)
+        val destino = kotlin.store.boards().first { it.title == "Destino" }.id
+        val destinoDoc = kotlin.service.adapter.ids.logical(LienzoSyncIds.Kind.BOARD, destino)!!
+        val parts = setOf(doc, child, destinoDoc)
+        val hijoSwift = idOf(swiftBoards(), "Hijo")
+        val destinoSwift = idOf(swiftBoards(), "Destino")
+
+        kotlin.store.write(Actor.USER) { it.moveBoard(kotlin.local(child)!!, destino) }
+        val (cut, _) = kotlinConnectsThrough({ CuttingOnReceiptTransport(it, 1) })
+        assertTrue("${cut.end}", cut.end != SyncSessionSummary.End.Done)
+        val committed = hooks.outcomes(SyncPlanDirection.OUTGOING).filter { it.key in parts && it.value == SyncReceiptOutcome.Committed }
+        assertEquals("one part before the cut: $committed", 1, committed.size)
+
+        val (resumed, _) = kotlinConnects()
+        assertEquals(SyncSessionSummary.End.Done, resumed.end)
+        assertEquals("Hijo under Destino on Swift", destinoSwift,
+            swiftBoards().first { it["id"]?.stringValue == hijoSwift }["parentId"]?.stringValue)
+        assertTrue("no review", kotlin.service.engine.reviews().none { it.state != dev.mochila.sync.SyncReviewRecord.State.RESOLVED })
+        fun label(d: WireUuid) = if (d == doc) "Proyecto" else if (d == child) "Hijo" else "Destino"
+        for (d in parts) {
+            assertEquals("digest of ${label(d)}", kotlin.service.adapter.export(d, rev, emptyList(), author, SyncVisibility(parts)).digest.value, swiftDigestOf(d, parts))
+        }
+        kotlinConnects()
+        val (repeat, _) = kotlinConnects()
+        assertEquals(listOf(0L, 0L), listOf(repeat.bytesIn, repeat.bytesOut))
     }
 
     @Test

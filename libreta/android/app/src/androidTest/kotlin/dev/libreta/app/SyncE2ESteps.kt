@@ -66,6 +66,7 @@ class SyncE2ESteps {
         override fun launch() {
             LibraryConfig.overrideRoot = libraryRoot
             LibraryConfig.ephemeralSettings = true
+            SyncServices.libraryChanged()  // Application.onCreate read consent before the override
             scenario = ActivityScenario.launch(MainActivity::class.java)
         }
 

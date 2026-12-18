@@ -59,6 +59,7 @@ class SyncE2ESteps {
         override fun launch() {
             LibraryConfig.overrideRoot = libraryRoot
             LibraryConfig.networkEnabled = false  // link previews only; sync follows its own consent
+            SyncServices.libraryChanged()  // Application.onCreate read consent before the override
             scenario = ActivityScenario.launch(MainActivity::class.java)
         }
 

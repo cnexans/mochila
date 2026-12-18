@@ -343,6 +343,27 @@ class SyncControllerTest {
         waitUntil("listener") { a.connector.isListening }
     }
 
+    /**
+     * Fix-3 «Android restart»: Application.onCreate builds and starts the controller before instrumentation points the
+     * app at its library, whose stored consent is on. The host's SyncServices.libraryChanged() calls start() and
+     * refresh() again: the second read of the settings turns sync on without another «Activar».
+     */
+    @Test
+    fun startReadsConsentAgainWhenTheLibraryChangesAfterLaunch() {
+        val a = Side(consent = false)
+        a.controller.lifecycle.handle(SyncLifecycleEvent.Foreground)
+        a.controller.start()
+        Thread.sleep(100)
+        assertFalse("off for the default library", a.controller.isStarted)
+        assertEquals(SyncConsentState.OFF, a.controller.state.value.consent)
+        a.settings.granted = true // the e2e library, where sync was turned on before the restart
+        a.controller.start()
+        a.controller.refresh()
+        assertEquals(SyncConsentState.ON, a.controller.state.value.consent)
+        waitUntil("engine") { a.controller.isStarted }
+        waitUntil("listener") { a.connector.isListening }
+    }
+
     @Test
     fun pausingStopsTheListenerUntilResumed() = runBlocking {
         val a = Side(consent = true)

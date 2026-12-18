@@ -5,6 +5,10 @@
 #   make sync-interop      the Swift CLI (libreta sync pair, serve, connect) against the Kotlin service over 127.0.0.1 TLS
 #   make sync-perf         opt-in: a 200 MB generated PDF (SYNC_PERF_BYTES), wire bytes, peak RSS and elapsed time
 
+# Gradle runs one at a time per checkout (sync/android is an included build of every Android build here):
+# scripts/gradle-lock.sh, a mkdir lock like the GUI lock. Override with GRADLE_LOCK= to run unlocked.
+GRADLE_LOCK ?= $(abspath $(CURDIR)/../scripts/gradle-lock.sh)
+
 .PHONY: sync-conformance sync-test sync-interop sync-perf sync-layers
 
 SYNC_PERF_BYTES ?= 200000000
@@ -14,7 +18,7 @@ SYNC_PERF_BYTES ?= 200000000
 sync-conformance:
 	LIBRETA_HOME="$$(mktemp -d -t libreta-sync-conformance)" $(SWIFT) test \
 		--filter 'LibretaCoreTests\.(SyncTrackingTests|SyncTypesTests|LibretaSyncExportTests|LibretaSyncApplyTests|LibretaSyncSQLTests|LibretaSyncReviewTests)'
-	cd android && LIBRETA_HOME="$$(mktemp -d -t libreta-sync-kotlin)" $(ANDROID_ENV) ./gradlew --console=plain -q :sync:test --rerun
+	cd android && LIBRETA_HOME="$$(mktemp -d -t libreta-sync-kotlin)" $(ANDROID_ENV) $(GRADLE_LOCK) ./gradlew --console=plain -q :sync:test --rerun
 	@echo "sync-conformance: OK (Swift and Kotlin sync suites)"
 
 # The service suites over the memory transport plus SyncCLITests (two CLI libraries over 127.0.0.1 TLS). The Kotlin
@@ -23,7 +27,7 @@ sync-test:
 	$(SWIFT) build --product libreta
 	LIBRETA_HOME="$$(mktemp -d -t libreta-sync-test)" $(SWIFT) test \
 		--filter 'LibretaCoreTests\.(SyncTrackingTests|SyncTypesTests|LibretaSync[A-Za-z]*Tests)|LibretaCLITests\.SyncCLITests'
-	cd android && LIBRETA_HOME="$$(mktemp -d -t libreta-sync-kotlin)" LIBRETA_CLI= $(ANDROID_ENV) ./gradlew --console=plain -q :sync:test --rerun
+	cd android && LIBRETA_HOME="$$(mktemp -d -t libreta-sync-kotlin)" LIBRETA_CLI= $(ANDROID_ENV) $(GRADLE_LOCK) ./gradlew --console=plain -q :sync:test --rerun
 	@echo "sync-test: OK (Swift and Kotlin sync suites)"
 
 # The interop suite skips without the CLI, so its report is checked: every test ran and none was skipped. The next
@@ -37,7 +41,7 @@ sync-interop:
 	@cli="$$($(SWIFT) build --show-bin-path)/libreta"; \
 	test -x "$$cli"; \
 	cd android && LIBRETA_HOME="$$(mktemp -d -t libreta-sync-interop)" LIBRETA_CLI="$$cli" $(ANDROID_ENV) \
-		./gradlew --console=plain -q :sync:test --tests 'dev.libreta.sync.SyncInteropTest' --rerun; \
+		$(GRADLE_LOCK) ./gradlew --console=plain -q :sync:test --tests 'dev.libreta.sync.SyncInteropTest' --rerun; \
 	report=sync/build/test-results/test/TEST-dev.libreta.sync.SyncInteropTest.xml; \
 	grep -q 'skipped="0" failures="0" errors="0"' "$$report" || { echo "sync-interop: tests skipped or failed ($$report)" >&2; exit 1; }; \
 	mkdir -p "$(abspath $(SYNC_INTEROP_REPORT_DIR))" && cp "$$report" "$(abspath $(SYNC_INTEROP_REPORT_DIR))/"; \
@@ -50,7 +54,7 @@ sync-perf:
 	SYNC_PERF_BYTES=$(SYNC_PERF_BYTES) scripts/sync-perf.sh "$$($(SWIFT) build -c release --show-bin-path)/libreta"
 	@cli="$$($(SWIFT) build -c release --show-bin-path)/libreta"; \
 	cd android && LIBRETA_SYNC_PDF_BYTES=$(SYNC_PERF_BYTES) LIBRETA_HOME="$$(mktemp -d -t libreta-sync-perf)" LIBRETA_CLI="$$cli" \
-		$(ANDROID_ENV) ./gradlew --console=plain -q :sync:test --tests 'dev.libreta.sync.SyncInteropTest.penStrokeOnLargePdf' --rerun; \
+		$(ANDROID_ENV) $(GRADLE_LOCK) ./gradlew --console=plain -q :sync:test --tests 'dev.libreta.sync.SyncInteropTest.penStrokeOnLargePdf' --rerun; \
 	grep -ho 'sync-perf[^<]*' sync/build/test-results/test/TEST-dev.libreta.sync.SyncInteropTest.xml
 	@echo "sync-perf: OK"
 

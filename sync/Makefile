@@ -21,6 +21,10 @@
 #
 # Override the JDK with JAVA_HOME and the toolchain with SWIFT.
 
+# Gradle runs one at a time per checkout (sync/android is an included build of every Android build here):
+# scripts/gradle-lock.sh, a mkdir lock like the GUI lock. Override with GRADLE_LOCK= to run unlocked.
+GRADLE_LOCK ?= $(abspath $(CURDIR)/../scripts/gradle-lock.sh)
+
 SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 .DEFAULT_GOAL := test
@@ -29,7 +33,7 @@ ROOT              := $(abspath .)
 SWIFT             ?= swift
 ANDROID_JAVA_HOME ?= /Applications/Android Studio.app/Contents/jbr/Contents/Home
 ANDROID_SDK       ?= $(HOME)/Library/Android/sdk
-GRADLE             = cd "$(ROOT)/android" && JAVA_HOME="$${JAVA_HOME:-$(ANDROID_JAVA_HOME)}" ./gradlew --console=plain
+GRADLE             = cd "$(ROOT)/android" && JAVA_HOME="$${JAVA_HOME:-$(ANDROID_JAVA_HOME)}" $(GRADLE_LOCK) ./gradlew --console=plain
 
 .PHONY: test swift-test kotlin-test conformance conformance-swift conformance-kotlin make-check clean help interop
 
@@ -58,7 +62,7 @@ kotlin-test:
 .PHONY: android-build
 android-build:
 	cd "$(ROOT)/android" && ANDROID_HOME="$${ANDROID_HOME:-$(ANDROID_SDK)}" \
-		JAVA_HOME="$${JAVA_HOME:-$(ANDROID_JAVA_HOME)}" ./gradlew --console=plain :android:assembleDebug :android:testDebugUnitTest
+		JAVA_HOME="$${JAVA_HOME:-$(ANDROID_JAVA_HOME)}" $(GRADLE_LOCK) ./gradlew --console=plain :android:assembleDebug :android:testDebugUnitTest
 
 conformance-swift:
 	cd "$(ROOT)" && $(DEADLINE) $(SWIFT) test --filter 'MochilaSyncCoreTests\.(StrictJSON|Frame|Message|Canonical|Manifest|Admission|RevisionGraph|Store|SessionTranscript|Capacity|Reconcile)|MochilaSyncNetTests\.(Certificate|Pairing)Tests'
@@ -97,7 +101,12 @@ make-check:
 	@out="$$($(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) -n e2e-low-space)"; \
 		case "$$out" in *'--free-mb 60 --big-pdf-mb 50'*) ;; \
 		*) echo "make-check: e2e-low-space no longer runs the reduce-and-retry preset" >&2; exit 1 ;; esac
-	@echo "make-check: OK (help, targets, wrapper, corpus layout)"
+	@out="$$($(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) -n kotlin-test)"; \
+		case "$$out" in *'gradle-lock.sh ./gradlew'*) ;; \
+		*) echo "make-check: Gradle recipes no longer take scripts/gradle-lock.sh" >&2; exit 1 ;; esac
+	@python3 -I -m unittest discover -s ../scripts -p 'test_gradle_lock.py' 2>/dev/null || \
+		{ echo "make-check: scripts/gradle-lock.sh self-tests failed" >&2; exit 1; }
+	@echo "make-check: OK (help, targets, wrapper, corpus layout, Gradle lock)"
 
 # Real TLS 1.3 connections on 127.0.0.1 between the Swift and Kotlin peers (a fake exchange, not SyncSession): pins through files, first
 # sync then a zero-byte repeat, wrong and changed keys, QR and code pairing, both directions. Outputs stay in

@@ -11,6 +11,10 @@
 #   make perf-android       Android performance run on lecturas_e2e (informational: timings printed, no budgets)
 #   make seed-wst-android   a wst subset (read-only source) loaded into the app on the emulator, screenshots in e2e-artifacts/android-seed
 
+# Gradle runs one at a time per checkout (sync/android is an included build of every Android build here):
+# scripts/gradle-lock.sh, a mkdir lock like the GUI lock. Override with GRADLE_LOCK= to run unlocked.
+GRADLE_LOCK ?= $(abspath $(CURDIR)/../scripts/gradle-lock.sh)
+
 .PHONY: android e2e-android android-core conformance-kotlin e2e-android-only perf-android seed-wst-android
 
 ANDROID_DIR    := android
@@ -30,13 +34,13 @@ ANDROID_ENV     = JAVA_HOME="$${JAVA_HOME:-$(JAVA_HOME_AS)}" ANDROID_HOME="$${AN
 TEMP_HOMES      = scripts/with-temp-homes.sh
 
 android:
-	@$(TEMP_HOMES) sh -c 'cd $(ANDROID_DIR) && LECTURAS_CLI= $(ANDROID_ENV) ./gradlew --console=plain -q \
+	@$(TEMP_HOMES) sh -c 'cd $(ANDROID_DIR) && LECTURAS_CLI= $(ANDROID_ENV) $(GRADLE_LOCK) ./gradlew --console=plain -q \
 		:core:build :core:test :app:assembleDebug :app:testDebugUnitTest'
 	@android/app/scripts/test-emulator-lock.sh > /dev/null || android/app/scripts/test-emulator-lock.sh
 	@echo "android: OK (:core + :app unit tests; APK: android/app/build/outputs/apk/debug/app-debug.apk)"
 
 android-core:
-	@$(TEMP_HOMES) sh -c 'cd $(ANDROID_DIR) && LECTURAS_CLI= $(ANDROID_ENV) ./gradlew --console=plain -q :core:build :core:test --rerun'
+	@$(TEMP_HOMES) sh -c 'cd $(ANDROID_DIR) && LECTURAS_CLI= $(ANDROID_ENV) $(GRADLE_LOCK) ./gradlew --console=plain -q :core:build :core:test --rerun'
 	@echo "android-core: OK (:core compiled and tested)"
 
 # The Swift CLI (debug build) is what the Kotlin cross-checks talk to; LECTURAS_CLI hands it to :core:test, and no test
@@ -45,7 +49,7 @@ conformance-kotlin:
 	$(SWIFT) build --product lecturas
 	@cli="$$($(SWIFT) build --show-bin-path)/lecturas"; \
 	test -x "$$cli" || { echo "conformance-kotlin: no Swift CLI at $$cli" >&2; exit 1; }; \
-	LECTURAS_CLI="$$cli" $(TEMP_HOMES) sh -c 'cd $(ANDROID_DIR) && $(ANDROID_ENV) ./gradlew --console=plain -q :core:test --rerun'
+	LECTURAS_CLI="$$cli" $(TEMP_HOMES) sh -c 'cd $(ANDROID_DIR) && $(ANDROID_ENV) $(GRADLE_LOCK) ./gradlew --console=plain -q :core:test --rerun'
 	@if grep -l 'skipped="[1-9]' $(ANDROID_DIR)/core/build/test-results/test/*.xml >/dev/null 2>&1; then \
 		echo "conformance-kotlin: some tests were skipped:" >&2; \
 		grep -l 'skipped="[1-9]' $(ANDROID_DIR)/core/build/test-results/test/*.xml >&2; exit 1; \
@@ -62,7 +66,7 @@ e2e-android:
 	@cli="$$($(SWIFT) build --show-bin-path)/lecturas"; \
 	LECTURAS_CLI="$$cli" "$(ANDROID_DIR)/app/scripts/make-cli-fixture.sh" "$(ANDROID_FIXTURE)" >/dev/null && \
 	echo "CLI fixture: $(ANDROID_FIXTURE)"
-	@$(TEMP_HOMES) sh -c 'cd $(ANDROID_DIR) && LECTURAS_CLI= $(ANDROID_ENV) ./gradlew --console=plain -q \
+	@$(TEMP_HOMES) sh -c 'cd $(ANDROID_DIR) && LECTURAS_CLI= $(ANDROID_ENV) $(GRADLE_LOCK) ./gradlew --console=plain -q \
 		:core:test :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest'
 	@# A stale export from an earlier run must not pass the round-trip check below.
 	@if [ -d "$(ANDROID_TEST_OUTPUT)" ]; then find "$(ANDROID_TEST_OUTPUT)" -name 'android-*' -type f -delete; fi
@@ -73,7 +77,7 @@ e2e-android:
 	trap 'kill $$pid 2>/dev/null' EXIT; \
 	for i in 1 2 3 4 5 6 7 8 9 10; do [ -s "$$canary/port" ] && break; sleep 0.2; done; \
 	port="$$(cat "$$canary/port")"; \
-	(cd "$(ANDROID_DIR)" && $(ANDROID_ENV) $(ANDROID_WITH_EMULATOR) -- ./gradlew --console=plain :app:connectedDebugAndroidTest \
+	(cd "$(ANDROID_DIR)" && $(ANDROID_ENV) $(ANDROID_WITH_EMULATOR) -- $(GRADLE_LOCK) ./gradlew --console=plain :app:connectedDebugAndroidTest \
 		-Pandroid.testInstrumentationRunnerArguments.lecturasCanaryPort=$$port) || exit 1; \
 	if [ -s "$$canary/hits" ]; then echo "CA9: the canary listener got connections:"; cat "$$canary/hits"; exit 1; fi; \
 	echo "CA9: canary on 10.0.2.2:$$port got no connection"
@@ -95,16 +99,16 @@ ANDROID_TEST_CLASS ?=
 e2e-android-only:
 	@test -n "$(ANDROID_TEST_CLASS)" || { echo "usage: make e2e-android-only ANDROID_TEST_CLASS=dev.lecturas.app.ManoTest"; exit 2; }
 	@"$(ANDROID_DIR)/app/scripts/create-avd.sh"
-	cd $(ANDROID_DIR) && $(ANDROID_ENV) ./gradlew --console=plain -q :app:assembleDebug :app:assembleDebugAndroidTest
-	@cd "$(ANDROID_DIR)" && $(ANDROID_ENV) $(ANDROID_WITH_EMULATOR) -- ./gradlew --console=plain :app:connectedDebugAndroidTest \
+	cd $(ANDROID_DIR) && $(ANDROID_ENV) $(GRADLE_LOCK) ./gradlew --console=plain -q :app:assembleDebug :app:assembleDebugAndroidTest
+	@cd "$(ANDROID_DIR)" && $(ANDROID_ENV) $(ANDROID_WITH_EMULATOR) -- $(GRADLE_LOCK) ./gradlew --console=plain :app:connectedDebugAndroidTest \
 		-Pandroid.testInstrumentationRunnerArguments.class="$(ANDROID_TEST_CLASS)"
 
 # Informational (no budgets: an emulator is not a device): PerfTest imports the `make corpus` library (50 PDFs, 10
 # EPUBs) and times launch → Focus, opening the Focus book and its page turns; the numbers land in android-perf.json.
 perf-android:
 	@"$(ANDROID_DIR)/app/scripts/create-avd.sh"
-	cd $(ANDROID_DIR) && $(ANDROID_ENV) ./gradlew --console=plain -q :app:assembleDebug :app:assembleDebugAndroidTest
-	@cd "$(ANDROID_DIR)" && $(ANDROID_ENV) $(ANDROID_WITH_EMULATOR) -- ./gradlew --console=plain :app:connectedDebugAndroidTest \
+	cd $(ANDROID_DIR) && $(ANDROID_ENV) $(GRADLE_LOCK) ./gradlew --console=plain -q :app:assembleDebug :app:assembleDebugAndroidTest
+	@cd "$(ANDROID_DIR)" && $(ANDROID_ENV) $(ANDROID_WITH_EMULATOR) -- $(GRADLE_LOCK) ./gradlew --console=plain :app:connectedDebugAndroidTest \
 		-Pandroid.testInstrumentationRunnerArguments.class=dev.lecturas.app.PerfTest -Pandroid.testInstrumentationRunnerArguments.lecturasPerf=1
 	@f="$$(ls -t $$(find "$(ANDROID_TEST_OUTPUT)" -name android-perf.json -type f) 2>/dev/null | head -1)"; \
 	[ -n "$$f" ] || { echo "perf-android: PerfTest left no android-perf.json"; exit 1; }; \
@@ -117,7 +121,7 @@ SEED_COUNT ?= 40
 
 seed-wst-android:
 	@"$(ANDROID_DIR)/app/scripts/create-avd.sh"
-	cd $(ANDROID_DIR) && $(ANDROID_ENV) ./gradlew --console=plain -q :app:assembleDebug
+	cd $(ANDROID_DIR) && $(ANDROID_ENV) $(GRADLE_LOCK) ./gradlew --console=plain -q :app:assembleDebug
 	@seed="$$(mktemp -d /private/tmp/lecturas-seed-android.XXXXXX)"; trap 'rm -rf "$$seed"' EXIT; \
 	SEED_HOME="$$seed/home" SEED_COUNT=$(SEED_COUNT) scripts/seed-wst.sh >/dev/null; \
 	mkdir -p "$(ARTIFACTS)/android-seed"; \

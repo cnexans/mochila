@@ -23,6 +23,10 @@
 # Only emulators are used: connectedCheck runs with ANDROID_SERIAL pinned to the emulator this target starts,
 # so a physical device that happens to be plugged in is never touched.
 
+# Gradle runs one at a time per checkout (sync/android is an included build of every Android build here):
+# scripts/gradle-lock.sh, a mkdir lock like the GUI lock. Override with GRADLE_LOCK= to run unlocked.
+GRADLE_LOCK ?= $(abspath $(CURDIR)/../scripts/gradle-lock.sh)
+
 ANDROID_DIR       := $(ROOT)/android
 ANDROID_SDK       ?= $(HOME)/Library/Android/sdk
 ANDROID_JAVA_HOME ?= /Applications/Android Studio.app/Contents/jbr/Contents/Home
@@ -31,7 +35,7 @@ ANDROID_EMU_PORT  ?= 5580
 ANDROID_SERIAL_E2E := emulator-$(ANDROID_EMU_PORT)
 ADB               := $(ANDROID_SDK)/platform-tools/adb
 EMULATOR          := $(ANDROID_SDK)/emulator/emulator
-GRADLEW           := JAVA_HOME="$(ANDROID_JAVA_HOME)" ANDROID_HOME="$(ANDROID_SDK)" ./gradlew --console=plain
+GRADLEW           := JAVA_HOME="$(ANDROID_JAVA_HOME)" ANDROID_HOME="$(ANDROID_SDK)" $(GRADLE_LOCK) ./gradlew --console=plain
 
 .PHONY: android android-fixture android-fixture-check conformance e2e-android
 
