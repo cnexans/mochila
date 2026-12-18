@@ -36,7 +36,8 @@ public final class LibretaSyncAdapter: SyncAdapter {
     public static let schema = """
         CREATE TABLE IF NOT EXISTS libreta_sync_objects (hash TEXT PRIMARY KEY NOT NULL, payload BLOB NOT NULL);
         CREATE TABLE IF NOT EXISTS libreta_sync_scope (doc TEXT PRIMARY KEY NOT NULL);
-        CREATE TABLE IF NOT EXISTS libreta_sync_exits (doc TEXT PRIMARY KEY NOT NULL)
+        CREATE TABLE IF NOT EXISTS libreta_sync_exits (doc TEXT PRIMARY KEY NOT NULL);
+        CREATE TABLE IF NOT EXISTS libreta_sync_detached (doc TEXT PRIMARY KEY NOT NULL)
         """
 
     /// Creates the adapter tables and turns change capture on (idempotent).
@@ -174,7 +175,10 @@ public final class LibretaSyncAdapter: SyncAdapter {
             for doc in stored.subtracting(current) where try isLive(doc) {
                 try sql.execute("INSERT OR IGNORE INTO libreta_sync_exits (doc) VALUES (?)", [.text(doc.string)])
             }
-            for doc in current { try sql.execute("DELETE FROM libreta_sync_exits WHERE doc = ?", [.text(doc.string)]) }
+            for doc in current {
+                try sql.execute("DELETE FROM libreta_sync_exits WHERE doc = ?", [.text(doc.string)])
+                try sql.execute("DELETE FROM libreta_sync_detached WHERE doc = ?", [.text(doc.string)])
+            }
             try sql.execute("DELETE FROM libreta_sync_scope", [])
             for doc in current { try sql.execute("INSERT INTO libreta_sync_scope (doc) VALUES (?)", [.text(doc.string)]) }
         }
@@ -195,6 +199,53 @@ public final class LibretaSyncAdapter: SyncAdapter {
         return try !sql.query("SELECT doc FROM libreta_sync_exits WHERE doc = ?", [.text(doc.string)]).isEmpty
     }
 
+    /// True when `doc`, outside the scope since an exit, was edited here after that exit (RFC «Preserve detached local
+    /// content and require review of divergent edits on relink»). Its edits then export as content revisions that stay
+    /// local (the document is in no pair's scope, and its head is no longer an exit, so no peer compares it), instead of
+    /// another exit equal to the head: a peer that later relinks the document can never fast-forward over them. Once
+    /// detached edits were recorded the document stays detached until it is back in scope (`markScopeChange`).
+    /// Kotlin twin: `detachedEdits`.
+    func detachedEdits(_ doc: WireUUID, parents: [WireUUID]) throws -> Bool {
+        if try !sql.query("SELECT doc FROM libreta_sync_detached WHERE doc = ?", [.text(doc.string)]).isEmpty { return true }
+        guard let head = parents.first,
+              try !sql.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'mochila_sync_revisions'", []).isEmpty
+        else { return false }
+        let engine = SQLSyncStore(sql: sql)
+        guard var base = try engine.revision(doc: doc, rev: head), base.kind == .exit else { return false }
+        // The content the exit left: the nearest ancestor that is not an exit.
+        var steps = 0
+        while base.kind == .exit, let p = base.parents.first, steps < 64, let r = try engine.revision(doc: doc, rev: p) {
+            base = r
+            steps += 1
+        }
+        guard base.kind != .exit, base.kind != .delete, let bytes = try engine.manifest(digest: base.digest),
+              let old = try? SyncManifestCodec.decode(bytes, expecting: nil) else { return false }
+        let now = try exporter.export(doc: doc, rev: head, parents: [], author: head, visibility: SyncVisibility(documents: []))
+        guard try !Self.sameContent(old, now, held: record) else { return false }
+        try sql.execute("INSERT OR IGNORE INTO libreta_sync_detached (doc) VALUES (?)", [.text(doc.string)])
+        return true
+    }
+
+    /// Equal records, the root's placement (`folderId`/`parentId`) aside: a detach moves the document, it is no edit.
+    /// A root payload this library no longer holds counts as changed (an extra local revision is safe; a lost edit is not).
+    static func sameContent(_ old: SyncManifest, _ now: SyncExportedRevision,
+                            held: (SHA256Hex) throws -> Data?) throws -> Bool {
+        let m = now.manifest
+        guard m.kind != .delete, old.root == m.root, let root = m.root else { return false }
+        func rest(_ records: [SyncRecordDescriptor]) -> [SyncRecordDescriptor] { records.filter { $0.id != root } }
+        guard rest(old.records) == rest(m.records),
+              let a = old.records.first(where: { $0.id == root }), let b = m.records.first(where: { $0.id == root }) else { return false }
+        if a.hash == b.hash { return true }
+        func unplaced(_ data: Data?) -> Data? {
+            guard let data, var o = (try? JSONValue.parse(data))?.objectValue else { return nil }
+            o["folderId"] = nil
+            o["parentId"] = nil
+            return CanonicalJSON.data(.object(o))
+        }
+        guard let x = unplaced(try held(a.hash)), let y = unplaced(now.records[b.hash]) else { return false }
+        return x == y
+    }
+
     /// Records in the stored scope what an apply changed, so the next capture never takes it for a local scope change
     /// (Lienzo twin `absorbScopeChange`): the received document joins the scope as the peer exported it; other
     /// documents the apply moved in or out (children detached from a deleted folder, a waiting notebook adopted)
@@ -206,6 +257,7 @@ public final class LibretaSyncAdapter: SyncAdapter {
         for doc in joined {
             try sql.execute("INSERT OR IGNORE INTO libreta_sync_scope (doc) VALUES (?)", [.text(doc.string)])
             try sql.execute("DELETE FROM libreta_sync_exits WHERE doc = ?", [.text(doc.string)])
+            try sql.execute("DELETE FROM libreta_sync_detached WHERE doc = ?", [.text(doc.string)])
         }
         for doc in left { try sql.execute("DELETE FROM libreta_sync_scope WHERE doc = ?", [.text(doc.string)]) }
     }
@@ -255,7 +307,7 @@ public final class LibretaSyncAdapter: SyncAdapter {
     public func export(doc: WireUUID, rev: WireUUID, parents: [WireUUID], author: WireUUID,
                        visibility: SyncVisibility) throws -> SyncExportedRevision {
         let shared = try capturedScope ?? currentScope()
-        if try exitsScope(doc, scope: shared) {
+        if try exitsScope(doc, scope: shared), try !detachedEdits(doc, parents: parents) {
             // A scope exit without destination metadata (root null, no records, affected [doc]); the peer keeps its
             // copy, detached (WIRE.md «Libreta documents»).
             let manifest = SyncManifest(app: app, doc: doc, rev: rev, author: author, parents: parents, kind: .exit, root: nil,
