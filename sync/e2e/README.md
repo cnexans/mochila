@@ -25,7 +25,7 @@ expect that round to move less than a tenth of the PDF's bytes, pause A and edit
 `--pause-wait` seconds), resume and sync, verify, then the offline conflict: share «E2E Conflicto», pause A, edit it on
 both sides, resume and sync; both libraries must hold an open review (`mochila_sync_reviews`), neither copy may move,
 and both status screens must list «Revisar versiones · E2E Conflicto», again after both apps restart (an Android side
-cannot restart under its own instrumentation: its restart is reported skipped, the database check still runs), then revoke (from B in `ab`, from A in `ba`), edit on the other side and
+cannot restart under its own instrumentation: its restart is reported skipped, the database check still runs), then the decision: on A «Revisar versiones» → its own version (`ab`) or the other device's (`ba`) → «Aplicar decisión» (screenshot `-review` of the review screen before the tap), sync, and both libraries must hold the chosen version with no open review on either side, again after both apps restart; then revoke (from B in `ab`, from A in `ba`), edit on the other side and
 verify that the revoking side did not change. «Qué sincronizar» must show the capacity lines before approval on both
 sides (A's offer and B's approval, each screenshotted before the tap); with `--free-mb N` they must show `Libres N MB`,
 and an N too small for the document must block approval («Sin espacio»), which ends that direction. An N that fits
@@ -95,6 +95,7 @@ says the app is up. The exchange directory is `/private/tmp/mochila-e2e-<run>-<r
 | `revoke` | `peer`, `title` | (Apple: deselect and save; Android: «Quitar acceso») |
 | `seed`, `edit` | `ops` | Android only: the operations run in the app's process |
 | `screenshot` | `name`, `title` | Apple: with `title`, `notice` says whether the «Fuera de la selección» notice (`sync.detached.<doc>`) naming it is on screen |
+| `resolve` | `peer`, `title`, `choice` (`mine`, `theirs`, `both`) | `resolved`; waits until «Aplicar decisión» is enabled (not «Esperando la otra versión»), picks the version, screenshots `-review`, applies and waits for the review to close |
 | `status`, `quit` | | |
 
 ### Edits
@@ -139,8 +140,8 @@ property `mochila.sync.e2e`, set by the step test before the activity starts).
   `sync session …` line (the SyncSessionSummary counters); without such a line the check is **blocked**, not passed.
 
 What this harness does not cover (Carlos tests it manually): physical Mac, iPad and Android devices on a real LAN and a
-phone hotspot, real mDNS for emulators, camera scanning, the local-network permission prompts themselves, choosing a
-version in «Revisar versiones» (no driver step yet), delete → Papelera → restore in Libreta (its CLI has no delete;
+phone hotspot, real mDNS for emulators, camera scanning, the local-network permission prompts themselves, «Conservar
+ambas» in «Revisar versiones» (the scenario applies «mi versión» or «la otra versión»), delete → Papelera → restore in Libreta (its CLI has no delete;
 Lienzo runs it, see above; MANUAL-DEVICE-TESTS 12), restoring from the «Papelera» screen itself (the Lienzo scenario
 restores through the CLI or the core, which is what the screen calls),
 A → B → C then C → A (a third device per pair; MANUAL-DEVICE-TESTS 10), an Android restart in the offline conflict and

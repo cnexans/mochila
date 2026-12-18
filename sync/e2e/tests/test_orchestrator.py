@@ -806,6 +806,13 @@ class FakeScenarioTests(unittest.TestCase):
                         self.assertEqual(checks[f"{pair}/{d} offline conflict: {check}"], "pass", f"{pair}/{d} {check}")
                     restart = checks.get(f"{pair}/{d} offline conflict: {side} restarts")
                     self.assertEqual(restart, "skipped" if o.platform_of(role) == "android" else None, f"{pair}/{d} {side}")
+                    label = "mi versión" if d == "ab" else "la otra versión"
+                    for check in (f"review: {side} holds «{label}» chosen on A", f"review: no open review on {side}",
+                                  f"review: {side} holds «{label}» chosen on A after a restart",
+                                  f"review: no open review on {side} after a restart"):
+                        self.assertEqual(checks[f"{pair}/{d} {check}"], "pass", f"{pair}/{d} {check}")
+                self.assertEqual(checks[f"{pair}/{d} review: A applies «{label}»"], "pass")
+                self.assertEqual(checks[f"{pair}/{d} review-resolved: «{o.CONFLICT_TITLE}» identical on both sides"], "pass")
         for pair, (x, y) in o.PAIRS.items():
             for d in o.DIRECTIONS:
                 a_role = x if d == "ab" else y
@@ -996,6 +1003,24 @@ class FakeScenarioTests(unittest.TestCase):
         self.assertEqual(checks["mac-ipad/ab offline conflict: the review on B survives a restart"], "fail")
         self.assertEqual(checks["mac-ipad/ab offline conflict: A's copy does not move until a choice is made"], "fail")
         self.assertEqual(checks["mac-ipad/ab revoked by B: B unchanged after A edits"], "pass")
+        shutil.rmtree(art)
+
+    def test_a_decision_that_never_reaches_the_other_review_fails_and_revoke_still_runs(self):
+        """«Aplicar decisión» on A must close B's review once the chosen version arrives; an engine that leaves B's
+        review open (relay of the decision broken) fails the review checks for B only."""
+        o.FakeWorld.closes_remote_reviews = False
+        try:
+            code, out, art = run("--app", "libreta", "--pairs", "ipad-ipad", "--directions", "ab")
+        finally:
+            o.FakeWorld.closes_remote_reviews = True
+        self.assertEqual(code, 1, out)
+        checks = {c["name"]: c["status"] for c in self.summary(art, "libreta")["checks"]}
+        self.assertEqual(checks["ipad-ipad/ab review: A applies «mi versión»"], "pass")
+        self.assertEqual(checks["ipad-ipad/ab review: no open review on A"], "pass")
+        self.assertEqual(checks["ipad-ipad/ab review: no open review on B"], "fail")
+        self.assertEqual(checks["ipad-ipad/ab review: B holds «mi versión» chosen on A"], "fail")
+        self.assertEqual(checks["ipad-ipad/ab revoked by B: B unchanged after A edits"], "pass")
+        self.assertTrue(list(art.glob("*/libreta/ipad-ipad/ab/steps/*-ipad-resolve.png")), "the decision is captured")
         shutil.rmtree(art)
 
     def test_the_summary_is_written_after_every_pair_and_marks_an_aborted_run(self):

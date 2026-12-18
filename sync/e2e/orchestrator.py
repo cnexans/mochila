@@ -1207,6 +1207,46 @@ def conflict_scenario(ctx: Ctx):
         ctx.check(f"offline conflict: the review on {x} survives a restart", open_reviews(restarted[side.role]) > 0,
                   "no open review after the restart", side.label, "conflict-restarted", soft=True)
     review_rows(ctx, "listed after a restart")
+    resolve_review(ctx, offline)
+
+
+REVIEW_CHOICE_LABEL = {"mine": "mi versión", "theirs": "la otra versión", "both": "conservar ambas"}
+
+
+def resolve_review(ctx: Ctx, offline: dict[str, Path]):
+    """PRD «Two-way edits»: on A, «Revisar versiones» → a version → «Aplicar decisión» (A's own version in direction ab,
+    the other device's in ba, so every pair covers both). The decision reaches B: both libraries hold the chosen version,
+    no review stays open on either side, and that holds across a restart. A failure here is recorded and the revocation
+    checks still run."""
+    a, b = ctx.a, ctx.b
+    app, t = ctx.app.name, CONFLICT_TITLE
+    choice = "mine" if ctx.direction == "ab" else "theirs"
+    label = REVIEW_CHOICE_LABEL[choice]
+    chosen = summarize(app, offline[(a if choice == "mine" else b).role], t)
+    try:
+        r = a.send("resolve", {"peer": ctx.peer_of[a.role], "title": t, "choice": choice}, ctx.timeout)
+        ctx.check(f"review: A applies «{label}»", bool(r.get("resolved")), json.dumps(r, ensure_ascii=False), a.label,
+                  "resolve", soft=True)
+        sync_round(ctx, a, "review-resolved")
+    except HarnessError as e:
+        ctx.check(f"review: A applies «{label}» and both sides reach «Al día»", False, str(e), e.device or a.label,
+                  e.step or "resolve", soft=True)
+        return
+    for stage in ("resolved", "resolved-restarted"):
+        if stage == "resolved-restarted":
+            for side in (a, b):
+                r = side.send("relaunch", {}, ctx.timeout)
+                if r.get("skipped"):
+                    ctx.note(f"review: {side.label[0]} restarts after the decision", "skipped", str(r["skipped"]))
+        dbs = verify_same(ctx, f"review-{stage}", [t])
+        when = " after a restart" if stage.endswith("restarted") else ""
+        for side in (a, b):
+            x = side.label[0]
+            got = summarize(app, dbs[side.role], t)
+            ctx.check(f"review: {x} holds «{label}» chosen on A{when}", got == chosen,
+                      f"{x}={_short(got)} chosen={_short(chosen)}", side.label, f"review-{stage}", soft=True)
+            ctx.check(f"review: no open review on {x}{when}", open_reviews(dbs[side.role]) == 0,
+                      f"{open_reviews(dbs[side.role])} open", side.label, f"review-{stage}", soft=True)
 
 
 def review_rows(ctx: Ctx, what: str):
@@ -1483,6 +1523,7 @@ class FakeWorld:
     pairing with pins, grants, rounds that copy granted documents, revocation, and the lienzo move/pending rules."""
 
     accept_blocked = False  # tests: only the approving side is short of space
+    closes_remote_reviews = True  # tests: False models a decision that never closes the other device's review
     opens_reviews = True  # tests: False models an engine that lets one side's edit win a divergence
 
     def __init__(self, app: str, root: Path):
@@ -1567,6 +1608,15 @@ class FakeDevice:
         finally:
             db.close()
         self.diag.append("sync review opened")
+
+    def resolve_review(self, title: str):
+        db = self.db()
+        try:
+            db.execute("UPDATE mochila_sync_reviews SET state = 'resolved' WHERE doc = ? AND state != 'resolved'", (title,))
+            db.commit()
+        finally:
+            db.close()
+        self.diag.append("sync review resolved")
 
     def diverged(self, title: str, other: "FakeDevice") -> bool:
         """Both sides changed the document since the last round that left them equal (the fake's revision graph)."""
@@ -2019,6 +2069,9 @@ class FakeSide(Side):
 
             for title in sorted(docs, key=lambda t: (depth(t), t)):  # parents before children
                 doc = exported[title]
+                if (self.world.closes_remote_reviews and dst.reviewing(title) and not src.reviewing(title)
+                        and src.base.get((dst.pin, title)) == dst.edited.get(title)):
+                    dst.resolve_review(title)  # the decision descends from both heads: the peer's review closes
                 if src.reviewing(title) or dst.reviewing(title):
                     continue  # neither head moves until a choice is made
                 if self.world.opens_reviews and src.diverged(title, dst):
@@ -2082,6 +2135,22 @@ class FakeSide(Side):
         finally:
             db.close()
         return {"titles": [f"Revisar versiones · {r[0]}" for r in rows]}
+
+    def _step_resolve(self, a, t):
+        peer = self._peer(a["peer"])
+        title = a["title"]
+        if not self.dev.reviewing(title):
+            raise HarnessError(f"no «Revisar versiones» row names «{title}»")
+        with self.world.cond:
+            if a["choice"] == "theirs":
+                self.dev.import_doc(title, peer.export(title), {title})
+            elif a["choice"] != "mine":
+                raise HarnessError(f"the fake resolves mine or theirs, not {a['choice']}")
+            self.dev.resolve_review(title)
+            # A new revision whose parents are both heads: the peer's head is now its ancestor.
+            self.dev.edited[title] = self.world.new_id()
+            self.dev.base[(peer.pin, title)] = peer.edited.get(title, "")
+        return {"resolved": True}
 
     def _step_quit(self, a, t):
         return {}

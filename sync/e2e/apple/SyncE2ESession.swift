@@ -204,6 +204,7 @@ final class SyncE2ESession {
         case "pause": return try pause(peer, paused: a["paused"] as? Bool ?? true)
         case "status": return try status(peer)
         case "reviews": return try reviews(peer, timeout)
+        case "resolve": return try resolve(peer, title: a["title"] as? String ?? "", choice: a["choice"] as? String ?? "", timeout)
         case "relaunch":
             // The offline-conflict review must survive a restart: a new app process on the same library.
             app.terminate()
@@ -560,6 +561,36 @@ final class SyncE2ESession {
         _ = waitUntil(min(timeout, 30)) { rows.count > 0 }
         snap("reviews")
         return ["titles": rows.allElementsBoundByIndex.map { text($0) }]
+    }
+
+    /// «Revisar» on the review row naming `title` → «Revisar versiones» (screenshot) → a version (`mine`: this device,
+    /// `theirs`: the other one, `both`) → «Aplicar decisión». Ends when the row is gone from the status screen.
+    private func resolve(_ pin: String, title: String, choice: String, _ timeout: TimeInterval) throws -> [String: Any] {
+        try openDevice(pin)
+        let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "sync.review.row."))
+        let named = { rows.allElementsBoundByIndex.first { self.text($0).contains(title) } }
+        guard waitUntil(min(timeout, 60), { named() != nil }), let row = named() else {
+            throw Failure("no «Revisar versiones» row names «\(title)»")
+        }
+        let id = String(row.identifier.dropFirst("sync.review.row.".count))
+        try tap(SyncAccessibilityID.reviewOpen(id))
+        let apply = try wait(SyncAccessibilityID.reviewApply, 15)
+        // «Esperando la otra versión» keeps «Aplicar decisión» disabled until both inputs are durable.
+        guard waitUntil(timeout, { apply.isEnabled }) else { throw Failure("«Aplicar decisión» stayed disabled (waiting)") }
+        let pick: String
+        switch choice {
+        case "mine": pick = SyncAccessibilityID.reviewLocal
+        case "theirs": pick = SyncAccessibilityID.reviewRemote
+        case "both": pick = SyncAccessibilityID.reviewBoth
+        default: throw Failure("unknown review choice \(choice)")
+        }
+        try tap(pick)
+        let outcome = element(SyncAccessibilityID.reviewOutcome).exists ? text(element(SyncAccessibilityID.reviewOutcome)) : ""
+        snap("review")
+        try tap(SyncAccessibilityID.reviewApply)
+        let row2 = element(SyncAccessibilityID.reviewRow(id))
+        guard waitUntil(min(timeout, 60), { !row2.exists }) else { throw Failure("the review row stayed after «Aplicar decisión»") }
+        return ["resolved": true, "outcome": outcome]
     }
 
     // MARK: UI helpers (non-asserting: a failed step reports, the loop goes on)

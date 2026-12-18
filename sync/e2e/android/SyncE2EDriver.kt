@@ -403,6 +403,25 @@ abstract class SyncE2EDriver {
             snap("reviews")
             JSONObject().put("titles", JSONArray(state.reviews.map { "Revisar versiones · ${it.title}" }))
         }
+        "resolve" -> {
+            // «Revisar versiones» → a version (`mine`: this device, `theirs`: the other one, `both`) → «Aplicar decisión».
+            val p = pin(a.optString("peer"))
+            val title = a.optString("title")
+            openDevice(p)
+            val review = await(timeout, "a review of «$title» ready to decide (not «Esperando la otra versión»)") { s ->
+                s.reviews.firstOrNull { it.title == title && !it.waiting }
+            }
+            press(when (a.optString("choice")) {
+                "mine" -> "sync.review.local"
+                "theirs" -> "sync.review.remote"
+                "both" -> "sync.review.both"
+                else -> throw StepFailure("unknown review choice ${a.optString("choice")}")
+            })
+            snap("review")
+            press("sync.review.apply")
+            await(minOf(timeout, 60_000), "the review closed") { s -> s.reviews.none { it.id == review.id }.takeIf { it } }
+            JSONObject().put("resolved", true)
+        }
         // The instrumentation runs in the app's process, so it cannot restart the app it drives.
         "relaunch" -> JSONObject().put("skipped", "the app cannot restart under its own instrumentation")
         "screenshot", "quit" -> JSONObject()
