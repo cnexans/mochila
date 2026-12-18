@@ -747,14 +747,40 @@ class AdbSide(Side):
 
     def start(self, config):
         self._run_as(f"rm -rf {self.DIR}", check=False)
-        self._put("config.json", json.dumps(dict(config, diagnostics=f"{self.DIR}/diagnostics.log")).encode())
+        self.config = dict(config, diagnostics=f"{self.DIR}/diagnostics.log")
+        self._put("config.json", json.dumps(self.config).encode())
         self._adb("forward", f"tcp:{self.net.forward_port}", f"tcp:{self.net.listen_port}")
+        self._spawn()
+        self._wait(f"{self.DIR}/ready.json", 300, "the instrumentation did not start (see devices/*/driver.log)")
+
+    def _spawn(self):
         log = self.artifacts / "devices" / self.role
         log.mkdir(parents=True, exist_ok=True)
         cmd = self.driver + ["session", self.app.name, self.net.serial, str(log)]
-        with (log / "driver.log").open("w") as out:
+        with (log / "driver.log").open("a") as out:
             self.proc = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
-        self._wait(f"{self.DIR}/ready.json", 300, "the instrumentation did not start (see devices/*/driver.log)")
+
+    def _relaunch(self, seq: int, timeout: float) -> dict:
+        """A real app restart, which the instrumentation cannot do from inside the app's process: «quit» ends the
+        session (the activity closes), `am force-stop` ends the process, and a new instrumentation session starts the
+        app again on the same library (only the exchange files of the old session are removed). The new session reads
+        its first command from `firstSeq`, so the step numbering goes on."""
+        self._put(f"cmd-{seq}.json", json.dumps({"seq": seq, "step": "quit", "args": {}, "timeout": 30}).encode())
+        self._wait(f"{self.DIR}/done-{seq}.json", 60, "no answer to «quit» before the restart")
+        if self.proc:
+            try:
+                self.proc.wait(60)
+            except subprocess.TimeoutExpired:
+                os.killpg(self.proc.pid, 15)
+        self._adb("shell", "am", "force-stop", self.app.android_package)
+        self._run_as(f"rm -f {self.DIR}/ready.json {self.DIR}/cmd-*.json {self.DIR}/done-*.json")
+        self.config = dict(self.config or {}, firstSeq=seq + 1)
+        self._put("config.json", json.dumps(self.config).encode())
+        self._spawn()
+        ready = self._wait(f"{self.DIR}/ready.json", min(timeout, 300), "the app did not come back after the restart")
+        if not ready.get("ok", True):
+            raise HarnessError(f"the app did not come back after the restart: {ready.get('error')}", self.label, "relaunch")
+        return {"seq": seq, "step": "relaunch", "ok": True, "out": {"restarted": True}}
 
     def _wait(self, path, timeout, what) -> dict:
         end = time.monotonic() + timeout
@@ -771,6 +797,8 @@ class AdbSide(Side):
         raise HarnessError(f"{what}: timed out after {int(timeout)} s", self.label)
 
     def _exchange(self, cmd, timeout):
+        if cmd["step"] == "relaunch":
+            return self._relaunch(cmd["seq"], timeout)
         self._put(f"cmd-{cmd['seq']}.json", json.dumps(cmd).encode())
         return self._wait(f"{self.DIR}/done-{cmd['seq']}.json", timeout, f"no answer to step {cmd['step']}")
 
@@ -1196,8 +1224,8 @@ def open_reviews(db: Path) -> int:
 def conflict_scenario(ctx: Ctx):
     """PRD «Offline conflict»: a document both sides have is edited on both while A is paused; after «Reanudar» the
     round opens «Revisar versiones» on both devices and neither copy moves. The review survives a restart of both apps
-    (the review rows in the database and the row on the sync screen). Android sides cannot restart the app under the
-    instrumentation that drives them: their relaunch is reported skipped and the database check still runs."""
+    (the review rows in the database and the row on the sync screen). An Android side is restarted by the orchestrator
+    (AdbSide._relaunch: end the session, `am force-stop`, a new instrumentation session on the same library)."""
     a, b = ctx.a, ctx.b
     app, t = ctx.app.name, CONFLICT_TITLE
     edit(ctx, a, conflict_seed_ops(app), "conflict-seed")
@@ -2281,9 +2309,7 @@ class FakeSide(Side):
             db.close()
 
     def _step_relaunch(self, a, t):
-        if self.platform == "android":  # like SyncE2EDriver: the instrumentation lives in the app's process
-            return {"skipped": "the app cannot restart under its own instrumentation"}
-        return {}
+        return {}  # every platform restarts (Android: AdbSide._relaunch, from the orchestrator)
 
     def _step_reviews(self, a, t):
         db = self.dev.db()

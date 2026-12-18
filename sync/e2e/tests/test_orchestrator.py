@@ -136,6 +136,64 @@ class AdbTimeoutTests(unittest.TestCase):
             self.assertEqual(side._adb("forward", "--remove", "tcp:1", check=False), b"")
 
 
+class AndroidRestartTests(unittest.TestCase):
+    """The offline-conflict restart on an emulator: the orchestrator ends the instrumentation session, force-stops the
+    app and starts a new session on the same library, whose step numbering goes on (`firstSeq`)."""
+
+    class Device(o.AdbSide):
+        """AdbSide over an in-memory `files/mochila-e2e` (no adb): a command file is answered at once, like the
+        driver; `_spawn` is a new session that writes ready.json."""
+
+        def __init__(self, d: Path):
+            super().__init__("android", o.APPS["libreta"], o.SideNet("android", 1, 2, "emulator-5598"), d, "A=android",
+                             "adb", [])
+            self.files: dict[str, bytes] = {"library/libreta.sqlite": b"db"}
+            self.calls: list = []
+            self.sessions = 0
+
+        def _adb(self, *args, input=None, check=True):
+            self.calls.append(args)
+            return b""
+
+        def _run_as(self, script, check=True):
+            self.calls.append(("run-as", script))
+            if script.startswith("rm -f"):
+                for name in list(self.files):
+                    if name == "ready.json" or name.startswith(("cmd-", "done-")):
+                        del self.files[name]
+            return b""
+
+        def _put(self, name, data):
+            self.files[name] = data
+            if name.startswith("cmd-"):
+                cmd = json.loads(data)
+                self.files[f"done-{cmd['seq']}.json"] = json.dumps({"seq": cmd["seq"], "ok": True, "out": {}}).encode()
+
+        def _get(self, path):
+            return self.files.get(path.removeprefix(self.DIR + "/"))
+
+        def _spawn(self):
+            self.sessions += 1
+            self.proc = None
+            self.files["ready.json"] = b'{"ok": true}'
+
+    def test_relaunch_force_stops_and_starts_a_new_session_on_the_same_library(self):
+        with tempfile.TemporaryDirectory() as d:
+            side = self.Device(Path(d))
+            side.start({"MOCHILA_SYNC_E2E": "1"})
+            side.send("status", {})
+            out = side.send("relaunch", {})
+            self.assertEqual(out, {"restarted": True})
+            self.assertEqual(side.sessions, 2)
+            self.assertIn(("shell", "am", "force-stop", o.APPS["libreta"].android_package), side.calls)
+            self.assertEqual(json.loads(side.files["config.json"])["firstSeq"], 3, "the new session starts at step 3")
+            self.assertEqual(side.files["library/libreta.sqlite"], b"db", "the library survives the restart")
+            side.send("status", {})
+            self.assertIn("done-3.json", side.files)
+            self.assertNotIn(("run-as", f"rm -rf {side.DIR}"), side.calls[2:], "only the start clears the exchange")
+            side.timeline.close()
+
+
 class RedactionAndCountersTests(unittest.TestCase):
     def test_redact(self):
         text = ("pin 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08 doc "
@@ -831,8 +889,8 @@ class FakeScenarioTests(unittest.TestCase):
                                   f"«Revisar versiones» listed on {side}", f"the review on {side} survives a restart",
                                   f"«Revisar versiones» listed after a restart on {side}"):
                         self.assertEqual(checks[f"{pair}/{d} offline conflict: {check}"], "pass", f"{pair}/{d} {check}")
-                    restart = checks.get(f"{pair}/{d} offline conflict: {side} restarts")
-                    self.assertEqual(restart, "skipped" if o.platform_of(role) == "android" else None, f"{pair}/{d} {side}")
+                    # Every side restarts now, Android included (AdbSide._relaunch): nothing is reported skipped.
+                    self.assertIsNone(checks.get(f"{pair}/{d} offline conflict: {side} restarts"), f"{pair}/{d} {side}")
                     label = "mi versión" if d == "ab" else "la otra versión"
                     for check in (f"review: {side} holds «{label}» chosen on A", f"review: no open review on {side}",
                                   f"review: {side} holds «{label}» chosen on A after a restart",

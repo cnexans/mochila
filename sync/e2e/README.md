@@ -24,8 +24,9 @@ simulator) import a generated PDF of `--big-pdf-mb` (default 20) on A, offer and
 expect that round to move less than a tenth of the PDF's bytes, pause A and edit on it (B unchanged and no session for
 `--pause-wait` seconds), resume and sync, verify, then the offline conflict: share «E2E Conflicto», pause A, edit it on
 both sides, resume and sync; both libraries must hold an open review (`mochila_sync_reviews`), neither copy may move,
-and both status screens must list «Revisar versiones · E2E Conflicto», again after both apps restart (an Android side
-cannot restart under its own instrumentation: its restart is reported skipped, the database check still runs), then the decision: on A «Revisar versiones» → its own version (`ab`) or the other device's (`ba`) → «Aplicar decisión» (screenshot `-review` of the review screen before the tap), sync, and both libraries must hold the chosen version with no open review on either side, again after both apps restart; then revoke (from B in `ab`, from A in `ba`), edit on the other side and
+and both status screens must list «Revisar versiones · E2E Conflicto», again after both apps restart (an Android side is restarted by the
+orchestrator: «quit» ends the instrumentation session, `am force-stop` ends the app, and a new session starts it again
+on the same library), then the decision: on A «Revisar versiones» → its own version (`ab`) or the other device's (`ba`) → «Aplicar decisión» (screenshot `-review` of the review screen before the tap), sync, and both libraries must hold the chosen version with no open review on either side, again after both apps restart; then revoke (from B in `ab`, from A in `ba`), edit on the other side and
 verify that the revoking side did not change. «Qué sincronizar» must show the capacity lines before approval on both
 sides (A's offer and B's approval, each screenshotted before the tap); with `--free-mb N` they must show `Libres N MB`,
 and an N too small for the document must block approval («Sin espacio»), which ends that direction. An N that fits
@@ -154,8 +155,7 @@ What this harness does not cover (Carlos tests it manually): physical Mac, iPad 
 phone hotspot, real mDNS for emulators, camera scanning, the local-network permission prompts themselves, «Conservar
 ambas» in «Revisar versiones» (the scenario applies «mi versión» or «la otra versión»), restoring from the «Papelera» screen itself (the Lienzo scenario
 restores through the CLI or the core, which is what the screen calls),
-A → B → C then C → A (a third device per pair; MANUAL-DEVICE-TESTS 10), an Android restart in the offline conflict and
-the big PDF when A is an emulator. These stay covered at engine level (session transcripts and the apps' sync tests).
+A → B → C then C → A (a third device per pair; MANUAL-DEVICE-TESTS 10) and the big PDF when A is an emulator. These stay covered at engine level (session transcripts and the apps' sync tests).
 A blocked `offer` cancels its draft on the Apple driver; the Android driver leaves it (its blocked first offer ends the
 direction, and the big PDF is skipped when A is Android).
 
