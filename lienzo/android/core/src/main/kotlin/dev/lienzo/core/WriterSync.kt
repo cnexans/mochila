@@ -4,7 +4,19 @@ package dev.lienzo.core
  * One board document as sync received it, already translated to local IDs by the `sync` module (twin of
  * Writer+Sync.swift): the board row and the complete live set of its cards and connections.
  */
-data class SyncedBoard(val board: Board, val items: List<Item>, val connections: List<Connection>)
+data class SyncedBoard(
+    val board: Board,
+    val items: List<Item>,
+    val connections: List<Connection>,
+    /**
+     * Boards (local IDs) the sending peer may reach through this apply: a board card adopts a detached root board only
+     * when it is in this set, and a card or connection that lives on another board here moves onto this board only from
+     * a board in it. null: unrestricted. Twin of Writer+Sync.swift.
+     */
+    val reachable: Set<String>? = null,
+) {
+    internal fun reaches(board: String, target: String): Boolean = board == target || reachable?.contains(board) ?: true
+}
 
 /**
  * Sync apply (internal API for the `sync` module): makes the board hold exactly the given cards and connections,
@@ -73,6 +85,7 @@ private fun Writer.applySyncedBoard(synced: SyncedBoard) {
     val maxZ = Geometry.MAX_INTEGER_FIELD.toInt()
     for (i in synced.items.sortedWith(compareBy<Item>({ if (it.kind == ItemKind.COLUMN) 0 else 1 }, { it.id }))) {
         val before = store.item(i.id, includeDeleted = true)
+        if (before != null && !before.deleted && !synced.reaches(before.boardId, boardId)) throw invalid("card of a board outside the scope")
         var n = i.copy(
             x = clampCoordinate(i.x), y = clampCoordinate(i.y), z = i.z.coerceIn(-maxZ, maxZ),
             w = if (i.w.isFinite() && i.w > 0) minOf(i.w, Geometry.MAX_SIZE) else i.kind.defaultWidth,
@@ -88,17 +101,21 @@ private fun Writer.applySyncedBoard(synced: SyncedBoard) {
 
     for (c in synced.connections.sortedBy { it.id }) {
         val before = db.queryOne("SELECT $CONNECTION_COLUMNS FROM connections WHERE id = ?", c.id)?.let(::connectionFromRow)
+        if (before != null && !before.deleted && !synced.reaches(before.boardId, boardId)) throw invalid("connection of a board outside the scope")
         var n = c.copy(deleted = false)
         if (before != null) n = n.copy(version = before.version, updatedAt = before.updatedAt, updatedBy = before.updatedBy)
         commit(n, before)
     }
 
     for (column in synced.items) if (column.kind == ItemKind.COLUMN) layoutColumn(column.id)
+    // A board card owns its target: an orphaned target is adopted here, but only a board the peer can reach.
     for (card in synced.items) {
         if (card.kind != ItemKind.BOARD) continue
         val target = card.content.linkedBoardId ?: continue
         val child = store.board(target) ?: continue
-        if (child.parentId == null && boardId !in store.descendantIds(target)) commit(child.copy(parentId = boardId), child)
+        if (child.parentId == null && synced.reachable?.contains(target) != false && boardId !in store.descendantIds(target)) {
+            commit(child.copy(parentId = boardId), child)
+        }
         reindexChildLink(target)
     }
     // A removed ownership card releases its child (RFC «Lienzo moves across grants»: a child moved out of the shared

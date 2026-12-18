@@ -32,6 +32,8 @@ final class MovePermutationTests: XCTestCase {
         let a = try Replica(), b = try Replica()
         var scope: Set<WireUUID> = []
         a.adapter.scope = { scope }
+        // B's grant with A covers the same boards (a board move keeps its ownership card's ID across boards).
+        b.adapter.pairScope = { _ in scope }
         let boards = try a.store.write(actor: Actor.user) { w -> [String: String] in
             var out: [String: String] = [:]
             for t in ["P", "Q", "H"] {

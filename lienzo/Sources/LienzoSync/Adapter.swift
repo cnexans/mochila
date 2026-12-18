@@ -18,6 +18,10 @@ public final class LienzoSyncAdapter: SyncAdapter {
     /// outside every scope stay redacted. nil (the default, used by the apps) reads the grants from the engine tables
     /// in this library (`grantScope()`), so every host widens the same way; tests may override it.
     public var scope: (() throws -> Set<WireUUID>)?
+    /// Documents agreed with one peer, which bound what that peer's revisions may adopt or move here
+    /// (`LienzoSyncApplier.pairScope`). nil (the default) reads that peer's active grants (`peerScope`); tests may
+    /// override it, and an override returning nil lifts the restriction.
+    public var pairScope: ((SHA256Hex) throws -> Set<WireUUID>?)?
 
     public init(store: LienzoStore) {
         self.store = store
@@ -53,7 +57,8 @@ public final class LienzoSyncAdapter: SyncAdapter {
     // MARK: Selection
 
     /// The library root (stable logical ID) plus every live board in its approved state: boards with live children
-    /// are folders, leaves are documents. `parent` is the parent board's logical ID (local only). A board a pending
+    /// are folders (container documents: every board is a document, listed as such on the device page), leaves are
+    /// documents. `parent` is the parent board's logical ID (local only). A board a pending
     /// agent batch touches shows its title, parent and size from before the batch, and a board that exists only
     /// through a pending batch is left out: a selection proposal (ROOTS) never discloses unapproved agent work
     /// (RFC «Adapter obligations», Lienzo).
@@ -72,7 +77,7 @@ public final class LienzoSyncAdapter: SyncAdapter {
             let id = try ids.logicalOrCreate(.board, b.id)
             let parent = try b.parentId.map { try ids.logicalOrCreate(.board, $0) }
             out.append(SyncRoot(id: id, kind: parents.contains(b.id) ? .folder : .document, title: b.title, parent: parent,
-                                bytes: try boardBytes(b.id, items: items)))
+                                bytes: try boardBytes(b.id, items: items), containerDocument: parents.contains(b.id)))
         }
         return out
     }
@@ -319,13 +324,7 @@ public final class LienzoSyncAdapter: SyncAdapter {
         else { return [] }
         let engine = SQLSyncStore(sql: LienzoSyncSQL(store: store))
         var out = Set<WireUUID>()
-        for peer in try engine.peers() {
-            for g in try engine.grants(peer: peer.pin) where g.state == .active {
-                var byID: [WireUUID: Bool] = [:]
-                for r in g.outgoing + g.incoming { byID[r.id] = (byID[r.id] ?? false) || r.recursive }
-                out.formUnion(try documents(in: byID.map { SyncMessage.SubscribeRoot(id: $0.key, recursive: $0.value) }))
-            }
-        }
+        for peer in try engine.peers() { out.formUnion(try peerScope(peer.pin)) }
         return out
     }
 
@@ -373,12 +372,32 @@ public final class LienzoSyncAdapter: SyncAdapter {
         _ = expectedHead
         let tracked = try storedScope() != nil
         let before = tracked ? try currentScope() : []
-        let outcome = try LienzoSyncApplier(store: store, ids: ids, isEditing: isEditing).apply(revision)
+        let outcome = try LienzoSyncApplier(store: store, ids: ids, isEditing: isEditing,
+                                            pairScope: try scope(for: revision.peer)).apply(revision)
         if outcome == .applied, tracked { try absorbScopeChange(from: before, to: try currentScope(), applied: revision.manifest) }
         return outcome
     }
 
     func currentScope() throws -> Set<WireUUID> { try scope?() ?? grantScope() }
+
+    func scope(for peer: SHA256Hex) throws -> Set<WireUUID>? {
+        if let pairScope { return try pairScope(peer) }
+        return try peerScope(peer)
+    }
+
+    /// Documents in the scope of the active grants with `peer` (empty when the engine tables do not exist yet).
+    public func peerScope(_ peer: SHA256Hex) throws -> Set<WireUUID> {
+        guard !(try store.syncQuery("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'mochila_sync_grants'", [])).isEmpty
+        else { return [] }
+        let engine = SQLSyncStore(sql: LienzoSyncSQL(store: store))
+        var out = Set<WireUUID>()
+        for g in try engine.grants(peer: peer) where g.state == .active {
+            var byID: [WireUUID: Bool] = [:]
+            for r in g.outgoing + g.incoming { byID[r.id] = (byID[r.id] ?? false) || r.recursive }
+            out.formUnion(try documents(in: byID.map { SyncMessage.SubscribeRoot(id: $0.key, recursive: $0.value) }))
+        }
+        return out
+    }
 
     /// Records in the stored scope what an apply changed, so the feed never takes it for a local scope change:
     /// - The received board joins the scope as the peer exported it (its export here equals the head), or the receiver
@@ -402,7 +421,11 @@ public final class LienzoSyncAdapter: SyncAdapter {
     // MARK: Review
 
     /// Board-side review storage and resolution (Review.swift).
-    public var reviews: LienzoSyncReviews { LienzoSyncReviews(store: store, ids: ids, isEditing: isEditing) }
+    public var reviews: LienzoSyncReviews {
+        var r = LienzoSyncReviews(store: store, ids: ids, isEditing: isEditing)
+        r.pairScope = { try self.scope(for: $0) }
+        return r
+    }
 
     public func storeReviewInput(_ revision: SyncStagedRevision, review: SyncReviewRecord) throws {
         try reviews.storeInput(revision, review: review)

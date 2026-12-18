@@ -580,6 +580,34 @@ final class SyncControllerTests: XCTestCase {
         }
     }
 
+    /// Review round 2 (fix2-lienzo): a Lienzo board that gains a sub-board becomes a folder root, but it is still a
+    /// document with its own cards; the device page keeps listing it (with its pending or «Al día» state) instead of
+    /// dropping it. The library and plain folders stay out of the document list.
+    func testAFolderThatIsAlsoADocumentStaysOnTheDevicePage() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let mac = try device("Mac", network)
+        let tesis = WireUUID.random(), notas = WireUUID.random()
+        try mac.adapter.createDoc(tesis, title: "E2E Tesis")
+        try mac.adapter.createDoc(notas, title: "Notas")
+        mac.adapter.containerDocuments = [tesis]
+        mac.controller.setActive(true)
+        await mac.controller.perform(.setEnabled(true))
+        let store = SQLSyncStore(sql: mac.sql)
+        let peer = SHA256Hex.digest(of: Data("peer".utf8))
+        try store.trust(SyncPeer(pin: peer, installation: .random(), name: "iPad", platform: .ipad, pairedAt: Date()))
+        try store.saveGrant(SyncGrant(peer: peer, epoch: .random(),
+                                      outgoing: [SyncMessage.SubscribeRoot(id: mac.adapter.library, recursive: true)],
+                                      incoming: [], state: .active, updatedAt: Date()))
+        mac.controller.refresh()
+        let lines = try XCTUnwrap(mac.controller.state.devices.first).synchronized
+        XCTAssertEqual(Set(lines.map(\.title)), ["E2E Tesis", "Notas"])
+        XCTAssertFalse(lines.contains { $0.id == mac.adapter.library }, "the library is not a document line")
+        mac.adapter.containerDocuments = []
+        XCTAssertTrue(try mac.adapter.roots().allSatisfy { $0.kind != .folder })
+        XCTAssertFalse(SyncRoot(id: .random(), kind: .folder, title: "Carpeta", parent: nil, bytes: 0).listsAsDocument,
+                       "a plain folder stays out")
+    }
+
     /// Security review round 1: «Dejar de sincronizar todo» with an expansion proposal pending after the active grant
     /// revokes both, so no epoch stays active behind a «sin selección» row.
     func testRevokeAllRevokesTheActiveGrantEvenWithAPendingProposal() async throws {

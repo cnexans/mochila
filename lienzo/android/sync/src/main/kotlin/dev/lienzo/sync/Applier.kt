@@ -27,7 +27,18 @@ import dev.mochila.sync.digest
 import java.io.File
 
 /** Validates and applies a received board document (twin of Applier.swift). */
-class LienzoSyncApplier(val store: LienzoStore, val ids: LienzoSyncIds, val isEditing: (String) -> Boolean = { false }) {
+/**
+ * [pairScope]: documents agreed with the sending peer (its active grants), or null for no restriction. A received board
+ * card adopts a detached root board here only when that board is in this scope or an earlier apply from the same peer
+ * detached it; a received card or connection moves here from another board only out of such a board (twin of
+ * Applier.swift).
+ */
+class LienzoSyncApplier(
+    val store: LienzoStore,
+    val ids: LienzoSyncIds,
+    val isEditing: (String) -> Boolean = { false },
+    val pairScope: Set<WireUuid>? = null,
+) {
     companion object {
         /**
          * Every asset a card references (`assetId`, `imageAssetId`, `iconAssetId`) is an image. A received one goes
@@ -133,16 +144,21 @@ class LienzoSyncApplier(val store: LienzoStore, val ids: LienzoSyncIds, val isEd
                     // RFC «Deletion and restore»: only this board. Its live child boards are detached to the root
                     // first, so a child with concurrent local work, or one the sender never had, is not deleted with
                     // it. Each child the sender deleted arrives as its own `delete`, checked against this device's head.
-                    for (child in store.children(local)) w.moveBoard(child.id, null)
+                    val children = store.children(local).map { it.id }
+                    for (child in children) w.moveBoard(child, null)
                     w.deleteBoard(local)
+                    ids.markDetached(children, revision.peer)
                 } else {
                     w.moveBoard(local, null)
+                    ids.markDetached(listOf(local), revision.peer)
                 }
             }
             return SyncApplyOutcome.APPLIED
         }
         val boardLocal = ids.local(LienzoSyncIds.Kind.BOARD, m.doc) ?: allocate(LienzoSyncIds.Kind.BOARD, m.doc)
         if (isBusy(boardLocal)) return SyncApplyOutcome.DEFERRED
+        val reachable = reachable(revision.peer)
+        checkReachable(d, boardLocal, reachable)
         for (hash in d.assets.keys.sorted()) {
             if (store.asset(hash.value) != null) continue
             val asset = importImage(store, revision.staging.file(hash), d.assets.getValue(hash))
@@ -151,8 +167,15 @@ class LienzoSyncApplier(val store: LienzoStore, val ids: LienzoSyncIds, val isEd
         store.write(actor, "sincronizar") { w ->
             // Untracked: the received revision and what it implies (adopting or releasing children) are no local edit.
             w.tracksSyncChanges = false
-            val synced = native(d, boardLocal)
+            val synced = native(d, boardLocal).copy(reachable = reachable)
+            val children = store.children(boardLocal).map { it.id }
             w.applySynced(synced)
+            // Boards this apply left detached (released by a removed ownership card, or the board itself waiting for a
+            // parent that has not arrived) wait for this peer's card; anything placed since no longer waits.
+            val detached = children.filter { store.board(it)?.parentId == null }.toMutableList()
+            if (d.root?.parentId != null && store.board(boardLocal)?.parentId == null) detached += boardLocal
+            ids.markDetached(detached, revision.peer)
+            ids.forgetPlacedDetached()
             ids.setDeclaredParent(boardLocal, synced.board.parentId)
             // Children waiting for this board's ownership card that it no longer has are not its children.
             ids.releaseDeclaredChildren(boardLocal, synced.items.filter { it.kind == ItemKind.BOARD }.mapNotNull { it.content.linkedBoardId }.toSet())
@@ -167,6 +190,30 @@ class LienzoSyncApplier(val store: LienzoStore, val ids: LienzoSyncIds, val isEd
      * until the user accepts or discards the batch.
      */
     private fun isBusy(boardLocal: String): Boolean = isEditing(boardLocal) || boardLocal in store.syncPendingBoards()
+
+    /** Local boards the sending peer can reach: its scope plus the boards its own earlier applies detached. */
+    private fun reachable(peer: Sha256Hex): Set<String>? {
+        val scope = pairScope ?: return null
+        return scope.mapNotNull { ids.local(LienzoSyncIds.Kind.BOARD, it) }.toSet() + ids.detached(peer)
+    }
+
+    /**
+     * A received card or connection whose logical ID names a live record of another board here that the peer cannot
+     * reach is INVALID_OBJECT (applying it would move that record onto this board and overwrite it).
+     */
+    private fun checkReachable(d: Decoded, boardLocal: String, reachable: Set<String>?) {
+        if (reachable == null) return
+        d.items.forEachIndexed { k, r ->
+            val before = ids.local(LienzoSyncIds.Kind.ITEM, r.id)?.let { store.item(it) }
+            if (before != null && before.boardId != boardLocal && before.boardId !in reachable) throw err(SyncErrorCode.INVALID_OBJECT, "items[$k].id")
+        }
+        d.connections.forEachIndexed { k, r ->
+            val before = ids.local(LienzoSyncIds.Kind.CONNECTION, r.id)?.let { store.connection(it) }
+            if (before != null && before.boardId != boardLocal && before.boardId !in reachable) {
+                throw err(SyncErrorCode.INVALID_OBJECT, "connections[$k].id")
+            }
+        }
+    }
 
     private fun allocate(kind: LienzoSyncIds.Kind, logical: WireUuid): String =
         ids.local(kind, logical) ?: IdGenerator.make().also { ids.map(kind, it, logical) }

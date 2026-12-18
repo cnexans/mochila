@@ -380,8 +380,9 @@ public final class SyncController: SyncService {
         let pendingGrant = ((try? store.grants(peer: peer.pin)) ?? []).last { $0.state == .proposed }
         let waitingDocs = active == nil ? [] : Self.pendingSet(docs, peer: peer.pin, store: store, adapter: adapter)
         let lines = docs.compactMap { doc -> SyncDocumentLine? in
-            // Containers (folders, the library) are listed by the scope line, not as documents.
-            if let r = roots.first(where: { $0.id == doc }), r.kind != .document { return nil }
+            // Containers (folders, the library) are listed by the scope line, not as documents; a folder that is also a
+            // document (a Lienzo board with sub-boards) is listed, or its state vanished once it gained a child.
+            if let r = roots.first(where: { $0.id == doc }), !r.listsAsDocument { return nil }
             let title = roots.first { $0.id == doc }?.title ?? ((try? adapter?.title(doc: doc)) ?? nil) ?? "Documento"
             return SyncDocumentLine(id: doc, title: title, pending: waitingDocs.contains(doc))
         }

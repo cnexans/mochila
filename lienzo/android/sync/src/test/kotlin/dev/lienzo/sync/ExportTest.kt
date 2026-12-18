@@ -202,6 +202,8 @@ class ExportTest {
         assertEquals(SyncRootKind.LIBRARY, roots.first().kind)
         assertEquals(SyncRootKind.FOLDER, roots.first { it.id == la }.kind)
         assertEquals(SyncRootKind.DOCUMENT, roots.first { it.id == lb }.kind)
+        // Review round 2: a board with sub-boards is still a document, listed on the device page.
+        assertEquals(listOf(la, lb).sorted(), roots.filter { it.listsAsDocument }.map { it.id }.sorted())
         assertEquals(listOf(la, lb).sorted(), adapter.documents(listOf(SyncMessage.SubscribeRoot(la, true))))
         assertEquals(listOf(la), adapter.documents(listOf(SyncMessage.SubscribeRoot(la, false))))
         assertEquals(9, adapter.supportedTypes.size)

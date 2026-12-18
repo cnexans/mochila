@@ -165,6 +165,8 @@ final class ExportTests: LienzoSyncTestCase {
         XCTAssertEqual(roots.first?.kind, .library)
         XCTAssertEqual(roots.first { $0.id == la }?.kind, .folder)
         XCTAssertEqual(roots.first { $0.id == lb }?.kind, .document)
+        // Review round 2: a board with sub-boards is still a document, listed on the device page.
+        XCTAssertEqual(roots.filter(\.listsAsDocument).map(\.id).sorted(), [la, lb].sorted())
         XCTAssertEqual(try adapter.documents(in: [SyncMessage.SubscribeRoot(id: la, recursive: true)]), [la, lb].sorted())
         XCTAssertEqual(try adapter.documents(in: [SyncMessage.SubscribeRoot(id: la, recursive: false)]), [la])
         XCTAssertEqual(try adapter.documents(in: [SyncMessage.SubscribeRoot(id: roots[0].id, recursive: true)]), [la, lb].sorted())

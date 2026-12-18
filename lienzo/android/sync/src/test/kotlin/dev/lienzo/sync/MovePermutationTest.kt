@@ -46,6 +46,8 @@ class MovePermutationTest {
         val b = Replica()
         var scope: Set<WireUuid> = emptySet()
         a.adapter.scope = { scope }
+        // B's grant with A covers the same boards (a board move keeps its ownership card's ID across boards).
+        b.adapter.pairScope = { scope }
         val boards = a.store.write(Actor.USER) { w ->
             val out = HashMap<String, String>()
             for (t in listOf("P", "Q", "H")) {

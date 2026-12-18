@@ -1087,10 +1087,11 @@ class SyncController(
             // contact; with changes it has not acknowledged, or before the first contact, it is pending.
             val waitingDocs = if (active != null) pendingSet(docs, p.pin, r.store, r.adapter) else emptySet()
             val waiting = waitingDocs.size
-            // Containers (folders, the library) are listed by the scope line, not as documents.
+            // Containers (folders, the library) are listed by the scope line, not as documents; a folder that is also a
+            // document (a Lienzo board with sub-boards) is listed, or its state vanished once it gained a child.
             val lines = docs.mapNotNull { doc ->
                 val root = roots.firstOrNull { it.id == doc }
-                if (root != null && root.kind != SyncRootKind.DOCUMENT) return@mapNotNull null
+                if (root != null && !root.listsAsDocument) return@mapNotNull null
                 SyncDocumentLine(doc, root?.title ?: runCatching { r.adapter.title(doc) }.getOrNull() ?: "Documento", doc in waitingDocs)
             }
             val status = when {

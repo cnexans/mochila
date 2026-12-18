@@ -9,14 +9,21 @@ public struct SyncRoot: Equatable, Sendable {
     public var parent: WireUUID?
     /// Current size of payloads and assets under this root, for the selection MB figures.
     public var bytes: Int
+    /// A folder that is also a document with content of its own (a Lienzo board with sub-boards and its own cards):
+    /// the device page lists it with the documents. Local only, never sent. Kotlin twin: `containerDocument`.
+    public var containerDocument: Bool
 
-    public init(id: WireUUID, kind: SyncRootKind, title: String, parent: WireUUID?, bytes: Int) {
+    public init(id: WireUUID, kind: SyncRootKind, title: String, parent: WireUUID?, bytes: Int, containerDocument: Bool = false) {
         self.id = id
         self.kind = kind
         self.title = title
         self.parent = parent
         self.bytes = bytes
+        self.containerDocument = containerDocument
     }
+
+    /// Listed as a document on the device page: documents and container documents; never the library or a plain folder.
+    public var listsAsDocument: Bool { kind == .document || (kind == .folder && containerDocument) }
 }
 
 extension SyncRoot {

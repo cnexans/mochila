@@ -9,11 +9,19 @@ public struct LienzoSyncApplier {
     public let store: LienzoStore
     public let ids: LienzoSyncIDs
     public var isEditing: (String) -> Bool
+    /// Documents agreed with the sending peer (its active grants), or nil for no restriction. A received board card
+    /// adopts a detached root board here only when that board is in this scope or an earlier apply from the same peer
+    /// detached it; a received card or connection moves here from another board only out of such a board. Otherwise a
+    /// peer that learned the logical ID of a board shared only with another peer (or no longer shared) could pull it
+    /// into its recursive scope, and this device would export it (RFC «Adapter obligations», Lienzo).
+    public var pairScope: Set<WireUUID>?
 
-    public init(store: LienzoStore, ids: LienzoSyncIDs, isEditing: @escaping (String) -> Bool = { _ in false }) {
+    public init(store: LienzoStore, ids: LienzoSyncIDs, isEditing: @escaping (String) -> Bool = { _ in false },
+                pairScope: Set<WireUUID>? = nil) {
         self.store = store
         self.ids = ids
         self.isEditing = isEditing
+        self.pairScope = pairScope
     }
 
     /// The decoded, validated content of one revision.
@@ -126,17 +134,22 @@ public struct LienzoSyncApplier {
                     // first, so a child with concurrent local work, or one the sender never had, is not deleted with
                     // it. Each child the sender deleted arrives as its own `delete`, which the engine checks against
                     // this device's head (a concurrent edit becomes a review instead).
-                    for child in try store.children(of: local) { _ = try w.moveBoard(child.id, toParent: nil) }
+                    let children = try store.children(of: local).map(\.id)
+                    for child in children { _ = try w.moveBoard(child, toParent: nil) }
                     _ = try w.deleteBoard(local)
+                    try self.ids.markDetached(children, by: revision.peer)
                 } else {
                     // Scope exit: the board stays here, detached to the local root (never a deletion).
                     _ = try w.moveBoard(local, toParent: nil)
+                    try self.ids.markDetached([local], by: revision.peer)
                 }
             }
             return .applied
         }
         let boardLocal = try ids.local(.board, m.doc) ?? allocate(.board, m.doc)
         if try isBusy(boardLocal) { return .deferred }
+        let reachable = try self.reachable(peer: revision.peer)
+        try checkReachable(d, boardLocal: boardLocal, reachable: reachable)
 
         for (hash, ref) in d.assets.sorted(by: { $0.key < $1.key }) where try store.asset(hash.string) == nil {
             let asset = try Self.importImage(store, try revision.staging.fileURL(hash), declared: ref)
@@ -146,8 +159,16 @@ public struct LienzoSyncApplier {
         try store.write(actor: actor, intent: "sincronizar") { w in
             // Untracked: the received revision and what it implies (adopting or releasing children) are no local edit.
             w.tracksSyncChanges = false
-            let synced = try self.native(d, boardLocal: boardLocal)
+            var synced = try self.native(d, boardLocal: boardLocal)
+            synced.reachable = reachable
+            let children = try store.children(of: boardLocal).map(\.id)
             try w.applySynced(synced)
+            // Boards this apply left detached (released by a removed ownership card, or the board itself waiting for
+            // a parent that has not arrived) wait for this peer's card; anything placed since no longer waits.
+            var detached = try children.filter { try store.board($0)?.parentId == nil }
+            if d.root?.parentId != nil, try store.board(boardLocal)?.parentId == nil { detached.append(boardLocal) }
+            try self.ids.markDetached(detached, by: revision.peer)
+            try self.ids.forgetPlacedDetached()
             try self.ids.setDeclaredParent(board: boardLocal, parent: synced.board.parentId)
             // Children waiting for this board's ownership card that it no longer has are not its children.
             try self.ids.releaseDeclaredChildren(of: boardLocal,
@@ -164,6 +185,34 @@ public struct LienzoSyncApplier {
     func isBusy(_ boardLocal: String) throws -> Bool {
         if isEditing(boardLocal) { return true }
         return try store.syncPendingBoards().contains(boardLocal)
+    }
+
+    /// Local boards the sending peer can reach (`SyncedBoard.reachable`): its scope plus the boards its own earlier
+    /// applies detached. nil without a pair scope (no restriction).
+    func reachable(peer: SHA256Hex) throws -> Set<String>? {
+        guard let pairScope else { return nil }
+        var out = Set(try pairScope.compactMap { try ids.local(.board, $0) })
+        out.formUnion(try ids.detached(by: peer))
+        return out
+    }
+
+    /// A received card or connection whose logical ID names a live record of another board here that the peer cannot
+    /// reach is INVALID_OBJECT (applying it would move that record onto this board and overwrite it). Runs before the
+    /// write, so the error keeps its code.
+    func checkReachable(_ d: Decoded, boardLocal: String, reachable: Set<String>?) throws {
+        guard let reachable else { return }
+        for (k, r) in d.items.enumerated() {
+            if let local = try ids.local(.item, r.id), let before = try store.item(local), before.boardId != boardLocal,
+               !reachable.contains(before.boardId) {
+                throw SyncAdapterError(.invalidObject, "items[\(k)].id")
+            }
+        }
+        for (k, r) in d.connections.enumerated() {
+            if let local = try ids.local(.connection, r.id), let before = try store.connection(local), before.boardId != boardLocal,
+               !reachable.contains(before.boardId) {
+                throw SyncAdapterError(.invalidObject, "connections[\(k)].id")
+            }
+        }
     }
 
     func allocate(_ kind: LienzoSyncIDs.Kind, _ logical: WireUUID) throws -> String {
