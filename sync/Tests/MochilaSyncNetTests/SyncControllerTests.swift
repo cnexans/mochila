@@ -265,6 +265,43 @@ final class SyncControllerTests: XCTestCase {
         XCTAssertEqual(discovery.browseCalls, 0)
     }
 
+    /// Fix round 2: with Local Network access denied, «Mostrar código QR», code pairing and a scan all fail with the
+    /// Ajustes hint (not «No se encontró el dispositivo…» after a wait), and a paired device is not «En la red local».
+    func testDeniedLocalNetworkAccessExplainsTheRemedyAndNeverClaimsThePeerIsReachable() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let mac = try device("Mac", network), pad = try device("iPad", network)
+        for d in [mac, pad] {
+            d.controller.setActive(true)
+            await d.controller.perform(.setEnabled(true))
+        }
+        await mac.controller.perform(.startPairing(.showQR))
+        try await eventually("QR") { if case .showingQR = mac.controller.state.pairing { true } else { false } }
+        guard case .showingQR(let text, _) = mac.controller.state.pairing else { return XCTFail() }
+        await pad.controller.perform(.startPairing(.scannedQR(try SyncPairingURI.decode(text, app: "fake"))))
+        try await approveBoth(mac, pad)
+        try await eventually("paired") { if case .paired = mac.controller.state.pairing { true } else { false } }
+        await mac.controller.perform(.cancelPairing)
+
+        network.denyPermission()
+        network.drain()
+        try await eventually("permission denied") { mac.controller.state.consent == .permissionDenied }
+        let peer = try XCTUnwrap(mac.controller.state.devices.first)
+        // An error status: the sidebar reads «Requiere atención» and the device page shows the Ajustes hint.
+        guard case .error(let status) = peer.status else { return XCTFail("\(peer.status)") }
+        XCTAssertEqual(status.code, .permissionDenied)
+        XCTAssertTrue(status.message.contains("Ajustes"))
+
+        for method in [SyncPairingMethod.showQR, .code, .scannedQR(try SyncPairingURI.decode(text, app: "fake"))] {
+            await mac.controller.perform(.startPairing(method))
+            guard case .failed(let error) = mac.controller.state.pairing else {
+                return XCTFail("\(method): \(mac.controller.state.pairing)")
+            }
+            XCTAssertEqual(error.code, .permissionDenied, "\(method)")
+            XCTAssertTrue(error.message.contains("Ajustes"))
+            await mac.controller.perform(.cancelPairing)
+        }
+    }
+
     /// QR pairing over real localhost TLS, the bilateral selection, one round, then pause with a manual round and
     /// forget.
     func testPairSelectSyncPauseAndForget() async throws {
@@ -938,6 +975,15 @@ final class SyncControllerTests: XCTestCase {
         }
         XCTAssertEqual(pad.controller.state.reviews.first?.peerName, "Mac")
         XCTAssertEqual(try pad.adapter.snapshot(doc)?.contains { $0.contains("desde el iPad") }, true, "heads stay")
+        // Fix round 2: the document waits on the user's decision, not on the next encounter.
+        let macPin = try XCTUnwrap(pad.controller.state.devices.first?.pin)
+        try await eventually("review line") {
+            pad.controller.state.devices.first?.synchronized.first { $0.id == doc }?.inReview == true
+        }
+        let line = try XCTUnwrap(pad.controller.state.devices.first?.synchronized.first { $0.id == doc })
+        XCTAssertFalse(line.pending)
+        XCTAssertFalse(SyncController.pendingSet([doc], peer: macPin, store: SQLSyncStore(sql: pad.sql),
+                                                 adapter: pad.adapter).contains(doc))
     }
 
     /// PRD «First use» 4: never claim a device is current. Up to date only after a completed round with nothing left;

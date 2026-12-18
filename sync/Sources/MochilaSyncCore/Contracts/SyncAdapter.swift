@@ -139,11 +139,18 @@ public struct SyncReviewPreview: Equatable, Sendable {
     public var title: String
     public var localSummary: String
     public var remoteSummary: String
+    /// When each version was last edited, as far as the adapter knows (the records' own edit times); nil reads «Hora
+    /// desconocida». Without them the user picks between two versions blind (fix round 2).
+    public var localEditedAt: Date?
+    public var remoteEditedAt: Date?
 
-    public init(title: String, localSummary: String, remoteSummary: String) {
+    public init(title: String, localSummary: String, remoteSummary: String, localEditedAt: Date? = nil,
+                remoteEditedAt: Date? = nil) {
         self.title = title
         self.localSummary = localSummary
         self.remoteSummary = remoteSummary
+        self.localEditedAt = localEditedAt
+        self.remoteEditedAt = remoteEditedAt
     }
 }
 

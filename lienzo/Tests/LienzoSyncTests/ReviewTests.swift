@@ -147,8 +147,11 @@ final class ReviewTests: XCTestCase {
         XCTAssertEqual(review.state, .ready)
         let preview = try a.adapter.reviewPreview(review)
         XCTAssertEqual(preview.title, "Plan")
-        XCTAssertEqual(preview.localSummary, "5 tarjetas, 2 conexiones")
-        XCTAssertEqual(preview.remoteSummary, "5 tarjetas, 2 conexiones")
+        // Fix round 2: same counts, so each card names a text only its version has, and the local one its edit time.
+        XCTAssertEqual(preview.localSummary, "5 tarjetas, 2 conexiones · «solo A»")
+        XCTAssertEqual(preview.remoteSummary, "5 tarjetas, 2 conexiones · «solo B»")
+        XCTAssertNotNil(preview.localEditedAt)
+        XCTAssertNil(preview.remoteEditedAt, "updatedAt stays off the wire")
         XCTAssertFalse(try a.adapter.reviews.pinnedHashes().isEmpty)
 
         let boardsBefore = try a.store.boards().count

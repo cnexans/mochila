@@ -384,11 +384,17 @@ public final class SyncController: SyncService {
             // document (a Lienzo board with sub-boards) is listed, or its state vanished once it gained a child.
             if let r = roots.first(where: { $0.id == doc }), !r.listsAsDocument { return nil }
             let title = roots.first { $0.id == doc }?.title ?? ((try? adapter?.title(doc: doc)) ?? nil) ?? "Documento"
-            return SyncDocumentLine(id: doc, title: title, pending: waitingDocs.contains(doc))
+            return SyncDocumentLine(id: doc, title: title, pending: waitingDocs.contains(doc),
+                                    inReview: Self.reviewed(peer: peer.pin, store: store).contains(doc))
         }
         let status: SyncDeviceSummary.Status
         if let p = progress[peer.pin] {
             status = .syncing(bytes: p.bytes, of: p.of)
+        } else if engine?.state.networkPermission == false {
+            // Without Local Network access the peer can never connect: not «En la red local», and the device page
+            // carries the Ajustes hint (fix round 2).
+            status = .error(SyncUserError(id: SyncIDs.label("permission-denied:" + peer.pin.string), code: .permissionDenied,
+                                          peer: peer.pin))
         } else if engine?.hasKeyChanged(peer: peer.pin) == true {
             status = .error(SyncUserError(id: SyncIDs.label("key-changed:" + peer.pin.string), code: .keyChanged, peer: peer.pin))
         } else if let error = state.errors.last(where: { $0.peer == peer.pin }) {
@@ -442,6 +448,7 @@ public final class SyncController: SyncService {
             return SyncReviewItem(id: v.id, doc: v.doc, title: preview.map(\.title).flatMap { $0.isEmpty ? nil : $0 } ?? title(v.doc),
                                   peerName: names[v.peer] ?? "Otro dispositivo", waiting: v.state == .waiting,
                                   localSummary: preview?.localSummary ?? "", remoteSummary: preview?.remoteSummary ?? "",
+                                  localEditedAt: preview?.localEditedAt, remoteEditedAt: preview?.remoteEditedAt,
                                   peer: v.peer)
         }
         let ledger = SyncTrashLedger(store: store, adapter: adapter, now: dependencies.now)
@@ -496,6 +503,7 @@ public final class SyncController: SyncService {
 
     static func pendingSet(_ docs: [WireUUID], peer: SHA256Hex, store: SyncStore, adapter: SyncAdapter?) -> Set<WireUUID> {
         guard !docs.isEmpty else { return [] }
+        let reviewed = reviewed(peer: peer, store: store)
         var waiting = Set<WireUUID>()
         if let adapter, let cursor = try? store.generationCursor(), let feed = try? adapter.changes(since: cursor) {
             waiting.formUnion(Set(feed.documents).intersection(docs))
@@ -504,7 +512,13 @@ public final class SyncController: SyncService {
             guard let head = (try? store.heads(doc: doc))?.first?.rev else { continue }
             if (try? store.acknowledgedHead(peer: peer, doc: doc)) ?? nil != head { waiting.insert(doc) }
         }
-        return waiting
+        // A document in an open review waits on the user, not on the next encounter (fix round 2).
+        return waiting.subtracting(reviewed)
+    }
+
+    /// Documents with an open «Revisar versiones» against `peer`.
+    static func reviewed(peer: SHA256Hex, store: SyncStore) -> Set<WireUUID> {
+        Set(((try? store.reviews()) ?? []).filter { $0.peer == peer && $0.state != .resolved }.map(\.doc))
     }
 
     private func report(_ code: SyncUserError.Code, peer: SHA256Hex? = nil, message: String? = nil,
@@ -519,6 +533,13 @@ public final class SyncController: SyncService {
         closePairing(.idle)
         guard let engine, let identity, let store, engine.state.consent, active else {
             state.pairing = .failed(SyncUserError(code: state.consent == .permissionDenied ? .permissionDenied : .peerNotFound))
+            return
+        }
+        // Local Network access denied (macOS/iPadOS privacy): no listener, so no QR or code window, and a scanner that
+        // dials out could never be reached back. Say what fixes it («Permití la red local en Ajustes…») instead of
+        // blaming the network or waiting forever (fix round 2).
+        if engine.state.networkPermission == false {
+            state.pairing = .failed(SyncUserError(code: .permissionDenied))
             return
         }
         let run = Pairing()
@@ -552,6 +573,10 @@ public final class SyncController: SyncService {
                     try? await Task.sleep(nanoseconds: 50_000_000)
                 }
                 guard self.pairing === run else { return }
+                // The listener never started because Local Network access was denied meanwhile.
+                if port == nil, engine.state.networkPermission == false {
+                    return self.closePairing(.failed(SyncUserError(code: .permissionDenied)))
+                }
                 guard let port, let endpoint = self.dependencies.qrEndpoint(port),
                       let text = try? SyncPairingURI.encode(SyncPairingPayload(app: self.dependencies.app, endpoint: endpoint,
                                                                                pin: identity.pin, challenge: window.challenge,

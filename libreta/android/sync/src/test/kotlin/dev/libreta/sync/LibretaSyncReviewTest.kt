@@ -206,6 +206,13 @@ class LibretaSyncReviewTest {
         assertEquals("Apuntes", preview.title)
         assertEquals("$localPages páginas", preview.localSummary)
         assertEquals("$remotePages páginas", preview.remoteSummary)
+        // Fix round 2: each card shows when its version was edited (the latest notebook or page updatedAt).
+        fun edited(d: LibretaReviewDevice): Long {
+            val n = d.notebook(c.doc)!!
+            return (listOf(n.updatedAt) + d.store.pages(n.id).map { it.updatedAt }).max()
+        }
+        assertEquals(edited(a), preview.localEditedAtMillis)
+        assertEquals(edited(c.b), preview.remoteEditedAtMillis)
         assertFalse(a.pins().isEmpty())
 
         val resolution = a.ledger.resolve(review.id, SyncReviewChoice.KEEP_BOTH, a.all)

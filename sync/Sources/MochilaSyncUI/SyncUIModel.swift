@@ -170,11 +170,23 @@ public enum SyncText {
     /// Decimal MB, rounded down for figures already transferred.
     public static func megabytes(_ bytes: Int) -> Int { bytes / 1_000_000 }
 
+    /// A document's size as disclosed before approving: decimal MB rounded up (1.5 MB reads «2 MB», as on Android's
+    /// `SyncText.megabytes`).
+    public static func documentMegabytes(_ bytes: Int) -> String {
+        "\(bytes <= 0 ? 0 : (bytes - 1) / 1_000_000 + 1) MB"
+    }
+
+    /// Free space on the capacity line: MB up to 9999, then GB with one decimal («Libres 20,5 GB»), rounded down, so the
+    /// line does not show five-digit MB next to the sidebar's «21 GB disponibles». Kotlin twin: `SyncText.freeFigure`.
+    public static func freeFigure(_ mb: Int) -> String {
+        mb < 10_000 ? "\(mb) MB" : "\(mb / 1_000),\((mb % 1_000) / 100) GB"
+    }
+
     /// «iPad · A descargar 50 MB · Necesita 70 MB · Libres 60 MB»; before the peer reports its space, «Libres: se
     /// comprueba al conectar» (an unknown figure is never shown as zero). «A descargar», not the prototype's
     /// «Descarga», which reads as a tú imperative (the Android WordingTest rule, same words on both platforms).
     public static func capacity(_ c: SyncCapacitySummary) -> String {
-        let free = c.freeMB.map { "Libres \($0) MB" } ?? unknownFree
+        let free = c.freeMB.map { "Libres " + freeFigure($0) } ?? unknownFree
         return "\(c.deviceName) · A descargar \(c.downloadMB) MB · Necesita \(c.peakMB) MB · \(free)"
     }
 
@@ -350,5 +362,23 @@ public enum SyncSelectionLogic {
     /// approves the exact selection), and so does anything beyond the active grant.
     public static func needsReview(_ p: SyncProposalState, granted: Set<WireUUID>) -> Bool {
         (p.approvedRemotely && !p.approvedLocally) || expands(p.incoming + p.outgoing, from: granted)
+    }
+}
+
+/// The page notice of `SyncScreen`. A route change clears it, except a notice carried across that change: «Guardar sin
+/// sincronizar» sets «Sin acceso a documentos…» together with the move to the device page, and clearing on the route
+/// change wiped it before it ever showed (fix round 2).
+public struct SyncNotices: Equatable {
+    public var shown: String?
+    public var carried: String?
+
+    public init(shown: String? = nil, carried: String? = nil) {
+        self.shown = shown
+        self.carried = carried
+    }
+
+    public mutating func routeChanged() {
+        shown = carried
+        carried = nil
     }
 }

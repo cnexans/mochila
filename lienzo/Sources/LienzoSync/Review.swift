@@ -105,9 +105,16 @@ public struct LienzoSyncReviews {
     public func preview(_ review: SyncReviewRecord) throws -> SyncReviewPreview {
         let local = try ids.local(.board, review.doc)
         let board = try local.flatMap { try store.board($0, includeDeleted: true) }
-        let localSummary: String
+        var localSummary: String
+        var localEditedAt: Date?
+        var localTexts: [String] = []
         if let local, let board, !board.deleted {
-            localSummary = Self.summary(cards: try store.items(in: local).count, connections: try store.connections(in: local).count)
+            let items = try store.items(in: local), connections = try store.connections(in: local)
+            localTexts = items.compactMap { $0.content.text ?? $0.content.title }
+            localSummary = Self.summary(cards: items.count, connections: connections.count)
+            // The board's latest local edit (fix round 2). The peer's version has no edit time: `updatedAt` is
+            // per-device and stays off the wire (WIRE.md «Lienzo boards»), so its card reads «Hora desconocida».
+            localEditedAt = ([board.updatedAt] + items.map(\.updatedAt) + connections.map(\.updatedAt)).max()
         } else {
             localSummary = "Eliminado en este dispositivo"
         }
@@ -120,7 +127,17 @@ public struct LienzoSyncReviews {
             } else {
                 let connections = m.records.filter { $0.type == SyncStructuralType.connection.syncTypeID }.count
                 let cards = m.records.count - connections - 1
+                let remoteTexts = m.records.filter { $0.type != SyncStructuralType.root.syncTypeID
+                    && $0.type != SyncStructuralType.connection.syncTypeID }.compactMap { d -> String? in
+                    guard let data = try? ids.object(d.hash),
+                          case .item(let r)? = try? LienzoSyncCodec.decode(data, type: d.type, path: "item") else { return nil }
+                    if case .string(let t)? = r.content["text"] { return t }
+                    if case .string(let t)? = r.content["title"] { return t }
+                    return nil
+                }
                 remoteSummary = Self.summary(cards: cards, connections: connections)
+                    + Self.excerpt(remoteTexts.first { !localTexts.contains($0) })
+                if localEditedAt != nil { localSummary += Self.excerpt(localTexts.first { !remoteTexts.contains($0) }) }
                 if board == nil, let root = m.records.first(where: { $0.type == SyncStructuralType.root.syncTypeID }),
                    let data = try ids.object(root.hash),
                    case .root(let r) = try LienzoSyncCodec.decode(data, type: root.type, path: "root") {
@@ -130,7 +147,16 @@ public struct LienzoSyncReviews {
         } else {
             remoteSummary = "Esperando la otra versión"
         }
-        return SyncReviewPreview(title: title, localSummary: localSummary, remoteSummary: remoteSummary)
+        return SyncReviewPreview(title: title, localSummary: localSummary, remoteSummary: remoteSummary,
+                                 localEditedAt: localEditedAt)
+    }
+
+    /// « · «solo B»»: a card text only this version has, so two versions with the same counts can be told apart
+    /// (fix round 2). Kotlin twin: `LienzoSyncReviews.excerpt`.
+    static func excerpt(_ text: String?) -> String {
+        guard let t = text?.split(whereSeparator: \.isNewline).first.map(String.init)?
+            .trimmingCharacters(in: .whitespaces), !t.isEmpty else { return "" }
+        return " · «" + (t.count > 40 ? String(t.prefix(39)) + "…" : t) + "»"
     }
 
     static func summary(cards: Int, connections: Int) -> String {

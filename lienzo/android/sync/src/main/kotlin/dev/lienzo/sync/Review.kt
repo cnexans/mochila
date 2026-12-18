@@ -86,8 +86,17 @@ class LienzoSyncReviews(
     fun preview(review: SyncReviewRecord): SyncReviewPreview {
         val local = ids.local(LienzoSyncIds.Kind.BOARD, review.doc)
         val board = local?.let { store.board(it, includeDeleted = true) }
-        val localSummary = if (local != null && board != null && !board.deleted) {
-            summary(store.items(local).size, store.connections(local).size)
+        var localEditedAt: Long? = null
+        var localTexts: List<String> = emptyList()
+        var localSummary = if (local != null && board != null && !board.deleted) {
+            val items = store.items(local)
+            localTexts = items.mapNotNull { it.content.text ?: it.content.title }
+            val connections = store.connections(local)
+            // The board's latest local edit (fix round 2). The peer's version has no edit time: updatedAt is per-device
+            // and stays off the wire (WIRE.md «Lienzo boards»), so its card reads «Hora desconocida».
+            localEditedAt = (listOf(board.updatedAt) + items.map { it.updatedAt } + connections.map { it.updatedAt }).max()
+                .let { (it * 1000).toLong() }
+            summary(items.size, connections.size)
         } else {
             "Eliminado en este dispositivo"
         }
@@ -104,10 +113,18 @@ class LienzoSyncReviews(
                     val data = root?.let { ids.obj(it.hash) }
                     if (root != null && data != null) (LienzoSyncCodec.decode(data, root.type, "root") as? LienzoSyncCodec.Root)?.let { title = it.title }
                 }
-                summary(m.records.size - connections - 1, connections)
+                val remoteTexts = m.records.filter {
+                    it.type != SyncStructuralType.ROOT.syncTypeID && it.type != SyncStructuralType.CONNECTION.syncTypeID
+                }.mapNotNull { d ->
+                    val r = ids.obj(d.hash)?.let { runCatching { LienzoSyncCodec.decode(it, d.type, "item") }.getOrNull() }
+                        as? LienzoSyncCodec.ItemRecord ?: return@mapNotNull null
+                    ((r.content["text"] ?: r.content["title"]) as? dev.mochila.sync.SyncJson.Str)?.value
+                }
+                if (localEditedAt != null) localSummary += excerpt(localTexts.firstOrNull { it !in remoteTexts })
+                summary(m.records.size - connections - 1, connections) + excerpt(remoteTexts.firstOrNull { it !in localTexts })
             }
         }
-        return SyncReviewPreview(title, localSummary, remoteSummary)
+        return SyncReviewPreview(title, localSummary, remoteSummary, localEditedAtMillis = localEditedAt)
     }
 
     fun resolve(review: SyncReviewRecord, choice: SyncReviewChoice, fork: WireUuid?) {
@@ -175,6 +192,16 @@ class LienzoSyncReviews(
             "CREATE TABLE IF NOT EXISTS lienzo_sync_reviews (\n    review TEXT PRIMARY KEY,\n    doc TEXT NOT NULL,\n    remote_head TEXT NOT NULL,\n    manifest BLOB NOT NULL\n)",
             "CREATE TABLE IF NOT EXISTS lienzo_sync_pins (\n    review TEXT NOT NULL,\n    hash TEXT NOT NULL,\n    PRIMARY KEY (review, hash)\n)",
         )
+
+        /**
+         * « · «solo B»»: a card text only this version has, so two versions with the same counts can be told apart
+         * (fix round 2). Swift twin: `LienzoSyncReviews.excerpt`.
+         */
+        fun excerpt(text: String?): String {
+            val t = text?.lineSequence()?.firstOrNull()?.trim().orEmpty()
+            if (t.isEmpty()) return ""
+            return " · «" + (if (t.length > 40) t.take(39) + "…" else t) + "»"
+        }
 
         fun summary(cards: Int, connections: Int) =
             "$cards ${if (cards == 1) "tarjeta" else "tarjetas"}, $connections ${if (connections == 1) "conexión" else "conexiones"}"

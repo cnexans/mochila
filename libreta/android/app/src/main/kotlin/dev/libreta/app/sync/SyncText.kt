@@ -27,9 +27,19 @@ object SyncText {
     const val THIS_DEVICE = "Este dispositivo"
     const val ENABLE = "Activar sincronización local"
     const val DISABLE = "Desactivar sincronización"
+    /** Apple's ConsentView words (ui/README.md «Textos comunes»: same words on both platforms). */
     const val CONSENT_BODY =
-        "Sincronizá tus $DOCUMENTS entre tus propios dispositivos en la misma red local o el punto de acceso de tu teléfono. " +
-            "No hay servidor ni cuenta: los dispositivos se conectan entre sí. Hasta que la actives, $APP no usa la red local."
+        "$APP puede sincronizar tu biblioteca con tus otros dispositivos en la misma red local o en el punto de acceso de tu teléfono. Sin cuentas ni nube."
+    const val CONSENT_DETAIL = "Hasta que la actives, $APP no busca, anuncia ni recibe nada en la red."
+
+    /** Pairing states, Apple's words: the code comparison and the wait for the other device's confirmation. */
+    fun pairTitle(peerName: String?) = peerName?.let { "Vincular $it" } ?: PAIR
+    const val CODES_MATCH = "Comprobá que los códigos coincidan en ambos dispositivos."
+    fun awaitingPeer(peerName: String) = "Esperando la confirmación en $peerName…"
+
+    /** This device approved and waits for the peer (Apple: «Confirmar en iPad» and its notice). */
+    fun selectionTitle(p: SyncProposalState) = if (waitingRemote(p)) "Confirmar en ${p.peerName}" else "Qué sincronizar"
+    fun waitingRemoteNotice(peerName: String) = "Esperando la aprobación en $peerName. Abrí $APP en $peerName y aprobá la misma selección."
     const val PAIR_BODY = "Abrí «$TITLE → $PAIR» en $APP en el otro dispositivo. Conectá ambos a la misma red o al punto de acceso de tu teléfono."
 
     /** Pairing words shared with Apple's SyncScreen (ui/README.md «Textos comunes»: same words on both platforms). */
@@ -227,11 +237,10 @@ object SyncText {
     /** The drawer footer that replaces «Sin sincronización». */
     fun footer(s: SyncServiceState): String = when {
         s.consent == SyncConsentState.OFF -> "Biblioteca local de este dispositivo\nSincronización desactivada · se comparte con .libreta"
-        s.consent == SyncConsentState.PERMISSION_DENIED -> "Biblioteca local de este dispositivo\nSin acceso a la red local"
-        s.paused -> "Sincronización en pausa"
-        s.devices.isEmpty() -> "Sincronización activada · ningún dispositivo vinculado"
-        s.devices.size == 1 -> "Sincroniza con ${s.devices[0].name} en la red local"
-        else -> "Sincroniza con ${s.devices.size} dispositivos en la red local"
+        s.consent == SyncConsentState.PERMISSION_DENIED -> "Biblioteca local de este dispositivo\nSin acceso a la red local · se comparte con .libreta"
+        // Apple's SyncFooter words (ui/README.md «Textos comunes»).
+        s.devices.isEmpty() -> "Biblioteca local de este dispositivo\nVinculá un dispositivo para sincronizar"
+        else -> "Biblioteca local de este dispositivo\nSincroniza con tus dispositivos en la red local"
     }
 
     /**
@@ -240,7 +249,14 @@ object SyncText {
      */
     fun capacity(c: SyncCapacitySummary): String =
         "${c.deviceName} · A descargar ${c.downloadMB} MB · Necesita ${c.peakMB} MB · " +
-            (c.freeMB?.let { "Libres $it MB" } ?: "Libres: se comprueba al conectar")
+            (c.freeMB?.let { "Libres " + freeFigure(it) } ?: "Libres: se comprueba al conectar")
+
+    /**
+     * Free space on the capacity line: MB up to 9999, then GB with one decimal («Libres 20,5 GB»), rounded down, so the
+     * line does not show five-digit MB next to the sidebar's «21 GB disponibles». Apple `SyncText.freeFigure`.
+     */
+    fun freeFigure(mb: Long): String =
+        if (mb < 10_000) "$mb MB" else "${mb / 1_000},${(mb % 1_000) / 100} GB"
 
     /**
      * «Faltan 10 MB en iPad. Reducí la selección o liberá espacio.», Apple's words (ui/README.md «Textos comunes»):
@@ -263,12 +279,17 @@ object SyncText {
 
     const val TEMPORARY = "El espacio necesario incluye archivos temporales."
 
-    /** The approve button: disabled «Sin espacio», «Guardar sin sincronizar» for an empty selection, else «Revisar acceso». */
-    fun approveLabel(p: SyncProposalState): String = when {
+    /**
+     * The approve button, as Apple's SelectionView: disabled «Sin espacio», «Guardar sin sincronizar» for an empty
+     * selection, «Revisar acceso» when the scope dialog follows ([needsReview]), else «Guardar»: a narrowing of the
+     * active grant ([granted] roots) takes effect at once, so the label promises no review.
+     */
+    fun approveLabel(p: SyncProposalState, granted: Set<WireUuid> = emptySet()): String = when {
         (p.local?.deficitMB ?: 0) > 0 || (p.remote?.deficitMB ?: 0) > 0 -> "Sin espacio"
         p.local == null || p.remote == null -> "Calculando espacio…"
         selectedCount(p) == 0 -> "Guardar sin sincronizar"
-        else -> "Revisar acceso"
+        needsReview(p, granted) -> "Revisar acceso"
+        else -> "Guardar"
     }
 
     fun selectedCount(p: SyncProposalState) = (p.incoming + p.outgoing).count { it.selected }
@@ -281,7 +302,7 @@ object SyncText {
         SyncRootKind.DOCUMENT -> megabytes(i.bytes)
     }
 
-    /** Sizes as disclosed: decimal MB, rounded up. */
+    /** Sizes as disclosed: decimal MB, rounded up (Apple `SyncText.documentMegabytes`: 1.5 MB reads «2 MB» on both). */
     fun megabytes(bytes: Long) = "${if (bytes <= 0) 0 else (bytes - 1) / 1_000_000 + 1} MB"
 
     /** Depth of each item under its parents in the list, for indentation. */

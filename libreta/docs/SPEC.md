@@ -1388,7 +1388,7 @@ no App Transport Security exception and no network entitlement.
 What personal sync may do (Libreta and LibretaPad on Apple; the Android app likewise; never Lecturas, which links only
 `LibretaCore`):
 
-- **Consent first.** Nothing runs until the user taps «Permitir sincronización en la red local» in «Mis dispositivos».
+- **Consent first.** Nothing runs until the user taps «Activar sincronización local» in «Mis dispositivos».
   Before that the app creates no identity, adds no `mochila_sync_*` table to the library, and opens no listener,
   connection or Bonjour browser. Consent is stored in the library and can be withdrawn («Desactivar sincronización»).
 - **Foreground only.** Browsing, advertising, listening and rounds run only while the app is active (macOS

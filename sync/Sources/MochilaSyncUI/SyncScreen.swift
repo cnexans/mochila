@@ -8,7 +8,8 @@ public struct SyncScreen: View {
     let service: any SyncService
     let config: SyncUIConfig
     @Binding var route: SyncRoute
-    @State private var notice: String?
+    @State private var notices = SyncNotices()
+    private var notice: String? { notices.shown }
     /// Off for offscreen renders (ImageRenderer draws no ScrollView content).
     var scrolls = true
 
@@ -32,7 +33,7 @@ public struct SyncScreen: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(SyncAccessibilityID.screen)
-        .onChange(of: route) { _, _ in notice = nil }
+        .onChange(of: route) { _, _ in notices.routeChanged() }
         .onChange(of: state.pairing) { _, pairing in
             // A confirmed pairing continues to «Qué sincronizar», which starts with nothing selected.
             if case .paired(let d) = pairing, route == .pairing { route = .selection(d.pin.string) }
@@ -89,14 +90,15 @@ public struct SyncScreen: View {
                 PairingView(state: state, config: config, route: $route, perform: perform)
             case .selection(let pin):
                 if let device = device(pin) {
-                    SelectionView(service: service, device: device, config: config, route: $route, notice: $notice)
+                    SelectionView(service: service, device: device, config: config, route: $route,
+                                  carriedNotice: $notices.carried)
                 } else {
                     missingDevice
                 }
             case .status(let pin):
                 if let device = device(pin) {
                     StatusView(service: service, state: state, device: device, config: config, route: $route,
-                               notice: $notice, perform: perform)
+                               notice: $notices.shown, perform: perform)
                 } else {
                     missingDevice
                 }
@@ -104,7 +106,7 @@ public struct SyncScreen: View {
                 if let review = state.reviews.first(where: { $0.id.string == id }) {
                     // One view identity per review: the pick of review A («mi versión») never carries into review B,
                     // which starts at «Conservar ambas» like Android (keyed by the review ID there too).
-                    ReviewView(review: review, config: config, notice: $notice, perform: perform)
+                    ReviewView(review: review, config: config, notice: $notices.shown, perform: perform)
                         .id(review.id)
                 } else {
                     VStack(alignment: .leading, spacing: 12) {
@@ -158,6 +160,9 @@ struct NoticeView: View {
             .background(RoundedRectangle(cornerRadius: 8).fill(warning ? Color.orange.opacity(0.14) : Color.accentColor.opacity(0.1)))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(text)
+            // VoiceOver hears a state change (completed, cancelled, restored, an error) without moving focus.
+            .onAppear { AccessibilityNotification.Announcement(text).post() }
+            .onChange(of: text) { _, now in AccessibilityNotification.Announcement(now).post() }
     }
 }
 
@@ -521,7 +526,8 @@ struct SelectionView: View {
     let device: SyncDeviceSummary
     let config: SyncUIConfig
     @Binding var route: SyncRoute
-    @Binding var notice: String?
+    /// Shown on the page the selection routes to (a notice set with the route change would be cleared by it).
+    @Binding var carriedNotice: String?
     @State private var confirming = false
     /// The pair's active grant: narrowing it needs no remote approval; anything beyond it does.
     private var granted: Set<WireUUID> { Set(device.scope.map(\.id)) }
@@ -728,7 +734,7 @@ struct SelectionView: View {
         switch item.kind {
         case .library: SyncText.libraryDetail
         case .folder: config.folderDetail
-        case .document: "\(max(1, SyncText.megabytes(item.bytes))) MB"
+        case .document: SyncText.documentMegabytes(item.bytes)
         }
     }
 
@@ -809,8 +815,8 @@ struct SelectionView: View {
         Task { @MainActor in
             await service.perform(.revokeAll(peer: pin))
             await service.perform(.cancelSelection(peer: pin))
+            carriedNotice = SyncText.emptyScope
             route = .status(pin.string)
-            notice = SyncText.emptyScope
         }
     }
 
@@ -913,8 +919,10 @@ struct StatusView: View {
             } else {
                 ForEach(d.synchronized) { line in
                     InfoRow(symbol: "doc", title: line.title,
-                            detail: line.pending || syncing != nil ? "Cambios pendientes" : "Al día") {
-                        Image(systemName: line.pending || syncing != nil ? "arrow.triangle.2.circlepath" : "checkmark.circle")
+                            detail: line.inReview ? SyncStateText.reviewTitle
+                                : line.pending || syncing != nil ? "Cambios pendientes" : "Al día") {
+                        Image(systemName: line.inReview ? "rectangle.on.rectangle"
+                              : line.pending || syncing != nil ? "arrow.triangle.2.circlepath" : "checkmark.circle")
                             .foregroundStyle(.secondary)
                             .accessibilityHidden(true)
                     }

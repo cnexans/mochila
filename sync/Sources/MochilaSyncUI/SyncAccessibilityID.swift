@@ -65,7 +65,15 @@ public enum SyncAccessibilityID {
     public static func capacityLineReady(_ line: String) -> Bool {
         func megabytes(after word: String) -> Int? {
             guard let r = line.range(of: word + " ") else { return nil }
-            return Int(line[r.upperBound...].prefix { $0.isNumber })
+            let rest = line[r.upperBound...]
+            guard let whole = Int(rest.prefix { $0.isNumber }) else { return nil }
+            // «Libres 20,5 GB» above 9999 MB (SyncText.freeFigure).
+            let after = rest.drop { $0.isNumber }
+            if after.hasPrefix(","), let tenth = Int(after.dropFirst().prefix { $0.isNumber }),
+               after.dropFirst().drop(while: { $0.isNumber }).hasPrefix(" GB") {
+                return whole * 1_000 + tenth * 100
+            }
+            return whole
         }
         guard let needed = megabytes(after: "Necesita"), let free = megabytes(after: "Libres") else { return true }
         return needed <= free

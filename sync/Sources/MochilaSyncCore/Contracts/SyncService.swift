@@ -128,11 +128,15 @@ public struct SyncDocumentLine: Equatable, Sendable, Identifiable {
     public var title: String
     /// Changes not yet acknowledged by the peer.
     public var pending: Bool
+    /// An open «Revisar versiones» for this document and peer: it waits on the user's decision, not on the next
+    /// encounter, so it is not pending (fix round 2).
+    public var inReview: Bool
 
-    public init(id: WireUUID, title: String, pending: Bool) {
+    public init(id: WireUUID, title: String, pending: Bool, inReview: Bool = false) {
         self.id = id
         self.title = title
         self.pending = pending
+        self.inReview = inReview
     }
 }
 

@@ -10,15 +10,26 @@ import java.io.File
  * (rioplatense: «Tocá», «Escribí», «Creá»), never mixing in tú forms.
  */
 class WordingTest {
-    private val text: String by lazy {
+    private val files: List<File> by lazy {
         var dir: File? = File(System.getProperty("user.dir")).absoluteFile
         while (dir != null && !File(dir, "src/main/kotlin/dev/libreta/app").isDirectory && !File(dir, "app/src/main/kotlin/dev/libreta/app").isDirectory) dir = dir.parentFile
         val root = if (File(dir, "src/main/kotlin/dev/libreta/app").isDirectory) File(dir, "src/main/kotlin") else File(dir, "app/src/main/kotlin")
-        root.walkTopDown().filter { it.isFile && it.extension == "kt" }.joinToString("\n") { it.readText() }
+        root.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
     }
+    private val text: String by lazy { files.joinToString("\n") { it.readText() } }
 
     /** User-facing string literals. */
-    private val strings: List<String> by lazy { Regex("\"((?:[^\"\\\\]|\\\\.)*)\"").findAll(text).map { it.groupValues[1] }.toList() }
+    private val strings: List<String> by lazy { literals(text) }
+
+    private fun literals(source: String) = Regex("\"((?:[^\"\\\\]|\\\\.)*)\"").findAll(source).map { it.groupValues[1] }.toList()
+
+    /**
+     * Outside «Mis dispositivos»: the Apple sync screens say «Guardar» for a selection that only narrows the grant
+     * (SelectionView), so the sync package uses that word while the editor keeps «Aplicar».
+     */
+    private val nonSyncStrings: List<String> by lazy {
+        literals(files.filter { it.parentFile.name != "sync" }.joinToString("\n") { it.readText() })
+    }
 
     @Test
     fun theAppleGlossary() {
@@ -30,7 +41,7 @@ class WordingTest {
         val missing = glossary.filter { it !in strings }
         assertEquals("labels of the Mac/iPad apps missing on Android", emptyList<String>(), missing)
         val old = listOf("Marcar página", "Texto aquí", "Vaciar", "La papelera está vacía", "Mover", "Guardar")
-        val stale = old.filter { it in strings }
+        val stale = old.filter { it in nonSyncStrings }
         assertEquals("labels that say it differently from the Mac/iPad apps", emptyList<String>(), stale)
     }
 

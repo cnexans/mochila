@@ -73,7 +73,14 @@ enum class SyncApplyOutcome { APPLIED, STALE_BASE, DEFERRED }
 class SyncAdapterException(val code: SyncErrorCode, val path: String) : Exception("${code.wire} at $path")
 
 /** Text the review screen shows for each input; produced locally, never sent. */
-data class SyncReviewPreview(val title: String, val localSummary: String, val remoteSummary: String)
+data class SyncReviewPreview(
+    val title: String,
+    val localSummary: String,
+    val remoteSummary: String,
+    /** When each version was last edited, as far as the adapter knows; null reads «Hora desconocida» (fix round 2). */
+    val localEditedAtMillis: Long? = null,
+    val remoteEditedAtMillis: Long? = null,
+)
 
 /**
  * What each app implements (owners: T5 Libreta, T6 Lienzo). Swift twin: `SyncAdapter` in Contracts/SyncAdapter.swift,

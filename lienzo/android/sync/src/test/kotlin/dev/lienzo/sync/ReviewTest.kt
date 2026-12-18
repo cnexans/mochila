@@ -39,6 +39,7 @@ import dev.mochila.sync.digest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -171,8 +172,11 @@ class ReviewTest {
         assertEquals(SyncReviewRecord.State.READY, review.state)
         val preview = a.adapter.reviewPreview(review)
         assertEquals("Plan", preview.title)
-        assertEquals("5 tarjetas, 2 conexiones", preview.localSummary)
-        assertEquals("5 tarjetas, 2 conexiones", preview.remoteSummary)
+        // Fix round 2: same counts, so each card names a text only its version has, and the local one its edit time.
+        assertEquals("5 tarjetas, 2 conexiones · «solo A»", preview.localSummary)
+        assertEquals("5 tarjetas, 2 conexiones · «solo B»", preview.remoteSummary)
+        assertNotNull(preview.localEditedAtMillis)
+        assertNull(preview.remoteEditedAtMillis)
 
         val before = a.store.boards().size
         val resolution = a.ledger.resolve(review.id, SyncReviewChoice.KEEP_BOTH, a.everything)
