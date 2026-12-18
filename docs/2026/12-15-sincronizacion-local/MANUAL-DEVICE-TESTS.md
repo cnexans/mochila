@@ -35,8 +35,8 @@ Networks:
 
 1. Install both apps from the same commit on both devices.
 2. Open «Mis dispositivos» on both. Nothing should be advertised yet. The capture shows no `_mochila._tcp` queries.
-3. Tap «Permitir sincronización en la red local» on both. On iPad, accept the local-network prompt. Record the wording and whether denying it is explained separately from network isolation.
-4. On the device with a camera, tap «Vincular dispositivo». On the other device, tap «Mostrar código QR» and scan it. Code (SAS) pairing is enabled on every platform since 2026-12-17: on two devices without a camera (Mac ↔ Mac), choose «Comparar código de verificación» (Apple) or «Sin cámara: comparar un código numérico» (Android) on both screens, check that both show the same six digits and confirm on both. Try it at least once on Mac ↔ Mac and once on iPad ↔ Android and record the result.
+3. Tap «Activar sincronización local» on both. On iPad, accept the local-network prompt. Record the wording and whether denying it is explained separately from network isolation.
+4. On one device, tap «Vincular dispositivo → Mostrar código QR». On the device with a camera, tap «Vincular dispositivo → Escanear código QR» and scan that code. Code (SAS) pairing is enabled on every platform since 2026-12-17: on two devices without a camera (Mac ↔ Mac), tap «Vincular dispositivo → Comparar código de verificación» on both (the same label on Apple and Android), check that both show the same six digits and confirm on both. Try it at least once on Mac ↔ Mac and once on iPad ↔ Android and record the result.
 5. Confirm on both screens. Both devices now list each other.
 
 ## Scenarios (PRD «Acceptance scenarios»)
