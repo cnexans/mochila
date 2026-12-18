@@ -363,6 +363,11 @@ public final class SyncController: SyncService {
         let status: SyncDeviceSummary.Status
         if let p = progress[peer.pin] {
             status = .syncing(bytes: p.bytes, of: p.of)
+        } else if engine?.state.networkPermission == false {
+            // Without Local Network access the peer can never connect: not «En la red local», and the device page
+            // carries the Ajustes hint (fix round 2).
+            status = .error(SyncUserError(id: SyncIDs.label("permission-denied:" + peer.pin.string), code: .permissionDenied,
+                                          peer: peer.pin))
         } else if engine?.hasKeyChanged(peer: peer.pin) == true {
             status = .error(SyncUserError(id: SyncIDs.label("key-changed:" + peer.pin.string), code: .keyChanged, peer: peer.pin))
         } else if let error = state.errors.last(where: { $0.peer == peer.pin }) {
@@ -493,6 +498,13 @@ public final class SyncController: SyncService {
             state.pairing = .failed(SyncUserError(code: state.consent == .permissionDenied ? .permissionDenied : .peerNotFound))
             return
         }
+        // Local Network access denied (macOS/iPadOS privacy): no listener, so no QR or code window, and a scanner that
+        // dials out could never be reached back. Say what fixes it («Permití la red local en Ajustes…») instead of
+        // blaming the network or waiting forever (fix round 2).
+        if engine.state.networkPermission == false {
+            state.pairing = .failed(SyncUserError(code: .permissionDenied))
+            return
+        }
         let run = Pairing()
         pairing = run
         let expires: Date
@@ -524,6 +536,10 @@ public final class SyncController: SyncService {
                     try? await Task.sleep(nanoseconds: 50_000_000)
                 }
                 guard self.pairing === run else { return }
+                // The listener never started because Local Network access was denied meanwhile.
+                if port == nil, engine.state.networkPermission == false {
+                    return self.closePairing(.failed(SyncUserError(code: .permissionDenied)))
+                }
                 guard let port, let endpoint = self.dependencies.qrEndpoint(port),
                       let text = try? SyncPairingURI.encode(SyncPairingPayload(app: self.dependencies.app, endpoint: endpoint,
                                                                                pin: identity.pin, challenge: window.challenge,
