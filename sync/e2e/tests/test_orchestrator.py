@@ -997,6 +997,19 @@ class FakeScenarioTests(unittest.TestCase):
         self.assertIn('"reduce": true', timeline)
         shutil.rmtree(art)
 
+    def test_the_low_space_preset_runs_block_and_reduce(self):
+        """`make -C sync e2e-low-space` (LOW_SPACE_FLAGS in sync/Makefile): the shared notebook fits, the big PDF does
+        not, so the block and the reduce-and-retry checks both run instead of passing the PDF through."""
+        makefile = (o.SYNC_DIR / "Makefile").read_text()
+        flags = next(l for l in makefile.splitlines() if l.startswith("LOW_SPACE_FLAGS")).split("=", 1)[1].split()
+        code, out, art = run("--app", "libreta", "--pairs", "ipad-ipad", "--directions", "ab", *flags)
+        checks = {c["name"]: c["status"] for c in self.summary(art, "libreta")["checks"]}
+        self.assertEqual(code, 0, out)
+        self.assertEqual(checks["ipad-ipad/ab capacity shown before approval"], "pass")
+        self.assertEqual(checks["ipad-ipad/ab big PDF: low space blocks approval («Sin espacio»)"], "pass")
+        self.assertEqual(checks["ipad-ipad/ab big PDF: reducing the selection allows approval again"], "pass")
+        shutil.rmtree(art)
+
     def test_a_shared_sync_identity_stops_the_pair_with_its_reason(self):
         original = o.FakeWorld.identity
         o.FakeWorld.identity = lambda self, role: "android" if role.startswith("android") else role

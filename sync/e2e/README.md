@@ -50,6 +50,7 @@ through `LibretaE2EOps`.
 make -C sync e2e APP=libreta PAIRS=mac-ipad,ipad-ipad,mac-android,ipad-android,android-android
 make -C sync e2e APP=lienzo PAIRS=mac-ipad E2E_FLAGS="--directions ab --skip-build"
 make -C sync e2e APP=libreta PAIRS=mac-android E2E_FLAGS="--inject wrong-pin"   # deliberate failure
+make -C sync e2e-low-space PAIRS=mac-ipad,ipad-ipad   # --free-mb 60 --big-pdf-mb 50: block, then reduce and retry
 make -C sync e2e-list            # pairs and earlier runs
 make -C sync e2e-local-network   # the macOS Local Network grant of the Debug apps (OPEN=1 opens System Settings)
 make -C sync e2e-clean KEEP=3    # keep the newest 3 runs
