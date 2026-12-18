@@ -240,4 +240,44 @@ final class RootBytesTests: XCTestCase {
         XCTAssertEqual(t[folder], 15)
         XCTAssertEqual(t[a], 10)
     }
+
+    /// Review round 3: a low-space receiver with many plans of many objects must answer CAPACITY quickly. `held` (a
+    /// database lookup per call in the apps) runs once per unique hash, and the result equals the plan-by-plan re-estimate.
+    func testFitAsksHeldOncePerHashAndMatchesTheNaiveFit() {
+        let estimator = SyncDefaultCapacityEstimator(safetyReserveBytes: 1_000)
+        func hash(_ i: Int) -> SHA256Hex { SHA256Hex.digest(of: Data("o\(i)".utf8)) }
+        var rng = SystemRandomNumberGenerator()
+        var plans: [SyncPlanCost] = []
+        for p in 0..<200 {
+            // Shared objects (repeated across plans, sometimes with a larger announced size) and plan-own objects.
+            let objects = (0..<1000).map { k -> SyncMessage.ObjectEntry in
+                k < 50 ? .init(hash: hash(k), bytes: 100 + Int.random(in: 0...20, using: &rng))
+                       : .init(hash: hash(p * 1000 + k), bytes: Int.random(in: 1...400, using: &rng))
+            }
+            plans.append(SyncPlanCost(plan: SyncIDs.label("plan:\(p)"), objects: objects,
+                                      apply: SyncApplyCost(scratchBytes: Int.random(in: 0...5_000, using: &rng), finalCopyBytes: 0,
+                                                           journalBytes: 200_000)))
+        }
+        let heldMap = Dictionary(uniqueKeysWithValues: (0..<40).map { (hash($0 * 7), 60) })
+        var calls = 0
+        let free = 10_000_000
+        let fit = SyncCapacityFit.fit(plans: plans, estimator: estimator, held: { calls += 1; return heldMap[$0] ?? 0 },
+                                      freeBytes: free)
+        let unique = Set(plans.flatMap { $0.objects.map(\.hash) }).count
+        XCTAssertLessThanOrEqual(calls, unique, "one held() per unique hash")
+        XCTAssertFalse(fit.admitted.isEmpty)
+        XCTAssertFalse(fit.deferred.isEmpty)
+        // The naive fit over the first 30 plans (it is quadratic) gives the same split and estimate.
+        let few = Array(plans.prefix(30))
+        let tight = estimator.estimate(plans: Array(few.prefix(12)), held: { heldMap[$0] ?? 0 }, freeBytes: 0).peakBytes
+        var chosen: [SyncPlanCost] = [], deferred: [WireUUID] = []
+        for p in few {
+            if estimator.estimate(plans: chosen + [p], held: { heldMap[$0] ?? 0 }, freeBytes: tight).ready { chosen.append(p) }
+            else { deferred.append(p.plan) }
+        }
+        let quick = SyncCapacityFit.fit(plans: few, estimator: estimator, held: { heldMap[$0] ?? 0 }, freeBytes: tight)
+        XCTAssertEqual(quick.admitted, chosen.map(\.plan))
+        XCTAssertEqual(quick.deferred, deferred)
+        XCTAssertEqual(quick.estimate, estimator.estimate(plans: chosen, held: { heldMap[$0] ?? 0 }, freeBytes: tight))
+    }
 }

@@ -134,6 +134,9 @@ final class SessionRunner {
     var peerPlanned = false
     /// True once select() activated a grant in this round.
     var activated = false
+    /// Set when the statements named different active epochs with no pending activation (a narrowing by one side).
+    /// The two verdicts may then differ; `finish` reconciles them instead of failing the round.
+    var realigned = false
     var inFlight: WireUUID?
     var sent: [WireUUID: SyncReceiptOutcome] = [:]
     var received: [WireUUID: SyncReceiptOutcome] = [:]
@@ -336,7 +339,14 @@ final class SessionRunner {
     private func finish(_ epoch: WireUUID) async throws {
         event(.phase(.finish))
         try await send(.done(epoch: epoch))
-        guard case .done(let e) = try await message(.done), e == epoch else { throw SessionStop.send(.protocolViolation) }
+        guard case .done(let e) = try await message(.done) else { throw SessionStop.send(.protocolViolation) }
+        if e != epoch {
+            // Only a narrowing judged differently by the two sides may end with different epochs (each judges coverage
+            // over its own documents). Both then revoke, so the pair agrees on «no active selection» in this same
+            // round instead of one side keeping an epoch the other dropped.
+            guard realigned else { throw SessionStop.send(.protocolViolation) }
+            if epoch != SyncIDs.none { try revokeLocally(epoch) }
+        }
         try store.recordContact(pin: peer, at: session.clock.now())
     }
 
@@ -623,8 +633,9 @@ final class SessionRunner {
                 // Mismatch without a pending activation: a narrowing by one side. The list covered by the other
                 // (each root listed there or inside its expansion here) wins; equal coverage picks the lower epoch;
                 // otherwise nothing is agreed. This round transfers nothing either way.
+                realigned = true
                 let mine = Self.effective(a)
-                let mineCovered = try covered(mine, by: t.roots), theirsCovered = try covered(t.roots, by: mine)
+                let mineCovered = try covered(mine, by: t.roots), theirsCovered = try peerCovered(t.roots, by: mine)
                 if mineCovered && (!theirsCovered || a.epoch < t.epoch) {
                     // Keep mine; the peer adopts it.
                 } else if theirsCovered {
@@ -714,12 +725,26 @@ final class SessionRunner {
     /// An adapter stops listing a deleted document, or one that left the shared selection (a Lienzo board moved under
     /// an unselected parent), under its roots; the deletion or exit must still be compared and sent (and the peer's
     /// revisions for it compared, not refused as outside the scope), on both sides of the pair.
+    ///
+    /// Review round 3: a deletion whose revision last acknowledged by this peer is an `exit` is left out. The document
+    /// left the pair's scope at that exit, so deleting the detached copy (or the original under its private parent)
+    /// stays local (RFC «Lienzo moves across grants», source only). The exit head itself stays in scope, so a later
+    /// move back into the selection still fast-forwards from it.
     func deletedShared() throws -> Set<WireUUID> {
         let rows = try store.sql.query("""
             SELECT a.doc AS doc FROM mochila_sync_acks a JOIN mochila_sync_heads h ON h.doc = a.doc
-            JOIN mochila_sync_revisions r ON r.doc = h.doc AND r.rev = h.rev WHERE a.peer = ? AND r.kind IN ('delete', 'exit')
+            JOIN mochila_sync_revisions r ON r.doc = h.doc AND r.rev = h.rev
+            LEFT JOIN mochila_sync_revisions k ON k.doc = a.doc AND k.rev = a.rev
+            WHERE a.peer = ? AND (r.kind = 'exit' OR (r.kind = 'delete' AND (k.kind IS NULL OR k.kind != 'exit')))
             """, [.text(peer.string)])
         return Set(rows.compactMap { $0.text("doc").flatMap(WireUUID.init) })
+    }
+
+    /// A deletion or exit recorded for a document the adapter never held (WIRE «Reconciliation» 1): only the engine
+    /// knows it. It is not «held outside the scope» for any peer.
+    func engineOnlyDeletion(_ doc: WireUUID) throws -> Bool {
+        guard let h = try store.heads(doc: doc).first, h.kind == .delete || h.kind == .exit else { return false }
+        return try adapter.title(doc: doc) == nil
     }
 
     /// Each root of `list` is named in `other`, recursive there whenever it is recursive here (a peer can never widen
@@ -727,6 +752,20 @@ final class SessionRunner {
     /// A recursive root is never judged through this device's own documents.
     func covered(_ list: [SyncMessage.SubscribeRoot], by other: [SyncMessage.SubscribeRoot]) throws -> Bool {
         try SyncScopeCoverage.covered(list, by: other, adapter: adapter)
+    }
+
+    /// `covered` for the peer's narrowed list: a non-recursive root naming a document this device has never held
+    /// (no engine head and not listed by the adapter) also counts. The peer created or received it inside the shared
+    /// roots after this device's last round with it, so only the peer can judge where it lies; adopting it never
+    /// widens what this device sends (it holds nothing under that root).
+    func peerCovered(_ list: [SyncMessage.SubscribeRoot], by other: [SyncMessage.SubscribeRoot]) throws -> Bool {
+        if try covered(list, by: other) { return true }
+        let docs = Set(try adapter.documents(in: other))
+        return try list.allSatisfy { r in
+            if Self.coveredByName([r], by: other) || (!r.recursive && docs.contains(r.id)) { return true }
+            guard !r.recursive else { return false }
+            return try store.heads(doc: r.id).isEmpty && !(try adapter.documents(in: [r]).contains(r.id))
+        }
     }
 
     static func coveredByName(_ list: [SyncMessage.SubscribeRoot], by other: [SyncMessage.SubscribeRoot]) -> Bool {
@@ -776,7 +815,16 @@ final class SessionRunner {
             guard count <= config.maxPeerEntries else { throw SessionStop.send(.protocolViolation) }
             for e in h.entries where theirHeads[e.doc] == nil {
                 // A document this device holds outside the scope is ignored: never compared, sent or accepted.
-                if !scopeDocs.contains(e.doc), try !store.heads(doc: e.doc).isEmpty { continue }
+                if !scopeDocs.contains(e.doc), try !store.heads(doc: e.doc).isEmpty {
+                    // Review round 3: a deletion this device recorded without ever holding the document (relayed by a
+                    // third device) is no held document. The peer advertises it inside the agreed roots, so it holds
+                    // that revision: recorded as acknowledged, the deletion joins this pair's scope from the next round
+                    // and is offered as a fast-forward instead of the peer's copy being refused every round.
+                    if try couldAdmitNew(e.doc), try engineOnlyDeletion(e.doc) {
+                        try store.setAcknowledgedHead(peer: peer, doc: e.doc, rev: e.rev)
+                    }
+                    continue
+                }
                 theirHeads[e.doc] = e
             }
             done = h.last
@@ -1024,7 +1072,15 @@ final class SessionRunner {
         var sizes: [SHA256Hex: Int] = [:]
         for p in peerPlans { for o in p.objects { sizes[o.hash] = o.bytes } }
         let free = try ctx.freeSpace.freeBytes()
-        let held = { (h: SHA256Hex) in self.heldBytes(h, sizes[h] ?? 0) }
+        // One lookup per unique hash for the whole capacity phase (the adapter's `holds` and the pending rows are
+        // database queries; the fit would otherwise repeat them per plan).
+        var memo: [SHA256Hex: Int] = [:]
+        let held = { (h: SHA256Hex) -> Int in
+            if let v = memo[h] { return v }
+            let v = self.heldBytes(h, sizes[h] ?? 0)
+            memo[h] = v
+            return v
+        }
         let local = ctx.estimator.estimate(plans: costs, held: held, freeBytes: free)
         deferred = local.ready ? [] : Set(SyncCapacityFit.fit(plans: costs, estimator: ctx.estimator, held: held, freeBytes: free).deferred)
         try await send(.capacity(local.capacity(epoch: epoch)))
@@ -1361,6 +1417,13 @@ final class SessionRunner {
     private func applyLocked(_ p: SyncMessage.Plan, _ staged: SyncStagedRevision, _ manifest: SyncManifest,
                              _ manifestBytes: Data, _ receipt: SyncStoredReceipt,
                              roots: [SyncMessage.SubscribeRoot]) throws -> SyncApplyOutcome {
+        // A deletion or exit names no root to recheck after the apply: the document must be in the pair scope captured
+        // for this round, and must not have left the selection here already (local head an exit). The peer can never
+        // trash or move a document that is outside the selection on this device (review round 3; RFC «Lienzo moves
+        // across grants», source only; PRD «Moving out», «Recheck authorization at commit»).
+        if manifest.root == nil, try !scopeDocs.contains(p.doc) || store.heads(doc: p.doc).first?.kind == .exit {
+            throw OutOfScope()
+        }
         // Whatever the adapter wrote before declining rolls back with the transaction (no partial publication).
         guard try adapter.apply(staged, expectedHead: p.base) == .applied else { throw NotApplied() }
         if manifest.root != nil, try !adapter.documents(in: roots).contains(p.doc) { throw OutOfScope() }

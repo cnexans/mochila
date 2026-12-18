@@ -19,6 +19,11 @@ public final class SyncPairingSession: SyncPairing {
     public let pairingWindow: SyncPairingWindow?
     private let now: @Sendable () -> Date
     private let random: (Int) -> Data
+    /// Default bound on one PAIR_* read that waits on the other device rather than its user (review round 3).
+    public static let stepTimeout: TimeInterval = 15
+    /// A peer that stalls mid-exchange fails the attempt with `SyncTransportError.timedOut` instead of leaving the
+    /// screen on «Conectando…» until the window expires. A PAIR_CONFIRM read waits on the other user (window-bounded).
+    public var stepTimeout: TimeInterval = SyncPairingSession.stepTimeout
 
     public init(app: String, installation: WireUUID, window: SyncPairingWindow? = nil,
                 now: @escaping @Sendable () -> Date = { Date() }, random: @escaping (Int) -> Data = SyncPairingRandom.bytes) {
@@ -48,7 +53,7 @@ public final class SyncPairingSession: SyncPairing {
         // throwaway installation UUID and its platform's generic name, never the device name or the stable installation
         // (security round 1). Its real PAIR_PEER follows both PAIR_CONFIRM(true) on the now authenticated channel.
         let anonymous = SyncPairMessage.peer(installation: .random(), name: Self.genericName(platform), platform: platform)
-        let exchange = Exchange(transport)
+        let exchange = Exchange(transport, stepTimeout: stepTimeout)
         // A device never pairs with its own key (a QR scanned on the device that shows it, or a loop back to itself).
         guard transport.peerPin != local.pin else { throw SyncPairingError.rejected }
         switch (transport.role, method) {
@@ -172,7 +177,7 @@ public final class SyncPairingSession: SyncPairing {
     /// Both sides send their user's decision, then read the other's; pairing succeeds only if both approved.
     private func finish(_ x: Exchange, approved: Bool, failure: SyncPairingError) async throws {
         try await x.send(.confirm(accepted: approved))
-        let other = try await x.expect("PAIR_CONFIRM") { if case .confirm(let a) = $0 { a } else { nil } }
+        let other = try await x.expect("PAIR_CONFIRM", user: true) { if case .confirm(let a) = $0 { a } else { nil } }
         guard approved, other else {
             x.transport.close()
             throw failure
@@ -199,8 +204,30 @@ final class Exchange {
     /// Frames received so far, well formed or not.
     private(set) var received = 0
 
-    init(_ transport: SyncTransport) {
+    let stepTimeout: TimeInterval
+
+    init(_ transport: SyncTransport, stepTimeout: TimeInterval = SyncPairingSession.stepTimeout) {
         self.transport = transport
+        self.stepTimeout = stepTimeout
+    }
+
+    /// One read bounded by `stepTimeout`: the watchdog closes the transport, which ends the pending read at once.
+    private func bounded() async throws -> SyncFrame? {
+        let fired = SyncPairingFlag()
+        let transport = transport, timeout = stepTimeout
+        let watchdog = Task {
+            try await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
+            fired.set()
+            transport.close()
+        }
+        defer { watchdog.cancel() }
+        let frame: SyncFrame?
+        do { frame = try await transport.receive() } catch {
+            if fired.value { throw SyncTransportError.timedOut }
+            throw error
+        }
+        if fired.value { throw SyncTransportError.timedOut }
+        return frame
     }
 
     func send(_ message: SyncPairMessage) async throws {
@@ -209,8 +236,8 @@ final class Exchange {
         try await transport.send(frame)
     }
 
-    func receive() async throws -> SyncPairMessage {
-        guard let frame = try await transport.receive() else {
+    func receive(user: Bool = false) async throws -> SyncPairMessage {
+        guard let frame = try await (user ? transport.receive() : bounded()) else {
             throw SyncPairingViolation(reason: "connection closed")
         }
         received += 1
@@ -225,8 +252,8 @@ final class Exchange {
         return message
     }
 
-    func expect<T>(_ type: String, _ extract: (SyncPairMessage) -> T?) async throws -> T {
-        let message = try await receive()
+    func expect<T>(_ type: String, user: Bool = false, _ extract: (SyncPairMessage) -> T?) async throws -> T {
+        let message = try await receive(user: user)
         guard let value = extract(message) else { throw try await fail(violation: "\(message.type) where \(type) was expected") }
         return value
     }
@@ -263,4 +290,12 @@ final class Exchange {
         case .protocolViolation: SyncPairingViolation(reason: "peer reported a protocol violation")
         }
     }
+}
+
+/// Set once by the pairing watchdog.
+final class SyncPairingFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var fired = false
+    func set() { lock.withLock { fired = true } }
+    var value: Bool { lock.withLock { fired } }
 }

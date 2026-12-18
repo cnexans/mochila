@@ -168,6 +168,8 @@ class SyncController(
     )
 
     private val lock = Any()
+    /** Bound on one machine-to-machine PAIR_* read (tests shorten it). */
+    internal var pairingStepMillis = SyncPairingSession.STEP_TIMEOUT_MILLIS
     private val flow = MutableStateFlow(SyncServiceState(consent = if (env.settings.consent()) SyncConsentState.ON else SyncConsentState.OFF, paused = env.settings.paused()))
     override val state: StateFlow<SyncServiceState> = flow.asStateFlow()
 
@@ -451,7 +453,11 @@ class SyncController(
         val failure = userError(summary.end, peer)
         synchronized(lock) { if (failure != null) deviceErrors[peer] = failure }
         refresh()
-        if (summary.end != SyncSessionSummary.End.Done) throw IllegalStateException("round ended: ${summary.end::class.simpleName}")
+        // A cancelled round (the user's «Cancelar», the peer's CANCEL or a revocation) is no failure to retry with
+        // backoff: its changes wait for the next trigger (review round 3).
+        if (summary.end != SyncSessionSummary.End.Done && summary.end != SyncSessionSummary.End.Cancelled) {
+            throw IllegalStateException("round ended: ${summary.end::class.simpleName}")
+        }
     }
 
 
@@ -643,18 +649,29 @@ class SyncController(
                     if (p.pin == r.identity.pin) return@launch fail(SyncUserError.Code.PAIRING_REJECTED, SELF_PAIRING)
                     if (p.expiresMillis?.let { env.nowMillis() >= it } == true) return@launch fail(SyncUserError.Code.PAIRING_EXPIRED)
                     val deadline = minOf(p.expiresMillis ?: Long.MAX_VALUE, env.nowMillis() + SyncPairingWindow.DURATION_MILLIS)
-                    var transport: SyncTransport? = null
-                    var used: SyncEndpoint? = null
-                    for (e in listOf(p.endpoint) + p.alternateEndpoints) {
-                        transport = runCatching { r.connector.connect(e, p.pin) }.getOrNull()
-                        if (transport != null) { used = e; break }
-                    }
-                    if (transport == null || used == null) return@launch fail(SyncUserError.Code.PEER_NOT_FOUND)
-                    // The whole exchange ends at the deadline: a peer that stalls never keeps this screen pairing.
-                    val done = withTimeoutOrNull((deadline - env.nowMillis()).coerceAtLeast(0)) { pair(r, transport, method, used, deadline); true }
-                    if (done == null) {
-                        transport.close()
-                        fail(SyncUserError.Code.PAIRING_EXPIRED)
+                    // A peer that stalls mid-exchange fails one attempt after the pairing step timeout (review round 3:
+                    // a scanner once stayed on «Conectando…» for two minutes); the scanner dials again while the QR is
+                    // valid, at most SCAN_ATTEMPTS times, then says the other device stopped answering.
+                    for (attempt in 1..SCAN_ATTEMPTS) {
+                        var transport: SyncTransport? = null
+                        var used: SyncEndpoint? = null
+                        for (e in listOf(p.endpoint) + p.alternateEndpoints) {
+                            transport = runCatching { r.connector.connect(e, p.pin) }.getOrNull()
+                            if (transport != null) { used = e; break }
+                        }
+                        if (transport == null || used == null) return@launch fail(SyncUserError.Code.PEER_NOT_FOUND)
+                        // The whole exchange ends at the deadline: a peer that stalls never keeps this screen pairing.
+                        val done = withTimeoutOrNull((deadline - env.nowMillis()).coerceAtLeast(0)) {
+                            pair(r, transport, method, used, deadline, retryStalled = attempt < SCAN_ATTEMPTS)
+                        }
+                        when (done) {
+                            null -> {
+                                transport.close()
+                                return@launch fail(SyncUserError.Code.PAIRING_EXPIRED)
+                            }
+                            true -> return@launch
+                            false -> if (env.nowMillis() >= deadline) return@launch fail(SyncUserError.Code.PAIRING_EXPIRED)
+                        }
                     }
                 }
             }
@@ -717,7 +734,7 @@ class SyncController(
         scope.launch {
             try {
                 val peer = withTimeoutOrNull((w.expiresMillis - env.nowMillis()).coerceAtLeast(0)) {
-                    SyncPairingSession(app, r.store.installation(), w, env.nowMillis)
+                    SyncPairingSession(app, r.store.installation(), w, env.nowMillis, stepTimeoutMillis = pairingStepMillis)
                         .pair(transport, SyncPairingMethod.ShowQr, r.identity, env.deviceName(), env.platform, delegate)
                 }
                 transport.close()
@@ -741,20 +758,30 @@ class SyncController(
         }
     }
 
+    /** False only when [retryStalled] and the peer stalled mid-exchange (the caller may dial again); true otherwise. */
     private suspend fun pair(
         r: Running, transport: SyncTransport, method: SyncPairingMethod, endpoint: SyncEndpoint,
-        deadline: Long = Long.MAX_VALUE,
-    ) {
+        deadline: Long = Long.MAX_VALUE, retryStalled: Boolean = false,
+    ): Boolean {
         try {
-            val peer = SyncPairingSession(app, r.store.installation(), null, env.nowMillis)
+            val peer = SyncPairingSession(app, r.store.installation(), null, env.nowMillis, stepTimeoutMillis = pairingStepMillis)
                 .pair(transport, method, r.identity, env.deviceName(), env.platform, delegate)
             transport.close()
             // Nothing is trusted after the deadline, even if the last frames arrived in time.
-            if (env.nowMillis() >= deadline) return fail(SyncUserError.Code.PAIRING_EXPIRED)
+            if (env.nowMillis() >= deadline) {
+                fail(SyncUserError.Code.PAIRING_EXPIRED)
+                return true
+            }
             paired(r, peer, endpoint, proposesAfterPairing(method))
+        } catch (e: dev.mochila.sync.SyncTransportException.TimedOut) {
+            transport.close()
+            env.diagnostics.record("pairing", "stalled" to dev.mochila.sync.SyncDiagnosticValue.Count(1))
+            if (retryStalled) return false
+            fail(SyncUserError.Code.PEER_NOT_FOUND, PAIRING_STALLED)
         } catch (e: Exception) {
             failed(e)
         }
+        return true
     }
 
     private fun paired(r: Running, peer: SyncPeer, endpoint: SyncEndpoint?, proposes: Boolean) {
@@ -1189,6 +1216,10 @@ class SyncController(
 
         /** Shown when the scanned QR is this device's own (its pin equals the local identity's). */
         const val SELF_PAIRING = "Este código es de este mismo dispositivo. Escanealo desde el otro dispositivo."
+        /** Shown when the other device stopped answering in the middle of pairing (each attempt bounded). */
+        const val PAIRING_STALLED = "El otro dispositivo dejó de responder durante la vinculación. Volvé a intentarlo con el código a la vista en ambos."
+        /** Connection attempts of a scanned QR when the other device stalls mid-exchange. */
+        const val SCAN_ATTEMPTS = 3
         /** How long code pairing waits before dialing again a device that refused the connection. */
         const val CODE_RETRY_MILLIS = 1_000L
         /**

@@ -63,16 +63,59 @@ public struct SyncCapacityFit: Equatable, Sendable {
     /// The estimate of the admitted plans.
     public var estimate: SyncCapacityEstimate
 
+    /// `held` is asked once per unique hash (it may be a database lookup and a file stat per call). With the default
+    /// estimator the fit is incremental: each plan adds its own delta to the running totals, so the cost grows with the
+    /// number of objects, not plans × admitted plans × objects (review round 3). Another estimator is re-run per plan
+    /// over the admitted ones, still with the memoized `held`.
     public static func fit(plans: [SyncPlanCost], estimator: SyncCapacityEstimator, held: (SHA256Hex) -> Int,
                            freeBytes: Int) -> SyncCapacityFit {
-        var chosen: [SyncPlanCost] = []
-        var deferred: [WireUUID] = []
-        for plan in plans {
-            let trial = estimator.estimate(plans: chosen + [plan], held: held, freeBytes: freeBytes)
-            if trial.ready { chosen.append(plan) } else { deferred.append(plan.plan) }
+        var memo: [SHA256Hex: Int] = [:]
+        func cached(_ h: SHA256Hex) -> Int {
+            if let v = memo[h] { return v }
+            let v = held(h)
+            memo[h] = v
+            return v
         }
-        return SyncCapacityFit(admitted: chosen.map(\.plan), deferred: deferred,
-                               estimate: estimator.estimate(plans: chosen, held: held, freeBytes: freeBytes))
+        guard let d = estimator as? SyncDefaultCapacityEstimator else {
+            var chosen: [SyncPlanCost] = []
+            var deferred: [WireUUID] = []
+            for plan in plans {
+                let trial = estimator.estimate(plans: chosen + [plan], held: cached, freeBytes: freeBytes)
+                if trial.ready { chosen.append(plan) } else { deferred.append(plan.plan) }
+            }
+            return SyncCapacityFit(admitted: chosen.map(\.plan), deferred: deferred,
+                                   estimate: estimator.estimate(plans: chosen, held: cached, freeBytes: freeBytes))
+        }
+        typealias Add = SyncDefaultCapacityEstimator
+        func missing(_ hash: SHA256Hex, _ bytes: Int) -> Int { max(0, bytes - max(0, cached(hash))) }
+        var announced: [SHA256Hex: Int] = [:]
+        var download = 0, scratch = 0, extra = 0
+        var admitted: [WireUUID] = [], deferred: [WireUUID] = []
+        var current = SyncCapacityEstimate(downloadBytes: 0, peakBytes: 0, freeBytes: max(0, freeBytes), measured: true)
+        for plan in plans {
+            guard let s = plan.apply.scratchBytes, let f = plan.apply.finalCopyBytes, let j = plan.apply.journalBytes else {
+                deferred.append(plan.plan) // An unmeasured plan makes any batch holding it unmeasured, never ready.
+                continue
+            }
+            var delta: [SHA256Hex: Int] = [:]
+            for o in plan.objects where o.bytes > max(delta[o.hash] ?? 0, announced[o.hash] ?? 0) { delta[o.hash] = o.bytes }
+            var tDownload = download
+            for (h, b) in delta { tDownload = Add.add(tDownload, missing(h, b) - missing(h, announced[h] ?? 0)) }
+            let tScratch = max(scratch, max(0, s)), tExtra = Add.add(extra, Add.add(max(0, f), max(0, j)))
+            let peak = Add.add(Add.add(tDownload, tScratch), Add.add(tExtra, max(0, d.safetyReserveBytes)))
+            let trial = SyncCapacityEstimate(downloadBytes: tDownload, peakBytes: peak, freeBytes: max(0, freeBytes), measured: true)
+            if trial.ready {
+                for (h, b) in delta { announced[h] = b }
+                download = tDownload
+                scratch = tScratch
+                extra = tExtra
+                admitted.append(plan.plan)
+                current = trial
+            } else {
+                deferred.append(plan.plan)
+            }
+        }
+        return SyncCapacityFit(admitted: admitted, deferred: deferred, estimate: current)
     }
 }
 

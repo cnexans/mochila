@@ -230,6 +230,26 @@ final class PairingTests: XCTestCase {
         XCTAssertThrowsError(try r2.get()) { XCTAssertEqual($0 as? SyncPairingError, .expired) }
     }
 
+    /// Review round 3: a QR side that stalls after the scanner's HELLO fails the attempt quickly instead of hanging.
+    func testAStalledExchangeFailsTheAttemptAfterTheStepTimeout() async throws {
+        let (a, b) = (try Side(), try Side())
+        let window = SyncPairingWindow(app: "libreta")
+        let (ti, tr) = SyncMemoryTransport.pair(initiatorPin: a.identity.pin, responderPin: b.identity.pin)
+        let session = SyncPairingSession(app: "libreta", installation: a.installation)
+        session.stepTimeout = 0.3
+        let started = Date()
+        do {
+            _ = try await session.pair(over: ti, method: qr(b, window), local: a.identity, deviceName: "iPad", platform: .ipad,
+                                       delegate: a.screen)
+            XCTFail("paired with a peer that never answered")
+        } catch {
+            XCTAssertEqual(error as? SyncTransportError, .timedOut)
+        }
+        XCTAssertLessThan(Date().timeIntervalSince(started), 5)
+        let hello = try await tr.receive()
+        XCTAssertNotNil(hello, "the HELLO left; the peer just never answered")
+    }
+
     func testScannerSendsNoChallengeToAKeyThatIsNotTheQRFingerprint() async throws {
         let (a, b, attacker) = (try Side(), try Side(), try Side())
         let window = SyncPairingWindow(app: "libreta")

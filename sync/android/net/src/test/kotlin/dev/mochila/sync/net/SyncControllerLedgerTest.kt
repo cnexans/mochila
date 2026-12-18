@@ -48,6 +48,8 @@ class SyncControllerLedgerTest {
         val identity: SyncLocalIdentity = SyncCertificate.selfSigned(SyncCertificate.generate())
         val connector = lan.connector(identity.pin)
         val free = FixedFreeSpace(10_000_000_000)
+        /** [free] behind an optional delay per check (the receiver checks before every WANT): slows a transfer down. */
+        @Volatile var freeDelayMillis = 0L
         val diagnostics = dev.mochila.sync.SyncDiagnostics()
         val controller = SyncController(
             "fake",
@@ -59,7 +61,12 @@ class SyncControllerLedgerTest {
                 identity = { identity },
                 connector = { connector },
                 discovery = { SyncMemoryDiscovery(dns) as SyncDiscovery },
-                freeSpace = free,
+                freeSpace = object : dev.mochila.sync.SyncFreeSpaceProvider {
+                    override fun freeBytes(): Long {
+                        freeDelayMillis.takeIf { it > 0 }?.let { Thread.sleep(it) }
+                        return free.freeBytes()
+                    }
+                },
                 stagingDirectory = { File(dir, "staging") },
                 deviceName = { name },
                 localEndpoints = { port -> listOf(SyncEndpoint("127.0.0.1", port)) },
@@ -107,6 +114,45 @@ class SyncControllerLedgerTest {
         waitUntil("incoming proposal") { phone.state.proposals.any { it.peer == macPin && it.incoming.isNotEmpty() } }
         phone.controller.perform(SyncServiceAction.ApproveSelection(macPin))
         waitUntil("documents received", 20_000) { phone.adapter.allDocs() == docs.sorted() }
+    }
+
+    /** Review round 3, Swift twin `testCancelSyncMidTransferCommitsNothingAndTheRetryCompletesOnce`. */
+    @Test
+    fun cancelSyncMidTransferCommitsNothingAndTheRetryCompletesOnce() = runBlocking {
+        val mac = RealSide("Mac")
+        val phone = RealSide("Pixel")
+        val doc = WireUuid.random()
+        mac.adapter.createDoc(doc, "Fotos")
+        for (i in 0 until 12) mac.adapter.addImage(doc, WireUuid.random(), ByteArray(1_000_000) { i.toByte() })
+        val (macPin, phonePin) = pair(mac, phone)
+        phone.freeDelayMillis = 150
+        if (mac.state.proposals.none { it.peer == phonePin }) mac.controller.perform(SyncServiceAction.EditSelection(phonePin))
+        mac.controller.perform(SyncServiceAction.ToggleSelection(phonePin, doc, incoming = false))
+        mac.controller.perform(SyncServiceAction.ApproveSelection(phonePin))
+        waitUntil("incoming proposal") { phone.state.proposals.any { it.peer == macPin && it.incoming.isNotEmpty() } }
+        phone.controller.perform(SyncServiceAction.ApproveSelection(macPin))
+        waitUntil("transfer under way", 20_000) {
+            (phone.state.devices.firstOrNull()?.status as? SyncDeviceSummary.Status.Syncing)?.let { it.bytes > 0 } == true
+        }
+        phone.controller.perform(SyncServiceAction.CancelSync(macPin))
+        try {
+            waitUntil("cancelled round", 20_000) { phone.diagnostics.recent.any { it.startsWith("sync session ") && "end=cancelled" in it } }
+        } catch (e: AssertionError) {
+            System.err.println("PHONE\n" + phone.diagnostics.recent.joinToString("\n") + "\nMAC\n" + mac.diagnostics.recent.joinToString("\n"))
+            throw e
+        }
+        assertTrue("no partial commit", doc !in phone.adapter.allDocs())
+        assertEquals(0, phone.adapter.totalApplies())
+        // No automatic retry undoes the user's cancel: the changes wait for the next trigger.
+        Thread.sleep(1_500)
+        assertTrue("no automatic retry after «Cancelar»", doc !in phone.adapter.allDocs())
+
+        phone.freeDelayMillis = 0
+        phone.controller.perform(SyncServiceAction.SyncNow(macPin))
+        waitUntil("document after the retry", 30_000) { doc in phone.adapter.allDocs() }
+        val head = mac.store.heads(doc).first()
+        assertEquals("one copy, applied once", 1, phone.adapter.applyCount(doc, head.rev))
+        assertEquals(listOf(doc), phone.adapter.allDocs())
     }
 
     /** Swift twin `testExpiredTrashIsPurgedByTheControllerAndLeavesThePapelera` (fix round 2). */

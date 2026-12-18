@@ -69,12 +69,15 @@ final class Device {
     let discovery: SyncMemoryDiscovery
     let identity = CountingIdentity()
     let free = SyncFixedFreeSpace(bytes: 10_000_000_000)
+    /// `free` behind an optional delay per check (the receiver checks before every WANT): slows a transfer down.
+    let slow: SlowFreeSpace
     var connectors: [RecordingConnector] = []
     let controller: SyncController
     var committed: [WireUUID] = []
 
     init(name: String, network: SyncMemoryDiscoveryNetwork, library: WireUUID, peerEndpoint: SyncEndpoint? = nil,
          decisionTimeout: TimeInterval = 100, awaitingRoundInterval: TimeInterval = 0) throws {
+        slow = SlowFreeSpace(base: free)
         directory = FileManager.default.temporaryDirectory.appendingPathComponent("sync-controller-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let sql = try SyncSQLiteConnection(path: directory.appendingPathComponent("library.sqlite").path)
@@ -91,7 +94,7 @@ final class Device {
                 connectors.append(c)
                 return c
             },
-            freeSpace: free, estimator: SyncDefaultCapacityEstimator(safetyReserveBytes: 0),
+            freeSpace: slow, estimator: SyncDefaultCapacityEstimator(safetyReserveBytes: 0),
             stagingDirectory: directory.appendingPathComponent("staging"),
             lifecycle: SyncLifecycleConfiguration(app: "fake", debounce: 0.05),
             qrEndpoint: { SyncEndpoint(host: "127.0.0.1", port: $0) }, changePollInterval: 0.1)
@@ -112,6 +115,22 @@ final class Device {
         controller.setActive(false)
         connectorsBox().forEach { $0.base.stopListening() }
         try? FileManager.default.removeItem(at: directory)
+    }
+}
+
+final class SlowFreeSpace: SyncFreeSpaceProvider, @unchecked Sendable {
+    let base: SyncFixedFreeSpace
+    private let lock = NSLock()
+    private var pause: TimeInterval = 0
+    init(base: SyncFixedFreeSpace) { self.base = base }
+    var delay: TimeInterval {
+        get { lock.withLock { pause } }
+        set { lock.withLock { pause = newValue } }
+    }
+    func freeBytes() throws -> Int {
+        let d = delay
+        if d > 0 { Thread.sleep(forTimeInterval: d) }
+        return try base.freeBytes()
     }
 }
 
@@ -388,6 +407,64 @@ final class SyncControllerTests: XCTestCase {
         await pad.controller.perform(.forget(peer: macPin))
         XCTAssertTrue(pad.controller.state.devices.isEmpty)
         XCTAssertEqual(try pad.adapter.allDocs(), [doc], "forgetting keeps received content")
+    }
+
+    /// Review round 3 (PRD «Cancellation…»): «Cancelar» on the real controller during DATA ends the round cancelled,
+    /// commits nothing on the receiver, and the next round completes the document exactly once.
+    func testCancelSyncMidTransferCommitsNothingAndTheRetryCompletesOnce() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let mac = try device("Mac", network), pad = try device("iPad", network)
+        let doc = WireUUID.random()
+        try mac.adapter.createDoc(doc, title: "Fotos")
+        for i in 0..<12 { try mac.adapter.addImage(doc, image: .random(), bytes: Data(repeating: UInt8(i), count: 1_000_000)) }
+        for d in [mac, pad] {
+            d.controller.setActive(true)
+            await d.controller.perform(.setEnabled(true))
+        }
+        await mac.controller.perform(.startPairing(.showQR))
+        try await eventually("QR") { if case .showingQR = mac.controller.state.pairing { true } else { false } }
+        guard case .showingQR(let text, _) = mac.controller.state.pairing else { return XCTFail() }
+        await pad.controller.perform(.startPairing(.scannedQR(try SyncPairingURI.decode(text, app: "fake"))))
+        try await approveBoth(mac, pad)
+        try await eventually("paired") {
+            if case .paired = mac.controller.state.pairing, case .paired = pad.controller.state.pairing { true } else { false }
+        }
+        let padPin = mac.controller.state.devices[0].pin, macPin = pad.controller.state.devices[0].pin
+        // Each WANT on the iPad waits 150 ms for its free-space check: the transfer takes about two seconds.
+        pad.slow.delay = 0.15
+        await mac.controller.perform(.toggleSelection(peer: padPin, item: doc, incoming: false))
+        await mac.controller.perform(.approveSelection(peer: padPin))
+        try await eventually("incoming proposal") { pad.controller.state.proposals.contains { $0.peer == macPin && !$0.incoming.isEmpty } }
+        await pad.controller.perform(.approveSelection(peer: macPin))
+        var seen: [String] = []
+        do {
+            try await eventually("transfer under way", timeout: 20) {
+                let status = pad.controller.state.devices.first?.status
+                if seen.last != "\(String(describing: status))" { seen.append("\(String(describing: status))") }
+                if case .syncing(let bytes, _) = status { return bytes > 0 } else { return false }
+            }
+        } catch {
+            print("PAD STATUSES \(seen)\nPAD\n" + pad.controller.diagnosticsLines.joined(separator: "\n")
+                  + "\nMAC\n" + mac.controller.diagnosticsLines.joined(separator: "\n"))
+            throw error
+        }
+        await pad.controller.perform(.cancelSync(peer: macPin))
+        try await eventually("cancelled round", timeout: 20) {
+            pad.controller.diagnosticsLines.contains { $0.hasPrefix("sync session peer=") && $0.contains("end=cancelled") }
+        }
+        XCTAssertFalse(try pad.adapter.allDocs().contains(doc), "no partial commit")
+        XCTAssertEqual(try pad.adapter.totalApplies(), 0)
+        XCTAssertFalse(pad.committed.contains(doc))
+        // No automatic retry undoes the user's cancel: the changes wait for the next trigger.
+        try await Task.sleep(nanoseconds: 1_500_000_000)
+        XCTAssertFalse(try pad.adapter.allDocs().contains(doc), "no automatic retry after «Cancelar»")
+
+        pad.slow.delay = 0
+        await pad.controller.perform(.syncNow(peer: macPin))
+        try await eventually("document after the retry", timeout: 30) { (try? pad.adapter.allDocs().contains(doc)) == true }
+        let head = try XCTUnwrap(try SQLSyncStore(sql: mac.sql).heads(doc: doc).first)
+        XCTAssertEqual(try pad.adapter.applyCount(doc: doc, rev: head.rev), 1, "one copy, applied once")
+        XCTAssertEqual(try pad.adapter.allDocs(), [doc])
     }
 
     /// e2e harness substitute: with no discovery between the two (separate mDNS networks, like emulators behind NAT),

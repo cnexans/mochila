@@ -152,6 +152,8 @@ internal class SessionRunner(
     private var peerPlanned = false
     /** True once select() activated a grant in this round. */
     private var activated = false
+    /** Set when the statements named different active epochs with no pending activation (twin of SessionEngine.swift). */
+    private var realigned = false
     private var inFlight: WireUuid? = null
     private val sent = LinkedHashMap<WireUuid, SyncReceiptOutcome>()
     private val received = LinkedHashMap<WireUuid, SyncReceiptOutcome>()
@@ -319,10 +321,13 @@ internal class SessionRunner(
             }
             SyncSession.End -> throw SessionStop.Transport("closed")
             is SyncFrameException -> throw bad
+            // A stop (the user's «Cancelar» through cancelSignal) before the generic Exception case: SessionStop is
+            // an Exception, so the cancel used to end the round as a transport failure, which the lifecycle retried
+            // at once (review round 3).
+            is SessionStop -> throw item
             is SyncTransportException -> throw SessionStop.Transport(item.message ?: "receive")
             is Exception -> throw SessionStop.Transport("receive")
             Timeout -> throw SessionStop.TimedOut()
-            is SessionStop -> throw item
             else -> throw bad
         }
     }
@@ -391,7 +396,12 @@ internal class SessionRunner(
         event(SyncSessionEvent.Phase(SyncSessionPhase.FINISH))
         send(SyncMessage.Done(epoch))
         val done = message(SyncSessionState.DONE) as? SyncMessage.Done
-        if (done == null || done.epoch != epoch) throw SessionStop.Send(SyncErrorCode.PROTOCOL)
+        if (done == null) throw SessionStop.Send(SyncErrorCode.PROTOCOL)
+        if (done.epoch != epoch) {
+            // Only a narrowing judged differently by the two sides may end with different epochs; both then revoke.
+            if (!realigned) throw SessionStop.Send(SyncErrorCode.PROTOCOL)
+            if (epoch != SyncIds.NONE) revokeLocally(epoch)
+        }
         store.recordContact(peer, session.clock.nowMillis())
     }
 
@@ -649,11 +659,38 @@ internal class SessionRunner(
      * for it compared, not refused as outside the scope), on both sides of the pair (twin of SessionEngine.swift).
      */
     internal fun deletedShared(): Set<WireUuid> = store.sql.query(
+        // Review round 3: a deletion whose revision last acknowledged by this peer is an exit stays local (the document
+        // left the pair's scope at that exit); the exit head itself stays in scope so a move back fast-forwards from it.
         "SELECT a.doc AS doc FROM mochila_sync_acks a JOIN mochila_sync_heads h ON h.doc = a.doc " +
-            "JOIN mochila_sync_revisions r ON r.doc = h.doc AND r.rev = h.rev WHERE a.peer = ? AND r.kind IN ('delete', 'exit')",
+            "JOIN mochila_sync_revisions r ON r.doc = h.doc AND r.rev = h.rev " +
+            "LEFT JOIN mochila_sync_revisions k ON k.doc = a.doc AND k.rev = a.rev " +
+            "WHERE a.peer = ? AND (r.kind = 'exit' OR (r.kind = 'delete' AND (k.kind IS NULL OR k.kind != 'exit')))",
         listOf(SyncSqlValue.Text(peer.value)),
     ).mapNotNull { it.text("doc")?.let(WireUuid::parse) }.toSet()
 
+    /** A deletion or exit recorded for a document the adapter never held: only the engine knows it (twin of Swift). */
+    private fun engineOnlyDeletion(doc: WireUuid): Boolean {
+        val h = store.heads(doc).firstOrNull() ?: return false
+        if (h.kind != SyncHeadKind.DELETE && h.kind != SyncHeadKind.EXIT) return false
+        return adapter.title(doc) == null
+    }
+
+
+    /**
+     * [SyncScopeCoverage.covered] for the peer's narrowed list: a non-recursive root naming a document this device has
+     * never held (no engine head and not listed by the adapter) also counts; only the peer can judge where it lies.
+     */
+    private fun peerCovered(list: List<SyncMessage.SubscribeRoot>, other: List<SyncMessage.SubscribeRoot>): Boolean {
+        if (SyncScopeCoverage.covered(list, other, adapter)) return true
+        val docs = adapter.documents(other).toSet()
+        return list.all { r ->
+            when {
+                coveredByName(listOf(r), other) || (!r.recursive && r.id in docs) -> true
+                r.recursive -> false
+                else -> store.heads(r.id).isEmpty() && r.id !in adapter.documents(listOf(r))
+            }
+        }
+    }
 
     private suspend fun select(): Boolean {
         val grants = store.grants(peer)
@@ -682,11 +719,12 @@ internal class SessionRunner(
                 }
                 a0 != null && (theirs.approved == a0.epoch || theirs.proposal?.first == a0.epoch) -> proceed = true
                 a0 != null -> {
+                    realigned = true
                     val mine = effective(a0)
                     fun covered(list: List<SyncMessage.SubscribeRoot>, other: List<SyncMessage.SubscribeRoot>): Boolean =
                         SyncScopeCoverage.covered(list, other, adapter)
                     val mineCovered = covered(mine, t.second)
-                    val theirsCovered = covered(t.second, mine)
+                    val theirsCovered = peerCovered(t.second, mine)
                     if (mineCovered && (!theirsCovered || a0.epoch < t.first)) {
                         // Keep mine; the peer adopts it.
                     } else if (theirsCovered) {
@@ -809,7 +847,12 @@ internal class SessionRunner(
             if (count > config.maxPeerEntries) throw SessionStop.Send(SyncErrorCode.PROTOCOL)
             for (e in h.entries) {
                 if (theirHeads.containsKey(e.doc)) continue
-                if (e.doc !in scopeDocs && store.heads(e.doc).isNotEmpty()) continue
+                if (e.doc !in scopeDocs && store.heads(e.doc).isNotEmpty()) {
+                    // Review round 3: a deletion recorded without ever holding the document is no held document; the
+                    // peer holds the advertised revision, so the deletion joins this pair's scope from the next round.
+                    if (couldAdmitNew(e.doc) && engineOnlyDeletion(e.doc)) store.setAcknowledgedHead(peer, e.doc, e.rev)
+                    continue
+                }
                 theirHeads[e.doc] = e
             }
             done = h.last
@@ -1024,7 +1067,9 @@ internal class SessionRunner(
         val sizes = HashMap<Sha256Hex, Long>()
         peerPlans.forEach { p -> p.objects.forEach { sizes[it.hash] = it.bytes } }
         val free = ctx.freeSpace.freeBytes()
-        val held = { h: Sha256Hex -> heldBytes(h, sizes[h] ?: 0) }
+        // One lookup per unique hash for the whole capacity phase (the adapter's holds and the pending rows are queries).
+        val memo = HashMap<Sha256Hex, Long>()
+        val held = { h: Sha256Hex -> memo.getOrPut(h) { heldBytes(h, sizes[h] ?: 0) } }
         val local = ctx.estimator.estimate(costs, held, free)
         deferred = if (local.ready) emptySet() else SyncCapacityFit.fit(costs, ctx.estimator, held, free).deferred.toSet()
         send(local.capacity(epoch))
@@ -1267,6 +1312,11 @@ internal class SessionRunner(
                     // Documents a local edit already changed since the capture are never recorded as side effects.
                     val edited = dirty.filter { !onlySideEffects(it) }.toSet()
                     val before = adapter.generation()
+                    // A deletion or exit names no root to recheck after the apply: the document must be in this round's
+                    // pair scope and must not have left the selection here already (review round 3).
+                    if (manifest.root == null && (p.doc !in scopeDocs || store.heads(p.doc).firstOrNull()?.kind == SyncHeadKind.EXIT)) {
+                        throw OutOfScope()
+                    }
                     // Whatever the adapter wrote before declining rolls back with the transaction (no partial publication).
                     if (adapter.apply(staged, p.base) != SyncApplyOutcome.APPLIED) throw NotApplied()
                     // Read the feed before the generation: reading it may mark documents under a new generation (a
