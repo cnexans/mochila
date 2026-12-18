@@ -33,9 +33,14 @@ tasks.test {
     val conformanceDir = rootProject.projectDir.resolve("../conformance").canonicalFile
     systemProperty("libreta.conformance.dir", conformanceDir.path)
     inputs.dir(conformanceDir).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("conformance")
-    System.getenv("LIBRETA_CLI")?.takeIf { it.isNotEmpty() && file(it).isFile }?.let {
-        systemProperty("libreta.cli", it)
-        inputs.file(it).withPropertyName("libretaCli")
+    val cli = System.getenv("LIBRETA_CLI")?.takeIf { it.isNotEmpty() && file(it).isFile }
+    if (cli != null) {
+        systemProperty("libreta.cli", cli)
+        inputs.file(cli).withPropertyName("libretaCli")
+    } else {
+        // Without the Swift CLI every SyncInteropTest case only skips. Leaving the class out keeps a CLI-less run
+        // (sync-conformance, sync-test) from replacing the report `make sync-interop` checked with 7 skips.
+        filter.excludeTestsMatching("dev.libreta.sync.SyncInteropTest")
     }
     environment("LIBRETA_HOME", temporaryDir.resolve("home").path)
     testLogging {

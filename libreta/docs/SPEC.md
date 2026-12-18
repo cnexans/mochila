@@ -33,7 +33,7 @@ Kotlin port of the core, a shared conformance corpus run by both, Makefile with 
   Lienzo), `:app` (Compose Material 3). Intent filters: open/share `.libreta`, PDF, images.
 - `conformance/`: JSON fixtures (input → expected output) run by Swift `ConformanceTests` and Kotlin `:core:test` (+ an
   on-device run). Every behavior that both cores implement is pinned here first.
-- CLI `libreta` (macOS only, not for agents): `libreta list|show|new|import|export|render|undo-log --json`, used by tests and
+- CLI `libreta` (macOS only, not for agents): `libreta list|show|new|mv|rm|restore|import|export|render|undo-log --json`, used by tests and
   power users. Exit codes like Lienzo's (0 ok, 2 usage, 3 not found, 4 invalid input, 5 io).
 - Library location: macOS/iPad `Application Support/Libreta`, Android `filesDir/libreta`; `LIBRETA_HOME` overrides (tests always
   use a temp dir). SQLite WAL, `PRAGMA foreign_keys=ON`, migrations versioned, `integrity_check` in tests.

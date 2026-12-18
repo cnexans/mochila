@@ -67,6 +67,16 @@ PAIRS: dict[str, tuple[str, str]] = {
     "android-android": ("android", "android2"),
 }
 DIRECTIONS = ("ab", "ba")
+# Opt-in relay runs (not in the default --pairs): A↔B and B↔C are paired, A and C never are. A's document reaches C
+# through B's own grant, and an edit on C reaches A through B (PRD «A → B → C then C → A», MANUAL-DEVICE-TESTS 10).
+# Only Bonjour sides for now: the third device needs no bridge.
+CHAINS: dict[str, tuple[str, str, str]] = {
+    "chain-ipad-ipad-mac": ("ipad", "ipad2", "mac"),
+}
+
+
+def roles_of(name: str) -> tuple[str, ...]:
+    return CHAINS.get(name) or PAIRS[name]
 
 
 def platform_of(role: str) -> str:
@@ -168,7 +178,7 @@ class SideNet:
         return platform_of(self.role)
 
 
-def assign_network(roles: tuple[str, str], base_port: int, serials: dict[str, str] | None = None) -> dict[str, SideNet]:
+def assign_network(roles: tuple[str, ...], base_port: int, serials: dict[str, str] | None = None) -> dict[str, SideNet]:
     """Distinct fixed listener ports per side (the Mac and the iOS simulators share one network stack) and a host
     forward port for every Android side."""
     out = {}
@@ -241,6 +251,11 @@ def host_names() -> list[str]:
     return out
 
 
+# The name the e2e Mac app gives its peers (Debug hook MOCHILA_SYNC_DEVICE_NAME): artifacts are kept next to the docs
+# of a public repository, so the iPad and Android screenshots must not show this Mac's computer name.
+E2E_MAC_NAME = "Mac de prueba"
+
+
 def redact_names(text: str) -> str:
     for name in sorted(_NAMES, key=len, reverse=True):
         text = text.replace(name, "<device>")
@@ -273,11 +288,12 @@ def _digest(*parts) -> str:
 
 
 def libreta_summary(db_path: Path, title: str) -> dict | None:
-    """A notebook as content: live pages in order, and per page the sorted digests of its elements (kind, data,
-    stroke bytes). Local IDs and timestamps differ between libraries and are left out."""
+    """A notebook as content: live pages in order, per page the sorted digests of its elements (kind, data, stroke
+    bytes), and its placement (the title of its folder, None at the root). Local IDs and timestamps differ between
+    libraries and are left out."""
     db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     try:
-        row = db.execute("SELECT id FROM notebooks WHERE title = ? AND deleted_at IS NULL", (title,)).fetchone()
+        row = db.execute("SELECT id, folder_id FROM notebooks WHERE title = ? AND deleted_at IS NULL", (title,)).fetchone()
         if not row:
             return None
         pages = [r[0] for r in db.execute(
@@ -286,7 +302,41 @@ def libreta_summary(db_path: Path, title: str) -> dict | None:
         for page in pages:
             rows = db.execute("SELECT kind, data_json, stroke_blob FROM elements WHERE page_id = ?", (page,)).fetchall()
             elements.append(sorted(_digest(k, _strip_ids(d), b or b"") for k, d, b in rows))
-        return {"title": title, "pages": len(pages), "elements": elements}
+        return {"title": title, "pages": len(pages), "elements": elements, "folder": _folder_title(db, row[1])}
+    finally:
+        db.close()
+
+
+def _folder_title(db: sqlite3.Connection, folder_id: str | None) -> str | None:
+    if not folder_id:
+        return None
+    f = db.execute("SELECT title FROM folders WHERE id = ? AND deleted_at IS NULL", (folder_id,)).fetchone()
+    return f[0] if f else "<missing>"
+
+
+def libreta_placement(db_path: Path, titles: list[str]) -> dict[str, str | None]:
+    """RFC «Adapter obligations» / WIRE «Placement»: for each live folder or notebook named in `titles`, the title of
+    its parent folder (None at the library root, «<missing>» when the parent is not live, «<absent>» when the item is
+    not live)."""
+    db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    try:
+        out: dict[str, str | None] = {}
+        for t in titles:
+            row = (db.execute("SELECT folder_id FROM notebooks WHERE title = ? AND deleted_at IS NULL", (t,)).fetchone()
+                   or db.execute("SELECT parent_id FROM folders WHERE title = ? AND deleted_at IS NULL", (t,)).fetchone())
+            out[t] = _folder_title(db, row[0]) if row else "<absent>"
+        return out
+    finally:
+        db.close()
+
+
+def trashed_notebook(db_path: Path, title: str) -> bool:
+    """Whether the notebook `title` sits in Libreta's «Papelera» (a row with `deleted_at` set) and has no live copy."""
+    db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    try:
+        live = db.execute("SELECT 1 FROM notebooks WHERE title = ? AND deleted_at IS NULL", (title,)).fetchone()
+        gone = db.execute("SELECT 1 FROM notebooks WHERE title = ? AND deleted_at IS NOT NULL", (title,)).fetchone()
+        return live is None and gone is not None
     finally:
         db.close()
 
@@ -707,14 +757,40 @@ class AdbSide(Side):
 
     def start(self, config):
         self._run_as(f"rm -rf {self.DIR}", check=False)
-        self._put("config.json", json.dumps(dict(config, diagnostics=f"{self.DIR}/diagnostics.log")).encode())
+        self.config = dict(config, diagnostics=f"{self.DIR}/diagnostics.log")
+        self._put("config.json", json.dumps(self.config).encode())
         self._adb("forward", f"tcp:{self.net.forward_port}", f"tcp:{self.net.listen_port}")
+        self._spawn()
+        self._wait(f"{self.DIR}/ready.json", 300, "the instrumentation did not start (see devices/*/driver.log)")
+
+    def _spawn(self):
         log = self.artifacts / "devices" / self.role
         log.mkdir(parents=True, exist_ok=True)
         cmd = self.driver + ["session", self.app.name, self.net.serial, str(log)]
-        with (log / "driver.log").open("w") as out:
+        with (log / "driver.log").open("a") as out:
             self.proc = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
-        self._wait(f"{self.DIR}/ready.json", 300, "the instrumentation did not start (see devices/*/driver.log)")
+
+    def _relaunch(self, seq: int, timeout: float) -> dict:
+        """A real app restart, which the instrumentation cannot do from inside the app's process: «quit» ends the
+        session (the activity closes), `am force-stop` ends the process, and a new instrumentation session starts the
+        app again on the same library (only the exchange files of the old session are removed). The new session reads
+        its first command from `firstSeq`, so the step numbering goes on."""
+        self._put(f"cmd-{seq}.json", json.dumps({"seq": seq, "step": "quit", "args": {}, "timeout": 30}).encode())
+        self._wait(f"{self.DIR}/done-{seq}.json", 60, "no answer to «quit» before the restart")
+        if self.proc:
+            try:
+                self.proc.wait(60)
+            except subprocess.TimeoutExpired:
+                os.killpg(self.proc.pid, 15)
+        self._adb("shell", "am", "force-stop", self.app.android_package)
+        self._run_as(f"rm -f {self.DIR}/ready.json {self.DIR}/cmd-*.json {self.DIR}/done-*.json")
+        self.config = dict(self.config or {}, firstSeq=seq + 1)
+        self._put("config.json", json.dumps(self.config).encode())
+        self._spawn()
+        ready = self._wait(f"{self.DIR}/ready.json", min(timeout, 300), "the app did not come back after the restart")
+        if not ready.get("ok", True):
+            raise HarnessError(f"the app did not come back after the restart: {ready.get('error')}", self.label, "relaunch")
+        return {"seq": seq, "step": "relaunch", "ok": True, "out": {"restarted": True}}
 
     def _wait(self, path, timeout, what) -> dict:
         end = time.monotonic() + timeout
@@ -731,6 +807,8 @@ class AdbSide(Side):
         raise HarnessError(f"{what}: timed out after {int(timeout)} s", self.label)
 
     def _exchange(self, cmd, timeout):
+        if cmd["step"] == "relaunch":
+            return self._relaunch(cmd["seq"], timeout)
         self._put(f"cmd-{cmd['seq']}.json", json.dumps(cmd).encode())
         return self._wait(f"{self.DIR}/done-{cmd['seq']}.json", timeout, f"no answer to step {cmd['step']}")
 
@@ -986,7 +1064,10 @@ def sync_round(ctx: Ctx, initiator: Side, label: str) -> int | None:
     return document_bytes(initiator.diagnostics())
 
 
-def pair(ctx: Ctx):
+def pair(ctx: Ctx, known: dict[str, set[str]] | None = None):
+    """Pairs ctx.a (shows the QR, proposes) with ctx.b. `known`: pins a side was already paired with before (the
+    middle device of a chain); the check is then that each side gained exactly one new device."""
+    known = known or {}
     a, b = ctx.a, ctx.b
     both(lambda: a.send("enable"), lambda: b.send("enable"))
     # QR by default; `--pairing code` compares codes (on in the apps since 2026-12-17) where discovery reaches both.
@@ -1006,9 +1087,11 @@ def pair(ctx: Ctx):
         b.send("injectQR", {"payload": rewritten})
     ra, rb = both(lambda: a.send("confirm", {"accept": True}, ctx.timeout), lambda: b.send("confirm", {"accept": True}, ctx.timeout))
     pa, pb = a.send("peers"), b.send("peers")
-    ctx.check("paired: each side lists exactly one device", len(pa.get("pins", [])) == 1 and len(pb.get("pins", [])) == 1,
-              f"A lists {len(pa.get('pins', []))}, B lists {len(pb.get('pins', []))}", b.label, "peers")
-    ctx.peer_of = {a.role: pa["pins"][0], b.role: pb["pins"][0]}
+    new_a = [p for p in pa.get("pins", []) if p not in known.get(a.role, set())]
+    new_b = [p for p in pb.get("pins", []) if p not in known.get(b.role, set())]
+    ctx.check("paired: each side lists exactly one " + ("new device" if known else "device"),
+              len(new_a) == 1 and len(new_b) == 1, f"A lists {len(new_a)} new, B lists {len(new_b)} new", b.label, "peers")
+    ctx.peer_of = {a.role: new_a[0], b.role: new_b[0]}
     # Each side lists the other's pin: the same pin on both means the two devices share one sync identity (e.g. two
     # emulator clones that kept one AndroidKeyStore key); nothing can sync then, so stop here with that reason.
     ctx.check("paired: the two sides have different sync identities", ctx.peer_of[a.role] != ctx.peer_of[b.role],
@@ -1119,9 +1202,51 @@ def scenario(ctx: Ctx):
     if app == "lienzo":
         lienzo_scenarios(ctx, titles)
         trash_scenario(ctx, titles)
+    else:
+        libreta_folder_scenario(ctx)
 
     conflict_scenario(ctx)
     revoke_scenario(ctx, shared)
+
+
+def chain_scenario(ab: Ctx, bc: Ctx):
+    """A → B → C then C → A: A shares its document with B; B, paired with C as well (A and C never pair), shares it
+    onward with its own grant; C edits it and the edit travels back to A through B. Both libraries of each pair must
+    agree after every hop, and A must end up with C's edit."""
+    app = ab.app.name
+    s = seeds(app)
+    shared = s["shared"]
+    a, b, c = ab.a, ab.b, bc.b
+    titles = [shared] + (["E2E Capítulo"] if app == "lienzo" else [])
+    seed(ab, a, s["a"])
+    pair(ab)
+    ab.check("chain: A offers to B", not a.send("offer", {"peer": ab.peer_of[a.role], "title": shared}).get("blocked"),
+             "approval blocked", a.label, "offer")
+    b.send("accept", {"peer": ab.peer_of[b.role], "title": shared}, ab.timeout)
+    both(lambda: a.send("waitUpToDate", {"peer": ab.peer_of[a.role]}, ab.timeout),
+         lambda: b.send("waitUpToDate", {"peer": ab.peer_of[b.role]}, ab.timeout))
+    verify_same(ab, "chain-a-to-b", titles)
+
+    pair(bc, known={b.role: {ab.peer_of[b.role]}})
+    bc.check("chain: B offers A's document to C", not b.send("offer", {"peer": bc.peer_of[b.role], "title": shared}).get("blocked"),
+             "approval blocked", b.label, "offer")
+    c.send("accept", {"peer": bc.peer_of[c.role], "title": shared}, bc.timeout)
+    both(lambda: b.send("waitUpToDate", {"peer": bc.peer_of[b.role]}, bc.timeout),
+         lambda: c.send("waitUpToDate", {"peer": bc.peer_of[c.role]}, bc.timeout))
+    verify_same(bc, "chain-b-to-c", titles)
+    pins_a = a.send("peers").get("pins", [])
+    ab.check("chain: A and C never paired", pins_a == [ab.peer_of[a.role]], f"A lists {len(pins_a)} devices", a.label, "peers")
+
+    edit(bc, c, edits(app, "C", 7), "chain-edit-c")
+    sync_round(bc, c, "chain-c-to-b")
+    verify_same(bc, "chain-c-to-b", titles)
+    sync_round(ab, b, "chain-b-to-a")
+    dbs = verify_same(ab, "chain-b-to-a", titles)
+    on_c = c.copy_db(ab.artifacts / "db" / "chain-final" / f"{c.role}.sqlite")
+    for t in titles:
+        sa, sc = summarize(app, dbs[a.role], t), summarize(app, on_c, t)
+        ab.check(f"chain: C's edit of «{t}» reached A through B", sa is not None and sa == sc,
+                 f"A={_short(sa)} C={_short(sc)}", a.label, "chain-b-to-a", soft=True)
 
 
 CONFLICT_TITLE = "E2E Conflicto"
@@ -1154,8 +1279,8 @@ def open_reviews(db: Path) -> int:
 def conflict_scenario(ctx: Ctx):
     """PRD «Offline conflict»: a document both sides have is edited on both while A is paused; after «Reanudar» the
     round opens «Revisar versiones» on both devices and neither copy moves. The review survives a restart of both apps
-    (the review rows in the database and the row on the sync screen). Android sides cannot restart the app under the
-    instrumentation that drives them: their relaunch is reported skipped and the database check still runs."""
+    (the review rows in the database and the row on the sync screen). An Android side is restarted by the orchestrator
+    (AdbSide._relaunch: end the session, `am force-stop`, a new instrumentation session on the same library)."""
     a, b = ctx.a, ctx.b
     app, t = ctx.app.name, CONFLICT_TITLE
     edit(ctx, a, conflict_seed_ops(app), "conflict-seed")
@@ -1207,6 +1332,46 @@ def conflict_scenario(ctx: Ctx):
         ctx.check(f"offline conflict: the review on {x} survives a restart", open_reviews(restarted[side.role]) > 0,
                   "no open review after the restart", side.label, "conflict-restarted", soft=True)
     review_rows(ctx, "listed after a restart")
+    resolve_review(ctx, offline)
+
+
+REVIEW_CHOICE_LABEL = {"mine": "mi versión", "theirs": "la otra versión", "both": "conservar ambas"}
+
+
+def resolve_review(ctx: Ctx, offline: dict[str, Path]):
+    """PRD «Two-way edits»: on A, «Revisar versiones» → a version → «Aplicar decisión» (A's own version in direction ab,
+    the other device's in ba, so every pair covers both). The decision reaches B: both libraries hold the chosen version,
+    no review stays open on either side, and that holds across a restart. A failure here is recorded and the revocation
+    checks still run."""
+    a, b = ctx.a, ctx.b
+    app, t = ctx.app.name, CONFLICT_TITLE
+    choice = "mine" if ctx.direction == "ab" else "theirs"
+    label = REVIEW_CHOICE_LABEL[choice]
+    chosen = summarize(app, offline[(a if choice == "mine" else b).role], t)
+    try:
+        r = a.send("resolve", {"peer": ctx.peer_of[a.role], "title": t, "choice": choice}, ctx.timeout)
+        ctx.check(f"review: A applies «{label}»", bool(r.get("resolved")), json.dumps(r, ensure_ascii=False), a.label,
+                  "resolve", soft=True)
+        sync_round(ctx, a, "review-resolved")
+    except HarnessError as e:
+        ctx.check(f"review: A applies «{label}» and both sides reach «Al día»", False, str(e), e.device or a.label,
+                  e.step or "resolve", soft=True)
+        return
+    for stage in ("resolved", "resolved-restarted"):
+        if stage == "resolved-restarted":
+            for side in (a, b):
+                r = side.send("relaunch", {}, ctx.timeout)
+                if r.get("skipped"):
+                    ctx.note(f"review: {side.label[0]} restarts after the decision", "skipped", str(r["skipped"]))
+        dbs = verify_same(ctx, f"review-{stage}", [t])
+        when = " after a restart" if stage.endswith("restarted") else ""
+        for side in (a, b):
+            x = side.label[0]
+            got = summarize(app, dbs[side.role], t)
+            ctx.check(f"review: {x} holds «{label}» chosen on A{when}", got == chosen,
+                      f"{x}={_short(got)} chosen={_short(chosen)}", side.label, f"review-{stage}", soft=True)
+            ctx.check(f"review: no open review on {x}{when}", open_reviews(dbs[side.role]) == 0,
+                      f"{open_reviews(dbs[side.role])} open", side.label, f"review-{stage}", soft=True)
 
 
 def review_rows(ctx: Ctx, what: str):
@@ -1408,6 +1573,73 @@ def lienzo_scenarios(ctx: Ctx, titles: list[str]):
               f"children={tesis and tesis['children']}", b.label, "move-out")
 
 
+FOLDER, SUBFOLDER, PLACED = "E2E Carpeta", "E2E Subcarpeta", "E2E Ubicado"
+
+
+def libreta_folder_scenario(ctx: Ctx):
+    """Runs _libreta_folder_scenario; a failed step (e.g. a round that never reaches «Al día») is recorded and the
+    offline conflict, the decision and the revocation still run."""
+    try:
+        _libreta_folder_scenario(ctx)
+    except HarnessError as e:
+        ctx.check("folders: shared, moved, deleted and restored on both sides", False, str(e), e.device or ctx.b.label,
+                  e.step or "folders", soft=True)
+
+
+def _libreta_folder_scenario(ctx: Ctx):
+    """RFC «Adapter obligations» (folders and placement), WIRE «Placement» and PRD «Deletion and recovery» for Libreta
+    (MANUAL-DEVICE-TESTS 12): A shares a folder with a subfolder and a notebook inside; both libraries must place them
+    the same way. A then moves the notebook up one level, the move must reach B; A deletes it, B must hold it in its
+    «Papelera» (not lose it); B restores it and the next round brings it back to A, in its folder, with its content.
+    Edits run on the host CLI (`new folder`, `mv`, `rm`, `restore`) or, on Android, through LibretaE2EOps."""
+    a, b = ctx.a, ctx.b
+    edit(ctx, a, [["new", "folder", FOLDER], ["new", "folder", SUBFOLDER, "--parent", FOLDER],
+                  ["new", "notebook", PLACED, "--folder", SUBFOLDER], ["new", "text", PLACED, "Nota en la carpeta"]],
+         "folder-seed")
+    offered = a.send("offer", {"peer": ctx.peer_of[a.role], "title": FOLDER})
+    if offered.get("blocked"):
+        ctx.check("folders: the folder is shared", False, f"approval blocked: {offered.get('capacity')}", a.label, "offer",
+                  soft=True)
+        return
+    b.send("accept", {"peer": ctx.peer_of[b.role], "title": FOLDER}, ctx.timeout)
+    both(lambda: a.send("waitUpToDate", {"peer": ctx.peer_of[a.role]}, ctx.timeout),
+         lambda: b.send("waitUpToDate", {"peer": ctx.peer_of[b.role]}, ctx.timeout))
+    names = [FOLDER, SUBFOLDER, PLACED]
+
+    def placement(label: str, want: dict) -> dict[str, Path]:
+        dbs = verify_same(ctx, label, [PLACED])
+        for side in (a, b):
+            got = libreta_placement(dbs[side.role], names)
+            ctx.check(f"{label}: folders and notebook placed as on A on {side.label[0]}", got == want, json.dumps(got, ensure_ascii=False),
+                      side.label, label, soft=True)
+        return dbs
+
+    placement("folder-shared", {FOLDER: None, SUBFOLDER: FOLDER, PLACED: SUBFOLDER})
+    edit(ctx, a, [["mv", PLACED, "--folder", FOLDER]], "folder-move")
+    sync_round(ctx, a, "folder-move")
+    placement("folder-move", {FOLDER: None, SUBFOLDER: FOLDER, PLACED: FOLDER})
+
+    edit(ctx, a, [["rm", PLACED]], "folder-delete")
+    sync_round(ctx, a, "folder-delete")
+    dbs = checkpoint(ctx, "folder-delete")
+    write_summaries(ctx, dbs, [PLACED])
+    ctx.check("deletion: the notebook left both libraries",
+              summarize(ctx.app.name, dbs[a.role], PLACED) is None and summarize(ctx.app.name, dbs[b.role], PLACED) is None,
+              f"A={_short(summarize(ctx.app.name, dbs[a.role], PLACED))} B={_short(summarize(ctx.app.name, dbs[b.role], PLACED))}",
+              b.label, "folder-delete", soft=True)
+    in_trash = trashed_notebook(dbs[b.role], PLACED)
+    ctx.check("deletion: B keeps the notebook in «Papelera»", in_trash, "no trashed notebook on B", b.label, "folder-delete",
+              soft=True)
+    if not in_trash:
+        return
+    edit(ctx, b, [["restore", PLACED]], "folder-restore")
+    sync_round(ctx, b, "folder-restore")
+    dbs = placement("folder-restore", {FOLDER: None, SUBFOLDER: FOLDER, PLACED: FOLDER})
+    texts = (summarize(ctx.app.name, dbs[a.role], PLACED) or {}).get("pages")
+    ctx.check("restore: the notebook is back on A", texts is not None, "no live notebook on A", a.label, "folder-restore",
+              soft=True)
+
+
 TRASH_TITLE = "E2E Borrador"
 
 
@@ -1458,8 +1690,8 @@ def trash_scenario(ctx: Ctx, titles: list[str]):
 
 FAKE_SCHEMA = {
     "libreta": """
-        CREATE TABLE folders (id TEXT PRIMARY KEY, title TEXT, deleted_at INTEGER);
-        CREATE TABLE notebooks (id TEXT PRIMARY KEY, title TEXT NOT NULL, deleted_at INTEGER);
+        CREATE TABLE folders (id TEXT PRIMARY KEY, title TEXT, deleted_at INTEGER, parent_id TEXT);
+        CREATE TABLE notebooks (id TEXT PRIMARY KEY, title TEXT NOT NULL, deleted_at INTEGER, folder_id TEXT);
         CREATE TABLE pages (id TEXT PRIMARY KEY, notebook_id TEXT, sort_key TEXT, deleted_at INTEGER);
         CREATE TABLE elements (id TEXT PRIMARY KEY, page_id TEXT, kind TEXT, data_json TEXT, stroke_blob BLOB);
         CREATE TABLE mochila_sync_reviews (id TEXT PRIMARY KEY, doc TEXT, state TEXT);
@@ -1483,6 +1715,7 @@ class FakeWorld:
     pairing with pins, grants, rounds that copy granted documents, revocation, and the lienzo move/pending rules."""
 
     accept_blocked = False  # tests: only the approving side is short of space
+    closes_remote_reviews = True  # tests: False models a decision that never closes the other device's review
     opens_reviews = True  # tests: False models an engine that lets one side's edit win a divergence
 
     def __init__(self, app: str, root: Path):
@@ -1546,7 +1779,8 @@ class FakeDevice:
             db.commit()
         finally:
             db.close()
-        if op[0] not in ("batches", "accept", "board") or op[:2] == ["board", "new"]:
+        # A deletion is not an edit of the document's content (`rm`, `board rm`): the round sends it as a removal.
+        if op[0] not in ("batches", "accept", "board", "rm") or op[:2] == ["board", "new"]:
             stamp = w.new_id()
             titles = [Path(op[1]).stem] if op[0] == "import" else [x.partition("#")[0] for x in op[1:] if x.startswith("E2E")]
             for title in titles:
@@ -1568,6 +1802,15 @@ class FakeDevice:
             db.close()
         self.diag.append("sync review opened")
 
+    def resolve_review(self, title: str):
+        db = self.db()
+        try:
+            db.execute("UPDATE mochila_sync_reviews SET state = 'resolved' WHERE doc = ? AND state != 'resolved'", (title,))
+            db.commit()
+        finally:
+            db.close()
+        self.diag.append("sync review resolved")
+
     def diverged(self, title: str, other: "FakeDevice") -> bool:
         """Both sides changed the document since the last round that left them equal (the fake's revision graph)."""
         base = self.base.get((other.pin, title))
@@ -1584,6 +1827,12 @@ class FakeDevice:
             raise HarnessError(f"no notebook {title}", self.role)
         return row[0]
 
+    def _folder(self, db, title):
+        row = db.execute("SELECT id FROM folders WHERE title = ? AND deleted_at IS NULL", (title,)).fetchone()
+        if not row:
+            raise HarnessError(f"no folder {title}", self.role)
+        return row[0]
+
     def _libreta(self, db, op):
         if op[0] == "import":  # `libreta import <pdf>`: a notebook titled after the file, the PDF as its background
             path = Path(op[1])
@@ -1591,14 +1840,31 @@ class FakeDevice:
             asset = hashlib.sha256(data).hexdigest()
             self.assets.add(asset)
             nb = self.world.new_id()
-            db.execute("INSERT INTO notebooks VALUES (?, ?, NULL)", (nb, path.stem))
+            db.execute("INSERT INTO notebooks VALUES (?, ?, NULL, NULL)", (nb, path.stem))
             page = self.world.new_id()
             db.execute("INSERT INTO pages VALUES (?, ?, 'a0', NULL)", (page, nb))
             db.execute("INSERT INTO elements VALUES (?, ?, 'pdf', ?, NULL)",
                        (self.world.new_id(), page, json.dumps({"asset": asset, "bytes": len(data)})))
+        elif op[:2] == ["new", "folder"]:
+            parent = self._folder(db, op[op.index("--parent") + 1]) if "--parent" in op else None
+            db.execute("INSERT INTO folders VALUES (?, ?, NULL, ?)", (self.world.new_id(), op[2], parent))
+        elif op[0] == "mv":
+            dest = None if "--root" in op else self._folder(db, op[op.index("--folder") + 1])
+            if db.execute("SELECT 1 FROM notebooks WHERE title = ? AND deleted_at IS NULL", (op[1],)).fetchone():
+                db.execute("UPDATE notebooks SET folder_id = ? WHERE title = ? AND deleted_at IS NULL", (dest, op[1]))
+            else:
+                db.execute("UPDATE folders SET parent_id = ? WHERE id = ?", (dest, self._folder(db, op[1])))
+        elif op[0] == "rm":
+            db.execute("UPDATE notebooks SET deleted_at = 1 WHERE id = ?", (self._nb(db, op[1]),))
+        elif op[0] == "restore":
+            row = db.execute("SELECT id FROM notebooks WHERE title = ? AND deleted_at IS NOT NULL", (op[1],)).fetchone()
+            if not row:
+                raise HarnessError(f"nothing named {op[1]} in the Papelera", self.role)
+            db.execute("UPDATE notebooks SET deleted_at = NULL WHERE id = ?", (row[0],))
         elif op[:2] == ["new", "notebook"]:
             nb = self.world.new_id()
-            db.execute("INSERT INTO notebooks VALUES (?, ?, NULL)", (nb, op[2]))
+            folder = self._folder(db, op[op.index("--folder") + 1]) if "--folder" in op else None
+            db.execute("INSERT INTO notebooks VALUES (?, ?, NULL, ?)", (nb, op[2], folder))
             db.execute("INSERT INTO pages VALUES (?, ?, 'a0', NULL)", (self.world.new_id(), nb))
         elif op[:2] == ["new", "page"]:
             nb = self._nb(db, op[2])
@@ -1673,6 +1939,8 @@ class FakeDevice:
 
     def deleted_here(self, title: str) -> bool:
         """The board was deleted on this device (no live row, a trashed one): a removal, not a scope exit."""
+        if self.world.app == "libreta":
+            return trashed_notebook(self.db_path, title)
         db = self.db()
         try:
             live = db.execute("SELECT 1 FROM boards WHERE title = ? AND deleted = 0", (title,)).fetchone()
@@ -1685,6 +1953,10 @@ class FakeDevice:
         """A remote deletion: the board goes to «Papelera» (recoverable), it is not dropped."""
         db = self.db()
         try:
+            if self.world.app == "libreta":
+                db.execute("UPDATE notebooks SET deleted_at = 1 WHERE title = ? AND deleted_at IS NULL", (title,))
+                db.commit()
+                return 1
             row = db.execute("SELECT id FROM boards WHERE title = ? AND deleted = 0", (title,)).fetchone()
             if row:
                 self._trash(db, row[0], title)
@@ -1708,14 +1980,15 @@ class FakeDevice:
         db = self.db()
         try:
             if self.world.app == "libreta":
-                row = db.execute("SELECT id FROM notebooks WHERE title = ? AND deleted_at IS NULL", (title,)).fetchone()
+                row = db.execute("SELECT id, folder_id FROM notebooks WHERE title = ? AND deleted_at IS NULL", (title,)).fetchone()
                 if not row:
-                    return None
+                    f = db.execute("SELECT parent_id FROM folders WHERE title = ? AND deleted_at IS NULL", (title,)).fetchone()
+                    return {"kind": "folder", "parent": _folder_title(db, f[0])} if f else None
                 pages = []
                 for (pid,) in db.execute("SELECT id FROM pages WHERE notebook_id = ? ORDER BY sort_key", (row[0],)).fetchall():
                     pages.append(sorted(db.execute("SELECT kind, data_json, stroke_blob FROM elements WHERE page_id = ?", (pid,)).fetchall(),
                                         key=repr))
-                return {"pages": pages}
+                return {"pages": pages, "parent": _folder_title(db, row[1])}
             row = db.execute("SELECT id, parent_id FROM boards WHERE title = ? AND deleted = 0", (title,)).fetchone()
             if not row:
                 return None
@@ -1730,18 +2003,30 @@ class FakeDevice:
         finally:
             db.close()
 
+    def _placed(self, db, parent: str | None, visible: set[str], current: str | None) -> str | None:
+        """WIRE «Placement» in the fake: a parent folder inside the shared documents is used; otherwise the received
+        parent is redacted and the local placement is kept (a new document lands at the root)."""
+        if parent is not None and parent in visible:
+            row = db.execute("SELECT id FROM folders WHERE title = ? AND deleted_at IS NULL", (parent,)).fetchone()
+            return row[0] if row else current
+        return current
+
     def documents(self, titles: set[str]) -> set[str]:
-        """The granted titles plus their child boards (lienzo subtrees), as long as they stay inside the selection."""
+        """The granted titles plus their children (lienzo board subtrees, libreta folder subtrees), as long as they stay
+        inside the selection."""
         if self.world.app == "libreta":
-            return set(titles)
+            children = ("SELECT c.title FROM folders c JOIN folders p ON c.parent_id = p.id WHERE p.title = ? AND "
+                        "c.deleted_at IS NULL AND p.deleted_at IS NULL UNION ALL SELECT n.title FROM notebooks n JOIN "
+                        "folders p ON n.folder_id = p.id WHERE p.title = ? AND n.deleted_at IS NULL AND p.deleted_at IS NULL")
+        else:
+            children = "SELECT c.title FROM boards c JOIN boards p ON c.parent_id = p.id WHERE p.title = ? AND c.deleted = 0"
         db = self.db()
         try:
             out = set(titles)
             frontier = list(titles)
             while frontier:
                 t = frontier.pop()
-                for (child,) in db.execute(
-                        "SELECT c.title FROM boards c JOIN boards p ON c.parent_id = p.id WHERE p.title = ? AND c.deleted = 0", (t,)):
+                for (child,) in db.execute(children, (t,) * children.count("?")):
                     if child not in out:
                         out.add(child)
                         frontier.append(child)
@@ -1756,11 +2041,26 @@ class FakeDevice:
             return 0
         db = self.db()
         try:
-            if self.world.app == "libreta":
-                row = db.execute("SELECT id FROM notebooks WHERE title = ? AND deleted_at IS NULL", (title,)).fetchone()
+            if self.world.app == "libreta" and doc.get("kind") == "folder":
+                row = db.execute("SELECT id, parent_id FROM folders WHERE title = ? AND deleted_at IS NULL", (title,)).fetchone()
+                parent = self._placed(db, doc["parent"], visible, row[1] if row else None)
+                if row:
+                    db.execute("UPDATE folders SET parent_id = ? WHERE id = ?", (parent, row[0]))
+                else:
+                    db.execute("INSERT INTO folders VALUES (?, ?, NULL, ?)", (self.world.new_id(), title, parent))
+            elif self.world.app == "libreta":
+                row = db.execute("SELECT id, folder_id FROM notebooks WHERE title = ? AND deleted_at IS NULL", (title,)).fetchone()
+                if not row:  # a restore revives the trashed copy (the same document)
+                    row = db.execute("SELECT id, folder_id FROM notebooks WHERE title = ? AND deleted_at IS NOT NULL",
+                                     (title,)).fetchone()
+                    if row:
+                        db.execute("UPDATE notebooks SET deleted_at = NULL WHERE id = ?", (row[0],))
                 nb = row[0] if row else self.world.new_id()
+                folder = self._placed(db, doc.get("parent"), visible, row[1] if row else None)
                 if not row:
-                    db.execute("INSERT INTO notebooks VALUES (?, ?, NULL)", (nb, title))
+                    db.execute("INSERT INTO notebooks VALUES (?, ?, NULL, ?)", (nb, title, folder))
+                else:
+                    db.execute("UPDATE notebooks SET folder_id = ? WHERE id = ?", (folder, nb))
                 db.execute("DELETE FROM elements WHERE page_id IN (SELECT id FROM pages WHERE notebook_id = ?)", (nb,))
                 db.execute("DELETE FROM pages WHERE notebook_id = ?", (nb,))
                 for i, elements in enumerate(doc["pages"]):
@@ -2019,6 +2319,9 @@ class FakeSide(Side):
 
             for title in sorted(docs, key=lambda t: (depth(t), t)):  # parents before children
                 doc = exported[title]
+                if (self.world.closes_remote_reviews and dst.reviewing(title) and not src.reviewing(title)
+                        and src.base.get((dst.pin, title)) == dst.edited.get(title)):
+                    dst.resolve_review(title)  # the decision descends from both heads: the peer's review closes
                 if src.reviewing(title) or dst.reviewing(title):
                     continue  # neither head moves until a choice is made
                 if self.world.opens_reviews and src.diverged(title, dst):
@@ -2071,9 +2374,7 @@ class FakeSide(Side):
             db.close()
 
     def _step_relaunch(self, a, t):
-        if self.platform == "android":  # like SyncE2EDriver: the instrumentation lives in the app's process
-            return {"skipped": "the app cannot restart under its own instrumentation"}
-        return {}
+        return {}  # every platform restarts (Android: AdbSide._relaunch, from the orchestrator)
 
     def _step_reviews(self, a, t):
         db = self.dev.db()
@@ -2082,6 +2383,22 @@ class FakeSide(Side):
         finally:
             db.close()
         return {"titles": [f"Revisar versiones · {r[0]}" for r in rows]}
+
+    def _step_resolve(self, a, t):
+        peer = self._peer(a["peer"])
+        title = a["title"]
+        if not self.dev.reviewing(title):
+            raise HarnessError(f"no «Revisar versiones» row names «{title}»")
+        with self.world.cond:
+            if a["choice"] == "theirs":
+                self.dev.import_doc(title, peer.export(title), {title})
+            elif a["choice"] != "mine":
+                raise HarnessError(f"the fake resolves mine or theirs, not {a['choice']}")
+            self.dev.resolve_review(title)
+            # A new revision whose parents are both heads: the peer's head is now its ancestor.
+            self.dev.edited[title] = self.world.new_id()
+            self.dev.base[(peer.pin, title)] = peer.edited.get(title, "")
+        return {"resolved": True}
 
     def _step_quit(self, a, t):
         return {}
@@ -2282,14 +2599,14 @@ class Runner:
     def pairs(self) -> list[str]:
         names = [p.strip() for p in self.args.pairs.split(",") if p.strip()]
         for p in names:
-            if p not in PAIRS:
-                raise SystemExit(f"unknown pair {p!r} (known: {', '.join(PAIRS)})")
+            if p not in PAIRS and p not in CHAINS:
+                raise SystemExit(f"unknown pair {p!r} (known: {', '.join([*PAIRS, *CHAINS])})")
         return names
 
     def run(self) -> int:
         pairs = self.pairs()
         self.root.mkdir(parents=True, exist_ok=True)
-        roles = {r for p in pairs for r in PAIRS[p]}
+        roles = {r for p in pairs for r in roles_of(p)}
         blocked = {} if self.args.driver == "fake" else preflight(
             self.app, roles, self.tools, not getattr(self.args, "no_local_network_check", False))
         if self.args.driver == "real":
@@ -2309,8 +2626,8 @@ class Runner:
             if self.args.driver == "real":
                 self._prepare(roles, blocked)
             for p in pairs:
-                why = next((blocked[platform_of(r)] for r in PAIRS[p] if platform_of(r) in blocked), None)
-                for d in self.args.directions.split(","):
+                why = next((blocked[platform_of(r)] for r in roles_of(p) if platform_of(r) in blocked), None)
+                for d in (["abc"] if p in CHAINS else self.args.directions.split(",")):
                     if why:
                         self.report.add(Check(f"{p}/{d}", "blocked", why))
                         continue
@@ -2426,6 +2743,8 @@ class Runner:
         return ExchangeSide(role, self.app, net, artifacts, label, [str(E2E_DIR / "ios_sim.sh"), "--sim", sim], self.run_id)
 
     def run_pair(self, pair_name: str, direction: str):
+        if pair_name in CHAINS:
+            return self.run_chain(pair_name)
         first, second = PAIRS[pair_name]
         a_role, b_role = (first, second) if direction == "ab" else (second, first)
         artifacts = self.root / pair_name / direction
@@ -2457,6 +2776,8 @@ class Runner:
                         env["peerEndpoint"] = format_endpoint(*dial)
                 if self.args.free_mb:
                     env["freeMB"] = self.args.free_mb
+                if platform_of(side.role) == "mac":  # the peer's screens and logs show this, never the real computer name
+                    env["deviceName"] = E2E_MAC_NAME
                 started.append(side)  # before start: an interrupt during start still kills its driver
                 side.start(env)
             scenario(ctx)
@@ -2491,6 +2812,58 @@ class Runner:
                 if isinstance(side, ExchangeSide) and not self.args.keep_devices:
                     side.remove()
 
+    def run_chain(self, name: str):
+        """Three sides (A, B, C), two pairs (A–B, B–C) and chain_scenario; Bonjour sides only (CHAINS)."""
+        roles = CHAINS[name]
+        artifacts = self.root / name / "abc"
+        artifacts.mkdir(parents=True, exist_ok=True)
+        nets = assign_network(roles, self.args.base_port)
+        if self.args.driver == "fake":
+            self.world = FakeWorld(self.app.name, Path(tempfile.mkdtemp(prefix="mochila-e2e-fake-")))
+            self.world.nets = nets
+        sides = [self.make_side(r, nets[r], artifacts, f"{x}={r}") for x, r in zip("ABC", roles)]
+        a, b, c = sides
+        common = dict(pairing="qr", free_mb=self.args.free_mb, pause_wait=0, big_pdf_mb=0)
+        ab = Ctx(self.app, name, "ab", a, b, nets, self.report, artifacts, None, self.args.step_timeout, **common)
+        bc = Ctx(self.app, name, "bc", b, c, nets, self.report, artifacts, None, self.args.step_timeout, **common)
+        print(f"\n== {self.app.name} {name}: A={roles[0]} B={roles[1]} C={roles[2]}", flush=True)
+        started = []
+        interrupted = False
+        try:
+            for side in sides:
+                env = {"MOCHILA_SYNC_E2E": "1", "app": self.app.name, "role": side.role, "run": self.run_id}
+                if self.args.free_mb:
+                    env["freeMB"] = self.args.free_mb
+                if platform_of(side.role) == "mac":
+                    env["deviceName"] = E2E_MAC_NAME
+                started.append(side)
+                side.start(env)
+            chain_scenario(ab, bc)
+            soft = ab.soft_failures + bc.soft_failures
+            if soft:
+                self.report.add(Check(f"{name}/abc scenario", "fail", f"{len(soft)} check(s) failed; first: {soft[0]}",
+                                      soft[0].device, soft[0].step))
+                self._failure_file(artifacts, soft[0])
+            else:
+                self.report.add(Check(f"{name}/abc scenario", "pass"))
+        except HarnessError as e:
+            if not any(c.status == "fail" and c.name.startswith(name) for c in self.report.checks):
+                self.report.add(Check(f"{name}/abc scenario", "fail", str(e), e.device, e.step))
+            self._failure_file(artifacts, e)
+        except KeyboardInterrupt:
+            interrupted = True
+            raise
+        finally:
+            for side in started:
+                try:
+                    side.kill() if interrupted else side.stop()
+                except Exception as e:
+                    print(f"stop {side.label}: {e}", flush=True)
+            for side in sides:
+                side.timeline.close()
+                if isinstance(side, ExchangeSide) and not self.args.keep_devices:
+                    side.remove()
+
     def _failure_file(self, artifacts: Path, e: HarnessError, expected: bool = False):
         shots = sorted((artifacts / "steps").glob("*.png"))
         lines = [("EXPECTED FAILURE" if expected else "FAILURE") + f": step {e.step or '?'} on {e.device or '?'}",
@@ -2507,6 +2880,9 @@ def cmd_list(args) -> int:
     print("Pairs (both directions: ab, ba):")
     for name, (x, y) in PAIRS.items():
         print(f"  {name:16} {x} <-> {y}")
+    print("Chains (opt-in, --pairs <name>; A <-> B <-> C, A and C never pair):")
+    for name, (x, y, z) in CHAINS.items():
+        print(f"  {name:22} {x} <-> {y} <-> {z}")
     print("\nApps: " + ", ".join(APPS))
     root = Path(args.artifacts)
     runs = sorted(p for p in root.glob("*") if p.is_dir()) if root.exists() else []

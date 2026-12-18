@@ -10,6 +10,9 @@ and syncs them pair by pair, in both directions:
 | `mac-android` | macOS app ↔ Android emulator | bridged (below); QR pairing with an injected payload |
 | `ipad-android` | iPad simulator ↔ Android emulator | bridged; QR |
 | `android-android` | two emulators of the app's AVD (both `-read-only`) | bridged; QR |
+| `chain-ipad-ipad-mac` | opt-in: iPad A ↔ iPad B ↔ Mac C (A and C never pair) | real Bonjour; QR |
+
+The chain is not in the default `--pairs`; it runs once (`abc`): A shares its document with B, B pairs with C and shares it onward under its own grant, C edits it, and the edit must reach A through B (PRD «A → B → C then C → A», MANUAL-DEVICE-TESTS 10; `make -C sync e2e APP=lienzo PAIRS=chain-ipad-ipad-mac`).
 
 Every pair pairs through the QR by default. Code (SAS) pairing is on in the apps since 2026-12-17 (Carlos released it
 without active-interception tests; REVIEW.md «Code pairing gate»). `--pairing code` drives it for the Bonjour pairs
@@ -24,8 +27,9 @@ simulator) import a generated PDF of `--big-pdf-mb` (default 20) on A, offer and
 expect that round to move less than a tenth of the PDF's bytes, pause A and edit on it (B unchanged and no session for
 `--pause-wait` seconds), resume and sync, verify, then the offline conflict: share «E2E Conflicto», pause A, edit it on
 both sides, resume and sync; both libraries must hold an open review (`mochila_sync_reviews`), neither copy may move,
-and both status screens must list «Revisar versiones · E2E Conflicto», again after both apps restart (an Android side
-cannot restart under its own instrumentation: its restart is reported skipped, the database check still runs), then revoke (from B in `ab`, from A in `ba`), edit on the other side and
+and both status screens must list «Revisar versiones · E2E Conflicto», again after both apps restart (an Android side is restarted by the
+orchestrator: «quit» ends the instrumentation session, `am force-stop` ends the app, and a new session starts it again
+on the same library), then the decision: on A «Revisar versiones» → its own version (`ab`) or the other device's (`ba`) → «Aplicar decisión» (screenshot `-review` of the review screen before the tap), sync, and both libraries must hold the chosen version with no open review on either side, again after both apps restart; then revoke (from B in `ab`, from A in `ba`), edit on the other side and
 verify that the revoking side did not change. «Qué sincronizar» must show the capacity lines before approval on both
 sides (A's offer and B's approval, each screenshotted before the tap); with `--free-mb N` they must show `Libres N MB`,
 and an N too small for the document must block approval («Sin espacio»), which ends that direction. An N that fits
@@ -37,12 +41,20 @@ with a notice; the destination's title appears neither in B's database nor in it
 → restore (PRD «Deletion and recovery»): A creates and then deletes the selected child board «E2E Borrador» (`board rm`);
 B must hold it in its `trash` table, not lose it; B restores it by its local ID (`trash restore`) and the next round
 must bring it back to A with its card. Android sides run those operations through `LienzoE2EOps` in the app process.
-The pending-batch check is skipped when A is an emulator (the agent CLI and MCP run on the Mac only).
+The pending-batch check is skipped when A is an emulator (the agent CLI and MCP run on the Mac only). Libreta adds
+folders, placement and the «Papelera» (RFC «Adapter obligations», WIRE «Placement», PRD «Deletion and recovery»): A
+creates «E2E Carpeta» ⊃ «E2E Subcarpeta» ⊃ «E2E Ubicado» (a notebook with a note) and offers the folder; after B
+approves, both libraries must place the folders and the notebook the same way (`libreta_placement`: each item's parent
+title). A moves the notebook up to «E2E Carpeta» (`mv`), the move must reach B; A deletes it (`rm`), B must hold it in
+its Papelera (`deleted_at` set, no live copy), B restores it (`restore`) and the next round must bring it back to A in
+the same folder. Every Libreta comparison also includes the notebook's folder title. Android sides run those operations
+through `LibretaE2EOps`.
 
 ```
 make -C sync e2e APP=libreta PAIRS=mac-ipad,ipad-ipad,mac-android,ipad-android,android-android
 make -C sync e2e APP=lienzo PAIRS=mac-ipad E2E_FLAGS="--directions ab --skip-build"
 make -C sync e2e APP=libreta PAIRS=mac-android E2E_FLAGS="--inject wrong-pin"   # deliberate failure
+make -C sync e2e-low-space PAIRS=mac-ipad,ipad-ipad   # --free-mb 60 --big-pdf-mb 50: block, then reduce and retry
 make -C sync e2e-list            # pairs and earlier runs
 make -C sync e2e-local-network   # the macOS Local Network grant of the Debug apps (OPEN=1 opens System Settings)
 make -C sync e2e-clean KEEP=3    # keep the newest 3 runs
@@ -95,6 +107,7 @@ says the app is up. The exchange directory is `/private/tmp/mochila-e2e-<run>-<r
 | `revoke` | `peer`, `title` | (Apple: deselect and save; Android: «Quitar acceso») |
 | `seed`, `edit` | `ops` | Android only: the operations run in the app's process |
 | `screenshot` | `name`, `title` | Apple: with `title`, `notice` says whether the «Fuera de la selección» notice (`sync.detached.<doc>`) naming it is on screen |
+| `resolve` | `peer`, `title`, `choice` (`mine`, `theirs`, `both`) | `resolved`; waits until «Aplicar decisión» is enabled (not «Esperando la otra versión»), picks the version, screenshots `-review`, applies and waits for the review to close |
 | `status`, `quit` | | |
 
 ### Edits
@@ -131,6 +144,9 @@ property `mochila.sync.e2e`, set by the step test before the activity starts).
   the item an earlier build stored makes SecurityAgent ask «… quiere usar información confidencial…», a modal prompt
   that blocks the app's main thread (the step times out at «enable»). A throwaway library also gets a fresh identity.
 - **Free space**: `--free-mb N` sets `MOCHILA_SYNC_FREE_MB` / `mochila.sync.freeMB`.
+- **Device name** (Mac side): `MOCHILA_SYNC_DEVICE_NAME=Mac de prueba` replaces the computer name the Mac app gives its
+  peers, so the iPad and Android screenshots («Al día con …», device rows, the review subtitle) never show this Mac's
+  name; the simulators and emulators already use generic names.
 - **Identity across a restart** (Apple sides): `MOCHILA_SYNC_KEY_DIR` names a folder next to the throwaway library
   where the app keeps its sync key, so the offline-conflict restart keeps the pairing (a UI-test launch otherwise
   keeps the key in memory and comes back as a device with a changed key).
@@ -139,12 +155,10 @@ property `mochila.sync.e2e`, set by the step test before the activity starts).
   `sync session …` line (the SyncSessionSummary counters); without such a line the check is **blocked**, not passed.
 
 What this harness does not cover (Carlos tests it manually): physical Mac, iPad and Android devices on a real LAN and a
-phone hotspot, real mDNS for emulators, camera scanning, the local-network permission prompts themselves, choosing a
-version in «Revisar versiones» (no driver step yet), delete → Papelera → restore in Libreta (its CLI has no delete;
-Lienzo runs it, see above; MANUAL-DEVICE-TESTS 12), restoring from the «Papelera» screen itself (the Lienzo scenario
+phone hotspot, real mDNS for emulators, camera scanning, the local-network permission prompts themselves, «Conservar
+ambas» in «Revisar versiones» (the scenario applies «mi versión» or «la otra versión»), restoring from the «Papelera» screen itself (the Lienzo scenario
 restores through the CLI or the core, which is what the screen calls),
-A → B → C then C → A (a third device per pair; MANUAL-DEVICE-TESTS 10), an Android restart in the offline conflict and
-the big PDF when A is an emulator. These stay covered at engine level (session transcripts and the apps' sync tests).
+a chain with an Android side (`chain-ipad-ipad-mac` is Bonjour only) and the big PDF when A is an emulator. These stay covered at engine level (session transcripts and the apps' sync tests).
 A blocked `offer` cancels its draft on the Apple driver; the Android driver leaves it (its blocked first offer ends the
 direction, and the big PDF is skipped when A is Android).
 
@@ -165,7 +179,7 @@ are in both Info.plists (checked by NoNetworkTests and SyncHostTests).
 
 After each sync both libraries are copied out (SQLite backup from the library directory on the Mac and simulators;
 `adb exec-out run-as … cat` of the database and its WAL on Android) into `db/<nn>-<checkpoint>/`, summarized
-(`<role>.summary.json`: notebook pages and element digests, or board cards, arrows, children and parent, without local
+(`<role>.summary.json`: notebook pages, element digests and folder title, or board cards, arrows, children and parent, without local
 IDs or timestamps) and compared. On the first sync `<app> export` runs on both copies, and `<app> sync status --json`
 when the CLI has it (otherwise that check is skipped).
 

@@ -18,7 +18,7 @@ sync-conformance:
 	@echo "sync-conformance: OK (Swift and Kotlin sync suites)"
 
 # The service suites over the memory transport plus SyncCLITests (two CLI libraries over 127.0.0.1 TLS). The Kotlin
-# interop suite skips here (no LIBRETA_CLI); sync-interop runs it.
+# interop suite is left out here (no LIBRETA_CLI); sync-interop runs it.
 sync-test:
 	$(SWIFT) build --product libreta
 	LIBRETA_HOME="$$(mktemp -d -t libreta-sync-test)" $(SWIFT) test \
@@ -26,7 +26,12 @@ sync-test:
 	cd android && LIBRETA_HOME="$$(mktemp -d -t libreta-sync-kotlin)" LIBRETA_CLI= $(ANDROID_ENV) ./gradlew --console=plain -q :sync:test --rerun
 	@echo "sync-test: OK (Swift and Kotlin sync suites)"
 
-# The interop suite skips without the CLI, so its report is checked: every test ran and none was skipped.
+# The interop suite skips without the CLI, so its report is checked: every test ran and none was skipped. The next
+# :sync:test run (sync-conformance right after, in sync-layers) clears build/test-results, so the checked report is kept
+# in $(SYNC_INTEROP_REPORT_DIR); CLI-less runs leave SyncInteropTest out (android/sync/build.gradle.kts) instead of
+# reporting it as skipped.
+SYNC_INTEROP_REPORT_DIR = android/sync/build/sync-interop
+
 sync-interop:
 	$(SWIFT) build --product libreta
 	@cli="$$($(SWIFT) build --show-bin-path)/libreta"; \
@@ -35,7 +40,8 @@ sync-interop:
 		./gradlew --console=plain -q :sync:test --tests 'dev.libreta.sync.SyncInteropTest' --rerun; \
 	report=sync/build/test-results/test/TEST-dev.libreta.sync.SyncInteropTest.xml; \
 	grep -q 'skipped="0" failures="0" errors="0"' "$$report" || { echo "sync-interop: tests skipped or failed ($$report)" >&2; exit 1; }; \
-	echo "sync-interop: OK ($$(grep -o 'tests="[0-9]*"' "$$report" | head -1), Swift CLI and Kotlin over 127.0.0.1 TLS)"
+	mkdir -p "$(abspath $(SYNC_INTEROP_REPORT_DIR))" && cp "$$report" "$(abspath $(SYNC_INTEROP_REPORT_DIR))/"; \
+	echo "sync-interop: OK ($$(grep -o 'tests="[0-9]*"' "$$report" | head -1), Swift CLI and Kotlin over 127.0.0.1 TLS; report in $(SYNC_INTEROP_REPORT_DIR))"
 
 # Swift CLI to Swift CLI (scripts/sync-perf.sh: wire bytes, peak RSS of both processes, elapsed time), then the Kotlin
 # receiver at the same size (SyncInteropTest.penStrokeOnLargePdf prints its wire bytes, time and JVM heap in use).

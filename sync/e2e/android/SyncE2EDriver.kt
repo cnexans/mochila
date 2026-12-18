@@ -86,7 +86,8 @@ abstract class SyncE2EDriver {
         write("ready.json", JSONObject().put("ok", readyError == null).put("platform", "android")
             .put("error", readyError?.toString() ?: JSONObject.NULL))
         val idleMillis = config.optLong("idleSeconds", 3600) * 1000
-        var seq = 1
+        // After an orchestrator restart (AdbSide._relaunch) the numbering goes on where the old session stopped.
+        var seq = config.optInt("firstSeq", 1)
         try {
             while (true) {
                 val file = File(dir, "cmd-$seq.json")
@@ -403,7 +404,27 @@ abstract class SyncE2EDriver {
             snap("reviews")
             JSONObject().put("titles", JSONArray(state.reviews.map { "Revisar versiones · ${it.title}" }))
         }
-        // The instrumentation runs in the app's process, so it cannot restart the app it drives.
+        "resolve" -> {
+            // «Revisar versiones» → a version (`mine`: this device, `theirs`: the other one, `both`) → «Aplicar decisión».
+            val p = pin(a.optString("peer"))
+            val title = a.optString("title")
+            openDevice(p)
+            val review = await(timeout, "a review of «$title» ready to decide (not «Esperando la otra versión»)") { s ->
+                s.reviews.firstOrNull { it.title == title && !it.waiting }
+            }
+            press(when (a.optString("choice")) {
+                "mine" -> "sync.review.local"
+                "theirs" -> "sync.review.remote"
+                "both" -> "sync.review.both"
+                else -> throw StepFailure("unknown review choice ${a.optString("choice")}")
+            })
+            snap("review")
+            press("sync.review.apply")
+            await(minOf(timeout, 60_000), "the review closed") { s -> s.reviews.none { it.id == review.id }.takeIf { it } }
+            JSONObject().put("resolved", true)
+        }
+        // The instrumentation runs in the app's process, so it cannot restart the app it drives: the orchestrator does
+        // (AdbSide._relaunch: «quit», `am force-stop`, a new session). Reaching this means an older orchestrator.
         "relaunch" -> JSONObject().put("skipped", "the app cannot restart under its own instrumentation")
         "screenshot", "quit" -> JSONObject()
         else -> throw StepFailure("unknown step $step")

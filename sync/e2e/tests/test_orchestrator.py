@@ -136,6 +136,64 @@ class AdbTimeoutTests(unittest.TestCase):
             self.assertEqual(side._adb("forward", "--remove", "tcp:1", check=False), b"")
 
 
+class AndroidRestartTests(unittest.TestCase):
+    """The offline-conflict restart on an emulator: the orchestrator ends the instrumentation session, force-stops the
+    app and starts a new session on the same library, whose step numbering goes on (`firstSeq`)."""
+
+    class Device(o.AdbSide):
+        """AdbSide over an in-memory `files/mochila-e2e` (no adb): a command file is answered at once, like the
+        driver; `_spawn` is a new session that writes ready.json."""
+
+        def __init__(self, d: Path):
+            super().__init__("android", o.APPS["libreta"], o.SideNet("android", 1, 2, "emulator-5598"), d, "A=android",
+                             "adb", [])
+            self.files: dict[str, bytes] = {"library/libreta.sqlite": b"db"}
+            self.calls: list = []
+            self.sessions = 0
+
+        def _adb(self, *args, input=None, check=True):
+            self.calls.append(args)
+            return b""
+
+        def _run_as(self, script, check=True):
+            self.calls.append(("run-as", script))
+            if script.startswith("rm -f"):
+                for name in list(self.files):
+                    if name == "ready.json" or name.startswith(("cmd-", "done-")):
+                        del self.files[name]
+            return b""
+
+        def _put(self, name, data):
+            self.files[name] = data
+            if name.startswith("cmd-"):
+                cmd = json.loads(data)
+                self.files[f"done-{cmd['seq']}.json"] = json.dumps({"seq": cmd["seq"], "ok": True, "out": {}}).encode()
+
+        def _get(self, path):
+            return self.files.get(path.removeprefix(self.DIR + "/"))
+
+        def _spawn(self):
+            self.sessions += 1
+            self.proc = None
+            self.files["ready.json"] = b'{"ok": true}'
+
+    def test_relaunch_force_stops_and_starts_a_new_session_on_the_same_library(self):
+        with tempfile.TemporaryDirectory() as d:
+            side = self.Device(Path(d))
+            side.start({"MOCHILA_SYNC_E2E": "1"})
+            side.send("status", {})
+            out = side.send("relaunch", {})
+            self.assertEqual(out, {"restarted": True})
+            self.assertEqual(side.sessions, 2)
+            self.assertIn(("shell", "am", "force-stop", o.APPS["libreta"].android_package), side.calls)
+            self.assertEqual(json.loads(side.files["config.json"])["firstSeq"], 3, "the new session starts at step 3")
+            self.assertEqual(side.files["library/libreta.sqlite"], b"db", "the library survives the restart")
+            side.send("status", {})
+            self.assertIn("done-3.json", side.files)
+            self.assertNotIn(("run-as", f"rm -rf {side.DIR}"), side.calls[2:], "only the start clears the exchange")
+            side.timeline.close()
+
+
 class RedactionAndCountersTests(unittest.TestCase):
     def test_redact(self):
         text = ("pin 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08 doc "
@@ -696,6 +754,33 @@ class SummaryTests(unittest.TestCase):
                     self.assertEqual(o.lienzo_summary(db, t)["texts"], ["Nota para la papelera"])
                     self.assertIsNone(o.trashed_board(db, t))
 
+    def test_libreta_folder_scenario_operations_on_a_real_library(self):
+        """libreta_folder_scenario's seed, move, delete and restore are valid CLI commands, and the placement and
+        «Papelera» readers see their effect on a real library."""
+        cli = self.cli("libreta")
+        with tempfile.TemporaryDirectory() as home:
+            db = Path(home) / "libreta.sqlite"
+            names = [o.FOLDER, o.SUBFOLDER, o.PLACED]
+
+            def do(*op):
+                r = subprocess.run([str(cli), *op, "--home", home], capture_output=True, text=True)
+                self.assertEqual(r.returncode, 0, f"{op}: {r.stderr}")
+
+            for op in (["new", "folder", o.FOLDER], ["new", "folder", o.SUBFOLDER, "--parent", o.FOLDER],
+                       ["new", "notebook", o.PLACED, "--folder", o.SUBFOLDER], ["new", "text", o.PLACED, "Nota en la carpeta"]):
+                do(*op)
+            self.assertEqual(o.libreta_placement(db, names), {o.FOLDER: None, o.SUBFOLDER: o.FOLDER, o.PLACED: o.SUBFOLDER})
+            self.assertEqual(o.libreta_summary(db, o.PLACED)["folder"], o.SUBFOLDER)
+            do("mv", o.PLACED, "--folder", o.FOLDER)
+            self.assertEqual(o.libreta_placement(db, names)[o.PLACED], o.FOLDER)
+            do("rm", o.PLACED)
+            self.assertIsNone(o.summarize("libreta", db, o.PLACED))
+            self.assertTrue(o.trashed_notebook(db, o.PLACED))
+            self.assertEqual(o.libreta_placement(db, names)[o.PLACED], "<absent>")
+            do("restore", o.PLACED)
+            self.assertFalse(o.trashed_notebook(db, o.PLACED))
+            self.assertEqual(o.libreta_placement(db, names)[o.PLACED], o.FOLDER)
+
     def test_snapshot_reads_an_open_wal_database(self):
         with tempfile.TemporaryDirectory() as d:
             src = Path(d) / "a.sqlite"
@@ -804,13 +889,30 @@ class FakeScenarioTests(unittest.TestCase):
                                   f"«Revisar versiones» listed on {side}", f"the review on {side} survives a restart",
                                   f"«Revisar versiones» listed after a restart on {side}"):
                         self.assertEqual(checks[f"{pair}/{d} offline conflict: {check}"], "pass", f"{pair}/{d} {check}")
-                    restart = checks.get(f"{pair}/{d} offline conflict: {side} restarts")
-                    self.assertEqual(restart, "skipped" if o.platform_of(role) == "android" else None, f"{pair}/{d} {side}")
+                    # Every side restarts now, Android included (AdbSide._relaunch): nothing is reported skipped.
+                    self.assertIsNone(checks.get(f"{pair}/{d} offline conflict: {side} restarts"), f"{pair}/{d} {side}")
+                    label = "mi versión" if d == "ab" else "la otra versión"
+                    for check in (f"review: {side} holds «{label}» chosen on A", f"review: no open review on {side}",
+                                  f"review: {side} holds «{label}» chosen on A after a restart",
+                                  f"review: no open review on {side} after a restart"):
+                        self.assertEqual(checks[f"{pair}/{d} {check}"], "pass", f"{pair}/{d} {check}")
+                self.assertEqual(checks[f"{pair}/{d} review: A applies «{label}»"], "pass")
+                self.assertEqual(checks[f"{pair}/{d} review-resolved: «{o.CONFLICT_TITLE}» identical on both sides"], "pass")
         for pair, (x, y) in o.PAIRS.items():
             for d in o.DIRECTIONS:
                 a_role = x if d == "ab" else y
                 want = "skipped" if o.platform_of(a_role) == "android" else "pass"
                 self.assertEqual(checks[f"{pair}/{d} big PDF: one stroke moves no PDF bytes"], want, f"{pair}/{d}")
+        for pair in o.PAIRS:
+            for d in o.DIRECTIONS:
+                for check in ("folder-shared: folders and notebook placed as on A on A",
+                              "folder-shared: folders and notebook placed as on A on B",
+                              "folder-move: folders and notebook placed as on A on B",
+                              f"folder-move: «{o.PLACED}» identical on both sides",
+                              "deletion: the notebook left both libraries", "deletion: B keeps the notebook in «Papelera»",
+                              "folder-restore: folders and notebook placed as on A on A",
+                              f"folder-restore: «{o.PLACED}» identical on both sides", "restore: the notebook is back on A"):
+                    self.assertEqual(checks[f"{pair}/{d} {check}"], "pass", f"{pair}/{d} {check}")
         shots = list(art.glob("*/libreta/mac-android/ba/steps/*-android-showQR.png"))
         self.assertTrue(shots, "a screenshot per step")
         self.assertTrue(list(art.glob("*/libreta/mac-android/ab/steps/*-android-accept-selection.png")),
@@ -953,6 +1055,19 @@ class FakeScenarioTests(unittest.TestCase):
         self.assertIn('"reduce": true', timeline)
         shutil.rmtree(art)
 
+    def test_the_low_space_preset_runs_block_and_reduce(self):
+        """`make -C sync e2e-low-space` (LOW_SPACE_FLAGS in sync/Makefile): the shared notebook fits, the big PDF does
+        not, so the block and the reduce-and-retry checks both run instead of passing the PDF through."""
+        makefile = (o.SYNC_DIR / "Makefile").read_text()
+        flags = next(l for l in makefile.splitlines() if l.startswith("LOW_SPACE_FLAGS")).split("=", 1)[1].split()
+        code, out, art = run("--app", "libreta", "--pairs", "ipad-ipad", "--directions", "ab", *flags)
+        checks = {c["name"]: c["status"] for c in self.summary(art, "libreta")["checks"]}
+        self.assertEqual(code, 0, out)
+        self.assertEqual(checks["ipad-ipad/ab capacity shown before approval"], "pass")
+        self.assertEqual(checks["ipad-ipad/ab big PDF: low space blocks approval («Sin espacio»)"], "pass")
+        self.assertEqual(checks["ipad-ipad/ab big PDF: reducing the selection allows approval again"], "pass")
+        shutil.rmtree(art)
+
     def test_a_shared_sync_identity_stops_the_pair_with_its_reason(self):
         original = o.FakeWorld.identity
         o.FakeWorld.identity = lambda self, role: "android" if role.startswith("android") else role
@@ -997,6 +1112,124 @@ class FakeScenarioTests(unittest.TestCase):
         self.assertEqual(checks["mac-ipad/ab offline conflict: A's copy does not move until a choice is made"], "fail")
         self.assertEqual(checks["mac-ipad/ab revoked by B: B unchanged after A edits"], "pass")
         shutil.rmtree(art)
+
+    def test_a_decision_that_never_reaches_the_other_review_fails_and_revoke_still_runs(self):
+        """«Aplicar decisión» on A must close B's review once the chosen version arrives; an engine that leaves B's
+        review open (relay of the decision broken) fails the review checks for B only."""
+        o.FakeWorld.closes_remote_reviews = False
+        try:
+            code, out, art = run("--app", "libreta", "--pairs", "ipad-ipad", "--directions", "ab")
+        finally:
+            o.FakeWorld.closes_remote_reviews = True
+        self.assertEqual(code, 1, out)
+        checks = {c["name"]: c["status"] for c in self.summary(art, "libreta")["checks"]}
+        self.assertEqual(checks["ipad-ipad/ab review: A applies «mi versión»"], "pass")
+        self.assertEqual(checks["ipad-ipad/ab review: no open review on A"], "pass")
+        self.assertEqual(checks["ipad-ipad/ab review: no open review on B"], "fail")
+        self.assertEqual(checks["ipad-ipad/ab review: B holds «mi versión» chosen on A"], "fail")
+        self.assertEqual(checks["ipad-ipad/ab revoked by B: B unchanged after A edits"], "pass")
+        self.assertTrue(list(art.glob("*/libreta/ipad-ipad/ab/steps/*-ipad-resolve.png")), "the decision is captured")
+        shutil.rmtree(art)
+
+    def test_a_folder_share_that_never_settles_is_soft_and_the_conflict_still_runs(self):
+        """Seen on ipad-ipad at 3c4479f: after a nested folder is shared the round never reaches «Al día». That is
+        recorded as a failed folder check; the offline conflict, the decision and the revocation still report."""
+        original = o.FakeSide._step_waitUpToDate
+        calls = {"n": 0}
+
+        def wait(side, a, t):
+            if any(r for r in side.dev.grants.values() if o.FOLDER in r) and not calls["n"]:
+                calls["n"] += 1
+                raise o.HarnessError("still «Cambios pendientes» after 180 s")
+            return original(side, a, t)
+
+        o.FakeSide._step_waitUpToDate = wait
+        try:
+            code, out, art = run("--app", "libreta", "--pairs", "ipad-ipad", "--directions", "ab")
+        finally:
+            o.FakeSide._step_waitUpToDate = original
+        self.assertEqual(code, 1, out)
+        checks = {c["name"]: c["status"] for c in self.summary(art, "libreta")["checks"]}
+        self.assertEqual(checks["ipad-ipad/ab folders: shared, moved, deleted and restored on both sides"], "fail")
+        self.assertEqual(checks["ipad-ipad/ab offline conflict: «Revisar versiones» opens on A"], "pass")
+        self.assertEqual(checks["ipad-ipad/ab revoked by B: B unchanged after A edits"], "pass")
+        shutil.rmtree(art)
+
+    def test_a_received_notebook_that_loses_its_folder_fails_placement(self):
+        """A receiver that drops a notebook's folder (lands it at the root although the folder is shared) passes the
+        content checks of older harness versions; the placement checks catch it."""
+        original = o.FakeDevice._placed
+        o.FakeDevice._placed = lambda self, db, parent, visible, current: current
+        try:
+            code, out, art = run("--app", "libreta", "--pairs", "ipad-ipad", "--directions", "ab")
+        finally:
+            o.FakeDevice._placed = original
+        self.assertEqual(code, 1, out)
+        checks = {c["name"]: c["status"] for c in self.summary(art, "libreta")["checks"]}
+        self.assertEqual(checks["ipad-ipad/ab folder-shared: folders and notebook placed as on A on A"], "pass")
+        self.assertEqual(checks["ipad-ipad/ab folder-shared: folders and notebook placed as on A on B"], "fail")
+        self.assertEqual(checks["ipad-ipad/ab folder-shared: «E2E Ubicado» identical on both sides"], "fail")
+        self.assertEqual(checks["ipad-ipad/ab revoked by B: B unchanged after A edits"], "pass")
+        shutil.rmtree(art)
+
+    def test_the_mac_side_gets_a_fake_device_name(self):
+        """Peers show and log the Mac's device name; the harness passes «Mac de prueba» (MOCHILA_SYNC_DEVICE_NAME) so
+        no artifact carries the real computer name. Other sides keep their own generic names."""
+        seen = {}
+        original = o.FakeSide.start
+
+        def start(side, config):
+            seen[side.role] = dict(config)
+            original(side, config)
+
+        o.FakeSide.start = start
+        try:
+            code, out, art = run("--app", "lienzo", "--pairs", "mac-android", "--directions", "ab")
+        finally:
+            o.FakeSide.start = original
+        self.assertEqual(code, 0, out)
+        self.assertEqual(seen["mac"].get("deviceName"), "Mac de prueba")
+        self.assertNotIn("deviceName", seen["android"])
+        shutil.rmtree(art)
+
+    def test_chain_relays_a_to_c_and_back_through_b(self):
+        """--pairs chain-ipad-ipad-mac: A–B and B–C paired (never A–C), A's document reaches C under B's own grant and
+        C's edit reaches A through B, for both apps."""
+        for app in ("libreta", "lienzo"):
+            code, out, art = run("--app", app, "--pairs", "chain-ipad-ipad-mac")
+            self.assertEqual(code, 0, out)
+            checks = {c["name"]: c["status"] for c in self.summary(art, app)["checks"]}
+            name = "chain-ipad-ipad-mac"
+            for check in ("ab chain: A offers to B", "bc paired: each side lists exactly one new device",
+                          "bc chain: B offers A's document to C", "ab chain: A and C never paired",
+                          f"ab chain: C's edit of «{o.seeds(app)['shared']}» reached A through B", "abc scenario"):
+                self.assertEqual(checks[f"{name}/{check}"], "pass", f"{app} {check}")
+            self.assertFalse(any(n.startswith(f"{name}/ba") for n in checks), "a chain runs once, not per direction")
+            shutil.rmtree(art)
+
+    def test_a_middle_device_that_does_not_relay_fails_the_chain(self):
+        original = o.FakeDevice.import_doc
+
+        def import_doc(self, title, doc, visible):
+            if self.role == "ipad" and "desde C" in json.dumps(doc, ensure_ascii=False, default=repr):
+                return 0  # A never takes what C wrote
+            return original(self, title, doc, visible)
+
+        o.FakeDevice.import_doc = import_doc
+        try:
+            code, out, art = run("--app", "libreta", "--pairs", "chain-ipad-ipad-mac")
+        finally:
+            o.FakeDevice.import_doc = original
+        self.assertEqual(code, 1, out)
+        checks = {c["name"]: c["status"] for c in self.summary(art, "libreta")["checks"]}
+        self.assertEqual(checks["chain-ipad-ipad-mac/ab chain: C's edit of «E2E Cuaderno» reached A through B"], "fail")
+        self.assertEqual(checks["chain-ipad-ipad-mac/bc chain-c-to-b: «E2E Cuaderno» identical on both sides"], "pass")
+        shutil.rmtree(art)
+
+    def test_unknown_pairs_name_the_chains(self):
+        with self.assertRaises(SystemExit) as e:
+            run("--app", "libreta", "--pairs", "chain-nope")
+        self.assertIn("chain-ipad-ipad-mac", str(e.exception))
 
     def test_the_summary_is_written_after_every_pair_and_marks_an_aborted_run(self):
         original = o.scenario

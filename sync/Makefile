@@ -9,6 +9,9 @@
 #   make android-build   build the sync-android library and run its JVM unit tests (needs the Android SDK)
 #   make e2e APP=libreta PAIRS=mac-ipad,ipad-ipad,mac-android,ipad-android,android-android
 #                        same-network simulator harness: real Debug builds on the Mac, iPad simulators and emulators
+#   make e2e-low-space APP=libreta PAIRS=…
+#                        the PRD «Temporary storage» reduce-and-retry path: --free-mb 60 with a 50 MB PDF (peak about
+#                        100 MB), so the PDF's offer is blocked, unticked, and approval comes back
 #   make e2e-list        the pairs and the earlier e2e runs (e2e-artifacts/)
 #   make e2e-local-network  the Local Network decision of the Debug macOS apps (OPEN=1 opens System Settings)
 #   make e2e-clean       remove the e2e artifacts (KEEP=n keeps the newest n runs)
@@ -69,7 +72,7 @@ conformance: conformance-swift conformance-kotlin
 
 make-check:
 	@$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) help > /dev/null
-	@for t in test swift-test kotlin-test conformance interop clean e2e e2e-list e2e-clean e2e-selftest e2e-local-network; do \
+	@for t in test swift-test kotlin-test conformance interop clean e2e e2e-low-space e2e-list e2e-clean e2e-selftest e2e-local-network; do \
 		$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) -n "$$t" > /dev/null 2>&1 || \
 			{ echo "make-check: target '$$t' is missing or broken" >&2; exit 1; }; \
 	done
@@ -91,6 +94,9 @@ make-check:
 		e2e/apple/SyncE2ESession.swift e2e/android/SyncE2EDriver.kt; do \
 		[ -f "$$f" ] || { echo "make-check: $$f is missing" >&2; exit 1; }; \
 	done
+	@out="$$($(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) -n e2e-low-space)"; \
+		case "$$out" in *'--free-mb 60 --big-pdf-mb 50'*) ;; \
+		*) echo "make-check: e2e-low-space no longer runs the reduce-and-retry preset" >&2; exit 1 ;; esac
 	@echo "make-check: OK (help, targets, wrapper, corpus layout)"
 
 # Real TLS 1.3 connections on 127.0.0.1 between the Swift and Kotlin peers (a fake exchange, not SyncSession): pins through files, first
@@ -115,10 +121,17 @@ PAIRS ?= mac-ipad,ipad-ipad,mac-android,ipad-android,android-android
 KEEP  ?= 0
 E2E_PY = python3 -I -B "$(ROOT)/e2e/orchestrator.py" --artifacts "$(ROOT)/e2e-artifacts"
 
-.PHONY: e2e e2e-list e2e-clean e2e-selftest e2e-local-network
+.PHONY: e2e e2e-low-space e2e-list e2e-clean e2e-selftest e2e-local-network
 e2e:
 	ANDROID_HOME="$${ANDROID_HOME:-$(ANDROID_SDK)}" JAVA_HOME="$${JAVA_HOME:-$(ANDROID_JAVA_HOME)}" \
 		$(E2E_PY) run --app "$(APP)" --pairs "$(PAIRS)" $(E2E_FLAGS)
+
+# The shared notebook (about 2 MB) fits in 60 MB; the 50 MB PDF needs about 100 MB (download plus temporary copy).
+LOW_SPACE_FLAGS = --free-mb 60 --big-pdf-mb 50
+
+e2e-low-space:
+	$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) e2e APP="$(or $(APP),libreta)" PAIRS="$(PAIRS)" \
+		E2E_FLAGS="$(LOW_SPACE_FLAGS) $(E2E_FLAGS)"
 
 e2e-list:
 	@$(E2E_PY) list
